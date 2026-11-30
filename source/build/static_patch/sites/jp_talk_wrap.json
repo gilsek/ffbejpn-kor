@@ -1,0 +1,47 @@
+[
+  {"handler": "talk_wrap_advance", "offset": "0x1542e20", "expect": "0x1e2d298c", "kind": "attach",
+   "note": "jp_talk_wrap.js:50 TagString::parse fadd s12,s12,s13 - advance 24/26, punct 0, word wrap, name fit"},
+
+  {"handler": "talk_script_depth_1", "offset": "0x155e680", "expect": "0xd10383ff", "kind": "replace",
+   "note": "jp_talk_wrap.js:120 MapScriptManager::initialize - script text depth++/--"},
+  {"handler": "talk_script_depth_2", "offset": "0x155ed70", "expect": "0xd104c3ff", "kind": "replace",
+   "note": "jp_talk_wrap.js:121 MapScriptManager::initializeForStorySummary"},
+  {"handler": "talk_script_depth_3", "offset": "0x155f35c", "expect": "0xd103c3ff", "kind": "replace",
+   "note": "jp_talk_wrap.js:122 MapScriptManager::createShowTextListForStorySummary"},
+  {"handler": "talk_script_depth_4", "offset": "0x155f9d8", "expect": "0xd102c3ff", "kind": "replace",
+   "note": "jp_talk_wrap.js:123 MapScriptManager::initializeChoice"},
+  {"handler": "talk_script_depth_5", "offset": "0x155fd1c", "expect": "0xf81e0ff3", "kind": "replace",
+   "note": "jp_talk_wrap.js:124 MapScriptManager::proc"},
+  {"handler": "talk_script_depth_6", "offset": "0x1561458", "expect": "0xd10503ff", "kind": "replace",
+   "note": "jp_talk_wrap.js:125 MapScriptManager::procChoice"},
+  {"handler": "talk_script_depth_7", "offset": "0x1561b80", "expect": "0xd10343ff", "kind": "replace",
+   "note": "jp_talk_wrap.js:126 MapScriptManager::changeText"},
+  {"handler": "talk_script_depth_8", "offset": "0x1562368", "expect": "0xd10383ff", "kind": "replace",
+   "note": "jp_talk_wrap.js:127 MapScriptManager::remakeSummaryForNextPage"},
+  {"handler": "talk_script_depth_9", "offset": "0x1620af8", "expect": "0xd10343ff", "kind": "replace",
+   "note": "jp_talk_wrap.js:128 BattleScene::setTalkWindow"},
+  {"handler": "talk_script_depth_10", "offset": "0x1a5507c", "expect": "0xd10243ff", "kind": "replace",
+   "note": "jp_talk_wrap.js:129 StoreMessageWindow::initialize"},
+  {"handler": "talk_script_depth_11", "offset": "0x1a55438", "expect": "0xd10183ff", "kind": "replace",
+   "note": "jp_talk_wrap.js:130 StoreMessageWindow::changeString"},
+
+  {"handler": "talk_font_sl_init", "symbol": "_ZN11StringLabel4initEiPKcffffRKN7cocos2d7Color3BEiS1_i", "kind": "attach",
+   "note": "jp_talk_wrap.js:138 StringLabel::init - x4 font path (script vs UI)"},
+  {"handler": "talk_font_cl_create", "symbol": "_ZN14CustomLabelTTF6createEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPKcfRKN7cocos2d4RectEi", "kind": "attach",
+   "note": "jp_talk_wrap.js:141 CustomLabelTTF::create - x2 font path (script vs UI)"},
+
+  {"handler": "talk_repeat_create", "symbol": "_ZN11LayoutUtils21createStringLabelListEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEffffPKcRKN7cocos2d7Color3BEiiibibi", "kind": "attach",
+   "note": "jp_talk_wrap.js:158 onEnter only (x5=22, s1+=1.5, depth++); onLeave moved to the two return sites below"},
+  {"handler": "talk_repeat_ret_a", "offset": "0x1bace4c", "expect": "0xf9403be8", "kind": "attach",
+   "note": "jp_talk_wrap.js:160 return site 0x1bace4c (caller of the createSLL veneer 0x10d90d0): depth--, x0 list -> set"},
+  {"handler": "talk_repeat_ret_b", "offset": "0x16c38e8", "expect": "0xf902e660", "kind": "attach",
+   "note": "jp_talk_wrap.js:160 return site 0x16c38e8: depth--, x0 list -> set"},
+  {"handler": "talk_repeat_add", "symbol": "_ZN15StringLabelList9addObjectEP11StringLabel", "kind": "attach",
+   "note": "jp_talk_wrap.js:182 addObject - +0x324=0 and enableOutline for repeat-button lists"},
+
+  {"handler": "talk_set_tag_str", "offset": "0x15446bc", "expect": "0x97eead09", "kind": "attach",
+   "note": "TagString::setTagStr bl std::string::assign(x1=ptr, x2=len) - translate hardcoded .rodata Japanese UI strings"},
+
+  {"handler": "talk_item_name_pre", "offset": "0x1b338f4", "expect": "0xb90003ff", "kind": "attach",
+   "note": "ItemFrameBase::setFrameLayout pre-createStringLabelList for getItemName (keep 1-line, shrink fontSize if > 180px)"}
+]

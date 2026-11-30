@@ -74,7 +74,7 @@ public final class DataDownloadService extends Service {
         if (manager == null) return;
         NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "게임 데이터 다운로드",
             NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("첫 실행 때 게임 데이터를 내려받는 동안 표시됩니다.");
+        channel.setDescription("게임 데이터를 내려받는 동안 표시됩니다.");
         manager.createNotificationChannel(channel);
     }
 

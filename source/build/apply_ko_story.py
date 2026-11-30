@@ -20,7 +20,8 @@ from cricodecs import cpk  # noqa: E402
 HANGUL = re.compile(r'[\uac00-\ud7a3]')
 JP_CHAR = re.compile(r'[\u3040-\u30fa\u30fd-\u30ff\u4e00-\u9fff]')   # \ubc88\uc5ed \ud589\uc758 name\uc774 \uc77c\ubcf8\uc5b4\ub85c \ub0a8\uc544 \uc788\uc73c\uba74 \uc774\ub984\ud45c\ub85c \ub118\uae34\ub2e4
 NAME_TAG = re.compile(r'^((?:<invalid_touchwait>)?[\r\n \t\u3000]*<name(?:_npc)?=([^>]+)>(?:<br>)?)', re.IGNORECASE)
-TAIL = re.compile(r'((?:<wait=\d+>|<keywait>|<invalid_touchwait>)+)$', re.IGNORECASE)
+TAIL = re.compile(r'((?:<wait=\d+>|<keywait>|<invalid_touchwait>|<br>|\s)+)$', re.IGNORECASE)
+PAGE_TAG_RE = re.compile(r'((?:<wait=\d+>|<keywait>)*)<page>(?:<br>)?', re.IGNORECASE)
 OUT = ROOT / 'build/out/ko_story'
 
 
@@ -65,8 +66,15 @@ def join_rows(lines, nl, bom):
 COMMA = '‚'   # rows are "id,text" and the client splits on every ASCII comma (no JP row has one in its text)
 
 
-def ko_body(msg, page='<page><br>'):
+def ko_body(msg, page_tags=None):
     msg = msg.replace('\r', '').replace(',', COMMA)
+    if isinstance(page_tags, list):
+        it = iter(page_tags)
+        def _rep(_m):
+            return next(it, '<page><br>')
+        msg = re.sub(r'\[PAGE\]\n?', _rep, msg)
+        return msg.replace('\n', '<br>')
+    page = page_tags or '<page><br>'
     return msg.replace('[PAGE]\n', page).replace('[PAGE]', page).replace('\n', '<br>')
 
 
@@ -98,8 +106,11 @@ def patch_scene(data, rows, names, stats):
             if m and r.get('name') and not JP_CHAR.search(r['name']):
                 speaker_ko.setdefault(m.group(2), r['name'])
             t = TAIL.search(body)
-            page = '<keywait><page><br>' if '<keywait><page>' in body.lower() else '<page><br>'  # pause before a page turn
-            out.append(rid + ',' + prefix + ko_body(r['message'], page) + (t.group(1) if t else ''))
+            page_tags = [
+                (pm.group(1) or '') + '<page><br>'
+                for pm in PAGE_TAG_RE.finditer(body)
+            ] or ('<keywait><page><br>' if '<keywait><page>' in body.lower() else '<page><br>')
+            out.append(rid + ',' + prefix + ko_body(r['message'], page_tags) + (t.group(1) if t else ''))
             stats['rows'] += 1
         replace[info.full_path] = join_rows(out, nl, bom)
     for info in infos:

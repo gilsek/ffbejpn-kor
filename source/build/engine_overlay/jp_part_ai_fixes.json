@@ -1,0 +1,2012 @@
+{
+ "_provenance": {
+  "what": "Non-destructive AI & 4Y2DGP7m fixes for 4 missing-AI JP parts, 276 ordered-slot supplemented bosses, and 54 high-action spam parts.",
+  "counts": {
+   "A_missing_orig": 4,
+   "B_ordered_template": 276,
+   "C_spam_cap": 54
+  }
+ },
+ "parts": {
+  "105401000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "バド",
+   "reason": "len_le15_stride5_act11"
+  },
+  "105401001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "バド",
+   "reason": "len_le15_stride5_act11"
+  },
+  "105401002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "バド",
+   "reason": "len_le15_stride5_act11"
+  },
+  "105411000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "コロナ",
+   "reason": "len_le15_stride5_act11"
+  },
+  "105411001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "コロナ",
+   "reason": "len_le15_stride5_act11"
+  },
+  "105411002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "コロナ",
+   "reason": "len_le15_stride5_act11"
+  },
+  "201401000": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ハウンド",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201401001": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ハウンド",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201401002": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ハウンド",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201401003": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ハウンド",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201401004": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ハウンド",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201401005": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ハウンド",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201401006": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ハウンド",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201401007": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ハウンド",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201401008": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ハウンド",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201521000": {
+   "8a6gAwN9": "1",
+   "4Y2DGP7m": "1,1",
+   "monster": "ポト",
+   "reason": "cap_non_ordered_spam_from_25,25_skills0"
+  },
+  "201521001": {
+   "8a6gAwN9": "1",
+   "4Y2DGP7m": "1,1",
+   "monster": "ポト",
+   "reason": "cap_non_ordered_spam_from_25,25_skills0"
+  },
+  "201571001": {
+   "8a6gAwN9": "1",
+   "4Y2DGP7m": "1,1",
+   "monster": "ニードリオン",
+   "reason": "cap_non_ordered_spam_from_25,25_skills0"
+  },
+  "201571002": {
+   "8a6gAwN9": "1",
+   "4Y2DGP7m": "1,1",
+   "monster": "ニードリオン",
+   "reason": "cap_non_ordered_spam_from_25,25_skills0"
+  },
+  "201581000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ポーラドレイク",
+   "reason": "stride5_clean_act14"
+  },
+  "201581001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ポーラドレイク",
+   "reason": "stride5_clean_act14"
+  },
+  "201581002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ポーラドレイク",
+   "reason": "stride5_clean_act14"
+  },
+  "201581003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ポーラドレイク",
+   "reason": "stride5_clean_act14"
+  },
+  "201611000": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "タテジワネズミ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201611001": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "タテジワネズミ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201611002": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "タテジワネズミ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201611003": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "タテジワネズミ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201621000": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "カセギ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "201621001": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "カセギ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "203062000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "メタルキング",
+   "reason": "len_le15_stride5_act5"
+  },
+  "203062001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "メタルキング",
+   "reason": "len_le15_stride5_act5"
+  },
+  "203062002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "メタルキング",
+   "reason": "len_le15_stride5_act5"
+  },
+  "203491000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "タンノくん",
+   "reason": "stride5_clean_act6"
+  },
+  "203491001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "タンノくん",
+   "reason": "stride5_clean_act6"
+  },
+  "203501000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "イトウくん",
+   "reason": "stride5_clean_act6"
+  },
+  "203501001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "イトウくん",
+   "reason": "stride5_clean_act6"
+  },
+  "204171001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "reason": "missing_jp_ai_4skill_seq"
+  },
+  "204441001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "カガリ",
+   "reason": "len_le15_stride3_act6"
+  },
+  "204451002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "サージェント",
+   "reason": "len_le15_stride5_act4"
+  },
+  "204451003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "サージェント",
+   "reason": "len_le15_stride5_act4"
+  },
+  "204461001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ジェネラル",
+   "reason": "len_le15_stride5_act4"
+  },
+  "204471000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ネオス",
+   "reason": "len_le15_stride5_act4"
+  },
+  "204551000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "死を喰らう男",
+   "reason": "len_le15_stride5_act13"
+  },
+  "204551001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "死を喰らう男",
+   "reason": "len_le15_stride5_act13"
+  },
+  "204551002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "死を喰らう男",
+   "reason": "len_le15_stride5_act13"
+  },
+  "204581000": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "イフリート",
+   "reason": "len_le15_stride3_act6"
+  },
+  "204581001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "イフリート",
+   "reason": "len_le15_stride3_act6"
+  },
+  "204581002": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "イフリート",
+   "reason": "len_le15_stride3_act6"
+  },
+  "204581003": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "イフリート",
+   "reason": "len_le15_stride3_act6"
+  },
+  "204581004": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "イフリート",
+   "reason": "len_le15_stride3_act6"
+  },
+  "204591000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "究極生命体",
+   "reason": "stride5_clean_act11"
+  },
+  "204591001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "究極生命体",
+   "reason": "stride5_clean_act11"
+  },
+  "204591002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "究極生命体",
+   "reason": "stride5_clean_act11"
+  },
+  "205361000": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "2,2",
+   "reason": "missing_jp_ai_1skill"
+  },
+  "206321000": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "マシンゴーレム",
+   "reason": "len_le15_stride3_act12"
+  },
+  "206321001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "マシンゴーレム",
+   "reason": "len_le15_stride3_act12"
+  },
+  "206321002": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "マシンゴーレム",
+   "reason": "len_le15_stride3_act12"
+  },
+  "206341001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "マリンバッシャー",
+   "reason": "len_le15_stride3_act6"
+  },
+  "208051000": {
+   "8a6gAwN9": "1",
+   "4Y2DGP7m": "1,1",
+   "monster": "メタルゴッド",
+   "reason": "cap_non_ordered_spam_from_25,25_skills0"
+  },
+  "208191000": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "シルフ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "208191001": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "シルフ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "208201000": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "火の精霊",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "208201001": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "火の精霊",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "208201002": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "火の精霊",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "208201003": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "火の精霊",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "208201004": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "火の精霊",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "209101000": {
+   "8a6gAwN9": "5",
+   "4Y2DGP7m": "2,2",
+   "monster": "マンティスアント",
+   "reason": "cap_non_ordered_spam_from_25,25_skills3"
+  },
+  "209201000": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ダースウィドウ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "209201001": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ダースウィドウ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "211121000": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "マイコニド",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "211121001": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "マイコニド",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "211131001": {
+   "8a6gAwN9": "1",
+   "4Y2DGP7m": "1,1",
+   "monster": "ダースマタンゴ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills0"
+  },
+  "211131002": {
+   "8a6gAwN9": "1",
+   "4Y2DGP7m": "1,1",
+   "monster": "ダースマタンゴ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills0"
+  },
+  "212201000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "デッド・アーマー",
+   "reason": "len_le15_stride5_act13"
+  },
+  "212201001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "デッド・アーマー",
+   "reason": "len_le15_stride5_act13"
+  },
+  "212201002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "デッド・アーマー",
+   "reason": "len_le15_stride5_act13"
+  },
+  "212201003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "デッド・アーマー",
+   "reason": "len_le15_stride5_act13"
+  },
+  "212201004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "デッド・アーマー",
+   "reason": "len_le15_stride5_act13"
+  },
+  "212201005": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "デッド・アーマー",
+   "reason": "len_le15_stride5_act13"
+  },
+  "301431000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "獣王グノン",
+   "reason": "len_le15_stride5_act5"
+  },
+  "301431001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "獣王グノン",
+   "reason": "len_le15_stride3_act9"
+  },
+  "301431002": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "獣王グノン",
+   "reason": "len_le15_stride3_act9"
+  },
+  "301431003": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "獣王グノン",
+   "reason": "len_le15_stride3_act9"
+  },
+  "301431004": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "獣王グノン",
+   "reason": "len_le15_stride3_act9"
+  },
+  "301431005": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "獣王グノン",
+   "reason": "len_le15_stride3_act9"
+  },
+  "301431006": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "獣王グノン",
+   "reason": "len_le15_stride5_act13"
+  },
+  "301431007": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "獣王グノン",
+   "reason": "len_le15_stride5_act13"
+  },
+  "301431008": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "獣王グノン",
+   "reason": "len_le15_stride5_act13"
+  },
+  "301431009": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "獣王グノン",
+   "reason": "len_le15_stride5_act13"
+  },
+  "301431010": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "獣王グノン",
+   "reason": "len_le15_stride5_act13"
+  },
+  "301431100": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "獣王グノン(真の姿)",
+   "reason": "len_le15_stride5_act15"
+  },
+  "301431101": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "獣王グノン(真の姿)",
+   "reason": "len_le15_stride5_act15"
+  },
+  "301431102": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "獣王グノン(真の姿)",
+   "reason": "stride3_clean_act28"
+  },
+  "301431103": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "獣王グノン(真の姿)",
+   "reason": "stride3_clean_act28"
+  },
+  "301431104": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "獣王グノン(真の姿)",
+   "reason": "stride3_clean_act28"
+  },
+  "301431105": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "獣王グノン(真の姿)",
+   "reason": "stride3_clean_act28"
+  },
+  "301431106": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "獣王グノン(真の姿)",
+   "reason": "stride3_clean_act28"
+  },
+  "301521000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "メガリスビースト",
+   "reason": "len_le15_stride5_act10"
+  },
+  "301521001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "メガリスビースト",
+   "reason": "len_le15_stride5_act10"
+  },
+  "301521002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "メガリスビースト",
+   "reason": "len_le15_stride5_act10"
+  },
+  "301521003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "メガリスビースト",
+   "reason": "len_le15_stride5_act10"
+  },
+  "301581000": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "風の神獣ヴェイオロス",
+   "reason": "stride3_clean_act23"
+  },
+  "301581001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "風の神獣ヴェイオロス",
+   "reason": "stride3_clean_act23"
+  },
+  "301581002": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "風の神獣ヴェイオロス",
+   "reason": "stride3_clean_act23"
+  },
+  "301581003": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "風の神獣ヴェイオロス",
+   "reason": "stride3_clean_act23"
+  },
+  "301601000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "カセギゴールド",
+   "reason": "len_le15_stride5_act8"
+  },
+  "301601001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "カセギゴールド",
+   "reason": "len_le15_stride5_act8"
+  },
+  "301601002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "カセギゴールド",
+   "reason": "len_le15_stride5_act8"
+  },
+  "301601003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "カセギゴールド",
+   "reason": "len_le15_stride5_act8"
+  },
+  "301601004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "カセギゴールド",
+   "reason": "len_le15_stride5_act8"
+  },
+  "303211000": {
+   "8a6gAwN9": "5",
+   "4Y2DGP7m": "2,2",
+   "monster": "デビルテンタクラー",
+   "reason": "cap_non_ordered_spam_from_50,50_skills4"
+  },
+  "303221000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "甲殻魔獣ダフォーラ",
+   "reason": "len_le15_stride5_act8"
+  },
+  "303221001": {
+   "8a6gAwN9": "112",
+   "4Y2DGP7m": "18,18",
+   "monster": "甲殻魔獣ダフォーラ",
+   "reason": "stride3_clean_act25"
+  },
+  "303221002": {
+   "8a6gAwN9": "112",
+   "4Y2DGP7m": "18,18",
+   "monster": "甲殻魔獣ダフォーラ",
+   "reason": "stride3_clean_act25"
+  },
+  "303221003": {
+   "8a6gAwN9": "112",
+   "4Y2DGP7m": "18,18",
+   "monster": "甲殻魔獣ダフォーラ",
+   "reason": "stride3_clean_act25"
+  },
+  "303221004": {
+   "8a6gAwN9": "112",
+   "4Y2DGP7m": "18,18",
+   "monster": "甲殻魔獣ダフォーラ",
+   "reason": "stride3_clean_act25"
+  },
+  "303221005": {
+   "8a6gAwN9": "112",
+   "4Y2DGP7m": "18,18",
+   "monster": "甲殻魔獣ダフォーラ",
+   "reason": "stride3_clean_act25"
+  },
+  "303241000": {
+   "8a6gAwN9": "5",
+   "4Y2DGP7m": "2,2",
+   "monster": "フルメタルハガー",
+   "reason": "cap_non_ordered_spam_from_50,50_skills7"
+  },
+  "303241001": {
+   "8a6gAwN9": "5",
+   "4Y2DGP7m": "2,2",
+   "monster": "フルメタルハガー",
+   "reason": "cap_non_ordered_spam_from_50,50_skills7"
+  },
+  "303251000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ナマヅメハーガス",
+   "reason": "stride5_clean_act20"
+  },
+  "303251001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ナマヅメハーガス",
+   "reason": "stride5_clean_act20"
+  },
+  "303251002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ナマヅメハーガス",
+   "reason": "stride5_clean_act20"
+  },
+  "303251003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ナマヅメハーガス",
+   "reason": "stride5_clean_act20"
+  },
+  "304321000": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ミストバーン",
+   "reason": "len_le15_stride3_act12"
+  },
+  "304321001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ミストバーン",
+   "reason": "len_le15_stride3_act12"
+  },
+  "304321002": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ミストバーン",
+   "reason": "len_le15_stride3_act12"
+  },
+  "304321003": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ミストバーン",
+   "reason": "len_le15_stride3_act12"
+  },
+  "304321004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ミストバーン",
+   "reason": "stride5_clean_act20"
+  },
+  "304321005": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ミストバーン",
+   "reason": "stride5_clean_act20"
+  },
+  "304321006": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ミストバーン",
+   "reason": "stride5_clean_act20"
+  },
+  "304321007": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ミストバーン",
+   "reason": "stride5_clean_act20"
+  },
+  "304321008": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ミストバーン",
+   "reason": "stride5_clean_act20"
+  },
+  "304331000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "超魔生物ハドラー",
+   "reason": "len_le15_stride5_act10"
+  },
+  "304331002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "超魔生物ハドラー",
+   "reason": "stride5_clean_act24"
+  },
+  "304331003": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "超魔生物ハドラー",
+   "reason": "stride3_clean_act26"
+  },
+  "304331004": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "超魔生物ハドラー",
+   "reason": "stride3_clean_act26"
+  },
+  "304331005": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "超魔生物ハドラー",
+   "reason": "stride3_clean_act26"
+  },
+  "304331006": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "超魔生物ハドラー",
+   "reason": "stride3_clean_act26"
+  },
+  "304341000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ロン・ベルク",
+   "reason": "len_le15_stride5_act11"
+  },
+  "304341001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ロン・ベルク",
+   "reason": "len_le15_stride5_act11"
+  },
+  "304461000": {
+   "8a6gAwN9": "5",
+   "4Y2DGP7m": "2,2",
+   "monster": "ドラムーンのゴロア",
+   "reason": "cap_non_ordered_spam_from_50,50_skills4"
+  },
+  "304481000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "クジンシー",
+   "reason": "len_le15_stride5_act7"
+  },
+  "304481001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "クジンシー",
+   "reason": "len_le15_stride5_act7"
+  },
+  "304491000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ミトコンドリア・イヴ",
+   "reason": "len_le15_stride5_act4"
+  },
+  "304511000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "異魔神(最終形態)",
+   "reason": "stride5_clean_act27"
+  },
+  "304521000": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "シン",
+   "reason": "len_le15_stride3_act5"
+  },
+  "304521001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "シン",
+   "reason": "len_le15_stride3_act5"
+  },
+  "304521002": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "シン",
+   "reason": "len_le15_stride3_act5"
+  },
+  "304521003": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "シン",
+   "reason": "len_le15_stride3_act5"
+  },
+  "304521004": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "シン",
+   "reason": "len_le15_stride3_act5"
+  },
+  "304531000": {
+   "8a6gAwN9": "5",
+   "4Y2DGP7m": "2,2",
+   "monster": "悪魔ギザイア&クロコ",
+   "reason": "cap_non_ordered_spam_from_50,50_skills8"
+  },
+  "304531001": {
+   "8a6gAwN9": "5",
+   "4Y2DGP7m": "2,2",
+   "monster": "悪魔ギザイア&クロコ",
+   "reason": "cap_non_ordered_spam_from_50,50_skills8"
+  },
+  "304541000": {
+   "8a6gAwN9": "134",
+   "4Y2DGP7m": "50,50",
+   "monster": "サタナチア",
+   "reason": "stride10_clean_act16"
+  },
+  "304541001": {
+   "8a6gAwN9": "134",
+   "4Y2DGP7m": "50,50",
+   "monster": "サタナチア",
+   "reason": "stride10_clean_act16"
+  },
+  "304541002": {
+   "8a6gAwN9": "134",
+   "4Y2DGP7m": "50,50",
+   "monster": "サタナチア",
+   "reason": "stride10_clean_act16"
+  },
+  "304541003": {
+   "8a6gAwN9": "134",
+   "4Y2DGP7m": "50,50",
+   "monster": "サタナチア",
+   "reason": "stride10_clean_act16"
+  },
+  "306181000": {
+   "8a6gAwN9": "103",
+   "4Y2DGP7m": "1,1",
+   "reason": "missing_jp_ai_2skill"
+  },
+  "306251000": {
+   "8a6gAwN9": "306251001",
+   "4Y2DGP7m": "9,9",
+   "reason": "missing_jp_ai_same_family"
+  },
+  "306341000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ORヴェルトール",
+   "reason": "len_le15_stride5_act11"
+  },
+  "306431000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ヴェンデッタ",
+   "reason": "stride5_clean_act17"
+  },
+  "306431001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ヴェンデッタ",
+   "reason": "stride5_clean_act17"
+  },
+  "306431002": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ヴェンデッタ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "306431003": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ヴェンデッタ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "306431004": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ヴェンデッタ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "306431005": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ヴェンデッタ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "306431006": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "ヴェンデッタ",
+   "reason": "cap_non_ordered_spam_from_25,25_skills1"
+  },
+  "306541000": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "キファインゼル砲",
+   "reason": "len_le15_stride3_act6"
+  },
+  "306541001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "キファインゼル砲",
+   "reason": "len_le15_stride3_act6"
+  },
+  "306541002": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "キファインゼル砲",
+   "reason": "len_le15_stride3_act6"
+  },
+  "306541003": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "キファインゼル砲",
+   "reason": "len_le15_stride3_act6"
+  },
+  "306541004": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "キファインゼル砲",
+   "reason": "len_le15_stride3_act6"
+  },
+  "306551000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ドーラ",
+   "reason": "stride5_clean_act6"
+  },
+  "306551001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ドーラ",
+   "reason": "stride5_clean_act6"
+  },
+  "306561000": {
+   "8a6gAwN9": "5",
+   "4Y2DGP7m": "2,2",
+   "monster": "アハツェン",
+   "reason": "cap_non_ordered_spam_from_25,25_skills4"
+  },
+  "306561001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "アハツェン",
+   "reason": "stride5_clean_act22"
+  },
+  "306561002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "アハツェン",
+   "reason": "stride5_clean_act22"
+  },
+  "306561003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "アハツェン",
+   "reason": "stride5_clean_act22"
+  },
+  "306561004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "アハツェン",
+   "reason": "stride5_clean_act22"
+  },
+  "306601000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ハニエル",
+   "reason": "stride5_clean_act16"
+  },
+  "306601001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ハニエル",
+   "reason": "stride5_clean_act16"
+  },
+  "306601002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ハニエル",
+   "reason": "stride5_clean_act16"
+  },
+  "306601003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ハニエル",
+   "reason": "stride5_clean_act16"
+  },
+  "306611000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ミカエル",
+   "reason": "stride5_clean_act15"
+  },
+  "306611001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ミカエル",
+   "reason": "stride5_clean_act15"
+  },
+  "306611002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ミカエル",
+   "reason": "stride5_clean_act15"
+  },
+  "306611003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ミカエル",
+   "reason": "stride5_clean_act15"
+  },
+  "307451000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "竜王",
+   "reason": "stride5_clean_act24"
+  },
+  "307451001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "竜王",
+   "reason": "stride5_clean_act24"
+  },
+  "308241000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "フレイムタイラント",
+   "reason": "len_16_50_act21"
+  },
+  "308241001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "フレイムタイラント",
+   "reason": "len_16_50_act21"
+  },
+  "308241002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "フレイムタイラント",
+   "reason": "len_16_50_act21"
+  },
+  "308241003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "フレイムタイラント",
+   "reason": "len_16_50_act21"
+  },
+  "309100001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "ダークオーメナススパイダー・アビス",
+   "reason": "stride5_fallback_act24"
+  },
+  "309121000": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "マンティスアント",
+   "reason": "len_le15_stride3_act12"
+  },
+  "309121001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "マンティスアント",
+   "reason": "len_le15_stride3_act12"
+  },
+  "309121002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "マンティスアント",
+   "reason": "stride5_fallback_act14"
+  },
+  "309121003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "マンティスアント",
+   "reason": "stride5_fallback_act14"
+  },
+  "309121004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "マンティスアント",
+   "reason": "stride5_fallback_act14"
+  },
+  "309121005": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "マンティスアント",
+   "reason": "stride5_fallback_act14"
+  },
+  "309121006": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "マンティスアント",
+   "reason": "stride5_fallback_act14"
+  },
+  "309181000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "冥王ゴルゴナ",
+   "reason": "stride5_clean_act25"
+  },
+  "309181001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "冥王ゴルゴナ",
+   "reason": "stride5_clean_act25"
+  },
+  "309181002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "冥王ゴルゴナ",
+   "reason": "len_le15_stride5_act8"
+  },
+  "309181003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "冥王ゴルゴナ",
+   "reason": "len_le15_stride5_act8"
+  },
+  "310081000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ヒム",
+   "reason": "len_le15_stride5_act10"
+  },
+  "310081001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ヒム",
+   "reason": "len_le15_stride5_act10"
+  },
+  "310081002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ヒム",
+   "reason": "len_le15_stride5_act11"
+  },
+  "310081003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ヒム",
+   "reason": "len_16_50_act24"
+  },
+  "310081004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ヒム",
+   "reason": "len_16_50_act24"
+  },
+  "310081005": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ヒム",
+   "reason": "len_16_50_act24"
+  },
+  "310081006": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ヒム",
+   "reason": "len_16_50_act24"
+  },
+  "310081007": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ヒム",
+   "reason": "len_16_50_act24"
+  },
+  "310091000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "アルビナス",
+   "reason": "len_le15_stride5_act10"
+  },
+  "310091001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "アルビナス",
+   "reason": "len_le15_stride5_act10"
+  },
+  "310091002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "アルビナス",
+   "reason": "len_le15_stride5_act10"
+  },
+  "310091003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "アルビナス",
+   "reason": "len_le15_stride5_act10"
+  },
+  "310101000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "シグマ",
+   "reason": "len_le15_stride5_act11"
+  },
+  "310101001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "シグマ",
+   "reason": "len_le15_stride5_act11"
+  },
+  "310101002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "シグマ",
+   "reason": "len_16_50_act18"
+  },
+  "310101003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "シグマ",
+   "reason": "len_16_50_act18"
+  },
+  "310101004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "シグマ",
+   "reason": "len_16_50_act18"
+  },
+  "310101005": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "シグマ",
+   "reason": "len_16_50_act18"
+  },
+  "310101006": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "シグマ",
+   "reason": "len_16_50_act18"
+  },
+  "310101007": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "シグマ",
+   "reason": "len_16_50_act18"
+  },
+  "310111000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "フェンブレン",
+   "reason": "len_le15_stride5_act11"
+  },
+  "310111001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "フェンブレン",
+   "reason": "len_16_50_act17"
+  },
+  "310111002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "フェンブレン",
+   "reason": "len_16_50_act17"
+  },
+  "310111003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "フェンブレン",
+   "reason": "len_16_50_act17"
+  },
+  "310111100": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "僧正",
+   "reason": "cap_non_ordered_spam_from_50,50_skills1"
+  },
+  "310111101": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "僧正",
+   "reason": "cap_non_ordered_spam_from_50,50_skills1"
+  },
+  "310111102": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "僧正",
+   "reason": "cap_non_ordered_spam_from_50,50_skills1"
+  },
+  "310121000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ブロック",
+   "reason": "len_le15_stride5_act10"
+  },
+  "310121001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ブロック",
+   "reason": "len_16_50_act19"
+  },
+  "310121002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ブロック",
+   "reason": "len_16_50_act19"
+  },
+  "310121003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ブロック",
+   "reason": "len_16_50_act19"
+  },
+  "310161000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "マキシマム",
+   "reason": "len_le15_stride5_act11"
+  },
+  "310161001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "マキシマム",
+   "reason": "len_le15_stride5_act11"
+  },
+  "310161002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "マキシマム",
+   "reason": "len_le15_stride5_act11"
+  },
+  "310161003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "マキシマム",
+   "reason": "len_le15_stride5_act11"
+  },
+  "310161004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "マキシマム",
+   "reason": "len_le15_stride5_act11"
+  },
+  "312151000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "さまようよろい",
+   "reason": "len_le15_stride5_act7"
+  },
+  "312151001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "さまようよろい",
+   "reason": "len_le15_stride5_act7"
+  },
+  "312151002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "さまようよろい",
+   "reason": "len_le15_stride5_act7"
+  },
+  "312151003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "さまようよろい",
+   "reason": "len_le15_stride5_act7"
+  },
+  "312151004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "さまようよろい",
+   "reason": "len_le15_stride5_act7"
+  },
+  "312151005": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "さまようよろい",
+   "reason": "len_le15_stride5_act7"
+  },
+  "312151102": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "さまようよろい",
+   "reason": "len_le15_stride5_act5"
+  },
+  "312151103": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "さまようよろい",
+   "reason": "len_le15_stride5_act5"
+  },
+  "312151104": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "さまようよろい",
+   "reason": "len_le15_stride5_act5"
+  },
+  "312151105": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "さまようよろい",
+   "reason": "len_le15_stride5_act5"
+  },
+  "312151106": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "さまようよろい",
+   "reason": "len_le15_stride5_act5"
+  },
+  "325291000": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ヤマネコ",
+   "reason": "len_le15_stride3_act9"
+  },
+  "325291001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ヤマネコ",
+   "reason": "len_le15_stride3_act9"
+  },
+  "325441000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "魔人王ジャガン",
+   "reason": "len_le15_stride5_act11"
+  },
+  "325441001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "魔人王ジャガン",
+   "reason": "len_le15_stride5_act11"
+  },
+  "325441002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "魔人王ジャガン",
+   "reason": "stride5_clean_act18"
+  },
+  "325441003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "魔人王ジャガン",
+   "reason": "stride5_clean_act18"
+  },
+  "325441004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "魔人王ジャガン",
+   "reason": "stride5_clean_act18"
+  },
+  "325651000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "キルバーン",
+   "reason": "len_16_50_act18"
+  },
+  "325651001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "キルバーン",
+   "reason": "len_16_50_act18"
+  },
+  "325651002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "キルバーン",
+   "reason": "len_16_50_act18"
+  },
+  "325661000": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ミストバーン(素顔)",
+   "reason": "stride3_clean_act21"
+  },
+  "325661001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ミストバーン(素顔)",
+   "reason": "stride3_clean_act21"
+  },
+  "325661002": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ミストバーン(素顔)",
+   "reason": "stride3_clean_act21"
+  },
+  "325671000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "大魔王バーン",
+   "reason": "len_16_50_act20"
+  },
+  "325671001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "大魔王バーン",
+   "reason": "len_16_50_act20"
+  },
+  "325671002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "大魔王バーン",
+   "reason": "len_16_50_act20"
+  },
+  "325671003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "大魔王バーン",
+   "reason": "len_16_50_act20"
+  },
+  "325721000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "バッカニア",
+   "reason": "len_le15_stride5_act7"
+  },
+  "325721001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "バッカニア",
+   "reason": "len_le15_stride5_act7"
+  },
+  "325721002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "バッカニア",
+   "reason": "len_le15_stride5_act7"
+  },
+  "325721003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "バッカニア",
+   "reason": "stride5_clean_act13"
+  },
+  "325721004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "バッカニア",
+   "reason": "stride5_clean_act13"
+  },
+  "325721005": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "バッカニア",
+   "reason": "stride5_clean_act13"
+  },
+  "325721006": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "バッカニア",
+   "reason": "stride5_clean_act13"
+  },
+  "325721007": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "バッカニア",
+   "reason": "stride5_clean_act13"
+  },
+  "325731000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ラスト",
+   "reason": "len_16_50_act24"
+  },
+  "325731001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ラスト",
+   "reason": "len_16_50_act24"
+  },
+  "325731002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ラスト",
+   "reason": "len_16_50_act24"
+  },
+  "325731003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ラスト",
+   "reason": "len_16_50_act24"
+  },
+  "325741000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "グリード",
+   "reason": "stride5_clean_act43"
+  },
+  "325741001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "グリード",
+   "reason": "stride5_clean_act43"
+  },
+  "325741002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "グリード",
+   "reason": "stride5_clean_act43"
+  },
+  "325741003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "グリード",
+   "reason": "stride5_clean_act43"
+  },
+  "325781000": {
+   "8a6gAwN9": "5",
+   "4Y2DGP7m": "2,2",
+   "monster": "スロウス",
+   "reason": "cap_non_ordered_spam_from_8,8_skills4"
+  },
+  "325791000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "スカー",
+   "reason": "stride5_clean_act18"
+  },
+  "325791001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "スカー",
+   "reason": "stride5_clean_act18"
+  },
+  "325791002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "スカー",
+   "reason": "stride5_clean_act18"
+  },
+  "325801000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "エンヴィー（真の姿）",
+   "reason": "len_16_50_act18"
+  },
+  "325801001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "エンヴィー（真の姿）",
+   "reason": "len_16_50_act18"
+  },
+  "325801002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "エンヴィー（真の姿）",
+   "reason": "len_16_50_act18"
+  },
+  "325801003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "エンヴィー（真の姿）",
+   "reason": "len_16_50_act18"
+  },
+  "325871000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "グラーフ",
+   "reason": "stride5_clean_act8"
+  },
+  "325871001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "グラーフ",
+   "reason": "stride5_clean_act8"
+  },
+  "325871002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "グラーフ",
+   "reason": "stride5_clean_act8"
+  },
+  "325871003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "グラーフ",
+   "reason": "stride5_clean_act8"
+  },
+  "325881000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "処刑人",
+   "reason": "stride5_clean_act10"
+  },
+  "325881001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "処刑人",
+   "reason": "stride5_clean_act10"
+  },
+  "325881002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "処刑人",
+   "reason": "stride5_clean_act10"
+  },
+  "325881003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "処刑人",
+   "reason": "stride5_clean_act10"
+  },
+  "325931000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "金獅子姫",
+   "reason": "len_le15_stride5_act8"
+  },
+  "325931001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "金獅子姫",
+   "reason": "len_le15_stride5_act8"
+  },
+  "345041000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ディアス",
+   "reason": "len_le15_stride5_act8"
+  },
+  "345041001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "ディアス",
+   "reason": "len_le15_stride5_act8"
+  },
+  "345151000": {
+   "8a6gAwN9": "5",
+   "4Y2DGP7m": "2,2",
+   "monster": "祇園仮面アラシヤマ",
+   "reason": "cap_non_ordered_spam_from_8,8_skills4"
+  },
+  "345161000": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "忍者トットリ",
+   "reason": "cap_non_ordered_spam_from_8,8_skills1"
+  },
+  "345171000": {
+   "8a6gAwN9": "102",
+   "4Y2DGP7m": "1,1",
+   "monster": "東北ミヤギ",
+   "reason": "cap_non_ordered_spam_from_8,8_skills1"
+  },
+  "403200001": {
+   "8a6gAwN9": "134",
+   "4Y2DGP7m": "50,50",
+   "monster": "ダークビスマルク",
+   "reason": "stride10_clean_act28"
+  },
+  "404161100": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ゼーブル・ファー",
+   "reason": "len_le15_stride3_act6"
+  },
+  "404161101": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ゼーブル・ファー",
+   "reason": "len_le15_stride3_act6"
+  },
+  "404161102": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ゼーブル・ファー",
+   "reason": "len_le15_stride3_act6"
+  },
+  "404161103": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "ゼーブル・ファー",
+   "reason": "len_le15_stride3_act6"
+  },
+  "404231000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "異魔神(巨獣)",
+   "reason": "stride5_fallback_act26"
+  },
+  "404231001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "異魔神(巨獣)",
+   "reason": "stride5_fallback_act26"
+  },
+  "406320001": {
+   "8a6gAwN9": "134",
+   "4Y2DGP7m": "50,50",
+   "monster": "ダークデスマシーン・アビス",
+   "reason": "stride10_clean_act32"
+  },
+  "406351000": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "真ヴェルトール",
+   "reason": "stride3_clean_act23"
+  },
+  "406351001": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "真ヴェルトール",
+   "reason": "stride3_clean_act23"
+  },
+  "406351002": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "真ヴェルトール",
+   "reason": "stride3_clean_act23"
+  },
+  "406351003": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "真ヴェルトール",
+   "reason": "stride3_clean_act21"
+  },
+  "406351004": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "真ヴェルトール",
+   "reason": "stride3_clean_act21"
+  },
+  "406351005": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "真ヴェルトール",
+   "reason": "stride3_clean_act21"
+  },
+  "406351006": {
+   "8a6gAwN9": "109",
+   "4Y2DGP7m": "18,18",
+   "monster": "真ヴェルトール",
+   "reason": "stride3_clean_act21"
+  },
+  "410081000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "宝石王999",
+   "reason": "len_le15_stride5_act11"
+  },
+  "410081001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "宝石王999",
+   "reason": "stride5_clean_act16"
+  },
+  "410081002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "宝石王999",
+   "reason": "stride5_clean_act16"
+  },
+  "410081003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "宝石王999",
+   "reason": "stride5_clean_act16"
+  },
+  "410081004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "宝石王999",
+   "reason": "stride5_clean_act16"
+  },
+  "410091000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "宝石王1000",
+   "reason": "len_le15_stride5_act11"
+  },
+  "410091001": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "宝石王1000",
+   "reason": "len_16_50_act38"
+  },
+  "410091002": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "宝石王1000",
+   "reason": "len_16_50_act38"
+  },
+  "410091003": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "宝石王1000",
+   "reason": "len_16_50_act38"
+  },
+  "410091004": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "50,50",
+   "monster": "宝石王1000",
+   "reason": "len_16_50_act38"
+  },
+  "510011000": {
+   "8a6gAwN9": "116",
+   "4Y2DGP7m": "20,20",
+   "monster": "鬼岩城",
+   "reason": "len_le15_stride5_act5"
+  },
+  "999062400": {
+   "8a6gAwN9": "103",
+   "4Y2DGP7m": "2,2",
+   "monster": "スライムナイト・邪",
+   "reason": "cap_non_ordered_spam_from_18,18_skills2"
+  }
+ }
+}

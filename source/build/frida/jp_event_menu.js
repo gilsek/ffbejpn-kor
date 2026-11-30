@@ -516,6 +516,66 @@ function installJpEventMenu(m, note) {
       }
     });
   } catch (e) { note('JP_BROKEN_PIECE_OVERLAY_SKIP_FAILED ' + e); }
+  // 4-tab Vortex layout (이벤트, 육성 [육성/브레이브], 강적 [강림·보스/무기/강화], 스페셜 [다크 비전즈/크로니클/캐릭터·기타]):
+  // skip already static-patched words.
+  const TAB4_PATCHES = [
+    [0x257e9dc, [0x00000000, 0x00000001, 0x00000001, 0x00000002, 0x00000002, 0x00000005, 0x00000003, 0x00000003, 0x00000004, 0x00000004],
+                [0x00000000, 0x00000001, 0x00000001, 0x00000005, 0x00000002, 0x00000003, 0x00000003, 0x00000004, 0x00000004, 0x00000004]],
+    [0x1525d7c, [0xf10016df], [0xf10012df]],
+    [0x1bdc184, [0x71002a7f, 0x51000669, 0x540000cc, 0x7100113f, 0x5400008d, 0x128000a9, 0x5280002a, 0x14000007, 0x7100327f, 0x5400014c, 0x7100293f],
+                [0x71002e7f, 0x5400024b, 0x51000669, 0x5280014b, 0x1acb092a, 0x1b0ba549, 0xb900010a, 0xf000938a, 0xf9464d4a, 0xb9000149, 0x14000009]],
+    [0x1bdcd10, [0x910062e1], [0x9100c2e1]],
+    [0x1bdcd24, [0x9100c2e1], [0x910122e1]],
+    [0x1bdcd34, [0x910122e1], [0x910182e1]],
+    [0x1bdcd54, [0x97d428c3], [0xd503201f]],
+    [0x1bdcd5c, [0x9101e289], [0x91018289]],
+    [0x1bdd4f8, [0x7100051f], [0x7100091f]],
+    [0x1bdd6e8, [0x7100053f, 0x54000081, 0xb9400108, 0x11001908, 0x14000007, 0x7100093f],
+                [0x34000149, 0xb9400108, 0x11000508, 0x0b090508, 0x0b090d08, 0x14000006]],
+    [0x1be0f1c, [0x7100091f, 0x540014e0, 0x7100051f, 0x540048e1],
+                [0x7100051f, 0x540014e0, 0x7100011f, 0x540048e0]],
+    [0x1be116c, [0x9101e122], [0x91012122]],
+    [0x1be16d4, [0x9101e102], [0x91012102]],
+  ];
+  try {
+    let bad = null;
+    for (const [off, expectWords, newWords] of TAB4_PATCHES) {
+      for (let i = 0; i < newWords.length; i++) {
+        const cur = m.base.add(off + i * 4).readU32();
+        if (cur !== (expectWords[i] >>> 0) && cur !== (newWords[i] >>> 0)) {
+          bad = '0x' + (off + i * 4).toString(16) + ':0x' + cur.toString(16);
+          break;
+        }
+      }
+      if (bad) break;
+    }
+    if (bad) {
+      note('JP_TAB4_PATCH_MISMATCH ' + bad);
+    } else {
+      for (const [off, , newWords] of TAB4_PATCHES) {
+        for (let i = 0; i < newWords.length; i++) {
+          const p = m.base.add(off + i * 4);
+          const want = newWords[i] >>> 0;
+          if (p.readU32() !== want) {
+            Memory.patchCode(p, 4, code => { code.writeU32(want); });
+          }
+        }
+      }
+    }
+  } catch (e) { note('JP_TAB4_PATCH_FAILED ' + e); }
+  try {
+    const pMainTab = m.findExportByName('_ZN9GateScene22m_selectedMainTabIndexE');
+    if (pMainTab) {
+      for (const [siteOff, rodataOff] of [[0x1be1600, 0x25edf1c], [0x1be162c, 0x25edf36], [0x1be1654, 0x25edd1a]]) {
+        const strPtr = m.base.add(rodataOff);
+        Interceptor.attach(m.base.add(siteOff), {
+          onEnter() {
+            if (pMainTab.readS32() === 3) this.context.x1 = strPtr;
+          }
+        });
+      }
+    }
+  } catch (e) { note('JP_SUBTAB_LABEL_HOOK_FAILED ' + e); }
   note('JP_EVENT_MENU_INSTALLED');
 }
 

@@ -35,6 +35,11 @@
 "name": "spd_20200521_bn_list_FF7R_03.png",
 "w": 640
 },
+"205009": {
+"h": 240,
+"name": "spd_20200511_bn_list_bossrush_01_last.png",
+"w": 640
+},
 "206978": {
 "h": 240,
 "name": "spd_20200430_bn_list_FF7R_02.png",
@@ -45,24 +50,9 @@
 "name": "spd_20200430_bn_list_FF7R_04.png",
 "w": 640
 },
-"213580": {
-"h": 240,
-"name": "spd_20200430_bn_list_FF7R_04_2.png",
-"w": 640
-},
 "215734": {
 "h": 240,
 "name": "spd_20200531_bn_list_FFBE_03.png",
-"w": 640
-},
-"216384": {
-"h": 240,
-"name": "spd_20200521_bn_list_FF7R_03_last.png",
-"w": 640
-},
-"217534": {
-"h": 240,
-"name": "spd_20200511_bn_list_shortstory_02.png",
 "w": 640
 },
 "219857": {
@@ -73,11 +63,6 @@
 "221997": {
 "h": 240,
 "name": "spd_20200430_bn_list_FF7R_02_last.png",
-"w": 640
-},
-"222058": {
-"h": 240,
-"name": "spd_20200511_bn_list_shortstory_02_last.png",
 "w": 640
 },
 "225706": {
@@ -105,9 +90,19 @@
 "name": "spd_20200430_bn_list_FF7R_04_2_last.png",
 "w": 640
 },
+"227737": {
+"h": 240,
+"name": "spd_20200531_bn_list_bossrush_03_last.png",
+"w": 640
+},
 "22909": {
 "h": 240,
 "name": "spd_bn_list_dummy.png",
+"w": 640
+},
+"231005": {
+"h": 240,
+"name": "spd_20200531_bn_list_bossrush_02_last.png",
 "w": 640
 },
 "232826": {
@@ -140,6 +135,11 @@
 "name": "spd_20200511_bn_list_bossrush_03_last.png",
 "w": 640
 },
+"243400": {
+"h": 240,
+"name": "spd_20200511_bn_list_bossrush_02_last.png",
+"w": 640
+},
 "243998": {
 "h": 240,
 "name": "spd_20200531_bn_list_FFBE_02_last.png",
@@ -148,11 +148,6 @@
 "245292": {
 "h": 240,
 "name": "spd_20200521_bn_list_FF7R_01.png",
-"w": 640
-},
-"245907": {
-"h": 240,
-"name": "spd_20200430_bn_list_SBB_018.png",
 "w": 640
 },
 "247071": {
@@ -170,34 +165,19 @@
 "name": "spd_20200511_bn_list_FFBE_01.png",
 "w": 640
 },
-"252014": {
+"251082": {
 "h": 240,
-"name": "spd_20210520_bn_list_FFBE_01_last.png",
-"w": 640
-},
-"252705": {
-"h": 240,
-"name": "spd_20200511_bn_list_ffbe_05_last.png",
-"w": 640
-},
-"253530": {
-"h": 240,
-"name": "spd_20210419_bn_list_FFBE_01_last.png",
-"w": 640
-},
-"255727": {
-"h": 240,
-"name": "spd_20200511_bn_list_ffbe_06_last.png",
-"w": 640
-},
-"256489": {
-"h": 240,
-"name": "spd_20200521_bn_list_FF7R_01_last.png",
+"name": "spd_20200511_bn_list_FFBE_04_last.png",
 "w": 640
 },
 "257498": {
 "h": 240,
 "name": "spd_20210419_bn_list_FFBE_01.png",
+"w": 640
+},
+"257578": {
+"h": 240,
+"name": "spd_20200611_bn_list_FFBE_04_last.png",
 "w": 640
 },
 "257759": {
@@ -215,19 +195,9 @@
 "name": "spd_20200611_bn_list_FFBE_02.png",
 "w": 640
 },
-"259163": {
-"h": 240,
-"name": "spd_20200511_bn_list_FFBE_01_last.png",
-"w": 640
-},
 "261278": {
 "h": 240,
 "name": "spd_20210210_bn_list_FFBE_04.png",
-"w": 640
-},
-"261871": {
-"h": 240,
-"name": "spd_20210210bn_list_FFBE_04_last.png",
 "w": 640
 },
 "264614": {
@@ -240,6 +210,21 @@
 "name": "spd_20200511_bn_list_FFBE_03.png",
 "w": 640
 },
+"266466": {
+"h": 240,
+"name": "spd_20200611_bn_list_FFBE_03_last.png",
+"w": 640
+},
+"268179": {
+"h": 240,
+"name": "spd_20200611_bn_list_FFBE_02_last.png",
+"w": 640
+},
+"273976": {
+"h": 240,
+"name": "spd_20200511_bn_list_FFBE_03_last.png",
+"w": 640
+},
 "274413": {
 "h": 240,
 "name": "spd_20200511_bn_list_FFBE_02_last.png",
@@ -248,11 +233,6 @@
 "30131": {
 "h": 180,
 "name": "spd_bn_rengoku_top.png",
-"w": 640
-},
-"31664": {
-"h": 240,
-"name": "spd_20210129_bn_list_Chronicle_FF9_02.png",
 "w": 640
 },
 "31670": {
@@ -265,6 +245,11 @@
 "name": "spd_20210430_bn_list_Chronicle_FF6.png",
 "w": 640
 },
+"36169": {
+"h": 240,
+"name": "spd_20210831_bn_list_Chronicle_FF4_01.png",
+"w": 640
+},
 "36206": {
 "h": 180,
 "name": "spd_bn_toubatu_top.png",
@@ -275,9 +260,19 @@
 "name": "spd_20210510_bn_list_Chronicle_FF0.png",
 "w": 640
 },
+"36787": {
+"h": 240,
+"name": "spd_20210910_bn_list_Chronicle_FF4_03.png",
+"w": 640
+},
 "37107": {
 "h": 240,
 "name": "spd_20211029_bn_list_Chronicle_FF8_01.png",
+"w": 640
+},
+"37273": {
+"h": 240,
+"name": "spd_20210129_bn_list_Chronicle_FF9.png",
 "w": 640
 },
 "37839": {
@@ -290,34 +285,9 @@
 "name": "spd_20210430_bn_list_Chronicle_FF6_2.png",
 "w": 640
 },
-"38157": {
+"39197": {
 "h": 240,
-"name": "spd_20210630_bn_list_Chronicle_FF10.png",
-"w": 640
-},
-"38501": {
-"h": 240,
-"name": "spd_20210730_bn_list_Chronicle_FFBE4th_01.png",
-"w": 640
-},
-"38615": {
-"h": 240,
-"name": "spd_20210331_bn_list_Chronicle_FF7_2.png",
-"w": 640
-},
-"38964": {
-"h": 240,
-"name": "spd_20220210_bn_list_Chronicle_FF2_01.png",
-"w": 640
-},
-"39684": {
-"h": 240,
-"name": "spd_20210531_bn_list_Chronicle_FFBE3rd_01.png",
-"w": 640
-},
-"39764": {
-"h": 240,
-"name": "spd_20201231_bn_list_Chronicle_FF15.png",
+"name": "spd_20210225_bn_list_Chronicle_FFBE2nd_01.png",
 "w": 640
 },
 "40894": {
@@ -325,19 +295,19 @@
 "name": "spd_20210319_bn_list_Chronicle_FF11.png",
 "w": 640
 },
-"42174": {
+"40915": {
 "h": 240,
-"name": "spd_20210810_bn_list_Chronicle_FF5_01.png",
+"name": "spd_20211130_bn_list_Chronicle_FF1_01.png",
 "w": 640
 },
-"43649": {
+"41027": {
 "h": 240,
-"name": "spd_20210531_bn_list_Chronicle_FFBE3rd_02.png",
+"name": "spd_20210630_bn_list_Chronicle_FF10_2.png",
 "w": 640
 },
-"44044": {
+"41401": {
 "h": 240,
-"name": "spd_20210520_bn_list_Chronicle_FFBE3rd_01.png",
+"name": "spd_20210331_bn_list_Chronicle_FF7.png",
 "w": 640
 },
 "45608": {
@@ -490,11 +460,6 @@
 "name": "gacha_20220810_FF7_exchange_crown_top.png",
 "w": 640
 },
-"49415": {
-"h": 240,
-"name": "spd_20161021_bn_list_ffbe_02.png",
-"w": 640
-},
 "49488": {
 "h": 160,
 "name": "gacha_20230320_FF7R_exchange_crown_top.png",
@@ -535,9 +500,19 @@
 "name": "spd_20201130_bn_list_FF5_01.png",
 "w": 640
 },
+"53413": {
+"h": 240,
+"name": "spd_20210319_bn_list_FF11_02_last.png",
+"w": 640
+},
 "53433": {
 "h": 240,
 "name": "spd_20201130_bn_shingi.png",
+"w": 640
+},
+"53628": {
+"h": 240,
+"name": "spd_20201130_bn_list_FF5_01_last.png",
 "w": 640
 },
 "53882": {
@@ -558,6 +533,11 @@
 "54068": {
 "h": 240,
 "name": "spd_20200430_bn_shingi.png",
+"w": 640
+},
+"54120": {
+"h": 240,
+"name": "spd_20191017_bn_list_ffbe_extra_06_last.png",
 "w": 640
 },
 "54174": {
@@ -600,9 +580,9 @@
 "name": "spd_20201020_bn_list_BlueMagic.png",
 "w": 640
 },
-"55197": {
+"55072": {
 "h": 240,
-"name": "spd_20161021_bn_list_ffbe_03.png",
+"name": "spd_20201228_bn_list_FF15_03_last.png",
 "w": 640
 },
 "55522": {
@@ -655,6 +635,11 @@
 "name": "spd_20210129_bn_list_FF9_03_last.png",
 "w": 640
 },
+"56012": {
+"h": 240,
+"name": "spd_20201221_bn_list_FA_02_last.png",
+"w": 640
+},
 "56109": {
 "h": 240,
 "name": "spd_20201221_bn_list_FA_02.png",
@@ -695,6 +680,11 @@
 "name": "spd_20250120_bn_list_guruguru_weapon.png",
 "w": 640
 },
+"56535": {
+"h": 240,
+"name": "spd_20220520_bn_list_DQMSL_02.png",
+"w": 640
+},
 "56605": {
 "h": 240,
 "name": "spd_20230519_bn_list_dai_weapon.png",
@@ -708,11 +698,6 @@
 "56739": {
 "h": 240,
 "name": "spd_20200930_bn_shingi.png",
-"w": 640
-},
-"56763": {
-"h": 240,
-"name": "spd_20210610_bn_list_DQMSL_02_last.png",
 "w": 640
 },
 "56766": {
@@ -735,24 +720,29 @@
 "name": "spd_20220711_bn_list_xeno_02.png",
 "w": 640
 },
+"56995": {
+"h": 240,
+"name": "spd_20201030_bn_list_LRFF13_01_last.png",
+"w": 640
+},
 "57032": {
 "h": 240,
 "name": "spd_20201030_bn_shingi.png",
 "w": 640
 },
-"57057": {
+"57111": {
 "h": 240,
-"name": "spd_20210121_bn_list_FF15_02_last.png",
-"w": 640
-},
-"57115": {
-"h": 240,
-"name": "spd_20211228_bn_list_bushin_ep2.png",
+"name": "spd_20210810_bn_list_FF5_02_last.png",
 "w": 640
 },
 "57131": {
 "h": 240,
 "name": "spd_20210621_bn_list_LOM_02.png",
+"w": 640
+},
+"57144": {
+"h": 240,
+"name": "spd_20220729_bn_list_FF7_01_last.png",
 "w": 640
 },
 "57169": {
@@ -785,11 +775,6 @@
 "name": "spd_20240119_bn_list_evolve.png",
 "w": 640
 },
-"57348": {
-"h": 240,
-"name": "spd_20210906_bn_list_sinoalice_01_last.png",
-"w": 640
-},
 "57435": {
 "h": 240,
 "name": "spd_20201221_bn_shingi.png",
@@ -820,9 +805,14 @@
 "name": "spd_20220630_bn_list_FF6_tansaku_last.png",
 "w": 640
 },
-"57740": {
+"57701": {
 "h": 240,
-"name": "spd_20201020_bn_list_BlueMagic_06.png",
+"name": "spd_20210315_bn_list_FF7R_01_last.png",
+"w": 640
+},
+"57711": {
+"h": 240,
+"name": "spd_20211029_bn_list_FF8_01_last.png",
 "w": 640
 },
 "57787": {
@@ -843,11 +833,6 @@
 "57955": {
 "h": 240,
 "name": "spd_20201120_bn_shingi.png",
-"w": 640
-},
-"57974": {
-"h": 240,
-"name": "spd_20210610_bn_list_DQMSL_01_last.png",
 "w": 640
 },
 "58030": {
@@ -900,9 +885,9 @@
 "name": "spd_20211029_bn_list_FF8_01.png",
 "w": 640
 },
-"58385": {
+"58392": {
 "h": 240,
-"name": "spd_20210621_bn_list_LOM_02_last.png",
+"name": "spd_20221110_bn_list_BlueMagic.png",
 "w": 640
 },
 "58471": {
@@ -910,9 +895,9 @@
 "name": "spd_20210510_bn_list_FF0_02.png",
 "w": 640
 },
-"58527": {
+"58525": {
 "h": 240,
-"name": "spd_20221031_bn_list_FFBE_01_last.png",
+"name": "spd_20210510_bn_list_FF0_01_last.png",
 "w": 640
 },
 "58564": {
@@ -928,11 +913,6 @@
 "58602": {
 "h": 240,
 "name": "spd_20250120_bn_list_guruguru_01.png",
-"w": 640
-},
-"58622": {
-"h": 240,
-"name": "spd_20211210_bn_list_FFBE_02_last.png",
 "w": 640
 },
 "58652": {
@@ -960,9 +940,14 @@
 "name": "spd_20231130_bn_list_xeno_crown.png",
 "w": 640
 },
-"58716": {
+"58731": {
 "h": 240,
-"name": "spd_20221110_bn_list_BlueMagic_04.png",
+"name": "spd_20221130_bn_list_FF7_reprint_01_last.png",
+"w": 640
+},
+"58752": {
+"h": 240,
+"name": "spd_20221120_bn_list_ROTO_01_last.png",
 "w": 640
 },
 "58784": {
@@ -973,11 +958,6 @@
 "58808": {
 "h": 240,
 "name": "spd_20210409_bn_list_FF7_02.png",
-"w": 640
-},
-"58823": {
-"h": 240,
-"name": "spd_20221021_bn_list_FF6_tansaku_last.png",
 "w": 640
 },
 "58856": {
@@ -995,9 +975,19 @@
 "name": "spd_20231220_bn_list_FF10_01.png",
 "w": 640
 },
+"58920": {
+"h": 240,
+"name": "spd_20220218_bn_list_FFBE_02_last.png",
+"w": 640
+},
 "58927": {
 "h": 240,
 "name": "spd_20221220_bn_list_LoM_01.png",
+"w": 640
+},
+"59010": {
+"h": 240,
+"name": "spd_20220909_bn_list_FF5_crown_last.png",
 "w": 640
 },
 "59038": {
@@ -1005,24 +995,9 @@
 "name": "spd_20241227_bn_list_papuwa_01.png",
 "w": 640
 },
-"59086": {
-"h": 240,
-"name": "spd_20230831_bn_list_FF6_tansaku_reprint_last.png",
-"w": 640
-},
-"59087": {
-"h": 240,
-"name": "spd_20220420_bn_list_Chronicle_FF10_ex.png",
-"w": 640
-},
 "59099": {
 "h": 240,
 "name": "spd_20220218_bn_list_FFBE_02.png",
-"w": 640
-},
-"59112": {
-"h": 240,
-"name": "spd_20201228_bn_list_FF15_02_last.png",
 "w": 640
 },
 "59128": {
@@ -1070,6 +1045,11 @@
 "name": "spd_20240219_bn_list_ROTO_crown.png",
 "w": 640
 },
+"59451": {
+"h": 240,
+"name": "spd_20200918_bn_list_FFVI_03_last.png",
+"w": 640
+},
 "59466": {
 "h": 240,
 "name": "spd_20240510_bn_list_FFBE_01.png",
@@ -1078,6 +1058,11 @@
 "59498": {
 "h": 240,
 "name": "spd_20241209_bn_list_FF8_01.png",
+"w": 640
+},
+"59600": {
+"h": 240,
+"name": "spd_20221130_bn_list_FF7_Reno_crown_last.png",
 "w": 640
 },
 "59605": {
@@ -1098,6 +1083,11 @@
 "59744": {
 "h": 240,
 "name": "spd_20241120_bn_list_VoM_01.png",
+"w": 640
+},
+"59814": {
+"h": 240,
+"name": "spd_20221120_bn_list_ROTO_weapon1_last.png",
 "w": 640
 },
 "59823": {
@@ -1125,19 +1115,9 @@
 "name": "spd_20231120_bn_list_evolve_xeno.png",
 "w": 640
 },
-"59979": {
-"h": 240,
-"name": "spd_20220729_bn_list_FF7_crown_last.png",
-"w": 640
-},
 "59988": {
 "h": 240,
 "name": "spd_20231031_bn_list_PE_weapon.png",
-"w": 640
-},
-"60003": {
-"h": 240,
-"name": "spd_20220411_bn_list_FF10_02_last.png",
 "w": 640
 },
 "60006": {
@@ -1145,19 +1125,24 @@
 "name": "spd_20220630_bn_list_FF6_02_last.png",
 "w": 640
 },
+"60021": {
+"h": 240,
+"name": "spd_20220720_bn_list_FFBE_crown.png",
+"w": 640
+},
 "60043": {
 "h": 240,
 "name": "spd_20241011_bn_list_FF13_01.png",
 "w": 640
 },
-"60061": {
-"h": 240,
-"name": "spd_20191021_bn_list_chara_10.png",
-"w": 640
-},
 "60066": {
 "h": 240,
 "name": "spd_20221220_bn_list_LoM_weapon.png",
+"w": 640
+},
+"60072": {
+"h": 240,
+"name": "spd_20220810_bn_list_FF7_crown_last.png",
 "w": 640
 },
 "60112": {
@@ -1168,6 +1153,11 @@
 "60124": {
 "h": 240,
 "name": "spd_20230519_bn_list_dai_weapon2.png",
+"w": 640
+},
+"60158": {
+"h": 240,
+"name": "spd_20210331_bn_list_FF7R_02_last.png",
 "w": 640
 },
 "60220": {
@@ -1195,6 +1185,26 @@
 "name": "spd_20230531_bn_list_dai_crown2.png",
 "w": 640
 },
+"60319": {
+"h": 240,
+"name": "spd_20221130_bn_list_FF7_Sephiroth_crown_last.png",
+"w": 640
+},
+"60328": {
+"h": 240,
+"name": "spd_20221209_bn_list_CCFF7R_weapon1_last.png",
+"w": 640
+},
+"60343": {
+"h": 240,
+"name": "spd_20220531_bn_list_FF4_01_last.png",
+"w": 640
+},
+"60457": {
+"h": 240,
+"name": "spd_20221130_bn_list_FF7_reprint_01.png",
+"w": 640
+},
 "60499": {
 "h": 240,
 "name": "spd_20240111_bn_list_saga_weapon2.png",
@@ -1210,19 +1220,14 @@
 "name": "spd_2025_bn_list_keisyou.png",
 "w": 640
 },
-"60533": {
+"60536": {
 "h": 240,
-"name": "spd_20200630_bn_list_FFII_01_last.png",
+"name": "spd_20220831_bn_list_FF5_01_last.png",
 "w": 640
 },
 "60548": {
 "h": 240,
 "name": "spd_20220610_bn_list_ChronoCross_02.png",
-"w": 640
-},
-"60549": {
-"h": 240,
-"name": "spd_20220420_bn_list_Chronicle_FF10_ex02.png",
 "w": 640
 },
 "60581": {
@@ -1250,16 +1255,6 @@
 "name": "spd_20221120_bn_list_ROTO_weapon1.png",
 "w": 640
 },
-"60769": {
-"h": 240,
-"name": "spd_20171001_bn_list_chara_03.png",
-"w": 640
-},
-"60796": {
-"h": 240,
-"name": "spd_20210910_bn_list_FF4_01_last.png",
-"w": 640
-},
 "60802": {
 "h": 240,
 "name": "spd_20220428_bn_list_FF10-2_01.png",
@@ -1278,6 +1273,11 @@
 "60900": {
 "h": 240,
 "name": "spd_20220610_bn_list_ChronoCross_02_last.png",
+"w": 640
+},
+"60958": {
+"h": 240,
+"name": "spd_20211228_bn_list_bushin_last.png",
 "w": 640
 },
 "60987": {
@@ -1315,9 +1315,9 @@
 "name": "spd_20220822_bn_list_FFBE_genko.png",
 "w": 640
 },
-"61260": {
+"61236": {
 "h": 240,
-"name": "spd_20220610_bn_list_ChronoCross_03_last.png",
+"name": "spd_20221130_bn_list_CCFF7R_01_last.png",
 "w": 640
 },
 "61267": {
@@ -1328,11 +1328,6 @@
 "61286": {
 "h": 240,
 "name": "spd_20230511_bn_list_FF_01.png",
-"w": 640
-},
-"61302": {
-"h": 240,
-"name": "spd_20201020_bn_list_BlueMagic_02.png",
 "w": 640
 },
 "61305": {
@@ -1355,9 +1350,9 @@
 "name": "spd_20210225_bn_list_FFBE_02.png",
 "w": 640
 },
-"61448": {
+"61460": {
 "h": 240,
-"name": "spd_20220531_bn_list_Chronicle_FF4_06.png",
+"name": "spd_20210225_bn_list_FFBE_02_last.png",
 "w": 640
 },
 "61499": {
@@ -1400,16 +1395,6 @@
 "name": "spd_20240430_bn_list_FFBE_01.png",
 "w": 640
 },
-"61677": {
-"h": 240,
-"name": "spd_20211130_bn_list_FF1_01_last.png",
-"w": 640
-},
-"61711": {
-"h": 240,
-"name": "spd_20171001_bn_list_chara_01.png",
-"w": 640
-},
 "61736": {
 "h": 240,
 "name": "spd_20220831_bn_list_FF5_01.png",
@@ -1423,11 +1408,6 @@
 "61799": {
 "h": 240,
 "name": "spd_20221220_bn_list_seiken_crown1.png",
-"w": 640
-},
-"61819": {
-"h": 240,
-"name": "spd_20210331_bn_list_Chronicle_FF7_Rufus.png",
 "w": 640
 },
 "61823": {
@@ -1453,11 +1433,6 @@
 "61885": {
 "h": 240,
 "name": "spd_20220228_bn_list_Chronicle_FF12_03.png",
-"w": 640
-},
-"61938": {
-"h": 240,
-"name": "spd_20201231_bn_list_Chronicle_FF15_Maniple.png",
 "w": 640
 },
 "61945": {
@@ -1490,14 +1465,24 @@
 "name": "spd_20220711_bn_list_xeno_crown02.png",
 "w": 640
 },
+"62172": {
+"h": 240,
+"name": "spd_20211029_bn_list_FF8_02_last.png",
+"w": 640
+},
 "62201": {
 "h": 240,
 "name": "spd_20241227_bn_list_papuwa_weapon.png",
 "w": 640
 },
-"62254": {
+"62216": {
 "h": 240,
-"name": "spd_20210111_bn_list_FFBE_04_last.png",
+"name": "spd_20200630_bn_list_FFII_03_last.png",
+"w": 640
+},
+"62257": {
+"h": 240,
+"name": "spd_20221130_bn_list_FF7_Sonon_vision_last.png",
 "w": 640
 },
 "62287": {
@@ -1505,14 +1490,24 @@
 "name": "spd_20210531_bn_list_Chronicle_FFBE3rd_Voir.png",
 "w": 640
 },
-"62311": {
+"62292": {
 "h": 240,
-"name": "spd_20220511_bn_list_FF9_02_last.png",
+"name": "spd_20221130_bn_list_FFBE_last.png",
 "w": 640
 },
-"62313": {
+"62328": {
 "h": 240,
-"name": "spd_20210730_bn_list_FFBE_01_last.png",
+"name": "spd_20220930_bn_list_FFBE_01_last.png",
+"w": 640
+},
+"62391": {
+"h": 240,
+"name": "spd_20221110_bn_list_FF11_01_last.png",
+"w": 640
+},
+"62406": {
+"h": 240,
+"name": "spd_20200831_bn_list_FF6_01_last.png",
 "w": 640
 },
 "62408": {
@@ -1530,29 +1525,24 @@
 "name": "spd_20240610_bn_list_FF6_01.png",
 "w": 640
 },
-"62476": {
-"h": 240,
-"name": "spd_20210430_bn_list_FF6_01_last.png",
-"w": 640
-},
 "62482": {
 "h": 240,
 "name": "spd_20220411_bn_list_FF10_01.png",
 "w": 640
 },
-"62491": {
+"62516": {
 "h": 240,
-"name": "spd_20211110_bn_list_FF8_02_last.png",
-"w": 640
-},
-"62505": {
-"h": 240,
-"name": "spd_20210910_bn_list_FF4_02_last.png",
+"name": "spd_20221122_bn_list_FF7RI_vision_last.png",
 "w": 640
 },
 "62540": {
 "h": 240,
 "name": "spd_20220810_bn_list_FF7_01_last.png",
+"w": 640
+},
+"62562": {
+"h": 240,
+"name": "spd_20210121_bn_list_FF15_01_last.png",
 "w": 640
 },
 "62603": {
@@ -1580,9 +1570,34 @@
 "name": "spd_20200821_bn_list_FFBE_02.png",
 "w": 640
 },
+"62720": {
+"h": 240,
+"name": "spd_20211228_bn_list_FFBE_01_last.png",
+"w": 640
+},
+"62835": {
+"h": 240,
+"name": "spd_20221122_bn_list_FF7RI_vision.png",
+"w": 640
+},
+"62844": {
+"h": 240,
+"name": "spd_20200908_bn_list_FFBE_01_last.png",
+"w": 640
+},
+"62848": {
+"h": 240,
+"name": "spd_20221130_bn_list_FF7_Sonon_vision.png",
+"w": 640
+},
 "62895": {
 "h": 240,
 "name": "spd_20210831_bn_list_FF4_02.png",
+"w": 640
+},
+"62902": {
+"h": 240,
+"name": "spd_20220711_bn_list_xeno_crown02_last.png",
 "w": 640
 },
 "62977": {
@@ -1605,9 +1620,14 @@
 "name": "spd_20220331_bn_list_FF10_03_last.png",
 "w": 640
 },
-"63154": {
+"63093": {
 "h": 240,
-"name": "spd_20211130_bn_list_Chronicle_FF1_02.png",
+"name": "spd_20211110_bn_list_FF8_01_last.png",
+"w": 640
+},
+"63107": {
+"h": 240,
+"name": "spd_20200821_bn_list_FFBE_02_last.png",
 "w": 640
 },
 "63170": {
@@ -1625,9 +1645,9 @@
 "name": "spd_20210531_bn_list_FFBE_02.png",
 "w": 640
 },
-"63215": {
+"63251": {
 "h": 240,
-"name": "spd_20220711_bn_list_xeno_crown_last.png",
+"name": "spd_20220921_bn_list_FFBE_genko_last.png",
 "w": 640
 },
 "63261": {
@@ -1670,6 +1690,11 @@
 "name": "spd_20230131_bn_list_FF0_01.png",
 "w": 640
 },
+"63566": {
+"h": 240,
+"name": "spd_20221209_bn_list_CCFF7R_01_last.png",
+"w": 640
+},
 "63570": {
 "h": 240,
 "name": "spd_20240119_bn_list_saga_01.png",
@@ -1690,14 +1715,14 @@
 "name": "spd_20220909_bn_list_FF5_tansaku.png",
 "w": 640
 },
+"63625": {
+"h": 240,
+"name": "spd_20221209_bn_list_FF7_crown.png",
+"w": 640
+},
 "63633": {
 "h": 240,
 "name": "spd_20220630_bn_list_FF6_crown_last.png",
-"w": 640
-},
-"63645": {
-"h": 240,
-"name": "spd_20210531_bn_list_FFBE_02_last.png",
 "w": 640
 },
 "63647": {
@@ -1708,16 +1733,6 @@
 "63653": {
 "h": 240,
 "name": "spd_20201120_bn_list_LRFF13_02_last.png",
-"w": 640
-},
-"63663": {
-"h": 240,
-"name": "spd_20180928_bn_list_chara_07.png",
-"w": 640
-},
-"63670": {
-"h": 240,
-"name": "spd_20200831_bn_list_FF6_03_last.png",
 "w": 640
 },
 "63681": {
@@ -1738,16 +1753,6 @@
 "63718": {
 "h": 240,
 "name": "spd_20221011_bn_list_FFBE_01.png",
-"w": 640
-},
-"63744": {
-"h": 240,
-"name": "spd_20171001_bn_list_chara_04.png",
-"w": 640
-},
-"63745": {
-"h": 240,
-"name": "spd_20221011_bn_list_FFBE_01_last.png",
 "w": 640
 },
 "63760": {
@@ -1775,11 +1780,6 @@
 "name": "spd_20240111_bn_list_saga_01.png",
 "w": 640
 },
-"63853": {
-"h": 240,
-"name": "spd_20210831_bn_list_FF4_02_last.png",
-"w": 640
-},
 "63871": {
 "h": 240,
 "name": "spd_20241120_bn_list_VoM_weapon.png",
@@ -1800,24 +1800,9 @@
 "name": "spd_20210712_bn_list_FF10_02.png",
 "w": 640
 },
-"63932": {
+"63938": {
 "h": 240,
-"name": "spd_20220210_bn_list_FF2_02_last.png",
-"w": 640
-},
-"63933": {
-"h": 240,
-"name": "spd_20220228_bn_list_FF12_Reprint_last.png",
-"w": 640
-},
-"63969": {
-"h": 240,
-"name": "spd_20171001_bn_list_chara_02.png",
-"w": 640
-},
-"63982": {
-"h": 240,
-"name": "spd_20210531_bn_list_Chronicle_FFBE3rd_Keeper.png",
+"name": "spd_20221120_bn_list_ROTO_weapon2_last.png",
 "w": 640
 },
 "63983": {
@@ -1845,6 +1830,16 @@
 "name": "spd_20220729_bn_list_FF7_02_last.png",
 "w": 640
 },
+"64053": {
+"h": 240,
+"name": "spd_20220420_bn_list_FFBE_reprint_01_last.png",
+"w": 640
+},
+"64063": {
+"h": 240,
+"name": "spd_20210430_bn_list_FF6_02.png",
+"w": 640
+},
 "64065": {
 "h": 240,
 "name": "spd_20250411_bn_list_FFBE_01.png",
@@ -1860,6 +1855,16 @@
 "name": "spd_20220630_bn_list_FF6_01.png",
 "w": 640
 },
+"64109": {
+"h": 240,
+"name": "spd_20220131_bn_list_dqdai_02_last.png",
+"w": 640
+},
+"64112": {
+"h": 240,
+"name": "spd_20221130_bn_list_CCFF7R_weapon_last.png",
+"w": 640
+},
 "64114": {
 "h": 240,
 "name": "spd_20210111_bn_list_FFBE_04.png",
@@ -1868,6 +1873,11 @@
 "64121": {
 "h": 240,
 "name": "spd_20211228_bn_list_FFBE_01.png",
+"w": 640
+},
+"64136": {
+"h": 240,
+"name": "spd_20221110_bn_list_FF11_crown.png",
 "w": 640
 },
 "64140": {
@@ -1905,6 +1915,11 @@
 "name": "spd_20230710_bn_list_FFT_01.png",
 "w": 640
 },
+"64311": {
+"h": 240,
+"name": "spd_20221209_bn_list_FF7_crown_last.png",
+"w": 640
+},
 "64368": {
 "h": 240,
 "name": "spd_20221011_bn_list_FFBE_crown.png",
@@ -1930,16 +1945,6 @@
 "name": "spd_20220210_bn_list_FF2_02.png",
 "w": 640
 },
-"64429": {
-"h": 240,
-"name": "spd_20210810_bn_list_Chronicle_FF5_02.png",
-"w": 640
-},
-"64431": {
-"h": 240,
-"name": "spd_20221031_bn_list_FFBE_crown1_last.png",
-"w": 640
-},
 "64443": {
 "h": 240,
 "name": "spd_20240329_bn_list_FF7_01.png",
@@ -1953,11 +1958,6 @@
 "64501": {
 "h": 240,
 "name": "spd_20210409_bn_list_darkvisions.png",
-"w": 640
-},
-"64517": {
-"h": 240,
-"name": "spd_20221011_bn_list_FFBE_crown_last.png",
 "w": 640
 },
 "64531": {
@@ -1990,19 +1990,19 @@
 "name": "spd_20201120_bn_list_LRFF13_02.png",
 "w": 640
 },
+"64638": {
+"h": 240,
+"name": "spd_20210430_bn_list_FF6_02_last.png",
+"w": 640
+},
 "64653": {
 "h": 240,
 "name": "spd_20220331_bn_list_FF10_01.png",
 "w": 640
 },
-"64676": {
+"64724": {
 "h": 240,
-"name": "spd_20171001_bn_list_chara_05.png",
-"w": 640
-},
-"64740": {
-"h": 240,
-"name": "spd_20210930_bn_list_FFBE_02_last.png",
+"name": "spd_20220228_bn_list_FF12_Reprint.png",
 "w": 640
 },
 "64767": {
@@ -2018,11 +2018,6 @@
 "64817": {
 "h": 240,
 "name": "spd_20221228_bn_list_FF8_01.png",
-"w": 640
-},
-"64831": {
-"h": 240,
-"name": "spd_20220310_bn_list_FF12_02_last.png",
 "w": 640
 },
 "64848": {
@@ -2050,11 +2045,6 @@
 "name": "spd_20210721_bn_list_FFBE_01_last.png",
 "w": 640
 },
-"64966": {
-"h": 240,
-"name": "spd_20210712_bn_list_FF10_02_last.png",
-"w": 640
-},
 "65003": {
 "h": 240,
 "name": "spd_20210721_bn_list_FFBE_01.png",
@@ -2065,9 +2055,9 @@
 "name": "spd_20240531_bn_list_FF6_01.png",
 "w": 640
 },
-"65106": {
+"65084": {
 "h": 240,
-"name": "spd_20210730_bn_list_FFBE_02_last.png",
+"name": "spd_20201030_bn_list_LRFF13_03_last.png",
 "w": 640
 },
 "65115": {
@@ -2075,14 +2065,14 @@
 "name": "spd_20220720_bn_list_FFBE_genko.png",
 "w": 640
 },
+"65158": {
+"h": 240,
+"name": "spd_20221122_bn_list_FFBE_vision_last.png",
+"w": 640
+},
 "65175": {
 "h": 240,
 "name": "spd_20221120_bn_list_ROTO_vision.png",
-"w": 640
-},
-"65187": {
-"h": 240,
-"name": "spd_20220921_bn_list_FFBE_01_last.png",
 "w": 640
 },
 "65194": {
@@ -2105,6 +2095,11 @@
 "name": "spd_20210831_bn_list_FF4_01.png",
 "w": 640
 },
+"65353": {
+"h": 240,
+"name": "spd_20200930_bn_list_FFBE_01_last.png",
+"w": 640
+},
 "65354": {
 "h": 240,
 "name": "spd_20230320_bn_list_WOTV_crown.png",
@@ -2113,11 +2108,6 @@
 "65373": {
 "h": 240,
 "name": "spd_bn_list_countdown10.png",
-"w": 640
-},
-"65379": {
-"h": 240,
-"name": "spd_20211029_bn_list_Chronicle_FF8_ex02.png",
 "w": 640
 },
 "65381": {
@@ -2130,9 +2120,9 @@
 "name": "spd_20210930_bn_list_FFBE_02.png",
 "w": 640
 },
-"65415": {
+"65429": {
 "h": 240,
-"name": "spd_20230421_bn_list_FF8.png",
+"name": "spd_20221110_bn_list_FF11_weapon_last.png",
 "w": 640
 },
 "65443": {
@@ -2170,14 +2160,14 @@
 "name": "spd_20220810_bn_list_FF7_vision_last.png",
 "w": 640
 },
+"65605": {
+"h": 240,
+"name": "spd_20220318_bn_list_FFBE_02_last.png",
+"w": 640
+},
 "65732": {
 "h": 240,
 "name": "spd_20231120_bn_list_xeno_crown.png",
-"w": 640
-},
-"65734": {
-"h": 240,
-"name": "spd_20230831_bn_list_FA_crown2_last.png",
 "w": 640
 },
 "65737": {
@@ -2205,14 +2195,19 @@
 "name": "spd_20241111_bn_list_FFBE_01.png",
 "w": 640
 },
-"65820": {
+"65801": {
 "h": 240,
-"name": "spd_20220331_bn_list_FF10_Reprint_last.png",
+"name": "spd_20201228_bn_list_FF8_reprint_last.png",
 "w": 640
 },
-"65840": {
+"65832": {
 "h": 240,
-"name": "spd_20221021_bn_list_FFBE_crown_last.png",
+"name": "spd_20220210_bn_list_Chronicle_FF2_03.png",
+"w": 640
+},
+"65838": {
+"h": 240,
+"name": "spd_20200708_bn_list_kiseki_04.png",
 "w": 640
 },
 "65892": {
@@ -2223,11 +2218,6 @@
 "65896": {
 "h": 240,
 "name": "spd_20240911_bn_list_FFBE_01.png",
-"w": 640
-},
-"65929": {
-"h": 240,
-"name": "spd_20210930_bn_list_FFBE_01_last.png",
 "w": 640
 },
 "65963": {
@@ -2250,9 +2240,9 @@
 "name": "spd_20220810_bn_list_FF7_vision.png",
 "w": 640
 },
-"66072": {
+"66077": {
 "h": 240,
-"name": "spd_20220921_bn_list_FFBE_crown.png",
+"name": "spd_20210315_bn_list_FF7R_02_last.png",
 "w": 640
 },
 "66100": {
@@ -2265,9 +2255,9 @@
 "name": "spd_20230731_bn_list_FF15.png",
 "w": 640
 },
-"66228": {
+"66214": {
 "h": 240,
-"name": "spd_20220310_bn_list_Chronicle_FF12_05.png",
+"name": "spd_20220930_bn_list_FFBE_02_last.png",
 "w": 640
 },
 "66243": {
@@ -2305,6 +2295,11 @@
 "name": "spd_20220218_bn_list_FFBE_Reprint01_last.png",
 "w": 640
 },
+"66402": {
+"h": 240,
+"name": "spd_20211210_bn_list_FFBE_01_last.png",
+"w": 640
+},
 "66415": {
 "h": 240,
 "name": "spd_20231010_bn_list_FFBE_01.png",
@@ -2325,19 +2320,9 @@
 "name": "spd_20210419_bn_list_FFBE_04.png",
 "w": 640
 },
-"66475": {
-"h": 240,
-"name": "spd_20181211_bn_list_BF_12.png",
-"w": 640
-},
 "66485": {
 "h": 240,
 "name": "spd_20250731_bn_list_FFBE_01.png",
-"w": 640
-},
-"66505": {
-"h": 240,
-"name": "spd_20210930_bn_list_FFBE_03_last.png",
 "w": 640
 },
 "66517": {
@@ -2345,9 +2330,19 @@
 "name": "spd_20241130_bn_list_otameshi_01.png",
 "w": 640
 },
+"66542": {
+"h": 240,
+"name": "spd_20201228_bn_list_FF8_reprint.png",
+"w": 640
+},
 "66567": {
 "h": 240,
 "name": "spd_20210930_bn_list_FFBE_03.png",
+"w": 640
+},
+"66569": {
+"h": 240,
+"name": "spd_20220729_bn_list_FF7_vison_last.png",
 "w": 640
 },
 "66576": {
@@ -2358,11 +2353,6 @@
 "66592": {
 "h": 240,
 "name": "spd_20200930_bn_list_FFBE_03.png",
-"w": 640
-},
-"66593": {
-"h": 240,
-"name": "spd_20200121_bn_list_BF_21.png",
 "w": 640
 },
 "66598": {
@@ -2380,9 +2370,9 @@
 "name": "spd_20230329_bn_list_FF13_01.png",
 "w": 640
 },
-"66655": {
+"66621": {
 "h": 240,
-"name": "spd_20220331_bn_list_FF10_Reprint.png",
+"name": "spd_20210315_bn_list_FF7R_02.png",
 "w": 640
 },
 "66666": {
@@ -2395,19 +2385,24 @@
 "name": "spd_20230911_bn_list_FA_weapon.png",
 "w": 640
 },
+"66713": {
+"h": 240,
+"name": "spd_20210419_bn_list_FFBE_04_last.png",
+"w": 640
+},
 "66720": {
 "h": 240,
 "name": "spd_20230428_bn_list_FF10_crown.png",
 "w": 640
 },
-"66769": {
+"66785": {
 "h": 240,
-"name": "spd_20230612_bn_list_FF_tansaku.png",
+"name": "spd_20221122_bn_list_FF7R_vison_last.png",
 "w": 640
 },
-"66819": {
+"66817": {
 "h": 240,
-"name": "spd_20181211_bn_list_BF_03.png",
+"name": "spd_20201228_bn_list_FF15_01_last.png",
 "w": 640
 },
 "66825": {
@@ -2415,24 +2410,24 @@
 "name": "spd_20250815_bn_list_FFBE.png",
 "w": 640
 },
-"66828": {
+"66843": {
 "h": 240,
-"name": "spd_20230831_bn_list_FA_weapon_last.png",
+"name": "spd_20221209_bn_list_CCFF7R_vision_last.png",
 "w": 640
 },
-"66845": {
+"66900": {
 "h": 240,
-"name": "spd_20220310_bn_list_Chronicle_FF12_06.png",
-"w": 640
-},
-"66893": {
-"h": 240,
-"name": "spd_20200930_bn_list_FFBE_03_last.png",
+"name": "spd_20211130_bn_list_FF1_02_last.png",
 "w": 640
 },
 "66933": {
 "h": 240,
 "name": "spd_20220210_bn_list_Chronicle_FF2_02.png",
+"w": 640
+},
+"66943": {
+"h": 240,
+"name": "spd_20221031_bn_list_FFBE_crown2_last.png",
 "w": 640
 },
 "66967": {
@@ -2445,24 +2440,14 @@
 "name": "spd_20220111_bn_list_Chronicle_FFBE_last.png",
 "w": 640
 },
-"67002": {
+"67026": {
 "h": 240,
-"name": "spd_20220310_bn_list_FF12_01_last.png",
-"w": 640
-},
-"67009": {
-"h": 240,
-"name": "spd_20211119_bn_list_WOTV_01_last.png",
+"name": "spd_20221031_bn_list_FFBE_crown2.png",
 "w": 640
 },
 "67034": {
 "h": 240,
 "name": "spd_20201120_bn_list_LRFF13_01_last.png",
-"w": 640
-},
-"67076": {
-"h": 240,
-"name": "spd_20220921_bn_list_FFBE_01.png",
 "w": 640
 },
 "67077": {
@@ -2490,14 +2475,14 @@
 "name": "spd_20221220_bn_list_seiken_crown3.png",
 "w": 640
 },
+"67130": {
+"h": 240,
+"name": "spd_20221130_bn_list_FF7_Reno_vison_last.png",
+"w": 640
+},
 "67139": {
 "h": 240,
 "name": "spd_20250228_bn_list_FF9_01.png",
-"w": 640
-},
-"67155": {
-"h": 240,
-"name": "spd_20220218_bn_list_FFBE_Reprint01.png",
 "w": 640
 },
 "67161": {
@@ -2513,6 +2498,11 @@
 "67214": {
 "h": 240,
 "name": "spd_20250715_bn_list_FFBE_01.png",
+"w": 640
+},
+"67238": {
+"h": 240,
+"name": "spd_20210630_bn_list_FF10_01_last.png",
 "w": 640
 },
 "67240": {
@@ -2540,9 +2530,14 @@
 "name": "spd_20220729_bn_list_FF7_vison.png",
 "w": 640
 },
-"67359": {
+"67357": {
 "h": 240,
-"name": "spd_20220822_bn_list_FFBE_vision_last.png",
+"name": "spd_20200708_bn_list_kiseki_06.png",
+"w": 640
+},
+"67363": {
+"h": 240,
+"name": "spd_20200630_bn_list_bossrush_01_last.png",
 "w": 640
 },
 "67382": {
@@ -2575,9 +2570,24 @@
 "name": "spd_20220520_bn_list_FFBE_02.png",
 "w": 640
 },
+"67514": {
+"h": 240,
+"name": "spd_20200908_bn_list_FFBE_04_last.png",
+"w": 640
+},
+"67532": {
+"h": 240,
+"name": "spd_20221209_bn_list_CCFF7R_weapon2_last.png",
+"w": 640
+},
 "67539": {
 "h": 240,
 "name": "spd_20230630_bn_list_FFT_01.png",
+"w": 640
+},
+"67562": {
+"h": 240,
+"name": "spd_20210531_bn_list_FFBE_01_last.png",
 "w": 640
 },
 "67563": {
@@ -2590,19 +2600,14 @@
 "name": "spd_20210430_bn_list_Chronicle_FF6_Orthros.png",
 "w": 640
 },
-"67603": {
+"67590": {
 "h": 240,
-"name": "spd_20220310_bn_list_Chronicle_FF12_ex.png",
+"name": "spd_20200708_bn_list_kiseki_03.png",
 "w": 640
 },
-"67622": {
+"67652": {
 "h": 240,
-"name": "spd_20201211_bn_list_FFBE_04_last.png",
-"w": 640
-},
-"67645": {
-"h": 240,
-"name": "spd_20220131_bn_list_dqdai_last.png",
+"name": "spd_20210820_bn_list_Xeno_02_last.png",
 "w": 640
 },
 "67656": {
@@ -2618,11 +2623,6 @@
 "67692": {
 "h": 240,
 "name": "spd_20250430_bn_list_FFBE_01.png",
-"w": 640
-},
-"67698": {
-"h": 240,
-"name": "spd_20220531_bn_list_FF4_02_last.png",
 "w": 640
 },
 "67700": {
@@ -2645,14 +2645,19 @@
 "name": "spd_20210630_bn_list_FF10_01.png",
 "w": 640
 },
-"67756": {
+"67764": {
 "h": 240,
-"name": "spd_20220228_bn_list_FF12_02_last.png",
+"name": "spd_20220120_bn_list_dai_01_last.png",
 "w": 640
 },
 "67765": {
 "h": 240,
 "name": "spd_bn_list_00002.png",
+"w": 640
+},
+"67859": {
+"h": 240,
+"name": "spd_20221209_bn_list_CCFF7R_vision.png",
 "w": 640
 },
 "67865": {
@@ -2665,11 +2670,6 @@
 "name": "spd_20220411_bn_list_FF10_03_last.png",
 "w": 640
 },
-"67886": {
-"h": 240,
-"name": "spd_20210910_bn_list_Chronicle_FF4_05.png",
-"w": 640
-},
 "67907": {
 "h": 240,
 "name": "spd_20201211_bn_list_FFBE_04.png",
@@ -2680,14 +2680,14 @@
 "name": "spd_20220520_bn_list_FFBE_03.png",
 "w": 640
 },
+"67961": {
+"h": 240,
+"name": "spd_20200811_bn_list_FFBE_01_last.png",
+"w": 640
+},
 "67962": {
 "h": 240,
 "name": "spd_20201120_bn_list_LRFF13_01.png",
-"w": 640
-},
-"67966": {
-"h": 240,
-"name": "spd_20220228_bn_list_FF12_01_last.png",
 "w": 640
 },
 "67975": {
@@ -2720,14 +2720,14 @@
 "name": "spd_20211119_bn_list_WOTV_01.png",
 "w": 640
 },
-"68039": {
-"h": 240,
-"name": "spd_20241002_bn_list_HUB_tansaku02_top.png",
-"w": 640
-},
 "68048": {
 "h": 240,
 "name": "spd_20211119_bn_list_WOTV_02.png",
+"w": 640
+},
+"68052": {
+"h": 240,
+"name": "spd_20221122_bn_list_FF7R_vison.png",
 "w": 640
 },
 "68060": {
@@ -2740,11 +2740,6 @@
 "name": "spd_20210315_bn_list_FF7R_03_last.png",
 "w": 640
 },
-"68089": {
-"h": 240,
-"name": "spd_20210712_bn_list_FF10_01_last.png",
-"w": 640
-},
 "68114": {
 "h": 240,
 "name": "spd_20240731_bn_list_FF15_01.png",
@@ -2753,11 +2748,6 @@
 "68123": {
 "h": 240,
 "name": "spd_20250331_bn_list_FFBE_01.png",
-"w": 640
-},
-"68132": {
-"h": 240,
-"name": "spd_20210621_bn_list_LOM_last.png",
 "w": 640
 },
 "68154": {
@@ -2773,6 +2763,11 @@
 "68190": {
 "h": 240,
 "name": "spd_20201130_bn_list_FF5_02_last.png",
+"w": 640
+},
+"68207": {
+"h": 240,
+"name": "spd_20221031_bn_list_FFBE_weapon_last.png",
 "w": 640
 },
 "68231": {
@@ -2825,14 +2820,19 @@
 "name": "spd_20210930_bn_list_FFBE_01.png",
 "w": 640
 },
+"68505": {
+"h": 240,
+"name": "spd_20211014_bn_list_FFBE_01_last.png",
+"w": 640
+},
 "68520": {
 "h": 240,
 "name": "spd_20210630_bn_list_FFBE_02_last.png",
 "w": 640
 },
-"68578": {
+"68526": {
 "h": 240,
-"name": "spd_20210721_bn_list_FFBE_02_last.png",
+"name": "spd_20211119_bn_list_WOTV_02_last.png",
 "w": 640
 },
 "68604": {
@@ -2855,9 +2855,9 @@
 "name": "spd_20210315_bn_list_FF7R_03.png",
 "w": 640
 },
-"68762": {
+"68753": {
 "h": 240,
-"name": "spd_20210921_bn_list_6th_01_last.png",
+"name": "spd_20221122_bn_list_FF12_vision_last.png",
 "w": 640
 },
 "68770": {
@@ -2875,9 +2875,14 @@
 "name": "spd_20201022_bn_list_FFBE_01_last.png",
 "w": 640
 },
-"68869": {
+"68808": {
 "h": 240,
-"name": "spd_20210430_bn_list_Chronicle_FF6_RedDragon.png",
+"name": "spd_20200708_bn_list_kiseki_01.png",
+"w": 640
+},
+"68872": {
+"h": 240,
+"name": "spd_20200708_bn_list_kiseki_last.png",
 "w": 640
 },
 "68876": {
@@ -2890,9 +2895,9 @@
 "name": "spd_20220411_bn_list_FF10_Reprint_last.png",
 "w": 640
 },
-"68918": {
+"68933": {
 "h": 240,
-"name": "spd_20220511_bn_list_FF9_01_last.png",
+"name": "spd_20200930_bn_list_FFBE_02_last.png",
 "w": 640
 },
 "68970": {
@@ -2900,24 +2905,24 @@
 "name": "spd_20220318_bn_list_FFBE_01_last.png",
 "w": 640
 },
-"68991": {
-"h": 240,
-"name": "spd_20200521_bn_list_BF_23.png",
-"w": 640
-},
 "69000": {
 "h": 240,
 "name": "spd_20211029_bn_list_Chronicle_FF8_03.png",
 "w": 640
 },
+"69009": {
+"h": 240,
+"name": "spd_20200831_bn_list_FF6_02_last.png",
+"w": 640
+},
+"69051": {
+"h": 240,
+"name": "spd_20201111_bn_list_FFBE_04_last.png",
+"w": 640
+},
 "69052": {
 "h": 240,
 "name": "spd_20210921_bn_list_6th_02.png",
-"w": 640
-},
-"69056": {
-"h": 240,
-"name": "spd_20241002_bn_list_HUB_tansaku03_top.png",
 "w": 640
 },
 "69061": {
@@ -2930,14 +2935,19 @@
 "name": "spd_20230720_bn_list_seiken_01.png",
 "w": 640
 },
+"69097": {
+"h": 240,
+"name": "spd_20200619_bn_list_FF12_01_last.png",
+"w": 640
+},
 "69125": {
 "h": 240,
 "name": "spd_20220411_bn_list_FF10_03.png",
 "w": 640
 },
-"69137": {
+"69189": {
 "h": 240,
-"name": "spd_20211228_bn_list_FFBE_02_last.png",
+"name": "spd_20200729_bn_list_KH_01_last.png",
 "w": 640
 },
 "69210": {
@@ -2965,6 +2975,11 @@
 "name": "spd_20240930_bn_list_FF13_01.png",
 "w": 640
 },
+"69311": {
+"h": 240,
+"name": "spd_20221122_bn_list_FF5_vision_last.png",
+"w": 640
+},
 "69337": {
 "h": 240,
 "name": "spd_20210225_bn_list_FFBE_01_last.png",
@@ -2973,6 +2988,11 @@
 "69344": {
 "h": 240,
 "name": "spd_20220411_bn_list_FF10_Reprint.png",
+"w": 640
+},
+"69385": {
+"h": 240,
+"name": "spd_20200708_bn_list_kiseki_02.png",
 "w": 640
 },
 "69389": {
@@ -3020,14 +3040,14 @@
 "name": "spd_20211228_bn_list_FFBE_02.png",
 "w": 640
 },
+"69595": {
+"h": 240,
+"name": "spd_20211217_bn_list_FFBE_03_last.png",
+"w": 640
+},
 "69619": {
 "h": 240,
 "name": "spd_20210630_bn_list_FFBE_02.png",
-"w": 640
-},
-"69699": {
-"h": 240,
-"name": "spd_20200708_bn_list_kiseki_05.png",
 "w": 640
 },
 "69744": {
@@ -3040,9 +3060,9 @@
 "name": "spd_20250901_bn_list_rensen.png",
 "w": 640
 },
-"69753": {
+"69757": {
 "h": 240,
-"name": "spd_20200521_bn_list_wp_last.png",
+"name": "spd_20211119_bn_list_WOTV_unit03.png",
 "w": 640
 },
 "69779": {
@@ -3055,19 +3075,9 @@
 "name": "spd_20210810_bn_list_Chronicle_FF5_03.png",
 "w": 640
 },
-"69830": {
-"h": 240,
-"name": "spd_20210910_bn_list_Chronicle_FF4_04.png",
-"w": 640
-},
 "69862": {
 "h": 240,
 "name": "spd_20211119_bn_list_WOTV_unit01.png",
-"w": 640
-},
-"69863": {
-"h": 240,
-"name": "spd_20220318_bn_list_FFBE_03_last.png",
 "w": 640
 },
 "69891": {
@@ -3078,11 +3088,6 @@
 "69903": {
 "h": 240,
 "name": "spd_20250616_bn_list_FFBE.png",
-"w": 640
-},
-"69930": {
-"h": 240,
-"name": "spd_20191111_bn_list_BF_20.png",
 "w": 640
 },
 "69934": {
@@ -3098,16 +3103,6 @@
 "69954": {
 "h": 240,
 "name": "spd_20210712_bn_list_FF10_01.png",
-"w": 640
-},
-"69964": {
-"h": 240,
-"name": "spd_20220120_bn_list_dai_chara_last.png",
-"w": 640
-},
-"69988": {
-"h": 240,
-"name": "spd_20220822_bn_list_FFBE_01.png",
 "w": 640
 },
 "69993": {
@@ -3150,6 +3145,11 @@
 "name": "spd_20210319_bn_list_FF11_01.png",
 "w": 640
 },
+"70136": {
+"h": 240,
+"name": "spd_20220831_bn_list_FF5_tansaku_last.png",
+"w": 640
+},
 "70141": {
 "h": 240,
 "name": "spd_20201231_bn_list_Chronicle_FF15_Ifrit.png",
@@ -3165,29 +3165,14 @@
 "name": "spd_bn_list_countdown7.png",
 "w": 640
 },
-"70206": {
-"h": 240,
-"name": "spd_20211119_bn_list_WOTV_unit03_last.png",
-"w": 640
-},
 "70222": {
 "h": 240,
 "name": "spd_20221011_bn_list_FFBE_vision_last.png",
 "w": 640
 },
-"70231": {
-"h": 240,
-"name": "spd_20220531_bn_list_Chronicle_FF4_07.png",
-"w": 640
-},
 "70258": {
 "h": 240,
 "name": "spd_20221228_bn_list_newyearkourin.png",
-"w": 640
-},
-"70298": {
-"h": 240,
-"name": "spd_20210129_bn_list_Chronicle_FF9_TheSoulCages.png",
 "w": 640
 },
 "70303": {
@@ -3203,16 +3188,6 @@
 "70336": {
 "h": 240,
 "name": "spd_20230329_bn_list_FF6_crown_last.png",
-"w": 640
-},
-"70346": {
-"h": 240,
-"name": "spd_20201202_bn_list_FFBE_mogu03.png",
-"w": 640
-},
-"70347": {
-"h": 240,
-"name": "spd_20181211_bn_list_BF_17.png",
 "w": 640
 },
 "70411": {
@@ -3250,11 +3225,6 @@
 "name": "spd_20220420_bn_list_dramatic.png",
 "w": 640
 },
-"70516": {
-"h": 240,
-"name": "spd_20210921_bn_list_FFBE_02_last.png",
-"w": 640
-},
 "70550": {
 "h": 240,
 "name": "spd_20250411_bn_list_FFBE_partyability.png",
@@ -3268,6 +3238,16 @@
 "70581": {
 "h": 240,
 "name": "spd_20250319_bn_list_WOTV_01.png",
+"w": 640
+},
+"70616": {
+"h": 240,
+"name": "spd_20200729_bn_list_KH_02_last.png",
+"w": 640
+},
+"70632": {
+"h": 240,
+"name": "spd_20200619_bn_list_FF12_03_last.png",
 "w": 640
 },
 "70647": {
@@ -3305,11 +3285,6 @@
 "name": "spd_20230428_bn_list_FFBE_01.png",
 "w": 640
 },
-"70826": {
-"h": 240,
-"name": "spd_20181211_bn_list_BF_14.png",
-"w": 640
-},
 "70853": {
 "h": 240,
 "name": "spd_20220411_bn_list_seiken_reprint.png",
@@ -3325,9 +3300,19 @@
 "name": "spd_20230228_bn_list_FF9_01.png",
 "w": 640
 },
+"70920": {
+"h": 240,
+"name": "spd_20201202_bn_list_FFBE_mogu01.png",
+"w": 640
+},
 "71025": {
 "h": 240,
 "name": "spd_20220511_bn_list_FF9_01.png",
+"w": 640
+},
+"71068": {
+"h": 240,
+"name": "spd_20211119_bn_list_WOTV_unit02_last.png",
 "w": 640
 },
 "71073": {
@@ -3355,19 +3340,19 @@
 "name": "spd_20190329_bn_list_SS.png",
 "w": 640
 },
-"71225": {
+"71198": {
 "h": 240,
-"name": "spd_bn_list_12quest.png",
-"w": 640
-},
-"71242": {
-"h": 240,
-"name": "spd_20181211_bn_list_BF_10.png",
+"name": "spd_20200811_bn_list_FFBE_04_last.png",
 "w": 640
 },
 "71276": {
 "h": 240,
 "name": "spd_20220120_bn_list_dai_chara.png",
+"w": 640
+},
+"71324": {
+"h": 240,
+"name": "spd_20200721_bn_list_FFBE_01_last.png",
 "w": 640
 },
 "71383": {
@@ -3390,9 +3375,9 @@
 "name": "spd_20200619_bn_list_FF12_03.png",
 "w": 640
 },
-"71502": {
+"71496": {
 "h": 240,
-"name": "spd_20200630_bn_list_FFII_02_last.png",
+"name": "spd_2021025_bn_list_Chronicle_FFBE2nd_02.png",
 "w": 640
 },
 "71564": {
@@ -3430,11 +3415,6 @@
 "name": "spd_20200630_bn_list_bossrush_02_last.png",
 "w": 640
 },
-"71736": {
-"h": 240,
-"name": "spd_20181211_bn_list_BF_19.png",
-"w": 640
-},
 "71801": {
 "h": 240,
 "name": "spd_20220218_bn_list_FFBE_Reprint02_last.png",
@@ -3445,9 +3425,19 @@
 "name": "spd_20210921_bn_list_FFBE_02.png",
 "w": 640
 },
+"71833": {
+"h": 240,
+"name": "spd_20220909_bn_list_FF5_vision.png",
+"w": 640
+},
 "71847": {
 "h": 240,
 "name": "spd_20220831_bn_list_FF5_tansaku.png",
+"w": 640
+},
+"71876": {
+"h": 240,
+"name": "spd_20200821_bn_list_FF3_01_last.png",
 "w": 640
 },
 "71947": {
@@ -3460,6 +3450,16 @@
 "name": "spd_20210730_bn_list_Chronicle_FFBE4th_02.png",
 "w": 640
 },
+"72024": {
+"h": 240,
+"name": "spd_20221120_bn_list_ROTO_chara_last.png",
+"w": 640
+},
+"72049": {
+"h": 240,
+"name": "spd_20220930_bn_list_FFBE_crown.png",
+"w": 640
+},
 "72071": {
 "h": 240,
 "name": "spd_20200511_bn_list_FF7_02_last.png",
@@ -3470,9 +3470,9 @@
 "name": "spd_20240119_bn_list_saga_chara.png",
 "w": 640
 },
-"72150": {
+"72267": {
 "h": 240,
-"name": "spd_20200918_bn_list_FFVI_01_last.png",
+"name": "spd_20220930_bn_list_FFBE_crown_last.png",
 "w": 640
 },
 "72277": {
@@ -3485,11 +3485,6 @@
 "name": "spd_20250916_bn_list_FFBE.png",
 "w": 640
 },
-"72284": {
-"h": 240,
-"name": "spd_20220909_bn_list_FF5_vision_last.png",
-"w": 640
-},
 "72300": {
 "h": 240,
 "name": "spd_20200729_bn_list_KH_02.png",
@@ -3500,39 +3495,14 @@
 "name": "spd_20241031_bn_list_FFBE_01.png",
 "w": 640
 },
-"72351": {
+"72314": {
 "h": 240,
-"name": "spd_20210531_bn_list_Chronicle_FFBEside_Ochu.png",
-"w": 640
-},
-"72413": {
-"h": 240,
-"name": "spd_20180219_bn_list_wp_last.png",
-"w": 640
-},
-"72414": {
-"h": 240,
-"name": "spd_20220218_bn_list_FFBE_Reprint02.png",
+"name": "spd_20201030_bn_list_LRFF13_02_last.png",
 "w": 640
 },
 "72485": {
 "h": 240,
 "name": "spd_20230511_bn_list_FF_tansaku.png",
-"w": 640
-},
-"72498": {
-"h": 240,
-"name": "spd_20171001_bn_list_chara_06.png",
-"w": 640
-},
-"72525": {
-"h": 240,
-"name": "spd_20250319_bn_list_FFBE9thhalf_eve_sp.png",
-"w": 640
-},
-"72540": {
-"h": 240,
-"name": "spd_20211210_bn_list_Chronicle_FFBE4th_ex.png",
 "w": 640
 },
 "72626": {
@@ -3543,11 +3513,6 @@
 "72648": {
 "h": 240,
 "name": "spd_20211014_bn_list_FFBE_02_last.png",
-"w": 640
-},
-"72728": {
-"h": 240,
-"name": "spd_20210520_bn_list_Chronicle_FFBE3rd_Ochu.png",
 "w": 640
 },
 "72731": {
@@ -3600,9 +3565,19 @@
 "name": "spd_bn_list_00014_01.png",
 "w": 640
 },
+"73141": {
+"h": 240,
+"name": "spd_20221130_bn_list_35thchoice_last.png",
+"w": 640
+},
 "73165": {
 "h": 240,
 "name": "spd_20200831_bn_list_FF6_02.png",
+"w": 640
+},
+"73233": {
+"h": 240,
+"name": "spd_20220111_bn_list_FFBE_02_last.png",
 "w": 640
 },
 "73283": {
@@ -3615,14 +3590,9 @@
 "name": "spd_20200630_bn_list_FFII_02.png",
 "w": 640
 },
-"73489": {
+"73407": {
 "h": 240,
-"name": "spd_20220930_bn_list_masyou_ep4.png",
-"w": 640
-},
-"73490": {
-"h": 240,
-"name": "spd_20230228_bn_list_choice.png",
+"name": "spd_20221130_bn_list_FF7_crown_last.png",
 "w": 640
 },
 "73576": {
@@ -3633,11 +3603,6 @@
 "73584": {
 "h": 240,
 "name": "spd_20240228_bn_list_roto_chara.png",
-"w": 640
-},
-"73611": {
-"h": 240,
-"name": "spd_20241022_bn_list_FFBE9th_sp.png",
 "w": 640
 },
 "73620": {
@@ -3660,9 +3625,9 @@
 "name": "spd_20211228_bn_list_FFBE_mogu.png",
 "w": 640
 },
-"73845": {
+"73774": {
 "h": 240,
-"name": "spd_20181211_bn_list_BF_18.png",
+"name": "spd_20201014_bn_list_FFBE_04_last.png",
 "w": 640
 },
 "73998": {
@@ -3670,14 +3635,14 @@
 "name": "spd_20240111_bn_list_saga_chara.png",
 "w": 640
 },
-"74002": {
-"h": 240,
-"name": "spd_20181211_bn_list_BF_16.png",
-"w": 640
-},
 "74038": {
 "h": 240,
 "name": "spd_20180410_bn_list_wp.png",
+"w": 640
+},
+"74042": {
+"h": 240,
+"name": "spd_20200710_bn_list_FFBE_02_last.png",
 "w": 640
 },
 "74061": {
@@ -3690,16 +3655,6 @@
 "name": "spd_20240219_bn_list_roto_chara.png",
 "w": 640
 },
-"74125": {
-"h": 240,
-"name": "spd_20181130_bn_list_wp_last_03.png",
-"w": 640
-},
-"74132": {
-"h": 240,
-"name": "spd_20181211_bn_list_BF_02.png",
-"w": 640
-},
 "74143": {
 "h": 240,
 "name": "spd_20210520_bn_list_Chronicle_FFBE3rd_Tetra.png",
@@ -3710,14 +3665,14 @@
 "name": "spd_20180410_bn_list_wp_last.png",
 "w": 640
 },
+"74192": {
+"h": 240,
+"name": "spd_20200511_bn_list_FF7_02.png",
+"w": 640
+},
 "74241": {
 "h": 240,
 "name": "spd_20201006_bn_list_scoreattack.png",
-"w": 640
-},
-"74253": {
-"h": 240,
-"name": "spd_20181211_bn_list_BF_09.png",
 "w": 640
 },
 "74288": {
@@ -3745,6 +3700,11 @@
 "name": "spd_20210331_bn_list_FF7R_01.png",
 "w": 640
 },
+"74387": {
+"h": 240,
+"name": "spd_20210111_bn_list_FFBE_01_last.png",
+"w": 640
+},
 "74408": {
 "h": 240,
 "name": "spd_20221120_bn_list_ROTO_chara.png",
@@ -3765,6 +3725,11 @@
 "name": "spd_20200821_bn_list_FF3_01.png",
 "w": 640
 },
+"74494": {
+"h": 240,
+"name": "spd_20200721_bn_list_FFBE_03_last.png",
+"w": 640
+},
 "74564": {
 "h": 240,
 "name": "spd_20220411_bn_list_seiken_chara_last.png",
@@ -3780,14 +3745,9 @@
 "name": "spd_20201014_bn_list_FFBE_04.png",
 "w": 640
 },
-"74790": {
+"74817": {
 "h": 240,
-"name": "spd_20201120_bn_list_BF_13.png",
-"w": 640
-},
-"74796": {
-"h": 240,
-"name": "spd_20180330_bn_list_tizu_last.png",
+"name": "spd_20200710_bn_list_FFBE_03_last.png",
 "w": 640
 },
 "74941": {
@@ -3795,14 +3755,14 @@
 "name": "spd_20220111_bn_list_FFBE_02.png",
 "w": 640
 },
+"74981": {
+"h": 240,
+"name": "spd_20210820_bn_list_Xeno_last.png",
+"w": 640
+},
 "74983": {
 "h": 240,
 "name": "spd_20181211_bn_list_BF_13.png",
-"w": 640
-},
-"74992": {
-"h": 240,
-"name": "spd_20181211_bn_list_BF_08.png",
 "w": 640
 },
 "74998": {
@@ -3820,14 +3780,14 @@
 "name": "spd_bn_list_countdown0.png",
 "w": 640
 },
+"75105": {
+"h": 240,
+"name": "spd_20171001_bn_list_ffbe.png",
+"w": 640
+},
 "75114": {
 "h": 240,
 "name": "spd_ver780_bn_list_darkvisionsabyss.png",
-"w": 640
-},
-"75116": {
-"h": 240,
-"name": "spd_20250421_bn_list_FFBE9thhalf_sp.png",
 "w": 640
 },
 "75273": {
@@ -3840,14 +3800,19 @@
 "name": "spd_20241022_bn_list_FFBE9th.png",
 "w": 640
 },
-"75330": {
+"75340": {
 "h": 240,
-"name": "spd_20210510_bn_list_Chronicle_FF0_Vajra.png",
+"name": "spd_20200811_bn_list_FFBE_04.png",
 "w": 640
 },
 "75399": {
 "h": 240,
 "name": "spd_20230519_bn_list_dai_chara.png",
+"w": 640
+},
+"75442": {
+"h": 240,
+"name": "spd_20200715_bn_list_FF6_last.png",
 "w": 640
 },
 "75501": {
@@ -3858,16 +3823,6 @@
 "75515": {
 "h": 240,
 "name": "spd_20230531_bn_list_dai_chara.png",
-"w": 640
-},
-"75628": {
-"h": 240,
-"name": "spd_20231228_bn_list_FFBE_mogu.png",
-"w": 640
-},
-"75656": {
-"h": 240,
-"name": "spd_20201221_bn_list_SBF_33.png",
 "w": 640
 },
 "75737": {
@@ -3890,6 +3845,11 @@
 "name": "spd_20221228_bn_list_FFBE_mogu.png",
 "w": 640
 },
+"75888": {
+"h": 240,
+"name": "spd_20181120_bn_list_tower_last.png",
+"w": 640
+},
 "75941": {
 "h": 240,
 "name": "spd_20210510_bn_list_Chronicle_FF0_Charlo.png",
@@ -3910,19 +3870,9 @@
 "name": "spd_20231228_bn_list_newyearkourin.png",
 "w": 640
 },
-"76134": {
-"h": 240,
-"name": "spd_20191227_bn_list_SBB_015.png",
-"w": 640
-},
 "76193": {
 "h": 240,
 "name": "spd_bn_list_00005.png",
-"w": 640
-},
-"76195": {
-"h": 240,
-"name": "spd_20200710_bn_list_FFBE_01_last.png",
 "w": 640
 },
 "76265": {
@@ -3940,6 +3890,16 @@
 "name": "spd_20190426_bn_list_treasurehouse.png",
 "w": 640
 },
+"76297": {
+"h": 240,
+"name": "spd_20220428_bn_list_FF10-2_chara_last.png",
+"w": 640
+},
+"76375": {
+"h": 240,
+"name": "spd_20211110_bn_list_4th02_3.png",
+"w": 640
+},
 "76395": {
 "h": 240,
 "name": "spd_20210331_bn_list_Chronicle_FF7_Heli.png",
@@ -3950,9 +3910,19 @@
 "name": "spd_20181211_bn_list_BF_06.png",
 "w": 640
 },
+"76526": {
+"h": 240,
+"name": "spd_20200511_bn_list_FF7.png",
+"w": 640
+},
 "76625": {
 "h": 240,
 "name": "spd_20220720_bn_list_FFBE_01_last.png",
+"w": 640
+},
+"76693": {
+"h": 240,
+"name": "spd_20200715_bn_list_FF6.png",
 "w": 640
 },
 "76922": {
@@ -3970,24 +3940,19 @@
 "name": "spd_20200710_bn_list_FFBE_01.png",
 "w": 640
 },
+"77520": {
+"h": 240,
+"name": "spd_20200715_bn_list_FF6_02_last.png",
+"w": 640
+},
+"77525": {
+"h": 240,
+"name": "spd_20201111_bn_list_FFBE_01_last.png",
+"w": 640
+},
 "77820": {
 "h": 240,
 "name": "spd_20240419_bn_list_FF16.png",
-"w": 640
-},
-"78452": {
-"h": 240,
-"name": "spd_20181211_bn_list_BF_15.png",
-"w": 640
-},
-"78462": {
-"h": 240,
-"name": "spd_20201014_bn_list_FFBE_01_last.png",
-"w": 640
-},
-"78481": {
-"h": 240,
-"name": "spd_20220720_bn_list_FFBE_01.png",
 "w": 640
 },
 "78568": {
@@ -4000,19 +3965,9 @@
 "name": "spd_20211007_bn_list_Chronicle_FFBE_last.png",
 "w": 640
 },
-"78712": {
-"h": 240,
-"name": "spd_20210531_bn_list_Chronicle_FFBE3rd_EX.png",
-"w": 640
-},
 "78832": {
 "h": 240,
 "name": "spd_20181120_bn_list_tower.png",
-"w": 640
-},
-"78867": {
-"h": 240,
-"name": "spd_20221021_bn_list_rengoku01.png",
 "w": 640
 },
 "78887": {
@@ -4020,19 +3975,9 @@
 "name": "spd_20220520_bn_list_FFBE_01_last.png",
 "w": 640
 },
-"78962": {
+"79485": {
 "h": 240,
-"name": "spd_20181211_bn_list_SBF_06.png",
-"w": 640
-},
-"79897": {
-"h": 240,
-"name": "spd_20181211_bn_list_SBF_14.png",
-"w": 640
-},
-"79955": {
-"h": 240,
-"name": "spd_20190329_bn_list_SBB_005.png",
+"name": "spd_20210219_bn_list_seiken3_last.png",
 "w": 640
 },
 "80041": {
@@ -4050,11 +3995,6 @@
 "name": "spd_20201111_bn_list_FFBE_01.png",
 "w": 640
 },
-"80185": {
-"h": 240,
-"name": "spd_20170323_bn_list_treasurehouse.png",
-"w": 640
-},
 "80215": {
 "h": 240,
 "name": "spd_20191205_bn_list_treasurehouse.png",
@@ -4070,19 +4010,19 @@
 "name": "spd_20230920_bn_list_FF14.png",
 "w": 640
 },
+"80614": {
+"h": 240,
+"name": "spd_20200715_bn_list_FF6_02.png",
+"w": 640
+},
 "80772": {
 "h": 240,
 "name": "spd_20210219_bn_list_seiken3.png",
 "w": 640
 },
-"80996": {
+"81731": {
 "h": 240,
-"name": "spd_20220520_bn_list_FFBE_01.png",
-"w": 640
-},
-"81346": {
-"h": 240,
-"name": "spd_20210121_bn_list_SBF_35.png",
+"name": "spd_20211217_bn_list_FFBE_01_last.png",
 "w": 640
 },
 "81781": {
@@ -4095,29 +4035,14 @@
 "name": "spd_bn_list_00013.png",
 "w": 640
 },
+"81981": {
+"h": 240,
+"name": "spd_20220420_bn_list_FF10_last.png",
+"w": 640
+},
 "82302": {
 "h": 240,
 "name": "spd_20220729_bn_list_FF7_vw_last.png",
-"w": 640
-},
-"82714": {
-"h": 240,
-"name": "spd_20190628_bn_list_SBB_009.png",
-"w": 640
-},
-"82884": {
-"h": 240,
-"name": "spd_20220111_bn_list_12syuzoku.png",
-"w": 640
-},
-"82885": {
-"h": 240,
-"name": "spd_20220420_bn_list_12syuzoku.png",
-"w": 640
-},
-"82889": {
-"h": 240,
-"name": "spd_20220310_bn_list_12syuzoku.png",
 "w": 640
 },
 "82900": {
@@ -4140,14 +4065,14 @@
 "name": "spd_2024_bn_list_kyukyoku.png",
 "w": 640
 },
+"83281": {
+"h": 240,
+"name": "spd_20220930_bn_list_masyou-4_last.png",
+"w": 640
+},
 "83313": {
 "h": 240,
 "name": "spd_20240411_bn_list_rengoku.png",
-"w": 640
-},
-"83543": {
-"h": 240,
-"name": "spd_20181227_bn_list_SBB_002.png",
 "w": 640
 },
 "83615": {
@@ -4155,74 +4080,24 @@
 "name": "spd_20211021_bn_list_ffbe.png",
 "w": 640
 },
-"83718": {
-"h": 240,
-"name": "spd_20181211_bn_list_SBF_03.png",
-"w": 640
-},
-"83839": {
-"h": 240,
-"name": "spd_20190311_bn_list_SBF_18.png",
-"w": 640
-},
-"83860": {
-"h": 240,
-"name": "spd_20190729_bn_list_SBB_010.png",
-"w": 640
-},
-"83881": {
-"h": 240,
-"name": "spd_20181211_bn_list_SBF_15.png",
-"w": 640
-},
 "83918": {
 "h": 240,
 "name": "spd_2023_bn_list_hametu.png",
 "w": 640
 },
-"84023": {
+"85296": {
 "h": 240,
-"name": "spd_20210810_bn_list_12syuzoku.png",
+"name": "spd_20220930_bn_list_masyou.png",
 "w": 640
 },
-"84650": {
+"85478": {
 "h": 240,
-"name": "spd_20181211_bn_list_SBF_12.png",
+"name": "spd_20220930_bn_list_masyou-3.png",
 "w": 640
 },
-"85057": {
+"85698": {
 "h": 240,
-"name": "spd_20181211_bn_list_SBF_05.png",
-"w": 640
-},
-"85217": {
-"h": 240,
-"name": "spd_20220930_bn_list_masyou_ep3.png",
-"w": 640
-},
-"85330": {
-"h": 240,
-"name": "spd_20230120_bn_list_FFBE_01.png",
-"w": 640
-},
-"85663": {
-"h": 240,
-"name": "spd_20220218_bn_list_12syuzoku.png",
-"w": 640
-},
-"85828": {
-"h": 240,
-"name": "spd_20181211_bn_list_SBF_11.png",
-"w": 640
-},
-"85833": {
-"h": 240,
-"name": "spd_20190729_bn_list_SBB_011.png",
-"w": 640
-},
-"85950": {
-"h": 240,
-"name": "spd_20191220_bn_list_SBF_23.png",
+"name": "spd_20220930_bn_list_masyou-4.png",
 "w": 640
 },
 "86264": {
@@ -4240,29 +4115,9 @@
 "name": "spd_20210930_bn_list_sairin-3.png",
 "w": 640
 },
-"86558": {
-"h": 240,
-"name": "spd_20220520_bn_list_12syuzoku.png",
-"w": 640
-},
-"86561": {
-"h": 240,
-"name": "spd_20220711_bn_list_12syuzoku.png",
-"w": 640
-},
-"86688": {
-"h": 240,
-"name": "spd_20220610_bn_list_12syuzoku.png",
-"w": 640
-},
 "86717": {
 "h": 240,
 "name": "spd_20210930_bn_list_sairin-5.png",
-"w": 640
-},
-"86791": {
-"h": 240,
-"name": "spd_ver920_bn_list_roadtoglory.png",
 "w": 640
 },
 "86963": {
@@ -4275,11 +4130,6 @@
 "name": "spd_20181211_bn_list_SBF_04.png",
 "w": 640
 },
-"87257": {
-"h": 240,
-"name": "spd_20210910_bn_list_12syuzoku.png",
-"w": 640
-},
 "87905": {
 "h": 240,
 "name": "spd_2024_bn_list_boukoku.png",
@@ -4290,34 +4140,9 @@
 "name": "spd_bn_list_00004.png",
 "w": 640
 },
-"88244": {
-"h": 240,
-"name": "spd_20181211_bn_list_SBF_01.png",
-"w": 640
-},
-"88572": {
-"h": 240,
-"name": "spd_20181211_bn_list_SBF_09.png",
-"w": 640
-},
-"88615": {
-"h": 240,
-"name": "spd_20200731_bn_list_SBF_30.png",
-"w": 640
-},
-"88624": {
-"h": 240,
-"name": "spd_2021930_bn_list_sairin_ep3.png",
-"w": 640
-},
 "89568": {
 "h": 240,
 "name": "spd_202112_bn_list_sairin.png",
-"w": 640
-},
-"89675": {
-"h": 240,
-"name": "spd_20181211_bn_list_SBF_08.png",
 "w": 640
 },
 "90018": {
@@ -4497,22 +4322,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20161021_bn_list_ffbe_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20161021_bn_list_ffbe_03.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20161022_bn_list_treasurehouse.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20170323_bn_list_treasurehouse.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -4522,37 +4332,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20171001_bn_list_chara_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20171001_bn_list_chara_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20171001_bn_list_chara_03.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20171001_bn_list_chara_04.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20171001_bn_list_chara_05.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20171001_bn_list_chara_06.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20180219_bn_list_wp_last.png": {
+"spd_20171001_bn_list_ffbe.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -4567,11 +4347,6 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20180330_bn_list_tizu_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20180410_bn_list_wp.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -4582,27 +4357,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20180928_bn_list_chara_07.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20181120_bn_list_tower.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20181130_bn_list_wp_last_03.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_BF_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_BF_03.png": {
+"spd_20181120_bn_list_tower_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -4612,62 +4372,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20181211_bn_list_BF_08.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_BF_09.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_BF_10.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_BF_12.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20181211_bn_list_BF_13.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_BF_14.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_BF_15.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_BF_16.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_BF_17.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_BF_18.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_BF_19.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_SBF_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -4677,22 +4382,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20181211_bn_list_SBF_03.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20181211_bn_list_SBF_04.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_SBF_05.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_SBF_06.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -4702,52 +4392,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20181211_bn_list_SBF_08.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_SBF_09.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_SBF_11.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_SBF_12.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_SBF_14.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181211_bn_list_SBF_15.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20181227_bn_list_SBB_000.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20181227_bn_list_SBB_002.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20190311_bn_list_SBF_18.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20190329_bn_list_SBB_005.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -4767,21 +4412,6 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20190628_bn_list_SBB_009.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20190729_bn_list_SBB_010.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20190729_bn_list_SBB_011.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20190920_bn_list_darkvisions.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -4792,32 +4422,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20191021_bn_list_chara_10.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20191111_bn_list_BF_20.png": {
+"spd_20191017_bn_list_ffbe_extra_06_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
 "spd_20191205_bn_list_treasurehouse.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20191220_bn_list_SBF_23.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20191227_bn_list_SBB_015.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20200121_bn_list_BF_21.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -4857,11 +4467,6 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200430_bn_list_FF7R_04_2.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20200430_bn_list_FF7R_04_2_last.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -4872,14 +4477,19 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200430_bn_list_SBB_018.png": {
+"spd_20200430_bn_shingi.png": {
+"h": 240,
+"src": "global_same_name",
+"w": 640
+},
+"spd_20200511_bn_list_FF7.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200430_bn_shingi.png": {
+"spd_20200511_bn_list_FF7_02.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "spd_bn_list",
 "w": 640
 },
 "spd_20200511_bn_list_FF7_02_last.png": {
@@ -4893,11 +4503,6 @@
 "w": 640
 },
 "spd_20200511_bn_list_FFBE_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20200511_bn_list_FFBE_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -4917,7 +4522,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200511_bn_list_FFBE_03_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200511_bn_list_FFBE_04.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200511_bn_list_FFBE_04_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -4927,7 +4542,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200511_bn_list_bossrush_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200511_bn_list_bossrush_02.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200511_bn_list_bossrush_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -4942,37 +4567,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200511_bn_list_ffbe_05_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20200511_bn_list_ffbe_06_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20200511_bn_list_shortstory_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20200511_bn_list_shortstory_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20200521_bn_list_BF_23.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20200521_bn_list_FF7R_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20200521_bn_list_FF7R_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -4982,17 +4577,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200521_bn_list_FF7R_03_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20200521_bn_list_wp.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20200521_bn_list_wp_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5047,7 +4632,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200531_bn_list_bossrush_02_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200531_bn_list_bossrush_03.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200531_bn_list_bossrush_03_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5067,12 +4662,27 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200611_bn_list_FFBE_02_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200611_bn_list_FFBE_03.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200611_bn_list_FFBE_03_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200611_bn_list_FFBE_04.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200611_bn_list_FFBE_04_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5087,7 +4697,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200619_bn_list_FF12_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200619_bn_list_FF12_03.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200619_bn_list_FF12_03_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5102,17 +4722,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200630_bn_list_FFII_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20200630_bn_list_FFII_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20200630_bn_list_FFII_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5122,7 +4732,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200630_bn_list_FFII_03_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200630_bn_list_bossrush_01.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200630_bn_list_bossrush_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5152,7 +4772,32 @@
 "src": "global_same_name",
 "w": 640
 },
-"spd_20200708_bn_list_kiseki_05.png": {
+"spd_20200708_bn_list_kiseki_01.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200708_bn_list_kiseki_02.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200708_bn_list_kiseki_03.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200708_bn_list_kiseki_04.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200708_bn_list_kiseki_06.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200708_bn_list_kiseki_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5162,17 +4807,22 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200710_bn_list_FFBE_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20200710_bn_list_FFBE_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200710_bn_list_FFBE_02_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200710_bn_list_FFBE_03.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200710_bn_list_FFBE_03_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5187,12 +4837,42 @@
 "src": "global_same_name",
 "w": 640
 },
+"spd_20200715_bn_list_FF6.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200715_bn_list_FF6_02.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200715_bn_list_FF6_02_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200715_bn_list_FF6_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200721_bn_list_FFBE_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200721_bn_list_FFBE_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200721_bn_list_FFBE_03.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200721_bn_list_FFBE_03_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5212,17 +4892,37 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200729_bn_list_KH_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200729_bn_list_KH_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200731_bn_list_SBF_30.png": {
+"spd_20200729_bn_list_KH_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
 "spd_20200811_bn_list_FFBE_01.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200811_bn_list_FFBE_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200811_bn_list_FFBE_04.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200811_bn_list_FFBE_04_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5237,7 +4937,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200821_bn_list_FF3_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200821_bn_list_FFBE_02.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200821_bn_list_FFBE_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5252,17 +4962,22 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200831_bn_list_FF6_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200831_bn_list_FF6_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200831_bn_list_FF6_03.png": {
+"spd_20200831_bn_list_FF6_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200831_bn_list_FF6_03_last.png": {
+"spd_20200831_bn_list_FF6_03.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5277,7 +4992,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200908_bn_list_FFBE_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200908_bn_list_FFBE_04.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20200908_bn_list_FFBE_04_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5292,12 +5017,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200918_bn_list_FFVI_01_last.png": {
+"spd_20200918_bn_list_FFVI_03.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200918_bn_list_FFVI_03.png": {
+"spd_20200918_bn_list_FFVI_03_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5307,17 +5032,22 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20200930_bn_list_FFBE_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20200930_bn_list_FFBE_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200930_bn_list_FFBE_03.png": {
+"spd_20200930_bn_list_FFBE_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20200930_bn_list_FFBE_03_last.png": {
+"spd_20200930_bn_list_FFBE_03.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5342,27 +5072,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20201014_bn_list_FFBE_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20201014_bn_list_FFBE_04.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20201014_bn_list_FFBE_04_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20201020_bn_list_BlueMagic.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20201020_bn_list_BlueMagic_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20201020_bn_list_BlueMagic_06.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5392,12 +5112,27 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20201030_bn_list_LRFF13_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20201030_bn_list_LRFF13_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20201030_bn_list_LRFF13_02_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20201030_bn_list_LRFF13_03.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20201030_bn_list_LRFF13_03_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5412,7 +5147,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20201111_bn_list_FFBE_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20201111_bn_list_FFBE_04.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20201111_bn_list_FFBE_04_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5420,11 +5165,6 @@
 "spd_20201111_bn_shingi.png": {
 "h": 240,
 "src": "global_same_name",
-"w": 640
-},
-"spd_20201120_bn_list_BF_13.png": {
-"h": 240,
-"src": "spd_bn_list",
 "w": 640
 },
 "spd_20201120_bn_list_LRFF13_01.png": {
@@ -5457,6 +5197,11 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20201130_bn_list_FF5_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20201130_bn_list_FF5_02.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -5482,12 +5227,12 @@
 "src": "global_same_name",
 "w": 640
 },
-"spd_20201202_bn_list_FFBE_mogu02.png": {
+"spd_20201202_bn_list_FFBE_mogu01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20201202_bn_list_FFBE_mogu03.png": {
+"spd_20201202_bn_list_FFBE_mogu02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5503,11 +5248,6 @@
 "w": 640
 },
 "spd_20201211_bn_list_FFBE_04.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20201211_bn_list_FFBE_04_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5537,7 +5277,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20201221_bn_list_SBF_33.png": {
+"spd_20201221_bn_list_FA_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5552,12 +5292,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20201228_bn_list_FF15_02.png": {
+"spd_20201228_bn_list_FF15_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20201228_bn_list_FF15_02_last.png": {
+"spd_20201228_bn_list_FF15_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5567,7 +5307,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20201231_bn_list_Chronicle_FF15.png": {
+"spd_20201228_bn_list_FF15_03_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20201228_bn_list_FF8_reprint.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20201228_bn_list_FF8_reprint_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5577,22 +5327,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20201231_bn_list_Chronicle_FF15_Maniple.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210111_bn_list_FFBE_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210111_bn_list_FFBE_04.png": {
+"spd_20210111_bn_list_FFBE_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210111_bn_list_FFBE_04_last.png": {
+"spd_20210111_bn_list_FFBE_04.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5607,17 +5352,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20210121_bn_list_FF15_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20210121_bn_list_FF15_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210121_bn_list_FF15_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210121_bn_list_SBF_35.png": {
+"spd_20210129_bn_list_Chronicle_FF9.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5627,17 +5372,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210129_bn_list_Chronicle_FF9_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210129_bn_list_Chronicle_FF9_Beatrix.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210129_bn_list_Chronicle_FF9_TheSoulCages.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5672,12 +5407,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210210bn_list_FFBE_04_last.png": {
+"spd_20210219_bn_list_seiken3.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210219_bn_list_seiken3.png": {
+"spd_20210219_bn_list_seiken3_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20210225_bn_list_Chronicle_FFBE2nd_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5693,6 +5433,16 @@
 "w": 640
 },
 "spd_20210225_bn_list_FFBE_02.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20210225_bn_list_FFBE_02_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_2021025_bn_list_Chronicle_FFBE2nd_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5713,6 +5463,21 @@
 "w": 640
 },
 "spd_20210310_bn_list_FFBE_04_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20210315_bn_list_FF7R_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20210315_bn_list_FF7R_02.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20210315_bn_list_FF7R_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5752,17 +5517,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210331_bn_list_Chronicle_FF7_2.png": {
+"spd_20210319_bn_list_FF11_02_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20210331_bn_list_Chronicle_FF7.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
 "spd_20210331_bn_list_Chronicle_FF7_Heli.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210331_bn_list_Chronicle_FF7_Rufus.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5778,6 +5543,11 @@
 "w": 640
 },
 "spd_20210331_bn_list_FF7R_02.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20210331_bn_list_FF7R_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5812,12 +5582,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210419_bn_list_FFBE_01_last.png": {
+"spd_20210419_bn_list_FFBE_04.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210419_bn_list_FFBE_04.png": {
+"spd_20210419_bn_list_FFBE_04_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5837,17 +5607,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210430_bn_list_Chronicle_FF6_RedDragon.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210430_bn_list_FF6_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210430_bn_list_FF6_01_last.png": {
+"spd_20210430_bn_list_FF6_02.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20210430_bn_list_FF6_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5862,12 +5632,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210510_bn_list_Chronicle_FF0_Vajra.png": {
+"spd_20210510_bn_list_FF0_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210510_bn_list_FF0_01.png": {
+"spd_20210510_bn_list_FF0_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5882,27 +5652,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210520_bn_list_Chronicle_FFBE3rd_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210520_bn_list_Chronicle_FFBE3rd_Ochu.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210520_bn_list_Chronicle_FFBE3rd_Tetra.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
 "spd_20210520_bn_list_FFBE_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210520_bn_list_FFBE_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5917,32 +5672,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210531_bn_list_Chronicle_FFBE3rd_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210531_bn_list_Chronicle_FFBE3rd_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210531_bn_list_Chronicle_FFBE3rd_EX.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210531_bn_list_Chronicle_FFBE3rd_Keeper.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210531_bn_list_Chronicle_FFBE3rd_Voir.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210531_bn_list_Chronicle_FFBEside_Ochu.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5952,12 +5682,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210531_bn_list_FFBE_02.png": {
+"spd_20210531_bn_list_FFBE_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210531_bn_list_FFBE_02_last.png": {
+"spd_20210531_bn_list_FFBE_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5972,17 +5702,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210610_bn_list_DQMSL_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210610_bn_list_DQMSL_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210610_bn_list_DQMSL_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -5997,17 +5717,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210621_bn_list_LOM_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210621_bn_list_LOM_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210630_bn_list_Chronicle_FF10.png": {
+"spd_20210630_bn_list_Chronicle_FF10_2.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6018,6 +5728,11 @@
 "w": 640
 },
 "spd_20210630_bn_list_FF10_01.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20210630_bn_list_FF10_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6042,17 +5757,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210712_bn_list_FF10_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210712_bn_list_FF10_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210712_bn_list_FF10_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6072,16 +5777,6 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210721_bn_list_FFBE_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210730_bn_list_Chronicle_FFBE4th_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210730_bn_list_Chronicle_FFBE4th_02.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -6092,32 +5787,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210730_bn_list_FFBE_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210730_bn_list_FFBE_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210730_bn_list_FFBE_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210810_bn_list_12syuzoku.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210810_bn_list_Chronicle_FF5_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210810_bn_list_Chronicle_FF5_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6137,12 +5807,32 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20210810_bn_list_FF5_02_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20210820_bn_list_Xeno.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
 "spd_20210820_bn_list_Xeno_02.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20210820_bn_list_Xeno_02_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20210820_bn_list_Xeno_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20210831_bn_list_Chronicle_FF4_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6162,32 +5852,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210831_bn_list_FF4_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210906_bn_list_sinoalice_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210906_bn_list_sinoalice_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210910_bn_list_12syuzoku.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210910_bn_list_Chronicle_FF4_04.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210910_bn_list_Chronicle_FF4_05.png": {
+"spd_20210910_bn_list_Chronicle_FF4_03.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6197,27 +5867,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210910_bn_list_FF4_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210910_bn_list_FF4_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210910_bn_list_FF4_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210921_bn_list_6th_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210921_bn_list_6th_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6232,17 +5887,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210921_bn_list_FFBE_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210930_bn_list_FFBE_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210930_bn_list_FFBE_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6252,17 +5897,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20210930_bn_list_FFBE_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20210930_bn_list_FFBE_03.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20210930_bn_list_FFBE_03_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6312,6 +5947,11 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20211014_bn_list_FFBE_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20211014_bn_list_FFBE_02.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -6352,12 +5992,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211029_bn_list_Chronicle_FF8_ex02.png": {
+"spd_20211029_bn_list_FF8_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211029_bn_list_FF8_01.png": {
+"spd_20211029_bn_list_FF8_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6367,7 +6007,22 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20211029_bn_list_FF8_02_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20211110_bn_list_4th02_3.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20211110_bn_list_FF8_01.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20211110_bn_list_FF8_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6377,22 +6032,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211110_bn_list_FF8_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20211119_bn_list_WOTV_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211119_bn_list_WOTV_01_last.png": {
+"spd_20211119_bn_list_WOTV_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211119_bn_list_WOTV_02.png": {
+"spd_20211119_bn_list_WOTV_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6412,12 +6062,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211119_bn_list_WOTV_unit03_last.png": {
+"spd_20211119_bn_list_WOTV_unit02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211130_bn_list_Chronicle_FF1_02.png": {
+"spd_20211119_bn_list_WOTV_unit03.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20211130_bn_list_Chronicle_FF1_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6432,17 +6087,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211130_bn_list_FF1_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20211130_bn_list_FF1_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211210_bn_list_Chronicle_FFBE4th_ex.png": {
+"spd_20211130_bn_list_FF1_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6452,17 +6102,22 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20211210_bn_list_FFBE_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20211210_bn_list_FFBE_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211210_bn_list_FFBE_02_last.png": {
+"spd_20211217_bn_list_FFBE_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211217_bn_list_FFBE_01.png": {
+"spd_20211217_bn_list_FFBE_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6482,17 +6137,22 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20211217_bn_list_FFBE_03_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20211228_bn_list_FFBE_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211228_bn_list_FFBE_02.png": {
+"spd_20211228_bn_list_FFBE_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211228_bn_list_FFBE_02_last.png": {
+"spd_20211228_bn_list_FFBE_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6507,22 +6167,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20211228_bn_list_bushin_ep2.png": {
+"spd_20211228_bn_list_bushin_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
 "spd_202112_bn_list_sairin.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_2021930_bn_list_sairin_ep3.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220111_bn_list_12syuzoku.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6542,7 +6192,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20220111_bn_list_FFBE_02_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20220120_bn_list_dai_01.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20220120_bn_list_dai_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6558,11 +6218,6 @@
 "w": 640
 },
 "spd_20220120_bn_list_dai_chara.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220120_bn_list_dai_chara_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6587,17 +6242,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220131_bn_list_dqdai_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220210_bn_list_Chronicle_FF2_01.png": {
+"spd_20220131_bn_list_dqdai_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
 "spd_20220210_bn_list_Chronicle_FF2_02.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20220210_bn_list_Chronicle_FF2_03.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6617,16 +6272,6 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220210_bn_list_FF2_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220218_bn_list_12syuzoku.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20220218_bn_list_FFBE_01.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -6642,17 +6287,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220218_bn_list_FFBE_Reprint01.png": {
+"spd_20220218_bn_list_FFBE_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
 "spd_20220218_bn_list_FFBE_Reprint01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220218_bn_list_FFBE_Reprint02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6677,47 +6317,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220228_bn_list_FF12_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20220228_bn_list_FF12_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220228_bn_list_FF12_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220228_bn_list_FF12_Reprint_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220310_bn_list_12syuzoku.png": {
+"spd_20220228_bn_list_FF12_Reprint.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
 "spd_20220310_bn_list_Chronicle_FF12_04.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220310_bn_list_Chronicle_FF12_05.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220310_bn_list_Chronicle_FF12_06.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220310_bn_list_Chronicle_FF12_ex.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6732,17 +6342,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220310_bn_list_FF12_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20220310_bn_list_FF12_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220310_bn_list_FF12_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6762,12 +6362,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220318_bn_list_FFBE_03.png": {
+"spd_20220318_bn_list_FFBE_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220318_bn_list_FFBE_03_last.png": {
+"spd_20220318_bn_list_FFBE_03.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6787,16 +6387,6 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220331_bn_list_FF10_Reprint.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220331_bn_list_FF10_Reprint_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20220411_bn_list_FF10_01.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -6808,11 +6398,6 @@
 "w": 640
 },
 "spd_20220411_bn_list_FF10_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220411_bn_list_FF10_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6857,27 +6442,22 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220420_bn_list_12syuzoku.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220420_bn_list_Chronicle_FF10_ex.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220420_bn_list_Chronicle_FF10_ex02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20220420_bn_list_FF10.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20220420_bn_list_FF10_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20220420_bn_list_FFBE_reprint_01.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20220420_bn_list_FFBE_reprint_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6917,12 +6497,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220511_bn_list_FF9_01.png": {
+"spd_20220428_bn_list_FF10-2_chara_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220511_bn_list_FF9_01_last.png": {
+"spd_20220511_bn_list_FF9_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6932,27 +6512,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220511_bn_list_FF9_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220520_bn_list_12syuzoku.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20220520_bn_list_DQMSL_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220520_bn_list_DQMSL_02_last.png": {
+"spd_20220520_bn_list_DQMSL_02.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220520_bn_list_FFBE_01.png": {
+"spd_20220520_bn_list_DQMSL_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -6977,32 +6547,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220531_bn_list_Chronicle_FF4_06.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220531_bn_list_Chronicle_FF4_07.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20220531_bn_list_FF4_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20220531_bn_list_FF4_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20220531_bn_list_FF4_02.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220531_bn_list_FF4_02_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220610_bn_list_12syuzoku.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7023,11 +6578,6 @@
 "w": 640
 },
 "spd_20220610_bn_list_ChronoCross_03.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220610_bn_list_ChronoCross_03_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7102,11 +6652,6 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220711_bn_list_12syuzoku.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20220711_bn_list_xeno_01.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -7137,17 +6682,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220711_bn_list_xeno_crown_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220720_bn_list_FFBE_01.png": {
+"spd_20220711_bn_list_xeno_crown02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
 "spd_20220720_bn_list_FFBE_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20220720_bn_list_FFBE_crown.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7167,6 +6712,11 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20220729_bn_list_FF7_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20220729_bn_list_FF7_02.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -7182,11 +6732,6 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220729_bn_list_FF7_crown_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20220729_bn_list_FF7_tansaku.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -7198,6 +6743,11 @@
 "w": 640
 },
 "spd_20220729_bn_list_FF7_vison.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20220729_bn_list_FF7_vison_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7227,17 +6777,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20220810_bn_list_FF7_crown_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20220810_bn_list_FF7_vision.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
 "spd_20220810_bn_list_FF7_vision_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220822_bn_list_FFBE_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7267,12 +6817,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220822_bn_list_FFBE_vision_last.png": {
+"spd_20220831_bn_list_FF5_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220831_bn_list_FF5_01.png": {
+"spd_20220831_bn_list_FF5_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7297,7 +6847,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20220831_bn_list_FF5_tansaku_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20220909_bn_list_FF5_01.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20220909_bn_list_FF5_crown_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7307,22 +6867,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220909_bn_list_FF5_vision_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220921_bn_list_FFBE_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220921_bn_list_FFBE_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20220921_bn_list_FFBE_crown.png": {
+"spd_20220909_bn_list_FF5_vision.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7337,7 +6882,17 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20220921_bn_list_FFBE_genko_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20220930_bn_list_FFBE_01.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20220930_bn_list_FFBE_01_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7347,12 +6902,37 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220930_bn_list_masyou_ep3.png": {
+"spd_20220930_bn_list_FFBE_02_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20220930_bn_list_masyou_ep4.png": {
+"spd_20220930_bn_list_FFBE_crown.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20220930_bn_list_FFBE_crown_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20220930_bn_list_masyou-3.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20220930_bn_list_masyou-4.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20220930_bn_list_masyou-4_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20220930_bn_list_masyou.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7362,17 +6942,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20221011_bn_list_FFBE_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20221011_bn_list_FFBE_crown.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20221011_bn_list_FFBE_crown_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7397,22 +6967,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20221021_bn_list_FF6_tansaku_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20221021_bn_list_FFBE7th_present.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20221021_bn_list_FFBE_crown_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20221021_bn_list_rengoku01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7422,22 +6977,27 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20221031_bn_list_FFBE_01_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20221031_bn_list_FFBE_crown1.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20221031_bn_list_FFBE_crown1_last.png": {
+"spd_20221031_bn_list_FFBE_crown2.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20221110_bn_list_BlueMagic_04.png": {
+"spd_20221031_bn_list_FFBE_crown2_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221031_bn_list_FFBE_weapon_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221110_bn_list_BlueMagic.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7447,12 +7007,37 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20221110_bn_list_FF11_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221110_bn_list_FF11_crown.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221110_bn_list_FF11_weapon_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20221120_bn_list_ROTO_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20221120_bn_list_ROTO_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20221120_bn_list_ROTO_chara.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221120_bn_list_ROTO_chara_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7467,7 +7052,52 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20221120_bn_list_ROTO_weapon1_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20221120_bn_list_ROTO_weapon2.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221120_bn_list_ROTO_weapon2_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221122_bn_list_FF12_vision_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221122_bn_list_FF5_vision_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221122_bn_list_FF7RI_vision.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221122_bn_list_FF7RI_vision_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221122_bn_list_FF7R_vison.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221122_bn_list_FF7R_vison_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221122_bn_list_FFBE_vision_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7477,12 +7107,107 @@
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20221130_bn_list_35thchoice_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20221130_bn_list_CCFF7R_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
+"spd_20221130_bn_list_CCFF7R_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221130_bn_list_CCFF7R_weapon_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221130_bn_list_FF7_Reno_crown_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221130_bn_list_FF7_Reno_vison_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221130_bn_list_FF7_Sephiroth_crown_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221130_bn_list_FF7_Sonon_vision.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221130_bn_list_FF7_Sonon_vision_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221130_bn_list_FF7_crown_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221130_bn_list_FF7_reprint_01.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221130_bn_list_FF7_reprint_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221130_bn_list_FFBE_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_20221209_bn_list_CCFF7R_01.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221209_bn_list_CCFF7R_01_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221209_bn_list_CCFF7R_vision.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221209_bn_list_CCFF7R_vision_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221209_bn_list_CCFF7R_weapon1_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221209_bn_list_CCFF7R_weapon2_last.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221209_bn_list_FF7_crown.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
+"spd_20221209_bn_list_FF7_crown_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7542,11 +7267,6 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20230120_bn_list_FFBE_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20230131_bn_list_FF0_01.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -7568,11 +7288,6 @@
 "w": 640
 },
 "spd_20230228_bn_list_FF9_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20230228_bn_list_choice.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7633,11 +7348,6 @@
 "w": 640
 },
 "spd_20230421_bn_list_FF10_crown.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20230421_bn_list_FF8.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7723,11 +7433,6 @@
 "w": 640
 },
 "spd_20230612_bn_list_FF_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20230612_bn_list_FF_tansaku.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7827,22 +7532,7 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20230831_bn_list_FA_crown2_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20230831_bn_list_FA_weapon.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20230831_bn_list_FA_weapon_last.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20230831_bn_list_FF6_tansaku_reprint_last.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -7963,11 +7653,6 @@
 "w": 640
 },
 "spd_20231228_bn_list_FFBE_01.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20231228_bn_list_FFBE_mogu.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -8247,27 +7932,12 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20241002_bn_list_HUB_tansaku02_top.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20241002_bn_list_HUB_tansaku03_top.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20241011_bn_list_FF13_01.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
 },
 "spd_20241022_bn_list_FFBE9th.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20241022_bn_list_FFBE9th_sp.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -8417,11 +8087,6 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_20250319_bn_list_FFBE9thhalf_eve_sp.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_20250319_bn_list_WOTV_01.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -8453,11 +8118,6 @@
 "w": 640
 },
 "spd_20250411_bn_list_FFBE_partyability.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
-"spd_20250421_bn_list_FFBE9thhalf_sp.png": {
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
@@ -8592,11 +8252,6 @@
 "src": "spd_bn_list",
 "w": 640
 },
-"spd_bn_list_12quest.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
-},
 "spd_bn_list_bonus.png": {
 "h": 240,
 "src": "spd_bn_list",
@@ -8681,21 +8336,16 @@
 "h": 240,
 "src": "spd_bn_list",
 "w": 640
-},
-"spd_ver920_bn_list_roadtoglory.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
 }
 },
 "note": "stand-in PNG sizes for build/frida/jp_offline.js banner feeding. Regenerate with python -I -X utf8 build/make_jp_art_dims.py after jp_banner_art.json changes. JP CPK bodies are encrypted; spd tiles are 640x240, gacha names use the Global same-name PNG. Entries whose byte size collides with a unit sprite sheet are omitted on purpose.",
 "stats": {
 "collision_name_only": 0,
-"entries": 1010,
+"entries": 972,
 "global_same_name": 59,
-"recorded": 871,
-"spd_bn_list": 812,
-"unknown": 139
+"recorded": 836,
+"spd_bn_list": 777,
+"unknown": 136
 },
 "version": 1
 }

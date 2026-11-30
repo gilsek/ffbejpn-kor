@@ -126,6 +126,12 @@ DEVICE_SEASON_ART_REL = 'exvius/data/static/client/files/ko/season_art'
 LIST_SIZE = (640, 320)
 DETAIL_SIZE = (626, 184)
 
+NATIVE_CPK_BANNERS: dict[str, tuple[str, str]] = {
+    '99100014': ('gacha_top_banner_normal_1.png', 'gacha_banner_normal.png'),
+    '99200000': ('gacha_top_banner_rare2_1.png', 'gacha_20170515_banner_rare.png'),
+}
+NATIVE_CPK_ART_FILES: set[str] = {fn for pair in NATIVE_CPK_BANNERS.values() for fn in pair}
+
 EXPLICIT_BANNER_PAIR: dict[str, tuple[str, str]] = {
     '99100001': ('gacha_20250411_FFBE_pickup_top.png', 'gacha_20250411_FFBE_pickup_01.png'),
     '99100002': ('gacha_20241220_FFBE_pickup_top.png', 'gacha_20241220_FFBE_pickup_01.png'),
@@ -682,10 +688,20 @@ def select_twitter_art(
 
     dump = dump or {'index': {}, 'dims': {}, 'pairs': []}
 
-    # Pass 0: 배너 ID 기반 고정 정식 덤프/트위터 쌍(FFBE 13테마, FF14 등).
+    # Pass 0: 배너 ID 기반 고정 정식 덤프/트위터 쌍(FFBE 13테마, FF14 등) 및 네이티브 CPK 배너.
     for b in report_banners:
         bid = b['id']
         s_bid = str(bid)
+        if s_bid in NATIVE_CPK_BANNERS:
+            top_fn, det_fn = NATIVE_CPK_BANNERS[s_bid]
+            picks[bid] = {
+                'source': 'native_cpk',
+                'orig_file': top_fn,
+                'detail_file': det_fn,
+                'matched_units': [],
+                'match_how': 'native_cpk',
+            }
+            continue
         if s_bid in EXPLICIT_BANNER_PAIR:
             name, detail_name = EXPLICIT_BANNER_PAIR[s_bid]
             path = dump['index'].get(name)
@@ -1151,8 +1167,13 @@ def allocate_standins(
     non_banner = non_banner_unit_sizes()
     static_names = static_png_names()
 
-    used_keys = set(preserved_art.keys())
+    used_keys = set(preserved_art.keys()) | NATIVE_CPK_ART_FILES
     used_sizes = {v['size'] for v in preserved_art.values() if isinstance(v, dict) and 'size' in v}
+    used_sizes |= {
+        jp_art[k]['size']
+        for k in NATIVE_CPK_ART_FILES
+        if k in jp_art and isinstance(jp_art[k], dict) and 'size' in jp_art[k]
+    }
 
     candidates: list[tuple[int, str, int, str | None]] = []
     for key, meta in sorted(jp_art.items()):
@@ -1189,12 +1210,14 @@ def update_overlays(
         k: v
         for k, v in existing_art.items()
         if not (isinstance(v, dict) and str(v.get('path', '')).startswith(f'{DEVICE_SEASON_ART_REL}/'))
+        and k not in NATIVE_CPK_ART_FILES
     }
-    standins = allocate_standins(len(report_banners), preserved_art)
+    standin_banners = [b for b in report_banners if str(b['id']) not in NATIVE_CPK_BANNERS]
+    standins = allocate_standins(len(standin_banners), preserved_art)
 
     assignments: dict[int, tuple[str, str]] = {}
     new_art = dict(preserved_art)
-    for idx, b in enumerate(report_banners):
+    for idx, b in enumerate(standin_banners):
         bid = b['id']
         list_key, list_sz, list_glb = standins[2 * idx]
         detail_key, detail_sz, detail_glb = standins[2 * idx + 1]
@@ -1224,7 +1247,7 @@ def update_overlays(
     for b in authored.get('banners') or []:
         bid = b['id']
         if bid in assignments:
-            lk, dk = assignments[bid]
+            lk, dk = assignments.get(bid) or NATIVE_CPK_BANNERS.get(str(bid), ('', ''))
             b['art'] = {'banner': lk, 'detail_banner': dk}
     authored_path.write_text(json.dumps(authored, ensure_ascii=False, indent=1), encoding='utf-8')
     return assignments
@@ -1293,7 +1316,7 @@ def write_reports(
     for b in report_banners:
         bid = b['id']
         pick = picks[bid]
-        lk, dk = assignments[bid]
+        lk, dk = assignments.get(bid) or NATIVE_CPK_BANNERS.get(str(bid), ('', ''))
         rows.append({
             'id': bid,
             '이름': b['name'],

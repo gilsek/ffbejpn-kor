@@ -18,6 +18,7 @@ import jp_offline_build as B  # noqa: E402
 
 ROOT = B.ROOT
 SRC = ROOT / 'build/java/com/exvius/jp/FastDecode.java'
+OVERLAY_SRC = ROOT / 'build/java/com/exvius/jp/BattleSpeedOverlay.java'
 ANDROID_JAR = Path.home() / 'AppData/Local/Android/Sdk/platforms/android-36/android.jar'
 SIG = 'Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;'
 METHODS = {
@@ -27,7 +28,8 @@ METHODS = {
 NL = '\n'
 ONCREATE = ('.method protected onCreate(Landroid/os/Bundle;)V' + NL + '    .locals 2' + NL + NL +
             '    invoke-super {p0, p1}, Lorg/cocos2dx/lib/Cocos2dxActivity;->onCreate(Landroid/os/Bundle;)V' + NL)
-PREFETCH = NL + '    invoke-static {p0}, Lcom/exvius/jp/FastDecode;->prefetch(Landroid/content/Context;)V' + NL
+PREFETCH = (NL + '    invoke-static {p0}, Lcom/exvius/jp/FastDecode;->prefetch(Landroid/content/Context;)V' + NL +
+            '    invoke-static {p0}, Lcom/exvius/jp/BattleSpeedOverlay;->attach(Landroid/app/Activity;)V' + NL)
 
 
 def run(cmd):
@@ -51,9 +53,9 @@ def main():
     a.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        # 1. FastDecode -> dex
+        # 1. FastDecode + BattleSpeedOverlay -> dex
         (tmp / 'cls').mkdir()
-        run(['javac', '-encoding', 'UTF-8', '--release', '8', '-classpath', ANDROID_JAR, '-d', tmp / 'cls', SRC])
+        run(['javac', '-encoding', 'UTF-8', '--release', '8', '-classpath', ANDROID_JAR, '-d', tmp / 'cls', SRC, OVERLAY_SRC])
         (tmp / 'dex').mkdir()
         run([B.SDK / 'd8.bat', '--release', '--min-api', '26', '--lib', ANDROID_JAR, '--output', tmp / 'dex',
              *sorted((tmp / 'cls').rglob('*.class'))])

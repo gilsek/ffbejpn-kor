@@ -1,0 +1,16 @@
+[
+  {"handler": "title_menu_touch_ended", "symbol": "_ZN10TitleScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE", "kind": "replace", "expect": "0xd10143ff",
+   "note": "jp_title_menu.js:60 attach+onLeave(카운터 감소)를 call_orig 래퍼로"},
+  {"handler": "title_menu_is_touch_button", "symbol": "_ZN9GameScene13isTouchButtonEiPN7cocos2d5TouchE", "kind": "replace", "expect": "0xd10103ff",
+   "note": "jp_title_menu.js:64 타이틀 안내(tag 100) 버튼만 0 반환, onLeave에서 askScene 예약"},
+  {"handler": "title_menu_info_button", "symbol": "_ZN10TitleScene17onTouchInfoButtonEv", "kind": "replace", "expect": "0xf81d0ff5",
+   "note": "jp_title_menu.js:72 원본 대체: 새 게임 확인 대화상자(ask)"},
+  {"handler": "title_menu_confirm_yes", "symbol": "_ZN10TitleScene16confirmAnswerYesEi", "kind": "attach", "expect": "0x7101983f",
+   "note": "jp_title_menu.js:73 102 확정 시 bridge titleAction('new'), 실패 시 인자·+0x575 되돌림"},
+  {"handler": "title_menu_confirm_no", "symbol": "_ZN10TitleScene15confirmAnswerNoEi", "kind": "attach", "expect": "0x7101983f",
+   "note": "jp_title_menu.js:85 pending 플래그 해제"},
+  {"handler": "title_menu_update_event", "symbol": "_ZN10TitleScene11updateEventEv", "kind": "replace", "expect": "0xd101c3ff",
+   "note": "jp_title_menu.js:88 onLeave에서 예약된 ask 실행"},
+  {"handler": "menu_top_touch_ended", "symbol": "_ZN12MenuTopScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE", "kind": "replace", "expect": "0xd10343ff",
+   "note": "메뉴 데이터 연동(tag 12) 가로채기 -> 계정 관리 화면"}
+]

@@ -40,6 +40,7 @@ function localize(sp) {
 function install(m) {
   const exp = n => m.getExportByName(n);
   const attach = (n, cb) => { try { Interceptor.attach(exp(n), cb); } catch (e) { note('HOOK_FAILED ' + n + ' ' + e); } };
+  const staticPatched = p => { try { return Instruction.parse(p).mnemonic === 'b'; } catch (e) { return false; } };
   const replace = (n, ret, args, fn) => { try { Interceptor.replace(exp(n), new NativeCallback(fn, ret, args)); } catch (e) { note('HOOK_FAILED ' + n + ' ' + e); } };
   if (TRACE_INSTALL) installLoadingTrace(m);
 
@@ -102,7 +103,9 @@ function install(m) {
   }
 
   // End-service date gate (2026-02-08 JST): keep the normal title flow.
-  replace('_ZN11CommonUtils14isRefundPeriodEv', 'int', [], () => 1);
+  // build/static_patch: a libgame.so whose site already starts with `b <cave>` is handled by libexvkr.so.
+  if (staticPatched(exp('_ZN11CommonUtils14isRefundPeriodEv'))) note('STATIC_PATCH isRefundPeriod: Frida hook skipped');
+  else replace('_ZN11CommonUtils14isRefundPeriodEv', 'int', [], () => 1);
   // CRI installer: read the release files stored on this device instead of the CDN.
   // Also deduplicate dstPath (a[1]) within the same batch (vectors at this+0x28 and this+0x40, stride 0x58,
   // dstPath at elem+0x08): CriFileInstallerImpl spawns 5 parallel CriFsInstaller workers (0x15d53c4), and if
@@ -509,7 +512,8 @@ function install(m) {
       } catch (e) { if (rmWriteFail++ < 3) note('RM_AREA write failed ' + e); }
       c_close(fd);
     }
-    Interceptor.attach(m.base.add(0x1be0594), { onEnter() {
+    if (staticPatched(m.base.add(0x1be0594))) note('STATIC_PATCH GateScene 0x1be0594: Frida hook skipped');
+    else Interceptor.attach(m.base.add(0x1be0594), { onEnter() {
       try {
         const touched = this.context.x23.toInt32(), current = this.context.x26.toInt32();
         note('GATE_TAP area=' + touched + ' rmCurrent=' + current);   // 진단용: 누른 구역 id (2026-11-14)

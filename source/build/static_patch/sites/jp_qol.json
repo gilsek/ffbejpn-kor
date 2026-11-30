@@ -1,0 +1,32 @@
+[
+  {
+    "handler": "qol_lb_base_update",
+    "symbol": "_ZN19LoginBonusBaseScene11updateEventEv",
+    "kind": "attach"
+  },
+  {
+    "handler": "qol_lb_total_update",
+    "symbol": "_ZN20TotalLoginBonusScene11updateEventEv",
+    "kind": "attach"
+  },
+  {
+    "handler": "qol_btalk_cursor",
+    "symbol": "_ZN11BattleScene26setTalkWindowCursorVisibleEb",
+    "kind": "attach"
+  },
+  {
+    "handler": "qol_btalk_loop",
+    "symbol": "_ZN11BattleScene16loopBattleScriptEv",
+    "kind": "attach"
+  },
+  {
+    "handler": "qol_mission_loop_limit",
+    "symbol": "_ZN17MissionRepeatUtil12getLoopLimitEv",
+    "kind": "replace"
+  },
+  {
+    "handler": "qol_mission_loop_limit_raid",
+    "symbol": "_ZN17MissionRepeatUtil16getLoopLimitRaidEv",
+    "kind": "replace"
+  }
+]

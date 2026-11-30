@@ -1,0 +1,16 @@
+[
+  {"handler": "frd_init_subheader", "symbol": "_ZN18FriendSuggestScene13initSubHeaderEv", "kind": "replace",
+   "note": "Read friend_menu.json and render companion category selector header"},
+  {"handler": "frd_check_connect", "symbol": "_ZN18FriendSuggestScene18checkConnectResultEv", "kind": "replace",
+   "note": "Refresh companion category header when FriendSuggestResponse arrives"},
+  {"handler": "frd_touch_began", "symbol": "_ZN18FriendSuggestScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE", "kind": "replace",
+   "note": "Hit-test companion category header / dropdown rows before FriendSuggestScene"},
+  {"handler": "frd_touch_moved", "symbol": "_ZN18FriendSuggestScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE", "kind": "replace",
+   "note": "Block touchMoved propagation for touches claimed by category dropdown"},
+  {"handler": "frd_touch_ended", "symbol": "_ZN18FriendSuggestScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE", "kind": "replace",
+   "note": "Open dropdown, select category -> write friend_cat.txt + trigger FriendSuggestRequest"},
+  {"handler": "frd_scene_invisible", "symbol": "_ZN18FriendSuggestScene16onSceneInvisibleEv", "kind": "attach",
+   "note": "Clean up companion category overlay when leaving FriendSuggestScene"},
+  {"handler": "frd_scene_dtor", "symbol": "_ZN18FriendSuggestSceneD1Ev", "kind": "attach",
+   "note": "Clean up companion category state when FriendSuggestScene is destroyed"}
+]

@@ -100,19 +100,19 @@
   "installedBytes": 15065773678,
   "files": 14474,
   "app": {
-    "version": "0.1.16",
-    "versionCode": 221,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.16/ExviusKR-v0.1.16.apk",
+    "version": "0.1.17",
+    "versionCode": 222,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.17/ExviusKR-v0.1.17.apk",
     "size": 205213593,
-    "sha256": "c071486512e1da292e954c16aeb959131afe1ceffbcdb68762ac9c985a5d278d",
-    "versionName": "0.1.16"
+    "sha256": "456c4a7c6a8a745970033637a856b8e550b4d0158b3d255f23005955ac646751",
+    "versionName": "0.1.17"
   },
   "iosApp": {
-    "version": "0.1.16",
-    "versionCode": 221,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.16/ExviusKR-v0.1.16.ipa",
-    "size": 280240730,
-    "sha256": "e159bfc42eeaf56d3d416e5726c339603339c8334edd230c205474361088487f",
-    "versionName": "0.1.16"
+    "version": "0.1.17",
+    "versionCode": 222,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.17/ExviusKR-v0.1.17.ipa",
+    "size": 280240733,
+    "sha256": "7b609ab3018255343bd3d34bf1edf73523c8c4de75b0a58f43dbaa7b3548dce8",
+    "versionName": "0.1.17"
   }
 }

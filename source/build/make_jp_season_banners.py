@@ -72,6 +72,7 @@ FFBE_THEMES = [
     ('ffbe_holiday', '99100011', '시즌·기념 스페셜'),
     ('ffbe_orig_1', '99100012', '오리지널 I - 왕국의 기사'),
     ('ffbe_orig_2', '99100013', '오리지널 II - 이계의 강자'),
+    ('ffbe_fp', '99100014', '우정 포인트 소환'),
 ]
 FFBE_THEME_META = {k: (bid, label) for k, bid, label in FFBE_THEMES}
 
@@ -351,14 +352,10 @@ def classify_ffbe_theme(rec, fam_u):
         return 'ffbe_summer'
     if HOLIDAY_NAME_RX.search(all_names):
         return 'ffbe_holiday'
-    if '40000013' in scs:
-        return 'ffbe_lineage'
     if '40000012' in scs:
-        return '_anniv_pending'
+        return 'ffbe_lineage' if '40000013' in scs else '_anniv_pending'
     if '武神参詣' in all_names:
         return '_orig_pending'
-    if any(x in scs for x in ('40000017', '40000025', '40000014')):
-        return 'ffbe_esper'
     if '40000035' in scs or rec.get('season') == 'S5':
         return 'ffbe_s5'
     if '40000004' in scs:
@@ -369,6 +366,10 @@ def classify_ffbe_theme(rec, fam_u):
         return 'ffbe_s2'
     if '40000001' in scs:
         return 'ffbe_s1'
+    if '40000013' in scs:
+        return 'ffbe_lineage'
+    if any(x in scs for x in ('40000017', '40000025', '40000014')):
+        return 'ffbe_esper'
     return '_orig_pending'
 
 
@@ -392,6 +393,29 @@ def compute_pool(chosen_rows):
     return entries, tier_counts, rarity_counts
 
 
+FRIEND_RARITY_WEIGHTS = {1: 0.50, 2: 0.50}
+
+
+def compute_friend_pool(chosen_rows):
+    """Build pool entries for Friend Point summon (50% ★1 / 50% ★2)."""
+    by_rar = collections.defaultdict(list)
+    for row in chosen_rows:
+        rarity = int(row['9fW0TePj'])
+        by_rar[rarity].append((row['3HriTp6B'], rarity))
+    present_weight = sum(FRIEND_RARITY_WEIGHTS[r] for r in by_rar)
+    if present_weight <= 0:
+        raise ValueError('No valid rarities in friend banner')
+    entries = []
+    for rar, items in by_rar.items():
+        per_unit_rate = (FRIEND_RARITY_WEIGHTS[rar] / present_weight) / len(items)
+        for uid, rarity in items:
+            entries.append({'unit_id': uid, 'rarity': rarity, 'rate': per_unit_rate})
+    entries.sort(key=lambda e: (-e['rarity'], e['unit_id']))
+    tier_counts = {'low': len(entries), 'mid': 0, 'high': 0}
+    rarity_counts = dict(sorted(collections.Counter(e['rarity'] for e in entries).items()))
+    return entries, tier_counts, rarity_counts
+
+
 def run_self_checks(banners, draft, excluded, jp_by_id, engine_units, art, uid_to_draft_fam):
     checks = {}
 
@@ -411,21 +435,24 @@ def run_self_checks(banners, draft, excluded, jp_by_id, engine_units, art, uid_t
     seen_families = {}
     pool_unit_count = 0
     for b in banners:
+        is_all_pool = str(b['id']) == '99200000'
         pool_ids = set()
         for e in b['pool']:
             uid = str(e['unit_id'])
-            assert uid not in seen_uids, f'Unit {uid} duplicated across pools'
-            seen_uids.add(uid)
+            if not is_all_pool:
+                assert uid not in seen_uids, f'Unit {uid} duplicated across pools'
+                seen_uids.add(uid)
+                pool_unit_count += 1
             pool_ids.add(uid)
-            pool_unit_count += 1
             assert uid in jp_by_id, f'Unit {uid} missing in JP F_UNIT_MST'
             assert uid in engine_units, f'Unit {uid} missing in engine F_UNIT_MST'
             assert str(jp_by_id[uid].get('A86KwrGh', '1')) != '0', f'Non-collectible {uid}'
             assert str(jp_by_id[uid].get('I3SKJ4q0', '0')) == '0', f'Brave shift form {uid}'
             assert uid not in M.ID_CONFLICT, f'ID_CONFLICT {uid}'
             fam = uid_to_draft_fam[uid]
-            assert fam not in seen_families, f'Family {fam} duplicated in {seen_families[fam]} and {b["id"]}'
-            seen_families[fam] = b['id']
+            if not is_all_pool:
+                assert fam not in seen_families, f'Family {fam} duplicated in {seen_families[fam]} and {b["id"]}'
+                seen_families[fam] = b['id']
         assert set(b.get('preview_units') or []) <= pool_ids, f'Preview outside pool in {b["id"]}'
     checks['unique_pool_families'] = len(seen_families)
     checks['total_pool_units'] = pool_unit_count
@@ -537,11 +564,25 @@ def main():
             })
             continue
         uid = chosen['3HriTp6B']
+        eu = engine_units[uid]
+        if str(eu.get('9mu4boy7') or '') == '' and str(eu.get('u18nfD7p') or '0') == '0':
+            excluded.append({
+                'family': fam,
+                'name': rec['name'],
+                'title': rec['title'],
+                'group': rec['group'],
+                'season': rec['season'],
+                'reason': 'story_protagonist',
+                'jp_unit_ids': [r['3HriTp6B'] for r in rows],
+            })
+            continue
         assert uid not in uid_to_draft_fam, f'Duplicate unit_id {uid} for families {uid_to_draft_fam[uid]} and {fam}'
         uid_to_draft_fam[uid] = fam
         r_val = int(chosen['9fW0TePj'])
         if r_val in (1, 2):
             r1_r2_into_low += 1
+            grouped[(FFBE_TAB_GROUP, 'ffbe_fp')].append(chosen)
+            continue
         elif r_val == 6:
             r6_into_mid += 1
 
@@ -604,7 +645,20 @@ def main():
         (k for k in grouped if k[0] == COLLAB_SEASON_KEY),
         key=lambda k: (COLLAB_ORDER_MAP.get(k[1], 999), -collab_totals[k[1]], k[1]),
     )
-    ordered_keys = ffbe_keys + ff_series_keys + collab_keys
+    all_pool_key = (FF_SERIES_TAB_GROUP, '__all_pool__')
+    all_rare_rows = []
+    seen_rare_ids = set()
+    for k, rows in grouped.items():
+        if k == (FFBE_TAB_GROUP, 'ffbe_fp'):
+            continue
+        for row in rows:
+            uid = str(row['3HriTp6B'])
+            if uid not in seen_rare_ids:
+                seen_rare_ids.add(uid)
+                all_rare_rows.append(row)
+    grouped[all_pool_key] = all_rare_rows
+
+    ordered_keys = ffbe_keys + [all_pool_key] + ff_series_keys + collab_keys
 
     choose_art = build_art_selector(art)
     banners = []
@@ -614,7 +668,12 @@ def main():
     for idx, key in enumerate(ordered_keys):
         tab_group, sub_key = key
         chosen_rows = grouped[key]
-        if tab_group == FFBE_TAB_GROUP:
+        is_all_pool = (key == all_pool_key)
+        if is_all_pool:
+            bid = '99200000'
+            name = '전체 레어 소환'
+            title = 'ALL_POOL'
+        elif tab_group == FFBE_TAB_GROUP:
             bid = make_banner_id(tab_group, sub_key)
             name = FFBE_THEME_META[sub_key][1]
             title = 'FFBE'
@@ -627,53 +686,108 @@ def main():
             name = COLLAB_NAMES_KO.get(sub_key, sub_key)
             title = sub_key
 
-        pool, tier_counts, rarity_counts = compute_pool(chosen_rows)
-        # 상세 화면 무대 대표 유닛: NV 배너는 NV 전원을 세우고, NV가 없는 구 배너는 ★5(없으면 최고 등급)를 세운다.
-        top_rarity = max(int(p['rarity']) for p in pool)
-        floor = 7 if top_rarity == 7 else (5 if top_rarity >= 5 else top_rarity)
-        preview = [
-            p['unit_id']
-            for p in sorted(pool, key=lambda p: (-int(p['rarity']), str(p['unit_id'])))
-            if int(p['rarity']) >= floor
-        ]
-        top_art, detail_art, used_default_art = choose_art(title)
-        disp_order = total_banners - idx
+        is_friend = (tab_group == FFBE_TAB_GROUP and sub_key == 'ffbe_fp')
+        if is_friend:
+            pool, tier_counts, rarity_counts = compute_friend_pool(chosen_rows)
+            preview = []
+            top_art, detail_art, used_default_art = (
+                'gacha_top_banner_normal_1.png',
+                'gacha_banner_normal.png',
+                False,
+            )
+            disp_order = total_banners - idx
+            banner = {
+                'id': bid,
+                'region': 'jp',
+                'type': 'friend',
+                'source': 'jp',
+                'name': name,
+                'detail_id': bid,
+                'exe_type': 'primary',
+                'cost': {'kind': 'friend_point', 'amount': 200},
+                'draws': 1,
+                'secondary_offer': {
+                    'cost': {'kind': 'friend_point', 'amount': 2000},
+                    'draws': 10,
+                    'exe_count': 1,
+                    'img_btn': 'gacha_btn_n2',
+                },
+                'release': '2025-01-01',
+                'season': tab_group,
+                'tab_group': tab_group,
+                'schedule': {
+                    'disp_order': disp_order,
+                    'banner_type': 0,
+                    'window': {'from': '2025-01-01 00:00:00', 'to': '2099-12-31 23:59:59'},
+                },
+                'art': {
+                    'banner': top_art,
+                    'detail_banner': detail_art,
+                    'anime_file': 'gacha_animation',
+                    'anime_name': 'gacha_moogle_normal/anime',
+                    'img_btn': 'gacha_btn_n',
+                },
+                'pool': pool,
+                'preview_units': preview,
+            }
+        else:
+            pool, tier_counts, rarity_counts = compute_pool(chosen_rows)
+            if is_all_pool:
+                preview = []
+                top_art = 'gacha_top_banner_rare2_1.png' if 'gacha_top_banner_rare2_1.png' in art else DEFAULT_JP_ART_TOP
+                detail_art = (
+                    'gacha_20170515_banner_rare.png'
+                    if 'gacha_20170515_banner_rare.png' in art
+                    else pick_detail_banner(top_art, art)
+                )
+                used_default_art = False
+            else:
+                # 상세 화면 무대 대표 유닛: NV 배너는 NV 전원을 세우고, NV가 없는 구 배너는 ★5(없으면 최고 등급)를 세운다.
+                top_rarity = max(int(p['rarity']) for p in pool)
+                floor = 7 if top_rarity == 7 else (5 if top_rarity >= 5 else top_rarity)
+                preview = [
+                    p['unit_id']
+                    for p in sorted(pool, key=lambda p: (-int(p['rarity']), str(p['unit_id'])))
+                    if int(p['rarity']) >= floor
+                ]
+                top_art, detail_art, used_default_art = choose_art(title)
+            disp_order = total_banners - idx
 
-        banner = M.one_lapis({
-            'id': bid,
-            'region': 'jp',
-            'type': 'normal',
-            'source': 'jp',
-            'name': name,
-            'detail_id': bid,
-            'exe_type': 'primary',
-            'ticket_group_id': 10020,
-            'cost': {'kind': 'lapis', 'amount': 500},
-            'draws': 1,
-            'secondary_offer': {
-                'cost': {'kind': 'lapis', 'amount': 5000},
-                'draws': 11,
-                'exe_count': 1,
-                'img_btn': 'gacha_btns_gold_11',
-            },
-            'release': '2025-01-01',
-            'season': tab_group,
-            'tab_group': tab_group,
-            'schedule': {
-                'disp_order': disp_order,
-                'banner_type': 0,
-                'window': {'from': '2025-01-01 00:00:00', 'to': '2099-12-31 23:59:59'},
-            },
-            'art': {
-                'banner': top_art,
-                'detail_banner': detail_art,
-                'anime_file': 'gacha_animation',
-                'anime_name': 'gacha_moogle_rare/anime',
-                'img_btn': 'gacha_btn_n',
-            },
-            'pool': pool,
-            'preview_units': preview,
-        })
+            banner = M.one_lapis({
+                'id': bid,
+                'region': 'jp',
+                'type': 'normal',
+                'source': 'jp',
+                'name': name,
+                'detail_id': bid,
+                'exe_type': 'primary',
+                'ticket_group_id': 10020,
+                'cost': {'kind': 'lapis', 'amount': 500},
+                'draws': 1,
+                'secondary_offer': {
+                    'cost': {'kind': 'lapis', 'amount': 5000},
+                    'draws': 11,
+                    'exe_count': 1,
+                    'img_btn': 'gacha_btns_gold_11',
+                },
+                'release': '2025-01-01',
+                'season': tab_group,
+                'tab_group': tab_group,
+                'schedule': {
+                    'disp_order': disp_order,
+                    'banner_type': 0,
+                    'window': {'from': '2025-01-01 00:00:00', 'to': '2099-12-31 23:59:59'},
+                },
+                'art': {
+                    'banner': top_art,
+                    'detail_banner': detail_art,
+                    'anime_file': 'gacha_animation',
+                    'anime_name': 'gacha_moogle_rare/anime',
+                    'img_btn': 'gacha_btn_n',
+                },
+                'pool': pool,
+                'preview_units': preview,
+            })
         banners.append(banner)
         report_banners.append({
             'id': bid,
@@ -758,6 +872,10 @@ def main():
     )
     print(json.dumps(rep['summary'], ensure_ascii=False))
     if args.out is None:
+        import make_jp_gacha_rates
+        make_jp_gacha_rates.main()
+        import make_jp_gacha_page
+        make_jp_gacha_page.main()
         import make_jp_season_banner_art
         make_jp_season_banner_art.main()
 

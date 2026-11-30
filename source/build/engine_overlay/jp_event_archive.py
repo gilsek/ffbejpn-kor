@@ -18,23 +18,27 @@ Interface kept identical to the Global module that android_game and the Frida me
 import json
 from pathlib import Path
 
-GROUP_ORDER = ('permanent', 'season1', 'season2', 'season3', 'season4', 'season5',
-               'collaborations', 'other')
+GROUP_ORDER = ('season1', 'season2', 'season3', 'season4', 'season5', 'collaborations')
 DEFAULT_GROUP = 'season1'
-DEFAULT_LABELS = {'permanent': '상시', 'season1': '시즌 1', 'season2': '시즌 2',
-                  'season3': '시즌 3', 'season4': '시즌 4', 'season5': '시즌 5',
-                  'collaborations': '콜라보', 'other': '기타'}
-# GateScene main tab id (`qnUhs32P`) -> label. The ids are NOT display order: the client maps display index
-# 0..4 through GATE_TAB_INFO (0,1),(1,2),(2,5),(3,3),(4,4) to these values (see make_jp_event_groups.py).
-DEFAULT_TAB_LABELS = {'1': '최신', '2': '복각', '3': '강적', '4': '스페셜', '5': '육성'}
+DEFAULT_LABELS = {'season1': '시즌 1', 'season2': '시즌 2', 'season3': '시즌 3',
+                  'season4': '시즌 4', 'season5': '시즌 5', 'collaborations': '콜라보'}
+# GateScene 4 main tab ids (`qnUhs32P`) -> label. Display order is (1, 5, 3, 4) via GATE_TAB_INFO
+# (이벤트, 육성, 강적, 스페셜); tab 2 (복각) was retired.
+DEFAULT_TAB_LABELS = {'1': '이벤트', '3': '강적', '4': '스페셜', '5': '육성'}
 _DOCUMENT = None
+_EVENTS_CACHE = None
+_ALWAYS_OPEN_CACHE = None
+_MENU_GROUPS_CACHE = None
 
 
 def document():
-    global _DOCUMENT
+    global _DOCUMENT, _EVENTS_CACHE, _ALWAYS_OPEN_CACHE, _MENU_GROUPS_CACHE
     if _DOCUMENT is None:
         path = Path(__file__).with_name('jp_event_groups.json')
         _DOCUMENT = json.loads(path.read_text(encoding='utf-8'))
+        _EVENTS_CACHE = None
+        _ALWAYS_OPEN_CACHE = None
+        _MENU_GROUPS_CACHE = None
     return _DOCUMENT
 
 
@@ -45,14 +49,20 @@ def GROUPS():
 
 
 def events():
-    rows = document().get('areas') or {}
-    return [{'area': area, 'group': row['group'], 'rule': row.get('rule', ''),
+    global _EVENTS_CACHE
+    doc = document()
+    if _EVENTS_CACHE is None:
+        rows = doc.get('areas') or {}
+        _EVENTS_CACHE = [
+            {'area': area, 'group': row['group'], 'rule': row.get('rule', ''),
              'tab': row.get('tab', ''), 'name': row.get('name', '')}
-            for area, row in sorted(rows.items(), key=lambda kv: int(kv[0]))]
+            for area, row in sorted(rows.items(), key=lambda kv: int(kv[0]))
+        ]
+    return _EVENTS_CACHE
 
 
 def tab_labels():
-    """{tab id: label} in display order (최신, 복각, 육성, 강적, 스페셜) for callers that want the names."""
+    """{tab id: label} for the 4 main GateScene tabs (이벤트, 강적, 스페셜, 육성)."""
     labels = document().get('tabs') or DEFAULT_TAB_LABELS
     return {key: str(labels.get(key) or DEFAULT_TAB_LABELS[key]) for key in DEFAULT_TAB_LABELS}
 
@@ -89,7 +99,7 @@ def order_for(area):
 
 
 def sub_for(area):
-    """Sub-tab index (0-based) inside a main tab that has a sub-tab bar (복각: 0..4), 0 when not authored."""
+    """Sub-tab index (0-based) inside a main tab that has a sub-tab bar (육성: 0..1, 강적: 0..2, 스페셜: 0..2)."""
     row = (document().get('areas') or {}).get(str(area)) or {}
     try:
         return max(0, int(row.get('sub') or 0))
@@ -121,30 +131,47 @@ def group_area_ids(group):
     return _ordered(_members().get(str(group), []))
 
 
+def always_open_area_ids():
+    """All non-event-tab areas (육성/강적/스페셜); stay open across every season selection."""
+    global _ALWAYS_OPEN_CACHE
+    document()
+    if _ALWAYS_OPEN_CACHE is None:
+        _ALWAYS_OPEN_CACHE = _ordered(row['area'] for row in events() if str(row.get('tab') or '1') != '1')
+    return _ALWAYS_OPEN_CACHE
+
+
+def season_event_area_ids(group):
+    """Only 이벤트 (tab 1) areas belonging to `group`."""
+    target = str(group)
+    return _ordered(row['area'] for row in events()
+                    if row['group'] == target and str(row.get('tab') or '1') == '1')
+
+
 def _menu_groups():
-    members = _members()
-    permanent = list(members.get('permanent', []))
-    groups = []
-    for key, label in GROUPS():
-        ids = list(members.get(key, []))
-        count = len(ids)
-        # Global behaviour: the always-available (permanent) areas ride along in every other list.
-        if key != 'permanent':
-            ids = list(dict.fromkeys(permanent + ids))
-        groups.append({'id': key, 'label': label, 'ids': _ordered(ids),
-                       'count': count, 'tab': 0})
-    return groups
+    global _MENU_GROUPS_CACHE
+    document()
+    if _MENU_GROUPS_CACHE is None:
+        always_open = always_open_area_ids()
+        groups = []
+        for key, label in GROUPS():
+            ev_ids = season_event_area_ids(key)
+            ids = _ordered(list(dict.fromkeys(always_open + ev_ids)))
+            groups.append({'id': key, 'label': label, 'ids': ids,
+                           'count': len(ev_ids), 'tab': 0})
+        _MENU_GROUPS_CACHE = groups
+    return _MENU_GROUPS_CACHE
 
 
-def _selected_group(player):
-    known = {group['id'] for group in _menu_groups()}
+def _selected_group(player, groups=None):
+    groups = _menu_groups() if groups is None else groups
+    known = {group['id'] for group in groups}
     chosen = ''
     if player is not None:
         data = getattr(player, 'data', None) or {}
         chosen = str(data.get('event_archive') or '')
     if chosen not in known:
         chosen = DEFAULT_GROUP
-    return next(group for group in _menu_groups() if group['id'] == chosen)
+    return next(group for group in groups if group['id'] == chosen)
 
 
 def menu(player, selection=''):
@@ -153,21 +180,26 @@ def menu(player, selection=''):
         raise ValueError('Unknown event season')
     groups = _menu_groups()
     known = {group['id'] for group in groups}
+    selected = None
     if selection:
         if str(selection) not in known:
             raise ValueError('Unknown event season')
-        if player is not None and getattr(player, 'data', None) is not None:
-            if player.data.get('event_archive') != str(selection):
-                player.data['event_archive'] = str(selection)
+        pdata = getattr(player, 'data', None) if player is not None else None
+        if isinstance(pdata, dict):
+            if pdata.get('event_archive') != str(selection):
+                pdata['event_archive'] = str(selection)
                 player.dirty = True
-    selected = next(group for group in groups if group['id'] == _selected_group(player)['id'])
-    return {'groups': groups, 'selected': selected, 'area_ids': area_ids(),
+        else:
+            selected = next(group for group in groups if group['id'] == str(selection))
+    if selected is None:
+        selected = _selected_group(player, groups)
+    return {'groups': list(groups), 'selected': dict(selected), 'area_ids': area_ids(),
             'native_modes': {}, 'native_dungeons': {}, 'dungeon_names': {},
             'mode_dungeon_ids': [], 'area_aliases': {}}
 
 
 def selected_area_ids(player=None):
-    """Area ids for the player's chosen season (permanent included), for jp_compat's gate policy."""
+    """Area ids for the player's chosen season (always-open 육성/강적/스페셜 tabs included)."""
     return list(_selected_group(player)['ids'])
 
 

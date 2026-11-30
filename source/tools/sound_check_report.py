@@ -3,7 +3,7 @@
 기기의 files/exvius/sound_check.log를 run-as로 가져오거나(--serial), 로컬 사본을 읽는다(--log).
 acb 크기 -> 파일 이름은 아카이브 폴더와 APK assets의 acb 크기로 찾는다.
 
-usage: python -I tools/sound_check_report.py --serial <tablet-ip>:34793 [--save build/out/jp_offline/sound/sound_check.log]
+usage: python -I tools/sound_check_report.py --serial <device-ip>:34793 [--save build/out/jp_offline/sound/sound_check.log]
        python -I tools/sound_check_report.py --log <파일>
 """
 import argparse, collections, subprocess, sys

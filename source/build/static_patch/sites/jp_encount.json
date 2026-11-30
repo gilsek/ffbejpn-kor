@@ -1,0 +1,4 @@
+[
+  {"handler": "encount_num_zero", "symbol": "_ZN14EncountLogList13getEncountNumEii", "kind": "replace",
+   "expect": "0xf81c0ff7", "note": "jp_encount.js:15"}
+]

@@ -230,7 +230,7 @@ check('integration u1 TMR 20->30 (f9)', u1_before[9] == '20' and u1_after[9] == 
 check('integration u1 LB 1:0->2:50 (f10,f11)',
       u1_before[10] == '1' and u1_before[11] == '0' and u1_after[10] == '2' and u1_after[11] == '50',
       repr((u1_before[10:12], u1_after[10:12])))
-check('integration u1 gained exp 0->100 (f12)', u1_before[12] == '0' and u1_after[12] == '100',
+check('integration u1 gained exp 0->105 (f12, friend Lv1 +5%)', u1_before[12] == '0' and u1_after[12] == '105',
       repr((u1_before[12], u1_after[12])))
 check('integration u1 STMR 0 (f14)', u1_before[14] == '0' and u1_after[14] == '0')
 check('integration u1 stmr empty string kept', u1['affinity_points'] == ['30', ''], repr(u1['affinity_points']))

@@ -4,10 +4,12 @@ Mirrors upstream `exvius/android_build.py` + `exvius/android_offline.py`:
   * Java transport callers (Cocos HTTP, Cocos downloader, video, web views) are rewritten to call
     `com.exvius.local.LocalGameBridge`, which answers in-process from the embedded Python engine
     (Chaquopy). No sockets, no PC server.
-  * The embedded runtime (Chaquopy + com.exvius.local + TestInitProvider) is taken unchanged from the
-    built Global Offline APK, with only its Global-specific strings switched to JP.
-  * libgame.so stays byte-for-byte original; native changes live in the Frida Gadget script
+  * The embedded runtime (Chaquopy + com.exvius.local) is taken unchanged from the built Global Offline
+    APK, with only its Global-specific strings switched to JP.
+  * Dev builds: libgame.so stays byte-for-byte original; native changes live in the Frida Gadget script
     (`build/frida/jp_offline.js`), loaded at startup by TestInitProvider (System.loadLibrary("exviustest")).
+  * Release builds (`--release`): the Frida Gadget (`libexviustest*.so`) and its TestInitProvider are left
+    out entirely; every release hook lives in the static patch (build/static_patch) and libgame.so carries it.
 
 Differences from Global (JP has no such classes / not needed for JP):
   * no Play Games / Facebook / Helpshift / soomla smali (JP Java layer has none of these classes);
@@ -18,15 +20,17 @@ Differences from Global (JP has no such classes / not needed for JP):
 usage: python -I build/jp_offline_build.py [--script-path /data/local/tmp/frida_script.js]
 inputs : build/out/jp_offline/dec (apktool d of JP base.apk), build/out/jp_offline/orig/*.apk,
          build/out/gl_offline/dec (apktool d of exvius-offline-v0.1.22.apk)
-output : build/out/jp_offline/dist/*.apk (signed with ~/.android/debug.keystore) -> adb install-multiple
+output : build/out/jp_offline/dist-dev/*.apk (dev, debug keystore, static patch + FastDecode) or
+         build/out/jp_offline/dist/*.apk (--release) -> adb install-multiple
 """
 from pathlib import Path
-import argparse, json, os, re, shutil, subprocess, sys, tempfile, zipfile
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build/out/jp_offline'
 JP_DEC, GL_DEC = OUT / 'dec', ROOT / 'build/out/gl_offline/dec'
 WORK, DIST = OUT / 'work', OUT / 'dist'
+DEV_DIST = OUT / 'dist-dev'   # dev APK set; the release build keeps writing to dist/
 APKTOOL = ROOT / 'build/out/apktool_3.0.3.jar'
 SDK = Path.home() / 'AppData/Local/Android/Sdk/build-tools/35.0.0'
 ANDROID_JAR = Path.home() / 'AppData/Local/Android/Sdk/platforms/android-36/android.jar'
@@ -37,8 +41,8 @@ ANDROID = '{http://schemas.android.com/apk/res/android}'
 RUNTIME_SRC = ROOT / 'build/android_runtime/src'
 DEX_TO_SMALI = ROOT / 'build/android_runtime/tools/DexToSmali.java'
 RUNTIME_CLASSES = ('DataUpdates.java', 'DataPack.java', 'DataDownloadActivity.java', 'DataDownloadService.java',
-                   'UpdateProvider.java')
-RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 197, '0.1.0'   # 197(첫 공개를 이 빌드로 교체, 이전 195·196 위에 설치되게 코드는 유지): 티켓 자동 보충 제거, 앱 내 업데이트 설치(UpdateProvider) 수정 / 196: 소환 탭 FFBE/FF SERIES/COLLAB, 레이드 반복 결과 스크롤 (2026-11-17)
+                   'UpdateProvider.java', 'AccountManagerActivity.java')
+RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 222, '0.1.17'   # 222(0.1.17): 마석의 방 2속성 4종 환광석(속성 각 20+범용 10) 드랍 추가, 초코보 탐색 10개 지역 환광석 누락 복구, 자동 주회 상한 99회 확장(일반·레이드) / 221(0.1.16): 4배속 2웨이브 이상 소멸 수정(WaveBattleScene::switchWaveBattleProgress 가드) / 220(0.1.15-hotfix3): 2부 2장 등 다중 씬 맵 이벤트/미션 무한 루프 수정(1IfDqR4n progress별 CPK 매핑) 및 미션 재개초기화 시 keyplaying_map_event 초기화 / 219(0.1.15-hotfix2): 4배속 강제종료 대응(BattleScene::clearBattle·Director::pushScene·GameScene::accessPhp 시 배속 즉시 중단/일시정지 및 120Hz 기기 60Hz 기준 틱 정규화) / 218(0.1.15-hotfix): 파티 전환 시 장비 해제 수정 및 파티 타입·덱별 독립 장비 저장(deck_equips), 아레나 파티 버튼 -3997(IsNeedValidateRequest er5xMIj6) 수정 및 아레나 파티(partyType=2) 완전 격리 / 217(0.1.15): 상시 퀘스트 12개 그룹 복구(시즌4 영웅 퀘스트 5289/스토리 6001/리드·니콜·제이크·사쿠라 육성 6007~6010 등), 전투 전용 배속(1x/2x/4x), 로그인 보너스 1초 자동 넘김, 전투 대사 오토(4배속 정지) / 216(0.1.14): 브레이브 시프트 출격 폼 유지, 스토리 CPK 32종 TOC 대문자 정렬 자동 복구(마을이 내려다보이는 호수 등)/로드 즉시 변환 / 214(0.1.13-hotfix): 정석의 방 HARD 초·신정석, 마석의 방 4속성 초마석, 휘석의 방 HARD 대휘석, 심기의 시련(3152) 브레이브, 메탈 던전(716) 길거북 드랍 보강 및 레이드 코인 교환소 배너 교체 / 213(0.1.13): 전체 적대적 검수 수정 및 부팅·로딩 최적화 / 212(0.1.12-hotfix): 라무(7)↔카벙클(4) 환수 스위치 매핑 및 세이브 보정, 스토리 자동 대사 넘김(jp_auto_wait) 반환값·AW_STATE_END_WAIT·invalid_touchwait 수정 / 211(0.1.12): 어빌리티 각성(s48Qzvhd) j0e1xIv9 복원 및 마법 각성(yjY4GK3X=1) 허용, 장비 제작(PKDhIN34) 커스텀 재료/0 토큰 처리, 재료/지도 던전(818/6504/경험·길) 드랍 수정, 조각 셀렉트 티켓 106213510 통합 및 0dNXQa3R 동기화, 장비 장착(pB3st6Tg) 빈 VC 폼·전 파티 타입·변경분 병합 / 210(0.1.11): 인앱 스토리 CPK 델타 패치(jp_story_patch), 대사 전수 검수/화자·명칭 통일, 길 5억 상한, NV 가챠 비전카드·트러스트교환소·보물상자 GL 잔재 정리, 클라우드 동기화 역행/충돌 방지, 전투후 자동동기화 / 209(0.1.10-hotfix): 조각셀렉트/모그리교환티켓보존, 스토리자동대사대기(jp_auto_wait), 신규비전카드추가, 친구VC/EX마법, iOS슬롯10라피스·가챠확률WebView / 208(0.1.10): 서브퀘스트/휘원/환수전/스토리동료/비전카드해제/친구EX·카드·레벨/사보텐더EX레벨/슬롯확장10라피스/가챠보유표시·NV복구 / 207(0.1.9): iOS NSURLSession 동기화 브리지(_exv_cc.http_request), 홈 일괄 다운로드 1회 팝업 차단(HomeScene::checkAllResourceDownload) / 206(0.1.8-hotfix): 토벌 퀘스트 41종 처치 수 0G7J2vfD 저장 및 탐색 인카운터 풀 전수조사 수정 / 205(0.1.8): 먼슬리 패스 재접속 갱신, 타이틀 '관리' 멀티 계정·백업 복원·JSON 입출력·Cloudflare 동기화 / 204(0.1.7): 비전카드·환수 해제/미저장 수정, NV+ 마테리아 5슬롯·파티 불러오기 VC 보존, 지난 APK 다운로드 자동 정리 / 203(0.1.6): 유닛 장비 해제 유지, ui_ko 이름 상한 1024(튜토리얼 팝업 263장, 데이터 리비전 5) / 202(0.1.5): 가챠 승급 연출 1%·한 단계, 이계 로컬 데이터 오류(안드로이드 경로 폴백·웨이브 이어하기), 도감 클리어 시 라이브라 자동 등록, 친구 카탈로그, 차원의 틈 메뉴 / 201(0.1.4): 무구강화 이벤트 3대 개선, 마법의 열쇠 레시피북 지급, 가챠 정리·우정 포인트 소환, 조각 변환 NV/특수 파티 수정, 제작 재료 퀘스트 검색·창주/브레이브 보스 드랍 복구 / 200(0.1.3): 퀘스트에서 획득 던전 목록 복구, 메인 화면 미션/메일 배지 즉시 갱신, 레이드 상세 화면 배경·제목 전체 복구 / 199(0.1.2): 아이템 월드(무기 강화) 복구 / 198(0.1.1): Frida 가젯 제거 배포판 / 197(0.1.0): 티켓 자동 보충 제거, 앱 내 업데이트 설치(UpdateProvider) 수정 / 196: 소환 탭 FFBE/FFBE SERIES/COLLAB, 레이드 반복 결과 스크롤 (2026-11-17)
 # 195 (0.1.0): ffbe/{mst_ko,flat_ko} 팩 항목 설치
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -149,9 +153,12 @@ def patch_java(smali):
     invoke-static {}, Lcom/exvius/local/LocalGameBridge;->localDataState()I
     move-result v0
     return v0'''))
+    # 7) Skip AdMob MobileAds startup initialization (offline app; LayerWebView/Chrome WebView untouched).
+    edit(smali / JPP / 'c.smali', lambda t: replace_method(t, 'public h(Landroid/app/Activity;)V',
+                                                            '    .locals 0\n    return-void'))
 
 
-def merge_runtime(work):
+def merge_runtime(work, release=False):
     """Global runtime DEX trees -> JP smali_classes2..5; the Global downloader classes are replaced."""
     for i, src in enumerate(('smali_classes4', 'smali_classes5', 'smali_classes6', 'smali_classes7'), start=2):
         dst = work / f'smali_classes{i}'
@@ -160,11 +167,18 @@ def merge_runtime(work):
         shutil.copytree(GL_DEC / src, dst)
     # DataUpdates/DataPack/DataDownloadActivity are rebuilt from build/android_runtime (own HTTP
     # downloader, Korean activity, JP pack layout); keep GameAssets and Local* from the Global build.
+    if release:
+        # The distribution APK ships no Frida Gadget, so TestInitProvider (only System.loadLibrary
+        # ("exviustest")) has no purpose and is dropped from the dex as well.
+        for root in work.glob('smali_classes*'):
+            test = root / 'com/exvius/offline/test'
+            if test.is_dir():
+                shutil.rmtree(test)
     for root in work.glob('smali_classes*'):
         local = root / 'com/exvius/local'
         if not local.is_dir():
             continue
-        for pattern in ('DataUpdates*.smali', 'DataPack*.smali', 'DataDownloadActivity*.smali'):
+        for pattern in ('DataUpdates*.smali', 'DataPack*.smali', 'DataDownloadActivity*.smali', 'AccountManagerActivity*.smali'):
             for path in local.glob(pattern):
                 path.unlink()
     shutil.copytree(GL_DEC / 'assets/chaquopy', work / 'assets/chaquopy', dirs_exist_ok=True)
@@ -227,6 +241,13 @@ JP_VERSIONS = r'''
 '''
 
 
+JP_PRELOAD = r'''
+    os.environ.setdefault('FFBE_DATA', str(root.resolve()))
+    import jp_equip_grow as _jp_equip_grow
+    _jp_equip_grow.install_preload()
+'''
+
+
 JP_TUTORIAL = r'''
     # JP VersionInfoResponse queues every supplied master, including equal versions.
     # Send pending versions only; LoginScene still checks actual local files and queues missing ones.
@@ -253,20 +274,49 @@ JP_TUTORIAL = r'''
         return _granted
     if _jp_startup_switches(game.server.State.player):
         game.server.State.state_dirty = True
+    try:
+        import jp_accounts as _jp_accounts
+        _jp_accounts.auto_pull_on_startup(game.server, background=True)
+    except Exception as _err:
+        print('JP: auto-pull on startup failed: ' + repr(_err), flush=True)
     # Title New Game (build/frida/jp_title_menu.js -> LocalGameBridge.titleAction("new") -> title_action):
     # offline_menu.new_game backs the save up to state/backups/ and loads a fresh one, which lacks the start-up
     # switches above (granted only here, at engine start). Grant them again and save before the client logs in.
     _title_action = title_action
     def _jp_title_action(game, action):
+        _raw = str(action)
+        if _raw.lstrip().startswith('{'):
+            import jp_accounts as _jp_accounts
+            return _jp_accounts.handle_action(game, _raw)
         _result = _title_action(game, action)
-        if str(action) == 'new':
+        if _raw == 'new':
             _server = game.server
             with _server.STATE_LOCK:
                 if _jp_startup_switches(_server.State.player):
                     _server.State.player.save(_server.st.STATE_FILE, force=True)
+                try:
+                    import jp_accounts as _jp_accounts
+                    _jp_accounts.on_new_game_created(_server)
+                except Exception as _err:
+                    print('JP: accounts sync after new game failed: ' + repr(_err), flush=True)
             print('JP: title New Game -> fresh save with start-up switches', flush=True)
         return _result
     globals()['title_action'] = _jp_title_action
+    _orig_request = request
+    def _jp_request(game, method, path, body, headers):
+        try:
+            import jp_accounts as _jp_accounts
+            _jp_accounts.wait_for_startup_pull_if_login(game.server, str(path))
+        except Exception as _err:
+            print('JP: wait for startup pull failed: ' + repr(_err), flush=True)
+        _resp = _orig_request(game, method, path, body, headers)
+        try:
+            import jp_accounts as _jp_accounts
+            _jp_accounts.maybe_auto_push_for_request(game.server, str(path))
+        except Exception as _err:
+            print('JP: checkpoint auto-push failed: ' + repr(_err), flush=True)
+        return _resp
+    globals()['request'] = _jp_request
     # JP-only reply group: UserTermsOfServiceInfoResponse (GameResponseFactory tag ApeF67xo, field 73b1uBje ->
     # UserTermsOfServiceInfo+0x21). LoginScene::isUpdatedPolicy checks it FIRST, at LoginScene::initConnect,
     # before DefineMst (and so the terms switch above) is loaded. 1 = terms accepted. Global has no such group.
@@ -300,13 +350,13 @@ JP_TUTORIAL = r'''
     # 召喚演出の再生に失敗しました. Use the JP generic rows (gachaId 0, group 200010 = standard summon, the
     # heaviest weight per rarity; 6 has none in that group -> the 5 row) and JP Vision Card group 200011
     # (ids 6210..6215 = card rarity 1..6). Source: JP F_GACHA_EFFECT_PATTERN_MST (ffbejpdata), 2026-11-08.
-    # Weighted like the original: (pattern id, weight ixDq7yJ8) of the JP generic rows per rarity, so ★5/NV can
-    # open as a lower-rarity crystal and upgrade (user decision 2026-11-08).
+    # Weighted like the original: (pattern id, weight ixDq7yJ8) of the JP generic rows per rarity.
+    # Upgrade animation only from one rarity below, 1% (user decision 2026-11-20; was the original weights 2026-11-08).
     import player_state as _ps, random as _rnd
-    _JP_PATTERN = {1: [('12', 100)], 2: [('13', 100)], 3: [('6200', 100)], 4: [('6201', 75), ('6202', 25)],
-                   5: [('6203', 70), ('6204', 10), ('6205', 20)], 6: [('6203', 70), ('6204', 10), ('6205', 20)],
-                   7: [('6206', 30), ('6207', 30), ('6208', 20), ('6209', 20)],
-                   8: [('6224', 20), ('6225', 20), ('6226', 10), ('6227', 10), ('6228', 40)]}
+    _JP_PATTERN = {1: [('12', 100)], 2: [('13', 100)], 3: [('6200', 100)], 4: [('6201', 99), ('6202', 1)],
+                   5: [('6203', 99), ('6205', 1)], 6: [('6203', 99), ('6205', 1)],
+                   7: [('6206', 99), ('6209', 1)],
+                   8: [('6228', 99), ('6227', 1)]}
     def _jp_pattern(rarity, gacha_id=None):
         rows = _JP_PATTERN.get(int(rarity or 1), _JP_PATTERN[5])
         return _rnd.choices([p for p, _ in rows], weights=[w for _, w in rows])[0]
@@ -322,30 +372,20 @@ JP_TUTORIAL = r'''
     if not any(k == 'season5' for k, _ in _ga.GROUPS):
         _ga.GROUPS = tuple(g for g in _ga.GROUPS if g[0] != 'collaborations') + (('season5', 'Season 5'),) + \
             tuple(g for g in _ga.GROUPS if g[0] == 'collaborations')
-    # Global banner art map for the Frida feeder (build/make_jp_banners.py -> engine data -> files/exvius/).
+    # Global banner art map / dims / area CPK map / rm areas (skip copy when destination already matches size).
     import shutil as _sh, os as _os, ffbe_config as _cfg
-    _src = _os.path.join(_cfg.HERE, 'jp_banner_art.json')
-    if _os.path.isfile(_src):
-        _sh.copyfile(_src, str(root / 'jp_banner_art.json'))
-        print('JP: banner art map -> ' + str(root / 'jp_banner_art.json'), flush=True)
-    # Stand-in PNG sizes for the same feeder (build/make_jp_art_dims.py): a same-length unit sheet must not be
-    # swapped for a banner (build/out/summon_sprite/rain_lasswell.md).
-    _src = _os.path.join(_cfg.HERE, 'jp_art_dims.json')
-    if _os.path.isfile(_src):
-        _sh.copyfile(_src, str(root / 'jp_art_dims.json'))
-        print('JP: banner art dims -> ' + str(root / 'jp_art_dims.json'), flush=True)
-    # Area resource id -> CPK table for the parade pack binder (build/make_area_resource_cpk_map.py ->
-    # files/exvius/, read by build/frida/jp_parade_res.js).
-    _src = _os.path.join(_cfg.HERE, 'area_resource_cpk.json')
-    if _os.path.isfile(_src):
-        _sh.copyfile(_src, str(root / 'area_resource_cpk.json'))
-        print('JP: area resource cpk map -> ' + str(root / 'area_resource_cpk.json'), flush=True)
-    # Rm area list for the Frida gate-touch hook (build/make_jp_rm_areas.py -> jp_compat.JP_RM_TEST_AREAS and
-    # build/frida/jp_offline.js read the same set).
-    _src = _os.path.join(_cfg.HERE, 'jp_rm_areas.json')
-    if _os.path.isfile(_src):
-        _sh.copyfile(_src, str(root / 'jp_rm_areas.json'))
-        print('JP: rm area list -> ' + str(root / 'jp_rm_areas.json'), flush=True)
+    for _fname, _label in (
+        ('jp_banner_art.json', 'banner art map'),
+        ('jp_art_dims.json', 'banner art dims'),
+        ('area_resource_cpk.json', 'area resource cpk map'),
+        ('jp_rm_areas.json', 'rm area list'),
+    ):
+        _src = _os.path.join(_cfg.HERE, _fname)
+        _dst = str(root / _fname)
+        if _os.path.isfile(_src):
+            if not (_os.path.isfile(_dst) and _os.path.getsize(_src) == _os.path.getsize(_dst)):
+                _sh.copyfile(_src, _dst)
+                print('JP: ' + _label + ' -> ' + _dst, flush=True)
 '''
 
 
@@ -356,6 +396,10 @@ def patch_engine(imy):
     if src.count(anchor) != 1:
         raise ValueError('android_game.start layout changed')
     src = src.replace(anchor, JP_VERSIONS + anchor)
+    anchor = "    from local_game import LocalGame\n"
+    if src.count(anchor) != 1:
+        raise ValueError('android_game.start LocalGame import line changed')
+    src = src.replace(anchor, JP_PRELOAD + anchor)
     anchor = "    game = LocalGame(root)\n"
     if src.count(anchor) != 1:
         raise ValueError('android_game.start LocalGame line changed')
@@ -363,7 +407,15 @@ def patch_engine(imy):
     tmp = imy.with_suffix('.new')
     # Engine data overlay: files here replace same-named files in app.imy. Chaquopy re-extracts app.imy on every
     # launch, so edits made on the device via run-as are overwritten; data must be baked in here.
-    overlay = {p.name: p.read_bytes() for p in (ROOT / 'build/engine_overlay').glob('*') if p.is_file()}
+    overlay_dir = ROOT / 'build/engine_overlay'
+    overlay = {
+        p.relative_to(overlay_dir).as_posix(): p.read_bytes()
+        for p in sorted(overlay_dir.rglob('*'))
+        if p.is_file()
+        and '__pycache__' not in p.relative_to(overlay_dir).parts
+        and p.relative_to(overlay_dir).parts[0] != 'tests'
+        and p.suffix != '.pyc'
+    }
     with zipfile.ZipFile(imy) as zin, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as zout:
         for info in zin.infolist():
             if info.filename in overlay:
@@ -375,6 +427,13 @@ def patch_engine(imy):
         print('engine overlay applied')
         zout.writestr('android_game.py', src)
     tmp.replace(imy)
+    # Chaquopy compares assets/chaquopy/build.json["assets"]["app.imy"] (SHA-1) against shared_prefs
+    # to decide whether to clear and re-extract AssetFinder/app on update installs (adb install -r).
+    build_json_path = imy.parent / 'build.json'
+    if build_json_path.is_file():
+        bj = json.loads(build_json_path.read_text(encoding='utf-8'))
+        bj.setdefault('assets', {})['app.imy'] = hashlib.sha1(imy.read_bytes()).hexdigest()
+        build_json_path.write_text(json.dumps(bj, indent=4) + '\n', encoding='utf-8')
 
 
 def engine_data():
@@ -410,8 +469,8 @@ KO_UI = OUT.parent / 'ko_ui'   # build/apply_ko_ui.py (Korean UI text + sprites)
 
 
 def apply_ko_ui(work):
-    """assets/cpk/common.cpk and resources.cpk -> the Korean rebuilds (build/apply_ko_ui.py)."""
-    for name in ('common.cpk', 'resources.cpk'):
+    """assets/cpk/common.cpk, resources.cpk, layout.cpk, spritestudio.cpk -> the Korean rebuilds (build/apply_ko_ui.py)."""
+    for name in ('common.cpk', 'resources.cpk', 'layout.cpk', 'spritestudio.cpk'):
         src = KO_UI / name
         if not src.is_file():
             print('Korean UI not built (python -I build/apply_ko_ui.py); JP', name, 'kept')
@@ -445,10 +504,15 @@ FILE_PATHS_XML = '''<?xml version="1.0" encoding="utf-8"?>
 def patch_manifest(work, release=False, allow_cleartext=False):
     path = work / 'AndroidManifest.xml'
     t = path.read_text(encoding='utf-8')
-    providers = (f'<provider android:authorities="{NEW_PKG}.init" android:exported="false" android:initOrder="2147483647" '
-                 f'android:name="com.exvius.offline.test.TestInitProvider"/>'
-                 f'<provider android:authorities="{NEW_PKG}.localgame" android:exported="false" android:initOrder="2147483647" '
-                 f'android:name="com.exvius.local.LocalGameProvider"/>')
+    providers = (f'<provider android:authorities="{NEW_PKG}.localgame" android:exported="false" android:initOrder="2147483647" '
+                 f'android:name="com.exvius.local.LocalGameProvider"/>'
+                 f'<activity android:configChanges="keyboardHidden|orientation|screenSize" android:exported="false" '
+                 f'android:name="com.exvius.local.AccountManagerActivity" '
+                 f'android:theme="@android:style/Theme.NoTitleBar.Fullscreen"/>')
+    if not release:
+        # Dev only: the provider's onCreate is just System.loadLibrary("exviustest") for the Frida Gadget.
+        providers = (f'<provider android:authorities="{NEW_PKG}.init" android:exported="false" android:initOrder="2147483647" '
+                     f'android:name="com.exvius.offline.test.TestInitProvider"/>' + providers)
     if release:
         # Debuggable off; 16 KB page compatibility; cleartext only for a local test manifest.
         extra = ' android:pageSizeCompat="enabled"'
@@ -469,6 +533,8 @@ def patch_manifest(work, release=False, allow_cleartext=False):
                  '', 'com.android.vending.splits.required meta-data')
         t = sub1(t, r'\s*<meta-data android:name="com\.android\.vending\.splits"[^>]*/>',
                  '', 'com.android.vending.splits meta-data')
+        t = sub1(t, r'\s*<provider\b[^>]*android:name="com\.google\.android\.gms\.ads\.MobileAdsInitProvider"[^>]*/>',
+                 '', 'MobileAdsInitProvider')
         t = t.replace('android:label="FFBE"', 'android:label="Exvius KR"')
         # The download activity becomes the launcher; Lapis keeps its whole activity, minus MAIN/LAUNCHER.
         t = sub1(t, r'\s*<intent-filter>\s*<action android:name="android\.intent\.action\.MAIN"/>\s*'
@@ -597,12 +663,15 @@ def align_sign(unsigned, final):
     aligned.unlink()
 
 
-def build_native_split(script_path, release_bundle=None):
-    """arm64 split: original libgame (unchanged) + Global runtime natives (Chaquopy, Python, Frida Gadget)."""
+def build_native_split(script_path, release=False):
+    """arm64 split: original libgame (unchanged) + Global runtime natives (Chaquopy, Python).
+    Dev builds also carry the Frida Gadget; release builds carry no libexviustest* file at all."""
     src = OUT / 'orig/split_config.arm64_v8a.apk'
     out = OUT / 'tmp_arm64.apk'
     gl_lib = GL_DEC / 'lib/arm64-v8a'
     skip = {'libgame.so', 'libbacktrace-native.so', 'libcrashpad_handler.so', 'libexviustest.js.so', 'libexviustest.config.so'}
+    if release:
+        skip.add('libexviustest.so')
     with zipfile.ZipFile(src) as zin, zipfile.ZipFile(out, 'w') as zout:
         for info in zin.infolist():
             if info.filename.startswith('META-INF/') or info.filename == 'stamp-cert-sha256':
@@ -612,27 +681,68 @@ def build_native_split(script_path, release_bundle=None):
             if lib.name in skip:
                 continue
             name = 'lib/arm64-v8a/' + lib.name
-            if release_bundle is not None and lib.name == 'libexviustest.so':
-                # The vendored Frida/V8 gadget carries one unused default path "/data/local/tmp"
-                # (V8 fallback loader). The release APK must not contain the dev path at all, so
-                # overwrite it in place with a same-length, non-existent path.
-                data = lib.read_bytes()
-                if data.count(b'/data/local/tmp') != 1:
-                    raise ValueError('unexpected /data/local/tmp count in libexviustest.so')
-                data = data.replace(b'/data/local/tmp', b'/data/local/tmx')
-                zout.writestr(name, data, compress_type=zipfile.ZIP_STORED)
-                continue
             zout.write(lib, name, compress_type=zipfile.ZIP_STORED)
-        if release_bundle is not None:
-            # Release: the bundle is a file in the APK, loaded by relative path (Global android_build.py form).
-            info = zipfile.ZipInfo('lib/arm64-v8a/libexviustest.js.so')
-            zout.writestr(info, release_bundle, compress_type=zipfile.ZIP_STORED)
-            cfg = {'interaction': {'type': 'script', 'path': 'libexviustest.js.so'}, 'runtime': 'qjs'}
-        else:
+        if not release:
             # Dev: the script stays on /data/local/tmp and is pushed with adb (deploy_jp_frida.py).
             cfg = {'interaction': {'type': 'script', 'path': script_path, 'on_change': 'reload'}, 'runtime': 'qjs'}
-        zout.writestr(zipfile.ZipInfo('lib/arm64-v8a/libexviustest.config.so'), json.dumps(cfg, indent=2))
+            zout.writestr(zipfile.ZipInfo('lib/arm64-v8a/libexviustest.config.so'), json.dumps(cfg, indent=2))
     return out
+
+
+DEV_GADGETS = ('lib/arm64-v8a/libexviustest.so', 'lib/arm64-v8a/libexviustest.config.so')
+
+
+def apply_dev_static_patch(split_apk):
+    """Replace libgame.so in the unsigned dev split and add the libexvkr.so shim (build/static_patch)."""
+    sys.path.insert(0, str(ROOT / 'build/static_patch'))
+    import build_static_patch as SP  # noqa: E402
+    out = OUT / 'tmp_arm64.static.apk'
+    expected = SP.patch_apk_unsigned(split_apk, out)
+    print('dev static patch: libgame', expected['libgame'][:16], 'shim', expected['libexvkr'][:16], flush=True)
+    return out, expected
+
+
+def apply_dev_fast_decode(parts):
+    """Run build/patch_jp_fast_decode.py on base + splits (rewrites classes.dex, adds classes6.dex FastDecode)."""
+    stage, out = OUT / 'dev_stage', OUT / 'dev_stage_out'
+    for path in (stage, out):
+        if path.exists():
+            shutil.rmtree(path)
+    stage.mkdir(parents=True)
+    for key, src in parts.items():
+        shutil.copyfile(src, stage / f'{key}.apk')
+    run([sys.executable, '-I', '-X', 'utf8', ROOT / 'build/patch_jp_fast_decode.py',
+         '--source', stage, '--out', out])
+    result = {key: out / f'{key}.apk' for key in parts}
+    missing = [str(p) for p in result.values() if not p.is_file()]
+    if missing:
+        raise RuntimeError('FastDecode stage did not produce: ' + ', '.join(missing))
+    return result
+
+
+def check_dev_apks(dist, expected=None, fast_decode=False):
+    """Verify the signed dev set still carries the static patch, the Frida Gadget and FastDecode."""
+    split = dist / 'split_config.arm64_v8a.apk'
+    with zipfile.ZipFile(split) as z:
+        names = set(z.namelist())
+        for name in DEV_GADGETS:
+            if name not in names:
+                raise RuntimeError(f'{split.name}: Frida Gadget entry missing: {name}')
+        if expected:
+            for key in ('libgame', 'libexvkr'):
+                entry = f'lib/arm64-v8a/{key}.so'
+                if entry not in names:
+                    raise RuntimeError(f'{split.name}: static patch entry missing: {entry}')
+                got = hashlib.sha256(z.read(entry)).hexdigest()
+                if got != expected[key]:
+                    raise RuntimeError(f'{split.name}: {key} sha256 {got[:16]} != expected {expected[key][:16]}')
+    base = dist / 'base.apk'
+    with zipfile.ZipFile(base) as z:
+        names = set(z.namelist())
+    if fast_decode and 'classes6.dex' not in names:
+        raise RuntimeError(f'{base.name}: FastDecode classes6.dex missing')
+    print('dev check:', 'static patch OK' if expected else 'no static patch (--no-static-patch)',
+          '| Frida Gadget OK | FastDecode', 'OK' if fast_decode else 'off', flush=True)
 
 
 def main():
@@ -640,12 +750,19 @@ def main():
     ap.add_argument('--script-path', default='/data/local/tmp/frida_script.js',
                     help='Frida Gadget script location on the device (dev: pushed with adb).')
     ap.add_argument('--release', action='store_true',
-                    help='distribution build: download activity launcher, debuggable off, Frida bundle embedded.')
+                    help='distribution build: download activity launcher, debuggable off, no Frida Gadget '
+                         '(static patch only).')
     ap.add_argument('--manifest-url', help='override DataUpdates.LATEST (local test manifest server).')
     ap.add_argument('--assets-prefix', help='override DataUpdates.ASSETS (local test asset server).')
     ap.add_argument('--allow-cleartext', action='store_true',
                     help='usesCleartextTraffic for a local http test build (release only).')
+    ap.add_argument('--no-static-patch', action='store_true',
+                    help='dev: do not replace libgame.so / add libexvkr.so (Frida-only app).')
+    ap.add_argument('--no-fast-decode', action='store_true',
+                    help='dev: do not add the FastDecode classes6.dex patch to the base APK.')
     args = ap.parse_args()
+    if args.release and (args.no_static_patch or args.no_fast_decode):
+        ap.error('--no-static-patch/--no-fast-decode are dev-build options (release builds patch elsewhere)')
     if args.release:
         # The release app installs beside the dev app (com.exvius.jpkorean.app) instead of replacing it.
         global NEW_PKG
@@ -660,36 +777,42 @@ def main():
     apply_ko_font(WORK)
     apply_ko_ui(WORK)
     patch_java(WORK / 'smali')
-    merge_runtime(WORK)
+    merge_runtime(WORK, release=args.release)
     install_runtime(WORK, args.manifest_url, args.assets_prefix, require_installed=args.release)
     patch_manifest(WORK, release=args.release, allow_cleartext=args.allow_cleartext)
     if args.release:
         merge_split_resources(WORK)   # one universal APK needs the xhdpi drawables inside the base
     engine_data()
-    release_bundle = None
-    if args.release:
-        release_bundle = FRIDA.build_bundle(release=True).encode('utf-8')
-        print('release Frida bundle:', len(release_bundle), 'bytes')
-    DIST.mkdir(parents=True, exist_ok=True)
+    dist = DIST if args.release else DEV_DIST
+    dist.mkdir(parents=True, exist_ok=True)
     tmp_base = OUT / 'tmp_base.apk'
     run(['java', '-jar', APKTOOL, 'b', '-f', '-o', tmp_base, WORK])
+    expected = None
     if args.release:
         # Universal: fold the arm64 native libraries into the base instead of shipping splits.
         universal = OUT / 'tmp_universal.apk'
-        merge_native_libs(tmp_base, build_native_split(args.script_path, release_bundle), universal)
+        merge_native_libs(tmp_base, build_native_split(args.script_path, release=True), universal)
         parts = {'base': universal}
         for stale in sorted(DIST.glob('split_*.apk')) + sorted(DIST.glob('split_*.apk.idsig')):
             stale.unlink()   # dev split set must not leak into the release stage
             print('removed stale:', stale.name, flush=True)
     else:
-        parts = {'base': tmp_base, 'split_config.arm64_v8a': build_native_split(args.script_path, release_bundle),
+        parts = {'base': tmp_base, 'split_config.arm64_v8a': build_native_split(args.script_path),
                  'split_config.xhdpi': OUT / 'orig/split_config.xhdpi.apk', 'split_config.ja': OUT / 'orig/split_config.ja.apk'}
+        # Dev builds now carry the same runtime fixes as the release build: the static patch (libgame +
+        # libexvkr.so) in the arm64 split and FastDecode in the base. The Frida Gadget stays.
+        if not args.no_static_patch:
+            parts['split_config.arm64_v8a'], expected = apply_dev_static_patch(parts['split_config.arm64_v8a'])
+        if not args.no_fast_decode:
+            parts = apply_dev_fast_decode(parts)
     for name, src in parts.items():
         renamed = OUT / f'tmp_{name}.renamed.apk'
         rename(src, renamed, RELEASE_VERSION_CODE if args.release else None)   # every split must match the base
-        align_sign(renamed, DIST / f'{name}.apk')
+        align_sign(renamed, dist / f'{name}.apk')
         renamed.unlink()
-    print('built:', *sorted(p.name for p in DIST.glob('*.apk')))
+    if not args.release:
+        check_dev_apks(dist, expected, fast_decode=not args.no_fast_decode)
+    print('built:', *sorted(p.name for p in dist.glob('*.apk')))
 
 
 if __name__ == '__main__':

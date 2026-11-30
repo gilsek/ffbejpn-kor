@@ -1,0 +1,2593 @@
+"""Item World (EquipGrow / 武具強化イベント) overlay for the JP offline server.
+
+Self-contained overlay storing all run state and forged custom equipment inside
+``player.data['exvius_equip_grow']``, orb stamina in ``player.data['orbs']['equip_grow']``,
+and the dedicated 5-unit party in ``player.data['party']['special']['4']``.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import random
+import re
+import time
+import urllib.parse
+from collections import Counter
+from html import escape
+
+CUSTOM_OFFSET = 1_000_000_000
+# The shipped exvius_actions_shops.item_sell, kept by install() before the custom-id guard replaces it.
+_ORIG_ITEM_SELL = None
+EQUIP_TYPE = 21
+ABILITY_TYPE = 24
+SUBTYPE = '6'
+SLOTS = 3
+
+ACTIVE_AREA = '786'
+OTHER_EQUIP_GROW_AREAS = frozenset({'3024', '3032', '3055', '3076', '3094', '3110', '3127'})
+AREA_ART = 'spd_20200630_bn_list_bossrush_02_last.png'
+GATE_TAB = '11'
+GATE_KIND = '2'
+
+HOME_BANNER_ID = '64017'
+NOTICE_BANNER_ID = '63014'
+NOTICE_ID = '1294'
+REWARD_EVENT_ID = '70001'
+SEASON_DURATION_SECONDS = 7 * 86400
+OPEN_FROM = '2020-01-01 00:00:00'
+OPEN_UNTIL = '2037-12-31 23:59:59'
+HOME_SCHEDULE_CARRIERS = frozenset({'75fYdNxq', 'lEHBdOEf', '6H1R9WID', '4kA1Ne05', 'Daud71Hn'})
+_SEASON_IDS_CACHE = None
+
+ALL_CATEGORIES = tuple(range(1, 17)) + (30, 31, 40, 41, 50, 51, 52, 53, 60)
+CATEGORY_CSV = ','.join(str(c) for c in ALL_CATEGORIES)
+
+POTION_ITEM_TYPE = 23
+POTION_ITEM_ID = 270
+STARTER_POTIONS = 10
+SHOP_ORB_LAPIS = '23'
+SHOP_ORB_POTION = '24'
+DEFAULT_ORB_LAPIS_COST = 100
+DEFAULT_ORB_CAP = 10
+ORB_RECOVER_SECONDS = 180
+
+POINTS_PER_FLOOR = 100
+POINTS_PER_KILL = 50
+INT32_MAX = 2 ** 31 - 1
+
+GAMEOVER_RETURN_LAPIS_COST = 100
+MAIL_ID_OFFSET = 970_000_000_000
+HOWTO_URL_SUFFIX = '/howtoplay_bugukyouka.html'
+HOWTO_LEGACY_PATH = '/exvius/equipment-enhancement.html'
+REWARD_URL_SUFFIX = '/arms_reward.php'
+
+# Canonical Korean reward names for event 70001 (from translations/items-ko & jp_unit_names_ko.json).
+REWARD_KO_NAMES = {
+    '23:50': '레어 소환 티켓',
+    '23:70': '★4・★5・NV 소환 티켓',
+    '23:270': '무구 강화 이벤트 오브 회복약',
+    '21:301001700': '보위 나이프',
+    '20:106200100': '스타쿼츠',
+    '20:201000900': '불의 대결정',
+    '20:201001000': '얼음의 대결정',
+    '20:201001100': '번개의 대결정',
+    '20:201001200': '물의 대결정',
+    '20:201001300': '땅의 대결정',
+    '20:201001400': '바람의 대결정',
+    '20:201001500': '빛의 대결정',
+    '20:201001600': '어둠의 대결정',
+    '20:290050500': '신마왕결정',
+    '20:290060000': '요정왕의 밀서',
+    '20:290060100': '낙원의 환홍화',
+    '20:290060200': '재앙의 봉신주',
+    '20:290060300': '신수의 극채각',
+    '20:290060400': '종언의 예언서',
+    '10:904000101': '트러스트 모그리 (★1)',
+    '10:904000104': '트러스트 모그리 (★4)',
+    '10:904000105': '트러스트 모그리 (★5)',
+    '10:900000101': '미니 터프팟',
+    '10:900001101': '미니 매지팟',
+    '10:900002101': '미니 파워팟',
+    '10:900003101': '미니 디프팟',
+    '10:900004101': '미니 인텔리팟',
+    '10:900005101': '미니 스피릿팟',
+    '10:905000102': '미니 버스트 포트',
+    '10:900000201': '터프팟',
+    '10:900001201': '매지팟',
+    '10:900002201': '파워팟',
+    '10:900003201': '디프팟',
+    '10:900004201': '인텔리팟',
+    '10:900005201': '스피릿팟',
+    '10:905000103': '버스트 포트',
+    '10:900000301': '킹 터프팟',
+    '10:900001301': '킹 매지팟',
+    '10:900002301': '킹 파워팟',
+    '10:900003301': '킹 디프팟',
+    '10:900004301': '킹 인텔리팟',
+    '10:900005301': '킹 스피릿팟',
+    '10:905000104': '킹 버스트 포트',
+    '20:106213040': 'SP 소환 티켓 (2020/5)',
+    '20:106213080': 'B 어빌리티 강화 박스 소환 티켓 (2020/5)',
+    '20:106213100': 'SP 소환 티켓 (2020/6)',
+    '20:106213110': '★4・★5・NV SP 소환 티켓 (2020/6)',
+    '21:309020600': '카이저 너클',
+    '23:160': 'EX 소환 티켓',
+}
+
+# 70 F_ABILITY_MST ids verified present in JP masters (108302 replaces GL-only 108300).
+NORMAL, RARE, UNIQUE = 0, 1, 2
+KILLERS = (108102, 108105, 108108, 108111, 108114, 108117,
+           108120, 108123, 108126, 108129, 108132, 108135)
+LB_BOOSTS = (157163, 157166, 157174)
+EVADES = (108209, 108219)
+POOL = {
+    'stats': {
+        'ATK': {10: 100070, 15: 101600, 20: 100080, 30: 100090, 40: 100091},
+        'MAG': {10: 100100, 15: 101700, 20: 100110, 30: 100120, 40: 100125},
+        'SPR': {10: 100160, 20: 100170, 30: 100180, 40: 100185},
+        'MP': {10: 100040, 20: 100050, 30: 100060, 40: 100065},
+        'HP': {10: 100010, 15: 101500, 20: 100020, 30: 100030},
+        'DEF': {10: 100130, 20: 100140, 30: 100150},
+    },
+    'rare': (
+        108302, 107030, 108171, 239080, 102900, 103900, 104900, 105900,
+        108402, 108412, 238051, 240725, 234847,
+        *LB_BOOSTS, *KILLERS, *EVADES,
+    ),
+    'unique': (
+        450800, 450870, 450810, 450880, 450820, 450900, 450830, 450930,
+        450840, 450940, 450860, 450910, 450850, 450890, 451110,
+    ),
+    'value_weights': {10: 40, 15: 25, 20: 22, 30: 9, 40: 4},
+    'odds': ((900, 35, 65), (780, 75, 145), (500, 150, 350)),
+    'last_floor_special': True,
+}
+
+_KILL_PAIR = re.compile(r'([0-9]+):([0-9]+)')
+_EVENT_ID_RE = re.compile(r'EventId=([0-9]+)$')
+_POTION_USE_RE = re.compile(r'^([0-9]+):([0-9]+):([0-9]+)$')
+
+
+def all_pool_ids() -> list[int]:
+    """Return every ability id configured in the Item World pool."""
+    plain = [i for vals in POOL['stats'].values() for i in vals.values()]
+    return plain + list(POOL['rare']) + list(POOL['unique'])
+
+
+def _first_node(req, tag: str) -> dict:
+    if not isinstance(req, dict):
+        return {}
+    val = req.get(tag)
+    if isinstance(val, list) and val and isinstance(val[0], dict):
+        return val[0]
+    if isinstance(val, dict):
+        return val
+    return {}
+
+
+def _decode_plaintext(plaintext) -> dict | None:
+    if not plaintext:
+        return None
+    try:
+        parsed = json.JSONDecoder().raw_decode(plaintext)[0]
+    except Exception:  # noqa: BLE001
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _is_custom_id(value) -> bool:
+    s = str(value or '')
+    return s.isdigit() and int(s) >= CUSTOM_OFFSET
+
+
+def _mission_table(ps) -> dict:
+    return ps._load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6')
+
+
+def _equip_table(ps) -> dict:
+    return ps._load_ndjson('F_EQUIP_ITEM_MST.ndjson', 'J1YX9kmM')
+
+
+def _ability_table(ps) -> dict:
+    return ps._load_ndjson('F_ABILITY_MST.ndjson', 'Ga5V42LZ')
+
+
+def _banner_table(ps) -> dict:
+    return ps._load_ndjson('F_BANNER_MST.ndjson', 'fSxqkF10')
+
+
+def _shop_table(ps) -> dict:
+    return ps._load_ndjson('F_SHOP_MST.ndjson', 'gdR2tJI9')
+
+
+def _area_floors(ps, area_id: str = ACTIVE_AREA) -> tuple[str, list[dict]]:
+    """Return ``(first_dungeon_id, sorted_floor_missions)`` for ``area_id``."""
+    by_dungeon: dict[str, list[dict]] = {}
+    for row in _mission_table(ps).values():
+        if str(row.get('uv60hgDW') or '') == str(area_id) and str(row.get('gQR24kST') or '') == SUBTYPE:
+            by_dungeon.setdefault(str(row.get('U9iHsau3') or ''), []).append(row)
+    if not by_dungeon:
+        return '', []
+    first_dungeon = min(by_dungeon, key=lambda d: int(d) if d.isdigit() else 1 << 62)
+    floors = sorted(
+        by_dungeon[first_dungeon],
+        key=lambda r: int(r['qo3PECw6']) if str(r.get('qo3PECw6', '')).isdigit() else 1 << 62,
+    )
+    return first_dungeon, floors
+
+
+def _locate_floor(ps, mission_id: str) -> tuple[str, int, int, dict] | None:
+    """Return ``(dungeon_id, floor_no, max_floor, row)`` for area ``786`` missions."""
+    dungeon_id, floors = _area_floors(ps, ACTIVE_AREA)
+    mid = str(mission_id or '')
+    for idx, row in enumerate(floors, 1):
+        if str(row.get('qo3PECw6')) == mid:
+            return dungeon_id, idx, len(floors), row
+    return None
+
+
+def _is_equip_grow_mission(ps, mission_id: str) -> bool:
+    row = _mission_table(ps).get(str(mission_id or ''))
+    return bool(row and str(row.get('gQR24kST') or '') == SUBTYPE)
+
+
+def _all_season_ids(ps) -> tuple[str, ...]:
+    global _SEASON_IDS_CACHE
+    if _SEASON_IDS_CACHE is not None:
+        return _SEASON_IDS_CACHE
+    raw = ps._load_ndjson('F_SEASON_EVENT_REWARD_MST.ndjson').get('__rows__', [])
+    ids = sorted(
+        {
+            str(r.get('pvS5A4kE') or '')
+            for r in raw
+            if isinstance(r, dict) and str(r.get('pvS5A4kE') or '').startswith('700')
+            and len(str(r.get('pvS5A4kE') or '')) == 5
+            and str(r.get('pvS5A4kE') or '').isdigit()
+        },
+        key=int,
+    )
+    _SEASON_IDS_CACHE = tuple(ids) if ids else (REWARD_EVENT_ID,)
+    return _SEASON_IDS_CACHE
+
+
+def _fmt_dt(ts: int) -> str:
+    return time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(int(ts)))
+
+
+def advance_season(ps, player, now: int | None = None) -> tuple[str, int, int, int, int]:
+    """Advance Item World to the next 700xx season, resetting points and claimed tiers."""
+    seasons = _all_season_ids(ps)
+    t = int(time.time() if now is None else now)
+    if player is None or getattr(player, 'mode', None) == 'frozen':
+        st = _read_eg_state(player) if player is not None else {}
+        sid = str(st.get('season_id') or seasons[0])
+        idx = seasons.index(sid) if sid in seasons else 0
+        start_ts = int(st.get('season_start_ts') or t)
+        end_ts = int(st.get('season_end_ts') or (start_ts + SEASON_DURATION_SECONDS))
+        return seasons[idx], idx, len(seasons), start_ts, end_ts
+    st = eg_state(player)
+    cur_idx = int(st.get('season_idx', 0) or 0)
+    next_idx = (cur_idx + 1) % len(seasons)
+    if next_idx == 0:
+        st['season_cycle'] = int(st.get('season_cycle', 0) or 0) + 1
+    st['season_idx'] = next_idx
+    st['season_id'] = seasons[next_idx]
+    st['season_start_ts'] = t
+    st['season_end_ts'] = t + SEASON_DURATION_SECONDS
+    st['points'] = 0
+    st['claimed_rewards'] = []
+    player.dirty = True
+    return seasons[next_idx], next_idx, len(seasons), t, t + SEASON_DURATION_SECONDS
+
+
+def ensure_season(ps, player, now: int | None = None) -> tuple[str, int, int, int, int]:
+    """Ensure active 7-day season exists on player state; auto-advance if expired."""
+    seasons = _all_season_ids(ps)
+    t = int(time.time() if now is None else now)
+    if player is None:
+        return seasons[0], 0, len(seasons), t, t + SEASON_DURATION_SECONDS
+    if getattr(player, 'mode', None) == 'frozen':
+        st = _read_eg_state(player)
+        sid = str(st.get('season_id') or '')
+        idx = seasons.index(sid) if sid in seasons else 0
+        start_ts = int(st.get('season_start_ts') or t)
+        end_ts = int(st.get('season_end_ts') or (start_ts + SEASON_DURATION_SECONDS))
+        return seasons[idx], idx, len(seasons), start_ts, end_ts
+    st = eg_state(player)
+    sid = str(st.get('season_id') or '')
+    if sid not in seasons or not st.get('season_end_ts'):
+        idx = seasons.index(sid) if sid in seasons else 0
+        st['season_idx'] = idx
+        st['season_id'] = seasons[idx]
+        st['season_start_ts'] = int(st.get('season_start_ts') or t)
+        st['season_end_ts'] = int(st['season_start_ts']) + SEASON_DURATION_SECONDS
+        player.dirty = True
+    if t >= int(st['season_end_ts']):
+        return advance_season(ps, player, now=t)
+    idx = seasons.index(str(st['season_id']))
+    st['season_idx'] = idx
+    return str(st['season_id']), idx, len(seasons), int(st['season_start_ts']), int(st['season_end_ts'])
+
+
+def _reward_banner_id(ps, event_id: str | None = None) -> str | None:
+    target = str(event_id or REWARD_EVENT_ID)
+    hits = []
+    for row in _banner_table(ps).values():
+        if str(row.get('w2A76noc') or '') != '7' or str(row.get('rUP3Gix0') or '') != '1':
+            continue
+        m = _EVENT_ID_RE.search(str(row.get('1X65WPLU') or ''))
+        if m and m.group(1) == target:
+            hits.append(row)
+    if not hits:
+        return '62014'
+    best = min(hits, key=lambda r: int(r['fSxqkF10']) if str(r.get('fSxqkF10', '')).isdigit() else 1 << 62)
+    return str(best['fSxqkF10'])
+
+
+def _empty_eg_state() -> dict:
+    return {
+        'selected': '',
+        'custom_seq': 0,
+        'custom': {},
+        'run': None,
+        'points': 0,
+        'potions_granted': False,
+        'claimed_rewards': [],
+    }
+
+
+def _read_eg_state(player) -> dict:
+    """Read Item World state without mutating ``player.data`` (safe when frozen)."""
+    raw = player.data.get('exvius_equip_grow')
+    if not isinstance(raw, dict):
+        return _empty_eg_state()
+    base = _empty_eg_state()
+    base.update(raw)
+    if not isinstance(base['custom'], dict):
+        base['custom'] = {}
+    if not isinstance(base['claimed_rewards'], list):
+        base['claimed_rewards'] = []
+    return base
+
+
+def eg_state(player) -> dict:
+    """Return mutable Item World state sub-document on ``player.data``."""
+    raw = player.data.get('exvius_equip_grow')
+    if not isinstance(raw, dict):
+        raw = _empty_eg_state()
+        if player.mode != 'frozen':
+            player.data['exvius_equip_grow'] = raw
+        return raw
+    for k, v in _empty_eg_state().items():
+        raw.setdefault(k, copy.deepcopy(v))
+    if not isinstance(raw['custom'], dict):
+        raw['custom'] = {}
+    if not isinstance(raw['claimed_rewards'], list):
+        raw['claimed_rewards'] = []
+    return raw
+
+
+def owned_custom_ids(player) -> set[str]:
+    """Custom equipment ids owned and outside any active mid-run lock."""
+    st = _read_eg_state(player)
+    run = st.get('run')
+    running_cid = str(run['custom_id']) if isinstance(run, dict) and run.get('custom_id') else None
+    return {str(cid) for cid in st.get('custom', {}) if str(cid) != running_cid}
+
+
+def custom_records(player) -> list[dict]:
+    """Build ``UserCustomEquipItemInfoResponse`` (``uRZxw78i``) rows."""
+    st = _read_eg_state(player)
+    run = st.get('run')
+    running_cid = str(run['custom_id']) if isinstance(run, dict) and run.get('custom_id') else None
+    out = []
+    for cid in sorted(st.get('custom', {}), key=lambda k: int(k) if str(k).isdigit() else 0):
+        rec = st['custom'][cid]
+        is_running = str(cid) == running_cid
+        ex_learn = run['ex_learn'] if is_running else rec.get('ex_learn', '')
+        before_ex = run['before_ex_learn'] if is_running else rec.get('before_ex_learn', '')
+        out.append({
+            'XjLm3Y0r': str(cid),
+            'J1YX9kmM': str(rec.get('base_item_id', '')),
+            'nM63Zvtp': str(ex_learn or ''),
+            '2p9qywBL': str(before_ex or ''),
+            'cEVau7d8': '0' if is_running else '1',
+        })
+    return out
+
+
+def parse_slots(text: str) -> list[int]:
+    """Parse ``ExLearn`` text ``24:<id>,...`` into ``SLOTS`` ints (0 = empty)."""
+    out: list[int] = []
+    for token in str(text or '').split(',')[:SLOTS]:
+        kind, _, ident = token.partition(':')
+        out.append(int(ident) if kind == str(ABILITY_TYPE) and ident.isdigit() else 0)
+    return out + [0] * (SLOTS - len(out))
+
+
+def format_slots(slots) -> str:
+    """Format ability slots back into ``ExLearn`` string without trailing blanks."""
+    items = [('%d:%d' % (ABILITY_TYPE, a) if a else '') for a in list(slots)[:SLOTS]]
+    while items and not items[-1]:
+        items.pop()
+    return ','.join(items)
+
+
+def apply_pick(slots, gain: int | None, remove: int | None) -> list[int]:
+    """Apply picked ability into replaced slot ``remove`` or first free slot."""
+    out = list(slots)
+    if not gain or gain in out:
+        return out
+    if remove is not None and 0 <= remove < SLOTS:
+        out[remove] = gain
+    elif 0 in out:
+        out[out.index(0)] = gain
+    return out
+
+
+def parse_fix(node: dict) -> tuple[int | None, int | None, bool, bool]:
+    """Parse ``EquipGrowAbilityFixRequest`` node -> ``(gain, remove, finish, keep_before)``."""
+    gain = remove = None
+    tokens = str((node or {}).get('1Zsh27mS') or '').split(',')
+    first = tokens[0].split(':') if tokens and tokens[0] else []
+    if len(first) == 2 and first[0] == str(ABILITY_TYPE) and first[1].isdigit():
+        gain = int(first[1])
+    if len(tokens) > 1 and gain:
+        second = tokens[1].split(':')
+        if len(second) == 3 and second[0] == str(ABILITY_TYPE) and second[2].isdigit():
+            remove = int(second[2])
+    finish = str((node or {}).get('6tSP4s8J') or '') == '1'
+    keep_before = str((node or {}).get('a1bk2rmo') or '') == '2'
+    return gain, remove, finish, keep_before
+
+
+def _third(floor_no: int, max_floor: int) -> int:
+    return min(2, max(0, (floor_no - 1) * 3 // max(1, max_floor)))
+
+
+def _pick_one(rng: random.Random, odds, taken: set[int], taken_stats: set[str]):
+    plain = []
+    for stat in sorted(POOL['stats']):
+        values = {v: aid for v, aid in POOL['stats'][stat].items() if aid not in taken}
+        if stat not in taken_stats and values:
+            plain.append((stat, values))
+    options = {
+        NORMAL: plain,
+        RARE: [aid for aid in POOL['rare'] if aid not in taken],
+        UNIQUE: [aid for aid in POOL['unique'] if aid not in taken],
+    }
+    tiers = [t for t in (NORMAL, RARE, UNIQUE) if options[t] and odds[t] > 0]
+    weights = [odds[t] for t in tiers]
+    if not tiers:
+        tiers = [t for t in (NORMAL, RARE, UNIQUE) if options[t]]
+        weights = [1] * len(tiers)
+    if not tiers:
+        return None
+    tier = rng.choices(tiers, weights)[0]
+    if tier == NORMAL:
+        stat, values = rng.choice(plain)
+        ordered = sorted(values)
+        val_weights = [POOL['value_weights'].get(v, 1) for v in ordered]
+        val = rng.choices(ordered, val_weights if sum(val_weights) > 0 else None)[0]
+        return NORMAL, values[val], stat
+    return tier, rng.choice(options[tier]), ''
+
+
+def draw(seed: str, floor_no: int, max_floor: int, held) -> list[tuple[int, int]]:
+    """Deterministically draw up to 3 ``(rarity, ability_id)`` candidates."""
+    rng = random.Random(seed)
+    odds = POOL['odds'][_third(floor_no, max_floor)]
+    taken = {int(h) for h in held if h}
+    stats: set[str] = set()
+    picks = []
+    for _ in range(3):
+        pick = _pick_one(rng, odds, taken, stats)
+        if pick is None:
+            break
+        picks.append(pick)
+        taken.add(pick[1])
+        if pick[2]:
+            stats.add(pick[2])
+    if POOL['last_floor_special'] and floor_no >= max_floor and picks and all(p[0] == NORMAL for p in picks):
+        last = picks.pop()
+        taken.discard(last[1])
+        stats.discard(last[2])
+        special_odds = (0, odds[RARE], odds[UNIQUE]) if odds[RARE] + odds[UNIQUE] > 0 else (0, 1, 1)
+        picks.append(_pick_one(rng, special_odds, taken, stats) or last)
+    return [(r, i) for r, i, _ in picks]
+
+
+def candidates_text(picks) -> str:
+    """Format candidates as ``rarity:24:ability_id,...`` for ``5yLD4dYI``."""
+    return ','.join('%d:%d:%d' % (r, ABILITY_TYPE, aid) for r, aid in picks)
+
+
+def offered(text: str, ability_id: int) -> bool:
+    """Return True if ``ability_id`` is present in ``candidates_text``."""
+    target = str(int(ability_id))
+    return any(part.split(':')[-1] == target for part in str(text or '').split(',') if part)
+
+
+def kill_count(text: str) -> int:
+    """Sum knocked-down monsters from ``<monster_id>:<count>,...`` CSV."""
+    return sum(
+        int(m.group(2))
+        for m in (_KILL_PAIR.fullmatch(e.strip()) for e in str(text or '').split(','))
+        if m
+    )
+
+
+def _worn_equip_counts(player) -> Counter:
+    worn: Counter = Counter()
+    for unit in player.data.get('roster') or []:
+        normal = Counter(str(v) for v in (unit.get('equipment') or {}).values() if str(v) not in ('', '0'))
+        shifted = Counter(str(v) for v in (unit.get('shift_equipment') or {}).values() if str(v) not in ('', '0'))
+        worn.update(normal | shifted)
+    party_root = player.data.get('party') or {}
+    parties = [party_root] + [
+        sp for sp in (party_root.get('special') or {}).values() if isinstance(sp, dict)
+    ]
+    for p_obj in parties:
+        for d_map in (p_obj.get('deck_equips') or {}).values():
+            if not isinstance(d_map, dict):
+                continue
+            deck_worn: Counter = Counter()
+            for loadout in d_map.values():
+                if not isinstance(loadout, dict):
+                    continue
+                normal = Counter(str(v) for v in (loadout.get('equipment') or {}).values() if str(v) not in ('', '0'))
+                shifted = Counter(str(v) for v in (loadout.get('shift_equipment') or {}).values() if str(v) not in ('', '0'))
+                deck_worn.update(normal | shifted)
+            for item_id, cnt in deck_worn.items():
+                if cnt > worn[item_id]:
+                    worn[item_id] = cnt
+    return worn
+
+
+def _take_base_equip(player, item_id: str) -> bool:
+    if player.mode == 'frozen':
+        return False
+    import exvius_actions_expedition as eae
+    eae._retain_owned_equipment()
+    equipment = player.data.setdefault('inventory', {}).setdefault('equipment', [])
+    row = next((r for r in equipment if str(r.get('item_id')) == str(item_id)), None)
+    if row is None:
+        return False
+    worn = _worn_equip_counts(player)
+    available = int(row.get('count', 0) or 0) - worn.get(str(item_id), 0)
+    if available < 1:
+        return False
+    row['count'] = int(row.get('count', 0) or 0) - 1
+    if row['count'] <= 0:
+        equipment[:] = [r for r in equipment if str(r.get('item_id')) != str(item_id)]
+    player.dirty = True
+    return True
+
+
+def _give_base_equip(player, item_id: str) -> None:
+    if player.mode == 'frozen':
+        return
+    equipment = player.data.setdefault('inventory', {}).setdefault('equipment', [])
+    row = next((r for r in equipment if str(r.get('item_id')) == str(item_id)), None)
+    if row is None:
+        equipment.append({'item_id': int(item_id), 'count': 1})
+    else:
+        row['count'] = int(row.get('count', 0) or 0) + 1
+    player.dirty = True
+
+
+def _event_info_record(ps, player) -> dict:
+    _, floors = _area_floors(ps, ACTIVE_AREA)
+    first_mission = str(floors[0]['qo3PECw6']) if floors else '7860101'
+    st = _read_eg_state(player)
+    run = st.get('run')
+    growing = ''
+    playing = ''
+    if isinstance(run, dict):
+        growing = '%d:%s' % (EQUIP_TYPE, run['custom_id'])
+        nf = int(run.get('next_floor', 1))
+        mf = int(run.get('max_floor', len(floors)))
+        if nf <= mf and nf <= len(floors):
+            m = floors[nf - 1]
+            diff = str(m.get('52KBR9qV') or '0')
+            playing = '%s,%s,%d,%d,%s,0' % (run['dungeon_id'], m['qo3PECw6'], nf, mf, diff)
+    return {
+        'h3N2ZU5Q': CATEGORY_CSV,
+        'qhMKRz81': '0@%s' % first_mission,
+        'J1YX9kmM': growing,
+        'aXqD3i9J': playing,
+        '93Y6evuT': '',
+        '7iJpH5zZ': '',
+        '1Zsh27mS': '',
+    }
+
+
+def run_tags(ps, player, custom_deleted: bool = False) -> dict:
+    """Build Item World response tags reflecting the current run & inventory."""
+    st = _read_eg_state(player)
+    run = st.get('run')
+    pending = isinstance(run, dict) and run.get('phase') == 'pick'
+    records = custom_records(player)
+    groups = player.groups()
+    out = {
+        '1P4YjSbT': [_event_info_record(ps, player)],
+        '81kzGcgF': [{'ah9URJd7': '0', 'cEVau7d8': '0' if pending else '1'}],
+        'MBPCGT84': groups['MBPCGT84'],
+        'Md0N5abE': groups['Md0N5abE'],
+        '3oU9Ktb7': groups['3oU9Ktb7'],
+        'J3pAG0I5': groups['J3pAG0I5'],
+        'bvd6n4u2': [{'3KJpzuC5': str(run.get('hp_snapshot') or '') if isinstance(run, dict) else ''}],
+    }
+    if records or custom_deleted:
+        out['uRZxw78i'] = records
+    if pending and run.get('candidates'):
+        out['5yLD4dYI'] = [{'UJz5QED2': str(run['candidates'])}]
+    return out
+
+
+def _finish_run(player, keep_before: bool) -> bool:
+    """Complete/cancel the active run. Return True when an empty custom item was deleted."""
+    if player is None or getattr(player, 'mode', None) == 'frozen':
+        return False
+    st = eg_state(player)
+    run = st.get('run')
+    if not isinstance(run, dict):
+        return False
+    final = str((run.get('before_ex_learn') if keep_before else run.get('ex_learn')) or '')
+    cid = str(run.get('custom_id') or '')
+    base_id = str(run.get('base_item_id') or '')
+    st['run'] = None
+    if not any(parse_slots(final)):
+        st.get('custom', {}).pop(cid, None)
+        if cid:
+            for unit in (player.data.get('roster') or []):
+                if not isinstance(unit, dict):
+                    continue
+                for field in ('equipment', 'shift_equipment'):
+                    eq = unit.get(field)
+                    if isinstance(eq, dict):
+                        for pos, val in list(eq.items()):
+                            if str(val) == cid:
+                                eq[pos] = '0'
+            preg = player.data.get('exvius_party_register')
+            if isinstance(preg, dict):
+                for slot in (preg.get('slots') or {}).values():
+                    if isinstance(slot, dict):
+                        for loadout in (slot.get('loadouts') or {}).values():
+                            if isinstance(loadout, dict):
+                                for field in ('equipment', 'shift_equipment'):
+                                    eq = loadout.get(field)
+                                    if isinstance(eq, dict):
+                                        for pos, val in list(eq.items()):
+                                            if str(val) == cid:
+                                                eq[pos] = '0'
+            party_root = player.data.get('party') or {}
+            for p_obj in [party_root] + [sp for sp in (party_root.get('special') or {}).values() if isinstance(sp, dict)]:
+                for d_map in (p_obj.get('deck_equips') or {}).values():
+                    if not isinstance(d_map, dict):
+                        continue
+                    for loadout in d_map.values():
+                        if not isinstance(loadout, dict):
+                            continue
+                        for field in ('equipment', 'shift_equipment'):
+                            eq = loadout.get(field)
+                            if isinstance(eq, dict):
+                                for pos, val in list(eq.items()):
+                                    if str(val) == cid:
+                                        eq[pos] = '0'
+        _give_base_equip(player, base_id)
+        player.dirty = True
+        return True
+    rec = st.setdefault('custom', {}).setdefault(cid, {'base_item_id': base_id})
+    rec['base_item_id'] = base_id
+    rec['ex_learn'] = final
+    rec['before_ex_learn'] = ''
+    player.dirty = True
+    return False
+
+
+def _refresh_reply(ea, ps, spec, extra: dict | None = None) -> dict:
+    ref = getattr(ea, '_refresh', None)
+    out = ref(spec) if callable(ref) else {**(spec if isinstance(spec, dict) else {}), **ea.State.player.groups()}
+    if extra:
+        out.update(extra)
+    return out
+
+
+def _season_reward_rows(ps, event_id: str = REWARD_EVENT_ID) -> list[dict]:
+    """Return sorted ``F_SEASON_EVENT_REWARD_MST`` rows for ``event_id``."""
+    raw = ps._load_ndjson('F_SEASON_EVENT_REWARD_MST.ndjson').get('__rows__', [])
+    rows = [r for r in raw if isinstance(r, dict) and str(r.get('pvS5A4kE') or '') == str(event_id)]
+    rows.sort(key=lambda r: (
+        int(r['1UB3Hqfc']) if str(r.get('1UB3Hqfc', '')).isdigit() else 0,
+        int(r['rYGk3Q7t']) if str(r.get('rYGk3Q7t', '')).isdigit() else 0,
+    ))
+    return rows
+
+
+def _parse_reward_spec(text: str) -> tuple[int, int, int] | None:
+    parts = str(text or '').split(':')
+    if len(parts) == 2 and parts[0] == '30' and parts[1].isdigit():
+        amount = int(parts[1])
+        return (30, 0, amount) if amount > 0 else None
+    if len(parts) < 3 or not (parts[0].isdigit() and parts[1].isdigit() and parts[2].isdigit()):
+        return None
+    kind, iid, count = int(parts[0]), int(parts[1]), int(parts[2])
+    return (kind, iid, count) if count > 0 else None
+
+
+def reward_label(ps, kind: int, iid: int) -> str:
+    """Return canonical Korean label for an Item World point reward."""
+    if kind == 30:
+        return '길'
+    key = '%d:%d' % (kind, iid)
+    if key in REWARD_KO_NAMES:
+        return REWARD_KO_NAMES[key]
+    if kind == EQUIP_TYPE:
+        row = _equip_table(ps).get(str(iid))
+    elif kind == 20:
+        row = ps._load_ndjson('F_ITEM_MST.ndjson', 'tL6G9egd').get(str(iid))
+    elif kind == POTION_ITEM_TYPE:
+        row = ps._load_ndjson('F_IMPORTANT_ITEM_MST.ndjson', '2dfixko3').get(str(iid))
+    elif kind == 10:
+        row = ps._load_ndjson('F_UNIT_MST.ndjson', '3HriTp6B').get(str(iid))
+    else:
+        row = None
+    return str((row or {}).get('G4L0YIB2') or key)
+
+
+def credit_point_rewards(ps, player, event_id: str | None = None) -> list[str]:
+    """Deliver newly reached milestone rewards and auto-advance season when all tiers are claimed."""
+    if player is None or player.mode == 'frozen':
+        return []
+    active_sid, _, _, _, _ = ensure_season(ps, player)
+    if event_id is not None and str(event_id) != str(active_sid):
+        return []
+    target_eid = str(active_sid)
+    st = eg_state(player)
+    points = int(st.get('points', 0) or 0)
+    claimed_list = st.setdefault('claimed_rewards', [])
+    claimed_set = {str(x) for x in claimed_list}
+    cycle_offset = int(st.get('season_cycle', 0) or 0) * 100_000_000
+    rows = _season_reward_rows(ps, target_eid)
+    newly_claimed: list[str] = []
+    for row in rows:
+        rid = str(row.get('rYGk3Q7t') or '')
+        if not rid or not rid.isdigit() or rid in claimed_set:
+            continue
+        threshold = int(row['1UB3Hqfc']) if str(row.get('1UB3Hqfc', '')).isdigit() else 0
+        if threshold > points:
+            continue
+        parsed = _parse_reward_spec(row.get('dX6cor8j'))
+        if parsed is None:
+            continue
+        kind, iid, count = parsed
+        if not player._can_credit({'kind': kind, 'id': iid, 'count': count}):
+            continue
+        label = reward_label(ps, kind, iid)
+        mail = player.deliver_mail(
+            '무구강화 달성 보상 (%s pt)' % format(threshold, ','),
+            [(kind, iid, count)],
+            mail_id=MAIL_ID_OFFSET + cycle_offset + int(rid),
+            message='무구강화 이벤트(%s) %s pt 달성 보상: %s x%d' % (target_eid, format(threshold, ','), label, count),
+        )
+        if mail is not None:
+            claimed_list.append(rid)
+            claimed_set.add(rid)
+            newly_claimed.append(rid)
+            player.dirty = True
+    row_ids = {str(r.get('rYGk3Q7t') or '') for r in rows if str(r.get('rYGk3Q7t') or '').isdigit()}
+    if row_ids and len(claimed_set & row_ids) >= len(row_ids) and event_id in (None, active_sid):
+        nxt_sid, nxt_idx, total, _, _ = advance_season(ps, player)
+        print('JP equip-grow: all %d tiers claimed on %s -> auto-advanced to season %d/%d (%s)'
+              % (len(rows), target_eid, nxt_idx + 1, total, nxt_sid), flush=True)
+    return newly_claimed
+
+
+def _wrap_html_doc(title: str, body: str) -> str:
+    return (
+        '<!doctype html><html lang="ko"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<title>' + escape(title) + '</title><style>'
+        'body{margin:0;padding:14px;background:#16091c;color:#f7eed9;font:15px/1.55 sans-serif}'
+        'h1{margin:0 0 12px;font-size:20px;color:#ffd978}'
+        'h2{margin:18px 0 8px;font-size:16px;color:#ffd978;border-left:4px solid #d9822b;padding-left:8px}'
+        '.card{background:#24112e;border:1px solid #6b417a;border-radius:8px;padding:12px;margin-bottom:12px}'
+        '.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}'
+        '.stat{background:#2f173c;border-radius:6px;padding:8px 10px}'
+        '.stat .k{font-size:12px;color:#d6b8e3}.stat .v{font-size:16px;font-weight:700;color:#ffe69b;margin-top:2px}'
+        '.sub{margin:8px 0 0;font-size:13px;color:#d6b8e3}'
+        'ul{margin:6px 0 0;padding-left:18px}li{margin:4px 0}'
+        'table{width:100%;border-collapse:collapse;background:#24112e;margin-top:6px}'
+        'th,td{padding:8px 9px;border:1px solid #593566;text-align:left;font-size:14px}'
+        'th{background:#381b47;color:#ffd978}td:first-child{white-space:nowrap;text-align:right;width:82px}'
+        'td:last-child{white-space:nowrap;text-align:center}'
+        'tr.done{background:#1b332f}tr.done td{color:#c9f5df}'
+        '.badge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:12px;font-weight:700}'
+        '.badge.ok{background:#236647;color:#d8ffe9}.badge.todo{background:#43284f;color:#d2badb}'
+        '.season-bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;'
+        'background:#2f173c;border:1px solid #8a56a3;border-radius:6px;padding:9px 11px;margin-bottom:10px}'
+        '.season-info{font-size:13px;color:#f3e2ff}.season-info b{color:#ffd978}'
+        '.btn-reset{display:inline-block;padding:7px 12px;border-radius:6px;background:linear-gradient(180deg,#d9822b,#a85a12);'
+        'color:#fff;font-weight:700;font-size:13px;text-decoration:none;border:1px solid #ffd978;cursor:pointer}'
+        '.btn-reset.armed{background:linear-gradient(180deg,#c93b2b,#8c2216);border-color:#ffb3a7}'
+        '.flash-ok{background:#1b3b2f;border:1px solid #48b583;color:#d8ffe9;border-radius:6px;padding:8px 10px;margin-bottom:10px;font-size:13px;font-weight:700}'
+        '@media (min-width:600px){html{zoom:1.35}}@media (min-width:840px){html{zoom:1.6}}'
+        '</style></head><body>' + body + '</body></html>'
+    )
+
+
+def _summary_and_ladder_html(ps, player, event_id: str | None = None, switched: bool = False) -> tuple[str, str]:
+    """Build shared Korean status card, season rotation bar, and 62-tier milestone table HTML."""
+    sid, s_idx, s_total, _, s_end = ensure_season(ps, player)
+    target_eid = str(event_id or sid)
+    st = _read_eg_state(player) if player is not None else _empty_eg_state()
+    points = int(st.get('points', 0) or 0)
+    potions = int(player.item_count(POTION_ITEM_TYPE, POTION_ITEM_ID)) if player is not None else 0
+    claimed = {str(x) for x in st.get('claimed_rewards', [])}
+    rows = _season_reward_rows(ps, target_eid)
+    rem = max(0, s_end - int(time.time()))
+    rem_days, rem_hours = rem // 86400, (rem % 86400) // 3600
+    end_txt = time.strftime('%Y-%m-%d %H:%M', time.localtime(s_end))
+
+    next_goal = None
+    tr_parts = []
+    for r in rows:
+        rid = str(r.get('rYGk3Q7t') or '')
+        pts = int(r['1UB3Hqfc']) if str(r.get('1UB3Hqfc', '')).isdigit() else 0
+        parsed = _parse_reward_spec(r.get('dX6cor8j'))
+        if parsed is not None:
+            if parsed[0] == 30:
+                label = '%s 길' % format(parsed[2], ',')
+            else:
+                label = '%s ×%s' % (reward_label(ps, parsed[0], parsed[1]), format(parsed[2], ','))
+        else:
+            label = str(r.get('dX6cor8j') or '')
+        done = rid in claimed or points >= pts
+        if not done and next_goal is None:
+            next_goal = pts
+        badge = '<span class="badge ok">지급 완료</span>' if rid in claimed else (
+            '<span class="badge ok">달성</span>' if done else '<span class="badge todo">미달성</span>'
+        )
+        tr_parts.append(
+            '<tr class="%s"><td>%s pt</td><td>%s</td><td>%s</td></tr>' % (
+                'done' if done else '', format(pts, ','), escape(label), badge,
+            )
+        )
+
+    goal_note = (
+        '다음 보상까지 <b>%s pt</b> 남음 (달성 시 우편함 자동 지급)' % format(next_goal - points, ',')
+        if next_goal is not None
+        else '모든 달성 보상을 획득했습니다!'
+    )
+    flash_html = (
+        '<div class="flash-ok">다음 시즌(시즌 %d / %d, #%s)으로 전환되었습니다! (포인트가 초기화되었습니다.)</div>'
+        % (s_idx + 1, s_total, escape(target_eid))
+        if switched
+        else ''
+    )
+    season_bar = (
+        '<div class="season-bar">'
+        '<div class="season-info"><b>시즌 %d / %d</b> (보상 #%s)<br>'
+        '남은 기간: %d일 %d시간 (%s까지 · 7일 주기 자동 순환)</div>'
+        '<a class="btn-reset" href="/lapis/content/howtoplay/howtoplay_bugukyouka.html?reset_season=1" '
+        'onclick="if(!this.dataset.armed){this.dataset.armed=1;this.className=\'btn-reset armed\';'
+        'this.textContent=\'한 번 더 눌러 다음 시즌 전환 확정\';return false;}">'
+        '다음 시즌으로 넘어가기 (보상 리셋)</a></div>'
+    ) % (s_idx + 1, s_total, escape(target_eid), rem_days, rem_hours, escape(end_txt))
+    summary_html = (
+        '<div class="card">%s%s<div class="stat-grid">'
+        '<div class="stat"><div class="k">누적 이벤트 포인트</div><div class="v">%s pt</div></div>'
+        '<div class="stat"><div class="k">보유 오브 회복약</div><div class="v">%s개</div></div>'
+        '<div class="stat"><div class="k">포인트 달성 보상</div><div class="v">%d / %d 단계</div></div>'
+        '<div class="stat"><div class="k">클리어 포인트</div><div class="v">층수×%d + 처치×%d</div></div>'
+        '</div><p class="sub">%s</p></div>'
+    ) % (flash_html, season_bar, format(points, ','), format(potions, ','), len(claimed), len(rows),
+         POINTS_PER_FLOOR, POINTS_PER_KILL, goal_note)
+    table_html = (
+        '<h2>포인트 달성 보상 목록 — 시즌 %d (%d단계)</h2>'
+        '<table><thead><tr><th>필요 PT</th><th>보상 내용</th><th>상태</th></tr></thead>'
+        '<tbody>%s</tbody></table>'
+    ) % (s_idx + 1, len(rows), ''.join(tr_parts))
+    return summary_html, table_html
+
+
+def equip_grow_howto_page(ps, player, event_id: str | None = None, switched: bool = False) -> str:
+    """Render the Korean guide + live point/potion summary + reward ladder for EquipGrowTopScene."""
+    summary_html, table_html = _summary_and_ladder_html(ps, player, event_id, switched=switched)
+    guide_html = (
+        '<div class="card"><h2>무구강화 이벤트 안내 (단철성 멜피키아)</h2><ul>'
+        '<li>하단 <b>「강화할 장비 선택」</b>에서 무기를 선택하고 전용 파티로 1층~10층에 도전하세요.</li>'
+        '<li>각 층 입장 시 무구강화 오브를 <b>1개</b> 소모합니다. (최대 10개 / 3분마다 1개 자동 회복)</li>'
+        '<li>오브가 부족할 때 <b>오브 회복약</b>(중요 아이템) 1개로 오브를 전부 채울 수 있습니다.</li>'
+        '<li>층을 클리어하면 랜덤 어빌리티 3개 중 1개를 골라 무기에 최대 <b>3슬롯</b>까지 부여할 수 있습니다.</li>'
+        '<li>깊은 층(특히 10층)일수록 <b>레어·고유 어빌리티</b>(무기종류별 공/마+20% 등) 등장 확률이 높아집니다.</li>'
+        '<li><b>패배 및 포기 규칙</b>: 1층 패배나 「포기」 시 탈락 처리되며 무기 어빌리티가 도전 전 상태로 되돌아갑니다. '
+        '2층 이후 패배 시에는 <b>100 라피스</b>를 소비해 지금까지 얻은 어빌리티를 유지한 채 귀환할 수 있습니다.</li>'
+        '</ul></div>'
+    )
+    return _wrap_html_doc('무구강화 이벤트', '<h1>단철성 멜피키아 — 무구강화 이벤트</h1>' + summary_html + guide_html + table_html)
+
+
+def equip_grow_reward_page(ps, player, event_id: str | None = None, switched: bool = False) -> str:
+    """Render the Korean achievement reward ladder page for banner 62014 (arms_reward.php)."""
+    summary_html, table_html = _summary_and_ladder_html(ps, player, event_id, switched=switched)
+    return _wrap_html_doc('무구강화 달성 상황', '<h1>무구강화 달성 보상 현황</h1>' + summary_html + table_html)
+
+
+def _install_web_routes(server, ps, fp) -> None:
+    """Serve EquipGrow WebView pages and normalize double-slash arms_reward paths."""
+    import contextlib
+    import sys
+
+    try:
+        import local_game as lg
+        if hasattr(lg, 'LocalGame') and not getattr(lg.LocalGame, '_eg_req_patched', False):
+            orig_req = lg.LocalGame.request
+
+            def _eg_request(self, method, path, body=b'', headers=None):
+                if isinstance(path, str) and path.startswith('//'):
+                    head = path.split('?', 1)[0]
+                    if head.endswith(REWARD_URL_SUFFIX) or head.endswith(HOWTO_URL_SUFFIX):
+                        path = '/' + path.lstrip('/')
+                return orig_req(self, method, path, body=body, headers=headers)
+
+            lg.LocalGame.request = _eg_request
+            lg.LocalGame._eg_req_patched = True
+    except ImportError:
+        pass
+
+    candidates = []
+    if server is not None and hasattr(server, 'Handler'):
+        candidates.append(server.Handler)
+    for mod in list(sys.modules.values()):
+        h = getattr(mod, 'Handler', None)
+        if h is not None and h not in candidates:
+            candidates.append(h)
+
+    for handler_cls in candidates:
+        if not hasattr(handler_cls, '_cdn_fetch') or getattr(handler_cls, '_eg_cdn_patched', False):
+            continue
+        orig_cdn_fetch = handler_cls._cdn_fetch
+        srv_mod = server if (server is not None and hasattr(server, 'STATE_LOCK')) else sys.modules.get('capture_server')
+
+        def _eg_cdn_fetch(self, _orig=orig_cdn_fetch, _srv=srv_mod):
+            url_parts = urllib.parse.urlsplit(self.path)
+            clean_path = urllib.parse.unquote(url_parts.path)
+            is_howto = clean_path.endswith(HOWTO_URL_SUFFIX) or clean_path == HOWTO_LEGACY_PATH
+            is_reward = clean_path.endswith(REWARD_URL_SUFFIX)
+            if not (is_howto or is_reward):
+                return _orig(self)
+            qs = urllib.parse.parse_qs(url_parts.query)
+            reset_req = (qs.get('reset_season') or [''])[0] == '1'
+            lock = getattr(_srv, 'STATE_LOCK', None)
+            with (lock if lock is not None else contextlib.nullcontext()):
+                player = fp.State.player
+                is_head = (getattr(self, 'command', 'GET') == 'HEAD')
+                is_frozen = (player is None or getattr(player, 'mode', None) == 'frozen')
+                switched = False
+                if reset_req and not is_head and not is_frozen:
+                    active_sid = advance_season(ps, player)[0]
+                    switched = True
+                    if _srv is not None and hasattr(_srv, 'st') and hasattr(_srv.st, 'save_state'):
+                        _srv.st.save_state()
+                    event_id = active_sid
+                else:
+                    active_sid = ensure_season(ps, player)[0] if player is not None else REWARD_EVENT_ID
+                    event_id = str((qs.get('EventId') or [active_sid])[0] or active_sid)
+                if not is_head and not is_frozen:
+                    credit_point_rewards(ps, player, active_sid)
+                    if player.dirty and _srv is not None and hasattr(_srv, 'st') and hasattr(_srv.st, 'save_state'):
+                        _srv.st.save_state()
+                html = (
+                    equip_grow_howto_page(ps, player, event_id, switched=switched)
+                    if (is_howto or switched)
+                    else equip_grow_reward_page(ps, player, event_id, switched=switched)
+                )
+            data = html.encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            if getattr(self, 'command', 'GET') != 'HEAD':
+                self.wfile.write(data)
+            return
+
+        handler_cls._cdn_fetch = _eg_cdn_fetch
+        handler_cls._eg_cdn_patched = True
+
+
+def _refuse_reply(eae, eam, ea, ps, spec, message: str) -> dict:
+    return _refresh_reply(
+        ea, ps, spec,
+        {'bCf65yoK': [{'D8aznm56': '1', '5oHZM9zK': '2', 'Wk1v6upb': str(message)}]},
+    )
+
+
+def _inspect_custom_state(ps, data) -> tuple[set[str], list[str], list[str]]:
+    """Inspect ``exvius_equip_grow`` custom weapons and active run against JP masters.
+
+    Returns ``(valid_cids, bad_cids, issues)`` so preload normalisation and coherence audit
+    share one definition.
+    """
+    issues: list[str] = []
+    valid_cids: set[str] = set()
+    bad_cids: list[str] = []
+    if not isinstance(data, dict):
+        return valid_cids, bad_cids, issues
+    eg = data.get('exvius_equip_grow')
+    customs = (eg.get('custom') or {}) if isinstance(eg, dict) else {}
+    if not customs:
+        if isinstance(eg, dict) and isinstance(eg.get('run'), dict):
+            run_cid = str(eg['run'].get('custom_id') or '')
+            issues.append(f'active equip grow run references missing custom equip {run_cid!r}')
+        return valid_cids, bad_cids, issues
+    equips = _equip_table(ps)
+    if not equips:
+        for cid, rec in list(customs.items()):
+            cid_s = str(cid)
+            if _is_custom_id(cid_s) and isinstance(rec, dict):
+                valid_cids.add(cid_s)
+        return valid_cids, bad_cids, issues
+    abilities = None
+    for cid, rec in list(customs.items()):
+        cid_s = str(cid)
+        if not _is_custom_id(cid_s):
+            issues.append(f'custom equip id {cid_s!r} is below {CUSTOM_OFFSET}')
+            bad_cids.append(cid_s)
+            continue
+        if not isinstance(rec, dict):
+            issues.append(f'custom equip {cid_s} is not an object')
+            bad_cids.append(cid_s)
+            continue
+        base_id = str(rec.get('base_item_id') or '')
+        if not base_id or equips.get(base_id) is None:
+            issues.append(f'custom equip {cid_s} names unknown F_EQUIP_ITEM_MST id {base_id!r}')
+            bad_cids.append(cid_s)
+            continue
+        slots = parse_slots(rec.get('ex_learn', '')) + parse_slots(rec.get('before_ex_learn', ''))
+        bad_ab = []
+        if any(slots):
+            if abilities is None:
+                abilities = _ability_table(ps)
+            if abilities:
+                bad_ab = [a for a in slots if a and abilities.get(str(a)) is None]
+        if bad_ab:
+            issues.append(f'custom equip {cid_s} names unknown ability id {bad_ab[0]}')
+            bad_cids.append(cid_s)
+            continue
+        valid_cids.add(cid_s)
+    if isinstance(eg, dict) and isinstance(eg.get('run'), dict):
+        run_cid = str(eg['run'].get('custom_id') or '')
+        if run_cid not in valid_cids:
+            issues.append(f'active equip grow run references missing custom equip {run_cid!r}')
+    return valid_cids, bad_cids, issues
+
+
+def install_preload() -> None:
+    """Install save-load normalisation, custom-equip coherence, and orb rate BEFORE LocalGame loads state."""
+    import player_state as ps
+
+    if getattr(install_preload, '_installed', False):
+        return
+    install_preload._installed = True
+
+    ps.RECOVER_TIME_ARMS_ORB = ORB_RECOVER_SECONDS
+    if 'equip_grow' in getattr(ps, 'ORB_FAMILIES', {}):
+        ps.ORB_FAMILIES['equip_grow']['recover_time'] = ORB_RECOVER_SECONDS
+
+    shop_map = getattr(ps, 'SHOP_ORB_FAMILY', None)
+    if isinstance(shop_map, dict) and SHOP_ORB_LAPIS not in shop_map:
+        shop_map[SHOP_ORB_LAPIS] = 'equip_grow'
+
+    orig_equip_item_rows = ps.PlayerState.equip_item_rows
+
+    def equip_item_rows(self) -> list:
+        # OWNED custom equipment must stay in this list while it is worn. The JP client's own-count check
+        # (UnitEquipUtil::checkEquipCountAddUnitForParty 0x151f308 -> GameUtils::getItemNum(21,id) =
+        # UserEquipItemInfoList::getItemNum(id) + UserCustomEquipItemInfoList::getItemNumWithBaseItemId(id))
+        # counts a custom id ONLY through this list (the second term counts customs by their BASE id), so
+        # filtering custom ids out here made every custom-equipped slot read as owned 0 < equipped 1: the
+        # client stripped it and sent '1-0@...' on the next UnitEquipRequest (equip_drop.md, 2026-11-20).
+        # It is also the display object's source (UserEquipItemInfoList::getItemInfo, null = blank frame).
+        # The plain inventory bag is kept clean by _retain_owned_equipment below, not by hiding these rows.
+        rows = orig_equip_item_rows(self)
+        customs = owned_custom_ids(self)
+        out = [r for r in rows
+               if not _is_custom_id(r.get('J1YX9kmM')) or str(r.get('J1YX9kmM')) in customs]
+        have = {str(r.get('J1YX9kmM')) for r in out if isinstance(r, dict)}
+        party_root = self.data.get('party') or {}
+        parties = [party_root] + [
+            sp for sp in (party_root.get('special') or {}).values() if isinstance(sp, dict)
+        ]
+        for p_obj in parties:
+            for d_map in (p_obj.get('deck_equips') or {}).values():
+                if not isinstance(d_map, dict):
+                    continue
+                for loadout in d_map.values():
+                    if not isinstance(loadout, dict):
+                        continue
+                    for field in ('equipment', 'shift_equipment'):
+                        for val in (loadout.get(field) or {}).values():
+                            s = str(val or '')
+                            if s in customs and s not in have:
+                                out.append({'J1YX9kmM': s, 'Qy5EvcK1': '1'})
+                                have.add(s)
+        return out
+
+    ps.PlayerState.equip_item_rows = equip_item_rows
+
+    orig_normalise = ps._normalise
+
+    def _normalise(data: dict) -> dict:
+        out = orig_normalise(data)
+        if not isinstance(out, dict):
+            return out
+        valid_cids, bad_cids, _ = _inspect_custom_state(ps, out)
+        eg = out.get('exvius_equip_grow')
+        if isinstance(eg, dict):
+            customs = eg.get('custom')
+            if isinstance(customs, dict) and bad_cids:
+                for bad in bad_cids:
+                    customs.pop(bad, None)
+                    print(f'state: dropped invalid custom equip {bad!r} from exvius_equip_grow.custom', flush=True)
+            if isinstance(eg.get('run'), dict) and str(eg['run'].get('custom_id') or '') not in valid_cids:
+                print(f'state: cleared broken active equip_grow run referencing {eg["run"].get("custom_id")!r}', flush=True)
+                eg['run'] = None
+
+        equips = _equip_table(ps)
+        if equips:
+            for unit in out.get('roster') or []:
+                if not isinstance(unit, dict):
+                    continue
+                iid = str(unit.get('instance_id') or '')
+                for field in ('equipment', 'shift_equipment'):
+                    eq = unit.get(field)
+                    if not isinstance(eq, dict):
+                        continue
+                    for slot, val in list(eq.items()):
+                        sval = str(val)
+                        if sval not in ('', '0') and equips.get(sval) is None and sval not in valid_cids:
+                            eq[slot] = '0'
+                            print(f'state: stripped unknown equipment {sval} from roster instance {iid} {field}[{slot}]', flush=True)
+
+            party_reg = out.get('exvius_party_register') or {}
+            for slot_rec in (party_reg.get('slots') or {}).values():
+                loadouts = slot_rec.get('loadouts') if isinstance(slot_rec, dict) else None
+                if not isinstance(loadouts, dict):
+                    continue
+                for uid, loadout in loadouts.items():
+                    if not isinstance(loadout, dict):
+                        continue
+                    for field in ('equipment', 'shift_equipment'):
+                        eq = loadout.get(field)
+                        if not isinstance(eq, dict):
+                            continue
+                        for slot, val in list(eq.items()):
+                            sval = str(val)
+                            if sval not in ('', '0') and equips.get(sval) is None and sval not in valid_cids:
+                                eq[slot] = '0'
+                                print(f'state: stripped unknown saved equipment {sval} for unit {uid} {field}[{slot}]', flush=True)
+            party_root = out.get('party') or {}
+            for p_obj in [party_root] + [sp for sp in (party_root.get('special') or {}).values() if isinstance(sp, dict)]:
+                for did_k, d_map in (p_obj.get('deck_equips') or {}).items():
+                    if not isinstance(d_map, dict):
+                        continue
+                    for uid, loadout in d_map.items():
+                        if not isinstance(loadout, dict):
+                            continue
+                        for field in ('equipment', 'shift_equipment'):
+                            eq = loadout.get(field)
+                            if not isinstance(eq, dict):
+                                continue
+                            for slot, val in list(eq.items()):
+                                sval = str(val)
+                                if sval not in ('', '0') and equips.get(sval) is None and sval not in valid_cids:
+                                    eq[slot] = '0'
+                                    print(f'state: stripped unknown deck {did_k} equipment {sval} for unit {uid} {field}[{slot}]', flush=True)
+        return out
+
+    ps._normalise = _normalise
+
+    orig_validate_state = ps.state_coherence_issues
+
+    def state_coherence_issues(data) -> list[str]:
+        issues = list(orig_validate_state(data))
+        valid_cids, _, eg_issues = _inspect_custom_state(ps, data)
+        issues.extend(eg_issues)
+
+        # Allow known custom equip ids on roster units without weakening unknown-item detection.
+        filtered: list[str] = []
+        for msg in issues:
+            marker = ' equips unknown item '
+            if marker in msg:
+                item_id = msg.rsplit(marker, 1)[-1].strip()
+                if item_id in valid_cids:
+                    continue
+            filtered.append(msg)
+
+        for unit in (data.get('roster') or []) if isinstance(data, dict) else []:
+            if not isinstance(unit, dict):
+                continue
+            iid = str(unit.get('instance_id') or '')
+            for field in ('equipment', 'shift_equipment'):
+                eq = unit.get(field) or {}
+                if isinstance(eq, dict):
+                    for slot, val in eq.items():
+                        sval = str(val)
+                        if _is_custom_id(sval) and sval not in valid_cids:
+                            filtered.append(f'roster instance {iid} {field}[{slot}] references unknown custom item {sval}')
+        return filtered
+
+    ps.state_coherence_issues = state_coherence_issues
+
+
+def install(server=None) -> None:  # noqa: ARG001
+    """Wire all Item World handlers, state projections, and gate schedules."""
+    import player_state as ps
+    import ffbe_player as fp
+    import ffbe_battle as fb
+    import ffbe_pipeline as fpipe
+    import exvius_actions as ea
+    import exvius_actions_expedition as eae
+    import exvius_actions_modes as eam
+    import exvius_actions_shops as eas
+    import exvius_repeat as er
+
+    install_preload()
+    ea._all_handlers()
+    _install_web_routes(server, ps, fp)
+
+    if getattr(install, '_installed', False):
+        return
+    install._installed = True
+
+    orig_special_party = ps.PlayerState.special_party
+
+    def special_party(self, kind):
+        if str(kind) == '4':
+            party_root = self.data.setdefault('party', {})
+            special = party_root.get('special')
+            if isinstance(special, dict) and '4' in special:
+                return special['4']
+            default = {
+                'decks': copy.deepcopy(party_root['decks']),
+                'active_deck': party_root['active_deck'],
+                'beast_decks': copy.deepcopy(self.data.get('beast_decks', {})),
+            }
+            if self._mutate():
+                party_root.setdefault('special', {})['4'] = default
+                self.dirty = True
+            return default
+        return orig_special_party(self, kind)
+
+    ps.PlayerState.special_party = special_party
+
+    orig_special_party_groups = ps.PlayerState.special_party_groups
+
+    def special_party_groups(self, kind):
+        if str(kind) == '4':
+            party = self.special_party('4')
+            decks = party.get('beast_decks') or {}
+            beast_rows = []
+            for deck in party.get('decks') or []:
+                did = str(deck['id'])
+                slots = list(decks.get(did) or [0] * 5)
+                slots = [int(x or 0) for x in (slots + [0] * 5)[:5]]
+                beast_rows.append({'r21y0YzS': did, 'XZ4Kh7Ic': ','.join(f'{i}:{slots[i]}' for i in range(5))})
+            return {
+                'm9n5WfZC': self._deck_rows(party),
+                '2Vpt4r6j': self._equip_rows(party),
+                'XHDGT97W': beast_rows,
+            }
+        return orig_special_party_groups(self, kind)
+
+    ps.PlayerState.special_party_groups = special_party_groups
+
+    orig_battle_party = ps.PlayerState.battle_party
+
+    def battle_party(self, mission_id):
+        row = _mission_table(ps).get(str(mission_id), {})
+        if str(row.get('gQR24kST') or '') == SUBTYPE:
+            return self.special_party('4')
+        return orig_battle_party(self, mission_id)
+
+    ps.PlayerState.battle_party = battle_party
+
+    orig_groups = ps.PlayerState.groups
+
+    def groups(self) -> dict:
+        out = orig_groups(self)
+        special4 = (self.data.get('party') or {}).get('special', {}).get('4')
+        if special4 is not None:
+            out.update(self.special_party_groups('4'))
+            out['8PEB5o7G'][0]['9ze0U6kA'] = str(special4['active_deck'])
+        records = custom_records(self)
+        if records:
+            out['uRZxw78i'] = records
+        run = _read_eg_state(self).get('run')
+        if isinstance(run, dict) and run.get('phase') == 'pick':
+            out['81kzGcgF'] = [{'ah9URJd7': '0', 'cEVau7d8': '0'}]
+        return out
+
+    ps.PlayerState.groups = groups
+
+    orig_apply_to_reply = ps.PlayerState.apply_to_reply
+
+    def apply_to_reply(self, spec, reply_id=None):
+        if isinstance(spec, dict) and str(reply_id) == 'Q7jV6pno':
+            loaded = self.data.get('exvius_party_register', {}).get('last_load', {})
+            if str(loaded.get('party_type', '1')) == '4':
+                grp = self.groups()
+                out = {tag: rows for tag, rows in spec.items() if tag not in grp}
+                out.update(self.special_party_groups('4'))
+                out['8PEB5o7G'] = grp['8PEB5o7G']
+                out['MBPCGT84'] = grp['MBPCGT84']
+                if 'uRZxw78i' in grp:
+                    out['uRZxw78i'] = grp['uRZxw78i']
+                return out
+        out = orig_apply_to_reply(self, spec, reply_id=reply_id)
+        if isinstance(out, dict) and out is not spec:
+            rid = str(reply_id)
+            if rid == 'mRPo5n2j':
+                for tag in ('m9n5WfZC', '2Vpt4r6j', 'XHDGT97W', '49rQB3fP'):
+                    out.pop(tag, None)
+            elif rid == 'pB3st6Tg':
+                for tag in ('m9n5WfZC', 'XHDGT97W', '49rQB3fP'):
+                    out.pop(tag, None)
+            elif rid == 'TS5Dx9aZ':
+                for tag in ('2Vpt4r6j', 'TJ9eL80N'):
+                    out.pop(tag, None)
+        return out
+
+    ps.PlayerState.apply_to_reply = apply_to_reply
+
+    # --- ShopUse orb recovery (shop 24 potions, shop 23 lapis) ---
+    orig_apply_shop_use = ps.PlayerState.apply_shop_use
+
+    def apply_shop_use(self, spec, reply_id=None, plaintext=None):
+        if str(reply_id) != '73SD2aMR':
+            return orig_apply_shop_use(self, spec, reply_id=reply_id, plaintext=plaintext)
+        req = _decode_plaintext(plaintext)
+        node = _first_node(req, 'L5Nj3cKE')
+        shop_id = str(node.get('gdR2tJI9') or '')
+        if shop_id not in (SHOP_ORB_POTION, SHOP_ORB_LAPIS):
+            return orig_apply_shop_use(self, spec, reply_id=reply_id, plaintext=plaintext)
+        out = dict(spec) if isinstance(spec, dict) else {}
+        point, cap, _ = self.orb_view('equip_grow')
+        if shop_id == SHOP_ORB_POTION:
+            count = 1
+            add_info = str(node.get('Vt2I4RjX') or '').strip()
+            valid = True
+            if add_info:
+                m = _POTION_USE_RE.fullmatch(add_info)
+                if not m or int(m.group(1)) != POTION_ITEM_TYPE or int(m.group(2)) != POTION_ITEM_ID or int(m.group(3)) < 1:
+                    valid = False
+                else:
+                    count = int(m.group(3))
+            if valid and self.mode != 'frozen' and point < cap and self.item_count(POTION_ITEM_TYPE, POTION_ITEM_ID) >= 1:
+                use_n = min(count, 1)
+                if self.spend_item(POTION_ITEM_TYPE, POTION_ITEM_ID, use_n):
+                    self.data.setdefault('orbs', {})['equip_grow'] = {
+                        'point': int(cap),
+                        'anchor_utc': ps._now_iso(),
+                    }
+                    self.dirty = True
+            out['3oU9Ktb7'] = [self._team_row()]
+            out['Md0N5abE'] = self.important_item_rows()
+            return out
+        # SHOP_ORB_LAPIS ('23'): refill via lapis only when orbs are below cap.
+        if point < cap and self.mode != 'frozen':
+            shop_row = _shop_table(ps).get(SHOP_ORB_LAPIS) or {}
+            try:
+                price = int(shop_row.get('8f7mxN3j') or DEFAULT_ORB_LAPIS_COST)
+            except (TypeError, ValueError):
+                price = DEFAULT_ORB_LAPIS_COST
+            if price > 0 and self.spend_lapis(price):
+                self.data.setdefault('orbs', {})['equip_grow'] = {
+                    'point': int(cap),
+                    'anchor_utc': ps._now_iso(),
+                }
+                self.dirty = True
+        out['3oU9Ktb7'] = [self._team_row()]
+        out['J3pAG0I5'] = [{
+            'T7sah9rc': str(self.currencies['lapis_free']),
+            'cb3WmiD0': str(self.currencies['lapis_paid']),
+        }]
+        return out
+
+    ps.PlayerState.apply_shop_use = apply_shop_use
+
+    # --- Party deck edit for party type '4' + resilient beast_decks (49rQB3fP) ---
+    orig_apply_party_edit = fp.apply_party_edit
+
+    def _apply_beast_rows(req, kind, state, player):
+        beast_rows = req.get('49rQB3fP')
+        if not isinstance(beast_rows, list) or player is None or player.mode == 'frozen':
+            return
+        special_kind = {'7': '7', '8': '8', '11': '11', '50': '11'}.get(str(kind))
+        owned_beasts = {str(b.get('esper_id')) for b in state.get('beasts') or []}
+        story_decks = {str(d.get('id')) for d in (state.get('party') or {}).get('decks') or []}
+        special_party = player.special_party(special_kind) if special_kind else None
+        special_decks = {str(d.get('id')) for d in (special_party or {}).get('decks') or []}
+        for brow in beast_rows:
+            if not isinstance(brow, dict):
+                continue
+            did = str(brow.get('r21y0YzS') or '')
+            parsed = {}
+            bad = False
+            for pair in filter(None, str(brow.get('XZ4Kh7Ic') or '').split(',')):
+                bits = pair.split(':')
+                if len(bits) != 2 or not bits[0].isdigit() or not bits[1].isdigit():
+                    bad = True
+                    break
+                slot_i, esper = int(bits[0]), bits[1]
+                if slot_i < 0 or slot_i >= 6 or slot_i in parsed or (esper != '0' and esper not in owned_beasts):
+                    bad = True
+                    break
+                parsed[slot_i] = esper
+            n = len(parsed)
+            if bad or n not in (5, 6) or set(parsed) != set(range(n)):
+                print(f'party-beast: rejected deck={did} raw={brow.get("XZ4Kh7Ic")!r}', flush=True)
+                continue
+            if n == 6 and special_party is not None and did in special_decks:
+                new_slots = [int(parsed[i]) for i in range(6)]
+                if special_party.get('beast_decks', {}).get(did) != new_slots:
+                    special_party.setdefault('beast_decks', {})[did] = new_slots
+                    special_party['user_edited'] = True
+                    player.dirty = True
+                    print(f'party-beast: special({special_kind}) deck={did} -> {new_slots}', flush=True)
+            elif n == 5 and did in story_decks:
+                new_slots = [int(parsed[i]) for i in range(5)]
+                cur = (state.get('beast_decks') or {}).get(did)
+                if cur != new_slots:
+                    for slot_i, esper in parsed.items():
+                        player.link_beast(did, slot_i, int(esper))
+                    player.dirty = True
+                    print(f'party-beast: story deck={did} -> {new_slots}', flush=True)
+
+    def apply_party_edit(plaintext):
+        req = _decode_plaintext(plaintext)
+        if not isinstance(req, dict) or fp.State.player is None:
+            return orig_apply_party_edit(plaintext)
+        setting = _first_node(req, 'CN92arJK')
+        kind = str(setting.get('xBi3L6yR') or '1')
+        if kind != '4':
+            res = orig_apply_party_edit(plaintext)
+            _apply_beast_rows(req, kind, fp.State.player.data, fp.State.player)
+            return res
+        rows = req.get('5Eb0Rig6')
+        if not isinstance(rows, list) or fp.State.player.mode == 'frozen':
+            return None
+        state = fp.State.player.data
+        party = fp.State.player.special_party('4')
+        known = {str(u.get('instance_id')) for u in state.get('roster') or []}
+        decks = {str(d.get('id')): d for d in party.get('decks') or []}
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            deck = decks.get(str(row.get('r21y0YzS')))
+            if deck is None:
+                continue
+            members = []
+            seen_ids: set[str] = set()
+            seen_orders: set[int] = set()
+            malformed = False
+            for tri in str(row.get('2A6fYiEC') or '').split(','):
+                if not tri:
+                    continue
+                parts = [x.strip() for x in tri.split(':')]
+                if len(parts) != 3 or not all(parts) or not (parts[0].isdigit() and parts[1].isdigit()):
+                    malformed = True
+                    break
+                mtype, order_i, iid = int(parts[0]), int(parts[1]), parts[2]
+                if mtype not in (0, 1) or not (0 <= order_i < 5) or order_i in seen_orders or iid in seen_ids or iid not in known:
+                    malformed = True
+                    break
+                seen_orders.add(order_i)
+                seen_ids.add(iid)
+                members.append({'member_type': mtype, 'disp_order': order_i, 'instance_id': iid})
+            if malformed or not members or len(members) > 5:
+                continue
+            if members != deck.get('members'):
+                deck['members'] = members
+                fp.State.player.dirty = True
+            new_name = row.get('G4L0YIB2')
+            if isinstance(new_name, str) and new_name and new_name != deck.get('name'):
+                deck['name'] = new_name
+                fp.State.player.dirty = True
+        candidate = str(setting.get('9ze0U6kA') or setting.get('r21y0YzS') or '')
+        if candidate in decks and candidate != str(party.get('active_deck')):
+            party['active_deck'] = int(candidate)
+            fp.State.player.dirty = True
+        beast_rows = req.get('49rQB3fP')
+        if isinstance(beast_rows, list):
+            owned_beasts = {str(b.get('esper_id')) for b in state.get('beasts') or []}
+            for brow in beast_rows:
+                if not isinstance(brow, dict) or str(brow.get('r21y0YzS')) not in decks:
+                    continue
+                parsed: dict[int, str] = {}
+                bad = False
+                for pair in str(brow.get('XZ4Kh7Ic') or '').split(','):
+                    bits = pair.split(':')
+                    if len(bits) != 2 or not bits[0].isdigit() or not bits[1].isdigit():
+                        bad = True
+                        break
+                    slot_i, esper = int(bits[0]), bits[1]
+                    if slot_i < 0 or slot_i >= 5 or slot_i in parsed or (esper != '0' and esper not in owned_beasts):
+                        bad = True
+                        break
+                    parsed[slot_i] = esper
+                if not bad and set(parsed) == set(range(5)):
+                    party.setdefault('beast_decks', {})[str(brow['r21y0YzS'])] = [int(parsed[n]) for n in range(5)]
+                    fp.State.player.dirty = True
+        return None
+
+    fp.apply_party_edit = apply_party_edit
+    fpipe.apply_party_edit = apply_party_edit
+
+    # --- Event gate & Home banner 64017 ---
+    orig_serve_event_gate = fp.serve_event_gate
+
+    def _notice_row() -> dict:
+        return {
+            'td06MKEX': NOTICE_ID,
+            '5GNraZM0': '1',
+            'i4Bb9ySk': '무구 강화 이벤트 안내',
+            '1d8R5ajV': '2026-11-22 00:00:00',
+            'VjJQ51uG': OPEN_FROM,
+            'm8ivD4NX': OPEN_UNTIL,
+            '1X65WPLU': 'https://v24.notice.exvius.com/archives/' + NOTICE_ID,
+            'o6n5aQ8C': '0',
+            '9miE75sp': '0',
+            '5r8HSq1N': '0',
+            'M9ZKJY3w': '0',
+            'DSJpb89M': '0',
+            'oIra47LK': '1',
+            '1fKgZk2I': '0',
+            '15Y3fBmF': '0',
+            'w7VR6ypY': '0',
+        }
+
+    def _inject_notice(out_dict: dict) -> dict:
+        rows = [dict(r) for r in (out_dict.get('3BI1xSGW') or []) if isinstance(r, dict)]
+        if any(str(r.get('td06MKEX') or '') == NOTICE_ID for r in rows):
+            return out_dict
+        rows.append(_notice_row())
+        res = dict(out_dict)
+        res['3BI1xSGW'] = rows
+        return res
+
+    def _build_786_gate_rows(floors: list[dict], reward_bid: str | None,
+                             s_from: str, s_until: str) -> list[dict]:
+        rows = []
+        for row in floors:
+            rows.append({
+                'uv60hgDW': ACTIVE_AREA,
+                'U9iHsau3': str(row['U9iHsau3']),
+                'qo3PECw6': str(row['qo3PECw6']),
+                'qnUhs32P': GATE_TAB,
+                'Z0EN6jSh': GATE_KIND,
+                'VjJQ51uG': s_from,
+                'm8ivD4NX': s_until,
+                'NTXoA6e2': s_from,
+                'V48um7Jw': s_until,
+                '7Gvw6J82': s_until,
+                '4yT7FUqj': AREA_ART,
+                'A5efbo71': AREA_ART,
+                'fSxqkF10': reward_bid or '0',
+                '0iWgxc1X': '0', '45wVefcS': '', '5mouF8P1': '', 'B2FW5Qjq': '',
+                'C8Qf5bs6': '1' if reward_bid else '0', 'ET8L6iDw': '0', 'M1p3ehVU': '', 'MrxFQ63W': '',
+                'QCLs6SV8': '0', 'mTHe6pI0': '', 'oY0vAuE9': '99', 'vnhT2EM5': '',
+                'xm7c08IS': '0', 'z0ft1PK8': '0', 'pAwU2R6W': '0', 'td06MKEX': '0',
+                'BGFw7qi4': '', '2oL4dNFy': '', 'uwHx3jk0': '', 'XY5ZfS0w': '', '0dh7yRIN': '',
+            })
+        return rows
+
+    def serve_event_gate(spec, reply_id):
+        out = orig_serve_event_gate(spec, reply_id)
+        if not isinstance(out, dict):
+            return out
+        rid = str(reply_id or '')
+        need_gate = rid in fp.EVENT_GATE_CARRIERS
+        need_sched = rid in HOME_SCHEDULE_CARRIERS or 'jBL5XNf6' in out
+        if need_gate or need_sched:
+            player = fp.State.player
+            active_sid, _, _, s_start, s_end = ensure_season(ps, player)
+            s_from, s_until = _fmt_dt(s_start), _fmt_dt(s_end)
+            reward_bid = _reward_banner_id(ps, active_sid)
+
+            if need_gate:
+                _, floors = _area_floors(ps, ACTIVE_AREA)
+                if floors:
+                    existing_rows = [
+                        dict(r) for r in (out.get(fp.EVENT_GATE_TAG) or [])
+                        if isinstance(r, dict) and str(r.get('uv60hgDW')) not in OTHER_EQUIP_GROW_AREAS
+                    ]
+                    have_786 = {}
+                    for row in existing_rows:
+                        if str(row.get('uv60hgDW')) == ACTIVE_AREA:
+                            have_786[str(row.get('qo3PECw6'))] = row
+                    for row in _build_786_gate_rows(floors, reward_bid, s_from, s_until):
+                        mid = row['qo3PECw6']
+                        if mid in have_786:
+                            have_786[mid].update({
+                                'qnUhs32P': GATE_TAB,
+                                'Z0EN6jSh': GATE_KIND,
+                                'VjJQ51uG': s_from,
+                                'm8ivD4NX': s_until,
+                                'NTXoA6e2': s_from,
+                                'V48um7Jw': s_until,
+                                '7Gvw6J82': s_until,
+                                '4yT7FUqj': AREA_ART,
+                                'A5efbo71': AREA_ART,
+                                'fSxqkF10': reward_bid or '0',
+                                'C8Qf5bs6': '1' if reward_bid else '0',
+                                'oY0vAuE9': '99',
+                            })
+                        else:
+                            existing_rows.append(row)
+                    out = dict(out)
+                    out[fp.EVENT_GATE_TAG] = existing_rows
+
+            if need_sched:
+                schedules = [dict(r) for r in (out.get('jBL5XNf6') or []) if isinstance(r, dict)]
+                needed = [(HOME_BANNER_ID, s_from, s_until), (NOTICE_BANNER_ID, OPEN_FROM, OPEN_UNTIL)]
+                if reward_bid:
+                    needed.append((reward_bid, s_from, s_until))
+                by_id = {str(r.get('fSxqkF10')): r for r in schedules}
+                changed = False
+                for bid, b_from, b_until in needed:
+                    if bid in by_id:
+                        if by_id[bid].get('VjJQ51uG') != b_from or by_id[bid].get('m8ivD4NX') != b_until:
+                            by_id[bid]['VjJQ51uG'] = b_from
+                            by_id[bid]['m8ivD4NX'] = b_until
+                            changed = True
+                    else:
+                        schedules.append({'fSxqkF10': bid, 'VjJQ51uG': b_from, 'm8ivD4NX': b_until})
+                        changed = True
+                if changed or 'jBL5XNf6' in out:
+                    out = dict(out)
+                    out['jBL5XNf6'] = schedules
+        if rid == 'CQ4jTm2F' or '3BI1xSGW' in out:
+            out = _inject_notice(out)
+        return out
+
+    fp.serve_event_gate = serve_event_gate
+    fpipe.serve_event_gate = serve_event_gate
+
+    # --- Item World request handlers ---
+    def handle_entry(spec, req):  # noqa: ARG001
+        player = fp.State.player
+        if player is None:
+            return spec
+        st = eg_state(player)
+        if player.mode != 'frozen' and not st.get('potions_granted'):
+            player.grant_item(POTION_ITEM_TYPE, POTION_ITEM_ID, STARTER_POTIONS)
+            st['potions_granted'] = True
+            player.dirty = True
+        credit_point_rewards(ps, player)
+        player.special_party('4')
+        out = _refresh_reply(ea, ps, spec, run_tags(ps, player))
+        return _inject_notice(out) if isinstance(out, dict) else out
+
+    def handle_fix(spec, req):
+        player = fp.State.player
+        if player is None or player.mode == 'frozen':
+            return spec
+        node = _first_node(req, 'YEFfeo27')
+        gain, remove, finish, keep_before = parse_fix(node)
+        st = eg_state(player)
+        run = st.get('run')
+        if not isinstance(run, dict):
+            return _refresh_reply(ea, ps, spec, run_tags(ps, player))
+        if run.get('phase') == 'pick':
+            slots = parse_slots(run.get('ex_learn', ''))
+            if gain and offered(run.get('candidates', ''), gain):
+                slots = apply_pick(slots, gain, remove)
+            cid = str(run['custom_id'])
+            formatted = format_slots(slots)
+            run['ex_learn'] = formatted
+            run['candidates'] = ''
+            run['phase'] = 'floor'
+            st.setdefault('custom', {}).setdefault(cid, {'base_item_id': run['base_item_id']})['ex_learn'] = formatted
+            player.dirty = True
+        custom_deleted = False
+        if finish or int(run.get('next_floor', 1)) > int(run.get('max_floor', 10)):
+            custom_deleted = _finish_run(player, keep_before)
+        return _refresh_reply(ea, ps, spec, run_tags(ps, player, custom_deleted=custom_deleted))
+
+    ea.HANDLERS['U8F0Q25i'] = handle_entry
+    ea.HANDLERS['80R6BXUw'] = handle_entry
+    ea.HANDLERS['k8ew94DN'] = handle_fix
+
+    try:
+        import jp_missing_handlers as jmh
+        if hasattr(jmh, 'HANDLERS') and isinstance(jmh.HANDLERS, dict):
+            jmh.HANDLERS['U8F0Q25i'] = handle_entry
+            jmh.HANDLERS['80R6BXUw'] = handle_entry
+            jmh.HANDLERS['k8ew94DN'] = handle_fix
+    except ImportError:
+        pass
+
+    # --- PartyRegisterSlotUpdateRequest (RQ5BjDE0): record selected Item World weapon ---
+    orig_party_update = ea.HANDLERS.get('RQ5BjDE0') or eae.party_update
+
+    def party_update(spec, req):
+        node = _first_node(req, 'b7Ay4Ju8')
+        equip_id = str(node.get('Na7YM2v4') or '')
+        if equip_id.isdigit() and not str(node.get('2A6fYiEC') or ''):
+            player = fp.State.player
+            if player is not None and player.mode != 'frozen':
+                eg_state(player)['selected'] = equip_id
+                player.dirty = True
+            return _refresh_reply(ea, ps, spec)
+        return orig_party_update(spec, req)
+
+    eae.party_update = party_update
+    eae.HANDLERS['RQ5BjDE0'] = party_update
+    ea.HANDLERS['RQ5BjDE0'] = party_update
+
+    # --- MissionWaveStart / TfaMissionStart (BSq28mwY) ---
+    orig_tfa_start = ea.HANDLERS.get('BSq28mwY') or eam.tfa_start
+
+    def tfa_start(spec, req):
+        op = _first_node(req, 'jQsE54Iz')
+        mid = str(op.get('qo3PECw6') or '')
+        if not _is_equip_grow_mission(ps, mid):
+            return orig_tfa_start(spec, req)
+        player = fp.State.player
+        if player is None or player.mode == 'frozen':
+            return _refuse_reply(eae, eam, ea, ps, spec, 'This event is not available.')
+        loc = _locate_floor(ps, mid)
+        if loc is None:
+            return _refuse_reply(eae, eam, ea, ps, spec, 'This event is not available.')
+        dungeon_id, floor_no, max_floor, _row = loc
+        st = eg_state(player)
+        run = st.get('run')
+        charge = True
+        if isinstance(run, dict):
+            if str(run.get('dungeon_id')) != dungeon_id or int(run.get('next_floor', 0)) != floor_no:
+                return _refuse_reply(eae, eam, ea, ps, spec, 'Please continue from the floor you left.')
+            if run.get('phase') == 'pick':
+                return _refuse_reply(eae, eam, ea, ps, spec, 'Choose an ability first.')
+            charge = run.get('phase') == 'floor'
+        elif floor_no != 1:
+            return _refuse_reply(eae, eam, ea, ps, spec, 'Please continue from the floor you left.')
+
+        if charge:
+            point, _, _ = player.orb_view('equip_grow')
+            if point < 1:
+                return _refuse_reply(eae, eam, ea, ps, spec, 'Not enough orbs.')
+
+        created_new_run = False
+        created_new_custom = False
+        new_cid = ''
+        new_base_id = ''
+        if run is None:
+            raw_weapon = str(op.get('J1YX9kmM') or '') or str(st.get('selected') or '')
+            if not raw_weapon.isdigit() or int(raw_weapon) < 1:
+                return _refuse_reply(eae, eam, ea, ps, spec, 'That equipment is not available.')
+            weapon_int = int(raw_weapon)
+            if weapon_int >= CUSTOM_OFFSET:
+                rec = st.get('custom', {}).get(raw_weapon)
+                if not isinstance(rec, dict):
+                    return _refuse_reply(eae, eam, ea, ps, spec, 'That equipment is not available.')
+                cid = raw_weapon
+                base_id = str(rec['base_item_id'])
+                ex = str(rec.get('ex_learn') or '')
+            else:
+                if _equip_table(ps).get(raw_weapon) is None or not _take_base_equip(player, raw_weapon):
+                    return _refuse_reply(eae, eam, ea, ps, spec, 'That equipment is not available.')
+                st['custom_seq'] = int(st.get('custom_seq', 0)) + 1
+                cid = str(CUSTOM_OFFSET + st['custom_seq'])
+                base_id = raw_weapon
+                ex = ''
+                st.setdefault('custom', {})[cid] = {
+                    'base_item_id': base_id,
+                    'ex_learn': '',
+                    'before_ex_learn': '',
+                }
+                created_new_custom = True
+                new_cid = cid
+                new_base_id = base_id
+            run = {
+                'dungeon_id': dungeon_id,
+                'next_floor': 1,
+                'max_floor': max_floor,
+                'phase': 'floor',
+                'custom_id': int(cid),
+                'base_item_id': base_id,
+                'ex_learn': ex,
+                'before_ex_learn': ex,
+                'candidates': '',
+                'hp_snapshot': '',
+                'started_at': time.time(),
+            }
+            st['run'] = run
+            created_new_run = True
+
+        if charge and not player.spend_orbs('equip_grow', 1):
+            if created_new_run:
+                st['run'] = None
+                if created_new_custom:
+                    st.get('custom', {}).pop(new_cid, None)
+                    _give_base_equip(player, new_base_id)
+            return _refuse_reply(eae, eam, ea, ps, spec, 'Not enough orbs.')
+
+        run['phase'] = 'fighting'
+        st.setdefault('custom', {}).setdefault(str(run['custom_id']), {}).update({
+            'base_item_id': str(run['base_item_id']),
+            'ex_learn': str(run['ex_learn']),
+            'before_ex_learn': str(run['before_ex_learn']),
+        })
+        er.begin_attempt(player, mid)
+        player.dirty = True
+        return _refresh_reply(ea, ps, spec, run_tags(ps, player))
+
+    eam.tfa_start = tfa_start
+    eam.HANDLERS['BSq28mwY'] = tfa_start
+    ea.HANDLERS['BSq28mwY'] = tfa_start
+
+    # --- MissionEndRequest (x5Unqg2d via credit_mission_rewards) ---
+    orig_credit = fb.credit_mission_rewards
+
+    def credit_mission_rewards(plaintext, spec=None):
+        out = orig_credit(plaintext, spec=spec)
+        if (not plaintext or not isinstance(out, dict) or fp.State.player is None
+                or not isinstance(out.get('09HRWXDf'), list) or not out.get('09HRWXDf')):
+            return out
+        req = _decode_plaintext(plaintext)
+        if req is None or not isinstance(req.get('09HRWXDf'), list) or not req.get('09HRWXDf'):
+            return out
+        mid = str(_first_node(req, 'jQsE54Iz').get('qo3PECw6') or '')
+        loc = _locate_floor(ps, mid)
+        if loc is None:
+            return out
+        dungeon_id, floor_no, max_floor, _ = loc
+        player = fp.State.player
+        st = eg_state(player)
+        run = st.get('run')
+        if not isinstance(run, dict) or str(run.get('dungeon_id')) != dungeon_id:
+            return out
+
+        if run.get('phase') == 'fighting' and int(run.get('next_floor', 0)) == floor_no and player.mode != 'frozen':
+            uid = str(player.data.get('identity', {}).get('user_id') or '0')
+            seed = '%s|%r|%d' % (uid, run.get('started_at', 0), floor_no)
+            picks = draw(seed, floor_no, max_floor, parse_slots(run.get('ex_learn', '')))
+            snap = str(_first_node(req, 'bvd6n4u2').get('3KJpzuC5') or '')
+            src = _first_node(req, '09HRWXDf')
+            base_pts = POINTS_PER_FLOOR * floor_no
+            kill_pts = POINTS_PER_KILL * kill_count(str(src.get('f6M1cJgk') or ''))
+            st['points'] = min(int(st.get('points', 0)) + base_pts + kill_pts, INT32_MAX)
+            run['next_floor'] = floor_no + 1
+            run['phase'] = 'pick'
+            run['candidates'] = candidates_text(picks)
+            if snap:
+                run['hp_snapshot'] = snap
+            run['last_floor_ended'] = floor_no
+            run['last_result_fields'] = {'7a1Ugx4e': str(base_pts), '1UCrP06E': str(kill_pts)}
+            player.dirty = True
+            credit_point_rewards(ps, player)
+        elif not (run.get('phase') == 'pick' and int(run.get('last_floor_ended', 0)) == floor_no):
+            return out
+
+        fields = run.get('last_result_fields') or {}
+        if isinstance(out.get('09HRWXDf'), list):
+            for r in out['09HRWXDf']:
+                if isinstance(r, dict):
+                    r.update(fields)
+        out = dict(out)
+        out.update(run_tags(ps, player))
+        return out
+
+    fb.credit_mission_rewards = credit_mission_rewards
+    fpipe.credit_mission_rewards = credit_mission_rewards
+
+    # --- MissionRetire (v51PM7wj) & MissionContinueRetire (V3CiWT0r) ---
+    orig_tfa_retire = ea.HANDLERS.get('v51PM7wj') or eam.tfa_retire
+    orig_continue_retire = ea.HANDLERS.get('V3CiWT0r')
+
+    def _equip_grow_retire(spec, req, fallback, *, is_continue: bool = False):
+        mid = str(_first_node(req, 'jQsE54Iz').get('qo3PECw6') or '')
+        if not _is_equip_grow_mission(ps, mid):
+            return fallback(spec, req) if callable(fallback) else spec
+        player = fp.State.player
+        loc = _locate_floor(ps, mid)
+        if player is None or loc is None or player.mode == 'frozen':
+            return spec
+        dungeon_id, floor_no, _max, _row = loc
+        st = eg_state(player)
+        run = st.get('run')
+        if (not isinstance(run, dict) or str(run.get('dungeon_id')) != dungeon_id
+                or run.get('phase') not in ('fighting', 'floor') or int(run.get('next_floor', 0)) != floor_no):
+            return spec
+        keep_before = True
+        if is_continue:
+            node = _first_node(req, 'YEFfeo27')
+            _gain, _remove, finish, req_keep_before = parse_fix(node)
+            if finish and not req_keep_before and player.spend_lapis(GAMEOVER_RETURN_LAPIS_COST):
+                keep_before = False
+        custom_deleted = _finish_run(player, keep_before=keep_before)
+        attempt = player.data.get('exvius_repeat', {}).get('attempt', {})
+        if isinstance(attempt, dict) and str(attempt.get('mid')) == mid:
+            attempt['status'] = 'retired'
+        player.dirty = True
+        return _refresh_reply(ea, ps, spec, run_tags(ps, player, custom_deleted=custom_deleted))
+
+    def tfa_retire(spec, req):
+        return _equip_grow_retire(spec, req, orig_tfa_retire, is_continue=False)
+
+    def continue_retire(spec, req):
+        return _equip_grow_retire(spec, req, orig_continue_retire, is_continue=True)
+
+    eam.tfa_retire = tfa_retire
+    eam.HANDLERS['v51PM7wj'] = tfa_retire
+    ea.HANDLERS['v51PM7wj'] = tfa_retire
+    ea.HANDLERS['V3CiWT0r'] = continue_retire
+
+    # --- UnitEquip (pB3st6Tg): custom gear ids & party type '4' ---
+    orig_unit_equip = ea.HANDLERS.get('pB3st6Tg') or ea.unit_equip
+
+    # equip_item_rows() now carries worn custom ids (so the client counts them as owned), and the engine's
+    # _retain_owned_equipment() tops up inventory.equipment from that list -- which would land synthetic ids in
+    # the plain bag. Custom equipment lives only in player.data['exvius_equip_grow']['custom'], so drop its rows.
+    orig_retain_owned = eae._retain_owned_equipment
+
+    def retain_owned_equipment():
+        result = orig_retain_owned()
+        player = fp.State.player
+        bag = ((player.data.get('inventory') or {}).get('equipment') or []) if player is not None else []
+        for item in [it for it in bag if _is_custom_id((it or {}).get('item_id'))]:
+            bag.remove(item)
+        return result
+
+    eae._retain_owned_equipment = retain_owned_equipment
+
+    def _vc_ids(text):
+        ids = []
+        for part in str(text or '').split('@'):
+            if not part:
+                continue
+            segs = part.split('-')
+            if len(segs) == 1:
+                if segs[0] and segs[0] != '0':
+                    ids.append(segs[0])
+            elif len(segs) == 2:
+                # '0-0' or '1-0' (<slot>-0) means unequipped.
+                if segs[1] and segs[1] != '0':
+                    ids.append(segs[1])
+            else:
+                for tok in segs[1:]:
+                    if tok and tok != '0':
+                        ids.append(tok)
+                        break
+        return ids
+
+    def _vc_part_owned(part, cards):
+        key = _vc_key(part)
+        if not key or key == '0':
+            return True
+        return key in cards
+
+    def _vc_key(card):
+        ids = _vc_ids(card)
+        return ids[0] if ids else ''
+
+    if not getattr(eae._wire_loadouts, '_jp_equip_grow_wrapped', False):
+        def _wire_loadouts(slot, members, slots=5):
+            loadouts = {}
+            for token, fields, max_size in [('93Y6evuT', ('equipment', 'shift_equipment'), 6),
+                                            ('80NUYFMJ', ('materia', 'shift_materia'), 5)]:
+                for seg in str(slot.get(token) or '').split(';'):
+                    for entry in filter(None, seg.split(',')):
+                        iid, raw = entry.split(':', 1)
+                        if iid not in members:
+                            raise ValueError('saved loadout unit is not in party')
+                        forms = raw.split('|')
+                        if len(forms) > 2:
+                            raise ValueError('too many unit forms')
+                        for field, form in zip(fields, forms):
+                            if token == '80NUYFMJ':
+                                values = {str(n): '0' for n in range(1, 5)}
+                                seen = set()
+                                for pair in filter(None, form.split('@')):
+                                    position, item = pair.split('-', 1)
+                                    if not position.isdigit() or not 1 <= int(position) <= max_size or position in seen or not item.isdigit():
+                                        raise ValueError('invalid saved equipment slot')
+                                    seen.add(position)
+                                    values[position] = item
+                                size = 5 if '5' in values else 4
+                                loadouts.setdefault(iid, {})[field] = [values.get(str(n), '0') for n in range(1, size + 1)]
+                            else:
+                                values = {str(n): '0' for n in range(1, max_size + 1)}
+                                seen = set()
+                                for pair in filter(None, form.split('@')):
+                                    position, item = pair.split('-', 1)
+                                    if position not in values or position in seen or not item.isdigit():
+                                        raise ValueError('invalid saved equipment slot')
+                                    seen.add(position)
+                                    values[position] = item
+                                loadouts.setdefault(iid, {})[field] = values
+            for token, field in [('w1JG7i9j', 'brave_shift'), ('2c8nqLrM', 'skin_id')]:
+                for seg in str(slot.get(token) or '').split(';'):
+                    for entry in filter(None, seg.split(',')):
+                        iid, value = entry.split(':', 1)
+                        if iid not in members:
+                            raise ValueError('saved loadout unit is not in party')
+                        if field == 'skin_id':
+                            parts = value.split('|')
+                            if not parts or len(parts) > 2 or any(not p.isdigit() for p in parts):
+                                raise ValueError('invalid saved unit property')
+                            loadouts.setdefault(iid, {})[field] = value if '|' in value else int(value)
+                        else:
+                            if not value.isdigit():
+                                raise ValueError('invalid saved unit property')
+                            loadouts.setdefault(iid, {})[field] = int(value)
+            vc_segs = [s for s in str(slot.get('nQ1iAGf3') or '').split(';') if s]
+            for seg in vc_segs:
+                for entry in filter(None, seg.split(',')):
+                    iid, raw = entry.split(':', 1)
+                    forms = raw.split('|')
+                    if iid not in members or len(forms) > 2 or any(v != '' and not re.fullmatch(r'[0-9@-]+', v) for v in forms):
+                        raise ValueError('invalid saved vision card')
+                    unit_loadout = loadouts.setdefault(iid, {})
+                    for field, card in zip(('vision_card', 'shift_vision_card'), forms):
+                        new_val = '' if not _vc_ids(card) else card
+                        if len(vc_segs) > 1 and not new_val and _vc_ids(unit_loadout.get(field)):
+                            continue
+                        unit_loadout[field] = new_val
+                    if len(forms) == 1 and (len(vc_segs) == 1 or not _vc_ids(unit_loadout.get('shift_vision_card'))):
+                        unit_loadout['shift_vision_card'] = ''
+            espers = [0] * slots
+            for entry in filter(None, str(slot.get('XZ4Kh7Ic') or '').split(',')):
+                position, value = entry.split(':', 1)
+                if not position.isdigit() or not 0 <= int(position) < slots or not value.isdigit():
+                    raise ValueError('invalid saved esper')
+                espers[int(position)] = int(value)
+            return loadouts, espers
+
+        _wire_loadouts._jp_equip_grow_wrapped = True
+        eae._wire_loadouts = _wire_loadouts
+
+    def _loadout_has_any(fields):
+        if not isinstance(fields, dict):
+            return False
+        for key in ('equipment', 'shift_equipment'):
+            if any(str(v) != '0' for v in (fields.get(key) or {}).values()):
+                return True
+        for key in ('materia', 'shift_materia'):
+            if any(str(v) != '0' for v in (fields.get(key) or [])):
+                return True
+        for key in ('vision_card', 'shift_vision_card'):
+            if _vc_ids(fields.get(key)):
+                return True
+        return False
+
+    _LOADOUT_FIELDS = (
+        'equipment', 'materia', 'vision_card', 'skin', 'skin_id',
+        'brave_shift', 'shift_equipment', 'shift_materia', 'shift_vision_card',
+    )
+
+    def _copy_unit_loadout(unit_row):
+        return {k: copy.deepcopy(unit_row[k]) for k in _LOADOUT_FIELDS if k in unit_row}
+
+    def _resolve_party_for_type(player, ptype):
+        pt = str(ptype or '1')
+        if pt == '1':
+            return player.data.get('party')
+        if pt in ('2', '4', '7', '8', '11'):
+            return player.special_party(pt)
+        if pt == '50':
+            return player.special_party('11')
+        return None
+
+    def _seed_deck_equips(player, target_party, did):
+        deck_equips = target_party.setdefault('deck_equips', {})
+        did_s = str(did)
+        if did_s in deck_equips and isinstance(deck_equips[did_s], dict):
+            return deck_equips[did_s]
+        roster_by_id = {str(u['instance_id']): u for u in player.data.get('roster') or [] if isinstance(u, dict) and u.get('instance_id') is not None}
+        deck_obj = next((d for d in (target_party.get('decks') or []) if isinstance(d, dict) and str(d.get('id')) == did_s), None)
+        seeded = {}
+        for m in ((deck_obj or {}).get('members') or []):
+            if isinstance(m, dict) and m.get('instance_id') is not None:
+                uid = str(m['instance_id'])
+                if uid in roster_by_id:
+                    seeded[uid] = _copy_unit_loadout(roster_by_id[uid])
+        deck_equips[did_s] = seeded
+        return seeded
+
+    def _wire_loadouts_by_deck(row, roster, default_did):
+        raw_dids = [d.strip() for d in str(row.get('r21y0YzS') or '').split(';') if d.strip()]
+        if not raw_dids:
+            raw_dids = [str(default_did)]
+        if len(raw_dids) == 1:
+            decoded, _ = eae._wire_loadouts(row, roster)
+            return [(raw_dids[0], decoded)]
+        segs = {
+            tok: str(row.get(tok) or '').split(';')
+            for tok in ('93Y6evuT', '80NUYFMJ', 'nQ1iAGf3', '2c8nqLrM', 'w1JG7i9j')
+        }
+        out = []
+        for idx, did in enumerate(raw_dids):
+            sub_row = {tok: (vals[idx] if idx < len(vals) else '') for tok, vals in segs.items()}
+            decoded, _ = eae._wire_loadouts(sub_row, roster)
+            out.append((did, decoded))
+        return out
+
+    def unit_equip(spec, req):
+        player = fp.State.player
+        rows = req.get('Er92Kdhm') if isinstance(req, dict) else None
+        if player is None or player.mode == 'frozen' or not isinstance(rows, list):
+            return orig_unit_equip(spec, req)
+        roster = {str(unit['instance_id']): unit for unit in player.data['roster']}
+        equips = _equip_table(ps)
+        gear = {row['J1YX9kmM']: int(row['Qy5EvcK1']) for row in player.equip_item_rows()
+                if equips.get(str(row['J1YX9kmM'])) is not None}
+        for cid in owned_custom_ids(player):
+            gear[cid] = 1
+        materia = {row['H5jBL0Vf']: int(row['Qy5EvcK1']) for row in player.materia_rows()}
+        cards = set()
+        for card in player.data.get('vision_cards', []):
+            if card.get('user_vc_id'):
+                cards.add(str(card['user_vc_id']))
+            if card.get('vc_id'):
+                cards.add(str(card['vc_id']))
+        updates_by_bucket = {}
+        try:
+            for row in rows:
+                ptype = str(row.get('xBi3L6yR', '1'))
+                target_party = _resolve_party_for_type(player, ptype)
+                if target_party is None:
+                    continue
+                default_did = str(target_party.get('active_deck', '0'))
+                for did, decoded in _wire_loadouts_by_deck(row, roster, default_did):
+                    for iid, fields in decoded.items():
+                        for field, values in fields.items():
+                            if field in ('equipment', 'shift_equipment', 'materia', 'shift_materia'):
+                                is_mat = 'materia' in field
+                                owned = materia if is_mat else gear
+                                counts = Counter(values if is_mat else values.values())
+                                for item, count in counts.items():
+                                    if item == '0':
+                                        continue
+                                    if not is_mat and not _is_custom_id(item) and equips.get(item) is None:
+                                        raise ValueError(f'unknown equipment {item}')
+                                    if count > owned.get(item, 0):
+                                        raise ValueError(f'unowned equipment or materia {item}')
+                            if field in ('vision_card', 'shift_vision_card') and values:
+                                if any(not _vc_part_owned(part, cards) for part in str(values).split('@') if part):
+                                    raise ValueError('unowned vision card')
+                        updates_by_bucket.setdefault((ptype, str(did)), {}).setdefault(iid, {}).update(fields)
+        except (AttributeError, TypeError, ValueError) as exc:
+            print(f'unit-equip: refused invalid equipment update ({exc})', flush=True)
+            return _refresh_reply(ea, ps, spec)
+
+        # Custom Item World gear uniqueness check scoped per (party_type, deck_id)
+        for (ptype, did), bucket_updates in updates_by_bucket.items():
+            target_party = _resolve_party_for_type(player, ptype)
+            existing_map = (target_party.get('deck_equips') or {}).get(did) if isinstance(target_party, dict) else None
+            if isinstance(existing_map, dict):
+                deck_uids = set(existing_map) | set(bucket_updates)
+                before_src = {uid: (existing_map[uid] if uid in existing_map else roster.get(uid, {})) for uid in deck_uids}
+            else:
+                deck_obj = next((d for d in ((target_party or {}).get('decks') or [])
+                                 if isinstance(d, dict) and str(d.get('id')) == did), None)
+                member_uids = {str(m['instance_id']) for m in ((deck_obj or {}).get('members') or [])
+                               if isinstance(m, dict) and m.get('instance_id') is not None}
+                deck_uids = member_uids | set(bucket_updates)
+                before_src = {uid: roster.get(uid, {}) for uid in deck_uids}
+            before_custom_counts = Counter()
+            after_custom_counts = Counter()
+            for uid in deck_uids:
+                b_unit = before_src.get(uid, {})
+                u_upd = bucket_updates.get(uid, {})
+                for field in ('equipment', 'shift_equipment'):
+                    beq = b_unit.get(field)
+                    if isinstance(beq, dict):
+                        for item in beq.values():
+                            s = str(item)
+                            if _is_custom_id(s):
+                                before_custom_counts[s] += 1
+                    aeq = u_upd.get(field) if field in u_upd else beq
+                    if isinstance(aeq, dict):
+                        for item in aeq.values():
+                            s = str(item)
+                            if _is_custom_id(s):
+                                after_custom_counts[s] += 1
+            dup_cids = [
+                cid for cid, cnt in after_custom_counts.items()
+                if cnt > 1 and cnt > before_custom_counts.get(cid, 0)
+            ]
+            if dup_cids:
+                print(f'unit-equip: refused duplicate custom equipment {dup_cids}', flush=True)
+                return _refresh_reply(ea, ps, spec)
+
+        if updates_by_bucket:
+            eae._retain_owned_equipment()
+            changed = False
+            normal_active = str((player.data.get('party') or {}).get('active_deck', '0'))
+            for (ptype, did), bucket_updates in updates_by_bucket.items():
+                target_party = _resolve_party_for_type(player, ptype)
+                deck_map = _seed_deck_equips(player, target_party, did)
+                for iid, fields in bucket_updates.items():
+                    prev_loadout = deck_map.get(iid)
+                    if not isinstance(prev_loadout, dict):
+                        prev_loadout = _copy_unit_loadout(roster[iid])
+                    if any(prev_loadout.get(k) != v for k, v in fields.items()):
+                        if any(field in fields and fields[field] != prev_loadout.get(field) and any(i != '0' for i in fields[field])
+                               for field in ('materia', 'shift_materia')):
+                            fp.score_quest_action('13')
+                        prev_loadout.update(fields)
+                        deck_map[iid] = prev_loadout
+                        if ptype == '1' and did == normal_active:
+                            roster[iid].update(fields)
+                        changed = True
+            if changed:
+                player.dirty = True
+        return _refresh_reply(ea, ps, spec)
+
+    ea.unit_equip = unit_equip
+    ea.HANDLERS['pB3st6Tg'] = unit_equip
+
+    if not getattr(ps.PlayerState._equip_rows, '_jp_vc_single_slot_wrapped', False):
+        orig_equip_rows = ps.PlayerState._equip_rows
+
+        def _equip_rows_single_vc(self, party=None):
+            rows = orig_equip_rows(self, party)
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                card = row.get('nQ1iAGf3')
+                if isinstance(card, str) and '|' in card:
+                    parts = [p.strip() for p in card.split('|') if p.strip()]
+                    chosen = next((p for p in parts if _vc_ids(p)), '0-0')
+                    row['nQ1iAGf3'] = chosen
+            return rows
+
+        _equip_rows_single_vc._jp_vc_single_slot_wrapped = True
+        ps.PlayerState._equip_rows = _equip_rows_single_vc
+
+    # --- Party save / load: support party types '2' (Arena) & '4' (Equip Grow) and per-deck equipment ---
+    orig_party_save = ea.HANDLERS.get('CE98eghN') or eae.party_save
+    orig_party_load = ea.HANDLERS.get('Q7jV6pno') or eae.party_load
+
+    def party_save(spec, req):
+        node = _first_node(req, 'b7Ay4Ju8')
+        raw_kind = str(node.get('xBi3L6yR', '1'))
+        if raw_kind not in ('2', '4'):
+            return orig_party_save(spec, req)
+        if fp.State.player is None or not eae._writable(spec) or eae._int(node.get('YLi31qam'), -1) < 0:
+            return eae._refuse(spec, 'invalid party slot')
+        slot = {k: str(node.get(k, '')) for k in eae.SLOT_FIELDS}
+        party = fp.State.player.special_party(raw_kind)
+        roster = {str(u['instance_id']): u for u in fp.State.player.data['roster']}
+        members = [p.split(':') for p in slot['2A6fYiEC'].split(',') if p]
+        if (not 1 <= len(members) <= 5
+                or any(len(p) != 3 or p[0] not in ('0', '1') or not p[1].isdigit() or not 0 <= int(p[1]) < 5 or p[2] not in roster for p in members)
+                or len({p[1] for p in members}) != len(members)
+                or len({p[2] for p in members}) != len(members)):
+            return eae._refuse(spec, 'invalid saved party members')
+        did = str(node.get('r21y0YzS', party['active_deck']))
+        deck_map = (party.get('deck_equips') or {}).get(did) or {}
+        slot['loadouts'] = {
+            p[2]: _copy_unit_loadout(deck_map.get(p[2]) or roster[p[2]])
+            for p in members
+        }
+        try:
+            decoded, espers = eae._wire_loadouts(slot, slot['loadouts'], 5)
+        except (ValueError, TypeError):
+            return eae._refuse(spec, 'invalid saved loadout')
+        for iid, values in decoded.items():
+            slot['loadouts'][iid].update(values)
+        slot['espers'] = espers if slot['XZ4Kh7Ic'] else copy.deepcopy(party.get('beast_decks', {}).get(did, [0] * 5))
+        block = copy.deepcopy(eae._store('party_register'))
+        eae._retain_owned_equipment()
+        block.setdefault('slots', {})[eae._slot_key(slot)] = slot
+        eae._put('party_register', block)
+        return eae._out(spec, **{'0wV1vDmK': [eae._slot_row(slot)]})
+
+    def party_load(spec, req):
+        node = _first_node(req, 'b7Ay4Ju8')
+        raw_kind = str(node.get('xBi3L6yR', '1'))
+        slot = eae._store('party_register').get('slots', {}).get(eae._slot_key(node))
+        if slot and raw_kind in ('2', '4'):
+            if not eae._writable(spec):
+                return eae._refuse(spec, 'party slot not found')
+            party = fp.State.player.special_party(raw_kind)
+            roster = {str(u['instance_id']): u for u in fp.State.player.data['roster']}
+            pairs = [p.split(':') for p in str(slot.get('2A6fYiEC') or '').split(',') if p]
+            shifts = [p.split(':') for p in str(slot.get('w1JG7i9j') or '').split(',') if p]
+            if (not 1 <= len(pairs) <= 5
+                    or any(len(p) != 3 or p[0] not in ('0', '1') or not p[1].isdigit() or not 0 <= int(p[1]) < 5 or p[2] not in roster for p in pairs)
+                    or len({p[1] for p in pairs}) != len(pairs) or len({p[2] for p in pairs}) != len(pairs)
+                    or any(len(p) != 2 or p[0] not in roster or not p[1].isdigit() for p in shifts)):
+                return eae._refuse(spec, 'party load refused: unknown units, duplicate positions or shifted forms')
+            did = str(node.get('r21y0YzS', '0'))
+            deck = next((d for d in party['decks'] if str(d['id']) == did), None)
+            if deck is None:
+                return eae._refuse(spec, 'unknown destination party deck')
+            try:
+                decoded, wire_espers = eae._wire_loadouts(slot, {p[2] for p in pairs}, 5)
+            except (ValueError, TypeError):
+                return eae._refuse(spec, 'invalid saved loadout')
+            owned = eae._retain_owned_equipment()
+            deck['members'] = [{'member_type': int(t), 'disp_order': int(p), 'instance_id': iid} for t, p, iid in pairs]
+            party['active_deck'] = int(did)
+            if raw_kind == '2':
+                fp.State.player.data.setdefault('party', {})['arena_deck'] = int(did)
+            espers = copy.deepcopy(slot.get('espers', wire_espers))
+            party.setdefault('beast_decks', {})[did] = [e if not e or fp.State.player.owns_beast(e) else 0 for e in espers]
+            deck_map = _seed_deck_equips(fp.State.player, party, did)
+            for _, _, iid in pairs:
+                saved = slot.get('loadouts', {}).get(iid)
+                base_l = deck_map.get(iid) or _copy_unit_loadout(roster[iid])
+                base_l.update(copy.deepcopy(saved if saved is not None else decoded.get(iid, {})))
+                deck_map[iid] = base_l
+            gear_left = Counter({r['J1YX9kmM']: int(r['Qy5EvcK1']) for r in owned})
+            for cid in owned_custom_ids(fp.State.player):
+                gear_left[cid] = 1
+            materia_left = Counter({r['H5jBL0Vf']: int(r['Qy5EvcK1']) for r in fp.State.player.materia_rows()})
+            cards_left = {str(c.get('user_vc_id') or c.get('vc_id')) for c in fp.State.player.data.get('vision_cards', [])
+                          if c.get('user_vc_id') or c.get('vc_id')}
+            selected = [p[2] for p in pairs]
+            for iid in selected + [uid for uid in list(deck_map) if uid not in selected]:
+                if iid not in deck_map:
+                    continue
+                unit = deck_map[iid]
+                used_gear, used_materia, used_cards = Counter(), Counter(), set()
+                for field in ('equipment', 'shift_equipment'):
+                    counts, clean = Counter(), {}
+                    for pos, item in (unit.get(field) or {}).items():
+                        item = str(item)
+                        counts[item] += 1
+                        clean[pos] = item if item != '0' and counts[item] <= gear_left[item] + used_gear[item] else '0'
+                    unit[field] = clean
+                    for item, count in Counter(clean.values()).items():
+                        if item != '0':
+                            extra = max(0, count - used_gear[item])
+                            gear_left[item] -= extra
+                            used_gear[item] += extra
+                for field in ('materia', 'shift_materia'):
+                    clean, counts = [], Counter()
+                    for item in unit.get(field) or []:
+                        item = str(item)
+                        counts[item] += 1
+                        clean.append(item if item != '0' and counts[item] <= materia_left[item] + used_materia[item] else '0')
+                    unit[field] = clean
+                    for item, count in Counter(clean).items():
+                        if item != '0':
+                            extra = max(0, count - used_materia[item])
+                            materia_left[item] -= extra
+                            used_materia[item] += extra
+                for field in ('vision_card', 'shift_vision_card'):
+                    card = str(unit.get(field) or '')
+                    key = _vc_key(card)
+                    unit[field] = card if key and (key in cards_left or key in used_cards) else ''
+                    if unit[field]:
+                        cards_left.discard(key)
+                        used_cards.add(key)
+            fp.State.player.dirty = True
+            block = copy.deepcopy(eae._store('party_register'))
+            block['last_load'] = {'slot': eae._slot_key(node), 'deck': did, 'party_type': raw_kind}
+            eae._put('party_register', block)
+            return eae._out(eae._refresh(spec), **{'0wV1vDmK': [eae._slot_row(slot)]})
+
+        # Regular party load: preserve owned custom gear and vision cards against upstream filters.
+        player = fp.State.player
+        before_custom = {}
+        intended_vcs = {}
+        if player is not None:
+            cids = owned_custom_ids(player)
+            if slot and cids:
+                for iid, saved_loadout in (slot.get('loadouts') or {}).items():
+                    for field in ('equipment', 'shift_equipment'):
+                        for pos, val in (saved_loadout.get(field) or {}).items():
+                            if str(val) in cids:
+                                before_custom.setdefault(str(iid), {}).setdefault(field, {})[str(pos)] = str(val)
+            slot_loadouts = (slot.get('loadouts') or {}) if slot else {}
+            for u in player.data.get('roster') or []:
+                uid = str(u['instance_id'])
+                src = slot_loadouts[uid] if uid in slot_loadouts else u
+                intended_vcs[uid] = {
+                    'vision_card': str(src.get('vision_card') or ''),
+                    'shift_vision_card': str(src.get('shift_vision_card') or ''),
+                }
+        out = orig_party_load(spec, req)
+        if player is not None and isinstance(out, dict) and '0wV1vDmK' in out:
+            vc_restored = False
+            if before_custom:
+                roster = {str(u['instance_id']): u for u in player.data['roster']}
+                restore_cids = {
+                    cid
+                    for flds in before_custom.values()
+                    for slots_map in flds.values()
+                    for cid in slots_map.values()
+                }
+                for urow in roster.values():
+                    for field in ('equipment', 'shift_equipment'):
+                        eq = urow.get(field)
+                        if isinstance(eq, dict):
+                            for pos, val in list(eq.items()):
+                                if str(val) in restore_cids:
+                                    eq[pos] = '0'
+                used_cids = set()
+                for iid, flds in before_custom.items():
+                    if iid in roster:
+                        for field, slots_map in flds.items():
+                            for pos, cid in slots_map.items():
+                                if cid not in used_cids:
+                                    roster[iid].setdefault(field, {})[pos] = cid
+                                    used_cids.add(cid)
+                if used_cids:
+                    player.dirty = True
+            block = copy.deepcopy(eae._store('party_register'))
+            if isinstance(block.get('last_load'), dict):
+                block['last_load']['party_type'] = raw_kind
+                eae._put('party_register', block)
+            cards_left = {str(c.get('user_vc_id') or c.get('vc_id')) for c in player.data.get('vision_cards', [])
+                          if c.get('user_vc_id') or c.get('vc_id')}
+            if intended_vcs and cards_left:
+                roster = {str(u['instance_id']): u for u in player.data['roster']}
+                pairs_raw = [p.split(':') for p in str((slot or {}).get('2A6fYiEC') or '').split(',') if p]
+                selected = [p[2] for p in pairs_raw if len(p) == 3 and p[2] in roster]
+                order = selected + [uid for uid in roster if uid not in selected]
+                for uid in order:
+                    unit = roster[uid]
+                    want = intended_vcs.get(uid) or {}
+                    used_cards = set()
+                    for field in ('vision_card', 'shift_vision_card'):
+                        card = want.get(field, '')
+                        key = _vc_key(card)
+                        kept = card if key and (key in cards_left or key in used_cards) else ''
+                        if kept != str(unit.get(field) or ''):
+                            unit[field] = kept
+                            vc_restored = True
+                        if kept:
+                            cards_left.discard(key)
+                            used_cards.add(key)
+                if vc_restored:
+                    player.dirty = True
+            if before_custom or vc_restored:
+                out = _refresh_reply(ea, ps, out)
+            target_party = _resolve_party_for_type(player, raw_kind)
+            if isinstance(target_party, dict) and slot:
+                did_s = str(node.get('r21y0YzS', target_party.get('active_deck', '0')))
+                deck_map = _seed_deck_equips(player, target_party, did_s)
+                roster_now = {str(u['instance_id']): u for u in player.data.get('roster') or [] if isinstance(u, dict)}
+                pairs_raw = [p.split(':') for p in str(slot.get('2A6fYiEC') or '').split(',') if p]
+                for p_entry in pairs_raw:
+                    if len(p_entry) == 3 and p_entry[2] in roster_now:
+                        deck_map[p_entry[2]] = _copy_unit_loadout(roster_now[p_entry[2]])
+        return out
+
+    eae.party_save = party_save
+    eae.HANDLERS['CE98eghN'] = party_save
+    ea.HANDLERS['CE98eghN'] = party_save
+    eae.party_load = party_load
+    eae.HANDLERS['Q7jV6pno'] = party_load
+    ea.HANDLERS['Q7jV6pno'] = party_load
+
+    # --- ItemSell & EquipItemFavorite custom-id guards ---
+    # `exvius_actions.item_sell` (ea.HANDLERS['d9Si7TYm']) imports `exvius_actions_shops.item_sell` AT CALL TIME,
+    # and the swap below replaces that module attribute, so delegating to the handler made every non-custom sale
+    # recurse here -> RecursionError. Hold the shipped function itself, captured before the swap (module-level so
+    # a second install() keeps the pristine one instead of the previous wrapper).
+    global _ORIG_ITEM_SELL
+    if globals().get('_ORIG_ITEM_SELL') is None:
+        _ORIG_ITEM_SELL = eas.item_sell
+    orig_item_sell = _ORIG_ITEM_SELL
+
+    def item_sell(spec, req):
+        node = _first_node(req, '2tHu3Chy')
+        for entry in str(node.get('8X7LwE3r') or '').split(','):
+            parts = entry.split(':')
+            if len(parts) >= 2 and parts[0] == str(EQUIP_TYPE) and _is_custom_id(parts[1]):
+                return eas._reply(spec) if hasattr(eas, '_reply') else spec
+        return orig_item_sell(spec, req)
+
+    eas.item_sell = item_sell
+    eas.HANDLERS['d9Si7TYm'] = item_sell
+    ea.HANDLERS['d9Si7TYm'] = item_sell
+
+    orig_equip_fav = ea.HANDLERS.get('cVRHU84e')
+
+    def equip_fav(spec, req):
+        node = _first_node(req, 'K8pR0Fvb')
+        if node:
+            cleaned_req = copy.deepcopy(req)
+            target = _first_node(cleaned_req, 'K8pR0Fvb')
+            for k in list(target):
+                vals = [v for v in str(target[k] or '').split(',') if v and not _is_custom_id(v.split(':')[0])]
+                target[k] = ','.join(vals)
+            req = cleaned_req
+        return orig_equip_fav(spec, req) if callable(orig_equip_fav) else spec
+
+    ea.HANDLERS['cVRHU84e'] = equip_fav
+
+    # --- CraftExe (PKDhIN34): strip '0' tokens and allow custom Item World gear as upgrade material ---
+    orig_craft_exe = eas.HANDLERS.get('PKDhIN34') or eas.craft_exe
+    if not getattr(orig_craft_exe, '_jp_equip_grow_wrapped', False):
+        def craft_exe_wrapped(spec, req):
+            player = fp.State.player
+            nodes = req.get('ayrzi0H4') if isinstance(req, dict) else None
+            if player is None or player.mode == 'frozen' or not isinstance(nodes, list) or not nodes:
+                return orig_craft_exe(spec, req)
+
+            custom_to_consume = []
+            cleaned_req = copy.deepcopy(req)
+            cleaned_nodes = cleaned_req.get('ayrzi0H4') or []
+            owned_customs = owned_custom_ids(player)
+            worn_counts = _worn_equip_counts(player)
+            recipes = _table = None
+            try:
+                recipes = eas._table('F_RECIPE_MST', 'MpNE6gB5')
+            except Exception:
+                recipes = {}
+
+            for node in cleaned_nodes:
+                if not isinstance(node, dict):
+                    continue
+                selected_raw = str(node.get('XjLm3Y0r') or '').strip()
+                if not selected_raw:
+                    continue
+                tokens = [t.strip() for t in selected_raw.split(',') if t.strip() and t.strip() != '0']
+                rid = str(node.get('MpNE6gB5') or '')
+                rrow = recipes.get(rid) or {}
+                allowed_base_ids = set()
+                for part in str(rrow.get('HS7V6Ww1') or '').split(','):
+                    ps_parts = [x.strip() for x in part.split(':')]
+                    if len(ps_parts) == 3 and ps_parts[0] == str(EQUIP_TYPE) and ps_parts[1].isdigit():
+                        allowed_base_ids.add(ps_parts[1])
+
+                new_tokens = []
+                active_run_cid = str((eg_state(player).get('run') or {}).get('custom_id') or '')
+                for tok in tokens:
+                    if _is_custom_id(tok):
+                        if tok not in owned_customs or worn_counts.get(tok, 0) > 0 or tok == active_run_cid:
+                            return orig_craft_exe(spec, req)
+                        rec = (eg_state(player).get('custom') or {}).get(tok) or {}
+                        base_id = str(rec.get('base_item_id') or '')
+                        if not base_id.isdigit() or (allowed_base_ids and base_id not in allowed_base_ids):
+                            return orig_craft_exe(spec, req)
+                        custom_to_consume.append((tok, base_id))
+                        new_tokens.append(base_id)
+                    else:
+                        new_tokens.append(tok)
+                node['XjLm3Y0r'] = ','.join(new_tokens)
+
+            if not custom_to_consume:
+                return orig_craft_exe(spec, cleaned_req)
+
+            if len({cid for cid, _ in custom_to_consume}) != len(custom_to_consume):
+                return orig_craft_exe(spec, req)
+
+            before_data = copy.deepcopy(player.data)
+            before_dirty = player.dirty
+            try:
+                customs_map = eg_state(player).setdefault('custom', {})
+                for cid, base_id in custom_to_consume:
+                    customs_map.pop(cid, None)
+                    player.grant_equipment(int(base_id), 1)
+                out = orig_craft_exe(spec, cleaned_req)
+                if not isinstance(out, dict) or not out.get('0T5wP98d'):
+                    player.data = before_data
+                    player.dirty = before_dirty
+                    return out
+                if not customs_map:
+                    out = dict(out)
+                    out['uRZxw78i'] = []
+                return out
+            except Exception:
+                player.data = before_data
+                player.dirty = before_dirty
+                raise
+
+        craft_exe_wrapped._jp_equip_grow_wrapped = True
+        eas.craft_exe = craft_exe_wrapped
+        eas.HANDLERS['PKDhIN34'] = craft_exe_wrapped
+        ea.HANDLERS['PKDhIN34'] = craft_exe_wrapped
+
+    print(f'JP equip-grow: area {ACTIVE_AREA}, banner {HOME_BANNER_ID}, {len(all_pool_ids())} abilities, custom offset {CUSTOM_OFFSET}', flush=True)

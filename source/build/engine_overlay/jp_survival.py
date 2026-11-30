@@ -258,16 +258,9 @@ def install(server=None):
     missing = [n for n in ('serve_survival', 'State') if not hasattr(fp, n)]
     if missing:
         raise RuntimeError('jp survival: engine layout changed, missing ' + ','.join(missing))
-    areas = survival_areas()
-    if not areas:
-        print('JP survival: no survival area resolved from the JP masters (%r); NOT installed'
-              % (_AREA_ERROR,), flush=True)
-        return
     fp.serve_survival = serve
     pl.serve_survival = serve            # ffbe_pipeline holds its own name (ffbe_pipeline.py:50)
     fp._jp_survival_installed = True
-    shown = ','.join(areas[:8]) + (',...(%d total)' % len(areas) if len(areas) > 8 else '')
-    print('JP survival: entry %s -> %s; areas %s; parts event,user,break,state (no gate rows: the event '
-          'archive already serves the tiles); event %s pair %s'
-          % (ENTRY_REQUEST, ', '.join((EVENT_TAG, USER_TAG, BREAK_TAG, STATE_TAG)), shown,
+    print('JP survival: entry %s -> %s (lazy areas); event %s pair %s'
+          % (ENTRY_REQUEST, ', '.join((EVENT_TAG, USER_TAG, BREAK_TAG, STATE_TAG)),
              EVENT_ID, EVENT_PAIR), flush=True)

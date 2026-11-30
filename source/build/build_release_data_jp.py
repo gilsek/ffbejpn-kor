@@ -280,8 +280,300 @@ def write_entry(archive, row):
             destination.write(source)
 
 
-def build(args):
+def build_app_metadata(pkg_path, version, version_code, version_name, app_url, base, label, flag_pkg, flag_vc):
+    if not pkg_path and not app_url:
+        return None
+    if not version_code:
+        raise SystemExit(f'{flag_pkg} 에는 {flag_vc} 가 필요합니다.')
+    entry = {'version': version, 'versionCode': version_code}
+    if pkg_path:
+        pkg = Path(pkg_path)
+        if not pkg.is_file():
+            raise SystemExit(f'{label} 가 없습니다: {pkg}')
+        entry.update({
+            'url': app_url or base + pkg.name,
+            'size': pkg.stat().st_size,
+            'sha256': sha256(pkg),
+        })
+    else:
+        entry['url'] = app_url
+    if version_name:
+        entry['versionName'] = version_name
+    return entry
+
+
+def _normalize_base_url(base_url, tag):
+    base = base_url or (DEFAULT_ASSETS + '/' + tag)
+    return base if base.endswith('/') else base + '/'
+
+
+def _attach_app_metadata(manifest, args, base):
+    manifest.pop('app', None)
+    manifest.pop('iosApp', None)
+    app = build_app_metadata(args.app_apk, args.app_version, args.app_version_code,
+                             args.app_version_name, args.app_url, base, 'APK', '--app-apk', '--app-version-code')
+    if app:
+        manifest['app'] = app
+    ios_app = build_app_metadata(args.ios_ipa, args.ios_version, args.ios_version_code,
+                                 args.ios_version_name, args.ios_url, base, 'IPA', '--ios-ipa/--ios-url', '--ios-version-code')
+    if ios_app:
+        manifest['iosApp'] = ios_app
+
+
+EXTRA_VERSION_DATE = '2026.11.21'
+EXTRA_POPUPS = 263
+EXTRA_INDEX_LINES = 270
+BASE_ZIP_DIRS = (ROOT / 'build/out/release/v0.1.0', ROOT / 'build/out/release')
+
+
+def _find_base_ui_index(base_manifest):
+    """기준선의 ui_ko/index.txt(기존 7줄)를 찾는다. sha 가 기준선 data-011 과 같은 zip 을 우선하고,
+    없으면 build/out/release/ui_ko_index.txt 로 넘어간다."""
+    tried = set()
+    for pack in base_manifest.get('packs') or []:
+        filename = str(pack.get('url', '')).rsplit('/', 1)[-1]
+        if not filename.endswith('.zip'):
+            continue
+        for folder in BASE_ZIP_DIRS:
+            key = (str(folder), filename)
+            if key in tried:
+                continue
+            tried.add(key)
+            target = folder / filename
+            if not target.is_file():
+                continue
+            try:
+                with zipfile.ZipFile(target) as archive:
+                    if 'ui_ko/index.txt' not in archive.namelist():
+                        continue
+                    if sha256(target) != pack.get('sha256'):
+                        continue
+                    body = archive.read('ui_ko/index.txt')
+            except (OSError, zipfile.BadZipFile):
+                continue
+            lines = [line.strip() for line in body.decode('utf-8').splitlines() if line.strip()]
+            if lines:
+                return lines, f'zip: {target}'
+    fallback = ROOT / 'build/out/release/ui_ko_index.txt'
+    if fallback.is_file():
+        lines = [line.strip() for line in fallback.read_text(encoding='utf-8').splitlines() if line.strip()]
+        if lines:
+            return lines, f'file: {fallback}'
+    raise SystemExit('기존 ui_ko/index.txt 를 찾지 못했습니다 '
+                     '(build/out/release/v0.1.0 의 data-011 zip 또는 build/out/release/ui_ko_index.txt)')
+
+
+def _load_extra_ui(ui_dir):
+    """--extra-ui-ko 폴더의 manifest.json 을 읽어 파일별 sha256·크기를 대조한다."""
+    manifest_path = ui_dir / 'manifest.json'
+    if not manifest_path.is_file():
+        raise SystemExit(f'팝업 manifest 가 없습니다: {manifest_path}')
+    ui_manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    if not isinstance(ui_manifest, dict):
+        raise SystemExit(f'팝업 manifest 형식이 다릅니다: {manifest_path}')
+    rows = []
+    for name in sorted(ui_manifest):
+        info = ui_manifest[name] if isinstance(ui_manifest[name], dict) else {}
+        path = ui_dir / name
+        if not path.is_file():
+            raise SystemExit(f'팝업 그림이 없습니다: {path}')
+        size = path.stat().st_size
+        digest = sha256(path)
+        if info.get('size') is not None and size != info['size']:
+            raise SystemExit(f'팝업 크기 불일치: {name} ({size} != {info["size"]})')
+        if not info.get('sha256'):
+            raise SystemExit(f'팝업 manifest 에 sha256 이 없습니다: {name}')
+        if digest != info['sha256']:
+            raise SystemExit(f'팝업 sha256 불일치: {name} ({digest} != {info["sha256"]})')
+        rows.append({'name': name, 'path': path, 'size': size, 'sha256': digest})
+    return rows
+
+
+def build_extra(args):
+    """기준선 manifest 를 그대로 두고 새 팩 하나만 덧붙인다(원본 폴더/기존 팩 생성 경로를 타지 않는다)."""
+    base_path = args.base_manifest
+    if not base_path.is_file():
+        raise SystemExit(f'기준선 manifest 가 없습니다: {base_path}')
+    if not args.extra_ui_ko:
+        raise SystemExit('--base-manifest 모드에는 --extra-ui-ko 가 필요합니다.')
+    if not args.extra_ui_ko.is_dir():
+        raise SystemExit(f'팝업 폴더가 없습니다: {args.extra_ui_ko}')
+
+    base_manifest = json.loads(base_path.read_text(encoding='utf-8'))
+    base_packs = base_manifest.get('packs') or []
+    if not base_packs:
+        raise SystemExit(f'기준선 manifest 에 packs 가 없습니다: {base_path}')
+
+    pack_id = args.extra_pack_id
+    pack_name = f'jpkr-{pack_id}.zip'
+    for pack in base_packs:
+        if pack.get('id') == pack_id:
+            raise SystemExit(f'기준선에 같은 팩 id 가 이미 있습니다: {pack_id}')
+        if str(pack.get('url', '')).rsplit('/', 1)[-1] == pack_name:
+            raise SystemExit(f'기준선에 같은 팩 파일명이 이미 있습니다: {pack_name}')
+
+    index_lines, index_source = _find_base_ui_index(base_manifest)
+    popups = _load_extra_ui(args.extra_ui_ko)
+    if len(popups) != EXTRA_POPUPS:
+        raise SystemExit(f'팝업 그림이 {EXTRA_POPUPS}장이 아닙니다: {len(popups)}')
+    popup_names = [row['name'] for row in popups]
+    if len(set(index_lines)) != len(index_lines):
+        raise SystemExit('기존 ui_ko/index.txt 에 중복된 파일명이 있습니다.')
+    overlap = sorted(set(index_lines) & set(popup_names))
+    if overlap:
+        raise SystemExit(f'팝업 파일명이 기존 ui_ko index 와 겹칩니다: {overlap}')
+    index_names = index_lines + popup_names
+    if len(index_names) != EXTRA_INDEX_LINES:
+        raise SystemExit(f'index.txt 줄 수가 {EXTRA_INDEX_LINES}이 아닙니다: {len(index_names)}')
+
+    index_body = ''.join(name + '\n' for name in index_names).encode('utf-8')
+    violations = []
+    rows = [{'name': 'ui_ko/index.txt', 'source': index_body, 'size': len(index_body),
+             'sig': 'b:' + sha256_bytes(index_body)}]
+    for row in popups:
+        name = 'ui_ko/' + row['name']
+        check_name(name, violations)
+        rows.append({'name': name, 'source': row['path'], 'size': row['size'],
+                     'sig': f'f:{row["size"]}:{row["sha256"]}'})
+    # 기존 팩의 파일을 고친 판으로 덮어쓰는 추가 파일(예: res/mst/Ver12_QH70YTbz.dat 교환 확인 문구, 2026-11-21).
+    replaced = 0
+    for spec in args.extra_file or []:
+        name, _, path = spec.partition('=')
+        path = Path(path)
+        if not name or not path.is_file():
+            raise SystemExit(f'--extra-file 은 <zip 경로>=<파일> 형식이어야 합니다: {spec}')
+        if any(row['name'] == name for row in rows):
+            raise SystemExit(f'--extra-file 이름이 겹칩니다: {name}')
+        check_name(name, violations)
+        size = path.stat().st_size
+        rows.append({'name': name, 'source': path, 'size': size, 'sig': f'f:{size}:{sha256(path)}'})
+        replaced += 1
+    if violations:
+        raise SystemExit(f'zip 엔트리 경로 규칙 위반: {sorted(set(violations))}')
+
     output = args.output
+    output.mkdir(parents=True, exist_ok=True)
+    target = output / pack_name
+    with zipfile.ZipFile(target, 'w', allowZip64=True) as archive:
+        for row in rows:
+            write_entry(archive, row)
+    size = target.stat().st_size
+    unpacked = sum(row['size'] for row in rows)
+    digest = sha256(target)
+
+    base_url = _normalize_base_url(args.base_url, args.tag)
+    new_pack = {'id': pack_id, 'url': base_url + pack_name,
+                'size': size, 'unpackedSize': unpacked, 'sha256': digest}
+
+    problems = []
+    try:
+        with zipfile.ZipFile(target) as archive:
+            infos = archive.infolist()
+    except (OSError, zipfile.BadZipFile) as exc:
+        infos = []
+        problems.append(f'{pack_name}: 열기 실패 {exc}')
+    if infos:
+        if len(infos) != len(rows):
+            problems.append(f'{pack_name}: 엔트리 {len(infos)} != {len(rows)}')
+        expanded = sum(info.file_size for info in infos)
+        if expanded != unpacked:
+            problems.append(f'{pack_name}: unpackedSize {expanded} != {unpacked}')
+
+    revision = args.revision
+    min_vc = args.min_app_version_code
+    if min_vc is None:
+        min_vc = base_manifest.get('minAppVersionCode')
+    version = f'{EXTRA_VERSION_DATE}.{revision}'
+    packs = [dict(pack) for pack in base_packs] + [new_pack]
+    manifest = {'schema': 1, 'revision': revision, 'version': version,
+                'minAppVersionCode': min_vc, 'packs': packs}
+    manifest['downloadBytes'] = sum(pack.get('size', 0) for pack in packs)
+    manifest['installedBytes'] = base_manifest.get('installedBytes', 0) + unpacked
+    manifest['files'] = base_manifest.get('files', 0) + len(rows) - replaced   # 덮어쓰는 파일은 개수에서 뺀다
+
+    # 주지 않은 쪽은 기준선 항목을 그대로 둔다.
+    if args.app_apk or args.app_url:
+        app = build_app_metadata(args.app_apk, args.app_version, args.app_version_code,
+                                 args.app_version_name, args.app_url, base_url, 'APK',
+                                 '--app-apk', '--app-version-code')
+        if app:
+            manifest['app'] = app
+    elif 'app' in base_manifest:
+        manifest['app'] = base_manifest['app']
+    if args.ios_ipa or args.ios_url:
+        ios_app = build_app_metadata(args.ios_ipa, args.ios_version, args.ios_version_code,
+                                     args.ios_version_name, args.ios_url, base_url, 'IPA',
+                                     '--ios-ipa/--ios-url', '--ios-version-code')
+        if ios_app:
+            manifest['iosApp'] = ios_app
+    elif 'iosApp' in base_manifest:
+        manifest['iosApp'] = base_manifest['iosApp']
+
+    check = {
+        'ok': not problems,
+        'mode': 'extra-pack',
+        'baseManifest': str(base_path),
+        'baseRevision': base_manifest.get('revision'),
+        'revision': revision,
+        'version': version,
+        'packs': len(packs),
+        'newPack': {'id': pack_id, 'name': pack_name, 'entries': len(rows), 'size': size,
+                    'unpackedSize': unpacked, 'sha256': digest},
+        'uiIndex': {'source': index_source, 'existingLines': len(index_lines),
+                    'popupFiles': len(popups), 'lines': len(index_names)},
+        'downloadBytes': manifest['downloadBytes'],
+        'installedBytes': manifest['installedBytes'],
+        'files': manifest['files'],
+        'errors': problems,
+    }
+    (output / 'latest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+    (output / 'check.json').write_text(json.dumps(check, indent=2) + '\n', encoding='utf-8')
+
+    print(f'Extra pack {pack_name}: {size / 1e6:.1f} MB, expanded {unpacked / 1e6:.1f} MB, '
+          f'{len(rows)} entries (index {len(index_names)} lines, popups {len(popups)})', flush=True)
+    print(f'Base index source: {index_source}', flush=True)
+    print(f'revision {base_manifest.get("revision")} -> {revision}, packs {len(base_packs)} -> {len(packs)}, '
+          f'sha256 {digest}', flush=True)
+    if problems:
+        print('CHECK FAILED', flush=True)
+        for problem in problems:
+            print('  ' + str(problem), flush=True)
+        return 1
+    print('CHECK OK', flush=True)
+    return 0
+
+
+def _update_latest_keep_packs(output, args, base):
+    latest_path = output / 'latest.json'
+    if not latest_path.is_file():
+        raise SystemExit(f'--keep-packs: 기존 latest.json 이 없습니다: {latest_path}')
+    manifest = json.loads(latest_path.read_text(encoding='utf-8'))
+    for pack in manifest.get('packs') or []:
+        target = output / pack['url'].rsplit('/', 1)[-1]
+        if not target.is_file():
+            raise SystemExit(f'--keep-packs: 팩 파일이 없습니다: {target}')
+        if target.stat().st_size != pack['size']:
+            raise SystemExit(f'--keep-packs: 팩 크기 불일치: {target}')
+    manifest['revision'] = args.revision
+    manifest['version'] = f'2026.11.17.{args.revision}'
+    manifest['minAppVersionCode'] = args.min_app_version_code
+    _attach_app_metadata(manifest, args, base)
+    latest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+    print(f'Updated {latest_path} metadata only (kept {len(manifest.get("packs") or [])} packs)', flush=True)
+    return 0
+
+
+def build(args):
+    if args.base_manifest:
+        # 기준선 고정 + 추가 팩 모드: 원본 폴더·기존 팩 생성 경로를 타지 않는다.
+        return build_extra(args)
+    if args.min_app_version_code is None:
+        raise SystemExit('--min-app-version-code 가 필요합니다 (--base-manifest 모드에서는 생략 가능).')
+    output = args.output
+    base = _normalize_base_url(args.base_url, args.tag)
+    if args.keep_packs:
+        return _update_latest_keep_packs(output, args, base)
+
     required = 15 * 1024 ** 3
     anchor = output
     while not anchor.exists() and anchor != anchor.parent:
@@ -314,10 +606,6 @@ def build(args):
     if args.reuse and state_path.is_file():
         for row in json.loads(state_path.read_text(encoding='utf-8')).get('packs', []):
             reuse[row['name']] = row
-
-    base = args.base_url or (DEFAULT_ASSETS + '/' + args.tag)
-    if not base.endswith('/'):
-        base += '/'
 
     manifest = {'schema': 1, 'revision': args.revision, 'version': f'2026.11.17.{args.revision}',
                 'minAppVersionCode': args.min_app_version_code, 'packs': []}
@@ -355,18 +643,7 @@ def build(args):
     manifest['installedBytes'] = sum(p['unpackedSize'] for p in manifest['packs'])
     manifest['files'] = total_entries
 
-    if args.app_apk:
-        apk = Path(args.app_apk)
-        if not apk.is_file():
-            raise SystemExit(f'APK 가 없습니다: {apk}')
-        if not args.app_version_code:
-            raise SystemExit('--app-apk 에는 --app-version-code 가 필요합니다.')
-        app = {'version': args.app_version, 'versionCode': args.app_version_code,
-               'url': args.app_url or base + apk.name, 'size': apk.stat().st_size,
-               'sha256': sha256(apk)}
-        if args.app_version_name:
-            app['versionName'] = args.app_version_name
-        manifest['app'] = app
+    _attach_app_metadata(manifest, args, base)
 
     # 자동 점검: 다시 열어 엔트리 수·unpackedSize·sha256 을 매니페스트와 대조.
     mismatches = []
@@ -442,15 +719,31 @@ def main():
     parser.add_argument('--base-url', default=None,
                         help='URL 접두 (기본 https://github.com/gilsek/ffbejpn-kor/releases/download/<tag>/)')
     parser.add_argument('--revision', type=int, default=1)
-    parser.add_argument('--min-app-version-code', type=int, required=True)
+    parser.add_argument('--min-app-version-code', type=int, default=None,
+                        help='--base-manifest 모드에서는 생략하면 기준선 값을 유지한다')
+    parser.add_argument('--base-manifest', type=Path, default=None,
+                        help='기준선 latest.json. 주면 그 packs 를 그대로 두고 새 팩 하나만 덧붙인다')
+    parser.add_argument('--extra-ui-ko', type=Path, default=None,
+                        help='--base-manifest 모드에서 넣을 ui_ko 그림 폴더(manifest.json 키가 파일명)')
+    parser.add_argument('--extra-file', action='append', default=None,
+                        help='--base-manifest 모드에서 새 팩에 같이 넣을 파일 <zip 경로>=<파일> (기존 파일을 덮어쓸 때)')
+    parser.add_argument('--extra-pack-id', default='data-013',
+                        help='--base-manifest 모드에서 붙일 팩 id (파일명은 jpkr-<id>.zip)')
     parser.add_argument('--pack-mib', type=int, default=1400)
     parser.add_argument('--reuse', action='store_true',
                         help='reuse_state.json 과 내용 서명이 같은 팩은 다시 압축하지 않는다')
+    parser.add_argument('--keep-packs', action='store_true',
+                        help='기존 latest.json 의 packs 목록·통계를 그대로 유지하고 app/iosApp 메타데이터만 갱신한다')
     parser.add_argument('--app-apk', default=None)
     parser.add_argument('--app-version', default='0.1.0')
     parser.add_argument('--app-version-name', default=None)
     parser.add_argument('--app-version-code', type=int, default=None)
     parser.add_argument('--app-url', default=None)
+    parser.add_argument('--ios-ipa', default=None)
+    parser.add_argument('--ios-version', default='0.1.0')
+    parser.add_argument('--ios-version-name', default=None)
+    parser.add_argument('--ios-version-code', type=int, default=None)
+    parser.add_argument('--ios-url', default=None)
     args = parser.parse_args()
     try:
         return build(args)

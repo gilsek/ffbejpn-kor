@@ -1,5 +1,38 @@
 """JP-only summon projection adjustments; installed by android_game.start."""
 
+# Extra tickets exposed alongside group 10020 so universal EX tickets and banner-matched collab/series
+# tickets (preserved from login bonuses instead of downgraded to generic rare tickets) work natively.
+# Mirrors `k_extra_tickets` in build/static_patch/src/jp_offline_gacha.c 1-to-1.
+EXTRA_TICKETS = {
+    # ticket_id: (item_type, item_id, min_rarity, allowed_banner_ids_or_None)
+    10:   (23, 160,       '3', None),
+    11:   (23, 170,       '4', None),
+    12:   (23, 180,       '5', None),
+    9001: (20, 106224700, '3', frozenset({99920030})),  # SINoALICE
+    9002: (20, 106223500, '5', frozenset({99920024})),  # Xenogears
+    9003: (20, 106232020, '5', frozenset({99920037})),  # Dai no Daiboken (5*)
+    9011: (20, 106232010, '3', frozenset({99920037})),  # Dai no Daiboken (Pickup)
+    1516: (23, 10117,     '3', frozenset({99920006})),  # DQMSL
+    9004: (20, 106212250, '4', frozenset({99211010})),  # FFBE WOTV
+    9005: (20, 106223100, '5', frozenset({99210005})),  # FFV
+    9006: (20, 106212210, '5', frozenset({99210007})),  # FFVII
+    9007: (20, 106216600, '4', frozenset({99210007})),  # FFVII
+    9008: (20, 106216800, '4', frozenset({99210007})),  # FFVII
+    1048: (23, 10010,     '3', frozenset({99210008})),  # FFVIII
+    1616: (23, 10165,     '3', frozenset({99210008})),  # FFVIII
+    1109: (23, 10016,     '3', frozenset({99210009})),  # FFIX
+    1543: (23, 10125,     '3', frozenset({99210010})),  # FFX
+    1089: (23, 10014,     '3', frozenset({99210012})),  # FFXII
+    1032: (23, 10009,     '3', frozenset({99210013})),  # FFXIII
+    9009: (20, 106231620, '5', frozenset({99210013})),  # FFXIII
+    9010: (20, 106212660, '5', frozenset({99211003})),  # FF Type-0
+    1069: (23, 10012,     '3', frozenset({99211003})),  # FF Type-0
+}
+
+PRESERVED_TICKET_ITEMS = frozenset(
+    (row[0], row[1]) for row in EXTRA_TICKETS.values() if row[3] is not None
+)
+
 
 def normalize_ticket_rarity(rar):
     """Normalize JP F_TICKET_MST.9fW0TePj weighted strings (e.g. '4:95000000,...#4:90000000,...')
@@ -40,7 +73,7 @@ def _detail_button(cost, draws):
     """Buttons sized 304x136 for GachaDetailScene (layout == 0), matching its price/icon geometry."""
     kind = str((cost or {}).get('kind') or ('free' if isinstance(cost, dict) else ''))
     if kind == 'friend_point':
-        return 'gacha_btn_n'
+        return 'gacha_btn_n2' if int(draws or 1) > 1 else 'gacha_btn_n'
     if kind in ('item', 'important'):
         return 'gacha_btn_r_ticket'
     if not kind:
@@ -85,7 +118,10 @@ def normalize_banner_for_jp(banner, gacha):
     sec = b.get('secondary_offer')
     if isinstance(sec, dict) and sec:
         sec_copy = dict(sec)
-        sec_copy['img_btn'] = btn_fn(sec_copy.get('cost') or btn_cost, sec_copy.get('draws', 11))
+        sec_cost = sec_copy.get('cost') or btn_cost
+        if isinstance(sec_cost, list):
+            sec_cost = sec_cost[0] if sec_cost and isinstance(sec_cost[0], dict) else None
+        sec_copy['img_btn'] = btn_fn(sec_cost, sec_copy.get('draws', 11))
         b['secondary_offer'] = sec_copy
     return b
 
@@ -116,6 +152,57 @@ def wire_type(banner, code, original):
 STAR = {1: '★1', 2: '★2', 3: '★3', 4: '★4', 5: '★5', 6: '★6', 7: 'NV', 8: 'NV'}
 
 
+def _unit_series_map():
+    """Lazily cache unit_id -> series_id (F_UNIT_MST.woghJa61) for owned-unit matching."""
+    global _UNIT_SERIES
+    if _UNIT_SERIES is None:
+        series = {}
+        try:
+            import player_state as ps
+            mst = ps._load_ndjson('F_UNIT_MST.ndjson', '3HriTp6B') or {}
+            for uid, row in mst.items():
+                if isinstance(row, dict):
+                    s = str(row.get('woghJa61') or '').strip()
+                    if s:
+                        series[str(uid)] = s
+        except Exception:
+            pass
+        if series:
+            _UNIT_SERIES = series
+        return series
+    return _UNIT_SERIES
+
+
+def _owned_unit_sets():
+    """Return (owned_unit_ids, owned_series_ids) from the active player state."""
+    owned_ids = set()
+    owned_series = set()
+    try:
+        from ffbe_state import State
+        player = State.player
+        if player is None or not isinstance(getattr(player, 'data', None), dict):
+            return owned_ids, owned_series
+        jdict = player.data.get('jp_dictionary') or {}
+        for uid in (jdict.get('unit') or ()):
+            if uid:
+                owned_ids.add(str(uid))
+        for unit in (player.data.get('roster') or ()):
+            if not isinstance(unit, dict):
+                continue
+            for key in ('master_id', 'first_get_unit_id'):
+                val = str(unit.get(key) or '').strip()
+                if val:
+                    owned_ids.add(val)
+        series_map = _unit_series_map()
+        for uid in owned_ids:
+            s = series_map.get(uid)
+            if s:
+                owned_series.add(s)
+    except Exception:
+        pass
+    return owned_ids, owned_series
+
+
 def rates_page(banner_id):
     """Korean drop-rate page for the JP client's rate WebView (summons_list.php?SummonsId=<id>)."""
     import json as _json
@@ -134,10 +221,28 @@ def rates_page(banner_id):
             _NAMES_KO = {}
     pool = [r for r in expand_pool(banner) if r.get('unit_id')]
     total = sum(max(0.0, float(r.get('rate', 0))) for r in pool) or 1.0
+    owned_ids, owned_series = _owned_unit_sets()
+    series_map = _unit_series_map() if (owned_ids or owned_series) else {}
+
+    def _is_owned(uid):
+        if uid in owned_ids:
+            return True
+        s = series_map.get(uid)
+        return bool(s and s in owned_series)
+
+    owned_count = sum(1 for r in pool if _is_owned(str(r['unit_id']))) if (owned_ids or owned_series) else 0
+    owned_summary = ''
+    if pool and (owned_ids or owned_series):
+        pct = owned_count * 100.0 / len(pool)
+        owned_summary = '<br>보유 현황: <strong>%d / %d종 (%.1f%%)</strong>' % (owned_count, len(pool), pct)
+
     tiers = {}
     for r in pool:
         tiers.setdefault(int(r.get('rarity') or 0), []).append(r)
-    body = '<h1>' + escape(str(banner.get('name') or '')) + '</h1><p class="notice">단발과 11연 모두 아래 확률로 뽑습니다. '         '유닛 ' + str(len(pool)) + '종.</p><table><thead><tr><th>등급</th><th>종류</th><th>합계</th></tr></thead><tbody>'
+    body = ('<h1>' + escape(str(banner.get('name') or ''))
+            + '</h1><p class="notice">단발과 11연 모두 아래 확률로 뽑습니다. 유닛 '
+            + str(len(pool)) + '종.' + owned_summary
+            + '</p><table><thead><tr><th>등급</th><th>종류</th><th>합계</th></tr></thead><tbody>')
     for rar in sorted(tiers, reverse=True):
         share = sum(float(r['rate']) for r in tiers[rar]) * 100 / total
         body += '<tr><td>%s</td><td>%d</td><td>%.2f%%</td></tr>' % (STAR.get(rar, str(rar)), len(tiers[rar]), share)
@@ -146,19 +251,26 @@ def rates_page(banner_id):
         body += '<h2>' + STAR.get(rar, str(rar)) + '</h2><table><tbody>'
         for r in sorted(tiers[rar], key=lambda x: _NAMES_KO.get(str(x['unit_id']), '')):
             uid = str(r['unit_id'])
-            body += '<tr><td>%s</td><td>%.4f%%</td></tr>' % (escape(_NAMES_KO.get(uid) or uid),
-                                                             float(r['rate']) * 100 / total)
+            owned = _is_owned(uid)
+            badge = '<span class="owned">보유중 ✓</span>' if owned else ''
+            row_cls = ' class="is-owned"' if owned else ''
+            body += '<tr%s><td>%s%s</td><td>%.4f%%</td></tr>' % (
+                row_cls, escape(_NAMES_KO.get(uid) or uid), badge, float(r['rate']) * 100 / total)
         body += '</tbody></table>'
     return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1"><title>제공 비율</title>'
             '<style>body{margin:0;padding:14px;background:#081d43;color:#fff;font:16px sans-serif}h1{font-size:21px}'
             'h1,h2{color:#ffe398}h2{font-size:18px;margin:18px 0 6px}.notice{padding:12px;background:#15385b;line-height:1.5}'
             'table{width:100%;border-collapse:collapse}th,td{padding:8px;border:1px solid #4b6990;text-align:left}'
-            'td:last-child{white-space:nowrap;text-align:right}th{background:#194875}</style></head><body>'
+            'td:last-child{white-space:nowrap;text-align:right}th{background:#194875}'
+            'tr.is-owned{background:#102b52}.owned{display:inline-block;margin-left:8px;padding:2px 6px;'
+            'border-radius:4px;background:#246a47;color:#c8ffd9;font-size:12px;font-weight:bold;vertical-align:middle}'
+            '@media (min-width:600px){html{zoom:1.35}}@media (min-width:840px){html{zoom:1.6}}</style></head><body>'
             + body + '</body></html>')
 
 
 _NAMES_KO = None
+_UNIT_SERIES = None
 
 
 def _install_rates_page():
@@ -180,6 +292,40 @@ def _install_rates_page():
             return _original(self)
         handler._cdn_fetch = fetch
     print('JP: summon rate page routed for ' + str(len(handlers)) + ' handler class(es)', flush=True)
+
+
+def _nvplus_pattern(res, ps, banner):
+    """Force the NV+ summon animation (JP pattern grade 8) when the TOP award is an NV+ unit.
+
+    The engine reports NV and NV+ with the same rarity (F_UNIT_MST `9fW0TePj` = 7 for both), so the
+    rarity alone cannot select the grade-8 pattern (`6228`/`6227`, ending in `gacha_r4_c4_nvplus`).
+    The NV+ flag is `F_UNIT_MST` `5Mgpv8hJ` (1 = NV, 2 = NV+). Only the highest award rarity counts:
+    an NV+ that is not the best pull must not upgrade the animation. Never raises.
+    """
+    if not res:
+        return res
+    try:
+        awards = res.get('awards') or []
+        if not awards:
+            return res
+        top = max((int(a.get('granted_rarity') or a.get('rarity') or 1) for a in awards), default=1)
+        for a in awards:
+            uid = a.get('unit_id')
+            if uid in (None, ''):
+                continue
+            row = ps.unit_mst(str(uid)) or {}
+            if str(row.get('5Mgpv8hJ') or '0') != '2':
+                continue
+            if int(row.get('9fW0TePj') or a.get('granted_rarity') or a.get('rarity') or 1) != top:
+                continue
+            gid = banner.get('id') if isinstance(banner, dict) else None
+            pat = ps.effect_pattern_for(8, gid)
+            if pat:
+                res['pattern_id'] = pat
+            break
+    except Exception:  # noqa: BLE001
+        pass
+    return res
 
 
 def install(gacha):
@@ -259,10 +405,38 @@ def install(gacha):
         if getattr(ps, 'ticket_by_id', None) and getattr(ps, 'ticket_group_items', None):
             orig_tbi = ps.ticket_by_id
             orig_tgi = ps.ticket_group_items
+
             def _norm_trow(row):
                 return (row[0], row[1], normalize_ticket_rarity(row[2])) if row else row
-            ps.ticket_by_id = lambda tid: _norm_trow(orig_tbi(tid))
-            ps.ticket_group_items = lambda gid: [_norm_trow(r) for r in orig_tgi(gid)]
+
+            def jp_ticket_by_id(tid):
+                try:
+                    itid = int(tid)
+                except (TypeError, ValueError):
+                    itid = None
+                if itid in EXTRA_TICKETS:
+                    return EXTRA_TICKETS[itid][:3]
+                return _norm_trow(orig_tbi(tid))
+
+            def jp_ticket_group_items(gid):
+                rows = [_norm_trow(r) for r in orig_tgi(gid)]
+                if str(gid) == '10020':
+                    have = set()
+                    for r in rows:
+                        if isinstance(r, (list, tuple)) and len(r) >= 2:
+                            try:
+                                have.add((int(r[0]), int(r[1])))
+                            except (TypeError, ValueError):
+                                continue
+                    for row in EXTRA_TICKETS.values():
+                        key = (int(row[0]), int(row[1]))
+                        if key not in have:
+                            rows.append(row[:3])
+                            have.add(key)
+                return rows
+
+            ps.ticket_by_id = jp_ticket_by_id
+            ps.ticket_group_items = jp_ticket_group_items
         if hasattr(ps, 'PlayerState'):
             rare_ticket_ids = (50, 70, 210, 220, 230, 240, 250)
             # 2026-11-17: dev-time refill (below 50 -> 99) disabled from 0.1.2 by user decision.
@@ -270,6 +444,11 @@ def install(gacha):
             JP_RARE_TICKET_REFILL = False
 
             def _ensure_rare_tickets(player):
+                try:
+                    import jp_login_bonus
+                    jp_login_bonus.migrate_special_tickets(player)
+                except Exception:  # noqa: BLE001
+                    pass
                 if not JP_RARE_TICKET_REFILL:
                     return
                 if player is None or getattr(player, 'mode', None) == 'frozen':
@@ -284,20 +463,81 @@ def install(gacha):
                     player.dirty = True
 
             orig_imp_rows = ps.PlayerState.important_item_rows
+            orig_cur_groups = ps.PlayerState.currency_groups
             orig_roll_gacha = ps.PlayerState.roll_gacha
 
             def jp_imp_rows(self):
                 _ensure_rare_tickets(self)
                 return orig_imp_rows(self)
 
+            def jp_cur_groups(self):
+                out = orig_cur_groups(self)
+                out['0dNXQa3R'] = self.item_rows()
+                return out
+
             def jp_roll_gacha(self, banner, repeats=1, ticket_id=None, offer=None):
                 _ensure_rare_tickets(self)
+                if ticket_id not in (None, '', 0, '0'):
+                    try:
+                        itid = int(ticket_id)
+                    except (TypeError, ValueError):
+                        itid = None
+                    if itid in EXTRA_TICKETS and EXTRA_TICKETS[itid][3] is not None:
+                        try:
+                            bid = int(banner.get('id') or 0)
+                        except (TypeError, ValueError):
+                            bid = 0
+                        if bid not in EXTRA_TICKETS[itid][3]:
+                            return None
                 if ticket_id not in (None, '', 0, '0') and not offer:
-                    banner = dict(banner, cost=None)
-                return orig_roll_gacha(self, banner, repeats, ticket_id, offer=offer)
+                    try:
+                        rep = max(1, int(repeats or 1))
+                    except (TypeError, ValueError):
+                        rep = 1
+                    t_banner = dict(banner, cost=None, steps=None, draws=1)
+                    res = orig_roll_gacha(self, t_banner, rep, ticket_id, offer=None)
+                    if not res:
+                        return res
+                    if rep == 10:
+                        info = ps.ticket_by_id(ticket_id)
+                        min_rar = max(4, int((info[2] if info else 3) or 3))
+                        pool = ps.expand_pool(t_banner)
+                        max_pool_rar = max((int(e.get('rarity') or 0) for e in pool), default=3)
+                        bonus_rar = min(min_rar, max_pool_rar) if max_pool_rar > 0 else min_rar
+                        bonus_banner = dict(
+                            t_banner,
+                            cost={'kind': 'free', 'amount': 0, 'draws': 1},
+                            guarantee={'rarity': bonus_rar, 'count': 1},
+                        )
+                        bonus = orig_roll_gacha(self, bonus_banner, 1, None, offer=None)
+                        if bonus and bonus.get('awards'):
+                            res['awards'].extend(bonus['awards'])
+                            if bonus.get('nv_cards'):
+                                res.setdefault('nv_cards', []).extend(bonus['nv_cards'])
+                            res['count'] = len(res['awards'])
+                            top = max((int(a.get('granted_rarity') or 1) for a in res['awards']), default=1)
+                            res['pattern_id'] = ps.effect_pattern_for(top, banner.get('id'))
+                        else:
+                            print(f'JP gacha: 10-pull bonus roll returned empty for banner {banner.get("id")!r}', flush=True)
+                        self.data.setdefault('gacha', {})['last_pull'] = res
+                    return _nvplus_pattern(res, ps, banner)
+                return _nvplus_pattern(orig_roll_gacha(self, banner, repeats, ticket_id, offer=offer), ps, banner)
 
             ps.PlayerState.important_item_rows = jp_imp_rows
+            ps.PlayerState.currency_groups = jp_cur_groups
             ps.PlayerState.roll_gacha = jp_roll_gacha
+            # Raid box summon (gacha_box.roll) draws through PlayerState.roll_gacha and then RE-derives
+            # pattern_id from the award rarity, dropping the NV+ grade for a box that hands one out.
+            try:
+                import gacha_box as _gacha_box
+                _orig_box_roll = _gacha_box.roll
+
+                def jp_box_roll(player, banner, requested_detail, repeats=1):
+                    return _nvplus_pattern(_orig_box_roll(player, banner, requested_detail, repeats),
+                                           ps, banner)
+                _gacha_box.roll = jp_box_roll
+            except Exception:  # noqa: BLE001
+                pass
     except Exception:
         pass
     # Season x series banners (build/make_jp_season_banners.py, 2026-11-16).

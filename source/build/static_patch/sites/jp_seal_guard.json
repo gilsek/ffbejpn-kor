@@ -1,0 +1,4 @@
+[
+  {"handler": "seal_guard_null_insert", "symbol": "_ZN7cocos2d12__Dictionary15setObjectUnSafeEPNS_3RefERKNSt6__ndk112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE", "kind": "replace",
+   "expect": "0xf81b0ff9", "note": "jp_seal_guard.js:41 (anchor: base+0x21d4874 == export, word 0xf81b0ff9)"}
+]

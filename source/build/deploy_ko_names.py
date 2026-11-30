@@ -3,7 +3,7 @@
 /data/local/tmp/ffbe/mst_ko/Ver*_<token>.dat (originals in mst/ stay; jp_offline.js localize() prefers mst_ko/),
 and the copies the client already installed (files/Ver*_<token>.dat) are overwritten.
 
-usage: python -I build/deploy_ko_names.py --serial <tablet-ip>:<port>
+usage: python -I build/deploy_ko_names.py --serial <device-ip>:<port>
 """
 import argparse, subprocess
 from pathlib import Path

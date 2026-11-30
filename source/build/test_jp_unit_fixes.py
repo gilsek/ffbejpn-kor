@@ -133,6 +133,294 @@ check('rename: name saved', (player().data.get('unit_storage_names') or {}).get(
       repr(player().data.get('unit_storage_names')))
 check('rename: dirty', player().dirty is True)
 
+# --- 4. _unit_rows: NV flags (k9GFaWm1, AfzP5D0K, f8vk4JrD) before 9Tbns0eI commit key ----------------
+fresh_player()
+add_unit('100031527', 900000010)   # Pure NV
+add_unit('100000327', 900000011)   # NVA NV
+unit_rows = {r['og2GHy49']: r for r in player()._unit_rows()}
+pure_row = unit_rows.get('900000010') or {}
+nva_row = unit_rows.get('900000011') or {}
+check('unit_rows pure NV: k9GFaWm1=0, AfzP5D0K=0, f8vk4JrD present',
+      pure_row.get('k9GFaWm1') == '0' and pure_row.get('AfzP5D0K') == '0'
+      and pure_row.get('f8vk4JrD') is not None,
+      repr({k: pure_row.get(k) for k in ('k9GFaWm1', 'AfzP5D0K', 'f8vk4JrD')}))
+check('unit_rows NVA NV: k9GFaWm1=1, AfzP5D0K=0, f8vk4JrD present',
+      nva_row.get('k9GFaWm1') == '1' and nva_row.get('AfzP5D0K') == '0'
+      and nva_row.get('f8vk4JrD') is not None,
+      repr({k: nva_row.get(k) for k in ('k9GFaWm1', 'AfzP5D0K', 'f8vk4JrD')}))
+check('unit_rows commit key: 9Tbns0eI is last',
+      bool(pure_row) and list(pure_row.keys())[-1] == '9Tbns0eI'
+      and bool(nva_row) and list(nva_row.keys())[-1] == '9Tbns0eI',
+      repr((list(pure_row.keys())[-2:], list(nva_row.keys())[-2:])))
+
+# --- 5. event/free NV & NVA fragment conversion + runtime F_SACRIFICE_MST enrichment ---------------------
+add_unit('100047707', 900000012)   # 레인&라스웰 (Pure NV event)
+add_unit('207001317', 900000013)   # 레노 (NVA NV event)
+sac_table = ea._mst('F_SACRIFICE_MST.ndjson', 'woghJa61')
+# Clear runtime cache id so we also exercise in-memory enrichment on empty columns
+jp_unit_fixes._ENRICHED_SACRIFICE_TABLES.discard(id(sac_table))
+saved_100047707 = dict(sac_table['100047707'])
+saved_207001317 = dict(sac_table['207001317'])
+sac_table['100047707']['1swM3H4T'] = ''
+sac_table['207001317']['q1PJQ3eE'] = ''
+
+out = ea.HANDLERS['7tWdn9zH']({'Z': 1}, {'6kvFj2Kw': [{'og2GHy49': '900000012', 'ijEey5f7': '1'}]})
+node = (out.get('6kvFj2Kw') or [{}])[0]
+check('event pure NV (100047707): conversion succeeds & grants pearl',
+      set(node) == FIVE_KEYS and '20:293000100:1' in str(node.get('1swM3H4T', ''))
+      and player().roster_row('900000012') is None,
+      repr(node))
+
+out = ea.HANDLERS['x94MnujU']({'Z': 1}, {'4Ncra9DF': [{'og2GHy49': '900000013', 'ijEey5f7': '1'}]})
+node = (out.get('4Ncra9DF') or [{}])[0]
+check('event NVA NV (207001317): conversion succeeds & grants 4 NVA pearls',
+      set(node) == FIVE_KEYS and '20:293000200:4' in str(node.get('1swM3H4T', ''))
+      and player().roster_row('900000013') is None,
+      repr(node))
+check('event enrichment matches patched MST rows',
+      sac_table['100047707'].get('1swM3H4T') == saved_100047707.get('1swM3H4T')
+      and sac_table['207001317'].get('q1PJQ3eE') == saved_207001317.get('q1PJQ3eE'),
+      repr((sac_table['100047707'], sac_table['207001317'])))
+
+# --- 6. special_party init, stale clone scrub, user_edited preservation, and drop_units pruning --------
+import copy  # noqa: E402
+fresh_player()
+sp7 = player().special_party('7')
+sp8 = player().special_party('8')
+check('special_party 7/8: initialized with empty members',
+      bool(player().data['party']['decks'][0].get('members'))
+      and all(not d.get('members') for d in sp7['decks'])
+      and all(not d.get('members') for d in sp8['decks']),
+      repr((sp7['decks'], sp8['decks'])))
+
+# Simulate an old save where special['7'] cloned party['decks'] verbatim
+add_unit('100031527', 900000020)
+story_decks = player().data['party']['decks']
+deck_id = str(story_decks[1]['id'])
+story_decks[1]['members'] = [{'member_type': 1, 'disp_order': 0, 'instance_id': '900000020'}]
+player().data['party']['special']['7'] = {
+    'decks': copy.deepcopy(story_decks),
+    'active_deck': 0,
+    'beast_decks': {},
+}
+player().groups()
+check('special_party scrub: unedited story-deck copy cleared on groups()',
+      all(not d.get('members') for d in player().data['party']['special']['7']['decks']),
+      repr(player().data['party']['special']['7']['decks']))
+story_decks[1]['members'] = []
+out = ea.HANDLERS['7tWdn9zH']({'Z': 1}, {'6kvFj2Kw': [{'og2GHy49': '900000020', 'ijEey5f7': '1'}]})
+check('special_party scrub: unit convertible after unequipping story party',
+      bool(out.get('6kvFj2Kw')) and player().roster_row('900000020') is None,
+      repr(out.get('6kvFj2Kw')))
+
+# User-edited special party is marked user_edited=True, blocks conversion, survives groups(), & prunes on drop_units
+add_unit('100031527', 900000021)
+fp.apply_party_edit(json.dumps({
+    '5Eb0Rig6': [{'r21y0YzS': deck_id, 'G4L0YIB2': 'DV2', '2A6fYiEC': '1:0:900000021'}],
+    'CN92arJK': [{'xBi3L6yR': '7', 'r21y0YzS': deck_id}],
+}))
+check('apply_party_edit: marks special deck user_edited=True',
+      player().data['party']['special']['7'].get('user_edited') is True)
+check('user_edited special deck: deploys unit & blocks conversion',
+      '900000021' in sh.deployed_unit_ids(player())
+      and not ea.HANDLERS['7tWdn9zH']({'Z': 1}, {'6kvFj2Kw': [{'og2GHy49': '900000021', 'ijEey5f7': '1'}]}).get('6kvFj2Kw')
+      and player().roster_row('900000021') is not None)
+# Even if story deck matches user_edited special deck, groups() keeps it
+story_decks[1]['members'] = [{'member_type': 1, 'disp_order': 0, 'instance_id': '900000021'}]
+player().groups()
+check('user_edited special deck: kept by groups() even if equal to story deck',
+      any(m.get('instance_id') == '900000021'
+          for d in player().data['party']['special']['7']['decks'] for m in d.get('members') or []))
+player().drop_units(['900000021'])
+check('drop_units: prunes special party decks too',
+      not any(m.get('instance_id') == '900000021'
+              for d in player().data['party']['special']['7']['decks'] for m in d.get('members') or []))
+
+# --- 7. apply_to_reply: B71MekS8 response includes F2pYJGt5 for favourited units ----------------------
+add_unit('100031527', 900000030)
+player().roster_row('900000030')['favourite'] = 1
+spec_in = {'B71MekS8': []}
+reply = player().apply_to_reply(spec_in, reply_id='testB71')
+check('apply_to_reply: F2pYJGt5 attached alongside B71MekS8',
+      reply.get('F2pYJGt5') == [{'og2GHy49': '900000030'}] and 'F2pYJGt5' not in spec_in,
+      repr(reply.get('F2pYJGt5')))
+
+# --- 8. EX bonus unlock notice persistence (HaJp14F6 + Sbwxyu75) --------------------------------------
+fresh_player()
+add_unit('100033107', 900000040)
+player().dirty = False
+expected_series = jp_unit_fixes._exbonus_series_of('100033107')
+out_ex = ea.HANDLERS['HaJp14F6']({'LhVz6aD2': []}, {'N7LA1tUj': [{'og2GHy49': '900000040'}]})
+applied_ex = player().apply_to_reply(out_ex, reply_id='HaJp14F6')
+notices_ex = applied_ex.get('Sbwxyu75') or []
+check('exbonus_update: persists notice & units and returns Sbwxyu75',
+      bool(expected_series)
+      and player().dirty is True
+      and '900000040' in player().data['exvius_exbonus']['units']
+      and player().data['exvius_exbonus']['notices'].get(expected_series) == 1
+      and {'woghJa61': expected_series, 'upv38FtD': '1'} in notices_ex,
+      repr(notices_ex))
+
+# Login/user refresh groups() also carries Sbwxyu75
+grp_notices = player().groups().get('Sbwxyu75') or []
+check('exbonus_update: groups() includes Sbwxyu75 on refresh',
+      {'woghJa61': expected_series, 'upv38FtD': '1'} in grp_notices,
+      repr(grp_notices))
+
+# Repeated HaJp14F6 call is idempotent (does not mark dirty again)
+player().dirty = False
+out_ex2 = ea.HANDLERS['HaJp14F6']({'LhVz6aD2': []}, {'N7LA1tUj': [{'og2GHy49': '900000040'}]})
+check('exbonus_update: repeated call is idempotent',
+      player().dirty is False and len(out_ex2.get('Sbwxyu75') or []) == len(notices_ex))
+
+# Unowned unit is refused cleanly without crashing
+refused_ex = ea.HANDLERS['HaJp14F6']({'LhVz6aD2': []}, {'N7LA1tUj': [{'og2GHy49': '999999999'}]})
+check('exbonus_update: unowned unit refused',
+      isinstance(refused_ex, dict) and 'Sbwxyu75' not in refused_ex,
+      repr(refused_ex))
+
+# --- 9. Trust Coin conversion (Vgi7j68T): special_party scrub, no B71MekS8/8gSkPD6b, y2BFGc4i ------
+fresh_player()
+_tc_units = player_state._load_ndjson('F_UNIT_MST.ndjson', '3HriTp6B')
+_tc_cand = next(
+    r['3HriTp6B'] for r in _tc_units.values()
+    if str(r.get('5Mgpv8hJ')) == '0' and str(r.get('Q1RJvK7r')) == '1'
+    and str(r.get('9fW0TePj')) in ('3', '4', '5', '6', '7')
+)
+_tc_u1 = add_unit(_tc_cand, 900000050)
+_tc_u1['affinity_points'] = ['1000', '']
+# Put a stale unedited copy of the story deck (with 900000050) into special['7'], then remove from story.
+player().data['party']['decks'][1]['members'] = [{'member_type': 1, 'disp_order': 0, 'instance_id': '900000050'}]
+player().special_party('7')
+player().data['party']['decks'][1]['members'] = []
+_tc_before = next(
+    (int(r.get('Qy5EvcK1') or 0) for r in player().important_item_rows() if str(r.get('2dfixko3')) == '300'),
+    0,
+)
+_tc_out = sh.HANDLERS['Vgi7j68T']({'LhVz6aD2': []}, {'gGCM0Q3h': [{'og2GHy49': '900000050'}]})
+_tc_applied = player().apply_to_reply(_tc_out, reply_id='Vgi7j68T')
+_tc_after = next(
+    (int(r.get('Qy5EvcK1') or 0) for r in player().important_item_rows() if str(r.get('2dfixko3')) == '300'),
+    0,
+)
+check('trust_coin Vgi7j68T: scrubs stale special party and removes converted unit',
+      player().roster_row('900000050') is None and _tc_after > _tc_before,
+      f'before={_tc_before} after={_tc_after} row={player().roster_row("900000050")}')
+_tc_forbidden = {'B71MekS8', '8gSkPD6b', *jp_unit_fixes.DECK_TAGS, *jp_unit_fixes.EQUIP_TAGS}
+check('trust_coin Vgi7j68T: reply omits B71MekS8/8gSkPD6b/decks/equips',
+      not any(tag in _tc_applied for tag in _tc_forbidden),
+      repr([tag for tag in _tc_forbidden if tag in _tc_applied]))
+check('trust_coin Vgi7j68T: reply carries Md0N5abE and y2BFGc4i for item 300',
+      any(r == {'2dfixko3': '300', 'Qy5EvcK1': str(_tc_after)} for r in (_tc_applied.get('Md0N5abE') or []))
+      and _tc_applied.get('y2BFGc4i') == [{'2dfixko3': '300', 'Qy5EvcK1': str(_tc_after)}],
+      repr((_tc_applied.get('y2BFGc4i'), [r for r in (_tc_applied.get('Md0N5abE') or []) if r.get('2dfixko3') == '300'])))
+
+_tc_u2 = add_unit(_tc_cand, 900000051)
+_tc_u2['affinity_points'] = ['990', '']
+_tc_refused = sh.HANDLERS['Vgi7j68T']({'LhVz6aD2': []}, {'gGCM0Q3h': [{'og2GHy49': '900000051'}]})
+check('trust_coin Vgi7j68T: refuses <1000 TMR unit and keeps it in roster',
+      player().roster_row('900000051') is not None and isinstance(_tc_refused, dict),
+      repr(player().roster_row('900000051')))
+
+# --- 10. Parade special_party('8') keeps 16 contiguous decks (0..15) -------------------------------------
+fresh_player()
+_p8_new = player().special_party('8')
+check('parade special_party(8): newly initialized has 16 decks 0..15',
+      [d['id'] for d in _p8_new['decks']] == list(range(16)) and all(not d['members'] for d in _p8_new['decks']),
+      repr([d['id'] for d in _p8_new['decks']]))
+_p8_new['decks'] = _p8_new['decks'][:10]
+player().groups()
+check('parade special_party(8): groups() pads legacy 10-deck save to 16 decks',
+      [d['id'] for d in player().data['party']['special']['8']['decks']] == list(range(16)),
+      repr([d['id'] for d in player().data['party']['special']['8']['decks']]))
+
+# --- 11. Trust Moogle pattern IDs (exvius_rewards.parse) + save auto-repair ----------------------------
+import exvius_rewards as _er
+_moogle_cases = [
+    ('10:904000115:1:100:1:0:100000000', ['', '']),
+    ('10:904000104:1:100:1:0:100000001', ['50', '']),
+    ('10:904000105:1:100:1:0:100000002', ['100', '']),
+    ('10:904000105:1:100:1:0:100000004', ['300', '']),
+    ('10:904000101:1:100:1:0:100000005', ['10', '']),
+    ('10:904000105:1:100:1:0:100000006', ['1000', '']),
+    ('10:904000105:1:100:1:0:100000007', ['400', '']),
+    ('10:904000105:1:100:1:0:100000008', ['500', '']),
+    ('10:904000104:1:100:1:0:100000011', ['50', '']),
+    ('10:906000104:1:100:1:0:0:0:1100000050', ['', '500']),
+    ('10:906000105:1:100:1:0:0:0:1100000100', ['', '1000']),
+]
+for _raw, _exp in _moogle_cases:
+    _parsed = _er.parse(_raw)[0]
+    check('moogle parse %s -> %s' % (_raw.split(':')[-1], _exp),
+          _parsed.get('affinity_points') == _exp,
+          repr(_parsed))
+
+_unit_mog = _er.parse('10:904000103:1:100:1:0:100021705')[0]
+check('moogle parse unit-specific 100021705 keeps master TMR descriptor',
+      _unit_mog.get('affinity_points') == ['1000', '']
+      and _unit_mog.get('affinity_info') == ['21:404003900:1:1000:10:30:50', ''],
+      repr(_unit_mog))
+
+import player_state as _ps
+_broken_state = _ps.default_state('100000001', 'Rain', now_ms=1789000000000)
+_broken_state['roster'] = [
+    {'instance_id': '910001', 'master_id': '904000104', 'level': 1, 'exp': 0, 'total_exp': 0,
+     'affinity_points': ['10', ''], 'affinity_info': ['70:0:0:1000:0:0:0', '']},
+    {'instance_id': '910002', 'master_id': '904000105', 'level': 1, 'exp': 0, 'total_exp': 0,
+     'affinity_points': ['20', ''], 'affinity_info': ['70:0:0:1000:0:0:0', '']},
+    {'instance_id': '910003', 'master_id': '904000105', 'level': 1, 'exp': 0, 'total_exp': 0,
+     'affinity_points': ['60', ''], 'affinity_info': ['70:0:0:1000:0:0:0', '']},
+    {'instance_id': '910004', 'master_id': '904000105', 'level': 1, 'exp': 0, 'total_exp': 0,
+     'affinity_points': ['80', ''], 'affinity_info': ['70:0:0:1000:0:0:0', '']},
+    {'instance_id': '910005', 'master_id': '904000105', 'level': 1, 'exp': 0, 'total_exp': 0,
+     'affinity_points': ['20', ''], 'affinity_info': ['21:404003900:1:1000:10:30:50', '']},
+]
+_repaired_ps = _ps.PlayerState(_broken_state)
+_rep_pts = {u['instance_id']: u['affinity_points'] for u in _repaired_ps.data['roster']}
+check('moogle save auto-repair: fixes generic 904000104/105, leaves unit-specific untouched, marks dirty',
+      _rep_pts == {
+          '910001': ['50', ''],
+          '910002': ['100', ''],
+          '910003': ['1000', ''],
+          '910004': ['500', ''],
+          '910005': ['20', ''],
+      } and _repaired_ps.dirty is True,
+      repr((_rep_pts, _repaired_ps.dirty)))
+
+# --- 8. ★7 -> NV awakening follows JP 11.0.0 rules (no Lv 120 or STMR 100% gate) -------------------------
+from ffbe_state import State
+_nva_player = _ps.PlayerState(_ps.default_state('100000001', 'Rain', now_ms=1789000000000))
+_nva_player.data['currencies']['gil'] = 1000000
+_nva_player.grant_item(20, '250000020', 25)
+_nva_player.grant_item(20, '293000200', 1)
+_nva_player.grant_item(20, '250001000', 25)
+_u_tifa1 = _nva_player.grant_unit('207000307')
+_u_reno = _nva_player.grant_unit('207001307')
+_nva_player.set_unit_level(_u_reno['instance_id'], 42)
+_u_tifa2 = _nva_player.grant_unit('207000307')
+_nva_player.set_unit_level(_u_tifa2['instance_id'], 120)
+_u_tifa2['affinity_points'] = ['1000', '1000']
+State.player = _nva_player
+_nv_h = ea.HANDLERS['Pf5C8xjJ']
+_out_tifa = _nv_h({}, {'6U5w20zk': [{'og2GHy49': _u_tifa1['instance_id'], 'KCk8u0am': '20:250000020:25,20:293000200:1', 'Knra4I19': 0}]})
+_tifa_node = (_out_tifa.get('6U5w20zk') or [{}])[0]
+_tifa_new = _nva_player.roster_row(_tifa_node.get('5u7VYNEX', ''))
+check('★7->NV Tifa Lv1/STMR0%: awakens to 207000317 and keeps level 1',
+      _tifa_new is not None and _tifa_new['master_id'] == '207000317' and int(_tifa_new['level']) == 1,
+      repr((_tifa_node, _tifa_new)))
+
+_out_reno = _nv_h({}, {'6U5w20zk': [{'og2GHy49': _u_reno['instance_id'], 'KCk8u0am': '20:250001000:25', 'Knra4I19': 0}]})
+_reno_node = (_out_reno.get('6U5w20zk') or [{}])[0]
+_reno_new = _nva_player.roster_row(_reno_node.get('5u7VYNEX', ''))
+check('★7->NV Reno (1-mat NVA) Lv42/STMR0%: awakens to 207001317',
+      _reno_new is not None and _reno_new['master_id'] == '207001317' and int(_reno_new['level']) == 42,
+      repr((_reno_node, _reno_new)))
+
+_out_short = _nv_h({}, {'6U5w20zk': [{'og2GHy49': _u_tifa2['instance_id'], 'KCk8u0am': '20:250000020:25,20:293000200:1', 'Knra4I19': 0}]})
+check('★7->NV missing materials: stays ★7',
+      (_nva_player.roster_row(_u_tifa2['instance_id']) or {}).get('master_id') == '207000307',
+      repr(_out_short.get('6U5w20zk')))
+
 # --- summary -------------------------------------------------------------------------------------------
 failed = [name for name, ok, _ in RESULTS if not ok]
 print('\n%d/%d passed' % (len(RESULTS) - len(failed), len(RESULTS)))

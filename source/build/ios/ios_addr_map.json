@@ -1,0 +1,4992 @@
+{
+  "summary": {
+    "android_only": 5,
+    "verified": 92,
+    "high": 93,
+    "low": 2,
+    "medium": 3,
+    "skip_ios": 11
+  },
+  "struct_shifts": {
+    "node": -72,
+    "scene": -104
+  },
+  "symbols": {
+    "Java_org_cocos2dx_lib_Cocos2dxRenderer_nativeOnSurfaceChanged": {
+      "status": "android_only",
+      "sites": [
+        [
+          "jp_orientation.json",
+          "orientation_surface_changed",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN10GameSprite7setSizeEff": {
+      "status": "verified",
+      "reason": "verified vtable #0x6c8/#0x6d0 + fmov s0,s8",
+      "android_elf": "0x15b4a70",
+      "ios_va": "0x10048c994",
+      "ios_off": "0x48c994",
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZN10GameSprite8getWidthEv": {
+      "status": "verified",
+      "reason": "verified GameSprite::getWidth via getImageWidth",
+      "android_elf": "0x15b48c8",
+      "ios_va": "0x10048c82c",
+      "ios_off": "0x48c82c",
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZN10GameSprite9getHeightEv": {
+      "status": "verified",
+      "reason": "verified GameSprite::getHeight via getImageHeight",
+      "android_elf": "0x15b4914",
+      "ios_va": "0x10048c878",
+      "ios_off": "0x48c878",
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZN10LoginScene15changeNextSceneEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1c3b2b0",
+      "ios_va": "0x100889e3c",
+      "ios_off": "0x889e3c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 3152,
+      "ios_size": 2812,
+      "sites": [
+        [
+          "jp_ui_override.json",
+          "uiovr_login_next",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN10LoginScene16procStateMstLoadEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1c3a004",
+      "ios_va": "0x100888cc4",
+      "ios_off": "0x888cc4",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 348,
+      "ios_size": 336,
+      "sites": [
+        [
+          "jp_ui_override.json",
+          "uiovr_mst_load",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN10MissionMst21isEnableReinforcementEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1cc5fe0",
+      "ios_va": "0x1000c27bc",
+      "ios_off": "0xc27bc",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 76,
+      "ios_size": 76,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_rematch_label",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN10ParadeUtil13getNowAreaMstEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1537afc",
+      "ios_va": "0x1007e6278",
+      "ios_off": "0x7e6278",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 100,
+      "ios_size": 104,
+      "sites": [],
+      "src": [
+        "jp_parade_res.c"
+      ]
+    },
+    "_ZN10TitleScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified TitleScene::touchEnded",
+      "android_elf": "0x1911848",
+      "ios_va": "0x100013f08",
+      "ios_off": "0x13f08",
+      "sites": [
+        [
+          "jp_title_menu.json",
+          "title_menu_touch_ended",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN10TitleScene11updateEventEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x19109d4",
+      "ios_va": "0x100013298",
+      "ios_off": "0x13298",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 960,
+      "ios_size": 736,
+      "sites": [
+        [
+          "jp_title_menu.json",
+          "title_menu_update_event",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN10TitleScene15confirmAnswerNoEi": {
+      "status": "verified",
+      "reason": "verified TitleScene::confirmAnswerNo",
+      "android_elf": "0x1911e34",
+      "ios_va": "0x100014248",
+      "ios_off": "0x14248",
+      "sites": [
+        [
+          "jp_title_menu.json",
+          "title_menu_confirm_no",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN10TitleScene16confirmAnswerYesEi": {
+      "status": "verified",
+      "reason": "verified TitleScene::confirmAnswerYes",
+      "android_elf": "0x1911e24",
+      "ios_va": "0x100014238",
+      "ios_off": "0x14238",
+      "sites": [
+        [
+          "jp_title_menu.json",
+          "title_menu_confirm_yes",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN10TitleScene17onTouchInfoButtonEv": {
+      "status": "verified",
+      "reason": "verified TitleScene::onTouchInfoButton",
+      "android_elf": "0x1910674",
+      "ios_va": "0x100012fd0",
+      "ios_off": "0x12fd0",
+      "sites": [
+        [
+          "jp_title_menu.json",
+          "title_menu_info_button",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN10TitleScene9backSceneEv": {
+      "status": "verified",
+      "reason": "verified TitleScene::backScene",
+      "android_elf": "0x19119ec",
+      "ios_va": "0x100014040",
+      "ios_off": "0x14040",
+      "sites": [],
+      "src": [
+        "jp_title_menu.c"
+      ]
+    },
+    "_ZN11BattleScene11clearBattleEb": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x161e44c",
+      "ios_va": "0x1001b223c",
+      "ios_off": "0x1b223c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 208,
+      "ios_size": 104,
+      "sites": [
+        [
+          "jp_battle_speed.json",
+          "battle_speed_clear_battle",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN11BattleScene16loopBattleScriptEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x161c530",
+      "ios_va": "0x1001b0560",
+      "ios_off": "0x1b0560",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 444,
+      "ios_size": 472,
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_btalk_loop",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN11BattleScene26setTalkWindowCursorVisibleEb": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1621070",
+      "ios_va": "0x1001b39a8",
+      "ios_off": "0x1b39a8",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 96,
+      "ios_size": 88,
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_btalk_cursor",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN11BattleSceneD2Ev": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x161915c",
+      "ios_va": "0x1001ad870",
+      "ios_off": "0x1ad870",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 584,
+      "ios_size": 484,
+      "sites": [
+        [
+          "jp_battle_speed.json",
+          "battle_speed_exit",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN11CommonUtils11getWinWidthEv": {
+      "status": "verified",
+      "reason": "verified ldr s0,[x0]; fcvtzs w0,s0",
+      "android_elf": "0x1598dc8",
+      "ios_va": "0x10067f378",
+      "ios_off": "0x67f378",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c",
+        "jp_friend_menu.c",
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN11CommonUtils12getWinHeightEv": {
+      "status": "verified",
+      "reason": "verified ldr s0,[x0,#4]; fcvtzs w0,s0",
+      "android_elf": "0x1598de8",
+      "ios_va": "0x10067f398",
+      "ios_off": "0x67f398",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c",
+        "jp_friend_menu.c",
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN11CommonUtils14isRefundPeriodEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x159ffd8",
+      "ios_va": "0x100684bc4",
+      "ios_off": "0x684bc4",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 40,
+      "ios_size": 40,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_refund_period",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN11IconMstList11getFileNameEi": {
+      "status": "verified",
+      "reason": "verified 2026-11-20: same sxtw w1 -> lookup -> vtable+0x10 -> sret x8 string copy as Android 0x1cafe84 (iOS inlines the copy); runner-up 0x1008d9c0c is a guarded singleton getter",
+      "android_elf": "0x1cafe84",
+      "ios_va": "0x1008d9d10",
+      "ios_off": "0x8d9d10",
+      "sites": [
+        [
+          "jp_ui_override.json",
+          "uiovr_icon_name",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN11LayoutCache8getWidthEv": {
+      "status": "verified",
+      "reason": "verified ICF getter ldr s0,[x0,#0x2c]",
+      "android_elf": "0x14846b0",
+      "ios_va": "0x100457df8",
+      "ios_off": "0x457df8",
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZN11LayoutCache9getHeightEv": {
+      "status": "verified",
+      "reason": "verified ICF getter ldr s0,[x0,#0x30]",
+      "android_elf": "0x14846b8",
+      "ios_va": "0x100457e00",
+      "ios_off": "0x457e00",
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZN11LayoutUtils21createStringLabelListEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEffffPKcRKN7cocos2d7Color3BEiiibibi": {
+      "status": "verified",
+      "reason": "verified LayoutUtils::createStringLabelList",
+      "android_elf": "0x1548aa8",
+      "ios_va": "0x1004ee400",
+      "ios_off": "0x4ee400",
+      "sites": [
+        [
+          "jp_talk_wrap.json",
+          "talk_repeat_create",
+          "attach"
+        ]
+      ],
+      "src": [
+        "jp_talk_wrap.c"
+      ]
+    },
+    "_ZN11LayoutUtils26getOrCreateSpriteBatchNodeERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEP13CriFileLoaderiij": {
+      "status": "verified",
+      "reason": "verified LayoutUtils::getOrCreateSpriteBatchNode",
+      "android_elf": "0x154709c",
+      "ios_va": "0x1004ecfc8",
+      "ios_off": "0x4ecfc8",
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_batch_node",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN11StringLabel4initEiPKcffffRKN7cocos2d7Color3BEiS1_i": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x15ba654",
+      "ios_va": "0x1005c5770",
+      "ios_off": "0x5c5770",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 564,
+      "ios_size": 520,
+      "sites": [
+        [
+          "jp_talk_wrap.json",
+          "talk_font_sl_init",
+          "attach"
+        ]
+      ],
+      "src": [
+        "jp_talk_wrap.c"
+      ]
+    },
+    "_ZN12GraphicUtils8fillRectEiffffRKN7cocos2d7Color3BEiib": {
+      "status": "verified",
+      "reason": "verified GraphicUtils::fillRect",
+      "android_elf": "0x1482138",
+      "ios_va": "0x10032b7cc",
+      "ios_off": "0x32b7cc",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c",
+        "jp_friend_menu.c",
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN12MenuTopScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1b8fda8",
+      "ios_va": "0x1004e6a80",
+      "ios_off": "0x4e6a80",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 1508,
+      "ios_size": 1412,
+      "sites": [
+        [
+          "jp_title_menu.json",
+          "menu_top_touch_ended",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN12MenuTopScene6setBtnEPN7cocos2d15SpriteBatchNodeES2_iiNSt6__ndk112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEES9_S9_S9_": {
+      "status": "verified",
+      "reason": "verified MenuTopScene::setBtn called 11x from setMainLayout",
+      "android_elf": "0x1b908f0",
+      "ios_va": "0x1004e7578",
+      "ios_off": "0x4e7578",
+      "sites": [
+        [
+          "jp_hide_lump.json",
+          "hide_lump_set_btn",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN12RmResumeInfo6sharedEv": {
+      "status": "verified",
+      "reason": "verified RmResumeInfo::shared singleton 0x101561890 calling ctor 0x1003e4f94",
+      "android_elf": "0x1d13f4c",
+      "ios_va": "0x1003e4f00",
+      "ios_off": "0x3e4f00",
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_rm_resume_shared",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN12RmResumeInfoC2Ev": {
+      "status": "verified",
+      "reason": "verified RmResumeInfo::RmResumeInfo via RTTI 0x1012db1c8 (vtable 0x1012db108)",
+      "android_elf": "0x1d1400c",
+      "ios_va": "0x1003e4f94",
+      "ios_off": "0x3e4f94",
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_rm_resume_ctor",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN12SpriteButton19initForChangeSpriteEiffiP10GameSpriteS1_ib": {
+      "status": "verified",
+      "reason": "verified in GachaTopScene::setListLayout callees (156B, x19=x5, x20=x3)",
+      "android_elf": "0x1589a74",
+      "ios_va": "0x1000e855c",
+      "ios_off": "0xe855c",
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_gacha_sprite_size",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN12StartupScene11updateEventEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1c37968",
+      "ios_va": "0x1004e8ab0",
+      "ios_off": "0x4e8ab0",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 1408,
+      "ios_size": 1172,
+      "sites": [
+        [
+          "jp_ui_override.json",
+          "uiovr_startup_update",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN13BattleManager10initializeEP11BattleScene": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x14231d4",
+      "ios_va": "0x100996db0",
+      "ios_off": "0x996db0",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 80,
+      "ios_size": 80,
+      "sites": [
+        [
+          "jp_battle_speed.json",
+          "battle_speed_enter",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN13GachaTopScene13initSubHeaderEv": {
+      "status": "verified",
+      "reason": "verified GachaTopScene::initSubHeader",
+      "android_elf": "0x1ab2fec",
+      "ios_va": "0x10008c9dc",
+      "ios_off": "0x8c9dc",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_top_subheader",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN13GachaTopScene13setListLayoutEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1ab3748",
+      "ios_va": "0x10008d08c",
+      "ios_off": "0x8d08c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 9636,
+      "ios_size": 9668,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_gacha_list_depth",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN13GachaTopScene16onSceneInvisibleEv": {
+      "status": "high",
+      "reason": "top=32.8 sec=12.0 vtable:_ZTV13GachaTopScene:16",
+      "android_elf": "0x1ab3174",
+      "ios_va": "0x10008cb38",
+      "ios_off": "0x8cb38",
+      "top_score": 32.8,
+      "alternatives": [
+        {
+          "ios": "0x1006f103c",
+          "score": 12.0,
+          "size": 24,
+          "ev": [
+            "callee_anchor:0x1b28bfc",
+            "callee_anchor:0x16b29c0",
+            "imm:1.00",
+            "op0:stp x29"
+          ]
+        },
+        {
+          "ios": "0x1005ad054",
+          "score": 12.0,
+          "size": 24,
+          "ev": [
+            "callee_anchor:0x1b28bfc",
+            "callee_anchor:0x16b29c0",
+            "imm:1.00",
+            "op0:stp x29"
+          ]
+        },
+        {
+          "ios": "0x1001d48dc",
+          "score": 12.0,
+          "size": 24,
+          "ev": [
+            "callee_anchor:0x1b28bfc",
+            "callee_anchor:0x16b29c0",
+            "imm:1.00",
+            "op0:stp x29"
+          ]
+        }
+      ],
+      "evidence": [
+        "callee_anchor:0x1b28bfc",
+        "callee_anchor:0x16b29c0",
+        "vtable:_ZTV13GachaTopScene:16",
+        "cls_loc:0x10008bc24",
+        "imm:1.00",
+        "op0:stp x29"
+      ],
+      "a_size": 24,
+      "ios_size": 24,
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_scene_invisible",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN13GachaTopScene6setTabENS_9GACHA_TABE": {
+      "status": "verified",
+      "reason": "verified GachaTopScene::setTab",
+      "android_elf": "0x1ab319c",
+      "ios_va": "0x10008cb5c",
+      "ios_off": "0x8cb5c",
+      "sites": [],
+      "src": [
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN13GachaTopSceneD1Ev": {
+      "status": "verified",
+      "reason": "verified GachaTopScene::~GachaTopScene",
+      "android_elf": "0x1ab1ec4",
+      "ios_va": "0x10008bb94",
+      "ios_off": "0x8bb94",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_scene_dtor",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN13TicketMstList13getObjectListEP14GachaDetailMst": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1cddaa8",
+      "ios_va": "0x100362180",
+      "ios_off": "0x362180",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 436,
+      "ios_size": 400,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_ticket_mst_list",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN14AreaMapManager16setLayoutAreaMapEP9GameScene": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a41a38",
+      "ios_va": "0x10035ef7c",
+      "ios_off": "0x35ef7c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 2532,
+      "ios_size": 2376,
+      "sites": [
+        [
+          "jp_parade_res.json",
+          "parade_set_layout_area_map",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN14AreaMapManager19bindAreaMapCpkAsyncEP7AreaMst": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a43838",
+      "ios_va": "0x100360ac8",
+      "ios_off": "0x360ac8",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 480,
+      "ios_size": 424,
+      "sites": [
+        [
+          "jp_parade_res.json",
+          "parade_bind_area_map",
+          "replace"
+        ]
+      ],
+      "src": [
+        "jp_parade_res.c"
+      ]
+    },
+    "_ZN14AreaMapManager6sharedEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a3db80",
+      "ios_va": "0x10035b280",
+      "ios_off": "0x35b280",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 120,
+      "ios_size": 120,
+      "sites": [],
+      "src": [
+        "jp_parade_res.c"
+      ]
+    },
+    "_ZN14CustomLabelTTF6createEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPKcfRKN7cocos2d4RectEi": {
+      "status": "verified",
+      "reason": "verified CustomLabelTTF::create",
+      "android_elf": "0x15bb018",
+      "ios_va": "0x1008c0f40",
+      "ios_off": "0x8c0f40",
+      "sites": [
+        [
+          "jp_talk_wrap.json",
+          "talk_font_cl_create",
+          "attach"
+        ]
+      ],
+      "src": [
+        "jp_talk_wrap.c"
+      ]
+    },
+    "_ZN14EncountLogList13getEncountNumEii": {
+      "status": "verified",
+      "reason": "verified EncountLogList::getEncountNum",
+      "android_elf": "0x1579ba8",
+      "ios_va": "0x1000357d4",
+      "ios_off": "0x357d4",
+      "sites": [
+        [
+          "jp_encount.json",
+          "encount_num_zero",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN14GachaDetailMst11isUseTicketEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1cd00ec",
+      "ios_va": "0x100288640",
+      "ios_off": "0x288640",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 56,
+      "ios_size": 56,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_ticket_no_group",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN14GachaDetailMst17isTicketOnlyGachaEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1ccf7e8",
+      "ios_va": "0x10028804c",
+      "ios_off": "0x28804c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 48,
+      "ios_size": 48,
+      "sites": [
+        [
+          "jp_stepup_tab.json",
+          "stepup_ticket_only",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN14LoginBonusUtil24getNextLoginBonusSceneIdEi": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x14e65c4",
+      "ios_va": "0x100716550",
+      "ios_off": "0x716550",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 244,
+      "ios_size": 184,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_login_bonus_next_scene",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN14UserConfigInfo18getMessageAutoModeEv": {
+      "status": "verified",
+      "reason": "verified UserConfigInfo::getMessageAutoMode()",
+      "android_elf": "0x1da6f9c",
+      "ios_va": "0x10037bfe8",
+      "ios_off": "0x37bfe8",
+      "sites": [],
+      "src": [
+        "jp_auto_wait.c"
+      ]
+    },
+    "_ZN14UserConfigInfo6sharedEv": {
+      "status": "verified",
+      "reason": "verified UserConfigInfo::shared() singleton",
+      "android_elf": "0x1da6a34",
+      "ios_va": "0x10037bc68",
+      "ios_off": "0x37bc68",
+      "sites": [],
+      "src": [
+        "jp_auto_wait.c"
+      ]
+    },
+    "_ZN15LayoutCacheList9getObjectERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE": {
+      "status": "verified",
+      "reason": "verified LayoutCacheList::getObject",
+      "android_elf": "0x147a290",
+      "ios_va": "0x1008bbe68",
+      "ios_off": "0x8bbe68",
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_gacha_last_lc",
+          "replace"
+        ]
+      ],
+      "src": [
+        "jp_event_menu.c"
+      ]
+    },
+    "_ZN15ParadeAreaScene10initializeEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x188fac0",
+      "ios_va": "0x1009d722c",
+      "ios_off": "0x9d722c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 424,
+      "ios_size": 440,
+      "sites": [
+        [
+          "jp_parade_res.json",
+          "parade_area_init",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN15ResultBaseScene13setRematchBtnEiiiii": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x17fd8a0",
+      "ios_va": "0x100712520",
+      "ios_off": "0x712520",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 2608,
+      "ios_size": 2440,
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZN15StringLabelList9addObjectEP11StringLabel": {
+      "status": "verified",
+      "reason": "verified StringLabelList::addObject reading [x20,#0x2dc]=EXVKR_NODE_OFF(0x324)",
+      "android_elf": "0x14c47c0",
+      "ios_va": "0x1005d1e70",
+      "ios_off": "0x5d1e70",
+      "sites": [
+        [
+          "jp_talk_wrap.json",
+          "talk_repeat_add",
+          "attach"
+        ]
+      ],
+      "src": [
+        "jp_talk_wrap.c"
+      ]
+    },
+    "_ZN15WaveBattleScene24switchWaveBattleProgressEv": {
+      "status": "verified",
+      "reason": "verified WaveBattleScene::switchWaveBattleProgress calling playSystemSe(0x46) and BattleScene::clearBattle(1) at 0x1001b223c",
+      "android_elf": "0x162f0b4",
+      "ios_va": "0x1000b6300",
+      "ios_off": "0xb6300",
+      "a_size": 104,
+      "ios_size": 104,
+      "sites": [
+        [
+          "jp_battle_speed.json",
+          "battle_speed_wave_progress",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN16CriFileInstaller11addLoadFileERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_S8_iii": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x15a9b80",
+      "ios_va": "0x100630e0c",
+      "ios_off": "0x630e0c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 476,
+      "ios_size": 580,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_add_load_file",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN16CriFileInstaller17addLoadFailedFileEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x15aa068",
+      "ios_va": "0x100631338",
+      "ios_off": "0x631338",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 560,
+      "ios_size": 416,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_add_load_failed",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN16GachaDetailScene13initSubHeaderEv": {
+      "status": "verified",
+      "reason": "verified GachaDetailScene::initSubHeader reading [x0,#0x4e8]=EXVKR_SCENE_OFF(0x550)",
+      "android_elf": "0x1af9e50",
+      "ios_va": "0x1006f0bfc",
+      "ios_off": "0x6f0bfc",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_title_detail",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN16GachaDetailScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi": {
+      "status": "verified",
+      "reason": "verified GachaDetailScene::setSubHeaderUiLabel",
+      "android_elf": "0x1af9f64",
+      "ios_va": "0x1006f0cec",
+      "ios_off": "0x6f0cec",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_subheader_detail",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN16GateMissionScene11initConnectEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1bc46fc",
+      "ios_va": "0x10077c7e8",
+      "ios_off": "0x77c7e8",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 192,
+      "ios_size": 200,
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_mission_connect",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN16ParadeEntryScene10setAreaMstEP7AreaMst": {
+      "status": "verified",
+      "reason": "verified ParadeEntryScene::setAreaMst",
+      "android_elf": "0x188a2ec",
+      "ios_va": "0x1008c6fc0",
+      "ios_off": "0x8c6fc0",
+      "sites": [
+        [
+          "jp_parade_res.json",
+          "parade_entry_area",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN17BasePartyInfoList8getCountEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1d333ac",
+      "ios_va": "0x100076c04",
+      "ios_off": "0x76c04",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 16,
+      "ios_size": 16,
+      "sites": [],
+      "src": [
+        "jp_parade_res.c"
+      ]
+    },
+    "_ZN17GachaConfirmScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi": {
+      "status": "verified",
+      "reason": "verified GachaConfirmScene::setSubHeaderUiLabel",
+      "android_elf": "0x1af1e74",
+      "ios_va": "0x1002e297c",
+      "ios_off": "0x2e297c",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_subheader_confirm",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN17SealAreaListScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x19a1028",
+      "ios_va": "0x1008affd0",
+      "ios_off": "0x8affd0",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 1652,
+      "ios_size": 1528,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_sealroom_enter",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN17SealAreaListScene19checkRoutineConnectEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x19a0d10",
+      "ios_va": "0x1008afd24",
+      "ios_off": "0x8afd24",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 196,
+      "ios_size": 196,
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_seal_routine",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN17UserPartyDeckList16getObjectAtIndexEi": {
+      "status": "low",
+      "reason": "top=20.375 sec=17.172 strong=6",
+      "android_elf": "0x1d40c64",
+      "ios_va": "0x1006118d0",
+      "ios_off": "0x6118d0",
+      "top_score": 20.375,
+      "alternatives": [
+        {
+          "ios": "0x100611364",
+          "score": 17.172,
+          "size": 76,
+          "ev": [
+            "caller_anchor:0x1aa5fe4",
+            "caller_anchor:0x18cebdc",
+            "caller_anchor:0x1d51df0",
+            "caller_anchor:0x1616f94"
+          ]
+        },
+        {
+          "ios": "0x10002c178",
+          "score": 13.05,
+          "size": 24,
+          "ev": [
+            "caller_anchor:0x1aa5fe4",
+            "caller_anchor:0x1d51df0",
+            "caller_anchor:0x1616f94",
+            "caller_anchor:0x1635998"
+          ]
+        },
+        {
+          "ios": "0x100076cbc",
+          "score": 11.195,
+          "size": 120,
+          "ev": [
+            "caller_anchor:0x1aa5fe4",
+            "caller_anchor:0x18cebdc",
+            "caller_anchor:0x1635998"
+          ]
+        }
+      ],
+      "evidence": [
+        "caller_anchor:0x1aa5fe4",
+        "caller_anchor:0x18cebdc",
+        "caller_anchor:0x1d51df0",
+        "caller_anchor:0x1616f94",
+        "caller_anchor:0x1634e54",
+        "caller_anchor:0x1635998",
+        "cls_loc:0x100611504"
+      ],
+      "a_size": 64,
+      "ios_size": 44,
+      "sites": [],
+      "src": [
+        "jp_parade_res.c"
+      ]
+    },
+    "_ZN17UserPartyDeckList6sharedEv": {
+      "status": "low",
+      "reason": "top=209.896 sec=155.559 strong=15",
+      "android_elf": "0x1d403c8",
+      "ios_va": "0x100611364",
+      "ios_off": "0x611364",
+      "top_score": 209.896,
+      "alternatives": [
+        {
+          "ios": "0x100611858",
+          "score": 155.559,
+          "size": 120,
+          "ev": [
+            "caller_anchor:0x1e7de04",
+            "caller_anchor:0x197fe10",
+            "caller_anchor:0x1d4d81c",
+            "caller_anchor:0x190fc2c"
+          ]
+        },
+        {
+          "ios": "0x10002c178",
+          "score": 117.587,
+          "size": 24,
+          "ev": [
+            "caller_anchor:0x1e7de04",
+            "caller_anchor:0x1b88808",
+            "caller_anchor:0x1d4d81c",
+            "caller_anchor:0x190fc2c"
+          ]
+        },
+        {
+          "ios": "0x100076cbc",
+          "score": 95.259,
+          "size": 120,
+          "ev": [
+            "caller_anchor:0x197fe10",
+            "caller_anchor:0x1d4d81c",
+            "caller_anchor:0x190fc2c",
+            "caller_anchor:0x197482c"
+          ]
+        }
+      ],
+      "evidence": [
+        "caller_anchor:0x1e7de04",
+        "caller_anchor:0x1b88808",
+        "caller_anchor:0x197fe10",
+        "caller_anchor:0x1d4d81c",
+        "caller_anchor:0x163f824",
+        "caller_anchor:0x190fc2c",
+        "caller_anchor:0x197482c",
+        "caller_anchor:0x1972638",
+        "caller_anchor:0x197e438",
+        "caller_anchor:0x183523c",
+        "caller_anchor:0x1aa3644",
+        "caller_anchor:0x1571850",
+        "caller_anchor:0x1634e54",
+        "caller_anchor:0x1b50654",
+        "caller_anchor:0x1b8e454"
+      ],
+      "a_size": 136,
+      "ios_size": 76,
+      "sites": [],
+      "src": [
+        "jp_parade_res.c"
+      ]
+    },
+    "_ZN18FriendSuggestScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified FriendSuggestScene::touchBegan",
+      "android_elf": "0x17b9c14",
+      "ios_va": "0x1007c95c8",
+      "ios_off": "0x7c95c8",
+      "sites": [
+        [
+          "jp_friend_menu.json",
+          "frd_touch_began",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18FriendSuggestScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified FriendSuggestScene::touchEnded",
+      "android_elf": "0x17b9c94",
+      "ios_va": "0x1007c9648",
+      "ios_off": "0x7c9648",
+      "sites": [
+        [
+          "jp_friend_menu.json",
+          "frd_touch_ended",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18FriendSuggestScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified FriendSuggestScene::touchMoved",
+      "android_elf": "0x17b9c54",
+      "ios_va": "0x1007c9608",
+      "ios_off": "0x7c9608",
+      "sites": [
+        [
+          "jp_friend_menu.json",
+          "frd_touch_moved",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18FriendSuggestScene13initSubHeaderEv": {
+      "status": "verified",
+      "reason": "verified FriendSuggestScene::initSubHeader via FRIEND_SUGGEST",
+      "android_elf": "0x17b87a8",
+      "ios_va": "0x1007c82dc",
+      "ios_off": "0x7c82dc",
+      "sites": [
+        [
+          "jp_friend_menu.json",
+          "frd_init_subheader",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18FriendSuggestScene16onSceneInvisibleEv": {
+      "status": "verified",
+      "reason": "verified FriendSuggestScene::onSceneInvisible",
+      "android_elf": "0x17b8b6c",
+      "ios_va": "0x1007c8668",
+      "ios_off": "0x7c8668",
+      "sites": [
+        [
+          "jp_friend_menu.json",
+          "frd_scene_invisible",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18FriendSuggestScene18checkConnectResultEv": {
+      "status": "verified",
+      "reason": "verified FriendSuggestScene::checkConnectResult via FRIEND_SUGGEST_MARGIN_TIME",
+      "android_elf": "0x17b7e9c",
+      "ios_va": "0x1007c7a50",
+      "ios_off": "0x7c7a50",
+      "sites": [
+        [
+          "jp_friend_menu.json",
+          "frd_check_connect",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18FriendSuggestSceneD1Ev": {
+      "status": "verified",
+      "reason": "verified FriendSuggestScene dtor after ctor 0x1007c78f4",
+      "android_elf": "0x17b7d88",
+      "ios_va": "0x1007c795c",
+      "ios_off": "0x7c795c",
+      "sites": [
+        [
+          "jp_friend_menu.json",
+          "frd_scene_dtor",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18GachaDetailScrlObj14updatePositionEff": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1b02830",
+      "ios_va": "0x10014a014",
+      "ios_off": "0x14a014",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 376,
+      "ios_size": 332,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_gacha_scrl_pos",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18GachaDetailScrlObj9addObjectEiff": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1b02644",
+      "ios_va": "0x100149e5c",
+      "ios_off": "0x149e5c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 452,
+      "ios_size": 400,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_gacha_scrl_add",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18GachaDetailScrlObjD1Ev": {
+      "status": "verified",
+      "reason": "verified vtable slot[2] of GachaDetailScrlObj",
+      "android_elf": "0x1b025a4",
+      "ios_va": "0x100149e2c",
+      "ios_off": "0x149e2c",
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_gacha_scrl_del",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18ParadeDungeonScene10initializeEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1899430",
+      "ios_va": "0x10006e0dc",
+      "ios_off": "0x6e0dc",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 1672,
+      "ios_size": 1600,
+      "sites": [
+        [
+          "jp_parade_res.json",
+          "parade_dungeon_init",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18ParadeDungeonScene9loadFilesEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x189906c",
+      "ios_va": "0x10006dd60",
+      "ios_off": "0x6dd60",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 824,
+      "ios_size": 784,
+      "sites": [
+        [
+          "jp_parade_res.json",
+          "parade_dungeon_load_files",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18ResultSummaryScene16getDropItemCountEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1809cf4",
+      "ios_va": "0x10092d928",
+      "ios_off": "0x92d928",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 264,
+      "ios_size": 264,
+      "sites": [],
+      "src": [
+        "jp_raid_result_scroll.c"
+      ]
+    },
+    "_ZN18ShopBannerScrlList9addBannerEP9BannerMsti": {
+      "status": "high",
+      "reason": "top=7.914 sec=4.51 strong=2",
+      "android_elf": "0x1545094",
+      "ios_va": "0x1003d3734",
+      "ios_off": "0x3d3734",
+      "top_score": 7.914,
+      "alternatives": [
+        {
+          "ios": "0x100469478",
+          "score": 4.51,
+          "size": 248,
+          "ev": [
+            "caller_anchor:0x1a42720",
+            "imm:0.25"
+          ]
+        },
+        {
+          "ios": "0x100cb1090",
+          "score": 4.213,
+          "size": 176,
+          "ev": [
+            "caller_anchor:0x1a42720",
+            "imm:0.20"
+          ]
+        },
+        {
+          "ios": "0x1004ed1fc",
+          "score": 4.2,
+          "size": 228,
+          "ev": [
+            "caller_anchor:0x1a42720",
+            "imm:0.25"
+          ]
+        }
+      ],
+      "evidence": [
+        "str:shop_top_banner_light.png",
+        "caller_anchor:0x1a42720",
+        "cls_loc:0x1003d396c",
+        "const:3",
+        "imm:0.14"
+      ],
+      "a_size": 556,
+      "ios_size": 548,
+      "sites": [
+        [
+          "jp_ui_override.json",
+          "uiovr_shop_banner_add",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN19GachaBoxDetailScene13initSubHeaderEv": {
+      "status": "verified",
+      "reason": "verified GachaBoxDetailScene::initSubHeader reading [x0,#0x4f0]=EXVKR_SCENE_OFF(0x558)",
+      "android_elf": "0x1aed6a0",
+      "ios_va": "0x10002892c",
+      "ios_off": "0x2892c",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_title_box",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN19GachaPayDetailScene13initSubHeaderEv": {
+      "status": "verified",
+      "reason": "verified GachaPayDetailScene::initSubHeader reading [x0,#0x538]=EXVKR_SCENE_OFF(0x5a0)",
+      "android_elf": "0x1ad466c",
+      "ios_va": "0x100848bbc",
+      "ios_off": "0x848bbc",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_title_pay",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN19GachaPayDetailScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi": {
+      "status": "verified",
+      "reason": "verified GachaPayDetailScene::setSubHeaderUiLabel",
+      "android_elf": "0x1ad4710",
+      "ios_va": "0x100848c3c",
+      "ios_off": "0x848c3c",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_subheader_pay",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN19LoginBonusBaseScene11updateEventEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1b94524",
+      "ios_va": "0x1004ac3a8",
+      "ios_off": "0x4ac3a8",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 732,
+      "ios_size": 612,
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_lb_base_update",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN19LoginBonusBaseScene16isObjectAnimatedEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1b948c0",
+      "ios_va": "0x1004ac688",
+      "ios_off": "0x4ac688",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 264,
+      "ios_size": 248,
+      "sites": [],
+      "src": [
+        "jp_qol.c"
+      ]
+    },
+    "_ZN19LoginBonusBaseScene26forceFinishAnimationAllObjEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1b94bc4",
+      "ios_va": "0x1004ac92c",
+      "ios_off": "0x4ac92c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 272,
+      "ios_size": 252,
+      "sites": [],
+      "src": [
+        "jp_qol.c"
+      ]
+    },
+    "_ZN19ParadeEventInfoList6sharedEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1d29878",
+      "ios_va": "0x1004697e8",
+      "ios_off": "0x4697e8",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 144,
+      "ios_size": 140,
+      "sites": [],
+      "src": [
+        "jp_parade_res.c"
+      ]
+    },
+    "_ZN20DownloadConfirmScene11updateEventEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a17aa8",
+      "ios_va": "0x10030ec58",
+      "ios_off": "0x30ec58",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 1584,
+      "ios_size": 1736,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_download_confirm",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN20FriendSuggestRequestC1Ev": {
+      "status": "verified",
+      "reason": "verified FriendSuggestRequest ctor before getRequestID iAs67PhJ",
+      "android_elf": "0x1e0d328",
+      "ios_va": "0x10019e68c",
+      "ios_off": "0x19e68c",
+      "sites": [],
+      "src": [
+        "jp_friend_menu.c"
+      ]
+    },
+    "_ZN20SpDungeonCondMstList6sharedEv": {
+      "status": "verified",
+      "reason": "verified SpDungeonCondMstList::shared singleton vtable 0x10136f970",
+      "android_elf": "0x1c894c8",
+      "ios_va": "0x100685ec8",
+      "ios_off": "0x685ec8",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c"
+      ]
+    },
+    "_ZN20TotalLoginBonusScene11updateEventEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1b9a008",
+      "ios_va": "0x100128f00",
+      "ios_off": "0x128f00",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 1176,
+      "ios_size": 1072,
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_lb_total_update",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN20TotalLoginBonusScene9backSceneEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1b9ab94",
+      "ios_va": "0x10012997c",
+      "ios_off": "0x12997c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 376,
+      "ios_size": 372,
+      "sites": [],
+      "src": [
+        "jp_qol.c"
+      ]
+    },
+    "_ZN22ParadePartyCommonScene15getActiveDeckNoEv": {
+      "status": "medium",
+      "reason": "top=7.025 sec=4.85 strong=1",
+      "android_elf": "0x187f560",
+      "ios_va": "0x1003a6a84",
+      "ios_off": "0x3a6a84",
+      "top_score": 7.025,
+      "alternatives": [
+        {
+          "ios": "0x1000d869c",
+          "score": 4.85,
+          "size": 80,
+          "ev": [
+            "caller_anchor:0x1988f24",
+            "imm:0.33"
+          ]
+        },
+        {
+          "ios": "0x100223398",
+          "score": 4.463,
+          "size": 108,
+          "ev": [
+            "caller_anchor:0x1988f24",
+            "imm:0.17"
+          ]
+        },
+        {
+          "ios": "0x100227ac8",
+          "score": 3.508,
+          "size": 528,
+          "ev": [
+            "caller_anchor:0x1988f24",
+            "imm:0.10"
+          ]
+        }
+      ],
+      "evidence": [
+        "caller_anchor:0x1988f24",
+        "cls_loc:0x1003a4ce8",
+        "imm:1.00"
+      ],
+      "a_size": 128,
+      "ios_size": 120,
+      "sites": [],
+      "src": [
+        "jp_parade_res.c"
+      ]
+    },
+    "_ZN22RaidResultSummaryScene16getDropItemCountEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1b4acec",
+      "ios_va": "0x1001f2384",
+      "ios_off": "0x1f2384",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 252,
+      "ios_size": 252,
+      "sites": [
+        [
+          "jp_raid_result_scroll.json",
+          "raid_result_scroll_drop_count",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN22UserVisionCardInfoList12updateObjectEP18UserVisionCardInfo": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1d3023c",
+      "ios_va": "0x100132aac",
+      "ios_off": "0x132aac",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 92,
+      "ios_size": 92,
+      "sites": [
+        [
+          "jp_vc_guard.json",
+          "vc_guard_update_object",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN22UserVisionCardInfoList15addUserVcObjectEP18UserVisionCardInfoRKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1d3015c",
+      "ios_va": "0x1001329dc",
+      "ios_off": "0x1329dc",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 48,
+      "ios_size": 60,
+      "sites": [
+        [
+          "jp_vc_guard.json",
+          "vc_guard_add_user_vc_object",
+          "attach"
+        ]
+      ],
+      "src": [
+        "jp_vc_guard.c"
+      ]
+    },
+    "_ZN22UserVisionCardInfoList16calcUserVcStatusEP18UserVisionCardInfo": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1d3018c",
+      "ios_va": "0x100132a18",
+      "ios_off": "0x132a18",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 176,
+      "ios_size": 148,
+      "sites": [],
+      "src": [
+        "jp_vc_guard.c"
+      ]
+    },
+    "_ZN22UserVisionCardInfoList6sharedEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1d2fa10",
+      "ios_va": "0x10013238c",
+      "ios_off": "0x13238c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 144,
+      "ios_size": 140,
+      "sites": [],
+      "src": [
+        "jp_vc_guard.c"
+      ]
+    },
+    "_ZN22VisionCardMixMainScene17setLayoutBaseCardEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x197df44",
+      "ios_va": "0x1001445c4",
+      "ios_off": "0x1445c4",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 5328,
+      "ios_size": 7412,
+      "sites": [
+        [
+          "jp_vc_guard.json",
+          "vc_guard_set_layout_base_card",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN23GachaTicketConfirmScene13initSubHeaderEv": {
+      "status": "verified",
+      "reason": "verified GachaTicketConfirmScene::initSubHeader reading [x0,#0x4e0]=EXVKR_SCENE_OFF(0x548)",
+      "android_elf": "0x1b046e8",
+      "ios_va": "0x1005b8668",
+      "ios_off": "0x5b8668",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_title_ticket",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN23GachaTicketConfirmScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi": {
+      "status": "verified",
+      "reason": "verified GachaTicketConfirmScene::setSubHeaderUiLabel",
+      "android_elf": "0x1b047ec",
+      "ios_va": "0x1005b8754",
+      "ios_off": "0x5b8754",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_subheader_ticket",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN25RoutineWorldUpdateRequestC1Ev": {
+      "status": "verified",
+      "reason": "verified RoutineWorldUpdateRequest ctor vtable 0x101256910",
+      "android_elf": "0x1e14db4",
+      "ios_va": "0x1001a1274",
+      "ios_off": "0x1a1274",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c"
+      ]
+    },
+    "_ZN26ParadeReadyForMissionScene17touchMissionStartEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1888bc0",
+      "ios_va": "0x100227ac8",
+      "ios_off": "0x227ac8",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 688,
+      "ios_size": 528,
+      "sites": [
+        [
+          "jp_parade_res.json",
+          "parade_touch_mission_start",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN26UserVisionCardInfoResponseC1Ev": {
+      "status": "verified",
+      "reason": "verified UserVisionCardInfoResponse::UserVisionCardInfoResponse",
+      "android_elf": "0x1dc8f48",
+      "ios_va": "0x10030b56c",
+      "ios_off": "0x30b56c",
+      "sites": [
+        [
+          "jp_vc_guard.json",
+          "vc_guard_resp_ctor",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN7cocos2d11PoolManager11getInstanceEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x2167614",
+      "ios_va": "0x100cc1474",
+      "ios_off": "0xcc1474",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 204,
+      "ios_size": 140,
+      "sites": [
+        [
+          "jp_ui_override.json",
+          "uiovr_pool_mgr",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN7cocos2d12__Dictionary12objectForKeyERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x21d3fdc",
+      "ios_va": "0x100cb84a0",
+      "ios_off": "0xcb84a0",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 692,
+      "ios_size": 684,
+      "sites": [],
+      "src": [
+        "jp_vc_guard.c"
+      ]
+    },
+    "_ZN7cocos2d12__Dictionary15setObjectUnSafeEPNS_3RefERKNSt6__ndk112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x21d4874",
+      "ios_va": "0x100cb8bc4",
+      "ios_off": "0xcb8bc4",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 1480,
+      "ios_size": 1188,
+      "sites": [
+        [
+          "jp_seal_guard.json",
+          "seal_guard_null_insert",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN7cocos2d3Ref11autoreleaseEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x218cb08",
+      "ios_va": "0x100d537e8",
+      "ios_off": "0xd537e8",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 48,
+      "ios_size": 48,
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZN7cocos2d3Ref6retainEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x218ca7c",
+      "ios_va": "0x100d5375c",
+      "ios_off": "0xd5375c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 16,
+      "ios_size": 16,
+      "sites": [],
+      "src": [
+        "jp_vc_guard.c"
+      ]
+    },
+    "_ZN7cocos2d4Node12setPositionXEf": {
+      "status": "verified",
+      "reason": "verified vtable slot[29]",
+      "android_elf": "0x2121b2c",
+      "ios_va": "0x100ce9ca8",
+      "ios_off": "0xce9ca8",
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZN7cocos2d4Node12setPositionYEf": {
+      "status": "verified",
+      "reason": "verified vtable slot[31]",
+      "android_elf": "0x2121b6c",
+      "ios_va": "0x100ce9cdc",
+      "ios_off": "0xce9cdc",
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZN7cocos2d4Node14stopAllActionsEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x2120ef4",
+      "ios_va": "0x100ce956c",
+      "ios_off": "0xce956c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 20,
+      "ios_size": 20,
+      "sites": [],
+      "src": [
+        "jp_ui_override_art.c"
+      ]
+    },
+    "_ZN7cocos2d5Image17initWithImageDataEPKhl": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x215b7d8",
+      "ios_va": "0x100cb1b40",
+      "ios_off": "0xcb1b40",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 556,
+      "ios_size": 456,
+      "sites": [
+        [
+          "jp_ui_override.json",
+          "uiovr_image_data",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN7cocos2d5ImageD2Ev": {
+      "status": "verified",
+      "reason": "verified Image::~Image D2Ev right before initWithImageData (0x100cb1b40)",
+      "android_elf": "0x215b5f0",
+      "ios_va": "0x100cb19b8",
+      "ios_off": "0xcb19b8",
+      "sites": [
+        [
+          "jp_ui_override.json",
+          "uiovr_image_dtor",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN7cocos2d5Label13enableOutlineERKNS_7Color4BEi": {
+      "status": "verified",
+      "reason": "verified Label::enableOutline using [x20,#0x454]=EXVKR_NODE_OFF(0x49c)",
+      "android_elf": "0x21143d8",
+      "ios_va": "0x100d0d9f8",
+      "ios_off": "0xd0d9f8",
+      "sites": [],
+      "src": [
+        "jp_talk_wrap.c"
+      ]
+    },
+    "_ZN7cocos2d6GLView12setFrameSizeEff": {
+      "status": "skip_ios",
+      "android_elf": "0x215a61c",
+      "reason": "used only in #ifndef __APPLE__ in jp_orientation.c",
+      "sites": [],
+      "src": [
+        "jp_orientation.c"
+      ]
+    },
+    "_ZN7cocos2d6GLView26updateDesignResolutionSizeEv": {
+      "status": "skip_ios",
+      "android_elf": "0x215a47c",
+      "reason": "used only in #ifndef __APPLE__ in jp_orientation.c",
+      "sites": [],
+      "src": [
+        "jp_orientation.c"
+      ]
+    },
+    "_ZN7cocos2d7__Array9addObjectEPNS_3RefE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x21d2f50",
+      "ios_va": "0x100d62704",
+      "ios_off": "0xd62704",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 8,
+      "ios_size": 8,
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZN7cocos2d8Director11getInstanceEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x21766b0",
+      "ios_va": "0x100cd8c8c",
+      "ios_off": "0xcd8c8c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 84,
+      "ios_size": 84,
+      "sites": [],
+      "src": [
+        "jp_orientation.c"
+      ]
+    },
+    "_ZN7cocos2d8Director11setViewportEv": {
+      "status": "skip_ios",
+      "android_elf": "0x2179044",
+      "reason": "used only in #ifndef __APPLE__ in jp_orientation.c",
+      "sites": [],
+      "src": [
+        "jp_orientation.c"
+      ]
+    },
+    "_ZN7cocos2d8Director12replaceSceneEPNS_5SceneE": {
+      "status": "medium",
+      "reason": "top=11.916 sec=8.787 strong=3",
+      "android_elf": "0x217a010",
+      "ios_va": "0x100cdaf88",
+      "ios_off": "0xcdaf88",
+      "top_score": 11.916,
+      "alternatives": [
+        {
+          "ios": "0x100cda188",
+          "score": 8.787,
+          "size": 396,
+          "ev": [
+            "callee_anchor:0x228ca7c",
+            "callee_anchor:0x228ca8c",
+            "cls_loc:0x100cdb404",
+            "imm:0.12"
+          ]
+        },
+        {
+          "ios": "0x1004b682c",
+          "score": 8.005,
+          "size": 404,
+          "ev": [
+            "callee_anchor:0x228ca7c",
+            "callee_anchor:0x228ca8c",
+            "imm:0.40"
+          ]
+        },
+        {
+          "ios": "0x1006c787c",
+          "score": 7.896,
+          "size": 420,
+          "ev": [
+            "callee_anchor:0x228ca7c",
+            "callee_anchor:0x228ca8c",
+            "imm:0.17"
+          ]
+        }
+      ],
+      "evidence": [
+        "callee_anchor:0x228ca7c",
+        "callee_anchor:0x228ca8c",
+        "caller_anchor:0x16e09c8",
+        "cls_loc:0x100cdb404",
+        "imm:0.60"
+      ],
+      "a_size": 396,
+      "ios_size": 288,
+      "sites": [
+        [
+          "jp_battle_speed.json",
+          "battle_speed_replace_scene",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN7cocos2d8Director8popSceneEv": {
+      "status": "medium",
+      "reason": "top=10.045 sec=7.367 strong=2",
+      "android_elf": "0x217a19c",
+      "ios_va": "0x100cdb0a8",
+      "ios_off": "0xcdb0a8",
+      "top_score": 10.045,
+      "alternatives": [
+        {
+          "ios": "0x100cdaf88",
+          "score": 7.367,
+          "size": 288,
+          "ev": [
+            "callee_anchor:0x228ca8c",
+            "caller_anchor:0x16e09c8",
+            "cls_loc:0x100cdb404"
+          ]
+        },
+        {
+          "ios": "0x100cda710",
+          "score": 6.664,
+          "size": 56,
+          "ev": [
+            "callee_anchor:0x228ca8c",
+            "cls_loc:0x100cdb404",
+            "imm:1.00"
+          ]
+        },
+        {
+          "ios": "0x100cd4f30",
+          "score": 6.653,
+          "size": 64,
+          "ev": [
+            "callee_anchor:0x228ca8c",
+            "cls_loc:0x100cdb404",
+            "imm:1.00"
+          ]
+        }
+      ],
+      "evidence": [
+        "callee_anchor:0x228ca8c",
+        "caller_anchor:0x16e09c8",
+        "cls_loc:0x100cdb404",
+        "imm:1.00"
+      ],
+      "a_size": 88,
+      "ios_size": 84,
+      "sites": [
+        [
+          "jp_battle_speed.json",
+          "battle_speed_pop_scene",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN7cocos2d8Director9pushSceneEPNS_5SceneE": {
+      "status": "verified",
+      "reason": "verified Director::pushScene right before replaceScene (0x100cdaf88): _sendCleanupToScene=0, _scenesStack.pushBack, _nextScene=scene",
+      "android_elf": "0x2179f78",
+      "ios_va": "0x100cdaf48",
+      "ios_off": "0xcdaf48",
+      "ios_size": 48,
+      "sites": [
+        [
+          "jp_battle_speed.json",
+          "battle_speed_push_scene",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN7cocos2d9JniHelper19getStaticMethodInfoERNS_14JniMethodInfo_EPKcS4_S4_": {
+      "status": "android_only",
+      "sites": [],
+      "src": [
+        "common.c",
+        "jp_battle_speed.c"
+      ]
+    },
+    "_ZN7cocos2d9Scheduler6updateEf": {
+      "status": "high",
+      "reason": "top=9.033 sec=5.638 strong=2",
+      "android_elf": "0x2190a10",
+      "ios_va": "0x100ccebe0",
+      "ios_off": "0xccebe0",
+      "top_score": 9.033,
+      "alternatives": [
+        {
+          "ios": "0x100cdb404",
+          "score": 5.638,
+          "size": 1048,
+          "ev": [
+            "callee_anchor:0x228ca8c",
+            "cls_loc:0x100ccc458",
+            "const:1",
+            "imm:0.06"
+          ]
+        },
+        {
+          "ios": "0x100ce931c",
+          "score": 5.041,
+          "size": 588,
+          "ev": [
+            "callee_anchor:0x228ca8c",
+            "cls_loc:0x100cd970c",
+            "imm:0.09"
+          ]
+        },
+        {
+          "ios": "0x100ccc864",
+          "score": 4.998,
+          "size": 740,
+          "ev": [
+            "callee_anchor:0x228dbf0",
+            "cls_loc:0x100ccc458"
+          ]
+        }
+      ],
+      "evidence": [
+        "callee_anchor:0x228dbf0",
+        "callee_anchor:0x228ca8c",
+        "cls_loc:0x100ccc458",
+        "imm:0.50"
+      ],
+      "a_size": 936,
+      "ios_size": 792,
+      "sites": [
+        [
+          "jp_battle_speed.json",
+          "battle_speed_sched_update",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN7cocos2d9Texture2D13initWithImageEPNS_5ImageENS0_11PixelFormatE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x21c4fe4",
+      "ios_va": "0x100d3d984",
+      "ios_off": "0xd3d984",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 460,
+      "ios_size": 420,
+      "sites": [
+        [
+          "jp_ui_override.json",
+          "uiovr_tex_init",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN8CriUtils22getCpkPathWithFileNameERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x15df0e4",
+      "ios_va": "0x100880e00",
+      "ios_off": "0x880e00",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 196,
+      "ios_size": 140,
+      "sites": [
+        [
+          "jp_parade_res.json",
+          "parade_cpk_path",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN8GachaMst10isFreeTypeEv": {
+      "status": "verified",
+      "reason": "verified cmp #0,#7 on [x0,#0xbc]",
+      "android_elf": "0x1cd2ad8",
+      "ios_va": "0x100799394",
+      "ios_off": "0x799394",
+      "sites": [
+        [
+          "jp_stepup_tab.json",
+          "stepup_free_type",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN8GachaMst12setGachaNameENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE": {
+      "status": "skip_ios",
+      "android_elf": "0x1cd2b3c",
+      "reason": "replaced by exvkr_str_assign((char*)mst + 0x28, name) on iOS",
+      "sites": [],
+      "src": [
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN8GachaMst14isExchangeTypeEv": {
+      "status": "verified",
+      "reason": "verified cmp #8,#6 on [x0,#0xbc]",
+      "android_elf": "0x1cd2af4",
+      "ios_va": "0x1007993a8",
+      "ios_off": "0x7993a8",
+      "sites": [
+        [
+          "jp_stepup_tab.json",
+          "stepup_exchange_type",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN8GachaMst9isPayTypeEv": {
+      "status": "verified",
+      "reason": "verified cmp #8,#6,#0,#7 on [x0,#0xbc]",
+      "android_elf": "0x1cd2aa8",
+      "ios_va": "0x100799374",
+      "ios_off": "0x799374",
+      "sites": [
+        [
+          "jp_stepup_tab.json",
+          "stepup_pay_type",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN8MapScene11updateEventEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a814d4",
+      "ios_va": "0x1002428ec",
+      "ios_off": "0x2428ec",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 5112,
+      "ios_size": 4812,
+      "sites": [
+        [
+          "jp_rm_noscene.json",
+          "rm_noscene_update",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN8MapSceneC1Ev": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a7f6dc",
+      "ios_va": "0x100240aac",
+      "ios_off": "0x240aac",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 120,
+      "ios_size": 104,
+      "sites": [
+        [
+          "jp_rm_noscene.json",
+          "rm_noscene_ctor",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN8SealUtil11getTabIndexEi": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x14d4b9c",
+      "ios_va": "0x1003f2c74",
+      "ios_off": "0x3f2c74",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 584,
+      "ios_size": 408,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_seal_story_tab",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN8UIFooter11updateBadgeEii": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a24b3c",
+      "ios_va": "0x100495798",
+      "ios_off": "0x495798",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 1872,
+      "ios_size": 1772,
+      "sites": [
+        [
+          "jp_stepup_tab.json",
+          "stepup_footer_update_badge",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN8UIFooter15needUpdateBadgeEii": {
+      "status": "verified",
+      "reason": "verified UIFooter::needUpdateBadge",
+      "android_elf": "0x1a248ac",
+      "ios_va": "0x100495528",
+      "ios_off": "0x495528",
+      "sites": [
+        [
+          "jp_stepup_tab.json",
+          "stepup_footer_need_badge",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9AreaScene10initializeEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a43eac",
+      "ios_va": "0x100392b28",
+      "ios_off": "0x392b28",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 756,
+      "ios_size": 708,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_seal_story_area",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9DefineMst11getIntValueEPKc": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1cae4f4",
+      "ios_va": "0x10062b12c",
+      "ios_off": "0x62b12c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 20,
+      "ios_size": 20,
+      "sites": [
+        [
+          "jp_stepup_tab.json",
+          "stepup_ex_ticket_limit",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GameLayer11removeChildEiPN7cocos2d4NodeE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x15b2d78",
+      "ios_va": "0x1006dd218",
+      "ios_off": "0x6dd218",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 36,
+      "ios_size": 36,
+      "sites": [],
+      "src": [
+        "jp_event_menu.c",
+        "jp_friend_menu.c",
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN9GameLayer6sharedEv": {
+      "status": "high",
+      "reason": "top=2876.855 sec=1717.193 strong=15",
+      "android_elf": "0x15b0e20",
+      "ios_va": "0x1006db7dc",
+      "ios_off": "0x6db7dc",
+      "top_score": 2876.855,
+      "alternatives": [
+        {
+          "ios": "0x100cb1090",
+          "score": 1717.193,
+          "size": 176,
+          "ev": [
+            "caller_anchor:0x1c9a008",
+            "caller_anchor:0x1678028",
+            "caller_anchor:0x1c5602c",
+            "caller_anchor:0x1d4002c"
+          ]
+        },
+        {
+          "ios": "0x1006dbcf0",
+          "score": 961.12,
+          "size": 20,
+          "ev": [
+            "caller_anchor:0x1a3c004",
+            "caller_anchor:0x1c5602c",
+            "caller_anchor:0x1d4002c",
+            "caller_anchor:0x1cc0060"
+          ]
+        },
+        {
+          "ios": "0x1006dd1d8",
+          "score": 633.74,
+          "size": 32,
+          "ev": [
+            "caller_anchor:0x1b1c0d0",
+            "caller_anchor:0x163c104",
+            "caller_anchor:0x164a10c",
+            "caller_anchor:0x1a8e154"
+          ]
+        }
+      ],
+      "evidence": [
+        "caller_anchor:0x1a3c004",
+        "caller_anchor:0x1c9a008",
+        "caller_anchor:0x1678028",
+        "caller_anchor:0x1c5602c",
+        "caller_anchor:0x1d4002c",
+        "caller_anchor:0x18b8040",
+        "caller_anchor:0x17d2058",
+        "caller_anchor:0x1cc0060",
+        "caller_anchor:0x173e068",
+        "caller_anchor:0x1ae2068",
+        "caller_anchor:0x1a0c074",
+        "caller_anchor:0x17b8080",
+        "caller_anchor:0x1a10084",
+        "caller_anchor:0x1a4c084",
+        "caller_anchor:0x1b08088"
+      ],
+      "a_size": 120,
+      "ios_size": 120,
+      "sites": [],
+      "src": [
+        "jp_event_menu.c",
+        "jp_friend_menu.c",
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN9GameLayer8addChildEiiPN7cocos2d4NodeE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x15b2d38",
+      "ios_va": "0x1006dd1d8",
+      "ios_off": "0x6dd1d8",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 32,
+      "ios_size": 32,
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_layer_add_child",
+          "replace"
+        ]
+      ],
+      "src": [
+        "jp_event_menu.c",
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN9GameScene10onNoticeOkEi": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a36390",
+      "ios_va": "0x1000e1054",
+      "ios_off": "0xe1054",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 396,
+      "ios_size": 372,
+      "sites": [
+        [
+          "jp_local_fail.json",
+          "local_fail_notice_ok",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GameScene12onTouchBeganEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified GameScene vtable slot[186]",
+      "android_elf": "0x1a34a88",
+      "ios_va": "0x1000dfbb8",
+      "ios_off": "0xdfbb8",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_touch_began",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GameScene12onTouchEndedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified GameScene vtable slot[188]",
+      "android_elf": "0x1a34d54",
+      "ios_va": "0x1000dfe48",
+      "ios_off": "0xdfe48",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_touch_ended",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GameScene12onTouchMovedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified GameScene vtable slot[187]",
+      "android_elf": "0x1a34c50",
+      "ios_va": "0x1000dfd64",
+      "ios_off": "0xdfd64",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_touch_moved",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GameScene13isTouchButtonEiPN7cocos2d5TouchE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a3600c",
+      "ios_va": "0x1000e0e14",
+      "ios_off": "0xe0e14",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 132,
+      "ios_size": 88,
+      "sites": [
+        [
+          "jp_title_menu.json",
+          "title_menu_is_touch_button",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GameScene13isTouchEnableEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a35d0c",
+      "ios_va": "0x1000e0b78",
+      "ios_off": "0xe0b78",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 164,
+      "ios_size": 164,
+      "sites": [],
+      "src": [
+        "jp_event_menu.c",
+        "jp_friend_menu.c",
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN9GameScene14onTouchesBeganERKNSt6__ndk16vectorIPN7cocos2d5TouchENS0_9allocatorIS4_EEEEPNS2_5EventE": {
+      "status": "verified",
+      "reason": "verified GameScene vtable slot[190]",
+      "android_elf": "0x1a3511c",
+      "ios_va": "0x1000e0148",
+      "ios_off": "0xe0148",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_touches_began",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GameScene14onTouchesEndedERKNSt6__ndk16vectorIPN7cocos2d5TouchENS0_9allocatorIS4_EEEEPNS2_5EventE": {
+      "status": "verified",
+      "reason": "verified GameScene vtable slot[192]",
+      "android_elf": "0x1a351dc",
+      "ios_va": "0x1000e01ec",
+      "ios_off": "0xe01ec",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_touches_ended",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GameScene14onTouchesMovedERKNSt6__ndk16vectorIPN7cocos2d5TouchENS0_9allocatorIS4_EEEEPNS2_5EventE": {
+      "status": "verified",
+      "reason": "verified GameScene vtable slot[191]",
+      "android_elf": "0x1a35170",
+      "ios_va": "0x1000e019c",
+      "ios_off": "0xe019c",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_touches_moved",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GameScene14setStringLabelEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEffRKN7cocos2d7Color3BEiii": {
+      "status": "verified",
+      "reason": "verified GameScene::setStringLabel",
+      "android_elf": "0x1a2b338",
+      "ios_va": "0x1000d7da8",
+      "ios_off": "0xd7da8",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c",
+        "jp_friend_menu.c",
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN9GameScene16buttonTouchEndedEPN7cocos2d5TouchEPNS0_5EventEb": {
+      "status": "verified",
+      "reason": "verified callee of GameScene::onTouchEnded & onTouchesEnded",
+      "android_elf": "0x1a34ed0",
+      "ios_va": "0x1000dffa0",
+      "ios_off": "0xdffa0",
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_button_touch_ended",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GameScene16onTouchCancelledEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified GameScene vtable slot[189]",
+      "android_elf": "0x1a3509c",
+      "ios_va": "0x1000e00c8",
+      "ios_off": "0xe00c8",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_touch_cancelled",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GameScene17changeNoticeSceneEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEb": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a27d90",
+      "ios_va": "0x1000d56dc",
+      "ios_off": "0xd56dc",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 256,
+      "ios_size": 204,
+      "sites": [],
+      "src": [
+        "jp_parade_res.c"
+      ]
+    },
+    "_ZN9GameScene18getLayoutCacheListEv": {
+      "status": "verified",
+      "reason": "verified GameScene::getLayoutCacheList",
+      "android_elf": "0x1a2bae0",
+      "ios_va": "0x1000d8328",
+      "ios_off": "0xd8328",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c"
+      ]
+    },
+    "_ZN9GameScene22changeSceneWithSceneIDEi": {
+      "status": "verified",
+      "reason": "verified pair with changeSceneWithSceneID(int, bool)",
+      "android_elf": "0x1a29184",
+      "ios_va": "0x1000d6674",
+      "ios_off": "0xd6674",
+      "sites": [],
+      "src": [
+        "jp_local_fail.c"
+      ]
+    },
+    "_ZN9GameScene22changeSceneWithSceneIDEib": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a291c0",
+      "ios_va": "0x1000d66b0",
+      "ios_off": "0xd66b0",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 60,
+      "ios_size": 60,
+      "sites": [],
+      "src": [
+        "jp_rm_noscene.c"
+      ]
+    },
+    "_ZN9GameScene24onCheckTouchFooterSummonEv": {
+      "status": "verified",
+      "reason": "verified GameScene::onCheckTouchFooterSummon",
+      "android_elf": "0x1a34880",
+      "ios_va": "0x1000df930",
+      "ios_off": "0xdf930",
+      "sites": [],
+      "src": [
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN9GameScene7getTextERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1a27f04",
+      "ios_va": "0x1000d57f4",
+      "ios_off": "0xd57f4",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 36,
+      "ios_size": 36,
+      "sites": [],
+      "src": [
+        "jp_title_menu.c"
+      ]
+    },
+    "_ZN9GameScene8playOkSeEb": {
+      "status": "high",
+      "reason": "top=719.1 sec=479.316 strong=15",
+      "android_elf": "0x1a2c010",
+      "ios_va": "0x1000d84a4",
+      "ios_off": "0xd84a4",
+      "top_score": 719.1,
+      "alternatives": [
+        {
+          "ios": "0x1000e0e14",
+          "score": 479.316,
+          "size": 88,
+          "ev": [
+            "caller_anchor:0x18b1000",
+            "caller_anchor:0x1c2e804",
+            "caller_anchor:0x1713010",
+            "caller_anchor:0x1923814"
+          ]
+        },
+        {
+          "ios": "0x100cb1090",
+          "score": 349.07,
+          "size": 176,
+          "ev": [
+            "caller_anchor:0x18b1000",
+            "caller_anchor:0x1b19814",
+            "caller_anchor:0x1ae981c",
+            "caller_anchor:0x1afb024"
+          ]
+        },
+        {
+          "ios": "0x1000d5acc",
+          "score": 331.817,
+          "size": 8,
+          "ev": [
+            "caller_anchor:0x1c2e804",
+            "caller_anchor:0x1713010",
+            "caller_anchor:0x1923814",
+            "caller_anchor:0x1b19814"
+          ]
+        }
+      ],
+      "evidence": [
+        "callee_anchor:0x16e23a0",
+        "callee_anchor:0x16e2ad4",
+        "caller_anchor:0x18b1000",
+        "caller_anchor:0x1c2e804",
+        "caller_anchor:0x1713010",
+        "caller_anchor:0x1923814",
+        "caller_anchor:0x1b19814",
+        "caller_anchor:0x1a13018",
+        "caller_anchor:0x1ae981c",
+        "caller_anchor:0x19d5820",
+        "caller_anchor:0x1afb024",
+        "caller_anchor:0x1a3f828",
+        "caller_anchor:0x1aa1028",
+        "caller_anchor:0x1c27828",
+        "caller_anchor:0x1d28028"
+      ],
+      "a_size": 36,
+      "ios_size": 36,
+      "sites": [],
+      "src": [
+        "jp_parade_res.c"
+      ]
+    },
+    "_ZN9GameScene9accessPhpEP11RequestData": {
+      "status": "verified",
+      "reason": "verified GameScene::accessPhp in GateScene::checkRoutineConnect",
+      "android_elf": "0x1a2c2e8",
+      "ios_va": "0x1000d869c",
+      "ios_off": "0xd869c",
+      "sites": [
+        [
+          "jp_battle_speed.json",
+          "battle_speed_access_php",
+          "attach"
+        ]
+      ],
+      "src": [
+        "jp_event_menu.c",
+        "jp_friend_menu.c"
+      ]
+    },
+    "_ZN9GateScene10initializeEv": {
+      "status": "verified",
+      "reason": "verified UserState::shared + str wzr,[x0,#0xb8]",
+      "android_elf": "0x1bdc73c",
+      "ios_va": "0x1002c2668",
+      "ios_off": "0x2c2668",
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_sealroom_clear",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GateScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified GateScene vtable before touchMoved",
+      "android_elf": "0x1bdff00",
+      "ios_va": "0x1002c5654",
+      "ios_off": "0x2c5654",
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_touch_began",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GateScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1bdff80",
+      "ios_va": "0x1002c56d4",
+      "ios_off": "0x2c56d4",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 2812,
+      "ios_size": 2592,
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_touch_ended",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GateScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified GateScene vtable before touchEnded",
+      "android_elf": "0x1bdff40",
+      "ios_va": "0x1002c5694",
+      "ios_off": "0x2c5694",
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_touch_moved",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GateScene11updateEventEv": {
+      "status": "verified",
+      "reason": "verified GateScene::updateEvent right after onSceneInvisible",
+      "android_elf": "0x1bdf524",
+      "ios_va": "0x1002c4d10",
+      "ios_off": "0x2c4d10",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c"
+      ]
+    },
+    "_ZN9GateScene13initSubHeaderEv": {
+      "status": "verified",
+      "reason": "verified GateScene::initSubHeader",
+      "android_elf": "0x1bdf2e8",
+      "ios_va": "0x1002c4b58",
+      "ios_off": "0x2c4b58",
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_init_subheader",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GateScene13m_refreshWaitE": {
+      "status": "verified",
+      "reason": "verified GateScene::m_refreshWait static int32 (=0xe10 in GateScene::updateEvent)",
+      "android_elf": "0x2e527b0",
+      "ios_va": "0x10152cbb8",
+      "ios_off": "0x152cbb8",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c"
+      ]
+    },
+    "_ZN9GateScene13setLayoutListEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1bdd4a8",
+      "ios_va": "0x1002c30d8",
+      "ios_off": "0x2c30d8",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 6956,
+      "ios_size": 6220,
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_layout_list",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GateScene16onSceneInvisibleEv": {
+      "status": "high",
+      "reason": "top=32.8 sec=12.3 vtable:_ZTV9GateScene:17",
+      "android_elf": "0x1bdf50c",
+      "ios_va": "0x1002c4cf8",
+      "ios_off": "0x2c4cf8",
+      "top_score": 32.8,
+      "alternatives": [
+        {
+          "ios": "0x1002baf74",
+          "score": 12.3,
+          "size": 24,
+          "ev": [
+            "callee_anchor:0x1b28bfc",
+            "callee_anchor:0x16b29c0",
+            "cls_loc:0x1002c30d8",
+            "imm:1.00"
+          ]
+        },
+        {
+          "ios": "0x1006f103c",
+          "score": 12.0,
+          "size": 24,
+          "ev": [
+            "callee_anchor:0x1b28bfc",
+            "callee_anchor:0x16b29c0",
+            "imm:1.00",
+            "op0:stp x29"
+          ]
+        },
+        {
+          "ios": "0x1005ad054",
+          "score": 12.0,
+          "size": 24,
+          "ev": [
+            "callee_anchor:0x1b28bfc",
+            "callee_anchor:0x16b29c0",
+            "imm:1.00",
+            "op0:stp x29"
+          ]
+        }
+      ],
+      "evidence": [
+        "callee_anchor:0x1b28bfc",
+        "callee_anchor:0x16b29c0",
+        "vtable:_ZTV9GateScene:17",
+        "cls_loc:0x1002c30d8",
+        "imm:1.00",
+        "op0:stp x29"
+      ],
+      "a_size": 24,
+      "ios_size": 24,
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_scene_invisible",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GateScene18checkConnectResultEv": {
+      "status": "high",
+      "reason": "top=27.938 sec=7.138 vtable:_ZTV9GateScene:17",
+      "android_elf": "0x1bdfe84",
+      "ios_va": "0x1002c55dc",
+      "ios_off": "0x2c55dc",
+      "top_score": 27.938,
+      "alternatives": [
+        {
+          "ios": "0x1008afe00",
+          "score": 7.138,
+          "size": 56,
+          "ev": [
+            "callee_anchor:0x1b2c4e0",
+            "imm:1.00"
+          ]
+        },
+        {
+          "ios": "0x100424210",
+          "score": 7.037,
+          "size": 60,
+          "ev": [
+            "callee_anchor:0x1b2c4e0",
+            "imm:1.00"
+          ]
+        },
+        {
+          "ios": "0x10066d818",
+          "score": 7.037,
+          "size": 60,
+          "ev": [
+            "callee_anchor:0x1b2c4e0",
+            "imm:1.00"
+          ]
+        }
+      ],
+      "evidence": [
+        "callee_anchor:0x1b2c4e0",
+        "vtable:_ZTV9GateScene:17",
+        "cls_loc:0x1002c30d8",
+        "imm:1.00"
+      ],
+      "a_size": 60,
+      "ios_size": 56,
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_connect_result",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GateScene19checkRoutineConnectEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1bdfda8",
+      "ios_va": "0x1002c5500",
+      "ios_off": "0x2c5500",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 196,
+      "ios_size": 196,
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_routine_connect",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GateScene22m_selectedMainTabIndexE": {
+      "status": "verified",
+      "reason": "verified GateScene::m_selectedMainTabIndex static int32 in setLayoutList/setLayoutSubTab/setEventType",
+      "android_elf": "0x2eac130",
+      "ios_va": "0x1015ed934",
+      "ios_off": "0x15ed934",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c"
+      ]
+    },
+    "_ZN9GateScene22setLayoutSubHeaderAreaEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1bdc980",
+      "ios_va": "0x1002c284c",
+      "ios_off": "0x2c284c",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 548,
+      "ios_size": 508,
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_subheader_area",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GateSceneD1Ev": {
+      "status": "verified",
+      "reason": "verified GateScene::~GateScene",
+      "android_elf": "0x1bdc204",
+      "ios_va": "0x1002c21a4",
+      "ios_off": "0x2c21a4",
+      "sites": [
+        [
+          "jp_event_menu.json",
+          "evt_scene_dtor",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9HomeScene24checkAllResourceDownloadEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x164a99c",
+      "ios_va": "0x1006c9754",
+      "ios_off": "0x6c9754",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 84,
+      "ios_size": 80,
+      "sites": [
+        [
+          "jp_hide_lump.json",
+          "hide_lump_home_check",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9LayerUtil13setScrollPosYEiiii": {
+      "status": "verified",
+      "reason": "verified LayerUtil::setScrollPosY",
+      "android_elf": "0x1481954",
+      "ios_va": "0x1008aca28",
+      "ios_off": "0x8aca28",
+      "sites": [],
+      "src": [
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN9TagString5parseEv": {
+      "status": "verified",
+      "reason": "verified TagString::parse prologue sub sp,sp,#0x130",
+      "android_elf": "0x15429b8",
+      "ios_va": "0x1004c4660",
+      "ios_off": "0x4c4660",
+      "sites": [],
+      "src": [
+        "jp_talk_wrap.c"
+      ]
+    },
+    "_ZN9UserState6sharedEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1da5270",
+      "ios_va": "0x1007993cc",
+      "ios_off": "0x7993cc",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 120,
+      "ios_size": 120,
+      "sites": [],
+      "src": [
+        "jp_rm_noscene.c"
+      ]
+    },
+    "_ZNK13GachaTopScene13getSceneStateEv": {
+      "status": "skip_ios",
+      "android_elf": "0x1ab78cc",
+      "reason": "replaced by *(int32_t*)((char*)scene + EXVKR_SCENE_OFF(0x580)) on iOS",
+      "sites": [],
+      "src": [
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZNK13LayoutControl4getXEv": {
+      "status": "verified",
+      "reason": "verified ICF getter ldr s0,[x0,#0x24]",
+      "android_elf": "0x1d05314",
+      "ios_va": "0x100457de8",
+      "ios_off": "0x457de8",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c"
+      ]
+    },
+    "_ZNK13LayoutControl4getYEv": {
+      "status": "verified",
+      "reason": "verified ICF getter ldr s0,[x0,#0x28]",
+      "android_elf": "0x1d05324",
+      "ios_va": "0x100457df0",
+      "ios_off": "0x457df0",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c"
+      ]
+    },
+    "_ZNK13LayoutControl8getWidthEv": {
+      "status": "verified",
+      "reason": "verified ICF getter ldr s0,[x0,#0x2c]",
+      "android_elf": "0x1d05334",
+      "ios_va": "0x100457df8",
+      "ios_off": "0x457df8",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c"
+      ]
+    },
+    "_ZNK13LayoutControl9getHeightEv": {
+      "status": "verified",
+      "reason": "verified ICF getter ldr s0,[x0,#0x30]",
+      "android_elf": "0x1d05344",
+      "ios_va": "0x100457e00",
+      "ios_off": "0x457e00",
+      "sites": [],
+      "src": [
+        "jp_event_menu.c"
+      ]
+    },
+    "_ZNK14GachaDetailMst12getGachaNameEv": {
+      "status": "skip_ios",
+      "android_elf": "0x1cd04c4",
+      "reason": "replaced by (const char*)detail + 0x50 on iOS",
+      "sites": [],
+      "src": [
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZNK18GachaDetailScrlObj9getBannerEv": {
+      "status": "high",
+      "reason": "top=20.4 sec=0 vtable:_ZTV18GachaDetailScrlObj:8",
+      "android_elf": "0x1b02a24",
+      "ios_va": "0x10014a1f0",
+      "ios_off": "0x14a1f0",
+      "top_score": 20.4,
+      "alternatives": [],
+      "evidence": [
+        "vtable:_ZTV18GachaDetailScrlObj:8",
+        "cls_loc:0x100149e5c"
+      ],
+      "a_size": 8,
+      "ios_size": 24,
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZNK7cocos2d4Node12getPositionXEv": {
+      "status": "verified",
+      "reason": "verified vtable slot[30] ldr s0,[x0,#0x50]",
+      "android_elf": "0x2121b24",
+      "ios_va": "0x100ce9ca0",
+      "ios_off": "0xce9ca0",
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZNK7cocos2d4Node12getPositionYEv": {
+      "status": "verified",
+      "reason": "verified vtable slot[32] ldr s0,[x0,#0x54]",
+      "android_elf": "0x2121b64",
+      "ios_va": "0x100ce9cd4",
+      "ios_off": "0xce9cd4",
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZNK7cocos2d4Node14getAnchorPointEv": {
+      "status": "verified",
+      "reason": "verified add x0,x0,#0x78; ret",
+      "android_elf": "0x2121c74",
+      "ios_va": "0x100ce9de0",
+      "ios_off": "0xce9de0",
+      "sites": [],
+      "src": [
+        "jp_offline_gacha.c"
+      ]
+    },
+    "_ZNK8GachaMst10getGachaIdEv": {
+      "status": "skip_ios",
+      "android_elf": "0x1cd2b20",
+      "reason": "replaced by *(int32_t*)((char*)mst + 0x24) on iOS",
+      "sites": [],
+      "src": [
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKc": {
+      "status": "skip_ios",
+      "android_elf": "0x0",
+      "reason": "resolved via dlsym(RTLD_DEFAULT) in libc++.1.dylib on iOS",
+      "sites": [],
+      "src": [
+        "common.c"
+      ]
+    },
+    "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKcm": {
+      "status": "skip_ios",
+      "android_elf": "0x0",
+      "reason": "resolved via dlsym(RTLD_DEFAULT) in libc++.1.dylib on iOS",
+      "sites": [],
+      "src": [
+        "jp_parade_res.c"
+      ]
+    },
+    "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEED1Ev": {
+      "status": "skip_ios",
+      "android_elf": "0x0",
+      "reason": "resolved via dlsym(RTLD_DEFAULT) in libc++.1.dylib on iOS",
+      "sites": [],
+      "src": [
+        "common.c"
+      ]
+    },
+    "_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKc": {
+      "status": "android_only",
+      "sites": [],
+      "src": [
+        "common.c"
+      ]
+    },
+    "_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKcm": {
+      "status": "android_only",
+      "sites": [],
+      "src": [
+        "jp_parade_res.c"
+      ]
+    },
+    "_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEED1Ev": {
+      "status": "android_only",
+      "sites": [],
+      "src": [
+        "common.c"
+      ]
+    },
+    "_ZTV18UserVisionCardInfo": {
+      "status": "verified",
+      "reason": "verified in UserVisionCardInfo ctor 0x10030b978 (vptr 0x1012a9948 - 0x10; 0x1012a9988 was 15ReductionExtMst)",
+      "android_elf": "0x2da4d88",
+      "ios_va": "0x1012a9938",
+      "ios_off": "0x12a9938",
+      "sites": [],
+      "src": [
+        "jp_vc_guard.c"
+      ]
+    },
+    "criAtomExHcaMx_CalculateWorkSize": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1fae758",
+      "ios_va": "0x100e3b234",
+      "ios_off": "0xe3b234",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 192,
+      "ios_size": 168,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_hcamx_calc",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "criAtomExHcaMx_Initialize": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1fae8b0",
+      "ios_va": "0x100e3b2dc",
+      "ios_off": "0xe3b2dc",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 204,
+      "ios_size": 180,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_hcamx_init",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "criAtomExHcaMx_SetConfigForWorkSizeCalculation": {
+      "status": "verified",
+      "reason": "verified criAtomExHcaMx_SetConfigForWorkSizeCalculation",
+      "android_elf": "0x1fae818",
+      "ios_va": "0x100e48444",
+      "ios_off": "0xe48444",
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_hcamx_setconfig",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "criAtomExVoicePool_AllocateHcaMxVoicePool": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1f5eeb0",
+      "ios_va": "0x100e3b394",
+      "ios_off": "0xe3b394",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 292,
+      "ios_size": 260,
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_hcamx_poolalloc",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "criAtomExVoicePool_CalculateWorkSizeForHcaMxVoicePool": {
+      "status": "skip_ios",
+      "android_elf": "0x1f5ee54",
+      "reason": "unused on iOS; AllocateHcaMxVoicePool (0x100e3b394) called directly with NULL work at 0x1008a402c",
+      "sites": [
+        [
+          "jp_offline.json",
+          "offline_hcamx_poolcalc",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "criFsBinder_BindCpk": {
+      "status": "verified",
+      "reason": "verified callee in CriFileLoader bind helper 0x10022b704",
+      "android_elf": "0x1fb6d70",
+      "ios_va": "0x100ea242c",
+      "ios_off": "0xea242c",
+      "sites": [
+        [
+          "jp_parade_res.json",
+          "parade_cri_bind_cpk",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "criFsBinder_Find": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x1fb8e7c",
+      "ios_va": "0x100ea2fb4",
+      "ios_off": "0xea2fb4",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 140,
+      "ios_size": 140,
+      "sites": [
+        [
+          "jp_ui_override.json",
+          "uiovr_binder_find",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN17MissionRepeatUtil12getLoopLimitEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x147f630",
+      "ios_va": "0x100677f08",
+      "ios_off": "0x677f08",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 32,
+      "ios_size": 32,
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_mission_loop_limit",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN17MissionRepeatUtil16getLoopLimitRaidEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x147f8ac",
+      "ios_va": "0x100677f28",
+      "ios_off": "0x677f28",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 32,
+      "ios_size": 32,
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_mission_loop_limit_raid",
+          "replace"
+        ]
+      ],
+      "src": []
+    }
+  },
+  "c_helpers": {
+    "PR_OFF_BIND_CPK": {
+      "android_elf": "0x15dc78c",
+      "ios_va": "0x1000a0bc4",
+      "ios_off": "0xa0bc4",
+      "status": "verified",
+      "reason": "anchor + disassembly verified"
+    },
+    "PR_OFF_MGR_GET": {
+      "android_elf": "0x15a246c",
+      "ios_va": "0x10007bb14",
+      "ios_off": "0x7bb14",
+      "status": "verified",
+      "reason": "anchor verified"
+    },
+    "PR_OFF_IS_EXIST": {
+      "android_elf": "0x15ddafc",
+      "ios_va": "0x1000a1908",
+      "ios_off": "0xa1908",
+      "status": "verified",
+      "reason": "anchor verified"
+    },
+    "PR_OFF_LOADER_SYNC": {
+      "android_elf": "0x15dc894",
+      "ios_va": "0x1000a0c94",
+      "ios_off": "0xa0c94",
+      "status": "verified",
+      "reason": "adjacent to PR_OFF_BIND_CPK"
+    },
+    "NEW_OP": {
+      "android_elf": "0x10efd30",
+      "ios_va": "0x100f45f6c",
+      "ios_off": "0xf45f6c",
+      "status": "verified",
+      "reason": "macho_stub:__Znwm"
+    }
+  },
+  "c_strings": {
+    "OFF_SUMMON_RIGHT_BTN_STR": {
+      "text": "gacha_pay_summon_right_btn",
+      "ios_va": "0x1010ec2c7",
+      "ios_off": "0x10ec2c7"
+    },
+    "TW_OFF_UI_FONT": {
+      "text": "TT_RodinCattleya-B.ttf",
+      "ios_va": "0x1010a1f45",
+      "ios_off": "0x10a1f45"
+    },
+    "TW_OFF_SCRIPT_FONT": {
+      "text": "FOT-SkipStd-E.otf",
+      "ios_va": "0x1010abb4c",
+      "ios_off": "0x10abb4c"
+    }
+  },
+  "in_func_offsets": [
+    {
+      "label": "site:jp_event_menu.json:evt_broken_piece",
+      "status": "verified",
+      "android_elf": "0x1bddcc4",
+      "ios_va": "0x1002c3c6c",
+      "ios_off": "0x2c3c6c",
+      "ios_expect": "0x37000940",
+      "ios_word": null,
+      "insn": "tbnz w0, #0, #0x1002c3d94",
+      "note": "tbnz w0, #0, #0x1002c3d94 right after bl SpDungeonCondMst::isBrokenPiece in GateScene::setLayoutList"
+    },
+    {
+      "label": "site:jp_event_menu.json:evt_subtab_lbl0",
+      "status": "verified",
+      "android_elf": "0x1be1600",
+      "ios_va": "0x1002c6770",
+      "ios_off": "0x2c6770",
+      "ios_expect": "0xd103c3a0",
+      "ios_word": null,
+      "insn": "sub x0, x29, #0xf0",
+      "note": "sub x0, x29, #0xf0 right after loading GATE_TAB_NAME_2_SUB_TAB_1 into x1 in GateScene::setLayoutSubTab"
+    },
+    {
+      "label": "site:jp_event_menu.json:evt_subtab_lbl1",
+      "status": "verified",
+      "android_elf": "0x1be162c",
+      "ios_va": "0x1002c69f4",
+      "ios_off": "0x2c69f4",
+      "ios_expect": "0x910403e0",
+      "ios_word": null,
+      "insn": "add x0, sp, #0x100",
+      "note": "add x0, sp, #0x100 right after loading GATE_TAB_NAME_2_SUB_TAB_2 into x1 in GateScene::setLayoutSubTab"
+    },
+    {
+      "label": "site:jp_event_menu.json:evt_subtab_lbl2",
+      "status": "verified",
+      "android_elf": "0x1be1654",
+      "ios_va": "0x1002c6a40",
+      "ios_off": "0x2c6a40",
+      "ios_expect": "0x910343e0",
+      "ios_word": null,
+      "insn": "add x0, sp, #0xd0",
+      "note": "add x0, sp, #0xd0 right after loading GATE_TAB_NAME_2_SUB_TAB_3 into x1 in GateScene::setLayoutSubTab"
+    },
+    {
+      "label": "site:jp_offline.json:offline_builtin_acb",
+      "status": "verified",
+      "android_elf": "0x1f74990",
+      "ios_va": "0x100e33f84",
+      "ios_off": "0xe33f84",
+      "ios_expect": "0xa9ba6ffc",
+      "ios_word": null,
+      "insn": "stp x28, x27, [sp, #-0x60]!",
+      "note": "criAtomExAcb_LoadAcbData prologue stp x28,x27,[sp,#-0x60]! (no 4B thunk on iOS)"
+    },
+    {
+      "label": "site:jp_offline.json:offline_gate_tap",
+      "status": "verified",
+      "android_elf": "0x1be0594",
+      "ios_va": "0x1002c5d9c",
+      "ios_off": "0x2c5d9c",
+      "ios_expect": "0x6b0002bf",
+      "ios_word": null,
+      "insn": "cmp w21, w0",
+      "note": "cmp w21, w0 (touched=x21, current=x0)"
+    },
+    {
+      "label": "site:jp_offline.json:offline_seal_tap",
+      "status": "verified",
+      "android_elf": "0x19a1440",
+      "ios_va": "0x1008b03c8",
+      "ios_off": "0x8b03c8",
+      "ios_expect": "0x6b15001f",
+      "ios_word": null,
+      "insn": "cmp w0, w21",
+      "note": "cmp w0, w21"
+    },
+    {
+      "label": "site:jp_offline.json:offline_gacha_ticket_multi_label",
+      "status": "verified",
+      "android_elf": "0x1b04144",
+      "ios_va": "0x1005b80dc",
+      "ios_off": "0x5b80dc",
+      "ios_expect": "0x9400074a",
+      "ios_word": null,
+      "insn": "bl #0x1005b9e04",
+      "note": "bl ParamList::setValue"
+    },
+    {
+      "label": "site:jp_stepup_tab.json:stepup_right_btn",
+      "status": "verified",
+      "android_elf": "0x1ad89e4",
+      "ios_va": "0x10084c178",
+      "ios_off": "0x84c178",
+      "ios_expect": "0x910023e0",
+      "ios_word": null,
+      "insn": "add x0, sp, #8",
+      "note": "add x0, sp, #8 right after loading gacha_pay_summon_left_btn into x1 in GachaPayDetailScene::setLayout"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_wrap_advance",
+      "status": "verified",
+      "android_elf": "0x1542e20",
+      "ios_va": "0x1004c4994",
+      "ios_off": "0x4c4994",
+      "ios_expect": "0x1e2c296b",
+      "ios_word": null,
+      "insn": "fadd s11, s11, s12",
+      "note": "fadd s11, s11, s12 in TagString::parse"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_script_depth_1",
+      "status": "verified",
+      "android_elf": "0x155e680",
+      "ios_va": "0x1005c6d98",
+      "ios_off": "0x5c6d98",
+      "ios_expect": "0xd10343ff",
+      "ios_word": null,
+      "insn": "sub sp, sp, #0xd0",
+      "note": "MapScriptManager::initialize"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_script_depth_2",
+      "status": "verified",
+      "android_elf": "0x155ed70",
+      "ios_va": "0x1005c72e0",
+      "ios_off": "0x5c72e0",
+      "ios_expect": "0xd104c3ff",
+      "ios_word": null,
+      "insn": "sub sp, sp, #0x130",
+      "note": "MapScriptManager::initializeForStorySummary"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_script_depth_3",
+      "status": "verified",
+      "android_elf": "0x155f35c",
+      "ios_va": "0x1005c7888",
+      "ios_off": "0x5c7888",
+      "ios_expect": "0xd10343ff",
+      "ios_word": null,
+      "insn": "sub sp, sp, #0xd0",
+      "note": "MapScriptManager::createShowTextListForStorySummary"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_script_depth_4",
+      "status": "verified",
+      "android_elf": "0x155f9d8",
+      "ios_va": "0x1005c7c9c",
+      "ios_off": "0x5c7c9c",
+      "ios_expect": "0xd10283ff",
+      "ios_word": null,
+      "insn": "sub sp, sp, #0xa0",
+      "note": "MapScriptManager::initializeChoice"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_script_depth_5",
+      "status": "verified",
+      "android_elf": "0x155fd1c",
+      "ios_va": "0x1005c7f90",
+      "ios_off": "0x5c7f90",
+      "ios_expect": "0xa9be4ff4",
+      "ios_word": null,
+      "insn": "stp x20, x19, [sp, #-0x20]!",
+      "note": "MapScriptManager::proc prologue stp x20,x19,[sp,#-0x20]!"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_script_depth_6",
+      "status": "verified",
+      "android_elf": "0x1561458",
+      "ios_va": "0x1005c8f0c",
+      "ios_off": "0x5c8f0c",
+      "ios_expect": "0xd10483ff",
+      "ios_word": null,
+      "insn": "sub sp, sp, #0x120",
+      "note": "MapScriptManager::procChoice"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_script_depth_7",
+      "status": "verified",
+      "android_elf": "0x1561b80",
+      "ios_va": "0x1005c946c",
+      "ios_off": "0x5c946c",
+      "ios_expect": "0xd103c3ff",
+      "ios_word": null,
+      "insn": "sub sp, sp, #0xf0",
+      "note": "MapScriptManager::changeText"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_script_depth_8",
+      "status": "verified",
+      "android_elf": "0x1562368",
+      "ios_va": "0x1005c9bc8",
+      "ios_off": "0x5c9bc8",
+      "ios_expect": "0xd10303ff",
+      "ios_word": null,
+      "insn": "sub sp, sp, #0xc0",
+      "note": "MapScriptManager::remakeSummaryForNextPage"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_script_depth_9",
+      "status": "verified",
+      "android_elf": "0x1620af8",
+      "ios_va": "0x1001b3468",
+      "ios_off": "0x1b3468",
+      "ios_expect": "0xd10303ff",
+      "ios_word": null,
+      "insn": "sub sp, sp, #0xc0",
+      "note": "BattleScene::setTalkWindow"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_script_depth_10",
+      "status": "verified",
+      "android_elf": "0x1a5507c",
+      "ios_va": "0x100300e84",
+      "ios_off": "0x300e84",
+      "ios_expect": "0xd10203ff",
+      "ios_word": null,
+      "insn": "sub sp, sp, #0x80",
+      "note": "StoreMessageWindow::initialize"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_script_depth_11",
+      "status": "verified",
+      "android_elf": "0x1a55438",
+      "ios_va": "0x1003011b8",
+      "ios_off": "0x3011b8",
+      "ios_expect": "0xd10143ff",
+      "ios_word": null,
+      "insn": "sub sp, sp, #0x50",
+      "note": "StoreMessageWindow::changeString"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_repeat_ret_a",
+      "status": "verified",
+      "android_elf": "0x1bace4c",
+      "ios_va": "0x10069faac",
+      "ios_off": "0x69faac",
+      "ios_expect": "0xf903c260",
+      "ios_word": null,
+      "insn": "str x0, [x19, #0x780]",
+      "note": "MenuSettingScene::setLayout createSLL return site str x0,[x19,#0x780]"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_repeat_ret_b",
+      "status": "verified",
+      "android_elf": "0x16c38e8",
+      "ios_va": "0x100016f28",
+      "ios_off": "0x16f28",
+      "ios_expect": "0xf902b260",
+      "ios_word": null,
+      "insn": "str x0, [x19, #0x560]",
+      "note": "UnitOptionTopScene::setLayout createSLL return site str x0,[x19,#0x560]"
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_set_tag_str",
+      "status": "verified",
+      "android_elf": "0x15446bc",
+      "ios_va": "0x1004c5b3c",
+      "ios_off": "0x4c5b3c",
+      "ios_expect": "0x9100a000",
+      "ios_word": null,
+      "insn": "add x0, x0, #0x28",
+      "note": "TagString::setTagStr add x0,x0,#0x28 before b std::string::operator="
+    },
+    {
+      "label": "site:jp_talk_wrap.json:talk_item_name_pre",
+      "status": "auto",
+      "android_elf": "0x1b338f4",
+      "android_insn": "str wzr, [sp]",
+      "parent_sym": "_ZN13ItemFrameBase14setFrameLayoutEiffii",
+      "parent_ios": "0x1008b6e38",
+      "ios_va": "0x1008b7538",
+      "ios_off": "0x8b7538",
+      "ios_expect": "0xf9001e60",
+      "insn": "str x0, [x19, #0x38]",
+      "score": 5.66,
+      "candidates": [
+        {
+          "ios_va": "0x1008b7538",
+          "ios_word": "0xf9001e60",
+          "score": 5.66,
+          "insn": "str x0, [x19, #0x38]"
+        },
+        {
+          "ios_va": "0x1008b74bc",
+          "ios_word": "0xf9001a60",
+          "score": 4.93,
+          "insn": "str x0, [x19, #0x30]"
+        },
+        {
+          "ios_va": "0x1008b7438",
+          "ios_word": "0xf9002260",
+          "score": 4.8,
+          "insn": "str x0, [x19, #0x40]"
+        },
+        {
+          "ios_va": "0x1008b6fd8",
+          "ios_word": "0xf9003260",
+          "score": 4.0,
+          "insn": "str x0, [x19, #0x60]"
+        }
+      ]
+    },
+    {
+      "label": "site:jp_ui_override.json:uiovr_load_path",
+      "status": "auto",
+      "android_elf": "0x15d6910",
+      "android_insn": "sub sp, sp, #0xa0",
+      "parent_sym": "undefined FUN_016d6910()",
+      "parent_ios": "0x10022b8f0",
+      "ios_va": "0x10022b8f0",
+      "ios_off": "0x22b8f0",
+      "ios_expect": "0xd10283ff",
+      "insn": "sub sp, sp, #0xa0",
+      "score": 12.0,
+      "candidates": [
+        {
+          "ios_va": "0x10022b8f0",
+          "ios_word": "0xd10283ff",
+          "score": 12.0,
+          "insn": "sub sp, sp, #0xa0"
+        }
+      ]
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_tab_info_4tab",
+      "status": "verified",
+      "android_elf": "0x257e9dc",
+      "ios_va": "0x1010492a8",
+      "ios_off": "0x10492a8",
+      "ios_expect": [
+        "0x0",
+        "0x1",
+        "0x1",
+        "0x2",
+        "0x2",
+        "0x5",
+        "0x3",
+        "0x3",
+        "0x4",
+        "0x4"
+      ],
+      "ios_word": [
+        "0x0",
+        "0x1",
+        "0x1",
+        "0x5",
+        "0x2",
+        "0x3",
+        "0x3",
+        "0x4",
+        "0x4",
+        "0x4"
+      ],
+      "insn": "udf #0; udf #1; udf #1; udf #2; udf #2; udf #5; udf #3; udf #3; udf #4; udf #4",
+      "note": "GATE_TAB_INFO 4-tab order: (0,1),(1,5),(2,3),(3,4)"
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_tab_map_limit",
+      "status": "verified",
+      "android_elf": "0x1525d7c",
+      "ios_va": "0x100669dd8",
+      "ios_off": "0x669dd8",
+      "ios_expect": "0xf100a2bf",
+      "ios_word": "0xf10082bf",
+      "insn": "cmp x21, #0x28",
+      "note": "GateUtil::getTabMap cmp x21,#0x28 -> cmp x21,#0x20 (4 entries * 8B)"
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_set_event_type_subtabs",
+      "status": "verified",
+      "android_elf": "0x1bdc184",
+      "ios_va": "0x1002c2154",
+      "ios_off": "0x2c2154",
+      "ios_expect": [
+        "0x51001a69",
+        "0x7100153f",
+        "0x54000062",
+        "0x5280002a",
+        "0x14000005",
+        "0x51002e69",
+        "0x7100053f"
+      ],
+      "ios_word": [
+        "0x71002e7f",
+        "0x5400016b",
+        "0x51000669",
+        "0x5280014b",
+        "0x1acb092a",
+        "0x1b0ba549",
+        "0x14000003"
+      ],
+      "insn": "sub w9, w19, #6; cmp w9, #5; b.hs #0x1002c2168; mov w10, #1; b #0x1002c2178; sub w9, w19, #0xb; cmp w9, #1",
+      "note": "GateScene::setEventType wire>=11 -> main=(wire-1)/10, sub=(wire-1)%10, branch to store at 0x1002c2178"
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_tab_label_1",
+      "status": "verified",
+      "android_elf": "0x1bdcd10",
+      "ios_va": "0x1002c2b00",
+      "ios_off": "0x2c2b00",
+      "ios_expect": "0x91058821",
+      "ios_word": "0x9105c821",
+      "insn": "add x1, x1, #0x162",
+      "note": "GateScene::setLayoutTab slot 1 GATE_TAB_NAME_2 -> GATE_TAB_NAME_3"
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_tab_label_2",
+      "status": "verified",
+      "android_elf": "0x1bdcd24",
+      "ios_va": "0x1002c2b4c",
+      "ios_off": "0x2c2b4c",
+      "ios_expect": "0x9105c821",
+      "ios_word": "0x91060821",
+      "insn": "add x1, x1, #0x172",
+      "note": "GateScene::setLayoutTab slot 2 GATE_TAB_NAME_3 -> GATE_TAB_NAME_4"
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_tab_label_3",
+      "status": "verified",
+      "android_elf": "0x1bdcd34",
+      "ios_va": "0x1002c2b98",
+      "ios_off": "0x2c2b98",
+      "ios_expect": "0x91060821",
+      "ios_word": "0x91064821",
+      "insn": "add x1, x1, #0x182",
+      "note": "GateScene::setLayoutTab slot 3 GATE_TAB_NAME_4 -> GATE_TAB_NAME_5"
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_tab_label_4_nop",
+      "status": "verified",
+      "android_elf": "0x1bdcd54",
+      "ios_va": "0x1002c2c34",
+      "ios_off": "0x2c2c34",
+      "ios_expect": "0x52800f00",
+      "ios_word": "0x52800f00",
+      "insn": "mov w0, #0x78",
+      "note": "no-op on iOS (all 5 stack strings constructed/destroyed safely; vector copy truncated to 4 by gate_tab_label_end)"
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_tab_label_end",
+      "status": "verified",
+      "android_elf": "0x1bdcd5c",
+      "ios_va": "0x1002c2c54",
+      "ios_off": "0x2c2c54",
+      "ios_expect": "0x9101e2c2",
+      "ios_word": "0x910182c2",
+      "insn": "add x2, x22, #0x78",
+      "note": "GateScene::setLayoutTab copy end add x2,x22,#0x78 -> #0x60 (4 tab labels)"
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_list_subtab_guard",
+      "status": "verified",
+      "android_elf": "0x1bdd4f8",
+      "ios_va": "0x1002c3128",
+      "ios_off": "0x2c3128",
+      "ios_expect": "0x7100051f",
+      "ios_word": "0x7100091f",
+      "insn": "cmp w8, #1",
+      "note": "GateScene::setLayoutList cmp w8,#1 -> cmp w8,#2 (main in {1,2,3} has subtabs)"
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_list_wire_formula",
+      "status": "verified",
+      "android_elf": "0x1bdd6e8",
+      "ios_va": "0x1002c3280",
+      "ios_off": "0x2c3280",
+      "ios_expect": [
+        "0x7100051f",
+        "0x540000a1",
+        "0xd0009948",
+        "0xb9493908",
+        "0x11001908",
+        "0x14000008"
+      ],
+      "ios_word": [
+        "0x34000188",
+        "0xb9493aa9",
+        "0x11000529",
+        "0xb080529",
+        "0xb080d28",
+        "0x14000008"
+      ],
+      "insn": "cmp w8, #1; b.ne #0x1002c3298; adrp x8, #0x1015ed000; ldr w8, [x8, #0x938]; add w8, w8, #6; b #0x1002c32b4",
+      "note": "GateScene::setLayoutList cbz w8 -> tabMap[0], else wire = 10*main + 1 + sub"
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_subtab_dispatch",
+      "status": "verified",
+      "android_elf": "0x1be0f1c",
+      "ios_va": "0x1002c6434",
+      "ios_off": "0x2c6434",
+      "ios_expect": [
+        "0x7100091f",
+        "0x54001b40",
+        "0x7100051f",
+        "0x54003b01"
+      ],
+      "ios_word": [
+        "0x7100051f",
+        "0x54001b40",
+        "0x7100011f",
+        "0x54003b00"
+      ],
+      "insn": "cmp w8, #2; b.eq #0x1002c67a0; cmp w8, #1; b.ne #0x1002c6ba0",
+      "note": "GateScene::setLayoutSubTab main=1 -> 2-tab branch, main=0 -> skip, main=2/3 -> 3-tab branch"
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_subtab_3tex",
+      "status": "verified",
+      "android_elf": "0x1be116c",
+      "ios_va": "0x1002c6668",
+      "ios_off": "0x2c6668",
+      "ios_expect": [
+        "0x9101e2c2",
+        "0x910123e0",
+        "0xd10303a1",
+        "0x528000a3"
+      ],
+      "ios_word": [
+        "0x910122c2",
+        "0x910123e0",
+        "0xd10303a1",
+        "0x52800063"
+      ],
+      "insn": "add x2, x22, #0x78; add x0, sp, #0x48; sub x1, x29, #0xc0; mov w3, #5",
+      "note": "GateScene::setLayoutSubTab 5-tab texture vector end +0x78->+0x48 and count #5->#3"
+    },
+    {
+      "label": "patch:jp_event_menu.json:gate_subtab_3lbl",
+      "status": "verified",
+      "android_elf": "0x1be16d4",
+      "ios_va": "0x1002c6b18",
+      "ios_off": "0x2c6b18",
+      "ios_expect": [
+        "0x9101e2a2",
+        "0x9100c3e0",
+        "0xd10303a1",
+        "0x528000a3"
+      ],
+      "ios_word": [
+        "0x910122a2",
+        "0x9100c3e0",
+        "0xd10303a1",
+        "0x52800063"
+      ],
+      "insn": "add x2, x21, #0x78; add x0, sp, #0x30; sub x1, x29, #0xc0; mov w3, #5",
+      "note": "GateScene::setLayoutSubTab 5-tab label vector end +0x78->+0x48 and count #5->#3"
+    },
+    {
+      "label": "patch:jp_home_hide_news_icon.json:home_hide_news_icon",
+      "status": "auto",
+      "android_elf": "0x164fafc",
+      "android_insn": "sub sp, sp, #0x60",
+      "parent_sym": "_ZN9HomeScene11setNewsIconEPN7cocos2d15SpriteBatchNodeE",
+      "parent_ios": "0x1006ce028",
+      "ios_va": "0x1006ce028",
+      "ios_off": "0x6ce028",
+      "ios_expect": "0xd10183ff",
+      "insn": "sub sp, sp, #0x60",
+      "score": 10.0,
+      "candidates": [
+        {
+          "ios_va": "0x1006ce028",
+          "ios_word": "0xd10183ff",
+          "score": 10.0,
+          "insn": "sub sp, sp, #0x60"
+        }
+      ]
+    },
+    {
+      "label": "patch:jp_home_hide_news_icon.json:home_hide_news_badge",
+      "status": "auto",
+      "android_elf": "0x16555b8",
+      "android_insn": "sub sp, sp, #0x70",
+      "parent_sym": "_ZN9HomeScene12setNewsBadgeEv",
+      "parent_ios": "0x1006d35dc",
+      "ios_va": "0x1006d35dc",
+      "ios_off": "0x6d35dc",
+      "ios_expect": "0xd10183ff",
+      "insn": "sub sp, sp, #0x60",
+      "score": 7.0,
+      "candidates": [
+        {
+          "ios_va": "0x1006d35dc",
+          "ios_word": "0xd10183ff",
+          "score": 7.0,
+          "insn": "sub sp, sp, #0x60"
+        }
+      ]
+    },
+    {
+      "label": "patch:jp_lb_index.json:lb_index_read_mov_w2",
+      "status": "verified",
+      "android_elf": "0x1c5cadc",
+      "ios_va": "0x1004c325c",
+      "ios_off": "0x4c325c",
+      "ios_expect": "0x52800042",
+      "ios_word": "0x52800082",
+      "insn": "mov w2, #2",
+      "note": "LimitBurstLvMst index reader mov w2,#2 -> #4"
+    },
+    {
+      "label": "patch:jp_lb_index.json:lb_index_read_str_count",
+      "status": "verified",
+      "android_elf": "0x1c5cae8",
+      "ios_va": "0x1004c3250",
+      "ios_off": "0x4c3250",
+      "ios_expect": [
+        "0x79005fff",
+        "0x9100bbe1"
+      ],
+      "ios_word": [
+        "0xb9002fff",
+        "0x9100b3e1"
+      ],
+      "insn": "strh wzr, [sp, #0x2e]; add x1, sp, #0x2e",
+      "note": "strh wzr,[sp,#0x2e]; add x1,sp,#0x2e -> str wzr,[sp,#0x2c]; add x1,sp,#0x2c"
+    },
+    {
+      "label": "patch:jp_lb_index.json:lb_index_read_cmp_x8",
+      "status": "verified",
+      "android_elf": "0x1c5caf8",
+      "ios_va": "0x1004c3270",
+      "ios_off": "0x4c3270",
+      "ios_expect": "0xf100091f",
+      "ios_word": "0xf100111f",
+      "insn": "cmp x8, #2",
+      "note": "cmp x8,#2 -> cmp x8,#4"
+    },
+    {
+      "label": "patch:jp_lb_index.json:lb_index_read_ldr_count",
+      "status": "verified",
+      "android_elf": "0x1c5cb00",
+      "ios_va": "0x1004c3278",
+      "ios_off": "0x4c3278",
+      "ios_expect": "0x79405fe8",
+      "ios_word": "0xb9402fe8",
+      "insn": "ldrh w8, [sp, #0x2e]",
+      "note": "ldrh w8,[sp,#0x2e] -> ldr w8,[sp,#0x2c]"
+    },
+    {
+      "label": "patch:jp_lb_index.json:lb_index_check_ldr_count",
+      "status": "verified",
+      "android_elf": "0x1c5cba8",
+      "ios_va": "0x1004c3320",
+      "ios_off": "0x4c3320",
+      "ios_expect": "0x79405fe8",
+      "ios_word": "0xb9402fe8",
+      "insn": "ldrh w8, [sp, #0x2e]",
+      "note": "trailer check ldrh w8,[sp,#0x2e] -> ldr w8,[sp,#0x2c]"
+    },
+    {
+      "label": "patch:jp_lb_index.json:lb_index_check_cmp_count",
+      "status": "verified",
+      "android_elf": "0x1c5cbb0",
+      "ios_va": "0x1004c3324",
+      "ios_off": "0x4c3324",
+      "ios_expect": "0x6b0802ff",
+      "ios_word": "0x6b0802ff",
+      "insn": "cmp w23, w8",
+      "note": "cmp w23,w8 is already 32-bit on iOS"
+    },
+    {
+      "label": "patch:jp_lb_index.json:lb_index_write_mov_w2",
+      "status": "verified",
+      "android_elf": "0x1c5cc24",
+      "ios_va": "0x1004c3380",
+      "ios_off": "0x4c3380",
+      "ios_expect": "0x52800042",
+      "ios_word": "0x52800082",
+      "insn": "mov w2, #2",
+      "note": "LimitBurstLvMst index writer mov w2,#2 -> #4"
+    },
+    {
+      "label": "patch:jp_lb_index.json:lb_index_write_str_count",
+      "status": "verified",
+      "android_elf": "0x1c5cc30",
+      "ios_va": "0x1004c3374",
+      "ios_off": "0x4c3374",
+      "ios_expect": [
+        "0x79001fe8",
+        "0x91003be1"
+      ],
+      "ios_word": [
+        "0xb9000fe8",
+        "0x910033e1"
+      ],
+      "insn": "strh w8, [sp, #0xe]; add x1, sp, #0xe",
+      "note": "strh w8,[sp,#0xe]; add x1,sp,#0xe -> str w8,[sp,#0xc]; add x1,sp,#0xc"
+    },
+    {
+      "label": "patch:jp_monthly_pass_icon.json:monthly_pass_unmask",
+      "status": "auto",
+      "android_elf": "0x164ea08",
+      "android_insn": "mov w1, #1",
+      "parent_sym": "_ZN9HomeScene18setMonthlyPassIconEPN7cocos2d15SpriteBatchNodeE",
+      "parent_ios": "0x1006ccef8",
+      "ios_va": "0x1006cd02c",
+      "ios_off": "0x6cd02c",
+      "ios_expect": "0x52800021",
+      "insn": "mov w1, #1",
+      "score": 16.0,
+      "candidates": [
+        {
+          "ios_va": "0x1006cd02c",
+          "ios_word": "0x52800021",
+          "score": 16.0,
+          "insn": "mov w1, #1"
+        },
+        {
+          "ios_va": "0x1006ccf1c",
+          "ios_word": "0x52800021",
+          "score": 9.16,
+          "insn": "mov w1, #1"
+        },
+        {
+          "ios_va": "0x1006cd070",
+          "ios_word": "0x52800022",
+          "score": 8.79,
+          "insn": "mov w2, #1"
+        },
+        {
+          "ios_va": "0x1006ccfa8",
+          "ios_word": "0x52800022",
+          "score": 8.59,
+          "insn": "mov w2, #1"
+        }
+      ]
+    },
+    {
+      "label": "patch:jp_monthly_pass_icon.json:monthly_pass_open_webview",
+      "status": "verified",
+      "android_elf": "0x1a296f8",
+      "android_insn": "sub sp, sp, #0x80",
+      "parent_sym": "_ZN9GameScene20pushEndOfMonthlyPassEv",
+      "parent_ios": "0x1000d6a64",
+      "ios_va": "0x1000d6a64",
+      "ios_off": "0xd6a64",
+      "ios_expect": [
+        "0xd101c3ff",
+        "0xa9054ff4"
+      ],
+      "insn": "sub sp, sp, #0x70",
+      "score": 4.0,
+      "candidates": [
+        {
+          "ios_va": "0x1000d6a64",
+          "ios_word": "0xd101c3ff",
+          "score": 4.0,
+          "insn": "sub sp, sp, #0x70"
+        },
+        {
+          "ios_va": "0x1000d6a80",
+          "ios_word": "0xd100a3a0",
+          "score": 1.59,
+          "insn": "sub x0, x29, #0x28"
+        },
+        {
+          "ios_va": "0x1000d6ab0",
+          "ios_word": "0xd100a3a0",
+          "score": 0.88,
+          "insn": "sub x0, x29, #0x28"
+        },
+        {
+          "ios_va": "0x1000d6ad4",
+          "ios_word": "0xd100a3a2",
+          "score": 0.35,
+          "insn": "sub x2, x29, #0x28"
+        }
+      ],
+      "ios_word": [
+        "0x5284e0e1",
+        "0x1417cc5a"
+      ]
+    },
+    {
+      "label": "patch:jp_offline.json:define_mst_recover_time_arms_orb_180s",
+      "status": "verified",
+      "android_elf": "0x1cae64c",
+      "ios_va": "0x10062b278",
+      "ios_off": "0x62b278",
+      "ios_expect": "0x940a2d38",
+      "ios_word": "0x52801680",
+      "insn": "bl #0x1008b6758",
+      "note": "bl atoi -> mov w0, #180"
+    },
+    {
+      "label": "patch:jp_offline.json:offline_gacha_ticket_multi_enable",
+      "status": "verified",
+      "android_elf": "0x1b03a84",
+      "ios_va": "0x1005b7880",
+      "ios_off": "0x5b7880",
+      "ios_expect": "0x97f341f3",
+      "ios_word": "0x52800020",
+      "insn": "bl #0x10028804c",
+      "note": "bl isTicketOnlyGacha -> mov w0, #1 in GachaTicketConfirmScene::setLayout"
+    },
+    {
+      "label": "patch:jp_profile_hangul.json:profile_hangul_lead_max",
+      "status": "verified",
+      "android_elf": "0x14c3ef4",
+      "ios_va": "0x1003c7e14",
+      "ios_off": "0x3c7e14",
+      "ios_expect": "0x7100195f",
+      "ios_word": "0x7100295f",
+      "insn": "cmp w10, #6",
+      "note": "cmp w10, #6 -> cmp w10, #10"
+    },
+    {
+      "label": "patch:jp_ui_override.json:store_item_name_w7_zero",
+      "status": "auto",
+      "android_elf": "0x1a49b88",
+      "android_insn": "mov w7, #1",
+      "parent_sym": "_ZN18AbstractStoreScene13setListLayoutEi",
+      "parent_ios": "0x10042454c",
+      "ios_va": "0x100424e3c",
+      "ios_off": "0x424e3c",
+      "ios_expect": "0x52800026",
+      "insn": "mov w6, #1",
+      "score": 11.95,
+      "candidates": [
+        {
+          "ios_va": "0x100424e3c",
+          "ios_word": "0x52800026",
+          "score": 11.95,
+          "insn": "mov w6, #1"
+        },
+        {
+          "ios_va": "0x100424e40",
+          "ios_word": "0x52800027",
+          "score": 11.95,
+          "insn": "mov w7, #1"
+        },
+        {
+          "ios_va": "0x100424ee0",
+          "ios_word": "0x52800022",
+          "score": 11.83,
+          "insn": "mov w2, #1"
+        },
+        {
+          "ios_va": "0x100424f38",
+          "ios_word": "0x52800023",
+          "score": 11.76,
+          "insn": "mov w3, #1"
+        }
+      ]
+    },
+    {
+      "label": "patch:jp_ui_override.json:store_item_name_fix_width",
+      "status": "auto",
+      "android_elf": "0x1a49bb4",
+      "android_insn": "bl #0x11d90d0",
+      "parent_sym": "_ZN18AbstractStoreScene13setListLayoutEi",
+      "parent_ios": "0x10042454c",
+      "ios_va": "0x100424e44",
+      "ios_off": "0x424e44",
+      "ios_expect": "0x9403256f",
+      "insn": "bl #0x1004ee400",
+      "score": 22.98,
+      "candidates": [
+        {
+          "ios_va": "0x100424e44",
+          "ios_word": "0x9403256f",
+          "score": 22.98,
+          "insn": "bl #0x1004ee400"
+        },
+        {
+          "ios_va": "0x1004250d4",
+          "ios_word": "0x940326d5",
+          "score": 7.48,
+          "insn": "bl #0x1004eec28"
+        },
+        {
+          "ios_va": "0x1004251c0",
+          "ios_word": "0x940325eb",
+          "score": 7.3,
+          "insn": "bl #0x1004ee96c"
+        },
+        {
+          "ios_va": "0x100424f40",
+          "ios_word": "0x97f34c5f",
+          "score": 6.79,
+          "insn": "bl #0x1000f80bc"
+        }
+      ]
+    },
+    {
+      "label": "c:jp_stepup_tab.c:OFF_PAY_LIST_TICKET_RET",
+      "status": "verified",
+      "android_elf": "0x1ab49d8",
+      "ios_va": "0x10008dd28",
+      "ios_off": "0x8dd28",
+      "ios_expect": "0x34002220",
+      "ios_word": null,
+      "insn": "cbz w0, #0x10008e16c",
+      "note": "return address after bl GachaMst::isPayType in GachaTopScene::setListLayout pay ticket box"
+    },
+    {
+      "label": "c:jp_stepup_tab.c:OFF_FREE_LIST_TICKET_RET",
+      "status": "verified",
+      "android_elf": "0x1ab4c50",
+      "ios_va": "0x10008e174",
+      "ios_off": "0x8e174",
+      "ios_expect": "0x340058c0",
+      "ios_word": null,
+      "insn": "cbz w0, #0x10008ec8c",
+      "note": "return address after bl GachaMst::isFreeType in GachaTopScene::setListLayout free ticket box"
+    },
+    {
+      "label": "c:jp_stepup_tab.c:OFF_LIST_BADGE_RET",
+      "status": "verified",
+      "android_elf": "0x1ab5254",
+      "ios_va": "0x10008ec94",
+      "ios_off": "0x8ec94",
+      "ios_expect": "0x340016c0",
+      "ios_word": null,
+      "insn": "cbz w0, #0x10008ef6c",
+      "note": "return address after bl GachaMst::isExchangeType in GachaTopScene::setListLayout badge block"
+    },
+    {
+      "label": "c:jp_stepup_tab.c:OFF_TICKET_SET_LAYOUT_RET",
+      "status": "verified",
+      "android_elf": "0x1b03a84",
+      "ios_va": "0x1005b7884",
+      "ios_off": "0x5b7884",
+      "ios_expect": "0xaa0003f7",
+      "ios_word": null,
+      "insn": "mov x23, x0",
+      "note": "mov x23, x0 immediately after bl isTicketOnlyGacha"
+    },
+    {
+      "label": "c:jp_talk_wrap.c:TW_OFF_CALLER_REPEAT_A",
+      "status": "verified",
+      "android_elf": "0x1bace4c",
+      "ios_va": "0x10069faac",
+      "ios_off": "0x69faac",
+      "ios_expect": "0xf903c260",
+      "ios_word": null,
+      "insn": "str x0, [x19, #0x780]",
+      "note": "MenuSettingScene::setLayout createSLL return site"
+    },
+    {
+      "label": "c:jp_talk_wrap.c:TW_OFF_CALLER_REPEAT_B",
+      "status": "verified",
+      "android_elf": "0x16c38e8",
+      "ios_va": "0x100016f28",
+      "ios_off": "0x16f28",
+      "ios_expect": "0xf902b260",
+      "ios_word": null,
+      "insn": "str x0, [x19, #0x560]",
+      "note": "UnitOptionTopScene::setLayout createSLL return site"
+    },
+    {
+      "label": "c:jp_offline_gacha.c:OFF_REMATCH_RET",
+      "status": "verified",
+      "android_elf": "0x17fdbb4",
+      "ios_va": "0x100712848",
+      "ios_off": "0x712848",
+      "ios_expect": "0x34002640",
+      "ios_word": null,
+      "insn": "cbz w0, #0x100712d10",
+      "note": "cbz w0, #0x100712d10 (+0x328 in ResultBaseScene::setRematchBtn)"
+    }
+  ]
+}

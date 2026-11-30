@@ -21,7 +21,7 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(r"c:\Users\USER\Documents\Projects\exvius-offline-ko")
+ROOT = Path(r"c:\Users\GiLsEk_\Documents\Projects\exvius-offline-ko")
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 

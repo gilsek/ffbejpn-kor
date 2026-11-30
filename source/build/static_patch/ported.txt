@@ -1,0 +1,21 @@
+# Frida scripts fully moved to the static patch (build_static_patch.py). deploy_jp_frida.py drops them from the
+# bundle when EXVIUS_STATIC_PATCH=1 (the installed libgame.so carries the patch); otherwise Frida still runs them.
+jp_hide_explore.js
+jp_encount.js
+jp_hide_lump.js
+jp_raid_result_scroll.js
+jp_seal_guard.js
+jp_vc_guard.js
+jp_orientation.js
+jp_lb_index.js
+jp_profile_hangul.js
+jp_stepup_tab.js
+jp_rm_noscene.js
+jp_talk_wrap.js
+jp_title_menu.js
+jp_parade_res.js
+jp_summon_menu.js
+jp_event_menu.js
+jp_offline.js
+jp_ui_override.js
+jp_icon_fallback.js

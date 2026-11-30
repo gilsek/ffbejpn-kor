@@ -1,0 +1,182 @@
+// QoL hooks:
+//   1. Login Bonus scenes auto-dismiss after ~2.0s (TotalLoginBonusScene uses stage state machine).
+//   2. Battle dialogue auto-advances after ~1.5s at 1x/2x (paused/disabled at 4x).
+#include <stdint.h>
+#include <time.h>
+
+#include "exvkr.h"
+
+#define QOL_LB_WAIT_NS      2000000000LL
+#define QOL_LB_RETRY_NS      400000000LL
+#define QOL_LB_MAX_TRIES             6
+#define QOL_LB_TOTAL_RETRY_NS 500000000LL
+#define QOL_LB_TOTAL_MAX_TRIES        4
+#define QOL_BTALK_WAIT_NS   1500000000LL
+#define QOL_MISSION_LOOP_LIMIT       99
+
+typedef int (*qol_lb_is_anim_fn)(void *);
+typedef void (*qol_lb_void_fn)(void *);
+
+static qol_lb_is_anim_fn p_lb_is_animated;
+static qol_lb_void_fn p_lb_force_finish;
+static qol_lb_void_fn p_lb_total_back;
+static int g_lb_syms_resolved;
+
+static uintptr_t g_lb_scene;
+static int64_t g_lb_t0;
+static int64_t g_lb_last_seen;
+static int64_t g_lb_last_try;
+static int g_lb_tries;
+static int g_lb_in_call;
+static int g_lb_total_stage0_done;
+static int64_t g_lb_total_stage1_t0;
+static int g_lb_total_stage1_tries;
+
+static volatile int g_btalk_waiting;
+static volatile uintptr_t g_btalk_scene;
+static int64_t g_btalk_t0;
+static int64_t g_btalk_script_last_ns;
+
+static int64_t qol_now_ns(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (int64_t)ts.tv_sec * 1000000000LL + (int64_t)ts.tv_nsec;
+}
+
+static void qol_resolve_lb_syms(void) {
+  if (g_lb_syms_resolved) return;
+  g_lb_syms_resolved = 1;
+  p_lb_is_animated = (qol_lb_is_anim_fn)exvkr_sym("_ZN19LoginBonusBaseScene16isObjectAnimatedEv");
+  p_lb_force_finish = (qol_lb_void_fn)exvkr_sym("_ZN19LoginBonusBaseScene26forceFinishAnimationAllObjEv");
+  p_lb_total_back = (qol_lb_void_fn)exvkr_sym("_ZN20TotalLoginBonusScene9backSceneEv");
+}
+
+static int qol_lb_tick(void *scene, int is_total) {
+  if (!scene || g_lb_in_call) return 0;
+  int64_t now = qol_now_ns();
+  uintptr_t sid = (uintptr_t)scene;
+  if (g_lb_scene != sid || (g_lb_last_seen && (now - g_lb_last_seen > 2000000000LL))) {
+    g_lb_scene = sid;
+    g_lb_t0 = now;
+    g_lb_last_seen = now;
+    g_lb_last_try = 0;
+    g_lb_tries = 0;
+    g_lb_total_stage0_done = 0;
+    g_lb_total_stage1_t0 = 0;
+    g_lb_total_stage1_tries = 0;
+    return 0;
+  }
+  g_lb_last_seen = now;
+
+  if (is_total) {
+    qol_resolve_lb_syms();
+    if (!p_lb_total_back) return 0;
+    int32_t stage = *(int32_t *)((char *)scene + EXVKR_SCENE_OFF(0x588));
+    int32_t anim_step = *(int32_t *)((char *)scene + EXVKR_SCENE_OFF(0x584));
+    if (stage == 0) {
+      if (now - g_lb_t0 < QOL_LB_WAIT_NS) return 0;
+      if (anim_step == 3 && !g_lb_total_stage0_done) {
+        g_lb_in_call = 1;
+        g_lb_total_stage0_done = 1;
+        g_lb_total_stage1_t0 = now;
+        EXVKR_LOG("QOL_LB auto-dismiss total stage0->1 scene=0x%llx", (unsigned long long)sid);
+        p_lb_total_back(scene);
+        g_lb_in_call = 0;
+      }
+      return 0;
+    }
+    if (stage == 1) {
+      if (!g_lb_total_stage1_t0) {
+        g_lb_total_stage1_t0 = now;
+        return 0;
+      }
+      if (now - g_lb_total_stage1_t0 < QOL_LB_WAIT_NS) return 0;
+      if (g_lb_total_stage1_tries >= QOL_LB_TOTAL_MAX_TRIES) return 0;
+      if (g_lb_last_try && (now - g_lb_last_try < QOL_LB_TOTAL_RETRY_NS)) return 0;
+      g_lb_in_call = 1;
+      g_lb_last_try = now;
+      g_lb_total_stage1_tries++;
+      EXVKR_LOG("QOL_LB auto-dismiss total stage1 scene=0x%llx try=%d", (unsigned long long)sid, g_lb_total_stage1_tries);
+      p_lb_total_back(scene);
+      g_lb_in_call = 0;
+      return 0;
+    }
+    return 0;
+  }
+
+  if (now - g_lb_t0 < QOL_LB_WAIT_NS) return 0;
+  if (g_lb_tries >= QOL_LB_MAX_TRIES) return 0;
+  if (g_lb_last_try && (now - g_lb_last_try < QOL_LB_RETRY_NS)) return 0;
+
+  qol_resolve_lb_syms();
+  g_lb_in_call = 1;
+  g_lb_last_try = now;
+  g_lb_tries++;
+  if (p_lb_is_animated && !p_lb_is_animated(scene) && p_lb_force_finish) {
+    p_lb_force_finish(scene);
+  }
+  if (!p_lb_is_animated || p_lb_is_animated(scene)) {
+    void (**vt)(void *) = *(void (***)(void *))scene;
+    EXVKR_LOG("QOL_LB auto-dismiss base scene=0x%llx try=%d", (unsigned long long)sid, g_lb_tries);
+    vt[0x798 / sizeof(void *)](scene);
+  }
+  g_lb_in_call = 0;
+  return 0;
+}
+
+int exvkr_h_qol_lb_base_update(exvkr_ctx *c) {
+  return qol_lb_tick((void *)(uintptr_t)c->x[0], 0);
+}
+
+int exvkr_h_qol_lb_total_update(exvkr_ctx *c) {
+  return qol_lb_tick((void *)(uintptr_t)c->x[0], 1);
+}
+
+int exvkr_h_qol_btalk_cursor(exvkr_ctx *c) {
+  uintptr_t scene = (uintptr_t)c->x[0];
+  int visible = (int)(c->x[1] & 1u);
+  if (visible) {
+    if (!g_btalk_waiting || g_btalk_scene != scene) {
+      g_btalk_waiting = 1;
+      g_btalk_scene = scene;
+      g_btalk_t0 = qol_now_ns();
+    }
+  } else {
+    g_btalk_waiting = 0;
+  }
+  return 0;
+}
+
+int exvkr_qol_btalk_active(void) {
+  if (g_btalk_waiting) return 1;
+  if (g_btalk_script_last_ns && (qol_now_ns() - g_btalk_script_last_ns) < 200000000LL) return 1;
+  return 0;
+}
+
+int exvkr_h_qol_btalk_loop(exvkr_ctx *c) {
+  char *scene = (char *)(uintptr_t)c->x[0];
+  if (!scene) return 0;
+  char *script = *(char **)(scene + EXVKR_SCENE_OFF(0x698));
+  if (script) {
+    g_btalk_script_last_ns = qol_now_ns();
+  }
+  if (!g_btalk_waiting || (uintptr_t)scene != g_btalk_scene) return 0;
+  if (qol_now_ns() - g_btalk_t0 >= QOL_BTALK_WAIT_NS) {
+    if (script) {
+      *(uint8_t *)(script + 0x34) = 1;
+    }
+    g_btalk_waiting = 0;
+    EXVKR_LOG("QOL_BTALK auto-advance");
+  }
+  return 0;
+}
+
+int exvkr_h_qol_mission_loop_limit(exvkr_ctx *c) {
+  c->x[0] = QOL_MISSION_LOOP_LIMIT;
+  return 1;
+}
+
+int exvkr_h_qol_mission_loop_limit_raid(exvkr_ctx *c) {
+  c->x[0] = QOL_MISSION_LOOP_LIMIT;
+  return 1;
+}

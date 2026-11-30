@@ -13,8 +13,11 @@ def main():
     assert a.source.resolve()!=a.out.resolve();a.out.mkdir(parents=True,exist_ok=True)
     work=U.ROOT/'build/out/sprite_work';dest=a.out/'labels';dest.mkdir(exist_ok=True)
     manifest=U.KO/'sprites/labels_manifest.json'
+    U.check_protected_labels(U.KO/'sprites/labels')
+    keep=U.protected_keep_names()
     if manifest.exists():
         pinned=json.loads(manifest.read_text(encoding='utf-8'))
+        pinned={name:r for name,r in pinned.items() if name not in keep}
         if a.only:
             names=set(a.only.split(','));assert names <= pinned.keys(), sorted(names-pinned.keys())
             pinned={name:r for name,r in pinned.items() if name in names}
@@ -25,7 +28,7 @@ def main():
             shutil.copyfile(source,dest/name)
     else:
         rows=json.loads((work/'ko_render/_report.json').read_text(encoding='utf-8'))
-        selected={r['name']:r for r in rows if r.get('status')=='ok' and not r.get('warn') and r.get('kept_pixels_changed')==0}
+        selected={r['name']:r for r in rows if r.get('status')=='ok' and not r.get('warn') and r.get('kept_pixels_changed')==0 and r['name'] not in keep}
         for name in selected:shutil.copyfile(work/'ko_render'/name,dest/name)
     report={'selected':len(selected),'applied':[],'unmatched':[],'unchanged_cpk_files':0,'unchanged_base_entries':0,'output':{}}
     changes={};hit=set()

@@ -33,17 +33,16 @@ JP therefore has FIVE story seasons, not the Global archive's four; GROUP_ORDER 
 extended to season5 (the Frida menu labels are served from this JSON, so no JS change is needed).
 
 Group rules (first match wins, recorded in `rule`/`season_rule`):
-  1. collaboration: the altema category contains コラボ, or the JP name carries an external-IP token.
-  2. permanent: the always-open JP halls (経験の間/富豪の間/…, 十二武具の間/降臨の間/挑戦の間, 欠片の試練).
-  3. other: recurring system content (Dark Visions, Chronicle/Caravan, towers, transitions, banner
-     placeholders, シリーズボスバトル, ...) - not a story season.
-  4. otherwise the area's date picks season1..5.
-  5. no date at all -> other (`no-date`).
+  1. collaboration: MANUAL_COLLAB_AREAS, external-IP token in the JP name, or altema category contains コラボ (except area 786).
+  2. season: the area's date picks season1..5 (fallback DEFAULT_GROUP if undated).
 
-Tab rules (GateScene main tab id; the ids are NOT display order - see the client's GATE_TAB_INFO):
-  1. 734 -> 1 (pinned: the one-year anniversary raid must keep working).
-  2. JP name token / altema category -> special (4), strong (3), training (5).
-  3. otherwise the newest JP season (season5) -> 최신 (1), anything older -> 복각 (2).
+Tab rules (GateScene main tab id; display order in the 4-tab client is 이벤트/육성/강적/스페셜 via GATE_TAB_INFO):
+  1. 734 -> 1 (pinned: the one-year anniversary raid must keep working on 이벤트).
+  2. 心技の試練 (JP name or altema category) -> 5 (육성, sub=1 브레이브).
+  3. JP name token / altema category -> special (4), training (5), strong (3; includes ^エクストラバトル).
+  4. Awakening Pearl drops (20:360xxxxxx in F_DUNGEON_MST) and former 복각 획득/각성 (7/8) -> 5 (육성, sub=0);
+     former 복각 무기/강화 (9/10) -> 3 (강적).
+  5. otherwise -> 1 (이벤트), filtered by the selected season in jp_event_archive.
 
 Universe = every area the JP gate can serve (world 2 / subtype 21, with a dungeon that has a mission), the
 same test jp_compat._jp_open_event_areas uses, minus jp_seal_room.SEAL_AREAS (the 182 JP 封印の間 areas: an
@@ -63,11 +62,11 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MASTERS = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
 DEFAULT_ALTEMA = ROOT / 'build/out/vortex_season/altema/eventlist.tsv'
 DEFAULT_OUT = ROOT / 'build/engine_overlay/jp_event_groups.json'
-# 복각 sub tab per area (6..10 = イベント/獲得/覚醒/武器/強化, text_ja_1100.csv GATE_TAB_NAME_2_SUB_TAB_1..5).
-# JP masters carry no such field (it lived only in the server's SpDungeonCondMst.qnUhs32P); the split is the
-# Altema quest-type title of each area (ビジョン解放/蒼き覚醒/ウェポン/クラウン), see reprint_subtab_proposal.md.
+# Former 복각 sub-tab proposal (6..10 = イベント/獲得/覚醒/武器/強化); 7/8 route to 육성(5), 9/10 route to 강적(3).
 DEFAULT_REPRINT_SUB = ROOT / 'build/out/vortex_season/reprint_subtab_proposal.tsv'
-REPRINT_SUB_NAMES = ('イベント', '獲得', '覚醒', '武器', '強化')
+TRAIN_SUB_NAMES = ('육성', '브레이브')
+STRONG_SUB_NAMES = ('강림·보스', '무기', '강화')
+SPECIAL_SUB_NAMES = ('다크 비전즈', '크로니클', '캐릭터·기타')
 
 # JP main-story part starts (see the docstring for the evidence of each date).
 SEASON_BOUNDARIES = (
@@ -78,20 +77,20 @@ SEASON_BOUNDARIES = (
     ('2024-12-27', 'season5'),
 )
 LATEST_SEASON = SEASON_BOUNDARIES[-1][1]
-GROUP_KEYS = ('permanent',) + tuple(key for _date, key in SEASON_BOUNDARIES) + ('collaborations', 'other')
-GROUP_LABELS = {'permanent': '상시', 'collaborations': '콜라보', 'other': '기타'}
+GROUP_KEYS = tuple(key for _date, key in SEASON_BOUNDARIES) + ('collaborations',)
+GROUP_LABELS = {'collaborations': '콜라보'}
 for _i, (_date, _key) in enumerate(SEASON_BOUNDARIES, 1):
     GROUP_LABELS[_key] = '시즌 %d' % _i
 GROUPS = tuple((key, GROUP_LABELS[key]) for key in GROUP_KEYS)
 DEFAULT_GROUP = 'season1'
 AREA_FILTER = {'9Pb24aSy': '2', 'Esxe71j3': '21'}   # F_AREA_MST world 2 / sp-dungeon subtype 21
 
-# GateScene main tabs, keyed by the value the server puts in the gate row's `qnUhs32P` (see the docstring).
-TABS = {'1': '최신', '2': '복각', '3': '강적', '4': '스페셜', '5': '육성'}
-TAB_LATEST, TAB_REPRINT, TAB_STRONG, TAB_SPECIAL, TAB_TRAIN = '1', '2', '3', '4', '5'
-TAB_PINNED = {'734': TAB_LATEST}
+# GateScene 4 main tabs (`qnUhs32P`): display order is 이벤트(1), 육성(5), 강적(3), 스페셜(4).
+TABS = {'1': '이벤트', '3': '강적', '4': '스페셜', '5': '육성'}
+TAB_EVENT, TAB_STRONG, TAB_SPECIAL, TAB_TRAIN = '1', '3', '4', '5'
+TAB_PINNED = {'734': TAB_EVENT}
 
-# Identical clone/reprint areas (verified identical mission names, stages, and enemy waves against their primary area):
+# Identical clone/reprint areas and stub/transition/banner placeholders:
 # keep one canonical representative area per identical set and omit the redundant duplicates.
 DUPLICATE_CLONE_AREAS = frozenset({
     # 晶石の洞窟 (permanent training, keep 3047)
@@ -112,36 +111,78 @@ DUPLICATE_CLONE_AREAS = frozenset({
     '1002',
     # season4/5 identical reprints (keep original 4270, 4460, 4510, 4530, 4600, 4670, 4690, 6280, 6420, 6520)
     '4790', '4791', '4800', '4801', '4810', '4811', '4820', '4821', '6600', '6610',
+    # 挑戦の間 subsets (115 missions each; strict subsets of 902..905)
+    '930', '931', '932', '933',
+    # 復刻ストイベ (empty/redundant wrappers)
+    '403', '404',
+    # ROAD TO GLORY / story banner / transition stubs
+    '2202', '2203', '2204', '2205', '2206',
+    '5112', '5121', '5131', '5141', '5151',
+    '901', '3292', '3293', '3294',
+    # identical reprint areas (keep original exploration/quest)
+    '6304', '4472', '4292', '4312', '6275', '6263',
+    # 武具強化イベント duplicates (jp_equip_grow.py exposes only 786)
+    '3032', '3055', '3076', '3094', '3110', '3127',
+    # reward- and enemy-identical reprints
+    '843',                           # 超大型機械生命体破壊指令 (keep 757)
+    '4334',                          # みんなdeチョイス (keep 4283)
+    '4723', '6505', '6573',          # 9/9.5周年 1日1回 (keep 4613)
+    '3092', '3093',                  # 鳴らせ！除夜の鐘！2019 (keep 3081)
+    '3256', '3257',                  # 鳴らせ！除夜の鐘！2020 (keep 3255)
+    '3285',                          # 鳴らせ！除夜の鐘！2022/2023 (keep 3280)
+    # 0-enemy / 0-reward transition and exchange stubs
+    '919', '1201', '2201', '3062',
+    # 欠片の試練 category-locked duplicates (keep 950 universal hall)
+    '3288', '3298', '3300',
     # system / world-map transition / playback dummy areas (not real events)
     '211', '600', '700', '1391', '1397', '1398', '1399', '1400',
 })
 
-# Always-open JP halls (常設). These are not tied to a story season and ride along in every season list.
-PERMANENT_TOKENS = (
-    '経験の間', '富豪の間', '魔石の間', '創造の間', '覚醒の間', '晶石の間', '輝石の間', '青魔法の間',
-    'ボーナスの間', '強き心の修練', 'メタルの間', 'メタルダンジョン', '晶石の洞窟',
-    '十二武具の間', '裏十二武具', '降臨の間', '挑戦の間', '欠片の試練', '継承の旅路',
-)
-# Recurring, non-season system content. Matched against the JP area title. Tokens stay narrow so ordinary
-# event titles (e.g. 「破滅をもたらす機神 爆降臨」) are not swallowed.
-SYSTEM_TOKENS = (
-    'ダークビジョンズ', 'クロニクルバトル', 'キャラバトル', 'ROAD TO GLORY',
-    '英雄の塔', '門松の塔', '次元の狭間', '欲望の狭間', '宝物庫', 'モーグリ王', 'お試しバトル',
-    '叡智の殿堂', 'クラフト素材エクストラバトル', 'ストーリーダイジェスト', 'playback',
-    'イベント予告', 'に遷移', 'に移動', '4thワールド', '5thシーズン', 'みんなdeチョイス',
-    '十二種族討伐戦', 'シリーズボスバトル', 'エクストラルールバトル', 'モンスターカーニバル',
-    '（バナー）', '復刻ストイベ',
-)
-# External IPs. `FFBE` is deliberately absent (it is this game, not a collaboration).
+# External IPs. `FFBE` and numbered FF titles are NOT collaborations; external-IP collaborations without a
+# token in their JP area title are pinned in MANUAL_COLLAB_AREAS.
 COLLAB_TOKENS = (
     'コラボ', 'SINoALICE', 'シノアリス', 'ファミリーマート', 'ファミマ', 'ドラゴンクエスト', 'DQMSL', 'ロトの紋章',
-    'FFVII', 'FFVIII', 'FFIX', 'FFX', 'FFXI', 'FFXII', 'FFXIII', 'FFXIV', 'FFXV', 'FFT', 'FF零式', 'FF16',
     'LoM', '聖剣', 'ゼノギアス', 'クロノ', 'サガ', 'マナ', 'NieR', 'ニーア', 'ペルソナ', 'バイオハザード',
     'トゥームレイダー', 'ララクロフト', 'KINGDOM HEARTS', 'キングダムハーツ', 'スターオーシャン', 'SOA',
     'ダイの大冒険', 'ハガレン', '鋼の錬金術師', 'テラバトル', 'ブレイブフロンティア', 'アリアナ',
     'ケイティ・ペリー', 'オクトパストラベル', 'パプワ', 'グルグル', 'アクトレイザー', 'パラサイト・イヴ',
     'ヴァルキリープロファイル', 'VP', '幻影戦争', 'FFRK', 'キングスグレイブ', 'モンハン', 'BD',
 )
+MANUAL_COLLAB_AREAS = {
+    '943': 'collab-manual:聖剣伝説3',
+    '952': 'collab-manual:聖剣伝説LoM',
+    **{aid: 'collab-manual:external-ip' for aid in (
+        '958', '981', '4082', '4190', '4210',
+        '4370', '4371', '4372', '4373', '4375',
+        '4440', '4441', '4450', '4451', '4590',
+        '6290', '6291', '6292', '6293', '6390', '6391', '6392',
+    )},
+}
+MANUAL_DATES = {
+    '308': '2019-09-30',
+    '309': '2019-11-26',
+    '786': '2017-10-20',
+    '790': '2017-11-08',
+    '940': '2020-12-15',
+    '943': '2021-02-19',
+    '951': '2021-08-20',
+    '952': '2021-08-20',
+    '957': '2022-01-31',
+    '995': '2024-07-31',
+    '1104': '2023-03-29',
+    '1106': '2024-04-11',
+    '1107': '2024-03-29',
+    '1199': '2022-11-30',
+    '2504': '2024-12-27',
+    '5001': '2021-01-12',
+    '5091': '2022-03-18',
+    '5092': '2022-03-18',
+    '5111': '2022-05-20',
+    '5112': '2022-05-20',
+    '7190': '2021-10-07',
+    '7191': '2021-10-07',
+    '7201': '2022-01-11',
+}
 
 TAB_SPECIAL_TOKENS = (
     'ダークビジョンズ', 'クロニクルバトル', 'キャラバトル', 'ROAD TO GLORY', '英雄の塔', '門松の塔',
@@ -150,21 +191,24 @@ TAB_SPECIAL_TOKENS = (
     'モンスターカーニバル', '（バナー）', 'シリーズボスバトル', 'エクストラルールバトル',
 )
 TAB_STRONG_TOKENS = (
-    '降臨', '討滅戦', '討伐戦', '煉獄', '蛮神', '心技の試練', '欠片の試練', '挑戦の間', '強敵',
-    '修羅', '幻影討伐', 'ボスバトル', '十二武具', '連戦', '神獣戦', 'シリーズボスバトル', '死闘',
-    'ボスラッシュ', '高難易度', '高難度', 'チャレンジ',
+    '降臨の間', '終・降臨連戦', '煉獄', '十二武具', '十二種族', '挑戦の間', '討滅戦',
+    '幻影討伐戦', '極まりし強敵たち', '星を巡る者たちの死闘',
 )
 TAB_TRAIN_TOKENS = (
     '経験の間', '富豪の間', '魔石の間', '創造の間', '覚醒の間', '晶石の間', '輝石の間', '青魔法の間',
-    'ボーナスの間', '強き心の修練', '強化素材', 'クラフト素材', '叡智の殿堂', '宝物庫', '武具強化',
-    '輝源獲得', 'ドリームチャンス', '晶石の洞窟', 'メタルダンジョン', 'メタルの間', '特訓',
+    'ボーナスの間', '強き心の修練', '欠片の試練', '叡智の殿堂', '宝物庫', '武具強化',
+    'ドリームチャンス', '晶石の洞窟', 'メタルダンジョン', 'メタルの間', '特訓',
+    'ジャボテン砂漠', 'ギルガメ洞窟', '夢幻の間', '強化クエスト', '欠片のアニバーサリー',
+    'モーグリ王の失われた地図',
 )
-# altema category -> GateScene tab (only the categorical ones; a plain レイド event is an ordinary new/reprint
-# event, so it falls through to the season rule instead of being forced onto 강적).
+# altema category -> (GateScene tab, sub_tab_index, sub_rule)
 ALTEMA_TAB = (
-    ('心技の試練', TAB_STRONG), ('真クラウンクエスト', TAB_STRONG), ('武具強化', TAB_TRAIN),
-    ('ダークビジョンズ', TAB_SPECIAL), ('英雄の塔', TAB_SPECIAL), ('門松の塔', TAB_SPECIAL),
-    ('ビジョンズワールド', TAB_SPECIAL),
+    ('真クラウンクエスト', TAB_STRONG, 2, 'strong-sub:강화'),
+    ('武具強化', TAB_TRAIN, 0, ''),
+    ('ダークビジョンズ', TAB_SPECIAL, 0, ''),
+    ('英雄の塔', TAB_SPECIAL, 2, 'special-sub:캐릭터·기타'),
+    ('門松の塔', TAB_SPECIAL, 2, 'special-sub:캐릭터·기타'),
+    ('ビジョンズワールド', TAB_SPECIAL, 0, ''),
 )
 
 
@@ -390,43 +434,79 @@ def season_for(date):
     return chosen
 
 
+def pearl_area_ids(masters):
+    """Area ids whose F_DUNGEON_MST drop field (4TMf2Kjy) drops Awakening Pearls (20:360xxxxxx)."""
+    out = set()
+    with (masters / 'F_DUNGEON_MST.ndjson').open(encoding='utf-8') as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            drops = str(row.get('4TMf2Kjy') or '')
+            if '360' not in drops:
+                continue
+            for token in drops.split(','):
+                parts = token.split(':')
+                if len(parts) >= 2 and parts[0] == '20' and parts[1].isdigit():
+                    iid = int(parts[1])
+                    if 360_000_000 <= iid < 361_000_000:
+                        aid = str(row.get('uv60hgDW') or '')
+                        if aid:
+                            out.add(aid)
+                        break
+    return out
+
+
 def group_for(area_id, name, date, altema):
+    area_id = str(area_id)
+    if area_id in MANUAL_COLLAB_AREAS:
+        return 'collaborations', MANUAL_COLLAB_AREAS[area_id]
     for token in sorted(COLLAB_TOKENS, key=len, reverse=True):
         if token in name:
             return 'collaborations', 'collab-name:' + token
-    if altema and 'コラボ' in str(altema.get('cat') or ''):
+    if area_id != '786' and altema and 'コラボ' in str(altema.get('cat') or ''):
         return 'collaborations', 'collab-cat:' + altema['cat']
-    for token in PERMANENT_TOKENS:
-        if token in name:
-            return 'permanent', 'permanent:' + token
-    for token in SYSTEM_TOKENS:
-        if token in name:
-            return 'other', 'system:' + token
     if date:
         return season_for(date), 'season:' + date
-    return 'other', 'no-date'
+    return DEFAULT_GROUP, 'no-date'
 
 
-def tab_for(area_id, name, group, altema):
-    pinned = TAB_PINNED.get(str(area_id))
+def tab_for(area_id, name, group, altema, reprint_sub=None, pearls=None):
+    area_id = str(area_id)
+    pinned = TAB_PINNED.get(area_id)
     if pinned:
-        return pinned, 'pinned'
+        return pinned, 'pinned', 0, ''
+    category = str((altema or {}).get('cat') or '')
+    if '心技の試練' in name or '心技の試練' in category:
+        return TAB_TRAIN, 'tab-brave:心技の試練', 1, 'train-sub:브레이브'
+    if 'ダークビジョンズ' in name:
+        return TAB_SPECIAL, 'tab-special:ダークビジョンズ', 0, ''
+    if 'クロニクルバトル' in name:
+        return TAB_SPECIAL, 'tab-special:クロニクルバトル', 1, 'special-sub:크로니클'
     for token in TAB_SPECIAL_TOKENS:
         if token in name:
-            return TAB_SPECIAL, 'tab-special:' + token
-    for token in TAB_STRONG_TOKENS:
-        if token in name:
-            return TAB_STRONG, 'tab-strong:' + token
+            return TAB_SPECIAL, 'tab-special:' + token, 2, 'special-sub:캐릭터·기타'
     for token in TAB_TRAIN_TOKENS:
         if token in name:
-            return TAB_TRAIN, 'tab-train:' + token
-    category = str((altema or {}).get('cat') or '')
-    for token, tab in ALTEMA_TAB:
+            return TAB_TRAIN, 'tab-train:' + token, 0, ''
+    for token in TAB_STRONG_TOKENS:
+        if token in name:
+            return TAB_STRONG, 'tab-strong:' + token, 0, ''
+    for token, tab, sub, sub_rule in ALTEMA_TAB:
         if token in category:
-            return tab, 'tab-cat:' + category
-    if group == LATEST_SEASON:
-        return TAB_LATEST, 'tab-era:latest'
-    return TAB_REPRINT, 'tab-era:reprint'
+            return tab, 'tab-cat:' + category, sub, sub_rule
+    if pearls and area_id in pearls:
+        return TAB_TRAIN, 'tab-pearl:覚醒', 0, ''
+    sub_val = (reprint_sub or {}).get(area_id, 0)
+    if sub_val in (7, 8):
+        label = '획득' if sub_val == 7 else '각성'
+        return TAB_TRAIN, 'tab-reprint:' + label, 0, ''
+    if sub_val == 9:
+        return TAB_STRONG, 'tab-reprint:무기', 1, 'strong-sub:무기'
+    if sub_val == 10:
+        return TAB_STRONG, 'tab-reprint:강화', 2, 'strong-sub:강화'
+    return TAB_EVENT, 'tab-era:event', 0, ''
 
 
 def main():
@@ -482,6 +562,15 @@ def main():
     # altema dates are not allowed to vouch for each other.
     anchors = {area: info['date'] for area, info in evidence.items()
                if info.get('date') and info.get('date_rule') in ('banner', 'banner-link')}
+    pearls = pearl_area_ids(masters)
+    reprint_sub = {}
+    if args.reprint_sub.is_file():
+        with args.reprint_sub.open(encoding='utf-8', newline='') as handle:
+            for row in csv.DictReader(handle, delimiter='\t'):
+                value = int(row['proposed_value'])
+                if not 6 <= value <= 10:
+                    raise SystemExit('bad reprint sub value %r for area %s' % (value, row['area']))
+                reprint_sub[str(row['area'])] = value
 
     rows = {}
     skipped_chambers = 0
@@ -516,30 +605,22 @@ def main():
             if hit:
                 info['altema_date'] = hit['date']
                 info['altema_cat'] = hit['cat']
+        if area_id in MANUAL_DATES:
+            info['date'] = MANUAL_DATES[area_id]
+            info['date_rule'] = 'manual'
         group, rule = group_for(area_id, name, info.get('date') or '', hit)
-        tab, tab_rule = tab_for(area_id, name, group, hit)
+        tab, tab_rule, sub, sub_rule = tab_for(area_id, name, group, hit, reprint_sub, pearls)
         record = {'group': group, 'rule': rule, 'season_rule': rule,
                   'tab': tab, 'tab_rule': tab_rule,
                   'date': info.get('date') or '', 'date_rule': info.get('date_rule') or 'none',
                   'name': name}
+        if sub:
+            record['sub'] = sub
+            record['sub_rule'] = sub_rule
         for key in ('altema_date', 'altema_cat', 'date_conflict'):
             if key in info:
                 record[key] = info[key]
         rows[area_id] = record
-
-    reprint_sub = {}
-    if args.reprint_sub.is_file():
-        with args.reprint_sub.open(encoding='utf-8', newline='') as handle:
-            for row in csv.DictReader(handle, delimiter='	'):
-                value = int(row['proposed_value'])
-                if not 6 <= value <= 10:
-                    raise SystemExit('bad reprint sub value %r for area %s' % (value, row['area']))
-                reprint_sub[str(row['area'])] = value - 6
-    for area_id, record in rows.items():
-        sub = reprint_sub.get(area_id, 0)
-        if sub and record['tab'] == '2':
-            record['sub'] = sub
-            record['sub_rule'] = 'reprint-sub:' + REPRINT_SUB_NAMES[sub]
 
     if '734' not in rows:
         raise SystemExit('734 (One Year Anniversary, Kupo!) is not in the served universe')
@@ -548,6 +629,19 @@ def main():
                          % (DEFAULT_GROUP, rows['734']['group'], rows['734']['rule']))
     if rows['734']['tab'] != TAB_PINNED['734']:
         raise SystemExit('734 must stay on tab %s, got %s' % (TAB_PINNED['734'], rows['734']['tab']))
+    reprint_rows = [aid for aid, row in rows.items() if row['tab'] == '2']
+    if reprint_rows:
+        raise SystemExit('retired reprint tab 2 must be empty, got %s' % (reprint_rows[:5],))
+    bad_event_groups = [aid for aid, row in rows.items() if row['tab'] == TAB_EVENT and row['group'] not in GROUP_KEYS]
+    if bad_event_groups:
+        raise SystemExit('event tab areas outside 6 groups: %s' % (bad_event_groups[:5],))
+    brave_rows = [aid for aid, row in rows.items() if row['tab'] == TAB_TRAIN and row.get('sub') == 1]
+    if len(brave_rows) != 30:
+        raise SystemExit('expected 30 Brave (tab 5, sub 1) areas, got %d' % len(brave_rows))
+    for tab, expect_subs in ((TAB_STRONG, (0, 1, 2)), (TAB_SPECIAL, (0, 1, 2))):
+        seen_subs = {row.get('sub', 0) for row in rows.values() if row['tab'] == tab}
+        if seen_subs != set(expect_subs):
+            raise SystemExit('tab %s missing sub-tabs: got %s' % (tab, sorted(seen_subs)))
     counts = collections.Counter(row['group'] for row in rows.values())
     missing = [key for key, _label in GROUPS if not counts[key]]
     if missing:
@@ -581,8 +675,15 @@ def main():
     print('tab rules:  ' + ', '.join('%s=%d' % pair for pair in
                                      sorted(collections.Counter(row['tab_rule'].split(':')[0]
                                                                 for row in rows.values()).items())))
-    print('reprint sub: ' + ', '.join('%s=%d' % (REPRINT_SUB_NAMES[k], v) for k, v in sorted(collections.Counter(
-        row.get('sub', 0) for row in rows.values() if row['tab'] == '2').items())))
+    tab_counts = collections.Counter(row['tab'] for row in rows.values())
+    print('tabs:       ' + ', '.join('%s(%s)=%d' % (k, TABS[k], tab_counts[k]) for k in TABS))
+    for tab_id, label, sub_names in (
+        (TAB_TRAIN, 'train sub', TRAIN_SUB_NAMES),
+        (TAB_STRONG, 'strong sub', STRONG_SUB_NAMES),
+        (TAB_SPECIAL, 'special sub', SPECIAL_SUB_NAMES),
+    ):
+        sub_c = collections.Counter(row.get('sub', 0) for row in rows.values() if row['tab'] == tab_id)
+        print('%-12s' % (label + ':') + ', '.join('%s=%d' % (sub_names[k], sub_c.get(k, 0)) for k in range(len(sub_names))))
     print('wrote %s (%d bytes)' % (args.out, args.out.stat().st_size))
 
 

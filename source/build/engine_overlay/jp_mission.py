@@ -19,7 +19,7 @@ from pathlib import Path
 # (e.g. 1110104 땅의 신전・탐색, 2026-11-10) start with 29JRaDbd only, so the count stayed on the previous mission,
 # continue_count returned None and 「컨티뉴 없이 클리어」 failed with 0 continues.
 START_IDS = ('BSq28mwY', '29JRaDbd')
-CONTINUE_IDS = ('GfI4LaU3', 'e9RP8Cto')   # MissionReStartRequest, MissionWaveReStartRequest
+CONTINUE_IDS = ('LuCN4tU5', 'GfI4LaU3', 'e9RP8Cto')   # MissionContinueRequest, MissionReStartRequest, MissionWaveReStartRequest
 MISSION_GROUP, MISSION_KEY = 'jQsE54Iz', 'qo3PECw6'
 
 _path = None
@@ -116,14 +116,22 @@ def continue_count(mission_id):
     return _state['continues']
 
 
+_installed = False
+
+
 def install(server_state_file):
-    global _path
+    global _path, _installed
+    if _installed:
+        return
     import exvius_actions as actions
     import ffbe_battle as battle
     _path = Path(server_state_file).parent / 'jp_continue.json'
     _load()
 
     handlers = actions._all_handlers()   # merge the mode families first, so wrapping cannot shadow their handlers
+    for cont_rid in ('LuCN4tU5', 'e9RP8Cto'):
+        if cont_rid not in handlers and hasattr(actions, 'mission_restart'):
+            handlers[cont_rid] = actions.mission_restart
 
     def wrap(rid, hook):
         original = handlers.get(rid)
@@ -148,4 +156,5 @@ def install(server_state_file):
                 return count == 0
         return original_check(ctx, param)
     battle.CONDITION_CHECKS['38'] = no_continue
+    _installed = True
     print('JP mission: continue count from start/continue requests (condition 38)', flush=True)

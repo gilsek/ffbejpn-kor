@@ -94,6 +94,11 @@ ORIGINALS_TSV = VS / 'match_v5/originals_v7.tsv'          # 원본 유지 구역
 DEMOTE_TSV = VS / 'match_v5/demote_C.tsv'                # 날짜만으로 원본이 붙은 구역: 원본 대신 알테마/이름 배너로 내린다
 EXCLUDE_IMAGES_TXT = VS / 'match_v5/nonbanner/exclude.txt'   # 비배너 이미지 sha16 목록
 ASSIGN_TSV = ALT / 'assignments.tsv'
+# 일판 마스터(복호화 ndjson). F_DUNGEON_MST·F_AREA_MST 가 F_ICON_MST 로 던전/구역 아이콘 파일을
+# 가리킨다. 그 파일들은 목록 화면이 직접 그리므로 대역(stand-in) 이름/크기로 쓰면 안 된다.
+MST_DECODED = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
+MST_ID_FIELD = '0HUPxDf1'          # 세 표가 공유하는 아이콘 id 열(난독화 키)
+MST_ICON_FIELD = 'qtkvrS60'        # F_ICON_MST 의 아이콘 파일명 열
 BANNER_DIR = ROOT / 'build/out/jp_offline/engine/static/client/files/ko/vortex_banner'
 DEVICE_ROOT = 'exvius/data/static'         # same root as build/make_jp_banners.py (FILES + this)
 DEVICE_REL = DEVICE_ROOT + '/client/files/ko/vortex_banner'
@@ -195,6 +200,40 @@ def referenced_banner_names():
             sorted(source.glob('*.js')) if source.is_dir() else [])
         for path in files:
             names.update(SPD_NAME.findall(path.read_text(encoding='utf-8', errors='replace')))
+    return names
+
+
+def dungeon_icon_names():
+    """F_DUNGEON_MST(모든 던전)·F_AREA_MST(구역) 아이콘 파일명. 대역 예약용.
+
+    이 파일들은 던전 목록·구역 목록이 직접 그린다. 대역 이름이나 크기가 겹치면 목록 아이콘이
+    다른 구역 배너로 바뀐다(area 899 降臨の間 던전 29건 오염 사례, 2026-11-20). 서비스 여부와
+    무관하게 전체를 예약한다. 마스터 ndjson 이 없으면 조용히 빈 집합을 돌려준다.
+    """
+    icon_path = MST_DECODED / 'F_ICON_MST.ndjson'
+    if not icon_path.is_file():
+        return set()
+    icon = {}
+    with open(icon_path, encoding='utf-8') as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            record = json.loads(line)
+            name = record.get(MST_ICON_FIELD)
+            if name:
+                icon[record.get(MST_ID_FIELD)] = name
+    names = set()
+    for table in ('F_DUNGEON_MST.ndjson', 'F_AREA_MST.ndjson'):
+        path = MST_DECODED / table
+        if not path.is_file():
+            continue
+        with open(path, encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if line:
+                    names.add(icon.get(json.loads(line).get(MST_ID_FIELD)))
+    names.discard(None)
     return names
 
 
@@ -1618,8 +1657,14 @@ def main():
 
     # 3) one stand-in JP banner per distinct image (unique decoded byte size). Reserve every name
     # another screen resolves directly (kept by_area values, seal room art, safety list) and every
-    # size a swap key would collide with (gacha feed, current map).
-    reserved_names = set(kept_banners.values()) | set(SAFE_ART) | referenced_banner_names()
+    # size a swap key would collide with (gacha feed, current map). 던전·구역 목록 아이콘도 같은
+    # 이유로 예약한다(그 파일 이름/크기가 대역이 되면 목록 그림이 다른 구역 배너로 바뀐다).
+    icon_names = dungeon_icon_names()
+    if not icon_names:
+        print('WARN %s missing: dungeon/area icon names are NOT reserved' % MST_DECODED)
+    reserved_names = (set(kept_banners.values()) | set(SAFE_ART) | referenced_banner_names()
+                      | icon_names)
+    print('reserved %d dungeon/area icon names (unknowable size ones stay name-only)' % len(icon_names))
     reserved_sizes = set()
     for name in reserved_names:
         if name in toc:

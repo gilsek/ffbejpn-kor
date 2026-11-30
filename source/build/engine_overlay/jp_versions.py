@@ -1,4 +1,5 @@
 """JP는 버전 응답을 다운로드 지시로 해석하므로 미적용 버전만 응답한다."""
+import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -22,13 +23,27 @@ def bump_versions(spec):
     return dict(spec, c1qYg84Q=rows)
 
 
-def pending_versions(spec, prefs_path):
+def _load_installed_prefs(prefs_path, registry_path=None):
+    try:
+        return {node.attrib.get('name'): node.text for node in ET.parse(prefs_path).getroot()
+                if node.tag == 'string'}
+    except (OSError, ET.ParseError):
+        pass
+    if registry_path:
+        try:
+            reg = json.loads(Path(registry_path).read_text(encoding='utf-8'))
+            if isinstance(reg, dict):
+                return {str(k): str(v) for k, v in reg.items()}
+        except (OSError, ValueError, TypeError):
+            pass
+    return None
+
+
+def pending_versions(spec, prefs_path, registry_path=None):
     if not isinstance(spec, dict) or not isinstance(spec.get('c1qYg84Q'), list):
         return spec
-    try:
-        prefs = {node.attrib.get('name'): node.text for node in ET.parse(prefs_path).getroot()
-                 if node.tag == 'string'}
-    except (OSError, ET.ParseError):
+    prefs = _load_installed_prefs(prefs_path, registry_path=registry_path)
+    if prefs is None:
         return spec  # 저장값을 읽지 못하면 원래 설치 절차 유지.
     rows = []
     for row in spec['c1qYg84Q']:
@@ -47,10 +62,11 @@ def install(native_files):
     import ffbe_pipeline
     original = ffbe_pipeline.serve_version_table
     prefs = Path(native_files).parent / 'shared_prefs' / 'gamedata.xml'
+    registry = Path(native_files) / 'exvius' / 'data' / 'registry.json'
 
     def serve(spec):
         full = bump_versions(original(spec))
-        result = pending_versions(full, prefs)
+        result = pending_versions(full, prefs, registry_path=registry)
         if isinstance(full, dict) and isinstance(full.get('c1qYg84Q'), list):
             print('JP_VERSION_DELTA full=' + str(len(full['c1qYg84Q']))
                   + ' pending=' + str(len(result['c1qYg84Q'])), flush=True)

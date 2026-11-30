@@ -36,8 +36,13 @@ public final class FastDecode {
     private static String cKey, cIv;
 
     private static File listFile;
+    private static volatile File cacheDir;
     private static final Map<String, String[]> known = new LinkedHashMap<>();   // path -> {key, iv}
     private static final Map<String, Pre> pre = new HashMap<>();
+
+    private static int fileCalls, diskHits, prefetchHits, lineCalls;
+    private static long fileDecodeNs, diskReadNs, lineDecodeNs;
+    private static final Object STATS_LOCK = new Object();
 
     private static final class Pre {
         final String key, iv;
@@ -80,17 +85,129 @@ public final class FastDecode {
         return out;
     }
 
+    private static String fixMissionLine(String s) {
+        if (!s.startsWith("{\"qo3PECw6\":\"")) return s;
+        if (s.startsWith("{\"qo3PECw6\":\"3291010") && !s.startsWith("{\"qo3PECw6\":\"32910101\"")) {
+            s = s.replace("\"69fVGgcI\":\"0\"", "\"69fVGgcI\":\"1\"");
+        }
+        if (s.contains("\"9Pb24aSy\":\"2\"")
+                && !s.contains("\"uv60hgDW\":\"650\"")
+                && !s.contains("\"uv60hgDW\":\"3133\"")) {
+            String marker = "\"1C7GDEv4\":\"";
+            int start = s.indexOf(marker);
+            if (start >= 0) {
+                int valStart = start + marker.length();
+                int end = s.indexOf('"', valStart);
+                if (end > valStart) {
+                    String val = s.substring(valStart, end);
+                    if (s.startsWith("\",\"dIPkNn61\":\"" + val + "\"", end)) {
+                        return s.substring(0, valStart) + s.substring(end);
+                    }
+                }
+            }
+        }
+        return s;
+    }
+
     private static String decodeLine(Cipher c, String s) throws Exception {
-        return new String(unpad(c.doFinal(B64.decode(s)), 16));
+        return fixMissionLine(new String(unpad(c.doFinal(B64.decode(s)), 16)));
     }
 
     public static synchronized String line(String s, String key, String iv) throws Exception {
+        long t0 = System.nanoTime();
         Cipher c = cipher(key, iv);
         try {
-            return decodeLine(c, s);
+            String out = decodeLine(c, s);
+            long dt = System.nanoTime() - t0;
+            int lc;
+            long lns;
+            synchronized (STATS_LOCK) {
+                lineCalls++;
+                lineDecodeNs += dt;
+                lc = lineCalls;
+                lns = lineDecodeNs;
+            }
+            if (lc % 20000 == 0) {
+                android.util.Log.i("EXVKR_FASTDECODE", "line calls=" + lc + " decode_ms=" + (lns / 1000000L));
+            }
+            return out;
         } catch (Exception e) {
             cipher = null;                 // 실패 뒤 상태를 믿지 않는다
             throw e;
+        }
+    }
+
+    private static File cacheFileFor(String path, String key, String iv) {
+        File dir = cacheDir;
+        if (dir == null) return null;
+        File f = new File(path);
+        long len = f.length();
+        long mtime = f.lastModified();
+        if (len <= 0) return null;
+        int ph = path.hashCode();
+        int kh = (key + "\0" + iv).hashCode();
+        return new File(dir, f.getName() + "_" + Integer.toHexString(ph) + "_" + len + "_" + mtime + "_" + Integer.toHexString(kh) + ".txt");
+    }
+
+    private static String readCache(File cf) {
+        try {
+            long len = cf.length();
+            if (len <= 0 || len > Integer.MAX_VALUE) return null;
+            byte[] buf = new byte[(int) len];
+            try (java.io.FileInputStream in = new java.io.FileInputStream(cf)) {
+                int off = 0;
+                while (off < buf.length) {
+                    int r = in.read(buf, off, buf.length - off);
+                    if (r < 0) return null;
+                    off += r;
+                }
+            }
+            return new String(buf, "UTF-8");
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static synchronized void writeCache(File target, String baseName, String text) {
+        File dir = cacheDir;
+        if (target == null || dir == null || text == null) return;
+        try {
+            String prefix = baseName + "_";
+            File[] old = dir.listFiles((d, name) -> name.startsWith(prefix) && (name.endsWith(".txt") || name.endsWith(".tmp")));
+            if (old != null) {
+                for (File f : old) {
+                    if (!f.equals(target)) f.delete();
+                }
+            }
+            File tmp = new File(dir, target.getName() + "." + Thread.currentThread().getId() + ".tmp");
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
+                out.write(text.getBytes("UTF-8"));
+            }
+            if (!tmp.renameTo(target)) tmp.delete();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void recordFileStat(boolean diskHit, boolean preHit, long dtNs) {
+        int fc, dh, ph, lc;
+        long fd, dr, ld;
+        synchronized (STATS_LOCK) {
+            fileCalls++;
+            if (diskHit) {
+                diskHits++;
+                diskReadNs += dtNs;
+            } else {
+                if (preHit) prefetchHits++;
+                fileDecodeNs += dtNs;
+            }
+            fc = fileCalls; dh = diskHits; ph = prefetchHits; lc = lineCalls;
+            fd = fileDecodeNs; dr = diskReadNs; ld = lineDecodeNs;
+        }
+        if (fc == 1 || fc % 30 == 0 || (fc >= 110 && fc % 10 == 0)) {
+            android.util.Log.i("EXVKR_FASTDECODE",
+                "files=" + fc + " disk_hits=" + dh + " pre_hits=" + ph
+                + " file_dec_ms=" + (fd / 1000000L) + " disk_read_ms=" + (dr / 1000000L)
+                + " lines=" + lc + " line_dec_ms=" + (ld / 1000000L));
         }
     }
 
@@ -108,13 +225,26 @@ public final class FastDecode {
     }
 
     public static String file(String path, String key, String iv) throws Exception {
+        long t0 = System.nanoTime();
         Pre p;
         synchronized (pre) { p = pre.remove(path); }
         if (p != null && p.key.equals(key) && p.iv.equals(iv)) {
             File f = new File(path);
             p.task.run();                  // 아직 차례가 안 왔으면 여기서 푼다(이미 도는 중이면 바로 돌아옴)
             String s = p.task.get();
-            if (s != null && f.length() == p.len && f.lastModified() == p.mtime) return s;
+            if (s != null && f.length() == p.len && f.lastModified() == p.mtime) {
+                writeCache(cacheFileFor(path, key, iv), f.getName(), s);
+                recordFileStat(false, true, System.nanoTime() - t0);
+                return s;
+            }
+        }
+        File cf = cacheFileFor(path, key, iv);
+        if (cf != null && cf.isFile()) {
+            String cached = readCache(cf);
+            if (cached != null) {
+                recordFileStat(true, false, System.nanoTime() - t0);
+                return cached;
+            }
         }
         long t = System.nanoTime();
         String s;
@@ -127,7 +257,10 @@ public final class FastDecode {
                 throw e;
             }
         }
-        if ((System.nanoTime() - t) / 1000000 > SLOW_MS) remember(path, key, iv);
+        long decNs = System.nanoTime() - t;
+        if (decNs / 1000000 > SLOW_MS) remember(path, key, iv);
+        writeCache(cf, new File(path).getName(), s);
+        recordFileStat(false, false, System.nanoTime() - t0);
         return s;
     }
 
@@ -151,6 +284,9 @@ public final class FastDecode {
             final List<Pre> tasks = new ArrayList<>();
             synchronized (known) {
                 if (listFile != null) return;
+                File cd = new File(ctx.getCacheDir(), "fastdecode_v1");
+                cd.mkdirs();
+                cacheDir = cd;
                 listFile = new File(ctx.getFilesDir(), "fastdecode_prefetch.txt");
                 if (listFile.isFile()) {
                     try (BufferedReader r = new BufferedReader(new FileReader(listFile))) {
@@ -158,6 +294,8 @@ public final class FastDecode {
                             String[] a = l.split("\t");
                             if (a.length != 3 || !new File(a[0]).isFile()) continue;
                             known.put(a[0], new String[] {a[1], a[2]});
+                            File cf = cacheFileFor(a[0], a[1], a[2]);
+                            if (cf != null && cf.isFile()) continue;
                             Pre p = new Pre(a[0], a[1], a[2]);
                             synchronized (pre) { pre.put(a[0], p); }
                             tasks.add(p);

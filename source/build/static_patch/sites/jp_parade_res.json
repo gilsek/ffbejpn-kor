@@ -1,0 +1,20 @@
+[
+  {"handler": "parade_area_init", "symbol": "_ZN15ParadeAreaScene10initializeEv", "kind": "attach", "expect": "0xd10143ff",
+   "note": "jp_parade_res.js:217 퍼레이드 지역 진입점 1 — 그리기 전에 지역 CPK 마운트"},
+  {"handler": "parade_dungeon_load_files", "symbol": "_ZN18ParadeDungeonScene9loadFilesEv", "kind": "attach", "expect": "0xd101c3ff",
+   "note": "jp_parade_res.js:218 퍼레이드 지역 진입점 2"},
+  {"handler": "parade_dungeon_init", "symbol": "_ZN18ParadeDungeonScene10initializeEv", "kind": "attach", "expect": "0xd10283ff",
+   "note": "jp_parade_res.js:219 퍼레이드 지역 진입점 3"},
+  {"handler": "parade_bind_area_map", "symbol": "_ZN14AreaMapManager19bindAreaMapCpkAsyncEP7AreaMst", "kind": "replace", "expect": "0xd10243ff",
+   "note": "jp_parade_res.js:273 onLeave(원본 뒤 보충)를 call_orig 래퍼로"},
+  {"handler": "parade_set_layout_area_map", "symbol": "_ZN14AreaMapManager16setLayoutAreaMapEP9GameScene", "kind": "attach", "expect": "0xd10503ff",
+   "note": "jp_parade_res.js:287 그리기 직전 보충(+0x50 != 0, +0x9c 지역 id)"},
+  {"handler": "parade_cri_bind_cpk", "symbol": "criFsBinder_BindCpk", "kind": "attach", "expect": "0x14000001",
+   "note": "jp_parade_res.js:302 설치 안 된 cpk 경로를 staged 경로로 치환. libgame .dynsym 정의 심볼(0x1fb6d70)"},
+  {"handler": "parade_cpk_path", "symbol": "_ZN8CriUtils22getCpkPathWithFileNameERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE", "kind": "replace", "expect": "0xd101c3ff",
+   "note": "jp_parade_res.js:334 onLeave: 빈 sret std::string에 staged 경로 assign"},
+  {"handler": "parade_entry_area", "symbol": "_ZN16ParadeEntryScene10setAreaMstEP7AreaMst", "kind": "attach", "expect": "0xf902b801",
+   "note": "jp_parade_res.js:362 해당 지역 행을 ParadeEventInfoList ccArray 0번으로"},
+  {"handler": "parade_touch_mission_start", "symbol": "_ZN26ParadeReadyForMissionScene17touchMissionStartEv", "kind": "replace", "expect": "0xd10203ff",
+   "note": "다크 비전/어비스 0명 빈 파티 출격 차단(안내 팝업 후 return)"}
+]

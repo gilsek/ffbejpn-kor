@@ -5,7 +5,7 @@
    flat_ko/<name> when it exists.
 2. Maps the client already installed live in the app's files/<name>.cpk: overwrite those copies (run-as).
 
-usage: python -I build/deploy_ko_map.py --serial <tablet-ip>:<port>
+usage: python -I build/deploy_ko_map.py --serial <device-ip>:<port>
 """
 import argparse, subprocess
 from pathlib import Path

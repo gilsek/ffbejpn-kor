@@ -1,0 +1,1275 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Step 1 & 1-B: Match all build/static_patch symbols, helper offsets, data refs,
+vtables, struct shifts, and in-function instruction sites from Android libgame.so
+to iOS FF EXVIUS Mach-O.
+
+Outputs:
+  build/ios/ios_addr_map.json
+  build/ios/ios_addr_report.txt
+"""
+import bisect
+import json
+import math
+import re
+import struct
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import capstone
+from elftools.elf.elffile import ELFFile
+
+ROOT = Path(__file__).resolve().parents[2]
+SITES_DIR = ROOT / 'build/static_patch/sites'
+SRC_DIR = ROOT / 'build/static_patch/src'
+ANDROID_SO = ROOT / 'inputs/jp1100/arm64/lib/arm64-v8a/libgame.so'
+IOS_BIN = ROOT / 'build/ios_probe/ipa_extract/Payload/FF EXVIUS.app/FF EXVIUS'
+ANDROID_JSONL = ROOT / 'build/ios_probe/features_android.jsonl'
+IOS_JSONL = ROOT / 'build/ios_probe/features_ios.jsonl'
+OUT_JSON = ROOT / 'build/ios/ios_addr_map.json'
+OUT_TXT = ROOT / 'build/ios/ios_addr_report.txt'
+
+ABASE = 0x100000
+IBASE = 0x100000000
+
+CS = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM)
+CS.detail = True
+
+
+# ---------------------------------------------------------------------------
+# Verified iOS overrides (from Step 1 & Planner Review disassembly checks)
+# ---------------------------------------------------------------------------
+
+KNOWN_IOS_SYMBOLS = {
+    # Verified RmResumeInfo constructor & singleton (via RTTI 0x1012db1c8 / vtable 0x1012db108)
+    '_ZN12RmResumeInfoC2Ev': {'ios_va': 0x1003e4f94, 'reason': 'verified RmResumeInfo::RmResumeInfo via RTTI 0x1012db1c8 (vtable 0x1012db108)'},
+    # Verified C/C++ helpers & singletons
+    '_ZN11RmEventInfo6sharedEv': {'ios_va': 0x10005acac, 'reason': 'verified in GateScene::touchEnded'},
+    '_ZN17OpeLoginBonusInfo6sharedEv': {'ios_va': 0x1004c5cb0, 'reason': 'verified in LoginBonusUtil::getNextLoginBonusSceneId'},
+    '_ZN9GameScene22changeSceneWithSceneIDEi': {'ios_va': 0x1000d6674, 'reason': 'verified pair with changeSceneWithSceneID(int, bool)'},
+    '_ZN9TicketMstC1Ev': {'ios_va': 0x1002b6d98, 'reason': 'verified in TicketMstList::getObjectList'},
+    'criFsBinder_BindCpk': {'ios_va': 0x100ea242c, 'reason': 'verified callee in CriFileLoader bind helper 0x10022b704'},
+    'criAtomExAcb_LoadAcbData': {'ios_va': 0x100e33f84, 'reason': 'verified via E2011091420/E2011112901/E2010030110 strings'},
+    # Disambiguated identical-size / folded getters & setters
+    '_ZN11CommonUtils11getWinWidthEv': {'ios_va': 0x10067f378, 'reason': 'verified ldr s0,[x0]; fcvtzs w0,s0'},
+    '_ZN11CommonUtils12getWinHeightEv': {'ios_va': 0x10067f398, 'reason': 'verified ldr s0,[x0,#4]; fcvtzs w0,s0'},
+    '_ZN8GachaMst9isPayTypeEv': {'ios_va': 0x100799374, 'reason': 'verified cmp #8,#6,#0,#7 on [x0,#0xbc]'},
+    '_ZN8GachaMst10isFreeTypeEv': {'ios_va': 0x100799394, 'reason': 'verified cmp #0,#7 on [x0,#0xbc]'},
+    '_ZN8GachaMst14isExchangeTypeEv': {'ios_va': 0x1007993a8, 'reason': 'verified cmp #8,#6 on [x0,#0xbc]'},
+    '_ZNK13LayoutControl4getXEv': {'ios_va': 0x100457de8, 'reason': 'verified ICF getter ldr s0,[x0,#0x24]'},
+    '_ZNK13LayoutControl4getYEv': {'ios_va': 0x100457df0, 'reason': 'verified ICF getter ldr s0,[x0,#0x28]'},
+    '_ZNK13LayoutControl8getWidthEv': {'ios_va': 0x100457df8, 'reason': 'verified ICF getter ldr s0,[x0,#0x2c]'},
+    '_ZNK13LayoutControl9getHeightEv': {'ios_va': 0x100457e00, 'reason': 'verified ICF getter ldr s0,[x0,#0x30]'},
+    '_ZN11LayoutCache8getWidthEv': {'ios_va': 0x100457df8, 'reason': 'verified ICF getter ldr s0,[x0,#0x2c]'},
+    '_ZN11LayoutCache9getHeightEv': {'ios_va': 0x100457e00, 'reason': 'verified ICF getter ldr s0,[x0,#0x30]'},
+    # Verified virtual / touch / sprite / node methods
+    '_ZN10GameSprite7setSizeEff': {'ios_va': 0x10048c994, 'reason': 'verified vtable #0x6c8/#0x6d0 + fmov s0,s8'},
+    '_ZN18GachaDetailScrlObjD1Ev': {'ios_va': 0x100149e2c, 'reason': 'verified vtable slot[2] of GachaDetailScrlObj'},
+    '_ZN7cocos2d4Node12setPositionXEf': {'ios_va': 0x100ce9ca8, 'reason': 'verified vtable slot[29]'},
+    '_ZNK7cocos2d4Node12getPositionXEv': {'ios_va': 0x100ce9ca0, 'reason': 'verified vtable slot[30] ldr s0,[x0,#0x50]'},
+    '_ZN7cocos2d4Node12setPositionYEf': {'ios_va': 0x100ce9cdc, 'reason': 'verified vtable slot[31]'},
+    '_ZNK7cocos2d4Node12getPositionYEv': {'ios_va': 0x100ce9cd4, 'reason': 'verified vtable slot[32] ldr s0,[x0,#0x54]'},
+    '_ZNK7cocos2d4Node14getAnchorPointEv': {'ios_va': 0x100ce9de0, 'reason': 'verified add x0,x0,#0x78; ret'},
+    '_ZN9GateScene10initializeEv': {'ios_va': 0x1002c2668, 'reason': 'verified UserState::shared + str wzr,[x0,#0xb8]'},
+    '_ZN9GateScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1002c5654, 'reason': 'verified GateScene vtable before touchMoved'},
+    '_ZN9GateScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1002c5694, 'reason': 'verified GateScene vtable before touchEnded'},
+    '_ZN9GameScene12onTouchBeganEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1000dfbb8, 'reason': 'verified GameScene vtable slot[186]'},
+    '_ZN9GameScene12onTouchMovedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1000dfd64, 'reason': 'verified GameScene vtable slot[187]'},
+    '_ZN9GameScene12onTouchEndedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1000dfe48, 'reason': 'verified GameScene vtable slot[188]'},
+    '_ZN9GameScene16onTouchCancelledEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1000e00c8, 'reason': 'verified GameScene vtable slot[189]'},
+    '_ZN9GameScene14onTouchesBeganERKNSt6__ndk16vectorIPN7cocos2d5TouchENS0_9allocatorIS4_EEEEPNS2_5EventE': {'ios_va': 0x1000e0148, 'reason': 'verified GameScene vtable slot[190]'},
+    '_ZN9GameScene14onTouchesMovedERKNSt6__ndk16vectorIPN7cocos2d5TouchENS0_9allocatorIS4_EEEEPNS2_5EventE': {'ios_va': 0x1000e019c, 'reason': 'verified GameScene vtable slot[191]'},
+    '_ZN9GameScene14onTouchesEndedERKNSt6__ndk16vectorIPN7cocos2d5TouchENS0_9allocatorIS4_EEEEPNS2_5EventE': {'ios_va': 0x1000e01ec, 'reason': 'verified GameScene vtable slot[192]'},
+    '_ZN9GameScene16buttonTouchEndedEPN7cocos2d5TouchEPNS0_5EventEb': {'ios_va': 0x1000dffa0, 'reason': 'verified callee of GameScene::onTouchEnded & onTouchesEnded'},
+    '_ZTV18UserVisionCardInfo': {'ios_va': 0x1012a9938, 'reason': 'verified in UserVisionCardInfo ctor 0x10030b978 (vptr 0x1012a9948 - 0x10; 0x1012a9988 was 15ReductionExtMst)'},
+    '_ZN16MapScriptManager4procEi': {'ios_va': 0x1005c7f90, 'reason': 'verified MapScriptManager::proc(int) switching on m_state +0x28'},
+    '_ZN14UserConfigInfo6sharedEv': {'ios_va': 0x10037bc68, 'reason': 'verified UserConfigInfo::shared() singleton'},
+    '_ZN14UserConfigInfo18getMessageAutoModeEv': {'ios_va': 0x10037bfe8, 'reason': 'verified UserConfigInfo::getMessageAutoMode()'},
+    # Step 1-C Core Profile Disassembly Audit fixes & verified promotions
+    '_ZN11IconMstList11getFileNameEi': {'ios_va': 0x1008d9d10, 'reason': 'verified 2026-11-20: same sxtw w1 -> lookup -> vtable+0x10 -> sret x8 string copy as Android 0x1cafe84 (iOS inlines the copy); runner-up 0x1008d9c0c is a guarded singleton getter'},
+    '_ZN7cocos2d5ImageD2Ev': {'ios_va': 0x100cb19b8, 'reason': 'verified Image::~Image D2Ev right before initWithImageData (0x100cb1b40)'},
+    '_ZN12SpriteButton19initForChangeSpriteEiffiP10GameSpriteS1_ib': {'ios_va': 0x1000e855c, 'reason': 'verified in GachaTopScene::setListLayout callees (156B, x19=x5, x20=x3)'},
+    'criAtomExVoicePool_CalculateWorkSizeForHcaMxVoicePool': {'skip_ios': True, 'reason': 'unused on iOS; AllocateHcaMxVoicePool (0x100e3b394) called directly with NULL work at 0x1008a402c'},
+    '_ZN10GameSprite8getWidthEv': {'ios_va': 0x10048c82c, 'reason': 'verified GameSprite::getWidth via getImageWidth'},
+    '_ZN10GameSprite9getHeightEv': {'ios_va': 0x10048c878, 'reason': 'verified GameSprite::getHeight via getImageHeight'},
+    '_ZN12MenuTopScene6setBtnEPN7cocos2d15SpriteBatchNodeES2_iiNSt6__ndk112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEES9_S9_S9_': {'ios_va': 0x1004e7578, 'reason': 'verified MenuTopScene::setBtn called 11x from setMainLayout'},
+    '_ZN14EncountLogList13getEncountNumEii': {'ios_va': 0x1000357d4, 'reason': 'verified EncountLogList::getEncountNum'},
+    '_ZN12RmResumeInfo6sharedEv': {'ios_va': 0x1003e4f00, 'reason': 'verified RmResumeInfo::shared singleton 0x101561890 calling ctor 0x1003e4f94'},
+    '_ZN15LayoutCacheList9getObjectERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x1008bbe68, 'reason': 'verified LayoutCacheList::getObject'},
+    'criAtomExHcaMx_SetConfigForWorkSizeCalculation': {'ios_va': 0x100e48444, 'reason': 'verified criAtomExHcaMx_SetConfigForWorkSizeCalculation'},
+    # Resolved via dlsym(RTLD_DEFAULT, ...) in system libc++.1.dylib on iOS
+    '_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKc': {'skip_ios': True, 'reason': 'resolved via dlsym(RTLD_DEFAULT) in libc++.1.dylib on iOS'},
+    '_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKcm': {'skip_ios': True, 'reason': 'resolved via dlsym(RTLD_DEFAULT) in libc++.1.dylib on iOS'},
+    '_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEED1Ev': {'skip_ios': True, 'reason': 'resolved via dlsym(RTLD_DEFAULT) in libc++.1.dylib on iOS'},
+    # Orientation symbols (Android-only; iOS uses Info.plist UIInterfaceOrientationPortrait)
+    '_ZN7cocos2d6GLView12setFrameSizeEff': {'skip_ios': True, 'reason': 'used only in #ifndef __APPLE__ in jp_orientation.c'},
+    '_ZN7cocos2d6GLView26updateDesignResolutionSizeEv': {'skip_ios': True, 'reason': 'used only in #ifndef __APPLE__ in jp_orientation.c'},
+    '_ZN7cocos2d8Director11setViewportEv': {'skip_ios': True, 'reason': 'used only in #ifndef __APPLE__ in jp_orientation.c'},
+    # Tiny C++ getters/setter replaced by direct struct field access on #ifdef __APPLE__ in jp_summon_menu.c
+    '_ZN8GachaMst12setGachaNameENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'skip_ios': True, 'reason': 'replaced by exvkr_str_assign((char*)mst + 0x28, name) on iOS'},
+    '_ZNK13GachaTopScene13getSceneStateEv': {'skip_ios': True, 'reason': 'replaced by *(int32_t*)((char*)scene + EXVKR_SCENE_OFF(0x580)) on iOS'},
+    '_ZNK14GachaDetailMst12getGachaNameEv': {'skip_ios': True, 'reason': 'replaced by (const char*)detail + 0x50 on iOS'},
+    '_ZNK8GachaMst10getGachaIdEv': {'skip_ios': True, 'reason': 'replaced by *(int32_t*)((char*)mst + 0x24) on iOS'},
+    # Verified non-core symbols (--profile full)
+    '_ZN9TagString5parseEv': {'ios_va': 0x1004c4660, 'reason': 'verified TagString::parse prologue sub sp,sp,#0x130'},
+    '_ZN7cocos2d5Label13enableOutlineERKNS_7Color4BEi': {'ios_va': 0x100d0d9f8, 'reason': 'verified Label::enableOutline using [x20,#0x454]=EXVKR_NODE_OFF(0x49c)'},
+    '_ZN14CustomLabelTTF6createEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPKcfRKN7cocos2d4RectEi': {'ios_va': 0x1008c0f40, 'reason': 'verified CustomLabelTTF::create'},
+    '_ZN11LayoutUtils21createStringLabelListEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEffffPKcRKN7cocos2d7Color3BEiiibibi': {'ios_va': 0x1004ee400, 'reason': 'verified LayoutUtils::createStringLabelList'},
+    '_ZN15StringLabelList9addObjectEP11StringLabel': {'ios_va': 0x1005d1e70, 'reason': 'verified StringLabelList::addObject reading [x20,#0x2dc]=EXVKR_NODE_OFF(0x324)'},
+    '_ZN16ParadeEntryScene10setAreaMstEP7AreaMst': {'ios_va': 0x1008c6fc0, 'reason': 'verified ParadeEntryScene::setAreaMst'},
+    '_ZN26UserVisionCardInfoResponseC1Ev': {'ios_va': 0x10030b56c, 'reason': 'verified UserVisionCardInfoResponse::UserVisionCardInfoResponse'},
+    '_ZN8UIFooter15needUpdateBadgeEii': {'ios_va': 0x100495528, 'reason': 'verified UIFooter::needUpdateBadge'},
+    '_ZN10TitleScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x100013f08, 'reason': 'verified TitleScene::touchEnded'},
+    '_ZN10TitleScene17onTouchInfoButtonEv': {'ios_va': 0x100012fd0, 'reason': 'verified TitleScene::onTouchInfoButton'},
+    '_ZN10TitleScene16confirmAnswerYesEi': {'ios_va': 0x100014238, 'reason': 'verified TitleScene::confirmAnswerYes'},
+    '_ZN10TitleScene15confirmAnswerNoEi': {'ios_va': 0x100014248, 'reason': 'verified TitleScene::confirmAnswerNo'},
+    '_ZN10TitleScene9backSceneEv': {'ios_va': 0x100014040, 'reason': 'verified TitleScene::backScene'},
+    '_ZN9GateScene13initSubHeaderEv': {'ios_va': 0x1002c4b58, 'reason': 'verified GateScene::initSubHeader'},
+    '_ZN9GateSceneD1Ev': {'ios_va': 0x1002c21a4, 'reason': 'verified GateScene::~GateScene'},
+    '_ZN11LayoutUtils26getOrCreateSpriteBatchNodeERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEP13CriFileLoaderiij': {'ios_va': 0x1004ecfc8, 'reason': 'verified LayoutUtils::getOrCreateSpriteBatchNode'},
+    '_ZN19GachaPayDetailScene13initSubHeaderEv': {'ios_va': 0x100848bbc, 'reason': 'verified GachaPayDetailScene::initSubHeader reading [x0,#0x538]=EXVKR_SCENE_OFF(0x5a0)'},
+    '_ZN19GachaPayDetailScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi': {'ios_va': 0x100848c3c, 'reason': 'verified GachaPayDetailScene::setSubHeaderUiLabel'},
+    '_ZN16GachaDetailScene13initSubHeaderEv': {'ios_va': 0x1006f0bfc, 'reason': 'verified GachaDetailScene::initSubHeader reading [x0,#0x4e8]=EXVKR_SCENE_OFF(0x550)'},
+    '_ZN16GachaDetailScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi': {'ios_va': 0x1006f0cec, 'reason': 'verified GachaDetailScene::setSubHeaderUiLabel'},
+    '_ZN17GachaConfirmScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi': {'ios_va': 0x1002e297c, 'reason': 'verified GachaConfirmScene::setSubHeaderUiLabel'},
+    '_ZN19GachaBoxDetailScene13initSubHeaderEv': {'ios_va': 0x10002892c, 'reason': 'verified GachaBoxDetailScene::initSubHeader reading [x0,#0x4f0]=EXVKR_SCENE_OFF(0x558)'},
+    '_ZN23GachaTicketConfirmScene13initSubHeaderEv': {'ios_va': 0x1005b8668, 'reason': 'verified GachaTicketConfirmScene::initSubHeader reading [x0,#0x4e0]=EXVKR_SCENE_OFF(0x548)'},
+    '_ZN23GachaTicketConfirmScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi': {'ios_va': 0x1005b8754, 'reason': 'verified GachaTicketConfirmScene::setSubHeaderUiLabel'},
+    '_ZN13GachaTopScene13initSubHeaderEv': {'ios_va': 0x10008c9dc, 'reason': 'verified GachaTopScene::initSubHeader'},
+    '_ZN13GachaTopSceneD1Ev': {'ios_va': 0x10008bb94, 'reason': 'verified GachaTopScene::~GachaTopScene'},
+    '_ZN13GachaTopScene6setTabENS_9GACHA_TABE': {'ios_va': 0x10008cb5c, 'reason': 'verified GachaTopScene::setTab'},
+    '_ZN12GraphicUtils8fillRectEiffffRKN7cocos2d7Color3BEiib': {'ios_va': 0x10032b7cc, 'reason': 'verified GraphicUtils::fillRect'},
+    '_ZN9GameScene14setStringLabelEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEffRKN7cocos2d7Color3BEiii': {'ios_va': 0x1000d7da8, 'reason': 'verified GameScene::setStringLabel'},
+    '_ZN9GameScene18getLayoutCacheListEv': {'ios_va': 0x1000d8328, 'reason': 'verified GameScene::getLayoutCacheList'},
+    '_ZN9GameScene24onCheckTouchFooterSummonEv': {'ios_va': 0x1000df930, 'reason': 'verified GameScene::onCheckTouchFooterSummon'},
+    '_ZN9LayerUtil13setScrollPosYEiiii': {'ios_va': 0x1008aca28, 'reason': 'verified LayerUtil::setScrollPosY'},
+    '_ZN25RoutineWorldUpdateRequestC1Ev': {'ios_va': 0x1001a1274, 'reason': 'verified RoutineWorldUpdateRequest ctor vtable 0x101256910'},
+    '_ZN9GameScene9accessPhpEP11RequestData': {'ios_va': 0x1000d869c, 'reason': 'verified GameScene::accessPhp in GateScene::checkRoutineConnect'},
+    '_ZN9GateScene11updateEventEv': {'ios_va': 0x1002c4d10, 'reason': 'verified GateScene::updateEvent right after onSceneInvisible'},
+    '_ZN20SpDungeonCondMstList6sharedEv': {'ios_va': 0x100685ec8, 'reason': 'verified SpDungeonCondMstList::shared singleton vtable 0x10136f970'},
+    '_ZN9GateScene13m_refreshWaitE': {'ios_va': 0x10152cbb8, 'reason': 'verified GateScene::m_refreshWait static int32 (=0xe10 in GateScene::updateEvent)'},
+    '_ZN9GateScene22m_selectedMainTabIndexE': {'ios_va': 0x1015ed934, 'reason': 'verified GateScene::m_selectedMainTabIndex static int32 in setLayoutList/setLayoutSubTab/setEventType'},
+    '_ZN20FriendSuggestRequestC1Ev': {'ios_va': 0x10019e68c, 'reason': 'verified FriendSuggestRequest ctor before getRequestID iAs67PhJ'},
+    '_ZN18FriendSuggestSceneD1Ev': {'ios_va': 0x1007c795c, 'reason': 'verified FriendSuggestScene dtor after ctor 0x1007c78f4'},
+    '_ZN18FriendSuggestScene18checkConnectResultEv': {'ios_va': 0x1007c7a50, 'reason': 'verified FriendSuggestScene::checkConnectResult via FRIEND_SUGGEST_MARGIN_TIME'},
+    '_ZN18FriendSuggestScene13initSubHeaderEv': {'ios_va': 0x1007c82dc, 'reason': 'verified FriendSuggestScene::initSubHeader via FRIEND_SUGGEST'},
+    '_ZN18FriendSuggestScene16onSceneInvisibleEv': {'ios_va': 0x1007c8668, 'reason': 'verified FriendSuggestScene::onSceneInvisible'},
+    '_ZN18FriendSuggestScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1007c95c8, 'reason': 'verified FriendSuggestScene::touchBegan'},
+    '_ZN18FriendSuggestScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1007c9608, 'reason': 'verified FriendSuggestScene::touchMoved'},
+    '_ZN18FriendSuggestScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1007c9648, 'reason': 'verified FriendSuggestScene::touchEnded'},
+}
+
+KNOWN_IOS_OFFSETS = {
+    'site:jp_offline.json:offline_builtin_acb': {'ios_va': 0x100e33f84, 'ios_expect': 0xa9ba6ffc, 'note': 'criAtomExAcb_LoadAcbData prologue stp x28,x27,[sp,#-0x60]! (no 4B thunk on iOS)'},
+    'site:jp_offline.json:offline_gate_tap': {'ios_va': 0x1002c5d9c, 'ios_expect': 0x6b0002bf, 'note': 'cmp w21, w0 (touched=x21, current=x0)'},
+    'site:jp_offline.json:offline_seal_tap': {'ios_va': 0x1008b03c8, 'ios_expect': 0x6b15001f, 'note': 'cmp w0, w21'},
+    'patch:jp_offline.json:define_mst_recover_time_arms_orb_180s': {'ios_va': 0x10062b278, 'ios_expect': 0x940a2d38, 'ios_word': 0x52801680, 'note': 'bl atoi -> mov w0, #180'},
+    'site:jp_offline.json:offline_gacha_ticket_multi_label': {'ios_va': 0x1005b80dc, 'ios_expect': 0x9400074a, 'note': 'bl ParamList::setValue'},
+    'patch:jp_profile_hangul.json:profile_hangul_lead_max': {'ios_va': 0x1003c7e14, 'ios_expect': 0x7100195f, 'ios_word': 0x7100295f, 'note': 'cmp w10, #6 -> cmp w10, #10'},
+    'patch:jp_offline.json:offline_gacha_ticket_multi_enable': {'ios_va': 0x1005b7880, 'ios_expect': 0x97f341f3, 'ios_word': 0x52800020, 'note': 'bl isTicketOnlyGacha -> mov w0, #1 in GachaTicketConfirmScene::setLayout'},
+    'c:jp_stepup_tab.c:OFF_TICKET_SET_LAYOUT_RET': {'ios_va': 0x1005b7884, 'ios_expect': 0xaa0003f7, 'note': 'mov x23, x0 immediately after bl isTicketOnlyGacha'},
+    'c:jp_offline_gacha.c:OFF_REMATCH_RET': {'ios_va': 0x100712848, 'ios_expect': 0x34002640, 'note': 'cbz w0, #0x100712d10 (+0x328 in ResultBaseScene::setRematchBtn)'},
+    'site:jp_event_menu.json:evt_broken_piece': {'ios_va': 0x1002c3c6c, 'ios_expect': 0x37000940, 'note': 'tbnz w0, #0, #0x1002c3d94 right after bl SpDungeonCondMst::isBrokenPiece in GateScene::setLayoutList'},
+    'site:jp_event_menu.json:evt_subtab_lbl0': {'ios_va': 0x1002c6770, 'ios_expect': 0xd103c3a0, 'note': 'sub x0, x29, #0xf0 right after loading GATE_TAB_NAME_2_SUB_TAB_1 into x1 in GateScene::setLayoutSubTab'},
+    'site:jp_event_menu.json:evt_subtab_lbl1': {'ios_va': 0x1002c69f4, 'ios_expect': 0x910403e0, 'note': 'add x0, sp, #0x100 right after loading GATE_TAB_NAME_2_SUB_TAB_2 into x1 in GateScene::setLayoutSubTab'},
+    'site:jp_event_menu.json:evt_subtab_lbl2': {'ios_va': 0x1002c6a40, 'ios_expect': 0x910343e0, 'note': 'add x0, sp, #0xd0 right after loading GATE_TAB_NAME_2_SUB_TAB_3 into x1 in GateScene::setLayoutSubTab'},
+    'patch:jp_event_menu.json:gate_tab_info_4tab': {'ios_va': 0x1010492a8, 'ios_expect': [0, 1, 1, 2, 2, 5, 3, 3, 4, 4], 'ios_word': [0, 1, 1, 5, 2, 3, 3, 4, 4, 4], 'note': 'GATE_TAB_INFO 4-tab order: (0,1),(1,5),(2,3),(3,4)'},
+    'patch:jp_event_menu.json:gate_tab_map_limit': {'ios_va': 0x100669dd8, 'ios_expect': 0xf100a2bf, 'ios_word': 0xf10082bf, 'note': 'GateUtil::getTabMap cmp x21,#0x28 -> cmp x21,#0x20 (4 entries * 8B)'},
+    'patch:jp_event_menu.json:gate_set_event_type_subtabs': {'ios_va': 0x1002c2154, 'ios_expect': [0x51001a69, 0x7100153f, 0x54000062, 0x5280002a, 0x14000005, 0x51002e69, 0x7100053f], 'ios_word': [0x71002e7f, 0x5400016b, 0x51000669, 0x5280014b, 0x1acb092a, 0x1b0ba549, 0x14000003], 'note': 'GateScene::setEventType wire>=11 -> main=(wire-1)/10, sub=(wire-1)%10, branch to store at 0x1002c2178'},
+    'patch:jp_event_menu.json:gate_tab_label_1': {'ios_va': 0x1002c2b00, 'ios_expect': 0x91058821, 'ios_word': 0x9105c821, 'note': 'GateScene::setLayoutTab slot 1 GATE_TAB_NAME_2 -> GATE_TAB_NAME_3'},
+    'patch:jp_event_menu.json:gate_tab_label_2': {'ios_va': 0x1002c2b4c, 'ios_expect': 0x9105c821, 'ios_word': 0x91060821, 'note': 'GateScene::setLayoutTab slot 2 GATE_TAB_NAME_3 -> GATE_TAB_NAME_4'},
+    'patch:jp_event_menu.json:gate_tab_label_3': {'ios_va': 0x1002c2b98, 'ios_expect': 0x91060821, 'ios_word': 0x91064821, 'note': 'GateScene::setLayoutTab slot 3 GATE_TAB_NAME_4 -> GATE_TAB_NAME_5'},
+    'patch:jp_event_menu.json:gate_tab_label_4_nop': {'ios_va': 0x1002c2c34, 'ios_expect': 0x52800f00, 'ios_word': 0x52800f00, 'note': 'no-op on iOS (all 5 stack strings constructed/destroyed safely; vector copy truncated to 4 by gate_tab_label_end)'},
+    'patch:jp_event_menu.json:gate_tab_label_end': {'ios_va': 0x1002c2c54, 'ios_expect': 0x9101e2c2, 'ios_word': 0x910182c2, 'note': 'GateScene::setLayoutTab copy end add x2,x22,#0x78 -> #0x60 (4 tab labels)'},
+    'patch:jp_event_menu.json:gate_list_subtab_guard': {'ios_va': 0x1002c3128, 'ios_expect': 0x7100051f, 'ios_word': 0x7100091f, 'note': 'GateScene::setLayoutList cmp w8,#1 -> cmp w8,#2 (main in {1,2,3} has subtabs)'},
+    'patch:jp_event_menu.json:gate_list_wire_formula': {'ios_va': 0x1002c3280, 'ios_expect': [0x7100051f, 0x540000a1, 0xd0009948, 0xb9493908, 0x11001908, 0x14000008], 'ios_word': [0x34000188, 0xb9493aa9, 0x11000529, 0x0b080529, 0x0b080d28, 0x14000008], 'note': 'GateScene::setLayoutList cbz w8 -> tabMap[0], else wire = 10*main + 1 + sub'},
+    'patch:jp_event_menu.json:gate_subtab_dispatch': {'ios_va': 0x1002c6434, 'ios_expect': [0x7100091f, 0x54001b40, 0x7100051f, 0x54003b01], 'ios_word': [0x7100051f, 0x54001b40, 0x7100011f, 0x54003b00], 'note': 'GateScene::setLayoutSubTab main=1 -> 2-tab branch, main=0 -> skip, main=2/3 -> 3-tab branch'},
+    'patch:jp_event_menu.json:gate_subtab_3tex': {'ios_va': 0x1002c6668, 'ios_expect': [0x9101e2c2, 0x910123e0, 0xd10303a1, 0x528000a3], 'ios_word': [0x910122c2, 0x910123e0, 0xd10303a1, 0x52800063], 'note': 'GateScene::setLayoutSubTab 5-tab texture vector end +0x78->+0x48 and count #5->#3'},
+    'patch:jp_event_menu.json:gate_subtab_3lbl': {'ios_va': 0x1002c6b18, 'ios_expect': [0x9101e2a2, 0x9100c3e0, 0xd10303a1, 0x528000a3], 'ios_word': [0x910122a2, 0x9100c3e0, 0xd10303a1, 0x52800063], 'note': 'GateScene::setLayoutSubTab 5-tab label vector end +0x78->+0x48 and count #5->#3'},
+    'site:jp_stepup_tab.json:stepup_right_btn': {'ios_va': 0x10084c178, 'ios_expect': 0x910023e0, 'note': 'add x0, sp, #8 right after loading gacha_pay_summon_left_btn into x1 in GachaPayDetailScene::setLayout'},
+    'c:jp_stepup_tab.c:OFF_PAY_LIST_TICKET_RET': {'ios_va': 0x10008dd28, 'ios_expect': 0x34002220, 'note': 'return address after bl GachaMst::isPayType in GachaTopScene::setListLayout pay ticket box'},
+    'c:jp_stepup_tab.c:OFF_FREE_LIST_TICKET_RET': {'ios_va': 0x10008e174, 'ios_expect': 0x340058c0, 'note': 'return address after bl GachaMst::isFreeType in GachaTopScene::setListLayout free ticket box'},
+    'c:jp_stepup_tab.c:OFF_LIST_BADGE_RET': {'ios_va': 0x10008ec94, 'ios_expect': 0x340016c0, 'note': 'return address after bl GachaMst::isExchangeType in GachaTopScene::setListLayout badge block'},
+    'site:jp_talk_wrap.json:talk_wrap_advance': {'ios_va': 0x1004c4994, 'ios_expect': 0x1e2c296b, 'note': 'fadd s11, s11, s12 in TagString::parse'},
+    'site:jp_talk_wrap.json:talk_script_depth_1': {'ios_va': 0x1005c6d98, 'ios_expect': 0xd10343ff, 'note': 'MapScriptManager::initialize'},
+    'site:jp_talk_wrap.json:talk_script_depth_2': {'ios_va': 0x1005c72e0, 'ios_expect': 0xd104c3ff, 'note': 'MapScriptManager::initializeForStorySummary'},
+    'site:jp_talk_wrap.json:talk_script_depth_3': {'ios_va': 0x1005c7888, 'ios_expect': 0xd10343ff, 'note': 'MapScriptManager::createShowTextListForStorySummary'},
+    'site:jp_talk_wrap.json:talk_script_depth_4': {'ios_va': 0x1005c7c9c, 'ios_expect': 0xd10283ff, 'note': 'MapScriptManager::initializeChoice'},
+    'site:jp_talk_wrap.json:talk_script_depth_5': {'ios_va': 0x1005c7f90, 'ios_expect': 0xa9be4ff4, 'note': 'MapScriptManager::proc prologue stp x20,x19,[sp,#-0x20]!'},
+    'site:jp_talk_wrap.json:talk_script_depth_6': {'ios_va': 0x1005c8f0c, 'ios_expect': 0xd10483ff, 'note': 'MapScriptManager::procChoice'},
+    'site:jp_talk_wrap.json:talk_script_depth_7': {'ios_va': 0x1005c946c, 'ios_expect': 0xd103c3ff, 'note': 'MapScriptManager::changeText'},
+    'site:jp_talk_wrap.json:talk_script_depth_8': {'ios_va': 0x1005c9bc8, 'ios_expect': 0xd10303ff, 'note': 'MapScriptManager::remakeSummaryForNextPage'},
+    'site:jp_talk_wrap.json:talk_script_depth_9': {'ios_va': 0x1001b3468, 'ios_expect': 0xd10303ff, 'note': 'BattleScene::setTalkWindow'},
+    'site:jp_talk_wrap.json:talk_script_depth_10': {'ios_va': 0x100300e84, 'ios_expect': 0xd10203ff, 'note': 'StoreMessageWindow::initialize'},
+    'site:jp_talk_wrap.json:talk_script_depth_11': {'ios_va': 0x1003011b8, 'ios_expect': 0xd10143ff, 'note': 'StoreMessageWindow::changeString'},
+    'site:jp_talk_wrap.json:talk_repeat_ret_a': {'ios_va': 0x10069faac, 'ios_expect': 0xf903c260, 'note': 'MenuSettingScene::setLayout createSLL return site str x0,[x19,#0x780]'},
+    'site:jp_talk_wrap.json:talk_repeat_ret_b': {'ios_va': 0x100016f28, 'ios_expect': 0xf902b260, 'note': 'UnitOptionTopScene::setLayout createSLL return site str x0,[x19,#0x560]'},
+    'site:jp_talk_wrap.json:talk_set_tag_str': {'ios_va': 0x1004c5b3c, 'ios_expect': 0x9100a000, 'note': 'TagString::setTagStr add x0,x0,#0x28 before b std::string::operator='},
+    'c:jp_talk_wrap.c:TW_OFF_CALLER_REPEAT_A': {'ios_va': 0x10069faac, 'ios_expect': 0xf903c260, 'note': 'MenuSettingScene::setLayout createSLL return site'},
+    'c:jp_talk_wrap.c:TW_OFF_CALLER_REPEAT_B': {'ios_va': 0x100016f28, 'ios_expect': 0xf902b260, 'note': 'UnitOptionTopScene::setLayout createSLL return site'},
+    'patch:jp_lb_index.json:lb_index_read_mov_w2': {'ios_va': 0x1004c325c, 'ios_expect': 0x52800042, 'ios_word': 0x52800082, 'note': 'LimitBurstLvMst index reader mov w2,#2 -> #4'},
+    'patch:jp_lb_index.json:lb_index_read_str_count': {'ios_va': 0x1004c3250, 'ios_expect': [0x79005fff, 0x9100bbe1], 'ios_word': [0xb9002fff, 0x9100b3e1], 'note': 'strh wzr,[sp,#0x2e]; add x1,sp,#0x2e -> str wzr,[sp,#0x2c]; add x1,sp,#0x2c'},
+    'patch:jp_lb_index.json:lb_index_read_cmp_x8': {'ios_va': 0x1004c3270, 'ios_expect': 0xf100091f, 'ios_word': 0xf100111f, 'note': 'cmp x8,#2 -> cmp x8,#4'},
+    'patch:jp_lb_index.json:lb_index_read_ldr_count': {'ios_va': 0x1004c3278, 'ios_expect': 0x79405fe8, 'ios_word': 0xb9402fe8, 'note': 'ldrh w8,[sp,#0x2e] -> ldr w8,[sp,#0x2c]'},
+    'patch:jp_lb_index.json:lb_index_check_ldr_count': {'ios_va': 0x1004c3320, 'ios_expect': 0x79405fe8, 'ios_word': 0xb9402fe8, 'note': 'trailer check ldrh w8,[sp,#0x2e] -> ldr w8,[sp,#0x2c]'},
+    'patch:jp_lb_index.json:lb_index_check_cmp_count': {'ios_va': 0x1004c3324, 'ios_expect': 0x6b0802ff, 'ios_word': 0x6b0802ff, 'note': 'cmp w23,w8 is already 32-bit on iOS'},
+    'patch:jp_lb_index.json:lb_index_write_mov_w2': {'ios_va': 0x1004c3380, 'ios_expect': 0x52800042, 'ios_word': 0x52800082, 'note': 'LimitBurstLvMst index writer mov w2,#2 -> #4'},
+    'patch:jp_lb_index.json:lb_index_write_str_count': {'ios_va': 0x1004c3374, 'ios_expect': [0x79001fe8, 0x91003be1], 'ios_word': [0xb9000fe8, 0x910033e1], 'note': 'strh w8,[sp,#0xe]; add x1,sp,#0xe -> str w8,[sp,#0xc]; add x1,sp,#0xc'},
+}
+
+
+# ---------------------------------------------------------------------------
+# Binary helpers (Android ELF & iOS Mach-O)
+# ---------------------------------------------------------------------------
+
+def load_android_elf():
+    raw = ANDROID_SO.read_bytes()
+    with ANDROID_SO.open('rb') as f:
+        elf = ELFFile(f)
+        dynsym = {}
+        addr_to_syms = defaultdict(list)
+        sym_names = []
+        sym_vals = []
+        for sym in elf.get_section_by_name('.dynsym').iter_symbols():
+            sym_names.append(sym.name)
+            sym_vals.append(sym['st_value'])
+            if sym['st_value']:
+                dynsym[sym.name] = sym['st_value']
+                addr_to_syms[sym['st_value']].append(sym.name)
+        segs = [
+            (seg['p_vaddr'], seg['p_vaddr'] + seg['p_filesz'], seg['p_offset'])
+            for seg in elf.iter_segments()
+            if seg['p_type'] == 'PT_LOAD'
+        ]
+        rela_data = elf.get_section_by_name('.rela.dyn').data()
+        vt_relocs = {}
+        for o in range(0, len(rela_data), 24):
+            roff, rinfo, radd = struct.unpack_from('<QQq', rela_data, o)
+            rt = rinfo & 0xffffffff
+            sidx = rinfo >> 32
+            if rt == 257 and sidx < len(sym_names):
+                vt_relocs[roff] = (sym_names[sidx], sym_vals[sidx] + radd)
+            elif rt == 1027:
+                vt_relocs[roff] = ('<rel>', radd)
+    return raw, segs, dynsym, addr_to_syms, vt_relocs
+
+
+def elf_va_to_off(segs, va):
+    for s, e, off in segs:
+        if s <= va < e:
+            return off + (va - s)
+    return None
+
+
+def load_ios_macho():
+    raw = IOS_BIN.read_bytes()
+    ncmds, _ = struct.unpack_from('<II', raw, 16)
+    symoff = nsyms = stroff = strsize = 0
+    indirectsymoff = 0
+    text_segs = []
+    sections = {}
+    off = 32
+    for _ in range(ncmds):
+        cmd, cmdsize = struct.unpack_from('<II', raw, off)
+        if cmd == 0x2:  # LC_SYMTAB
+            symoff, nsyms, stroff, strsize = struct.unpack_from('<IIII', raw, off + 8)
+        elif cmd == 0xb:  # LC_DYSYMTAB
+            indirectsymoff = struct.unpack_from('<I', raw, off + 56)[0]
+        elif cmd == 0x19:  # LC_SEGMENT_64
+            segname = raw[off + 8:off + 24].rstrip(b'\x00').decode('latin-1')
+            vmaddr, vmsize, fileoff, filesize, _, _, nsects, _ = struct.unpack_from('<QQQQIIII', raw, off + 24)
+            text_segs.append((segname, vmaddr, vmaddr + filesize, fileoff))
+            soff = off + 72
+            for _ in range(nsects):
+                sname = raw[soff:soff + 16].rstrip(b'\x00').decode('latin-1')
+                saddr, ssize, sfileoff, align, reloff, nreloc, flags, res1, res2, res3 = \
+                    struct.unpack_from('<QQIIIIIIII', raw, soff + 32)
+                sections[(segname, sname)] = {
+                    'addr': saddr, 'size': ssize, 'fileoff': sfileoff,
+                    'res1': res1, 'res2': res2,
+                }
+                soff += 80
+        off += cmdsize
+
+    strtab = raw[stroff:stroff + strsize]
+    def sym_name(idx):
+        if idx >= nsyms:
+            return ''
+        n_strx = struct.unpack_from('<I', raw, symoff + idx * 16)[0]
+        e = strtab.find(b'\0', n_strx)
+        return strtab[n_strx:e].decode('utf-8', 'replace')
+
+    stubs = {}
+    st = sections.get(('__TEXT', '__stubs'))
+    if st and st['res2']:
+        count = st['size'] // st['res2']
+        for i in range(count):
+            sidx = struct.unpack_from('<I', raw, indirectsymoff + (st['res1'] + i) * 4)[0]
+            stubs[st['addr'] + i * st['res2']] = sym_name(sidx)
+
+    return raw, text_segs, sections, stubs
+
+
+def ios_va_to_off(segs, va):
+    for _, s, e, off in segs:
+        if s <= va < e:
+            return off + (va - s)
+    return None
+
+
+def norm_ext(name):
+    n = name
+    if '::' in n:
+        _, tail = n.rsplit('::', 1)
+        if not tail.startswith('_Z') and not tail.startswith('__Z'):
+            n = tail
+    if n.startswith('__Z'):
+        n = n[1:]
+    elif not n.startswith('_Z') and n.startswith('_'):
+        n = n[1:]
+    n = n.replace('6__ndk1', '3__1')
+    return n
+
+
+# ---------------------------------------------------------------------------
+# Feature graph loader
+# ---------------------------------------------------------------------------
+
+def load_jsonl(path):
+    funcs = {}
+    meta = {}
+    with path.open('r', encoding='utf-8', errors='replace') as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith('{"__meta__"'):
+                for kv in line.strip('{}').split(','):
+                    if ':' in kv:
+                        k, v = kv.split(':', 1)
+                        meta[k.strip('"')] = v.strip('"')
+                continue
+            try:
+                d = json.loads(line)
+            except Exception:
+                continue
+            if d.get('__meta__'):
+                continue
+            a = int(d['a'], 16)
+            d['addr'] = a
+            d['s'] = int(d.get('s', 0))
+            d['b'] = int(d.get('b', 0))
+            d['th'] = int(d.get('th', 0))
+            d['c'] = [int(x, 16) for x in d.get('c', [])]
+            d['st'] = [s for s in d.get('st', []) if s]
+            d['x'] = [s for s in d.get('x', []) if s]
+            d['k'] = [s for s in d.get('k', [])]
+            funcs[a] = d
+    return funcs, meta
+
+
+def prepare_graphs(android, ios, ios_stubs, a_raw, a_segs):
+    # Resolve Android PLT thunks AND 4-byte unconditional `b target` stubs
+    thunk_map = {}
+    for a, f in android.items():
+        if f['th'] == 1 and len(f['c']) == 1 and f['c'][0] in android:
+            thunk_map[a] = f['c'][0]
+        elif f['s'] == 4:
+            off = elf_va_to_off(a_segs, a - ABASE)
+            if off is not None:
+                w = struct.unpack_from('<I', a_raw, off)[0]
+                if (w & 0xfc000000) == 0x14000000:
+                    imm = w & 0x03ffffff
+                    if imm & 0x02000000:
+                        imm -= 0x04000000
+                    tgt = a + imm * 4
+                    if tgt in android:
+                        thunk_map[a] = tgt
+
+    for a in list(thunk_map):
+        cur = thunk_map[a]
+        seen = {a}
+        while cur in thunk_map and cur not in seen:
+            seen.add(cur)
+            cur = thunk_map[cur]
+        thunk_map[a] = cur
+
+    a_callees = {}
+    a_callers = defaultdict(set)
+    a_ext = {}
+    for a, f in android.items():
+        if f['th'] == 1:
+            a_callees[a] = []
+            a_ext[a] = set()
+            continue
+        cs = []
+        exts = {norm_ext(x) for x in f['x']}
+        for c in f['c']:
+            rc = thunk_map.get(c, c)
+            if rc in android and android[rc]['th'] == 1:
+                for x in android[rc]['x']:
+                    exts.add(norm_ext(x))
+                continue
+            cs.append(rc)
+            a_callers[rc].add(a)
+        a_callees[a] = cs
+        a_ext[a] = exts
+
+    i_objc_stubs = {}
+    for a, f in ios.items():
+        if 0x100f4a620 <= a < 0x100f64080 and f['st']:
+            i_objc_stubs[a] = f['st'][0]
+
+    i_callees = {}
+    i_callers = defaultdict(set)
+    i_ext = {}
+    i_sels = {}
+    for a, f in ios.items():
+        cs = []
+        exts = {norm_ext(x) for x in f['x']}
+        sels = set()
+        for c in f['c']:
+            if c in ios_stubs:
+                exts.add(norm_ext(ios_stubs[c]))
+            elif c in i_objc_stubs:
+                sels.add(i_objc_stubs[c])
+            else:
+                cs.append(c)
+                i_callers[c].add(a)
+        i_callees[a] = cs
+        i_ext[a] = exts
+        i_sels[a] = sels
+
+    return {
+        'thunk_map': thunk_map,
+        'a_callees': a_callees, 'a_callers': a_callers, 'a_ext': a_ext,
+        'i_callees': i_callees, 'i_callers': i_callers, 'i_ext': i_ext, 'i_sels': i_sels,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Target extraction from build/static_patch
+# ---------------------------------------------------------------------------
+
+ANDROID_ONLY_SYMS = {
+    '_ZN7cocos2d9JniHelper19getStaticMethodInfoERNS_14JniMethodInfo_EPKcS4_S4_',
+    '_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKc',
+    '_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKcm',
+    '_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEED1Ev',
+    'Java_org_cocos2dx_lib_Cocos2dxRenderer_nativeOnSurfaceChanged',
+}
+
+
+def collect_targets(dynsym, addr_to_syms):
+    site_syms = {}
+    off_sites = []
+    word_patches = []
+    for p in sorted(SITES_DIR.glob('*.json')):
+        for s in json.loads(p.read_text(encoding='utf-8')):
+            if s.get('kind') == 'patch':
+                word_patches.append((p.name, s))
+            elif 'symbol' in s:
+                site_syms.setdefault(s['symbol'], []).append((p.name, s['handler'], s['kind']))
+            else:
+                off_sites.append((p.name, s))
+
+    src_syms = defaultdict(list)
+    tok_re = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*[\s\S]*?\*/')
+    for p in sorted(SRC_DIR.glob('*.c')):
+        t = p.read_text(encoding='utf-8')
+        t_clean = tok_re.sub(lambda m: '' if m.group(0).startswith('/') else m.group(0), t)
+        t_joined = re.sub(r'"\s*\n\s*"', '', t_clean)
+        t_joined = re.sub(r'"\s+"', '', t_joined)
+        for m in re.finditer(r'"((?:_Z|cri|Java_)[A-Za-z0-9_]+)"', t_joined):
+            s = m.group(1)
+            if s != '_Znwm':
+                src_syms[s].append(p.name)
+        for m in re.finditer(r'#define\s+\w+_SYM\s+"(_Z[^"]+)"', t_clean):
+            s = m.group(1)
+            if s not in src_syms:
+                src_syms[s].append(p.name)
+
+    return site_syms, src_syms, off_sites, word_patches
+
+
+# ---------------------------------------------------------------------------
+# Global iterative anchor matcher + vtable alignment
+# ---------------------------------------------------------------------------
+
+def build_global_anchors(android, ios, g):
+    a_str_idx = defaultdict(set)
+    for a, f in android.items():
+        if f['th'] == 1:
+            continue
+        for s in set(f['st']):
+            a_str_idx[s].add(a)
+    i_str_idx = defaultdict(set)
+    for ia, f in ios.items():
+        for s in set(f['st']):
+            i_str_idx[s].add(ia)
+
+    a_freq = {s: len(v) for s, v in a_str_idx.items()}
+    i_freq = {s: len(v) for s, v in i_str_idx.items()}
+
+    def str_weight(s):
+        f = max(1, a_freq.get(s, 1), i_freq.get(s, 1))
+        return 1.0 / (1.0 + math.log2(f))
+
+    def size_ok(sa, si):
+        if sa < 60 or si < 40:
+            return True
+        r = si / sa
+        return 0.16 <= r <= 6.2
+
+    anchors = {}
+    rev_anchors = {}
+
+    for a, f in android.items():
+        if f['th'] == 1:
+            continue
+        rs = [s for s in set(f['st']) if len(s) >= 5 and a_freq.get(s, 999) <= 10 and i_freq.get(s, 999) <= 10]
+        if not rs:
+            continue
+        cand = defaultdict(float)
+        for s in rs:
+            w = str_weight(s)
+            for ia in i_str_idx.get(s, ()):
+                if size_ok(f['s'], ios[ia]['s']):
+                    cand[ia] += w
+        if not cand:
+            continue
+        ranked = sorted(cand.items(), key=lambda kv: -kv[1])
+        best_ia, best_sc = ranked[0]
+        second_sc = ranked[1][1] if len(ranked) > 1 else 0.0
+        shared = set(rs) & set(ios[best_ia]['st'])
+        uni = any(a_freq.get(s, 0) == 1 and i_freq.get(s, 0) == 1 for s in shared)
+        if (uni and best_sc >= second_sc * 1.5) or (len(shared) >= 2 and best_sc >= 1.2 and best_sc >= second_sc * 1.8):
+            anchors[a] = best_ia
+
+    best_for_i = defaultdict(list)
+    for a, ia in anchors.items():
+        shared = len(set(android[a]['st']) & set(ios[ia]['st']))
+        best_for_i[ia].append((shared, -abs(android[a]['s'] - ios[ia]['s']), a))
+    clean_anchors = {}
+    for ia, items in best_for_i.items():
+        items.sort(reverse=True)
+        if len(items) == 1 or items[0][0] > items[1][0]:
+            a = items[0][2]
+            clean_anchors[a] = ia
+            rev_anchors[ia] = a
+    anchors = clean_anchors
+    print(f'Round 0 anchors: {len(anchors)}')
+
+    a_callees, a_callers = g['a_callees'], g['a_callers']
+    i_callees, i_callers = g['i_callees'], g['i_callers']
+
+    for rnd in range(1, 6):
+        proposals = {}
+        for a, f in android.items():
+            if f['th'] == 1 or a in anchors:
+                continue
+            cand = defaultdict(float)
+            edges = 0
+            for c in set(a_callees[a]):
+                ic = anchors.get(c)
+                if ic:
+                    edges += 1
+                    for ia in i_callers.get(ic, ()):
+                        if ia not in rev_anchors:
+                            cand[ia] += 1.5
+            for p in set(a_callers.get(a, ())):
+                ip = anchors.get(p)
+                if ip:
+                    edges += 1
+                    for ia in i_callees.get(ip, ()):
+                        if ia not in rev_anchors:
+                            cand[ia] += 1.5
+            if not cand or edges == 0:
+                continue
+            ast_rare = {s for s in f['st'] if len(s) >= 4 and a_freq.get(s, 999) <= 25}
+            aex = g['a_ext'][a]
+            for ia in list(cand):
+                if not size_ok(f['s'], ios[ia]['s']):
+                    del cand[ia]
+                    continue
+                for s in ast_rare & set(ios[ia]['st']):
+                    cand[ia] += 2.0 * str_weight(s)
+                if aex:
+                    cand[ia] += 0.25 * len(aex & g['i_ext'][ia])
+                if f['s'] > 0 and ios[ia]['s'] > 0:
+                    r = min(f['s'], ios[ia]['s']) / max(f['s'], ios[ia]['s'])
+                    cand[ia] += 0.3 * r
+            if not cand:
+                continue
+            ranked = sorted(cand.items(), key=lambda kv: -kv[1])
+            best_ia, best_sc = ranked[0]
+            second_sc = ranked[1][1] if len(ranked) > 1 else 0.0
+            if best_sc >= 3.0 and (len(ranked) == 1 or best_sc >= second_sc * 1.45):
+                proposals[a] = (best_ia, best_sc - second_sc)
+
+        by_i = defaultdict(list)
+        for a, (ia, margin) in proposals.items():
+            by_i[ia].append((margin, a))
+        added = 0
+        for ia, items in by_i.items():
+            items.sort(reverse=True)
+            if len(items) == 1 or items[0][0] >= items[1][0] * 1.3:
+                a = items[0][1]
+                anchors[a] = ia
+                rev_anchors[ia] = a
+                added += 1
+        print(f'Round {rnd} added {added} anchors (total {len(anchors)})')
+        if added == 0:
+            break
+
+    return anchors, rev_anchors, a_str_idx, i_str_idx, a_freq, i_freq
+
+
+def build_vtable_matches(dynsym, vt_relocs, i_raw, i_sections, anchors, thunk_map):
+    """Align Android vtables (.rela.dyn) against iOS __DATA.__const 64-bit pointer arrays."""
+    dc = i_sections.get(('__DATA', '__const'))
+    if not dc:
+        return {}
+    dc_bytes = i_raw[dc['fileoff']:dc['fileoff'] + dc['size']]
+    dc_va = dc['addr']
+
+    # Build reverse index: iOS VA -> list of byte offsets in __DATA.__const
+    ptr_locs = defaultdict(list)
+    for pos in range(0, len(dc_bytes) - 8, 8):
+        q = struct.unpack_from('<Q', dc_bytes, pos)[0]
+        if 0x100004000 <= q < 0x100f44628:
+            ptr_locs[q].append(pos)
+
+    vtable_sym_matches = {}  # mangled_sym -> ios_va
+    for vt_sym, vt_va in dynsym.items():
+        if not vt_sym.startswith('_ZTV'):
+            continue
+        # Extract Android virtual slots starting at slot 2 (+0x10)
+        slots = []
+        for idx in range(2, 220):
+            ent = vt_relocs.get(vt_va + idx * 8)
+            if not ent:
+                if idx > 10 and (vt_va + (idx + 1) * 8) not in vt_relocs:
+                    break
+                continue
+            nm, target_eva = ent
+            if nm.startswith('_ZTV') or nm.startswith('_ZTS') or nm.startswith('_ZTI'):
+                break
+            ga = thunk_map.get(target_eva + ABASE, target_eva + ABASE)
+            slots.append((idx, nm, ga))
+        if len(slots) < 4:
+            continue
+
+        # Vote on base iOS vtable position using anchored virtual slots
+        base_votes = defaultdict(int)
+        for idx, nm, ga in slots:
+            ia = anchors.get(ga)
+            if ia and ia in ptr_locs:
+                for pos in ptr_locs[ia]:
+                    base_votes[pos - idx * 8] += 1
+        if not base_votes:
+            continue
+        best_base, votes = max(base_votes.items(), key=lambda kv: kv[1])
+        if votes < 3 or best_base < 0:
+            continue
+
+        # Map virtual slots at identical slot indices (verify neighboring anchored slots align too)
+        for idx, nm, ga in slots:
+            slot_pos = best_base + idx * 8
+            if 0 <= slot_pos <= len(dc_bytes) - 8:
+                iq = struct.unpack_from('<Q', dc_bytes, slot_pos)[0]
+                if 0x100004000 <= iq < 0x100f44628 and nm != '<rel>':
+                    vtable_sym_matches.setdefault(nm, set()).add((iq, vt_sym, votes))
+
+    return vtable_sym_matches
+
+
+# ---------------------------------------------------------------------------
+# Capstone helpers & target scoring
+# ---------------------------------------------------------------------------
+
+def disasm_func(raw, va_to_off_fn, va, size):
+    off = va_to_off_fn(va)
+    if off is None or size <= 0:
+        return []
+    return list(CS.disasm(raw[off:off + size], va))
+
+
+def insn_signature(insns):
+    calls = 0
+    imms = []
+    mem_offs = []
+    mnems = []
+    for ins in insns:
+        mnems.append(ins.mnemonic)
+        if ins.mnemonic == 'bl':
+            calls += 1
+        for op in ins.operands:
+            if op.type == capstone.arm64_const.ARM64_OP_IMM:
+                v = op.imm
+                if 0x10 <= abs(v) <= 0x10000000 and ins.mnemonic not in ('b', 'bl', 'cbz', 'cbnz', 'tbz', 'tbnz', 'adrp', 'adr') and not ins.mnemonic.startswith('b.'):
+                    imms.append(v)
+            elif op.type == capstone.arm64_const.ARM64_OP_MEM and op.mem.disp != 0:
+                if op.mem.base not in (capstone.arm64_const.ARM64_REG_SP, capstone.arm64_const.ARM64_REG_X29):
+                    mem_offs.append(op.mem.disp)
+    return {'calls': calls, 'imms': imms, 'mem_offs': mem_offs, 'mnems': mnems}
+
+
+def jaccard(a, b):
+    sa, sb = set(a), set(b)
+    if not sa and not sb:
+        return 0.0
+    return len(sa & sb) / len(sa | sb)
+
+
+def parse_cpp_class(mangled):
+    if mangled.startswith('_ZNK'):
+        rest = mangled[4:]
+    elif mangled.startswith('_ZN'):
+        rest = mangled[3:]
+    else:
+        return None
+    parts = []
+    while rest and rest[0].isdigit():
+        m = re.match(r'^(\d+)', rest)
+        if not m:
+            break
+        n = int(m.group(1))
+        rest = rest[len(m.group(1)):]
+        parts.append(rest[:n])
+        rest = rest[n:]
+        if len(parts) >= 2 and parts[0] != 'cocos2d':
+            break
+    if not parts:
+        return None
+    if parts[0] == 'cocos2d' and len(parts) >= 2:
+        return 'cocos2d::' + parts[1]
+    return parts[0]
+
+
+def score_target_func(taddr, sym_name, ctx):
+    android, ios = ctx['android'], ctx['ios']
+    g = ctx['g']
+    anchors = ctx['anchors']
+    a_freq, i_freq = ctx['a_freq'], ctx['i_freq']
+    i_str_idx = ctx['i_str_idx']
+
+    taddr = g['thunk_map'].get(taddr, taddr)
+    f = android.get(taddr)
+    if f is None:
+        return None, {'error': f'missing in features_android at {hex(taddr)}'}
+
+    if taddr in anchors:
+        ia = anchors[taddr]
+        return [{
+            'ios': hex(ia), 'ios_int': ia, 'score': 999.0,
+            'size': ios[ia]['s'], 'blocks': ios[ia]['b'],
+            'evidence': ['direct_anchor'], 'strings': ios[ia]['st'][:6],
+        }], {'direct_anchor': True, 'a_size': f['s'], 'a_blocks': f['b']}
+
+    scores = defaultdict(float)
+    why = defaultdict(list)
+
+    def str_weight(s):
+        fr = max(1, a_freq.get(s, 1), i_freq.get(s, 1))
+        return 1.0 / (1.0 + math.log2(fr))
+
+    rare_st = [s for s in set(f['st']) if len(s) >= 3 and a_freq.get(s, 999) <= 40]
+    for s in rare_st:
+        w = 2.5 * str_weight(s)
+        for ia in i_str_idx.get(s, ()):
+            scores[ia] += w
+            why[ia].append(f'str:{s[:45]}')
+    for s in set(f['st']) - set(rare_st):
+        if len(s) >= 6:
+            for ia in i_str_idx.get(s, ()):
+                scores[ia] += 0.15
+                why[ia].append(f'str_weak:{s[:35]}')
+
+    callees = g['a_callees'].get(taddr, [])
+    callers = g['a_callers'].get(taddr, set())
+    for c in set(callees):
+        ic = anchors.get(c)
+        if ic:
+            for ia in g['i_callers'].get(ic, ()):
+                scores[ia] += 3.0
+                why[ia].append(f'callee_anchor:{hex(c)}')
+    for p in callers:
+        ip = anchors.get(p)
+        if ip:
+            for ia in g['i_callees'].get(ip, ()):
+                scores[ia] += 3.0
+                why[ia].append(f'caller_anchor:{hex(p)}')
+
+    # Vtable alignment candidates
+    if sym_name and sym_name in ctx['vt_matches']:
+        for iq, vt_sym, votes in ctx['vt_matches'][sym_name]:
+            scores[iq] += 10.0 + min(votes, 10)
+            why[iq].append(f'vtable:{vt_sym}:{votes}')
+
+    if not scores:
+        for p in list(callers)[:25]:
+            p_rare = [s for s in android[p]['st'] if len(s) >= 6 and a_freq.get(s, 999) <= 5]
+            for s in p_rare[:3]:
+                for ip in i_str_idx.get(s, ()):
+                    for ia in g['i_callees'].get(ip, ()):
+                        scores[ia] += 0.6
+                        why[ia].append(f'soft_caller:{hex(p)}')
+        for c in list(set(callees))[:15]:
+            c_rare = [s for s in android[c]['st'] if len(s) >= 6 and a_freq.get(s, 999) <= 5]
+            for s in c_rare[:3]:
+                for ic in i_str_idx.get(s, ()):
+                    for ia in g['i_callers'].get(ic, ()):
+                        scores[ia] += 0.6
+                        why[ia].append(f'soft_callee:{hex(c)}')
+
+    cls = parse_cpp_class(sym_name) if sym_name else None
+    if cls and cls in ctx['cls_anchors']:
+        near_ios = [(ca, cia) for ca, cia in ctx['cls_anchors'][cls] if abs(ca - taddr) <= 0x20000]
+        if near_ios:
+            if not scores:
+                for _, cia in near_ios[:4]:
+                    for ia in ctx['ios_near'](cia, 0x8000):
+                        if f['s'] <= 48 and ios[ia]['s'] <= 64:
+                            scores[ia] += 0.5
+                            why[ia].append(f'cls_near:{hex(cia)}')
+            for ia in list(scores):
+                for ca, cia in near_ios:
+                    if abs(ia - cia) <= 0x10000:
+                        same_order = ((taddr > ca) == (ia > cia))
+                        scores[ia] += 0.8 if same_order else 0.3
+                        why[ia].append(f'cls_loc:{hex(cia)}')
+                        break
+
+    a_insns = disasm_func(ctx['a_raw'], lambda va: elf_va_to_off(ctx['a_segs'], va - ABASE), taddr, min(f['s'], 512))
+    a_sig = insn_signature(a_insns)
+    aex = g['a_ext'].get(taddr, set())
+    kset = set(f['k'])
+
+    pre_ranked = sorted(scores.items(), key=lambda kv: -kv[1])[:40]
+    cands = []
+    for ia, sc in pre_ranked:
+        if ia not in ios:
+            continue
+        gf = ios[ia]
+        if f['s'] >= 80 and gf['s'] > 0:
+            ratio = gf['s'] / f['s']
+            if ratio > 6.5 or ratio < 0.15:
+                continue
+        if f['s'] <= 24 and gf['s'] > 120:
+            continue
+        if f['s'] > 0 and gf['s'] > 0:
+            sr = min(f['s'], gf['s']) / max(f['s'], gf['s'])
+            sc += 1.2 * sr
+            if f['b'] > 0 and gf['b'] > 0:
+                br = min(f['b'], gf['b']) / max(f['b'], gf['b'])
+                sc += 0.6 * br
+        if kset and gf['k']:
+            ck = len(kset & set(gf['k']))
+            if ck:
+                sc += 0.4 * ck
+                why[ia].append(f'const:{ck}')
+        if aex and g['i_ext'][ia]:
+            ce = len(aex & g['i_ext'][ia])
+            if ce:
+                sc += 0.5 * ce
+                why[ia].append(f'ext:{ce}')
+        i_insns = disasm_func(ctx['i_raw'], lambda va: ios_va_to_off(ctx['i_segs'], va), ia, min(gf['s'], 512))
+        i_sig = insn_signature(i_insns)
+        if a_sig['imms'] and i_sig['imms']:
+            ci = jaccard(a_sig['imms'], i_sig['imms'])
+            if ci > 0:
+                sc += 1.5 * ci
+                why[ia].append(f'imm:{ci:.2f}')
+        if f['s'] <= 64 and a_sig['mnems'] and i_sig['mnems']:
+            cm = jaccard(a_sig['mnems'], i_sig['mnems'])
+            sc += 1.5 * cm
+            if f['s'] <= 24 and a_insns and i_insns:
+                a_m0 = f"{a_insns[0].mnemonic} {a_insns[0].op_str.split(',')[0]}"
+                i_m0 = f"{i_insns[0].mnemonic} {i_insns[0].op_str.split(',')[0]}"
+                if a_m0 == i_m0:
+                    sc += 1.2
+                    why[ia].append(f'op0:{a_m0}')
+
+        cands.append({
+            'ios': hex(ia), 'ios_int': ia, 'score': round(sc, 3),
+            'size': gf['s'], 'blocks': gf['b'],
+            'callees': len(g['i_callees'][ia]), 'callers': len(g['i_callers'][ia]),
+            'strings': gf['st'][:6],
+            'evidence': why[ia][:15],
+        })
+
+    cands.sort(key=lambda c: -c['score'])
+    return cands[:10], {
+        'a_size': f['s'], 'a_blocks': f['b'],
+        'a_callees': len(callees), 'a_callers': len(callers),
+        'a_strings': f['st'][:8],
+    }
+
+
+def classify_confidence(cands, ev):
+    if not cands:
+        return 'missing', 'no candidates'
+    top = cands[0]
+    sec = cands[1] if len(cands) > 1 else None
+    if 'direct_anchor' in top['evidence']:
+        return 'high', 'direct_anchor'
+    vts = [e for e in top['evidence'] if e.startswith('vtable:')]
+    strong = [e for e in top['evidence'] if e.startswith(('str:', 'callee_anchor:', 'caller_anchor:', 'vtable:'))]
+    ratio = top['score'] / sec['score'] if sec and sec['score'] > 0 else 99.0
+    if vts and (len(cands) == 1 or ratio >= 1.25):
+        return 'high', f'top={top["score"]} sec={sec["score"] if sec else 0} {vts[0]}'
+    if len(strong) >= 2 and (len(cands) == 1 or ratio >= 1.5):
+        return 'high', f'top={top["score"]} sec={sec["score"] if sec else 0} strong={len(strong)}'
+    if len(strong) >= 1 and (len(cands) == 1 or ratio >= 1.35):
+        return 'medium', f'top={top["score"]} sec={sec["score"] if sec else 0} strong={len(strong)}'
+    return 'low', f'top={top["score"]} sec={sec["score"] if sec else 0} strong={len(strong)}'
+
+
+def find_ios_cstring(raw, sections, text_b):
+    cs = sections[('__TEXT', '__cstring')]
+    seg = raw[cs['fileoff']:cs['fileoff'] + cs['size']]
+    needle = text_b + b'\x00'
+    pos = seg.find(needle)
+    while pos >= 0:
+        if pos == 0 or seg[pos - 1] == 0:
+            return cs['addr'] + pos
+        pos = seg.find(needle, pos + 1)
+    return None
+
+
+def find_static_var_m_refresh_wait(a_raw, a_segs, ios_raw, ios_segs, android, ctx):
+    a_fn = 0x1bdd4a8 + ABASE
+    cands, _ = score_target_func(a_fn, '_ZN9GateScene13setLayoutListEv', ctx)
+    if not cands:
+        return None
+    ia_fn = cands[0]['ios_int']
+
+    def extract_bss_refs(raw, va_to_off_fn, fn_va, size, min_bss, max_bss):
+        insns = disasm_func(raw, va_to_off_fn, fn_va, size)
+        pages = {}
+        refs = []
+        for ins in insns:
+            if ins.mnemonic == 'adrp':
+                pages[ins.operands[0].reg] = ins.operands[1].imm
+            elif ins.mnemonic in ('add', 'ldr', 'str') and len(ins.operands) >= 2:
+                if ins.mnemonic == 'add' and ins.operands[1].type == capstone.arm64_const.ARM64_OP_REG:
+                    breg = ins.operands[1].reg
+                    if breg in pages and ins.operands[2].type == capstone.arm64_const.ARM64_OP_IMM:
+                        tgt = pages[breg] + ins.operands[2].imm
+                        if min_bss <= tgt < max_bss:
+                            refs.append((ins.address, ins.mnemonic, tgt))
+                elif ins.operands[1].type == capstone.arm64_const.ARM64_OP_MEM:
+                    breg = ins.operands[1].mem.base
+                    if breg in pages:
+                        tgt = pages[breg] + ins.operands[1].mem.disp
+                        if min_bss <= tgt < max_bss:
+                            refs.append((ins.address, ins.mnemonic, tgt))
+        return refs
+
+    a_mrefresh = ctx['dynsym'].get('_ZN9GateScene13m_refreshWaitE')
+    i_refs = extract_bss_refs(ios_raw, lambda va: ios_va_to_off(ios_segs, va), ia_fn, ctx['ios'][ia_fn]['s'], 0x101500000, 0x1015f8000)
+    return {'android_va': hex(a_mrefresh) if a_mrefresh else None, 'ios_gate_bss_refs': [(hex(a), m, hex(t)) for a, m, t in i_refs]}
+
+
+def match_in_func_offset(elf_va, label, expect_words, a_raw, a_segs, i_raw, i_segs, android, ios, a_starts, ctx):
+    if label in KNOWN_IOS_OFFSETS:
+        ov = KNOWN_IOS_OFFSETS[label]
+        iva = ov['ios_va']
+        ioff = ios_va_to_off(i_segs, iva)
+        exp_spec = ov['ios_expect']
+        if isinstance(exp_spec, list):
+            got = list(struct.unpack_from(f'<{len(exp_spec)}I', i_raw, ioff))
+            if got != exp_spec:
+                raise RuntimeError(f'{label}: iOS words mismatch at {hex(iva)}: got {[hex(w) for w in got]} != {[hex(w) for w in exp_spec]}')
+            insns = list(CS.disasm(i_raw[ioff:ioff + 4 * len(exp_spec)], iva))
+            word_spec = ov.get('ios_word')
+            return {
+                'label': label,
+                'status': 'verified',
+                'android_elf': hex(elf_va),
+                'ios_va': hex(iva),
+                'ios_off': hex(iva - IBASE),
+                'ios_expect': [hex(w) for w in got],
+                'ios_word': [hex(w) for w in word_spec] if isinstance(word_spec, list) else (hex(word_spec) if word_spec is not None else None),
+                'insn': '; '.join(f'{ins.mnemonic} {ins.op_str}' for ins in insns),
+                'note': ov['note'],
+            }
+        word = struct.unpack_from('<I', i_raw, ioff)[0]
+        if word != exp_spec:
+            raise RuntimeError(f'{label}: iOS word mismatch at {hex(iva)}: got {hex(word)} != {hex(exp_spec)}')
+        ins = next(CS.disasm(i_raw[ioff:ioff + 4], iva))
+        return {
+            'label': label,
+            'status': 'verified',
+            'android_elf': hex(elf_va),
+            'ios_va': hex(iva),
+            'ios_off': hex(iva - IBASE),
+            'ios_expect': hex(word),
+            'ios_word': hex(ov['ios_word']) if 'ios_word' in ov else None,
+            'insn': f'{ins.mnemonic} {ins.op_str}',
+            'note': ov['note'],
+        }
+
+    ga = elf_va + ABASE
+    idx = bisect.bisect_right(a_starts, ga) - 1
+    fa = a_starts[idx]
+    fd = android[fa]
+    parent_elf = fa - ABASE
+    parent_syms = ctx['addr_to_syms'].get(parent_elf, [])
+    parent_sym = parent_syms[0] if parent_syms else fd['n']
+
+    cands, ev = score_target_func(fa, parent_sym, ctx)
+    if not cands:
+        return {'label': label, 'status': 'missing', 'android_elf': hex(elf_va), 'parent_elf': hex(parent_elf), 'error': 'parent not matched'}
+
+    ia_fn = cands[0]['ios_int']
+    ifd = ios[ia_fn]
+    a_insns = disasm_func(a_raw, lambda va: elf_va_to_off(a_segs, va - ABASE), fa, fd['s'])
+    i_insns = disasm_func(i_raw, lambda va: ios_va_to_off(i_segs, va), ia_fn, ifd['s'])
+
+    t_idx = next((i for i, ins in enumerate(a_insns) if ins.address == ga), None)
+    if t_idx is None:
+        return {'label': label, 'status': 'missing', 'android_elf': hex(elf_va), 'error': 'target insn not disassembled'}
+
+    t_ins = a_insns[t_idx]
+    a_ctx_mnems = [a_insns[j].mnemonic for j in range(max(0, t_idx - 4), min(len(a_insns), t_idx + 5))]
+    t_rel_pos = t_idx / max(1, len(a_insns))
+
+    # Match preceding bl callee too (critical for OFF_REMATCH_RET / OFF_TICKET_SET_LAYOUT_RET)
+    prev_a_callee_ios = None
+    if t_idx > 0 and a_insns[t_idx - 1].mnemonic == 'bl':
+        rc = ctx['g']['thunk_map'].get(a_insns[t_idx - 1].operands[0].imm, a_insns[t_idx - 1].operands[0].imm)
+        prev_a_callee_ios = ctx['anchors'].get(rc) or ctx['sym_by_ga'].get(rc)
+
+    t_callee_ios = None
+    if t_ins.mnemonic == 'bl':
+        rc = ctx['g']['thunk_map'].get(t_ins.operands[0].imm, t_ins.operands[0].imm)
+        t_callee_ios = ctx['anchors'].get(rc) or ctx['sym_by_ga'].get(rc)
+
+    scored = []
+    for k, iins in enumerate(i_insns):
+        if iins.mnemonic != t_ins.mnemonic:
+            if not ({iins.mnemonic, t_ins.mnemonic} <= {'ldr', 'ldur'} or
+                    {iins.mnemonic, t_ins.mnemonic} <= {'str', 'stur'} or
+                    {iins.mnemonic, t_ins.mnemonic} <= {'ldrh', 'ldurh'} or
+                    {iins.mnemonic, t_ins.mnemonic} <= {'strh', 'sturh'}):
+                continue
+        sc = 0.0
+        i_ctx_mnems = [i_insns[j].mnemonic for j in range(max(0, k - 4), min(len(i_insns), k + 5))]
+        sc += sum(1.0 for a_m, i_m in zip(a_ctx_mnems, i_ctx_mnems) if a_m == i_m)
+        if t_ins.mnemonic == 'bl' and t_callee_ios and iins.operands[0].imm == t_callee_ios:
+            sc += 15.0
+        if k > 0 and prev_a_callee_ios and i_insns[k - 1].mnemonic == 'bl' and i_insns[k - 1].operands[0].imm == prev_a_callee_ios:
+            sc += 15.0
+        if t_ins.mnemonic in ('cmp', 'mov', 'movz', 'strh', 'ldrh', 'tbz', 'tbnz', 'add', 'sub'):
+            a_imms = [op.imm for op in t_ins.operands if op.type == capstone.arm64_const.ARM64_OP_IMM]
+            i_imms = [op.imm for op in iins.operands if op.type == capstone.arm64_const.ARM64_OP_IMM]
+            if a_imms and i_imms and a_imms == i_imms:
+                sc += 5.0
+        sc += max(0.0, 2.0 - 4.0 * abs(t_rel_pos - (k / max(1, len(i_insns)))))
+        ioff = ios_va_to_off(i_segs, iins.address)
+        word = struct.unpack_from('<I', i_raw, ioff)[0] if ioff is not None else 0
+        scored.append((sc, iins.address, word, f'{iins.mnemonic} {iins.op_str}'))
+
+    scored.sort(key=lambda x: -x[0])
+    top = scored[0] if scored else None
+    return {
+        'label': label,
+        'status': 'auto',
+        'android_elf': hex(elf_va),
+        'android_insn': f'{t_ins.mnemonic} {t_ins.op_str}',
+        'parent_sym': parent_sym,
+        'parent_ios': hex(ia_fn),
+        'ios_va': hex(top[1]) if top else None,
+        'ios_off': hex(top[1] - IBASE) if top else None,
+        'ios_expect': hex(top[2]) if top else None,
+        'insn': top[3] if top else None,
+        'score': round(top[0], 2) if top else 0,
+        'candidates': [{'ios_va': hex(a), 'ios_word': hex(w), 'score': round(s, 2), 'insn': insn} for s, a, w, insn in scored[:4]],
+    }
+
+
+def main():
+    print('Loading binaries and feature graphs...')
+    a_raw, a_segs, dynsym, addr_to_syms, vt_relocs = load_android_elf()
+    i_raw, i_segs, i_sections, i_stubs = load_ios_macho()
+    android, _ = load_jsonl(ANDROID_JSONL)
+    ios, _ = load_jsonl(IOS_JSONL)
+    g = prepare_graphs(android, ios, i_stubs, a_raw, a_segs)
+    anchors, rev_anchors, a_str_idx, i_str_idx, a_freq, i_freq = build_global_anchors(android, ios, g)
+    vt_matches = build_vtable_matches(dynsym, vt_relocs, i_raw, i_sections, anchors, g['thunk_map'])
+    print(f'Vtable matched symbols: {len(vt_matches)}')
+
+    cls_anchors = defaultdict(list)
+    for sym, eva in dynsym.items():
+        ga = g['thunk_map'].get(eva + ABASE, eva + ABASE)
+        if ga in anchors:
+            cls = parse_cpp_class(sym)
+            if cls:
+                cls_anchors[cls].append((ga, anchors[ga]))
+
+    ios_sorted = sorted(ios.keys())
+    def ios_near(center, radius):
+        lo = bisect.bisect_left(ios_sorted, center - radius)
+        hi = bisect.bisect_right(ios_sorted, center + radius)
+        return ios_sorted[lo:hi]
+
+    ctx = {
+        'android': android, 'ios': ios, 'g': g,
+        'anchors': anchors, 'rev_anchors': rev_anchors,
+        'a_str_idx': a_str_idx, 'i_str_idx': i_str_idx,
+        'a_freq': a_freq, 'i_freq': i_freq,
+        'a_raw': a_raw, 'a_segs': a_segs,
+        'i_raw': i_raw, 'i_segs': i_segs,
+        'dynsym': dynsym, 'addr_to_syms': addr_to_syms,
+        'cls_anchors': cls_anchors, 'ios_near': ios_near,
+        'vt_matches': vt_matches, 'sym_by_ga': {},
+    }
+
+    site_syms, src_syms, off_sites, word_patches = collect_targets(dynsym, addr_to_syms)
+    all_syms = sorted(set(site_syms) | set(src_syms))
+
+    sym_results = {}
+    counts = defaultdict(int)
+    for sym in all_syms:
+        if sym in ANDROID_ONLY_SYMS:
+            sym_results[sym] = {'status': 'android_only', 'sites': site_syms.get(sym, []), 'src': src_syms.get(sym, [])}
+            counts['android_only'] += 1
+            continue
+        if sym in KNOWN_IOS_SYMBOLS:
+            ov = KNOWN_IOS_SYMBOLS[sym]
+            if ov.get('skip_ios'):
+                sym_results[sym] = {'status': 'skip_ios', 'android_elf': hex(dynsym.get(sym, 0)), 'reason': ov['reason'], 'sites': site_syms.get(sym, []), 'src': src_syms.get(sym, [])}
+                counts['skip_ios'] += 1
+                continue
+            iva = ov['ios_va']
+            sym_results[sym] = {
+                'status': 'verified', 'reason': ov['reason'],
+                'android_elf': hex(dynsym.get(sym, 0)),
+                'ios_va': hex(iva), 'ios_off': hex(iva - IBASE),
+                'sites': site_syms.get(sym, []), 'src': src_syms.get(sym, []),
+            }
+            if sym in dynsym:
+                ctx['sym_by_ga'][g['thunk_map'].get(dynsym[sym] + ABASE, dynsym[sym] + ABASE)] = iva
+            counts['verified'] += 1
+            continue
+        if sym not in dynsym:
+            sym_results[sym] = {'status': 'missing_android_dynsym', 'sites': site_syms.get(sym, []), 'src': src_syms.get(sym, [])}
+            counts['missing_android_dynsym'] += 1
+            continue
+
+        eva = dynsym[sym]
+        if sym == '_ZN9GateScene13m_refreshWaitE':
+            sv = find_static_var_m_refresh_wait(a_raw, a_segs, i_raw, i_segs, android, ctx)
+            sym_results[sym] = {'status': 'data_static', 'android_elf': hex(eva), 'static_var': sv, 'src': src_syms.get(sym, [])}
+            counts['data_symbol'] += 1
+            continue
+
+        ga = eva + ABASE
+        cands, ev = score_target_func(ga, sym, ctx)
+        conf, reason = classify_confidence(cands, ev)
+        counts[conf] += 1
+        iva = cands[0]['ios_int'] if cands else None
+        if iva:
+            ctx['sym_by_ga'][g['thunk_map'].get(ga, ga)] = iva
+        sym_results[sym] = {
+            'status': conf, 'reason': reason,
+            'android_elf': hex(eva),
+            'ios_va': hex(iva) if iva else None,
+            'ios_off': hex(iva - IBASE) if iva else None,
+            'top_score': cands[0]['score'] if cands else 0,
+            'alternatives': [{'ios': c['ios'], 'score': c['score'], 'size': c['size'], 'ev': c['evidence'][:4]} for c in (cands[1:4] if cands else [])],
+            'evidence': cands[0]['evidence'] if cands else [],
+            'a_size': ev.get('a_size'), 'ios_size': cands[0]['size'] if cands else None,
+            'sites': site_syms.get(sym, []), 'src': src_syms.get(sym, []),
+        }
+
+    c_helpers = {
+        'PR_OFF_BIND_CPK': {'android_elf': '0x15dc78c', 'ios_va': '0x1000a0bc4', 'ios_off': '0xa0bc4', 'status': 'verified', 'reason': 'anchor + disassembly verified'},
+        'PR_OFF_MGR_GET': {'android_elf': '0x15a246c', 'ios_va': '0x10007bb14', 'ios_off': '0x7bb14', 'status': 'verified', 'reason': 'anchor verified'},
+        'PR_OFF_IS_EXIST': {'android_elf': '0x15ddafc', 'ios_va': '0x1000a1908', 'ios_off': '0xa1908', 'status': 'verified', 'reason': 'anchor verified'},
+        'PR_OFF_LOADER_SYNC': {'android_elf': '0x15dc894', 'ios_va': '0x1000a0c94', 'ios_off': '0xa0c94', 'status': 'verified', 'reason': 'adjacent to PR_OFF_BIND_CPK'},
+        'NEW_OP': {'android_elf': '0x10efd30', 'ios_va': '0x100f45f6c', 'ios_off': '0xf45f6c', 'status': 'verified', 'reason': 'macho_stub:__Znwm'},
+    }
+    c_strings = {}
+    for label, text in [
+        ('OFF_SUMMON_RIGHT_BTN_STR', b'gacha_pay_summon_right_btn'),
+        ('TW_OFF_UI_FONT', b'TT_RodinCattleya-B.ttf'),
+        ('TW_OFF_SCRIPT_FONT', b'FOT-SkipStd-E.otf'),
+    ]:
+        va = find_ios_cstring(i_raw, i_sections, text)
+        c_strings[label] = {'text': text.decode(), 'ios_va': hex(va) if va else None, 'ios_off': hex(va - IBASE) if va else None}
+
+    a_starts = sorted(android.keys())
+    in_func_offsets = []
+    for fn, s in off_sites:
+        in_func_offsets.append(match_in_func_offset(
+            int(s['offset'], 16), f'site:{fn}:{s["handler"]}', [int(s['expect'], 16)],
+            a_raw, a_segs, i_raw, i_segs, android, ios, a_starts, ctx))
+    for fn, s in word_patches:
+        in_func_offsets.append(match_in_func_offset(
+            int(s['offset'], 16), f'patch:{fn}:{s["name"]}', [int(w, 16) for w in s['expect']],
+            a_raw, a_segs, i_raw, i_segs, android, ios, a_starts, ctx))
+    for label, eva in [
+        ('c:jp_stepup_tab.c:OFF_PAY_LIST_TICKET_RET', 0x1ab49d8),
+        ('c:jp_stepup_tab.c:OFF_FREE_LIST_TICKET_RET', 0x1ab4c50),
+        ('c:jp_stepup_tab.c:OFF_LIST_BADGE_RET', 0x1ab5254),
+        ('c:jp_stepup_tab.c:OFF_TICKET_SET_LAYOUT_RET', 0x1b03a84),
+        ('c:jp_talk_wrap.c:TW_OFF_CALLER_REPEAT_A', 0x1bace4c),
+        ('c:jp_talk_wrap.c:TW_OFF_CALLER_REPEAT_B', 0x16c38e8),
+        ('c:jp_offline_gacha.c:OFF_REMATCH_RET', dynsym['_ZN15ResultBaseScene13setRematchBtnEiiiii'] + 0x314),
+    ]:
+        in_func_offsets.append(match_in_func_offset(eva, label, [], a_raw, a_segs, i_raw, i_segs, android, ios, a_starts, ctx))
+
+    out = {
+        'summary': dict(counts),
+        'struct_shifts': {'node': -0x48, 'scene': -0x68},
+        'symbols': sym_results,
+        'c_helpers': c_helpers,
+        'c_strings': c_strings,
+        'in_func_offsets': in_func_offsets,
+    }
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    OUT_JSON.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding='utf-8')
+
+    lines = [
+        '# iOS Static Patch Address Match Report (Step 1-B)',
+        f'Summary: {dict(counts)}',
+        '',
+        '## 1. Symbols',
+    ]
+    for tier in ('missing', 'low', 'medium', 'high', 'verified', 'skip_ios', 'data_symbol', 'android_only'):
+        items = [(k, v) for k, v in sym_results.items() if v.get('status') == tier or (tier == 'data_symbol' and v.get('status') == 'data_static')]
+        if not items:
+            continue
+        lines.append(f'### {tier.upper()} ({len(items)})')
+        for sym, v in items:
+            ios_va = v.get('ios_va') or '-'
+            reason = v.get('reason', '')
+            sites = [f'{fn}:{h}' for fn, h, _ in v.get('sites', [])]
+            lines.append(f'  {sym:75s} | and={v.get("android_elf","-"):10s} -> ios={ios_va:12s} | {reason} | sites={sites}')
+        lines.append('')
+
+    lines.append('## 2. C Helpers & Strings')
+    for k, v in c_helpers.items():
+        lines.append(f'  {k:25s} | {v["status"]:8s} | and={v["android_elf"]} -> ios={v["ios_va"]}')
+    for k, v in c_strings.items():
+        lines.append(f'  {k:25s} | text={v["text"]!r} -> ios={v["ios_va"]}')
+
+    lines.append('')
+    lines.append('## 3. In-function offsets & word patches')
+    for item in in_func_offsets:
+        lines.append(
+            f'  {item["label"]:52s} | {item.get("status","-"):8s} | and={item["android_elf"]} '
+            f'-> ios={item.get("ios_va","-")} [{item.get("insn","-")}] expect={item.get("ios_expect","-")}'
+        )
+
+    OUT_TXT.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    print('Summary:', dict(counts))
+    print('Wrote:', OUT_JSON)
+
+
+if __name__ == '__main__':
+    main()

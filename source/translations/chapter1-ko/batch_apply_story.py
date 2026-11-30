@@ -17,7 +17,7 @@ import sys
 import tarfile
 import zipfile
 
-WORKSPACE = Path(r"c:\Users\USER\Documents\Projects\ffbe_offline_modfix")
+WORKSPACE = Path(r"c:\Users\GiLsEk_\Documents\Projects\ffbe_offline_modfix")
 RELEASE_DIR = WORKSPACE / "downloads/release-2026.11.04.9"
 GT_OUTPUT = WORKSPACE / "artifacts/chapter1-ko/gt_output"
 PATCHER_EXE = WORKSPACE / "artifacts/chapter1-ko/BatchStoryPatcher.exe"

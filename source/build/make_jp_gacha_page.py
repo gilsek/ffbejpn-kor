@@ -1,0 +1,2945 @@
+"""Generate a standalone interactive GitHub Pages HTML gacha table viewer (`docs/gacha-table.html`).
+
+Reads:
+  - build/engine_overlay/gacha_authored.json
+  - build/engine_overlay/jp_unit_names_ko.json
+  - build/out/jp_offline/engine/static/mst_decoded/F_UNIT_MST.ndjson (optional, for JP names & stats)
+
+usage: python -I -X utf8 build/make_jp_gacha_page.py [--out PATH]
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from datetime import datetime, timezone, timedelta
+import json
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+GACHA_PATH = ROOT / 'build/engine_overlay/gacha_authored.json'
+KO_NAMES_PATH = ROOT / 'build/engine_overlay/jp_unit_names_ko.json'
+MST_DIR = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
+UNIT_MST_PATH = MST_DIR / 'F_UNIT_MST.ndjson'
+EQUIP_MST_PATH = MST_DIR / 'F_EQUIP_ITEM_MST.ndjson'
+EQUIP_EXPLAIN_PATH = MST_DIR / 'F_EQUIP_ITEM_EXPLAIN_MST.ndjson'
+MATERIA_MST_PATH = MST_DIR / 'F_MATERIA_MST.ndjson'
+ABILITY_MST_PATH = MST_DIR / 'F_ABILITY_MST.ndjson'
+ABILITY_EXPLAIN_PATH = MST_DIR / 'F_ABILITY_EXPLAIN_MST.ndjson'
+MAGIC_MST_PATH = MST_DIR / 'F_MAGIC_MST.ndjson'
+MAGIC_EXPLAIN_PATH = MST_DIR / 'F_MAGIC_EXPLAIN_MST.ndjson'
+ITEMS_KO_DIR = ROOT / 'translations/items-ko'
+SKILLS_KO_DIR = ROOT / 'translations/skills-ko'
+SERIES_ACQ_PATH = MST_DIR / 'F_UNIT_SERIES_LV_ACQUIRE_MST.ndjson'
+LB_MST_PATH = MST_DIR / 'F_LIMITBURST_MST.ndjson'
+LEADER_SKILL_MST_PATH = MST_DIR / 'F_LEADER_SKILL_MST.ndjson'
+HIDDEN_SKILL_LINK_PATH = MST_DIR / 'F_UNIT_SERIES_HIDDEN_SKILL_MST.ndjson'
+HIDDEN_SKILL_MST_PATH = MST_DIR / 'F_HIDDEN_SKILL_MST.ndjson'
+NV_EX_PATH = MST_DIR / 'F_NV_EX_CLASS_UP_MST.ndjson'
+VC_MST_PATH = MST_DIR / 'F_VISION_CARD_MST.ndjson'
+VC_ACQ_PATH = MST_DIR / 'F_VISION_CARD_LV_ACQUIRE_MST.ndjson'
+SUBCAT_MST_PATH = MST_DIR / 'F_UNIT_SUB_CATEGORY_MST.ndjson'
+SEASON_ART_DIR = ROOT / 'build/out/jp_offline/gacha/season_art'
+DEFAULT_OUT = ROOT / 'docs/gacha-table.html'
+
+TRIBE_KO = {
+    1: '야수', 2: '조류', 3: '수서', 4: '악마', 5: '인간', 6: '기계',
+    7: '드래곤', 8: '정령', 9: '곤충', 10: '암석', 11: '식물', 12: '사령',
+}
+
+GENDER_KO = {1: '남성', 2: '여성', 0: '불명'}
+
+SUBCAT_KO = {
+    '10000001': '화', '10000002': '빙', '10000003': '뇌', '10000004': '수',
+    '10000005': '풍', '10000006': '토', '10000007': '광', '10000008': '암',
+    '20000001': '물리공격', '20000002': '마법공격', '20000003': '물리방어',
+    '20000004': '마법방어', '20000005': '회복', '20000006': '지원', '20000007': '방해',
+    '30010001': 'FFI', '30010002': 'FFII', '30010003': 'FFIII', '30010004': 'FFIV',
+    '30010005': 'FFV', '30010006': 'FFVI', '30010007': 'FFVII', '30010008': 'FFVIII',
+    '30010009': 'FFIX', '30010010': 'FFX', '30010011': 'FFXI', '30010012': 'FFXII',
+    '30010013': 'FFXIII', '30010014': 'FFXIV', '30010015': 'FFXV', '30010016': 'FFXVI',
+    '30011001': 'FFBE', '30011002': 'FFT', '30011003': 'FF 영식',
+    '30011012': '로토의 문장', '30011013': '다이의 대모험', '30011014': '강철의 연금술사',
+    '30011015': '제노기어스', '30011016': '사가 시리즈', '30011017': 'STAR OCEAN',
+    '30020001': '이세계의 강자',
+    '40000001': 'FFBE 1st', '40000002': 'FFBE 2nd', '40000003': 'FFBE 3rd', '40000004': 'FFBE 4th',
+    '40000011': '비전 해방', '40000012': 'Anniv.Story', '40000013': '마장의 계보',
+    '40000014': '소환', '40000015': 'EX', '40000016': '마나의 가호',
+    '40000017': '십이무구', '40000018': '크리스탈의 가호', '40000019': '반기를 든 자들',
+    '40000020': '인연', '40000021': 'FFBE 환영상쟁', '40000022': '헤스의 혈맥',
+    '40000023': '모여든 자들', '40000024': '왕가의 깃발', '40000025': '파멸의 환수',
+    '40000026': '수호하는 자들', '40000027': '혼돈을 부르는 자들', '40000028': '희귀한 병사들',
+    '40000029': 'ROAD TO GLORY', '40000030': '시리즈 보스', '40000031': '세계를 구한 자들',
+    '40000032': '전장을 누비는 소녀', '40000033': '검의 길을 걷는 자', '40000034': '초월한 자',
+    '40000035': 'FFBE 5th', '40000036': '시작의 동료들',
+}
+
+ROLE_KO = {
+    1: '물리공격',
+    2: '마법공격',
+    3: '물리방어',
+    4: '마법방어',
+    5: '회복',
+    6: '지원',
+    7: '방해',
+    8: '만능',
+}
+
+EQUIP_CAT_KO = {
+    1: '단검',
+    2: '검',
+    3: '대검',
+    4: '카타나',
+    5: '지팡이',
+    6: '로드',
+    7: '활',
+    8: '도끼',
+    9: '해머',
+    10: '창',
+    11: '악기',
+    12: '채찍',
+    13: '투척',
+    14: '총',
+    15: '메이스',
+    16: '너클',
+    30: '경방패',
+    31: '중방패',
+    40: '모자',
+    41: '투구',
+    50: '의복',
+    51: '경갑옷',
+    52: '중갑옷',
+    53: '로브',
+    60: '액세서리',
+}
+
+
+def _parse_trust_key(raw: str | None) -> str:
+    if not raw:
+        return ''
+    parts = str(raw).strip().split(':')
+    if len(parts) >= 2 and parts[0] in ('21', '22') and parts[1] and parts[1] != '0':
+        return f'{parts[0]}:{parts[1]}'
+    return ''
+
+
+def _clean_ws(s: str | None) -> str:
+    if not s:
+        return ''
+    text = re.sub(r'<br\s*/?>', ' / ', str(s), flags=re.I)
+    return ' '.join(text.split())
+
+
+def _clean_multiline(s: str | None) -> str:
+    if not s:
+        return ''
+    text = re.sub(r'<br\s*/?>', '\n', str(s), flags=re.I)
+    lines = [' '.join(line.split()) for line in text.splitlines()]
+    return '\n'.join(line for line in lines if line)
+
+
+def _stat_max(val: str | None) -> int:
+    if not val:
+        return 0
+    parts = str(val).split(',')
+    idx = 1 if len(parts) > 1 else 0
+    try:
+        return int(float(parts[idx].strip() or 0))
+    except ValueError:
+        return 0
+
+
+def _stat_pots(val: str | None) -> list[int]:
+    if not val:
+        return [0, 0]
+    parts = str(val).split(',')
+    out = []
+    for idx in (2, 3):
+        if idx < len(parts):
+            try:
+                out.append(int(float(parts[idx].strip() or 0)))
+            except ValueError:
+                out.append(0)
+        else:
+            out.append(0)
+    return out
+
+
+def _parse_int_list(val: str | None) -> list[int]:
+    if not val:
+        return []
+    out = []
+    for x in str(val).split(','):
+        x = x.strip()
+        if not x:
+            continue
+        try:
+            out.append(int(float(x)))
+        except ValueError:
+            out.append(0)
+    return out
+
+
+def _load_unit_meta() -> tuple[dict[str, dict], dict[str, str], dict[str, str]]:
+    if not UNIT_MST_PATH.is_file():
+        return {}, {}, {}
+    meta: dict[str, dict] = {}
+    series_best: dict[str, tuple[int, str]] = {}
+    bs_map: dict[str, str] = {}
+    with UNIT_MST_PATH.open(encoding='utf-8') as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            uid = str(row.get('3HriTp6B') or '')
+            if not uid:
+                continue
+            stat_keys = ('em5hx4FX', 'L0MX7edB', 'o7Ynu1XP', '6tyb58Kc', 'Y9H6TWnv', 'sa8Ewx3H')
+            stats = [_stat_max(row.get(k)) for k in stat_keys]
+            pots = [_stat_pots(row.get(k)) for k in stat_keys]
+            try:
+                max_lv = int(row.get('aU3o2D4t') or 0)
+            except ValueError:
+                max_lv = 0
+            try:
+                rarity = int(row.get('9fW0TePj') or 0)
+            except ValueError:
+                rarity = 0
+            series = str(row.get('woghJa61') or '')
+            roles = []
+            for r_raw in str(row.get('27GkYdEu') or '').split(','):
+                r_raw = r_raw.strip()
+                if r_raw.isdigit() and int(r_raw) in ROLE_KO:
+                    roles.append(int(r_raw))
+            lb_id = str(row.get('PR2HIc71') or '')
+            if lb_id == '0':
+                lb_id = ''
+            ls_id = str(row.get('Uv6Rj1b0') or '')
+            if ls_id == '0':
+                ls_id = ''
+            if series and lb_id:
+                prev = series_best.get(series)
+                if prev is None or rarity > prev[0]:
+                    series_best[series] = (rarity, lb_id)
+
+            equips = [x for x in _parse_int_list(row.get('yY7U9TsP')) if x in EQUIP_CAT_KO]
+            elem_res = _parse_int_list(row.get('hn42BL3Q'))
+            if not any(elem_res):
+                elem_res = []
+            ailm_res = _parse_int_list(row.get('D9Nb7jgd'))
+            if not any(ailm_res):
+                ailm_res = []
+            magic_lv = _parse_int_list(row.get('5VtY0SIU'))[:4]
+            if not any(magic_lv):
+                magic_lv = []
+            cats = [c.strip() for c in str(row.get('GPUkhv72') or '').split(',') if c.strip()]
+            try:
+                gender = int(row.get('UbSL8C7i') or 0)
+            except ValueError:
+                gender = 0
+            try:
+                tribe = int(row.get('a9qg8vnP') or 0)
+            except ValueError:
+                tribe = 0
+            base_nv = str(row.get('JPW8Vs40') or '')
+            if base_nv and base_nv != uid and base_nv != '0':
+                bs_map[base_nv] = uid
+
+            meta[uid] = {
+                'jp': str(row.get('G4L0YIB2') or ''),
+                'rarity': rarity,
+                'max_lv': max_lv,
+                'stats': stats,
+                'pots': pots,
+                'tmr': _parse_trust_key(row.get('9mu4boy7')),
+                'stmr': _parse_trust_key(row.get('C74EmZ1I')),
+                'series': series,
+                'roles': roles,
+                'lb_id': lb_id,
+                'ls_id': ls_id,
+                'equips': equips,
+                'elem_res': elem_res,
+                'ailm_res': ailm_res,
+                'magic_lv': magic_lv,
+                'cats': cats,
+                'gender': gender,
+                'tribe': tribe,
+            }
+    series_max_lb = {ser: lb for ser, (_, lb) in series_best.items()}
+    return meta, series_max_lb, bs_map
+
+
+def _load_ko_table_map(needed_tables: set[str]) -> dict[tuple[str, str, str], str]:
+    ko_map: dict[tuple[str, str, str], str] = {}
+    for tdir in (ITEMS_KO_DIR, SKILLS_KO_DIR):
+        mf_path = tdir / 'manifest.json'
+        tr_path = tdir / 'translated.json'
+        if not mf_path.is_file() or not tr_path.is_file():
+            continue
+        mf = json.loads(mf_path.read_text(encoding='utf-8'))
+        tr = json.loads(tr_path.read_text(encoding='utf-8'))
+        for loc in mf.get('locations') or []:
+            tbl = loc.get('table')
+            if tbl not in needed_tables or loc.get('part') is not None:
+                continue
+            tid = loc.get('translation_id')
+            ko = tr.get(tid) if tid else None
+            if ko:
+                ko_map[(tbl, str(loc.get('id') or ''), str(loc.get('field') or ''))] = str(ko)
+    return ko_map
+
+
+def _read_ndjson_subset(path: Path, key_field: str, wanted_ids: set[str]) -> dict[str, dict]:
+    if not wanted_ids or not path.is_file():
+        return {}
+    out: dict[str, dict] = {}
+    with path.open(encoding='utf-8') as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            rid = str(row.get(key_field) or '')
+            if rid in wanted_ids:
+                out[rid] = row
+    return out
+
+
+def _split_ids(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    return [x.strip() for x in str(raw).split(',') if x.strip() and x.strip() != '0']
+
+
+def _build_rewards(needed_keys: set[str], ko_map: dict[tuple[str, str, str], str]) -> dict[str, list]:
+    if not needed_keys:
+        return {}
+    needed_equip_ids = {k.split(':', 1)[1] for k in needed_keys if k.startswith('21:')}
+    needed_mat_ids = {k.split(':', 1)[1] for k in needed_keys if k.startswith('22:')}
+
+    equip_rows = _read_ndjson_subset(EQUIP_MST_PATH, 'J1YX9kmM', needed_equip_ids)
+    equip_exp_rows = _read_ndjson_subset(EQUIP_EXPLAIN_PATH, 'J1YX9kmM', needed_equip_ids)
+    mat_rows = _read_ndjson_subset(MATERIA_MST_PATH, 'H5jBL0Vf', needed_mat_ids)
+
+    needed_ab_ids: set[str] = set()
+    needed_mg_ids: set[str] = set()
+    for r in equip_rows.values():
+        needed_ab_ids.update(_split_ids(r.get('t42Xb3jV')))
+        needed_mg_ids.update(_split_ids(r.get('GiBvPK84')))
+    for r in mat_rows.values():
+        needed_ab_ids.update(_split_ids(r.get('t42Xb3jV')))
+        needed_mg_ids.update(_split_ids(r.get('GiBvPK84')))
+
+    ab_rows = _read_ndjson_subset(ABILITY_MST_PATH, 'Ga5V42LZ', needed_ab_ids)
+    ab_exp_rows = _read_ndjson_subset(ABILITY_EXPLAIN_PATH, 'Ga5V42LZ', needed_ab_ids)
+    mg_rows = _read_ndjson_subset(MAGIC_MST_PATH, 'QV1HE7Wq', needed_mg_ids)
+    mg_exp_rows = _read_ndjson_subset(MAGIC_EXPLAIN_PATH, 'QV1HE7Wq', needed_mg_ids)
+
+    def _ab_text(aid: str) -> tuple[str, str]:
+        name = _clean_ws(ko_map.get(('F_ABILITY_MST', aid, 'G4L0YIB2')) or (ab_rows.get(aid) or {}).get('G4L0YIB2'))
+        exp = _clean_ws(ko_map.get(('F_ABILITY_EXPLAIN_MST', aid, 'T7aEx3Mj')) or (ab_exp_rows.get(aid) or {}).get('T7aEx3Mj'))
+        return name, exp
+
+    def _mg_text(mid: str) -> tuple[str, str]:
+        name = _clean_ws(ko_map.get(('F_MAGIC_MST', mid, 'G4L0YIB2')) or (mg_rows.get(mid) or {}).get('G4L0YIB2'))
+        exp = _clean_ws(ko_map.get(('F_MAGIC_EXPLAIN_MST', mid, 'T7aEx3Mj')) or (mg_exp_rows.get(mid) or {}).get('T7aEx3Mj'))
+        return name, exp
+
+    rewards: dict[str, list] = {}
+    stat_fields = (
+        ('HP', 'fh31sk7B'),
+        ('MP', 'PC97pWQj'),
+        ('공격', '9NBV1XCS'),
+        ('방어', 'Pn5w9dfh'),
+        ('마력', '84FJM3PD'),
+        ('정신', 'T8xMDAZ4'),
+    )
+
+    for eid, row in equip_rows.items():
+        rkey = f'21:{eid}'
+        ko_name = _clean_ws(ko_map.get(('F_EQUIP_ITEM_MST', eid, 'G4L0YIB2')) or row.get('G4L0YIB2')) or eid
+        try:
+            cat = int(row.get('8DZGF4Nn') or 0)
+        except ValueError:
+            cat = 0
+        kind_label = EQUIP_CAT_KO.get(cat, '장비')
+        if 1 <= cat <= 16 and str(row.get('fUnkv59o') or '') == '1':
+            kind_label += ' (양손)'
+
+        stat_parts = []
+        for s_label, s_field in stat_fields:
+            try:
+                val = int(float(row.get(s_field) or 0))
+            except ValueError:
+                val = 0
+            if val != 0:
+                stat_parts.append(f'{s_label}{val:+d}')
+        stats_str = ' · '.join(stat_parts)
+
+        effects: list[str] = []
+        for aid in _split_ids(row.get('t42Xb3jV')):
+            ab_name, ab_exp = _ab_text(aid)
+            if ab_name and ab_exp and ab_name != ab_exp:
+                effects.append(f'{ab_name}: {ab_exp}')
+            elif ab_name or ab_exp:
+                effects.append(ab_name or ab_exp)
+        for mid in _split_ids(row.get('GiBvPK84')):
+            mg_name, mg_exp = _mg_text(mid)
+            if mg_name and mg_exp:
+                effects.append(f'[마법] {mg_name}: {mg_exp}')
+            elif mg_name or mg_exp:
+                effects.append(f'[마법] {mg_name or mg_exp}')
+        if not effects:
+            eq_exp = _clean_ws(
+                ko_map.get(('F_EQUIP_ITEM_EXPLAIN_MST', eid, 'T7aEx3Mj'))
+                or (equip_exp_rows.get(eid) or {}).get('T7aEx3Mj')
+            )
+            if eq_exp:
+                effects.append(eq_exp)
+
+        rewards[rkey] = [ko_name, kind_label, stats_str, effects]
+
+    for mid, row in mat_rows.items():
+        rkey = f'22:{mid}'
+        ko_name = _clean_ws(ko_map.get(('F_MATERIA_MST', mid, 'G4L0YIB2')) or row.get('G4L0YIB2')) or mid
+        ab_ids = _split_ids(row.get('t42Xb3jV'))
+        mg_ids = _split_ids(row.get('GiBvPK84'))
+        kind_label = '마법 어빌리티' if (mg_ids and not ab_ids) else '어빌리티'
+
+        effects = []
+        for aid in ab_ids:
+            ab_name, ab_exp = _ab_text(aid)
+            if len(ab_ids) == 1 and not mg_ids and ab_name == ko_name and ab_exp:
+                effects.append(ab_exp)
+            elif ab_name and ab_exp and ab_name != ab_exp:
+                effects.append(f'{ab_name}: {ab_exp}')
+            elif ab_name or ab_exp:
+                effects.append(ab_name or ab_exp)
+        for mgid in mg_ids:
+            mg_name, mg_exp = _mg_text(mgid)
+            if mg_name and mg_exp:
+                effects.append(f'[마법] {mg_name}: {mg_exp}')
+            elif mg_name or mg_exp:
+                effects.append(f'[마법] {mg_name or mg_exp}')
+
+        rewards[rkey] = [ko_name, kind_label, '', effects]
+
+    return rewards
+
+
+def _load_limit_bursts(lb_ids: set[str], ko_map: dict[tuple[str, str, str], str]) -> dict[str, list[str]]:
+    if not lb_ids:
+        return {}
+    lb_rows = _read_ndjson_subset(LB_MST_PATH, 'PR2HIc71', lb_ids)
+    out: dict[str, list[str]] = {}
+    for lid, row in lb_rows.items():
+        name = _clean_ws(ko_map.get(('F_LIMITBURST_MST', lid, 'G4L0YIB2')) or row.get('G4L0YIB2'))
+        exp = _clean_multiline(ko_map.get(('F_LIMITBURST_MST', lid, '6uvHX2JG')) or row.get('6uvHX2JG'))
+        if name or exp:
+            out[lid] = [name, exp]
+    return out
+
+
+def _load_leader_skills(ls_ids: set[str], ko_map: dict[tuple[str, str, str], str]) -> dict[str, list[str]]:
+    if not ls_ids or not LEADER_SKILL_MST_PATH.is_file():
+        return {}
+    ls_rows = _read_ndjson_subset(LEADER_SKILL_MST_PATH, 'Uv6Rj1b0', ls_ids)
+    ab_ids = {str(r.get('Ga5V42LZ') or '') for r in ls_rows.values() if r.get('Ga5V42LZ')}
+    ab_rows = _read_ndjson_subset(ABILITY_MST_PATH, 'Ga5V42LZ', ab_ids)
+    ab_exp_rows = _read_ndjson_subset(ABILITY_EXPLAIN_PATH, 'Ga5V42LZ', ab_ids)
+    out: dict[str, list[str]] = {}
+    for lsid, row in ls_rows.items():
+        aid = str(row.get('Ga5V42LZ') or '')
+        if not aid:
+            continue
+        name = _clean_ws(ko_map.get(('F_ABILITY_MST', aid, 'G4L0YIB2')) or (ab_rows.get(aid) or {}).get('G4L0YIB2'))
+        exp = _clean_multiline(
+            ko_map.get(('F_ABILITY_EXPLAIN_MST', aid, 'T7aEx3Mj')) or (ab_exp_rows.get(aid) or {}).get('T7aEx3Mj')
+        )
+        if name or exp:
+            out[lsid] = [name, exp]
+    return out
+
+
+def _load_vision_cards(gacha_uids: set[str], ko_map: dict[tuple[str, str, str], str]) -> tuple[dict[str, str], dict[str, list]]:
+    if not gacha_uids or not NV_EX_PATH.is_file() or not VC_MST_PATH.is_file():
+        return {}, {}
+    unit_vc: dict[str, tuple[str, int]] = {}
+    with NV_EX_PATH.open(encoding='utf-8') as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            base_uid = str(row.get('JPW8Vs40') or '')
+            if base_uid not in gacha_uids:
+                continue
+            dx = str(row.get('dX6cor8j') or '')
+            if not dx:
+                continue
+            try:
+                ex_lv = int(row.get('f8vk4JrD') or 0)
+            except ValueError:
+                ex_lv = 0
+            for part in dx.split('&'):
+                toks = part.strip().split(':')
+                if len(toks) >= 2 and toks[0] == '27' and toks[1] and toks[1] != '0':
+                    vc_id = toks[1]
+                    prev = unit_vc.get(base_uid)
+                    if prev is None or ex_lv > prev[1]:
+                        unit_vc[base_uid] = (vc_id, ex_lv)
+
+    needed_vc_ids = {vc_id for vc_id, _ in unit_vc.values()}
+    if not needed_vc_ids:
+        return {}, {}
+
+    vc_rows = _read_ndjson_subset(VC_MST_PATH, '5giCMUd2', needed_vc_ids)
+    vc_acq: dict[str, list[tuple[int, str]]] = {}
+    needed_ab_ids: set[str] = set()
+    if VC_ACQ_PATH.is_file():
+        with VC_ACQ_PATH.open(encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                vc_id = str(row.get('5giCMUd2') or '')
+                if vc_id not in needed_vc_ids:
+                    continue
+                try:
+                    lv = int(row.get('7wV3QZ80') or 0)
+                except ValueError:
+                    lv = 0
+                for aid in _split_ids(row.get('1Zsh27mS')):
+                    needed_ab_ids.add(aid)
+                    vc_acq.setdefault(vc_id, []).append((lv, aid))
+
+    ab_rows = _read_ndjson_subset(ABILITY_MST_PATH, 'Ga5V42LZ', needed_ab_ids)
+    ab_exp_rows = _read_ndjson_subset(ABILITY_EXPLAIN_PATH, 'Ga5V42LZ', needed_ab_ids)
+    stat_fields = (
+        ('HP', 'fh31sk7B'), ('MP', 'PC97pWQj'), ('공격', '9NBV1XCS'),
+        ('방어', 'Pn5w9dfh'), ('마력', '84FJM3PD'), ('정신', 'T8xMDAZ4'),
+    )
+    # In F_VISION_CARD_MST: em5hx4FX=HP, L0MX7edB=MP, o7Ynu1XP=ATK, 6tyb58Kc=DEF, Y9H6TWnv=MAG, sa8Ewx3H=SPR
+    vc_stat_fields = (
+        ('HP', 'em5hx4FX'), ('MP', 'L0MX7edB'), ('공격', 'o7Ynu1XP'),
+        ('방어', '6tyb58Kc'), ('마력', 'Y9H6TWnv'), ('정신', 'sa8Ewx3H'),
+    )
+    vcs: dict[str, list] = {}
+    for vc_id, row in vc_rows.items():
+        name = _clean_ws(ko_map.get(('F_VISION_CARD_MST', vc_id, 'G4L0YIB2')) or row.get('G4L0YIB2')) or vc_id
+        stat_parts = []
+        for s_lbl, s_fld in vc_stat_fields:
+            val = _stat_max(row.get(s_fld))
+            if val > 0:
+                stat_parts.append(f'{s_lbl}+{val}')
+        stats_str = ' · '.join(stat_parts)
+        effects: list[str] = []
+        for lv, aid in sorted(vc_acq.get(vc_id, []), key=lambda x: x[0]):
+            ab_name = _clean_ws(ko_map.get(('F_ABILITY_MST', aid, 'G4L0YIB2')) or (ab_rows.get(aid) or {}).get('G4L0YIB2'))
+            ab_exp = _clean_ws(ko_map.get(('F_ABILITY_EXPLAIN_MST', aid, 'T7aEx3Mj')) or (ab_exp_rows.get(aid) or {}).get('T7aEx3Mj'))
+            lv_prefix = f'[Lv.{lv}] ' if lv > 0 else ''
+            if ab_name and ab_exp and ab_name != ab_exp:
+                effects.append(f'{lv_prefix}{ab_name}: {ab_exp}')
+            elif ab_name or ab_exp:
+                effects.append(f'{lv_prefix}{ab_name or ab_exp}')
+        vcs[vc_id] = [name, stats_str, effects]
+
+    unit_vc_out = {uid: f'{vc_id}:{ex_lv}' for uid, (vc_id, ex_lv) in unit_vc.items() if vc_id in vcs}
+    return unit_vc_out, vcs
+
+
+def build_skills_payload(needed_series: set[str], ko_map: dict[tuple[str, str, str], str]) -> dict:
+    us_raw: dict[str, list[list]] = {}
+    needed_ab_ids: set[str] = set()
+    needed_mg_ids: set[str] = set()
+    if needed_series and SERIES_ACQ_PATH.is_file():
+        with SERIES_ACQ_PATH.open(encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                ser = str(row.get('woghJa61') or '')
+                if ser not in needed_series:
+                    continue
+                try:
+                    rar = int(row.get('2EusAP6T') or 0)
+                    lv = int(row.get('7wV3QZ80') or 0)
+                    nv = int(row.get('5Mgpv8hJ') or 0)
+                    ex = int(row.get('f8vk4JrD') or 0)
+                except ValueError:
+                    rar, lv, nv, ex = 0, 0, 0, 0
+                bucket = us_raw.setdefault(ser, [])
+                for aid in _split_ids(row.get('1Zsh27mS')):
+                    needed_ab_ids.add(aid)
+                    bucket.append([0, aid, rar, lv, nv, ex])
+                for mid in _split_ids(row.get('i6kc1jN0')):
+                    needed_mg_ids.add(mid)
+                    bucket.append([1, mid, rar, lv, nv, ex])
+
+    # Hidden / latent abilities (F_UNIT_SERIES_HIDDEN_SKILL_MST -> F_HIDDEN_SKILL_MST chain)
+    if needed_series and HIDDEN_SKILL_LINK_PATH.is_file() and HIDDEN_SKILL_MST_PATH.is_file():
+        hs_table: dict[str, dict] = {}
+        with HIDDEN_SKILL_MST_PATH.open(encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                hid = str(row.get('uNQgv5QM') or '')
+                if hid:
+                    hs_table[hid] = row
+        with HIDDEN_SKILL_LINK_PATH.open(encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                ser = str(row.get('woghJa61') or '')
+                if ser not in needed_series:
+                    continue
+                for hid in _split_ids(row.get('uNQgv5QM')):
+                    cur = hid
+                    visited: set[str] = set()
+                    while cur in hs_table and cur not in visited:
+                        visited.add(cur)
+                        nxt = str(hs_table[cur].get('kjK5eW55') or '')
+                        if not nxt or nxt == '0' or nxt not in hs_table:
+                            break
+                        cur = nxt
+                    ab_id = str((hs_table.get(cur) or {}).get('ULAYukCb') or '')
+                    if ab_id and ab_id != '0':
+                        needed_ab_ids.add(ab_id)
+                        us_raw.setdefault(ser, []).append([2, ab_id, 0, 0, 0, 0])
+
+    us: dict[str, list[list]] = {}
+    for ser, items in us_raw.items():
+        items.sort(key=lambda x: (x[4], x[5], x[2], x[3], x[0], x[1]))
+        seen: set[tuple[int, str]] = set()
+        deduped: list[list] = []
+        for item in items:
+            key = (item[0], item[1])
+            if key in seen:
+                continue
+            seen.add(key)
+            deduped.append(item)
+        us[ser] = deduped
+
+    ab_rows = _read_ndjson_subset(ABILITY_MST_PATH, 'Ga5V42LZ', needed_ab_ids)
+    ab_exp_rows = _read_ndjson_subset(ABILITY_EXPLAIN_PATH, 'Ga5V42LZ', needed_ab_ids)
+    mg_rows = _read_ndjson_subset(MAGIC_MST_PATH, 'QV1HE7Wq', needed_mg_ids)
+    mg_exp_rows = _read_ndjson_subset(MAGIC_EXPLAIN_PATH, 'QV1HE7Wq', needed_mg_ids)
+
+    def _parse_icon_num(raw: str | None) -> int:
+        try:
+            n = int(raw or 0)
+        except ValueError:
+            return 0
+        return n - 700000000 if 700000000 <= n < 700100000 else 0
+
+    ab: dict[str, list] = {}
+    for aid in needed_ab_ids:
+        row = ab_rows.get(aid) or {}
+        name = _clean_ws(ko_map.get(('F_ABILITY_MST', aid, 'G4L0YIB2')) or row.get('G4L0YIB2')) or aid
+        exp = _clean_multiline(
+            ko_map.get(('F_ABILITY_EXPLAIN_MST', aid, 'T7aEx3Mj')) or (ab_exp_rows.get(aid) or {}).get('T7aEx3Mj')
+        )
+        try:
+            mp = int(row.get('8cY9hejo') or 0)
+        except ValueError:
+            mp = 0
+        is_passive = 1 if (
+            mp == 0 and (str(row.get('5w1o9DPV') or '') == '3' or str(row.get('yjY4GK3X') or '') in ('4', '5'))
+        ) else 0
+        icon_num = _parse_icon_num(row.get('0HUPxDf1'))
+        ab[aid] = [name, exp, mp, is_passive, icon_num]
+
+    mg: dict[str, list] = {}
+    for mid in needed_mg_ids:
+        row = mg_rows.get(mid) or {}
+        name = _clean_ws(ko_map.get(('F_MAGIC_MST', mid, 'G4L0YIB2')) or row.get('G4L0YIB2')) or mid
+        exp = _clean_multiline(
+            ko_map.get(('F_MAGIC_EXPLAIN_MST', mid, 'T7aEx3Mj')) or (mg_exp_rows.get(mid) or {}).get('T7aEx3Mj')
+        )
+        try:
+            mp = int(row.get('8cY9hejo') or 0)
+        except ValueError:
+            mp = 0
+        try:
+            mtype = int(row.get('6X0fxsdw') or 1)
+        except ValueError:
+            mtype = 1
+        icon_num = _parse_icon_num(row.get('0HUPxDf1'))
+        mg[mid] = [name, exp, mp, mtype, icon_num]
+
+    return {'ab': ab, 'mg': mg, 'us': us}
+
+
+def _tier_pcts(pool: list[dict]) -> dict[str, float]:
+    sums = Counter()
+    for p in pool:
+        r = int(p.get('rarity', 0))
+        rate = float(p.get('rate', 0.0))
+        if r >= 7:
+            sums['nv'] += rate
+        elif r >= 5:
+            sums['r5'] += rate
+        elif r >= 3:
+            sums['r34'] += rate
+        else:
+            sums['r12'] += rate
+    return {k: round(v * 100.0, 2) for k, v in sums.items() if v > 0}
+
+
+def _cost_label(b: dict) -> str:
+    cost = b.get('cost') or {}
+    kind = cost.get('kind', '')
+    amt = int(cost.get('amount') or 0)
+    draws = int(b.get('draws') or 1)
+    sec = b.get('secondary_offer') or {}
+    if kind == 'friend_pt':
+        base = f'우정 포인트 {amt:,} ({draws}회)'
+    elif kind == 'lapis':
+        base = f'라피스 {amt:,} ({draws}회)'
+    else:
+        base = f'{kind} {amt:,}'
+    if sec:
+        sc = sec.get('cost') or {}
+        base += f' / {int(sc.get("amount") or 0):,} ({int(sec.get("draws") or 1)}회)'
+    return base
+
+
+def build_payload() -> tuple[dict, dict]:
+    doc = json.loads(GACHA_PATH.read_text(encoding='utf-8'))
+    ko_names: dict[str, str] = json.loads(KO_NAMES_PATH.read_text(encoding='utf-8'))
+    unit_meta, series_max_lb, bs_map = _load_unit_meta()
+
+    ko_map = _load_ko_table_map({
+        'F_EQUIP_ITEM_MST',
+        'F_EQUIP_ITEM_EXPLAIN_MST',
+        'F_MATERIA_MST',
+        'F_ABILITY_MST',
+        'F_ABILITY_EXPLAIN_MST',
+        'F_MAGIC_MST',
+        'F_MAGIC_EXPLAIN_MST',
+        'F_LIMITBURST_MST',
+        'F_VISION_CARD_MST',
+    })
+
+    banners_raw = doc.get('banners') or []
+    units_dict: dict[str, list] = {}
+    unit_lb_ref: dict[str, str] = {}
+    bs_lb_ref: dict[str, str] = {}
+    unit_ls_ref: dict[str, str] = {}
+    needed_series: set[str] = set()
+    banners_out: list[dict] = []
+
+    for b in banners_raw:
+        pool = b.get('pool') or []
+        native_src = b.get('banner_pool')
+        native_ids = {str(p['unit_id']) for p in native_src} if native_src is not None else {str(p['unit_id']) for p in pool}
+
+        native_entries = []
+        filler_entries = []
+        for p in pool:
+            uid = str(p['unit_id'])
+            r = int(p['rarity'])
+            rate = float(p['rate'])
+            if uid not in units_dict:
+                um = unit_meta.get(uid) or {}
+                ko = ko_names.get(uid) or um.get('jp') or uid
+                jp = um.get('jp') or ''
+                rarity_val = um.get('rarity') or r
+                series = um.get('series') or ''
+                if series:
+                    needed_series.add(series)
+                lb_id = um.get('lb_id') or ''
+                if rarity_val < 7 and series and series in series_max_lb:
+                    lb_id = series_max_lb[series]
+                ls_id = um.get('ls_id') or ''
+                if lb_id:
+                    unit_lb_ref[uid] = lb_id
+                if ls_id:
+                    unit_ls_ref[uid] = ls_id
+
+                bs_obj = None
+                bs_uid = bs_map.get(uid)
+                if bs_uid and bs_uid in unit_meta:
+                    bm = unit_meta[bs_uid]
+                    b_ser = bm.get('series') or ''
+                    if b_ser:
+                        needed_series.add(b_ser)
+                    b_lb_id = bm.get('lb_id') or ''
+                    if b_lb_id:
+                        bs_lb_ref[uid] = b_lb_id
+                    bs_obj = {
+                        'id': bs_uid,
+                        'ser': b_ser,
+                        'st': bm.get('stats') or [0, 0, 0, 0, 0, 0],
+                        'p': bm.get('pots') or [[0, 0]] * 6,
+                        'r': bm.get('roles') or [],
+                        'eq': bm.get('equips') or [],
+                        'er': bm.get('elem_res') or [],
+                        'ar': bm.get('ailm_res') or [],
+                        'ml': bm.get('magic_lv') or [],
+                        'lb': None,
+                    }
+
+                ext = {
+                    'p': um.get('pots') or [[0, 0]] * 6,
+                    'eq': um.get('equips') or [],
+                    'er': um.get('elem_res') or [],
+                    'ar': um.get('ailm_res') or [],
+                    'ml': um.get('magic_lv') or [],
+                    'ct': um.get('cats') or [],
+                    'g': um.get('gender', 0),
+                    'tr': um.get('tribe', 0),
+                    'vc': '',
+                    'bs': bs_obj,
+                }
+                units_dict[uid] = [
+                    ko,
+                    '' if jp == ko else jp,
+                    rarity_val,
+                    um.get('max_lv') or 0,
+                    um.get('stats') or [0, 0, 0, 0, 0, 0],
+                    um.get('tmr') or '',
+                    um.get('stmr') or '',
+                    series,
+                    um.get('roles') or [],
+                    None,
+                    None,
+                    ext,
+                ]
+            entry = [uid, r, round(rate * 100.0, 6)]
+            if uid in native_ids:
+                native_entries.append(entry)
+            else:
+                filler_entries.append(entry)
+
+        bid_str = str(b['id'])
+        has_img = (SEASON_ART_DIR / f'{bid_str}_detail.png').is_file() or (SEASON_ART_DIR / f'{bid_str}_list.png').is_file()
+        banners_out.append({
+            'id': bid_str,
+            'name': str(b.get('name') or ''),
+            'tab': str(b.get('tab_group') or b.get('season') or 'ffbe'),
+            'cost': _cost_label(b),
+            'tiers': _tier_pcts(pool),
+            'native': native_entries,
+            'filler': filler_entries,
+            'img': f'banners/{bid_str}.webp' if has_img else '',
+        })
+
+    needed_reward_keys: set[str] = set()
+    for u in units_dict.values():
+        if u[5]:
+            needed_reward_keys.add(u[5])
+        if u[6]:
+            needed_reward_keys.add(u[6])
+    rewards_dict = _build_rewards(needed_reward_keys, ko_map)
+
+    all_lb_ids = set(unit_lb_ref.values()) | set(bs_lb_ref.values())
+    lb_dict = _load_limit_bursts(all_lb_ids, ko_map)
+    ls_dict = _load_leader_skills(set(unit_ls_ref.values()), ko_map)
+    for uid, lid in unit_lb_ref.items():
+        if lid in lb_dict:
+            units_dict[uid][9] = lb_dict[lid]
+    for uid, lid in bs_lb_ref.items():
+        if lid in lb_dict and units_dict[uid][11].get('bs'):
+            units_dict[uid][11]['bs']['lb'] = lb_dict[lid]
+    for uid, lsid in unit_ls_ref.items():
+        if lsid in ls_dict:
+            units_dict[uid][10] = ls_dict[lsid]
+
+    unit_vc_map, vc_dict = _load_vision_cards(set(units_dict.keys()), ko_map)
+    for uid, vc_ref in unit_vc_map.items():
+        if uid in units_dict:
+            units_dict[uid][11]['vc'] = vc_ref
+
+    skills_payload = build_skills_payload(needed_series, ko_map)
+
+    kst = timezone(timedelta(hours=9))
+    now_kst = datetime.now(kst)
+    built_at = now_kst.strftime('%Y-%m-%d %H:%M KST')
+    build_ver = now_kst.strftime('%Y%m%d%H%M%S')
+    payload = {
+        'built_at': built_at,
+        'build_ver': build_ver,
+        'banner_count': len(banners_out),
+        'unit_count': len(units_dict),
+        'units': units_dict,
+        'rewards': rewards_dict,
+        'vcs': vc_dict,
+        'subcats': SUBCAT_KO,
+        'equip_cats': EQUIP_CAT_KO,
+        'banners': banners_out,
+    }
+    return payload, skills_payload
+
+
+_HTML_TEMPLATE = """<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FFBE 오프라인 한글판 — 소환(가챠) 테이블</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b101b;
+  --panel: #131c2e;
+  --panel2: #19253d;
+  --border: #273859;
+  --text: #eef3ff;
+  --muted: #8ea2c8;
+  --accent: #4c9aff;
+  --nv: #ff6b9d;
+  --nv-bg: rgba(255, 107, 157, 0.14);
+  --r5: #f5c451;
+  --r5-bg: rgba(245, 196, 81, 0.14);
+  --r4: #c8a2ff;
+  --r4-bg: rgba(200, 162, 255, 0.14);
+  --r3: #5ec8ff;
+  --r3-bg: rgba(94, 200, 255, 0.14);
+  --r12: #9ab0d6;
+  --r12-bg: rgba(154, 176, 214, 0.14);
+  --hi: rgba(245, 196, 81, 0.25);
+}
+* { box-sizing: border-box; }
+html, .modal {
+  scrollbar-width: thin;
+  scrollbar-color: #2f456e #0a101d;
+}
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: #0a101d; }
+::-webkit-scrollbar-thumb {
+  background: #273b61;
+  border-radius: 999px;
+  border: 2px solid #0a101d;
+}
+::-webkit-scrollbar-thumb:hover { background: #3c5c94; }
+::-webkit-scrollbar-corner { background: #0a101d; }
+.modal::-webkit-scrollbar-track { background: #101829; }
+.modal::-webkit-scrollbar-thumb { border-color: #101829; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+}
+header {
+  padding: 18px 16px 12px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, #121b2e 0%, #0b101b 100%);
+}
+.container { max-width: 1020px; margin: 0 auto; padding: 0 12px; }
+h1 { margin: 0 0 6px; font-size: 20px; font-weight: 800; }
+.meta { color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.notice {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(76, 154, 255, 0.1);
+  border: 1px solid rgba(76, 154, 255, 0.35);
+  font-size: 12.5px;
+  color: #cfe3ff;
+}
+.controls {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(11, 16, 27, 0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 0;
+}
+.search-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.search-row input {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: #070b13;
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+}
+.search-row input:focus { border-color: var(--accent); }
+.btn {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel2);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); }
+.filter-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pill.active { background: #1e4280; border-color: var(--accent); color: #fff; }
+.summary-bar {
+  padding: 10px 0 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.banner-list { padding: 6px 0 48px; }
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.card-head {
+  padding: 12px 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.card-banner-thumb {
+  width: 148px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  background: #090e1a;
+}
+@media (max-width: 560px) {
+  .card-banner-thumb { width: 96px; height: 32px; }
+}
+.card-head:hover { background: rgba(255,255,255,0.02); }
+.card-title-wrap { min-width: 0; flex: 1; }
+.card-title { font-size: 15px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bid { font-family: monospace; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+.tab-tag {
+  font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px;
+  background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+}
+.card-sub { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--muted); }
+.badges { display: flex; flex-wrap: wrap; gap: 5px; }
+.rbadge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; }
+.rb-nv { color: var(--nv); background: var(--nv-bg); border: 1px solid rgba(255,107,157,0.35); }
+.rb-r5 { color: var(--r5); background: var(--r5-bg); border: 1px solid rgba(245,196,81,0.35); }
+.rb-r4 { color: var(--r4); background: var(--r4-bg); border: 1px solid rgba(200,162,255,0.35); }
+.rb-r3 { color: var(--r3); background: var(--r3-bg); border: 1px solid rgba(94,200,255,0.35); }
+.rb-r12 { color: var(--r12); background: var(--r12-bg); border: 1px solid rgba(154,176,214,0.35); }
+.chev { font-size: 12px; color: var(--muted); flex-shrink: 0; }
+.card-body { border-top: 1px solid var(--border); padding: 12px 14px; background: #0f1727; }
+.r-group { margin-bottom: 14px; }
+.r-group:last-child { margin-bottom: 0; }
+.r-group-head { font-size: 12.5px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.unit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+}
+.u-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--panel);
+  border: 1px solid rgba(39, 56, 89, 0.75);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+}
+.u-item:hover { border-color: var(--accent); transform: translateY(-1px); }
+.u-item.matched {
+  background: var(--hi);
+  border-color: var(--r5);
+}
+.u-sprite {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 8px;
+  padding: 3px;
+}
+.u-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.u-jp { display: block; font-size: 11px; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.u-right { text-align: right; flex-shrink: 0; font-family: monospace; font-size: 11.5px; color: var(--muted); }
+.u-rate { color: var(--text); font-weight: 700; display: block; font-size: 12.5px; }
+details.filler-box {
+  margin-top: 12px;
+  border-top: 1px dashed var(--border);
+  padding-top: 10px;
+}
+details.filler-box summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.empty { text-align: center; padding: 36px 12px; color: var(--muted); }
+
+/* Character Detail Modal */
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(5, 8, 16, 0.82);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+.modal-bg.open { display: flex; }
+.modal {
+  width: 100%;
+  max-width: 920px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+.m-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.m-title { font-size: 17px; font-weight: 800; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.m-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.m-head-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.m-body { padding: 14px 16px 18px; }
+.stage {
+  position: relative;
+  height: 220px;
+  min-height: 220px;
+  max-height: 220px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(rgba(76, 154, 255, 0.06) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(76, 154, 255, 0.06) 1px, transparent 1px) 0 0 / 24px 24px,
+    radial-gradient(circle at 50% 60%, #1a2847 0%, #0a101d 75%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 8px 28px;
+  overflow: hidden;
+}
+.stage img {
+  image-rendering: pixelated;
+  max-width: 100%;
+  max-height: 165px;
+  object-fit: contain;
+  transition: transform 0.15s ease;
+}
+.stage-note {
+  position: absolute;
+  bottom: 6px;
+  left: 8px;
+  right: 8px;
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: center;
+}
+.zoom-bar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+}
+.zoom-btn {
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: rgba(11, 16, 27, 0.85);
+  color: var(--muted);
+  cursor: pointer;
+}
+.zoom-btn.active { border-color: var(--accent); color: #fff; background: #1e4280; }
+.motion-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.motion-bar .pill { padding: 3px 8px; font-size: 11px; }
+.m-hero {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  align-items: start;
+}
+@media (min-width: 700px) {
+  .m-hero { grid-template-columns: 260px 1fr; }
+}
+.spec-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.spec-block {
+  background: #0d1424;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.spec-label { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+.stat-pot { font-size: 10px; color: #7ee2b8; font-family: monospace; margin-top: 1px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.s-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  color: #cfe0ff;
+}
+.s-chip.pos { color: #7ee2b8; background: rgba(126, 226, 184, 0.12); border-color: rgba(126, 226, 184, 0.35); }
+.s-chip.neg { color: #ff8095; background: rgba(255, 107, 130, 0.12); border-color: rgba(255, 107, 130, 0.35); }
+.s-chip.mag { color: #c8a2ff; background: rgba(200, 162, 255, 0.12); border-color: rgba(200, 162, 255, 0.35); }
+.s-chip.cat { color: #ffd166; background: rgba(255, 209, 102, 0.1); border-color: rgba(255, 209, 102, 0.3); cursor: pointer; }
+.s-chip.cat:hover { border-color: #ffd166; background: rgba(255, 209, 102, 0.22); }
+.s-chip.eq-chip { display: inline-flex; align-items: center; gap: 4px; }
+.eq-ico { width: 16px; height: 16px; object-fit: contain; flex-shrink: 0; }
+.bs-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.bs-toggle button {
+  border: 0;
+  background: var(--panel2);
+  color: var(--muted);
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bs-toggle button.active { background: #7b2cbf; color: #fff; }
+.m-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.m-tab-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel2);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.m-tab-btn.active { background: #1e4280; border-color: var(--accent); color: #fff; }
+.appear-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+}
+@media (min-width: 600px) {
+  .appear-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.m-section { margin-top: 16px; }
+.m-sec-title { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+@media (min-width: 520px) {
+  .stat-grid { grid-template-columns: repeat(6, 1fr); }
+}
+.stat-box {
+  background: #0d1424;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  text-align: center;
+}
+.stat-k { font-size: 11px; color: var(--muted); }
+.stat-v { font-size: 13.5px; font-weight: 800; font-family: monospace; margin-top: 2px; }
+.appear-list { display: flex; flex-direction: column; gap: 6px; }
+.appear-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 9px;
+  background: #0d1424;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.appear-row:hover { border-color: var(--accent); }
+.appear-banner-img {
+  width: 100%;
+  aspect-ratio: 626 / 184;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgba(39, 56, 89, 0.7);
+  background: #090e1a;
+}
+.appear-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.appear-left { min-width: 0; }
+.appear-name { font-weight: 700; font-size: 13px; }
+.appear-meta { font-size: 11.5px; color: var(--muted); }
+.appear-rate { font-family: monospace; font-weight: 800; font-size: 13px; color: var(--r5); flex-shrink: 0; }
+.trust-list { display: flex; flex-direction: column; gap: 8px; }
+.trust-card {
+  background: #0d1424;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.trust-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tbadge { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; }
+.tb-tmr { color: #5ec8ff; background: rgba(94, 200, 255, 0.14); border: 1px solid rgba(94, 200, 255, 0.35); }
+.tb-stmr { color: #f5c451; background: rgba(245, 196, 81, 0.14); border: 1px solid rgba(245, 196, 81, 0.35); }
+.trust-name { font-weight: 800; font-size: 13.5px; color: var(--text); }
+.trust-kind {
+  font-size: 11.5px;
+  color: var(--muted);
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+}
+.trust-stats { margin-top: 6px; font-family: monospace; font-size: 12px; font-weight: 700; color: #9ad1ff; }
+.trust-effects { margin: 6px 0 0; padding-left: 16px; font-size: 12px; color: #d5e2fb; }
+.trust-effects li { margin: 2px 0; }
+
+/* Search Enhancements & Role Badges */
+.search-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+.quick-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); }
+.ex-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: #b7c8eb;
+  font-size: 11px;
+  cursor: pointer;
+}
+.ex-chip:hover { border-color: var(--accent); color: #fff; }
+.skills-status { font-size: 11.5px; color: var(--muted); }
+.skills-status.ready { color: #7ee2b8; }
+.filter-stack { display: flex; flex-direction: column; gap: 6px; }
+.filter-subrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+.pill-sm { padding: 3px 9px; font-size: 11.5px; }
+.role-tag {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(76, 154, 255, 0.14);
+  border: 1px solid rgba(76, 154, 255, 0.3);
+  color: #a9ceff;
+}
+.view-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.view-toggle button {
+  border: 0;
+  background: var(--panel);
+  color: var(--muted);
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.view-toggle button.active { background: #1e4280; color: #fff; }
+
+/* Quick Unit Results / Dex */
+.quick-units-wrap {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 6px 0 12px;
+}
+.quick-units-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.qu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+.qu-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #0d1424;
+  border: 1px solid rgba(39, 56, 89, 0.85);
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+}
+.qu-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.qu-info { flex: 1; min-width: 0; }
+.qu-top { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.qu-name { font-weight: 800; font-size: 13px; }
+.qu-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.qu-reason {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #f5d887;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.more-btn-wrap { text-align: center; margin-top: 10px; }
+
+/* Skills Section in Modal */
+.skill-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.skill-filter-input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #070b13;
+  color: var(--text);
+  font-size: 12.5px;
+  margin-bottom: 8px;
+  outline: none;
+}
+.skill-filter-input:focus { border-color: var(--accent); }
+.skill-list { display: flex; flex-direction: column; gap: 7px; }
+.skill-grid { display: grid; grid-template-columns: 1fr; gap: 7px; }
+@media (min-width: 600px) {
+  .skill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+}
+.skill-grid .empty { grid-column: 1 / -1; }
+.skill-card {
+  background: #0d1424;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 11px;
+}
+.skill-card.matched { background: rgba(245, 196, 81, 0.12); border-color: var(--r5); }
+.skill-row { display: flex; align-items: flex-start; gap: 9px; }
+.sk-ico {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.28);
+  padding: 2px;
+}
+.skill-main { flex: 1; min-width: 0; }
+.skill-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sbadge { font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 5px; }
+.sb-ls { color: #ffd166; background: rgba(255, 209, 102, 0.16); border: 1px solid rgba(255, 209, 102, 0.4); }
+.sb-lb { color: #ff6b9d; background: rgba(255, 107, 157, 0.16); border: 1px solid rgba(255, 107, 157, 0.4); }
+.sb-act { color: #ff9f6e; background: rgba(255, 159, 110, 0.14); border: 1px solid rgba(255, 159, 110, 0.35); }
+.sb-pas { color: #7ee2b8; background: rgba(126, 226, 184, 0.14); border: 1px solid rgba(126, 226, 184, 0.35); }
+.sb-mw { color: #f0f6ff; background: rgba(240, 246, 255, 0.14); border: 1px solid rgba(240, 246, 255, 0.35); }
+.sb-mb { color: #c8a2ff; background: rgba(200, 162, 255, 0.14); border: 1px solid rgba(200, 162, 255, 0.35); }
+.sb-mg { color: #6ee7b7; background: rgba(110, 231, 183, 0.14); border: 1px solid rgba(110, 231, 183, 0.35); }
+.sb-ml { color: #5ec8ff; background: rgba(94, 200, 255, 0.14); border: 1px solid rgba(94, 200, 255, 0.35); }
+.sb-pot { color: #f5c451; background: rgba(245, 196, 81, 0.16); border: 1px solid rgba(245, 196, 81, 0.4); }
+.tb-vc { color: #c8a2ff; background: rgba(200, 162, 255, 0.16); border: 1px solid rgba(200, 162, 255, 0.4); }
+.skill-name { font-weight: 800; font-size: 13px; color: var(--text); }
+.skill-mp { font-family: monospace; font-size: 11px; font-weight: 700; color: #72c4ff; }
+.skill-cond { font-size: 11px; color: var(--muted); margin-left: auto; }
+.skill-desc { margin-top: 5px; font-size: 12px; color: #d5e2fb; white-space: pre-line; line-height: 1.45; }
+</style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <h1>FFBE 오프라인 한글판 — 소환(가챠) 테이블</h1>
+    <div class="meta" id="meta-line"></div>
+    <div class="notice">
+      유닛을 클릭하면 SD 애니메이션(대기·공격·마법·리미트·승리), 능력치, 트마/슈트마 보상, <b>리더 스킬·LB·습득 스킬</b>, 출현 배너를 확인할 수 있습니다.
+      초성 검색(예: <code>ㅁㅇㅍㄴ</code>), 다중 키워드(예: <code>화속성 내성</code>), 역할/스킬 효과 검색을 지원합니다.
+    </div>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="container">
+    <div class="search-row">
+      <input id="q" type="search" placeholder="유닛명(초성 가능), 스킬명·효과, 트마/슈트마, 역할, 배너명 검색... (예: 전체 감싸기, 화속성 내성, ㅁㅇㅍㄴ)">
+      <button class="btn" id="btn-clear" onclick="clearSearch()">초기화</button>
+    </div>
+    <div class="search-meta-row">
+      <div class="quick-examples">
+        <span>추천 검색:</span>
+        <button class="ex-chip" onclick="applyExample('전체 감싸기')">전체 감싸기</button>
+        <button class="ex-chip" onclick="applyExample('화속성 내성')">화속성 내성</button>
+        <button class="ex-chip" onclick="applyExample('3회 행동')">3회 행동</button>
+        <button class="ex-chip" onclick="applyExample('리본')">리본</button>
+        <button class="ex-chip" onclick="applyExample('전체 부활')">전체 부활</button>
+        <button class="ex-chip" onclick="applyExample('ㅁㅇㅍㄴ')">ㅁㅇㅍㄴ</button>
+      </div>
+      <span class="skills-status" id="skills-status">스킬 데이터 불러오는 중...</span>
+    </div>
+    <div class="filter-stack">
+      <div class="filter-row">
+        <div class="pills" id="tab-pills">
+          <button class="pill active" data-tab="all" onclick="setTab('all')">전체</button>
+          <button class="pill" data-tab="ffbe" onclick="setTab('ffbe')">FFBE</button>
+          <button class="pill" data-tab="ff_series" onclick="setTab('ff_series')">FF 시리즈</button>
+          <button class="pill" data-tab="collaborations" onclick="setTab('collaborations')">콜라보</button>
+        </div>
+        <div class="pills" id="rar-pills">
+          <button class="pill active" data-rar="all" onclick="setRar('all')">전체 등급</button>
+          <button class="pill" data-rar="7" onclick="setRar('7')">NV</button>
+          <button class="pill" data-rar="5" onclick="setRar('5')">★5</button>
+          <button class="pill" data-rar="4" onclick="setRar('4')">★4</button>
+          <button class="pill" data-rar="3" onclick="setRar('3')">★3</button>
+        </div>
+      </div>
+      <div class="filter-subrow">
+        <div class="pills" id="scope-pills">
+          <button class="pill pill-sm active" data-scope="all" onclick="setScope('all')">검색범위: 전체</button>
+          <button class="pill pill-sm" data-scope="name" onclick="setScope('name')">이름·배너</button>
+          <button class="pill pill-sm" data-scope="skill" onclick="setScope('skill')">스킬·LB</button>
+          <button class="pill pill-sm" data-scope="trust" onclick="setScope('trust')">트마·슈트마</button>
+        </div>
+        <div class="pills" id="role-pills">
+          <button class="pill pill-sm active" data-role="all" onclick="setRole('all')">전체 역할</button>
+          <button class="pill pill-sm" data-role="1" onclick="setRole('1')">물리공격</button>
+          <button class="pill pill-sm" data-role="2" onclick="setRole('2')">마법공격</button>
+          <button class="pill pill-sm" data-role="3" onclick="setRole('3')">물리방어</button>
+          <button class="pill pill-sm" data-role="4" onclick="setRole('4')">마법방어</button>
+          <button class="pill pill-sm" data-role="5" onclick="setRole('5')">회복</button>
+          <button class="pill pill-sm" data-role="6" onclick="setRole('6')">지원</button>
+          <button class="pill pill-sm" data-role="7" onclick="setRole('7')">방해</button>
+          <button class="pill pill-sm" data-role="8" onclick="setRole('8')">만능</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+  <div class="summary-bar">
+    <span id="result-count"></span>
+    <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <span class="view-toggle" id="view-toggle">
+        <button class="active" data-view="banners" onclick="setView('banners')">배너별 보기</button>
+        <button data-view="units" onclick="setView('units')">유닛 도감</button>
+      </span>
+      <span id="banner-expand-btns" style="display:flex;gap:6px;">
+        <button class="btn" onclick="toggleAll(true)">모두 펼치기</button>
+        <button class="btn" onclick="toggleAll(false)">모두 접기</button>
+      </span>
+    </span>
+  </div>
+  <div id="quick-units"></div>
+  <div class="banner-list" id="banner-list"></div>
+</div>
+
+<div class="modal-bg" id="unit-modal" onclick="onModalBackdrop(event)">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="m-head">
+      <div>
+        <div class="m-title" id="m-title"></div>
+        <div class="m-sub" id="m-sub"></div>
+      </div>
+      <div class="m-head-actions">
+        <span id="m-bs-toggle"></span>
+        <button class="btn" id="btn-copy-link" onclick="copyUnitLink()">링크 복사</button>
+        <button class="btn" onclick="closeUnit()">✕ 닫기</button>
+      </div>
+    </div>
+    <div class="m-body">
+      <div class="m-hero">
+        <div class="stage-col">
+          <div class="stage">
+            <div class="zoom-bar" id="zoom-bar">
+              <button class="zoom-btn" data-z="1" onclick="setZoom(1)">1x</button>
+              <button class="zoom-btn active" data-z="2" onclick="setZoom(2)">2x</button>
+              <button class="zoom-btn" data-z="3" onclick="setZoom(3)">3x</button>
+            </div>
+            <img id="m-img" alt="">
+            <div class="stage-note" id="m-stage-note"></div>
+          </div>
+          <div class="motion-bar" id="motion-bar"></div>
+        </div>
+        <div class="spec-col" id="m-specs-col"></div>
+      </div>
+      <div class="m-tabs" id="m-tabs"></div>
+      <div class="m-section" id="m-tab-body" style="margin-top:12px;"></div>
+    </div>
+  </div>
+</div>
+
+<script id="gacha-data" type="application/json">__DATA_JSON__</script>
+<script>
+const DATA = JSON.parse(document.getElementById('gacha-data').textContent);
+const TAB_LABELS = { ffbe: 'FFBE', ff_series: 'FF 시리즈', collaborations: '콜라보' };
+const RAR_META = {
+  7: { label: 'NV', cls: 'rb-nv' },
+  5: { label: '★5', cls: 'rb-r5' },
+  4: { label: '★4', cls: 'rb-r4' },
+  3: { label: '★3', cls: 'rb-r3' },
+  2: { label: '★2', cls: 'rb-r12' },
+  1: { label: '★1', cls: 'rb-r12' },
+};
+const ROLE_KO = {
+  1: '물리공격', 2: '마법공격', 3: '물리방어', 4: '마법방어',
+  5: '회복', 6: '지원', 7: '방해', 8: '만능',
+};
+const ROLE_ALIASES = {
+  1: '물딜 물리딜러 어태커',
+  2: '마딜 마법딜러 메이지',
+  3: '물탱 물리탱커 탱커',
+  4: '마탱 마법탱커 탱커',
+  5: '힐러 회복러',
+  6: '버퍼 서포터',
+  7: '디버퍼 디버프',
+  8: '하이브리드 올라운더',
+};
+const MAGIC_TYPE_META = {
+  1: { label: '백마법', cls: 'sb-mw' },
+  2: { label: '흑마법', cls: 'sb-mb' },
+  3: { label: '녹마법', cls: 'sb-mg' },
+  4: { label: '청마법', cls: 'sb-ml' },
+};
+const MOTIONS = [
+  ['1idle', '대기'],
+  ['standby', '전투대기'],
+  ['2move', '이동'],
+  ['3atk', '공격'],
+  ['magicatk', '마법'],
+  ['limitatk', '리미트'],
+  ['win', '승리'],
+];
+const SPRITE_BASE = 'https://raw.githubusercontent.com/arandooku/ffbe-sprites/main';
+const EQUIP_ICON_BASE = 'https://raw.githubusercontent.com/lyrgard/ffbeEquip/master/static/img/icons/equipments';
+const ABILITY_ICON_BASE = 'https://raw.githubusercontent.com/lyrgard/ffbeEquip/master/static/img/items';
+const ICON_BASE = 'https://raw.githubusercontent.com/lyrgard/ffbeEquip/master/static/img/icons';
+const EQUIP_ICON_FILES = {
+  1:'dagger',2:'sword',3:'greatSword',4:'katana',5:'staff',6:'rod',7:'bow',8:'axe',
+  9:'hammer',10:'spear',11:'harp',12:'whip',13:'throwing',14:'gun',15:'mace',16:'fist',
+  30:'lightShield',31:'heavyShield',40:'hat',41:'helm',50:'clothes',51:'lightArmor',
+  52:'heavyArmor',53:'robe',60:'accessory',
+};
+const CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const TRIBE_KO = {1:'야수',2:'조류',3:'수서',4:'악마',5:'인간',6:'기계',7:'드래곤',8:'정령',9:'곤충',10:'암석',11:'식물',12:'사령'};
+const GENDER_KO = {1:'남성',2:'여성',0:'불명'};
+const ELEM_NAMES = ['화','빙','뇌','수','풍','토','광','암'];
+const AILM_NAMES = ['독','암흑','수면','침묵','마비','혼란','질병','석화'];
+
+let activeTab = 'all';
+let activeRar = 'all';
+let activeRole = 'all';
+let searchScope = 'all';
+let viewMode = 'banners';
+let query = '';
+let quickLimit = 48;
+const expanded = new Set();
+
+let currentUid = null;
+let currentForm = 'base';
+let currentMotion = '1idle';
+let currentZoom = 2;
+let modalMainTab = 'skills';
+let modalSkillTab = 'all';
+let modalSkillQuery = '';
+
+document.getElementById('meta-line').innerHTML =
+  `<span>총 배너: <b>${DATA.banner_count}개</b></span>` +
+  `<span>수록 유닛: <b>${DATA.unit_count.toLocaleString()}종</b></span>` +
+  `<span>갱신: <b>${DATA.built_at}</b></span>`;
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function norm(s) {
+  return String(s || '').toLowerCase().replace(/\\s+/g, '');
+}
+
+function chosung(s) {
+  let out = '';
+  for (const ch of String(s || '')) {
+    const code = ch.charCodeAt(0);
+    if (code >= 0xAC00 && code <= 0xD7A3) {
+      out += CHO[Math.floor((code - 0xAC00) / 588)];
+    } else if (code >= 0x3131 && code <= 0x314E) {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+function isChosungToken(tok) {
+  return /^[ㄱ-ㅎ]+$/.test(tok);
+}
+
+function unitInfo(uid) {
+  return DATA.units[uid] || [uid, '', 0, 0, [0, 0, 0, 0, 0, 0], '', '', '', [], null, null, {}];
+}
+
+function tokenize(q) {
+  return String(q || '').trim().toLowerCase().split(/\\s+/).filter(Boolean);
+}
+
+function tokenMatchesField(tok, normStr, choStr) {
+  if (!tok) return true;
+  if (isChosungToken(tok)) return !!choStr && choStr.includes(tok);
+  return !!normStr && normStr.includes(tok);
+}
+
+const UNIT_IDX = Object.create(null);
+const UNIT_META = Object.create(null);
+
+function buildBaseIndex() {
+  const rewards = DATA.rewards || {};
+  const vcs = DATA.vcs || {};
+  const subcats = DATA.subcats || {};
+  for (const uid of Object.keys(DATA.units)) {
+    const [ko, jp, rar, , , tmrKey, stmrKey, series, roles, lb, ls, ext] = unitInfo(uid);
+    const e = ext || {};
+    const bs = e.bs || null;
+    const allRoles = new Set(roles || []);
+    if (bs && Array.isArray(bs.r)) bs.r.forEach(r => allRoles.add(r));
+    const roleStr = [...allRoles].map(r => (ROLE_KO[r] || '') + ' ' + (ROLE_ALIASES[r] || '')).join(' ');
+    const catList = (e.ct || []).map(cid => subcats[cid] || cid);
+    const catStr = catList.join(' ');
+    const tribeStr = TRIBE_KO[e.tr] || '';
+
+    const tmr = tmrKey ? rewards[tmrKey] : null;
+    const stmr = stmrKey ? rewards[stmrKey] : null;
+    const vcId = e.vc ? String(e.vc).split(':')[0] : '';
+    const vc = vcId ? vcs[vcId] : null;
+
+    const trustParts = [];
+    if (tmr) trustParts.push(tmr[0], tmr[1] || '', tmr[2] || '', ...(tmr[3] || []));
+    if (stmr) trustParts.push(stmr[0], stmr[1] || '', stmr[2] || '', ...(stmr[3] || []));
+    if (vc) trustParts.push(vc[0], vc[1] || '', ...(vc[2] || []));
+    const trustText = trustParts.join(' ');
+
+    const lbName = [lb ? (lb[0] || '') : '', bs && bs.lb ? (bs.lb[0] || '') : ''].filter(Boolean).join(' ');
+    const lbExp = [lb ? (lb[1] || '') : '', bs && bs.lb ? (bs.lb[1] || '') : ''].filter(Boolean).join(' ');
+    const lsName = ls ? (ls[0] || '') : '';
+    const lsExp = ls ? (ls[1] || '') : '';
+
+    UNIT_IDX[uid] = {
+      uid: uid.toLowerCase(),
+      koNorm: norm(ko),
+      koCho: chosung(ko),
+      jpNorm: norm(jp),
+      roleNorm: norm(roleStr + ' ' + tribeStr),
+      catNorm: norm(catStr),
+      catCho: chosung(catStr),
+      catList,
+      tmrNameNorm: norm(tmr ? tmr[0] : ''),
+      tmrNameCho: chosung(tmr ? tmr[0] : ''),
+      stmrNameNorm: norm(stmr ? stmr[0] : ''),
+      stmrNameCho: chosung(stmr ? stmr[0] : ''),
+      vcNameNorm: norm(vc ? vc[0] : ''),
+      vcNameCho: chosung(vc ? vc[0] : ''),
+      trustNorm: norm(trustText),
+      trustCho: chosung(trustText),
+      lbNameNorm: norm(lbName),
+      lbNameCho: chosung(lbName),
+      lbExpNorm: norm(lbExp),
+      lsNameNorm: norm(lsName),
+      lsNameCho: chosung(lsName),
+      lsExpNorm: norm(lsExp),
+      skNameNorm: '',
+      skNameCho: '',
+      skExpNorm: '',
+      skEntries: null,
+      series: series || '',
+      bsSeries: bs ? (bs.ser || '') : '',
+    };
+    UNIT_META[uid] = { tabs: new Set(), rarities: new Set(), bannerCount: 0, maxRarity: rar || 0 };
+  }
+
+  for (const b of DATA.banners) {
+    for (const [uid, r] of b.native) {
+      const m = UNIT_META[uid];
+      if (m) {
+        m.tabs.add(b.tab);
+        m.rarities.add(String(r));
+        m.bannerCount++;
+        if (r > m.maxRarity) m.maxRarity = r;
+      }
+    }
+    for (const [uid, r] of b.filler) {
+      const m = UNIT_META[uid];
+      if (m) {
+        m.tabs.add(b.tab);
+        m.rarities.add(String(r));
+        m.bannerCount++;
+        if (r > m.maxRarity) m.maxRarity = r;
+      }
+    }
+  }
+}
+
+function buildSkillIndex() {
+  const sk = window.GACHA_SKILLS;
+  if (!sk) return;
+  const ab = sk.ab || {};
+  const mg = sk.mg || {};
+  const us = sk.us || {};
+  for (const uid of Object.keys(UNIT_IDX)) {
+    const idx = UNIT_IDX[uid];
+    const names = [];
+    const exps = [];
+    const entries = [];
+    const collect = (ser, isBs) => {
+      if (!ser) return;
+      const list = us[ser] || [];
+      for (const [kind, sid] of list) {
+        const row = kind === 1 ? mg[sid] : ab[sid];
+        if (!row) continue;
+        const sName = row[0] || '';
+        const sExp = row[1] || '';
+        names.push(sName);
+        if (sExp) exps.push(sExp);
+        entries.push([sName, sExp, norm(sName), chosung(sName), norm(sExp), isBs]);
+      }
+    };
+    collect(idx.series, false);
+    if (idx.bsSeries && idx.bsSeries !== idx.series) collect(idx.bsSeries, true);
+    const nameStr = names.join(' ');
+    idx.skNameNorm = norm(nameStr);
+    idx.skNameCho = chosung(nameStr);
+    idx.skExpNorm = norm(exps.join(' '));
+    idx.skEntries = entries;
+  }
+  const stEl = document.getElementById('skills-status');
+  if (stEl) {
+    const total = Object.keys(ab).length + Object.keys(mg).length;
+    stEl.textContent = `스킬 ${total.toLocaleString()}종 검색 준비됨`;
+    stEl.classList.add('ready');
+  }
+}
+
+window.__onSkillsLoaded = function() {
+  buildSkillIndex();
+  if (query.trim()) render();
+  if (currentUid && modalMainTab === 'skills') renderModalTabBody(currentUid);
+};
+
+buildBaseIndex();
+if (window.GACHA_SKILLS) buildSkillIndex();
+
+function snip(s, maxLen = 58) {
+  const t = String(s || '').replace(/\\s+/g, ' ').trim();
+  return t.length > maxLen ? t.slice(0, maxLen) + '...' : t;
+}
+
+function searchUnit(uid, tokens, scope) {
+  if (!tokens.length) return { matched: true, score: 0, reason: '' };
+  const idx = UNIT_IDX[uid];
+  if (!idx) return { matched: false, score: 0, reason: '' };
+  const [ko, , , , , tmrKey, stmrKey, , , lb, ls] = unitInfo(uid);
+  const rewards = DATA.rewards || {};
+  const allowName = scope === 'all' || scope === 'name';
+  const allowSkill = scope === 'all' || scope === 'skill';
+  const allowTrust = scope === 'all' || scope === 'trust';
+
+  let totalScore = 0;
+  let bestReason = '';
+  let bestReasonScore = -1;
+
+  for (const rawTok of tokens) {
+    const tok = rawTok.replace(/\\s+/g, '');
+    let tokScore = 0;
+    let tokReason = '';
+
+    if (allowName) {
+      if (idx.uid.includes(tok)) {
+        tokScore = Math.max(tokScore, 95);
+        tokReason = `ID: ${uid}`;
+      }
+      if (tokenMatchesField(tok, idx.koNorm, idx.koCho)) {
+        const sc = idx.koNorm === tok ? 120 : (idx.koNorm.startsWith(tok) ? 105 : 90);
+        if (sc > tokScore) { tokScore = sc; tokReason = ''; }
+      }
+      if (!isChosungToken(tok) && idx.jpNorm.includes(tok)) {
+        if (85 > tokScore) { tokScore = 85; tokReason = ''; }
+      }
+      if (!isChosungToken(tok) && idx.roleNorm.includes(tok)) {
+        if (70 > tokScore) { tokScore = 70; tokReason = '역할/종족 일치'; }
+      }
+      if (tokenMatchesField(tok, idx.catNorm, idx.catCho)) {
+        if (65 > tokScore) {
+          tokScore = 65;
+          const cHit = idx.catList.find(c => tokenMatchesField(tok, norm(c), chosung(c)));
+          tokReason = cHit ? `카테고리: ${cHit}` : '카테고리 일치';
+        }
+      }
+    }
+
+    if (allowTrust) {
+      if (tokenMatchesField(tok, idx.tmrNameNorm, idx.tmrNameCho)) {
+        if (75 > tokScore) {
+          tokScore = 75;
+          const t = rewards[tmrKey];
+          tokReason = t ? `TMR: ${t[0]}` : 'TMR 일치';
+        }
+      } else if (tokenMatchesField(tok, idx.stmrNameNorm, idx.stmrNameCho)) {
+        if (75 > tokScore) {
+          tokScore = 75;
+          const s = rewards[stmrKey];
+          tokReason = s ? `STMR: ${s[0]}` : 'STMR 일치';
+        }
+      } else if (tokenMatchesField(tok, idx.vcNameNorm, idx.vcNameCho)) {
+        if (72 > tokScore) {
+          const ext = unitInfo(uid)[11] || {};
+          const vcId = ext.vc ? String(ext.vc).split(':')[0] : '';
+          const vc = vcId ? (DATA.vcs || {})[vcId] : null;
+          tokScore = 72;
+          tokReason = vc ? `비전 카드: ${vc[0]}` : '비전 카드 일치';
+        }
+      } else if (tokenMatchesField(tok, idx.trustNorm, idx.trustCho)) {
+        if (52 > tokScore) {
+          tokScore = 52;
+          const t = rewards[tmrKey];
+          const s = rewards[stmrKey];
+          const ext = unitInfo(uid)[11] || {};
+          const vcId = ext.vc ? String(ext.vc).split(':')[0] : '';
+          const vc = vcId ? (DATA.vcs || {})[vcId] : null;
+          if (t && norm([t[0], t[1], t[2], ...(t[3]||[])].join(' ')).includes(tok)) {
+            tokReason = `TMR 효과: ${t[0]}`;
+          } else if (s && norm([s[0], s[1], s[2], ...(s[3]||[])].join(' ')).includes(tok)) {
+            tokReason = `STMR 효과: ${s[0]}`;
+          } else if (vc) {
+            tokReason = `비전 카드 효과: ${vc[0]}`;
+          } else {
+            tokReason = '트마/슈트마/VC 효과';
+          }
+        }
+      }
+    }
+
+    if (allowSkill) {
+      if (tokenMatchesField(tok, idx.lsNameNorm, idx.lsNameCho)) {
+        if (68 > tokScore) { tokScore = 68; tokReason = ls ? `리더 스킬: ${ls[0]}` : '리더 스킬'; }
+      } else if (!isChosungToken(tok) && idx.lsExpNorm.includes(tok)) {
+        if (56 > tokScore) { tokScore = 56; tokReason = ls ? `리더 스킬: ${ls[0]} — ${snip(ls[1], 42)}` : '리더 스킬 효과'; }
+      }
+
+      if (tokenMatchesField(tok, idx.lbNameNorm, idx.lbNameCho)) {
+        if (66 > tokScore) { tokScore = 66; tokReason = lb ? `LB: ${lb[0]}` : 'LB'; }
+      } else if (!isChosungToken(tok) && idx.lbExpNorm.includes(tok)) {
+        if (54 > tokScore) { tokScore = 54; tokReason = lb ? `LB: ${lb[0]} — ${snip(lb[1], 42)}` : 'LB 효과'; }
+      }
+
+      if (idx.skEntries) {
+        if (tokenMatchesField(tok, idx.skNameNorm, idx.skNameCho)) {
+          if (64 > tokScore) {
+            tokScore = 64;
+            const hit = idx.skEntries.find(e => tokenMatchesField(tok, e[2], e[3]));
+            tokReason = hit ? `${hit[5] ? '[BS] ' : ''}스킬: ${hit[0]}` : '습득 스킬';
+          }
+        } else if (!isChosungToken(tok) && idx.skExpNorm.includes(tok)) {
+          if (50 > tokScore) {
+            tokScore = 50;
+            const hit = idx.skEntries.find(e => e[4].includes(tok));
+            tokReason = hit ? `${hit[5] ? '[BS] ' : ''}스킬: ${hit[0]} — ${snip(hit[1], 44)}` : '스킬 효과';
+          }
+        }
+      }
+    }
+
+    if (tokScore === 0) return { matched: false, score: 0, reason: '' };
+    totalScore += tokScore;
+    if (tokReason && tokScore > bestReasonScore) {
+      bestReasonScore = tokScore;
+      bestReason = tokReason;
+    }
+  }
+  return { matched: true, score: totalScore, reason: bestReason };
+}
+
+function unitMatchesRole(uid, roleFilter) {
+  if (roleFilter === 'all') return true;
+  const roles = unitInfo(uid)[8] || [];
+  return roles.includes(Number(roleFilter));
+}
+
+function bannerMatchesTokens(b, tokens) {
+  if (!tokens.length) return false;
+  const bNorm = norm(b.name) + ' ' + norm(b.id);
+  const bCho = chosung(b.name);
+  return tokens.every(t => tokenMatchesField(t, bNorm, bCho));
+}
+
+function fmtRate(pct) {
+  if (pct >= 1) return pct.toFixed(2) + '%';
+  if (pct >= 0.01) return pct.toFixed(3) + '%';
+  return pct.toFixed(4) + '%';
+}
+
+function spriteUrl(uid) {
+  return `${SPRITE_BASE}/unit_illustrations/unit_ills_${uid}.png`;
+}
+
+function motionGifUrl(uid, motion) {
+  return `${SPRITE_BASE}/animated_gifs/unit_${uid}_${motion}_opac.gif`;
+}
+
+function onSpriteError(img, uid) {
+  if (!img.dataset.fb) {
+    img.dataset.fb = '1';
+    img.src = `${SPRITE_BASE}/unit_icons/unit_icon_${uid}.png`;
+  } else {
+    img.style.display = 'none';
+  }
+}
+
+function tierBadges(tiers) {
+  const out = [];
+  if (tiers.nv) out.push(`<span class="rbadge rb-nv">NV ${tiers.nv}%</span>`);
+  if (tiers.r5) out.push(`<span class="rbadge rb-r5">★5 ${tiers.r5}%</span>`);
+  if (tiers.r34) out.push(`<span class="rbadge rb-r34">★3~4 ${tiers.r34}%</span>`);
+  if (tiers.r12) out.push(`<span class="rbadge rb-r12">★1~2 ${tiers.r12}%</span>`);
+  return out.join('');
+}
+
+function roleBadgesHtml(roles) {
+  if (!Array.isArray(roles) || !roles.length) return '';
+  return roles.map(r => `<span class="role-tag">${esc(ROLE_KO[r] || r)}</span>`).join('');
+}
+
+function renderUnitGroup(entries, tokens, rarFilter) {
+  const byRar = new Map();
+  for (const [uid, r, pct] of entries) {
+    if (rarFilter !== 'all' && String(r) !== rarFilter) continue;
+    if (!unitMatchesRole(uid, activeRole)) continue;
+    if (!byRar.has(r)) byRar.set(r, []);
+    byRar.get(r).push([uid, pct]);
+  }
+  const rars = [...byRar.keys()].sort((a, b) => b - a);
+  if (!rars.length) return '';
+  return rars.map(r => {
+    const meta = RAR_META[r] || { label: `★${r}`, cls: 'rb-r12' };
+    const list = byRar.get(r);
+    const sumPct = list.reduce((acc, x) => acc + x[1], 0);
+    const itemsHtml = list.map(([uid, pct]) => {
+      const [ko, jp] = unitInfo(uid);
+      const hit = tokens.length > 0 && searchUnit(uid, tokens, searchScope).matched;
+      return `<div class="u-item${hit ? ' matched' : ''}" onclick="openUnit('${esc(uid)}')">
+        <img class="u-sprite" loading="lazy" decoding="async" src="${spriteUrl(uid)}" alt="" onerror="onSpriteError(this,'${esc(uid)}')">
+        <div class="u-name" title="${esc(ko)}">${esc(ko)}${jp ? `<span class="u-jp">${esc(jp)}</span>` : ''}</div>
+        <div class="u-right"><span class="u-rate">${fmtRate(pct)}</span><span>${esc(uid)}</span></div>
+      </div>`;
+    }).join('');
+    return `<div class="r-group">
+      <div class="r-group-head"><span class="rbadge ${meta.cls}">${meta.label}</span><span>${list.length}명 (합계 ${sumPct.toFixed(2)}%)</span></div>
+      <div class="unit-grid">${itemsHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderBody(b, tokens, rarFilter) {
+  const nativeHtml = renderUnitGroup(b.native, tokens, rarFilter);
+  let fillerHtml = '';
+  if (b.filler.length) {
+    const fSum = b.filler.reduce((acc, x) => acc + x[2], 0);
+    const fInner = renderUnitGroup(b.filler, tokens, rarFilter);
+    if (fInner) {
+      const openAttr = tokens.length && b.filler.some(([uid]) => unitMatchesRole(uid, activeRole) && searchUnit(uid, tokens, searchScope).matched) ? ' open' : '';
+      fillerHtml = `<details class="filler-box"${openAttr}>
+        <summary>공용 ★3~4 베이스 풀 ${b.filler.length}종 (합계 ${fSum.toFixed(2)}%)</summary>
+        <div style="margin-top:8px;">${fInner}</div>
+      </details>`;
+    }
+  }
+  return (nativeHtml || '<div class="empty" style="padding:12px;">선택한 조건에 해당하는 자체 유닛이 없습니다.</div>') + fillerHtml;
+}
+
+function collectMatchingUnits(tokens) {
+  const results = [];
+  for (const uid of Object.keys(DATA.units)) {
+    const m = UNIT_META[uid];
+    if (!m) continue;
+    if (activeTab !== 'all' && !m.tabs.has(activeTab)) continue;
+    if (activeRar !== 'all' && !m.rarities.has(activeRar)) continue;
+    if (!unitMatchesRole(uid, activeRole)) continue;
+    const res = searchUnit(uid, tokens, searchScope);
+    if (!res.matched) continue;
+    results.push({ uid, score: res.score, reason: res.reason, maxRarity: m.maxRarity, bannerCount: m.bannerCount });
+  }
+  results.sort((a, b) => (b.score - a.score) || (b.maxRarity - a.maxRarity) || (b.bannerCount - a.bannerCount) || a.uid.localeCompare(b.uid));
+  return results;
+}
+
+function renderQuickUnits(results, isDexMode) {
+  const wrap = document.getElementById('quick-units');
+  if (!isDexMode && !query.trim() && activeRole === 'all') {
+    wrap.innerHTML = '';
+    return;
+  }
+  if (!results.length) {
+    wrap.innerHTML = isDexMode
+      ? '<div class="empty">조건에 맞는 유닛이 없습니다.</div>'
+      : '';
+    return;
+  }
+  const shown = results.slice(0, quickLimit);
+  const title = isDexMode
+    ? `유닛 도감 (${results.length.toLocaleString()}명)`
+    : `유닛 바로보기 (${results.length.toLocaleString()}명 일치 — 클릭하여 상세·스킬 확인)`;
+
+  const cardsHtml = shown.map(({ uid, reason }) => {
+    const [ko, jp, rarity, , , , , , roles] = unitInfo(uid);
+    const rMeta = RAR_META[rarity] || { label: `★${rarity || '?'}`, cls: 'rb-r12' };
+    return `<div class="qu-card" onclick="openUnit('${esc(uid)}')">
+      <img class="u-sprite" loading="lazy" decoding="async" src="${spriteUrl(uid)}" alt="" onerror="onSpriteError(this,'${esc(uid)}')">
+      <div class="qu-info">
+        <div class="qu-top">
+          <span class="rbadge ${rMeta.cls}">${rMeta.label}</span>
+          <span class="qu-name">${esc(ko)}</span>
+          ${roleBadgesHtml(roles)}
+        </div>
+        <div class="qu-sub">${jp ? esc(jp) + ' · ' : ''}ID: ${esc(uid)}</div>
+        ${reason ? `<div class="qu-reason">${esc(reason)}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  const moreBtn = results.length > shown.length
+    ? `<div class="more-btn-wrap"><button class="btn" onclick="showMoreUnits()">더 보기 (${shown.length} / ${results.length})</button></div>`
+    : '';
+
+  wrap.innerHTML = `<div class="quick-units-wrap">
+    <div class="quick-units-head"><span>${title}</span></div>
+    <div class="qu-grid">${cardsHtml}</div>
+    ${moreBtn}
+  </div>`;
+}
+
+function showMoreUnits() {
+  quickLimit += 60;
+  render();
+}
+
+function render() {
+  const tokens = tokenize(query);
+  const isDexMode = viewMode === 'units';
+  document.getElementById('banner-expand-btns').style.display = isDexMode ? 'none' : 'flex';
+
+  const unitResults = (isDexMode || tokens.length || activeRole !== 'all')
+    ? collectMatchingUnits(tokens)
+    : [];
+  renderQuickUnits(unitResults, isDexMode);
+
+  const listEl = document.getElementById('banner-list');
+  if (isDexMode) {
+    document.getElementById('result-count').textContent =
+      `유닛 도감: ${unitResults.length.toLocaleString()} / ${DATA.unit_count.toLocaleString()}종`;
+    listEl.innerHTML = '';
+    return;
+  }
+
+  const allowBannerName = searchScope === 'all' || searchScope === 'name';
+  const filtered = DATA.banners.filter(b => {
+    if (activeTab !== 'all' && b.tab !== activeTab) return false;
+    const entryMatch = (e) => (activeRar === 'all' || String(e[1]) === activeRar) && unitMatchesRole(e[0], activeRole);
+    if (!b.native.some(entryMatch) && !b.filler.some(entryMatch)) return false;
+    if (!tokens.length) return true;
+    if (allowBannerName && bannerMatchesTokens(b, tokens)) return true;
+    return b.native.some(e => entryMatch(e) && searchUnit(e[0], tokens, searchScope).matched) ||
+           b.filler.some(e => entryMatch(e) && searchUnit(e[0], tokens, searchScope).matched);
+  });
+
+  const unitSummary = tokens.length ? ` · 유닛 ${unitResults.length}명 일치` : '';
+  document.getElementById('result-count').textContent =
+    `표시 중: ${filtered.length} / ${DATA.banner_count}개 배너${unitSummary}`;
+
+  if (!filtered.length) {
+    listEl.innerHTML = '<div class="empty">조건에 맞는 배너나 유닛이 없습니다.</div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(b => {
+    const hasUnitHit = tokens.length > 0 && (
+      b.native.some(([uid]) => unitMatchesRole(uid, activeRole) && searchUnit(uid, tokens, searchScope).matched) ||
+      b.filler.some(([uid]) => unitMatchesRole(uid, activeRole) && searchUnit(uid, tokens, searchScope).matched)
+    );
+    const isOpen = expanded.has(b.id) || hasUnitHit;
+    const tabName = TAB_LABELS[b.tab] || b.tab;
+    const thumbHtml = b.img
+      ? `<img class="card-banner-thumb" loading="lazy" src="${esc(b.img)}" alt="" onerror="this.style.display='none'">`
+      : '';
+    return `<div class="card" id="card-${esc(b.id)}">
+      <div class="card-head" onclick="toggleCard('${esc(b.id)}')">
+        ${thumbHtml}
+        <div class="card-title-wrap">
+          <div class="card-title">
+            <span class="tab-tag">${esc(tabName)}</span>
+            <span>${esc(b.name)}</span>
+            <span class="bid">#${esc(b.id)}</span>
+          </div>
+          <div class="card-sub">
+            <span class="badges">${tierBadges(b.tiers)}</span>
+            <span>자체 ${b.native.length}명${b.filler.length ? ` + 공용 ${b.filler.length}명` : ''}</span>
+            <span>${esc(b.cost)}</span>
+          </div>
+        </div>
+        <span class="chev">${isOpen ? '▲ 접기' : '▼ 펼치기'}</span>
+      </div>
+      ${isOpen ? `<div class="card-body">${renderBody(b, tokens, activeRar)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function activeFormUid() {
+  if (!currentUid) return null;
+  if (currentForm === 'bs') {
+    const ext = unitInfo(currentUid)[11] || {};
+    if (ext.bs && ext.bs.id) return ext.bs.id;
+  }
+  return currentUid;
+}
+
+function loadStageImage() {
+  const img = document.getElementById('m-img');
+  const note = document.getElementById('m-stage-note');
+  const uid = activeFormUid();
+  const motion = currentMotion;
+  if (!uid) return;
+  note.textContent = '모션 불러오는 중...';
+  img.style.display = '';
+  img.onload = () => {
+    if (img.dataset.mode === 'static') {
+      note.textContent = '정지 SD 스프라이트 표시 중 (모션 GIF 미지원 유닛)';
+    } else {
+      const mObj = MOTIONS.find(x => x[0] === motion);
+      note.textContent = `${mObj ? mObj[1] : motion} 모션 (${currentZoom}x)`;
+    }
+    applyZoomStyle();
+  };
+  img.onerror = () => {
+    if (img.dataset.mode !== 'static') {
+      img.dataset.mode = 'static';
+      img.src = spriteUrl(uid);
+      note.textContent = '정지 SD 스프라이트 표시 중 (모션 GIF 미지원 유닛)';
+    } else {
+      img.style.display = 'none';
+      note.textContent = '이미지를 불러올 수 없습니다.';
+    }
+  };
+  img.dataset.mode = 'gif';
+  img.src = motionGifUrl(uid, motion);
+}
+
+function applyZoomStyle() {
+  const img = document.getElementById('m-img');
+  img.style.transform = `scale(${currentZoom})`;
+  img.style.margin = '0';
+}
+
+function setZoom(z) {
+  currentZoom = z;
+  document.querySelectorAll('#zoom-bar .zoom-btn').forEach(el => {
+    el.classList.toggle('active', Number(el.dataset.z) === z);
+  });
+  applyZoomStyle();
+  const note = document.getElementById('m-stage-note');
+  if (document.getElementById('m-img').dataset.mode === 'gif') {
+    const mObj = MOTIONS.find(x => x[0] === currentMotion);
+    note.textContent = `${mObj ? mObj[1] : currentMotion} 모션 (${currentZoom}x)`;
+  }
+}
+
+function setMotion(motion) {
+  currentMotion = motion;
+  document.querySelectorAll('#motion-bar .pill').forEach(el => {
+    el.classList.toggle('active', el.dataset.m === motion);
+  });
+  loadStageImage();
+}
+
+function renderTrustCard(badgeLabel, badgeCls, rKey) {
+  if (!rKey) return '';
+  const rw = (DATA.rewards || {})[rKey];
+  if (!rw) return '';
+  const [rName, rKind, rStats, rEffects] = rw;
+  const effHtml = Array.isArray(rEffects) && rEffects.length
+    ? `<ul class="trust-effects">${rEffects.map(e => `<li>${esc(e)}</li>`).join('')}</ul>`
+    : '';
+  return `<div class="trust-card">
+    <div class="trust-head">
+      <span class="tbadge ${badgeCls}">${badgeLabel}</span>
+      <span class="trust-name">${esc(rName)}</span>
+      ${rKind ? `<span class="trust-kind">${esc(rKind)}</span>` : ''}
+    </div>
+    ${rStats ? `<div class="trust-stats">${esc(rStats)}</div>` : ''}
+    ${effHtml}
+  </div>`;
+}
+
+function renderVisionCard(vcRef) {
+  if (!vcRef) return '';
+  const [vcId, exLv] = String(vcRef).split(':');
+  const vc = (DATA.vcs || {})[vcId];
+  if (!vc) return '';
+  const [vcName, vcStats, vcEffects] = vc;
+  const effHtml = Array.isArray(vcEffects) && vcEffects.length
+    ? `<ul class="trust-effects">${vcEffects.map(e => `<li>${esc(e)}</li>`).join('')}</ul>`
+    : '';
+  return `<div class="trust-card">
+    <div class="trust-head">
+      <span class="tbadge tb-vc">비전 카드</span>
+      <span class="trust-name">${esc(vcName)}</span>
+      ${exLv ? `<span class="trust-kind">EX+${esc(exLv)} 획득</span>` : ''}
+    </div>
+    ${vcStats ? `<div class="trust-stats">${esc(vcStats)}</div>` : ''}
+    ${effHtml}
+  </div>`;
+}
+
+function formatAcquireCond(kind, rar, lv, nv, ex) {
+  if (kind === 2) return '잠재 해방';
+  const parts = [];
+  if (nv) parts.push('NV');
+  else if (rar > 0) parts.push(`★${rar}`);
+  if (ex > 0) parts.push(`EX+${ex}`);
+  if (lv > 1) parts.push(`Lv.${lv}`);
+  else if (!parts.length) parts.push('기본 Lv.1');
+  else parts.push('Lv.1');
+  return parts.join(' ');
+}
+
+function setForm(form) {
+  currentForm = form;
+  if (currentUid) {
+    renderModalHeaderAndHero(currentUid);
+    renderModalTabs(currentUid);
+    renderModalTabBody(currentUid);
+    loadStageImage();
+  }
+}
+
+function setModalMainTab(tab) {
+  modalMainTab = tab;
+  if (currentUid) {
+    renderModalTabs(currentUid);
+    renderModalTabBody(currentUid);
+  }
+}
+
+function setModalSkillTab(tab) {
+  modalSkillTab = tab;
+  if (currentUid && modalMainTab === 'skills') renderModalTabBody(currentUid);
+}
+
+function onModalSkillInput(val) {
+  modalSkillQuery = val;
+  if (currentUid && modalMainTab === 'skills') renderModalTabBody(currentUid, true);
+}
+
+function searchByCat(catName) {
+  closeUnit();
+  query = catName;
+  quickLimit = 48;
+  document.getElementById('q').value = catName;
+  render();
+}
+
+function getActiveFormData(uid) {
+  const info = unitInfo(uid);
+  const ext = info[11] || {};
+  const bs = ext.bs || null;
+  if (currentForm === 'bs' && bs) {
+    return {
+      formUid: bs.id,
+      series: bs.ser || info[7] || '',
+      stats: bs.st || info[4],
+      pots: bs.p || ext.p || [],
+      roles: bs.r && bs.r.length ? bs.r : (info[8] || []),
+      equips: bs.eq || ext.eq || [],
+      elemRes: bs.er || [],
+      ailmRes: bs.ar || [],
+      magicLv: bs.ml || [],
+      lb: bs.lb || info[9],
+      ls: info[10],
+    };
+  }
+  return {
+    formUid: uid,
+    series: info[7] || '',
+    stats: info[4] || [0, 0, 0, 0, 0, 0],
+    pots: ext.p || [],
+    roles: info[8] || [],
+    equips: ext.eq || [],
+    elemRes: ext.er || [],
+    ailmRes: ext.ar || [],
+    magicLv: ext.ml || [],
+    lb: info[9],
+    ls: info[10],
+  };
+}
+
+function renderModalHeaderAndHero(uid) {
+  const info = unitInfo(uid);
+  const [ko, jp, rarity, maxLv] = info;
+  const ext = info[11] || {};
+  const hasBs = !!(ext.bs && ext.bs.id);
+  const fd = getActiveFormData(uid);
+  const rMeta = RAR_META[rarity] || { label: `★${rarity || '?'}`, cls: 'rb-r12' };
+
+  const tribeStr = TRIBE_KO[ext.tr] || '';
+  const genderStr = ext.g ? (GENDER_KO[ext.g] || '') : '';
+  const tgStr = [tribeStr, genderStr].filter(Boolean).join(' · ');
+
+  document.getElementById('m-title').innerHTML =
+    `<span class="rbadge ${rMeta.cls}">${rMeta.label}</span>` +
+    `<span>${esc(ko)}</span>` +
+    roleBadgesHtml(fd.roles) +
+    (tgStr ? `<span class="s-chip">${esc(tgStr)}</span>` : '');
+
+  document.getElementById('m-sub').textContent =
+    `${jp ? jp + ' · ' : ''}ID: ${fd.formUid}${currentForm === 'bs' ? ' (브레이브 시프트)' : ''}${maxLv ? ' · 최대 Lv.' + maxLv : ''}`;
+
+  document.getElementById('m-bs-toggle').innerHTML = hasBs
+    ? `<span class="bs-toggle">
+        <button class="${currentForm === 'base' ? 'active' : ''}" onclick="setForm('base')">일반 폼</button>
+        <button class="${currentForm === 'bs' ? 'active' : ''}" onclick="setForm('bs')">브레이브 시프트</button>
+      </span>`
+    : '';
+
+  const specCol = document.getElementById('m-specs-col');
+  const blocks = [];
+
+  const statNames = ['HP', 'MP', '공격', '방어', '마력', '정신'];
+  if (Array.isArray(fd.stats) && fd.stats.some(v => v > 0)) {
+    const statBoxes = statNames.map((k, i) => {
+      const pot = fd.pots[i] || [0, 0];
+      const potStr = (pot[0] || pot[1]) ? `<div class="stat-pot">+${pot[0]}${pot[1] ? '/+' + pot[1] : ''}</div>` : '';
+      return `<div class="stat-box"><div class="stat-k">${k}</div><div class="stat-v">${Number(fd.stats[i] || 0).toLocaleString()}</div>${potStr}</div>`;
+    }).join('');
+    blocks.push(`<div class="spec-block"><div class="spec-label">기본 최대 능력치 (하단: 포트 / 도어 상한)</div><div class="stat-grid">${statBoxes}</div></div>`);
+  }
+
+  const resChips = [];
+  const magLabels = ['백마법', '흑마법', '녹마법', '청마법'];
+  (fd.magicLv || []).forEach((lv, i) => {
+    if (lv > 0) resChips.push(`<span class="s-chip mag">${magLabels[i]} Lv.${lv}</span>`);
+  });
+  (fd.elemRes || []).forEach((v, i) => {
+    if (v !== 0) resChips.push(`<span class="s-chip ${v > 0 ? 'pos' : 'neg'}">${ELEM_NAMES[i]} ${v > 0 ? '+' : ''}${v}%</span>`);
+  });
+  (fd.ailmRes || []).forEach((v, i) => {
+    if (v !== 0) resChips.push(`<span class="s-chip ${v > 0 ? 'pos' : 'neg'}">${AILM_NAMES[i]} ${v > 0 ? '+' : ''}${v}%</span>`);
+  });
+  if (resChips.length) {
+    blocks.push(`<div class="spec-block"><div class="spec-label">마법 적성 · 속성/상태이상 내성</div><div class="chip-row">${resChips.join('')}</div></div>`);
+  }
+
+  const subcats = DATA.subcats || {};
+  const cats = (ext.ct || []).map(cid => subcats[cid] || cid).filter(Boolean);
+  if (cats.length) {
+    blocks.push(`<div class="spec-block"><div class="spec-label">카테고리 (클릭 시 검색)</div><div class="chip-row">${cats.map(c => `<button class="s-chip cat" onclick="searchByCat('${esc(c)}')">${esc(c)}</button>`).join('')}</div></div>`);
+  }
+
+  const eqMap = DATA.equip_cats || {};
+  const eqChips = (fd.equips || []).map(eid => {
+    const lbl = eqMap[eid] || eid;
+    if (!lbl) return '';
+    const iconFile = EQUIP_ICON_FILES[eid];
+    const icoHtml = iconFile
+      ? `<img class="eq-ico" loading="lazy" src="${EQUIP_ICON_BASE}/${iconFile}.png" alt="" onerror="this.style.display='none'">`
+      : '';
+    return `<span class="s-chip eq-chip">${icoHtml}<span>${esc(lbl)}</span></span>`;
+  }).filter(Boolean);
+  if (eqChips.length) {
+    blocks.push(`<div class="spec-block"><div class="spec-label">장비 가능 (${eqChips.length}종)</div><div class="chip-row">${eqChips.join('')}</div></div>`);
+  }
+
+  specCol.innerHTML = blocks.join('');
+}
+
+function getBannerAppearances(uid) {
+  const appears = [];
+  for (const b of DATA.banners) {
+    const nHit = b.native.find(e => e[0] === uid);
+    if (nHit) appears.push({ b, pct: nHit[2], kind: '자체 풀' });
+    else {
+      const fHit = b.filler.find(e => e[0] === uid);
+      if (fHit) appears.push({ b, pct: fHit[2], kind: '공용 ★3~4 풀' });
+    }
+  }
+  return appears;
+}
+
+function renderModalTabs(uid) {
+  const info = unitInfo(uid);
+  const ext = info[11] || {};
+  const fd = getActiveFormData(uid);
+  const sk = window.GACHA_SKILLS;
+  const skCount = sk ? ((sk.us || {})[fd.series] || []).length : '?';
+  const rewardCount = (info[5] ? 1 : 0) + (info[6] ? 1 : 0) + (ext.vc ? 1 : 0);
+  const appearCount = getBannerAppearances(uid).length;
+
+  const tabs = [
+    ['skills', `스킬 · LB (${skCount})`],
+    ['rewards', `보상 · VC (${rewardCount})`],
+    ['banners', `출현 배너 (${appearCount})`],
+  ];
+  document.getElementById('m-tabs').innerHTML = tabs.map(([k, lbl]) =>
+    `<button class="m-tab-btn${modalMainTab === k ? ' active' : ''}" onclick="setModalMainTab('${k}')">${lbl}</button>`
+  ).join('');
+}
+
+function renderModalTabBody(uid, keepInputFocus = false) {
+  const sec = document.getElementById('m-tab-body');
+  const info = unitInfo(uid);
+  const ext = info[11] || {};
+  const fd = getActiveFormData(uid);
+
+  if (modalMainTab === 'rewards') {
+    const cards = [
+      renderTrustCard('TMR', 'tb-tmr', info[5]),
+      renderTrustCard('STMR', 'tb-stmr', info[6]),
+      renderVisionCard(ext.vc),
+    ].filter(Boolean);
+    sec.innerHTML = cards.length
+      ? `<div class="skill-grid">${cards.join('')}</div>`
+      : '<div class="empty" style="padding:18px;">등록된 TMR / STMR / 비전 카드 정보가 없습니다.</div>';
+    return;
+  }
+
+  if (modalMainTab === 'banners') {
+    const appears = getBannerAppearances(uid);
+    sec.innerHTML = `<div class="appear-grid">${appears.map(({ b, pct, kind }) =>
+      `<div class="appear-row" onclick="jumpToBanner('${esc(b.id)}')">
+        ${b.img ? `<img class="appear-banner-img" loading="lazy" src="${esc(b.img)}" alt="" onerror="this.style.display='none'">` : ''}
+        <div class="appear-foot">
+          <div class="appear-left">
+            <div class="appear-name">${esc(b.name)} <span class="bid">#${esc(b.id)}</span></div>
+            <div class="appear-meta">${esc(TAB_LABELS[b.tab] || b.tab)} · ${kind}</div>
+          </div>
+          <div class="appear-rate">${fmtRate(pct)}</div>
+        </div>
+      </div>`
+    ).join('')}</div>`;
+    return;
+  }
+
+  const mainTokens = tokenize(query);
+  const localTokens = tokenize(modalSkillQuery);
+  const highlightTokens = localTokens.length ? localTokens : mainTokens;
+
+  let html = '';
+  const topCards = [];
+  if (fd.ls && (fd.ls[0] || fd.ls[1])) {
+    const isHit = highlightTokens.length > 0 && highlightTokens.every(t =>
+      tokenMatchesField(t, norm((fd.ls[0] || '') + ' ' + (fd.ls[1] || '')), chosung(fd.ls[0] || ''))
+    );
+    topCards.push(`<div class="skill-card${isHit ? ' matched' : ''}">
+      <div class="skill-row">
+        <img class="sk-ico" loading="lazy" src="${ICON_BASE}/star_icon_filled.png" alt="" onerror="this.style.display='none'">
+        <div class="skill-main">
+          <div class="skill-head">
+            <span class="sbadge sb-ls">리더 스킬</span>
+            <span class="skill-name">${esc(fd.ls[0] || '리더 스킬')}</span>
+          </div>
+          ${fd.ls[1] ? `<div class="skill-desc">${esc(fd.ls[1])}</div>` : ''}
+        </div>
+      </div>
+    </div>`);
+  }
+  if (fd.lb && (fd.lb[0] || fd.lb[1])) {
+    const isHit = highlightTokens.length > 0 && highlightTokens.every(t =>
+      tokenMatchesField(t, norm((fd.lb[0] || '') + ' ' + (fd.lb[1] || '')), chosung(fd.lb[0] || ''))
+    );
+    topCards.push(`<div class="skill-card${isHit ? ' matched' : ''}">
+      <div class="skill-row">
+        <img class="sk-ico" loading="lazy" src="${ICON_BASE}/lb.png" alt="" onerror="this.style.display='none'">
+        <div class="skill-main">
+          <div class="skill-head">
+            <span class="sbadge sb-lb">LB</span>
+            <span class="skill-name">${esc(fd.lb[0] || '리미트 버스트')}</span>
+          </div>
+          ${fd.lb[1] ? `<div class="skill-desc">${esc(fd.lb[1])}</div>` : ''}
+        </div>
+      </div>
+    </div>`);
+  }
+  if (topCards.length && !keepInputFocus) {
+    const gridCls = topCards.length > 1 ? 'skill-grid' : 'skill-list';
+    html += `<div class="${gridCls}" style="margin-bottom:12px;">${topCards.join('')}</div>`;
+  }
+
+  const sk = window.GACHA_SKILLS;
+  if (!sk) {
+    html += `<div class="empty" style="padding:14px;">스킬 데이터 불러오는 중...</div>`;
+    sec.innerHTML = html;
+    return;
+  }
+
+  const rawList = (sk.us || {})[fd.series] || [];
+  const items = [];
+  for (const [kind, sid, rar, lv, nv, ex] of rawList) {
+    const row = kind === 1 ? (sk.mg || {})[sid] : (sk.ab || {})[sid];
+    if (!row) continue;
+    let cat = 'act';
+    let badgeLabel = '액티브';
+    let badgeCls = 'sb-act';
+    if (kind === 2) {
+      cat = 'pot';
+      badgeLabel = '잠재';
+      badgeCls = 'sb-pot';
+    } else if (kind === 1) {
+      cat = 'mag';
+      const mt = MAGIC_TYPE_META[row[3]] || MAGIC_TYPE_META[1];
+      badgeLabel = mt.label;
+      badgeCls = mt.cls;
+    } else if (row[3] === 1) {
+      cat = 'pas';
+      badgeLabel = '패시브';
+      badgeCls = 'sb-pas';
+    }
+    items.push({
+      name: row[0] || sid,
+      exp: row[1] || '',
+      mp: row[2] || 0,
+      icon: row[4] || 0,
+      cat,
+      badgeLabel,
+      badgeCls,
+      cond: formatAcquireCond(kind, rar, lv, nv, ex),
+    });
+  }
+
+  const counts = { all: items.length, act: 0, pas: 0, mag: 0, pot: 0 };
+  for (const it of items) counts[it.cat]++;
+
+  const filtered = items.filter(it => {
+    if (modalSkillTab !== 'all' && it.cat !== modalSkillTab) return false;
+    if (!localTokens.length) return true;
+    const nAll = norm(it.name + ' ' + it.exp);
+    const cName = chosung(it.name);
+    return localTokens.every(t => tokenMatchesField(t, nAll, cName));
+  });
+
+  const tabDefs = [
+    ['all', `전체 (${counts.all})`],
+    ['act', `액티브 (${counts.act})`],
+    ['pas', `패시브 (${counts.pas})`],
+    ['mag', `마법 (${counts.mag})`],
+  ];
+  if (counts.pot > 0) tabDefs.push(['pot', `잠재 (${counts.pot})`]);
+  const tabsHtml = tabDefs.map(([k, lbl]) =>
+    `<button class="pill pill-sm${modalSkillTab === k ? ' active' : ''}" onclick="setModalSkillTab('${k}')">${lbl}</button>`
+  ).join('');
+
+  const cardsHtml = filtered.length
+    ? filtered.map(it => {
+        const isHit = highlightTokens.length > 0 && highlightTokens.every(t =>
+          tokenMatchesField(t, norm(it.name + ' ' + it.exp), chosung(it.name))
+        );
+        const icoHtml = it.icon > 0
+          ? `<img class="sk-ico" loading="lazy" src="${ABILITY_ICON_BASE}/ability_${it.icon}.png" alt="" onerror="this.style.display='none'">`
+          : '';
+        return `<div class="skill-card${isHit ? ' matched' : ''}">
+          <div class="skill-row">
+            ${icoHtml}
+            <div class="skill-main">
+              <div class="skill-head">
+                <span class="sbadge ${it.badgeCls}">${it.badgeLabel}</span>
+                <span class="skill-name">${esc(it.name)}</span>
+                ${it.mp > 0 ? `<span class="skill-mp">MP ${it.mp}</span>` : ''}
+                <span class="skill-cond">${esc(it.cond)}</span>
+              </div>
+              ${it.exp ? `<div class="skill-desc">${esc(it.exp)}</div>` : ''}
+            </div>
+          </div>
+        </div>`;
+      }).join('')
+    : '<div class="empty" style="padding:14px;">해당 조건의 스킬이 없습니다.</div>';
+
+  html += `<div class="skill-tabs">${tabsHtml}</div>
+    <input id="m-skill-q" class="skill-filter-input" type="search" placeholder="이 유닛의 스킬명·효과 검색..." value="${esc(modalSkillQuery)}" oninput="onModalSkillInput(this.value)">
+    <div class="skill-grid" id="m-skill-list">${cardsHtml}</div>`;
+
+  if (keepInputFocus && document.getElementById('m-skill-list')) {
+    document.getElementById('m-skill-list').innerHTML = cardsHtml;
+  } else {
+    sec.innerHTML = html;
+  }
+}
+
+function openUnit(uid) {
+  currentUid = uid;
+  currentForm = 'base';
+  currentMotion = '1idle';
+  modalMainTab = searchScope === 'trust' ? 'rewards' : 'skills';
+  modalSkillTab = 'all';
+  modalSkillQuery = '';
+
+  document.getElementById('motion-bar').innerHTML = MOTIONS.map(([m, label]) =>
+    `<button class="pill${m === currentMotion ? ' active' : ''}" data-m="${m}" onclick="setMotion('${m}')">${label}</button>`
+  ).join('');
+
+  renderModalHeaderAndHero(uid);
+  renderModalTabs(uid);
+  renderModalTabBody(uid);
+
+  document.getElementById('unit-modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  loadStageImage();
+  if (location.hash !== '#unit=' + uid) {
+    history.replaceState(null, '', '#unit=' + uid);
+  }
+}
+
+function closeUnit() {
+  document.getElementById('unit-modal').classList.remove('open');
+  document.body.style.overflow = '';
+  currentUid = null;
+  if (location.hash.startsWith('#unit=')) {
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+}
+
+function onModalBackdrop(e) {
+  if (e.target.id === 'unit-modal') closeUnit();
+}
+
+function copyUnitLink() {
+  if (!currentUid) return;
+  const url = location.href.split('#')[0] + '#unit=' + currentUid;
+  const btn = document.getElementById('btn-copy-link');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() => {
+      btn.textContent = '복사됨!';
+      setTimeout(() => { btn.textContent = '링크 복사'; }, 1500);
+    });
+  } else {
+    prompt('유닛 상세 링크:', url);
+  }
+}
+
+function jumpToBanner(bid) {
+  closeUnit();
+  viewMode = 'banners';
+  document.querySelectorAll('#view-toggle button').forEach(el => el.classList.toggle('active', el.dataset.view === 'banners'));
+  activeTab = 'all';
+  activeRar = 'all';
+  activeRole = 'all';
+  document.querySelectorAll('#tab-pills .pill').forEach(el => el.classList.toggle('active', el.dataset.tab === 'all'));
+  document.querySelectorAll('#rar-pills .pill').forEach(el => el.classList.toggle('active', el.dataset.rar === 'all'));
+  document.querySelectorAll('#role-pills .pill').forEach(el => el.classList.toggle('active', el.dataset.role === 'all'));
+  expanded.add(bid);
+  render();
+  const el = document.getElementById('card-' + bid);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function toggleCard(bid) {
+  if (expanded.has(bid)) expanded.delete(bid);
+  else expanded.add(bid);
+  render();
+}
+
+function toggleAll(open) {
+  expanded.clear();
+  if (open) {
+    for (const b of DATA.banners) expanded.add(b.id);
+  }
+  render();
+}
+
+function setTab(tab) {
+  activeTab = tab;
+  quickLimit = 48;
+  document.querySelectorAll('#tab-pills .pill').forEach(el => {
+    el.classList.toggle('active', el.dataset.tab === tab);
+  });
+  render();
+}
+
+function setRar(rar) {
+  activeRar = rar;
+  quickLimit = 48;
+  document.querySelectorAll('#rar-pills .pill').forEach(el => {
+    el.classList.toggle('active', el.dataset.rar === rar);
+  });
+  render();
+}
+
+function setRole(role) {
+  activeRole = role;
+  quickLimit = 48;
+  document.querySelectorAll('#role-pills .pill').forEach(el => {
+    el.classList.toggle('active', el.dataset.role === role);
+  });
+  render();
+}
+
+function setScope(scope) {
+  searchScope = scope;
+  quickLimit = 48;
+  document.querySelectorAll('#scope-pills .pill').forEach(el => {
+    el.classList.toggle('active', el.dataset.scope === scope);
+  });
+  render();
+}
+
+function setView(mode) {
+  viewMode = mode;
+  quickLimit = 48;
+  document.querySelectorAll('#view-toggle button').forEach(el => {
+    el.classList.toggle('active', el.dataset.view === mode);
+  });
+  render();
+}
+
+function applyExample(text) {
+  query = text;
+  quickLimit = 48;
+  document.getElementById('q').value = text;
+  render();
+}
+
+function clearSearch() {
+  query = '';
+  quickLimit = 48;
+  document.getElementById('q').value = '';
+  render();
+}
+
+let timer = null;
+document.getElementById('q').addEventListener('input', (e) => {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    query = e.target.value;
+    quickLimit = 48;
+    render();
+  }, 120);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && currentUid) closeUnit();
+});
+
+render();
+if (location.hash.startsWith('#unit=')) {
+  const uid = location.hash.slice(6).trim();
+  if (DATA.units[uid]) openUnit(uid);
+}
+</script>
+<script defer src="gacha-skills.js?v=__BUILD_VER__"></script>
+</body>
+</html>
+"""
+
+
+def _export_banner_webps(banners: list[dict], out_dir: Path) -> int:
+    if not SEASON_ART_DIR.is_dir():
+        return 0
+    from PIL import Image
+    banners_dir = out_dir / 'banners'
+    banners_dir.mkdir(parents=True, exist_ok=True)
+    exported = 0
+    for b in banners:
+        if not b.get('img'):
+            continue
+        bid = b['id']
+        src = SEASON_ART_DIR / f'{bid}_detail.png'
+        if not src.is_file():
+            src = SEASON_ART_DIR / f'{bid}_list.png'
+        if not src.is_file():
+            continue
+        dst = banners_dir / f'{bid}.webp'
+        if dst.is_file() and dst.stat().st_mtime >= src.stat().st_mtime:
+            exported += 1
+            continue
+        with Image.open(src) as im:
+            im_copy = im.copy()
+            im_copy.thumbnail((420, 140))
+            im_copy.save(dst, format='WEBP', quality=82, method=4)
+        exported += 1
+    return exported
+
+
+def main():
+    ap = argparse.ArgumentParser(description='Generate interactive GitHub Pages gacha table HTML.')
+    ap.add_argument('--out', type=Path, default=DEFAULT_OUT, help='Output HTML path (default: docs/gacha-table.html)')
+    args = ap.parse_args()
+
+    payload, skills_payload = build_payload()
+    raw_json = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+    out_html = (
+        _HTML_TEMPLATE
+        .replace('__DATA_JSON__', raw_json)
+        .replace('__BUILD_VER__', payload['build_ver'])
+    )
+
+    skills_json = json.dumps(skills_payload, ensure_ascii=False, separators=(',', ':'))
+    skills_js = f'window.GACHA_SKILLS={skills_json};window.__onSkillsLoaded&&window.__onSkillsLoaded();'
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    banner_cnt = _export_banner_webps(payload['banners'], args.out.parent)
+    args.out.write_text(out_html, encoding='utf-8')
+    skills_out = args.out.parent / 'gacha-skills.js'
+    skills_out.write_text(skills_js, encoding='utf-8')
+    print(
+        f'gacha-page: wrote {args.out} ({len(out_html.encode("utf-8")):,} bytes) & '
+        f'{skills_out} ({len(skills_js.encode("utf-8")):,} bytes, '
+        f'{payload["banner_count"]} banners, {banner_cnt} webps, {payload["unit_count"]} units, '
+        f'{len(skills_payload["ab"])} abilities, {len(skills_payload["mg"])} magics)'
+    )
+
+
+if __name__ == '__main__':
+    main()

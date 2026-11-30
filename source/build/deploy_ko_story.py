@@ -5,7 +5,7 @@
 2. Scenes the client already installed live in the app's files/<name>.cpk: overwrite those copies (run-as).
    The original copies are recoverable from /data/local/tmp/ffbe/flat/.
 
-usage: python -I build/deploy_ko_story.py --serial <tablet-ip>:<port>
+usage: python -I build/deploy_ko_story.py --serial <device-ip>:<port>
 """
 import argparse, subprocess, tarfile
 from pathlib import Path

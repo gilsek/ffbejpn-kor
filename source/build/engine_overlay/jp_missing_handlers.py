@@ -39,6 +39,8 @@ build/out/jp_offline/missing_handlers_notes.md for the per-request table.
 """
 from __future__ import annotations
 
+import json
+import os
 import re
 
 # --- reply tags (JP 11.0.0 response_tags; also used by the engine) ---------------------------------
@@ -103,6 +105,20 @@ EQUIP_GROW_ENTRY = "U8F0Q25i"       # EquipGrowEntryRequest (already had a unit-
 EQUIP_GROW_RESUME = "80R6BXUw"      # EquipGrowAbilitySelectResumeRequest
 EQUIP_GROW_FIX = "k8ew94DN"         # EquipGrowAbilityFixRequest
 MISSION_BREAK = "17LFJD0b"          # MissionBreakRequest (currently an empty body)
+SEARCH_GET_ITEM_INFO = "0D9mpGUR"   # SearchGetItemInfoRequest
+
+# --- SearchGetItemInfo (drop/reward quest lookup by item id) ---------------------------------------
+SEARCH_ITEM_REQ_TAG = "7KAG1f0L"
+SEARCH_ITEM_RESP_TAG = "wsItm74h"   # SearchGetItemInfoResponse
+SEARCH_ITEM_ID_KEY = "tL6G9egd"
+SEARCH_MISSION_INFO_KEY = "EaQgN15c"
+DUNGEON_KEY = "U9iHsau3"
+DUNGEON_KEY_ITEMS = "4TMf2Kjy"
+AREA_KEY = "uv60hgDW"
+OPEN_SWITCH_KEY = "juA0Z4m7"
+MISSION_CLOSE_SWITCH = "1C7GDEv4"
+CHALLENGE_REWARD = "dX6cor8j"
+_SEARCH_ITEM_MAX_MISSIONS = 60
 
 
 def _ack(spec):
@@ -271,6 +287,328 @@ def mission_break(spec, req):
     return _ack(spec)
 
 
+# --- SearchGetItemInfo -----------------------------------------------------------------------------
+_SEARCH_ITEM_CACHE = {}
+
+
+def _load_collapsed_missions():
+    """Load collapsed duplicate mission IDs so item search skips hidden stages."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jp_collapsed_missions.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return set(str(k) for k in (data.get("drop_to_keep") or {}))
+    except (OSError, ValueError):
+        return set()
+
+
+def _switch_tokens(raw):
+    """Yield non-zero switch IDs from a comma-separated field."""
+    seen = []
+    for tok in str(raw or "").split(","):
+        sw = tok.strip()
+        if sw and sw != "0" and sw not in seen:
+            seen.append(sw)
+    return seen
+
+
+def _extract_kind20_items(raw):
+    """Yield item IDs for kind=20 entries in a comma-separated reward/drop string."""
+    for tok in str(raw or "").split(","):
+        parts = tok.strip().split(":")
+        if len(parts) >= 2 and parts[0] == "20" and parts[1].isdigit():
+            yield parts[1]
+
+
+def _load_monster_drop_map(missions, valid_missions):
+    """Index item_id -> set(mission_ids) from monster combat drops and exploration pools."""
+    drop_map = {}
+    try:
+        import battle_content as bc
+        src = bc._default_index_source()
+        parts = src.load("F_MONSTER_PARTS_MST")
+        groups = src.load("F_BATTLE_GROUP_MST")
+        lottery = src.load("F_BATTLE_LOTTERY_MST")
+        phases = src.load("F_MISSION_PHASE_MST")
+    except Exception:  # noqa: BLE001 - standalone MST_DIR mode may omit battle_content
+        return drop_map
+
+    part_items = {}
+    for row in parts:
+        pid = str(row.get("xqartN26") or "")
+        drops = str(row.get("9BetM2Ds") or "")
+        if pid and drops:
+            items = part_items.setdefault(pid, set())
+            items.update(_extract_kind20_items(drops))
+
+    group_items = {}
+    for row in groups:
+        gid = str(row.get("2fY1IomW") or "")
+        items = part_items.get(str(row.get("xqartN26") or ""))
+        if gid and items:
+            group_items.setdefault(gid, set()).update(items)
+
+    lot_items = {}
+    for row in lottery:
+        try:
+            weight = int(row.get("ixDq7yJ8") or 0)
+        except (TypeError, ValueError):
+            weight = 0
+        if weight <= 0:
+            continue
+        lid = str(row.get("c2gnh6Jd") or "")
+        items = group_items.get(str(row.get("2fY1IomW") or ""))
+        if lid and items:
+            lot_items.setdefault(lid, set()).update(items)
+
+    mission_items = {}
+    phase_story_items = {}
+    for row in phases:
+        if str(row.get("gou39JeI") or "") != "2":
+            continue
+        mid_s = str(row.get("qo3PECw6") or "")
+        items = lot_items.get(str(row.get("6uIYE15X") or ""))
+        if not mid_s or not items:
+            continue
+        phase_story_items.setdefault(mid_s, set()).update(items)
+        if mid_s in valid_missions:
+            mission_items.setdefault(mid_s, set()).update(items)
+
+    for gid, items in group_items.items():
+        if len(gid) >= 9 and gid[:-2] in valid_missions:
+            mission_items.setdefault(gid[:-2], set()).update(items)
+
+    try:
+        bind_path = os.path.join(os.path.dirname(os.path.abspath(bc.__file__)), "content", "field_group_bindings.json")
+        with open(bind_path, encoding="utf-8") as fh:
+            bdata = json.load(fh)
+        for mid_s, gids in (bdata.get("missions") or {}).items():
+            mid_key = str(mid_s)
+            if mid_key in valid_missions:
+                target = mission_items.setdefault(mid_key, set())
+                for gid in gids:
+                    target.update(group_items.get(str(gid), ()))
+    except (OSError, ValueError):
+        pass
+
+    # Explorations share random encounters with their dungeon's preceding story missions.
+    for mid_s in valid_missions:
+        mrow = missions.get(mid_s) or {}
+        if str(mrow.get("Y4VoF8yu") or "") != "2" or not mid_s[-2:].isdigit():
+            continue
+        dun = mid_s[:-2]
+        for idx in range(1, int(mid_s[-2:])):
+            story_mid = "%s%02d" % (dun, idx)
+            inherited = mission_items.get(story_mid) or phase_story_items.get(story_mid)
+            if inherited:
+                mission_items.setdefault(mid_s, set()).update(inherited)
+
+    for mid_s, items in mission_items.items():
+        for iid in items:
+            drop_map.setdefault(iid, set()).add(mid_s)
+    return drop_map
+
+
+def _load_treasure_map(valid_missions):
+    """Index item_id -> set(mission_ids) from exploration/mission chests."""
+    treasure_map = {}
+    try:
+        import exvius_field_treasures as ft
+        catalogue = ft.catalogue()
+    except Exception:  # noqa: BLE001 - standalone MST_DIR mode may omit exvius_field_treasures
+        return treasure_map
+
+    mid_by_tid = {}
+    fix_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jp_exploration_fix.json")
+    try:
+        with open(fix_path, encoding="utf-8") as fh:
+            fix = json.load(fh)
+        for rmid, tids in (fix.get("mission_treasures") or {}).items():
+            for tid in tids:
+                mid_by_tid.setdefault(str(tid), set()).add(str(rmid))
+    except (OSError, ValueError):
+        pass
+
+    for tid, row in catalogue.items():
+        if not isinstance(row, dict):
+            continue
+        tid_s = str(tid)
+        mids = set(str(x) for x in (row.get("missions") or ([row["mission"]] if row.get("mission") else [])))
+        mids.update(mid_by_tid.get(tid_s, ()))
+        if len(tid_s) in (9, 10) and tid_s[:-2] in valid_missions:
+            mids.add(tid_s[:-2])
+        mids = {m for m in mids if m in valid_missions}
+        if not mids:
+            continue
+        for iid in _extract_kind20_items(row.get("rewards")):
+            treasure_map.setdefault(iid, set()).update(mids)
+    return treasure_map
+
+
+def _is_mission_open(mid_str, req_switches, player, switch_position_fn):
+    """True when the mission is unlocked for `player` (or needs no switch if player is None)."""
+    if player is None:
+        return not req_switches
+    pdata = getattr(player, 'data', None)
+    if not isinstance(pdata, dict):
+        return not req_switches
+    cleared = (pdata.get("progress") or {}).get("cleared_missions") or ()
+    if mid_str in cleared:
+        return True
+    switches = getattr(player, 'switches', None)
+    if not isinstance(switches, dict):
+        switches = {}
+    for sw in req_switches:
+        pos = switch_position_fn(sw)
+        if pos and pos[1] not in switches.get(pos[0], set()):
+            return False
+    return True
+
+
+def _format_search_entries(item_entries, switches, player=None, switch_position_fn=None):
+    """Sort missions (tier 0 first, then currently open, then lower tier/id) and apply cap."""
+    pos_fn = switch_position_fn or (lambda _sw: None)
+    ordered = sorted(
+        item_entries,
+        key=lambda e: (
+            0 if e[0] == 0 else (0 if _is_mission_open(e[2], switches.get(e[2], ()), player, pos_fn) else 1),
+            e[0],
+            e[1],
+        ),
+    )
+    tier0_count = sum(1 for e in ordered if e[0] == 0)
+    kept = ordered[:max(tier0_count, _SEARCH_ITEM_MAX_MISSIONS)]
+    return ",".join(e[2] for e in kept)
+
+
+def _build_search_item_index():
+    """Build (entries, switches, default_map) across dungeon key items, drops, chests, and challenges."""
+    import player_state as ps
+
+    collapsed = _load_collapsed_missions()
+    missions = ps._load_ndjson("F_MISSION_MST.ndjson", MISSION_KEY)
+    dungeons = ps._load_ndjson("F_DUNGEON_MST.ndjson", DUNGEON_KEY)
+    areas = ps._load_ndjson("F_AREA_MST.ndjson", AREA_KEY)
+
+    valid_missions = set()
+    by_dungeon = {}
+    switches = {}
+    for mid, row in missions.items():
+        if not isinstance(row, dict):
+            continue
+        mid_s = str(mid)
+        if not mid_s or not mid_s.isdigit() or mid_s in collapsed or str(row.get(MISSION_CLOSE_SWITCH) or "") != "":
+            continue
+        valid_missions.add(mid_s)
+        did = str(row.get(DUNGEON_KEY) or "")
+        if did:
+            by_dungeon.setdefault(did, set()).add(mid_s)
+        drow = dungeons.get(did) or {}
+        aid = str(drow.get(AREA_KEY) or "")
+        arow = areas.get(aid) or {}
+        req = []
+        for src_row in (row, drow, arow):
+            for sw in _switch_tokens(src_row.get(OPEN_SWITCH_KEY)):
+                if sw not in req:
+                    req.append(sw)
+        switches[mid_s] = tuple(req)
+
+    dungeon_map = {}
+    for did, row in dungeons.items():
+        if not isinstance(row, dict):
+            continue
+        ki = str(row.get(DUNGEON_KEY_ITEMS) or "")
+        ms = by_dungeon.get(str(did)) if ki else None
+        if not ms:
+            continue
+        for tok in ki.split(","):
+            parts = tok.strip().split(":")
+            if len(parts) >= 2 and parts[1].isdigit():
+                dungeon_map.setdefault(parts[1], set()).update(ms)
+
+    drop_map = _load_monster_drop_map(missions, valid_missions)
+    treasure_map = _load_treasure_map(valid_missions)
+
+    challenge_map = {}
+    challenges = ps._load_ndjson("F_CHALLENGE_MST.ndjson")
+    for row in challenges.get("__rows__", ()):
+        if not isinstance(row, dict):
+            continue
+        mid = str(row.get(MISSION_KEY) or "")
+        rew = str(row.get(CHALLENGE_REWARD) or "") if mid in valid_missions else ""
+        if not rew:
+            continue
+        for iid in _extract_kind20_items(rew):
+            challenge_map.setdefault(iid, set()).add(mid)
+
+    by_item_mid = {}
+    for tier, src_map in ((0, dungeon_map), (1, drop_map), (1, treasure_map), (2, challenge_map)):
+        for iid, mids in src_map.items():
+            target = by_item_mid.setdefault(iid, {})
+            for mid_s in mids:
+                if mid_s not in target or tier < target[mid_s]:
+                    target[mid_s] = tier
+
+    entries = {}
+    out_map = {}
+    for iid, mid_tiers in by_item_mid.items():
+        entry_list = [(tier, int(mid_s), mid_s) for mid_s, tier in mid_tiers.items()]
+        entries[iid] = entry_list
+        out_map[iid] = _format_search_entries(entry_list, switches, player=None, switch_position_fn=ps.switch_position)
+    return entries, switches, out_map
+
+
+def _build_search_item_map():
+    """Index item ID -> comma-separated mission IDs from dungeon key items, drops, chests, and challenges."""
+    entries, switches, out_map = _build_search_item_index()
+    _SEARCH_ITEM_CACHE["entries"] = entries
+    _SEARCH_ITEM_CACHE["switches"] = switches
+    _SEARCH_ITEM_CACHE["map"] = out_map
+    return out_map
+
+
+def _search_item_missions(item_id):
+    """Return cached comma-separated mission IDs for `item_id`, prioritizing open stages."""
+    if "entries" not in _SEARCH_ITEM_CACHE and "map" not in _SEARCH_ITEM_CACHE:
+        try:
+            entries, switches, out_map = _build_search_item_index()
+            _SEARCH_ITEM_CACHE["entries"] = entries
+            _SEARCH_ITEM_CACHE["switches"] = switches
+            _SEARCH_ITEM_CACHE["map"] = out_map
+        except (OSError, KeyError, ValueError):
+            _SEARCH_ITEM_CACHE["entries"] = {}
+            _SEARCH_ITEM_CACHE["switches"] = {}
+            _SEARCH_ITEM_CACHE["map"] = {}
+    item_s = str(item_id)
+    if "entries" in _SEARCH_ITEM_CACHE and "switches" in _SEARCH_ITEM_CACHE:
+        item_entries = _SEARCH_ITEM_CACHE["entries"].get(item_s)
+        if not item_entries:
+            return ""
+        try:
+            import ffbe_state
+            player = getattr(ffbe_state.State, "player", None)
+        except Exception:  # noqa: BLE001
+            player = None
+        try:
+            import player_state as ps
+            pos_fn = ps.switch_position
+        except Exception:  # noqa: BLE001
+            pos_fn = lambda _sw: None
+        return _format_search_entries(item_entries, _SEARCH_ITEM_CACHE["switches"], player=player, switch_position_fn=pos_fn)
+    return _SEARCH_ITEM_CACHE.get("map", {}).get(item_s, "")
+
+
+def search_get_item_info(spec, req):
+    """Answer SearchGetItemInfoRequest with SearchGetItemInfoResponse (wsItm74h)."""
+    row = _first_row(req, SEARCH_ITEM_REQ_TAG)
+    item_id = str(row.get(SEARCH_ITEM_ID_KEY) or "")
+    missions = _search_item_missions(item_id) if item_id else ""
+    out = _ack(spec)
+    out[SEARCH_ITEM_RESP_TAG] = [{SEARCH_ITEM_ID_KEY: item_id,
+                                  SEARCH_MISSION_INFO_KEY: missions}]
+    return out
+
+
 HANDLERS = {
     **{rid: explore_ack for rid in EXPLORE_REQUESTS},
     TRANSFER_CODE_ISSUE: transfer_code_issue,
@@ -282,6 +620,9 @@ HANDLERS = {
     EQUIP_GROW_RESUME: equip_grow_resume,
     EQUIP_GROW_FIX: equip_grow_fix,
     MISSION_BREAK: mission_break,
+    SEARCH_GET_ITEM_INFO: search_get_item_info,
+    "1YnQM4iB": lambda spec, req: _ack(spec),  # PlaybackMissionStartRequest
+    "1BpXP3Fs": lambda spec, req: _ack(spec),  # PlaybackMissionWaveStartRequest
 }
 
 

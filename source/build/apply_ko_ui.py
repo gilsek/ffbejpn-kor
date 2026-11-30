@@ -37,6 +37,67 @@ KEEP_JP = {
     'commonR_btnDiamondM-on.png', 'commonR_btnDiamondL-on.png',
 }
 BAD_STATES_KO = ['독', '암흑', '수면', '침묵', '마비', '혼란', '질병', '석화', '전투 불능']
+# 그림 자체가 핵심인 라벨(예: 소환진 무늬가 있는 runningevent_magiccircle)은 배치 스크립트가 덮으면 안 된다.
+# protected_labels.json의 sha256과 실제 파일이 다르면 빌드를 중단한다.
+PROTECTED_LABELS = KO / 'sprites/protected_labels.json'
+
+
+def load_protected(pins_path=None):
+    pins_path = PROTECTED_LABELS if pins_path is None else pins_path
+    if not pins_path.exists():
+        return {}
+    return json.loads(pins_path.read_text(encoding='utf-8'))
+
+
+def protected_keep_names(pins_path=None):
+    """한국어 교체 대상에서 제외해 JP 원본 프레임을 그대로 두는 이름.
+
+    라벨 매니페스트에 다시 항목이 생겨도 적용 단계에서 걸러내므로 '까지' 텍스트가 다시 렌더되지 않는다.
+    """
+    return {name for name, spec in load_protected(pins_path).items()
+            if isinstance(spec, dict) and spec.get('policy') == 'keep_original_frame'}
+
+
+def check_protected_labels(label_dir, pins_path=None):
+    for name, spec in load_protected(pins_path).items():
+        expected = spec if isinstance(spec, str) else (spec or {}).get('label_sha256')
+        if expected is None:
+            continue
+        path = label_dir / name
+        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        assert actual == expected, (
+            f'보호 그림 sha256 불일치: {name}\n  기대 {expected}\n  실제 {actual}\n  파일 {path}')
+
+
+def _protected_frame(cpk_path, plist_path, frame_name):
+    c = cpk.Cpk.load_bytes(Path(cpk_path).read_bytes(), encoding='cp932')
+    by = {i.full_path: i for i in c.file_infos()}
+    pl = plistlib.loads(c.file_bytes(by[plist_path].toc_index))
+    meta = pl['frames'][frame_name]
+    tex = (pl.get('metadata') or {}).get('textureFileName') or Path(plist_path).with_suffix('.png').name
+    png_path = (Path(plist_path).parent / tex).as_posix()
+    atlas = Image.open(io.BytesIO(c.file_bytes(by[png_path].toc_index))).convert('RGBA')
+    (x, y, w, h), rotated = frame_info(meta)
+    im = atlas.crop((x, y, x + w, y + h))
+    if rotated:
+        im = im.rotate(90, expand=True)
+    return im
+
+
+def verify_protected_cpk_frames(src_dir, out_dir, pins_path=None):
+    """keep_original_frame 항목: 최종 CPK의 프레임이 원본 CPK의 같은 프레임과 픽셀 단위로 같아야 한다."""
+    for name, spec in load_protected(pins_path).items():
+        if not isinstance(spec, dict) or spec.get('policy') != 'keep_original_frame':
+            continue
+        cname = spec.get('cpk', 'resources')
+        src = _protected_frame(Path(src_dir) / f'{cname}.cpk', spec['plist'], name)
+        out = _protected_frame(Path(out_dir) / f'{cname}.cpk', spec['plist'], name)
+        assert src.size == out.size, f'보호 프레임 크기 불일치: {name} {src.size} != {out.size}'
+        assert src.tobytes() == out.tobytes(), f'보호 프레임이 원본과 다릅니다: {name} ({cname}.cpk)'
+        if spec.get('pixels_sha256'):
+            actual = hashlib.sha256(out.tobytes()).hexdigest()
+            assert actual == spec['pixels_sha256'], (
+                f'보호 프레임 픽셀 해시 불일치: {name}\n  기대 {spec["pixels_sha256"]}\n  실제 {actual}')
 
 
 def keyed(path):
@@ -109,10 +170,14 @@ def main():
     if extra.exists():
         buff_ko.update({key: row['translation'] for key, row in json.loads(extra.read_text(encoding='utf-8')).items()})
     official = json.loads((KO / 'sprites/official_index.json').read_text(encoding='utf-8'))
-    custom = sorted((KO / 'sprites/custom').glob('*.png'))
+    check_protected_labels(KO / 'sprites/labels')
+    keep_frames = protected_keep_names()  # 원본을 그대로 두는 프레임은 어떤 목록에 있어도 붙이지 않는다
+    custom = sorted(p for p in (KO / 'sprites/custom').glob('*.png') if p.name not in keep_frames)
     labels = KO / 'sprites/labels_manifest.json'
     if labels.exists():
         for name, entry in json.loads(labels.read_text(encoding='utf-8')).items():
+            if name in keep_frames:
+                continue
             path = KO / 'sprites/labels' / name
             assert hashlib.sha256(path.read_bytes()).hexdigest() == entry['sha256'], name
             custom.append(path)
@@ -138,7 +203,7 @@ def main():
                     plists[(cname, info.full_path)] = pl
     plan = {}
     for row in official:
-        if row['sprite'] in KEEP_JP:
+        if row['sprite'] in KEEP_JP or row['sprite'] in keep_frames:
             continue
         hits = [k for k in plists if k[1] == row['plist'] and row['sprite'] in plists[k]['frames']]
         if not hits:
@@ -199,11 +264,79 @@ def main():
         out.write_bytes(new_bytes)
         print(cname, '->', out, out.stat().st_size, 'bytes;', len(replace), 'files replaced')
 
+    layout_src = SRC / 'layout.cpk'
+    if layout_src.is_file():
+        layout_raw = layout_src.read_bytes()
+        layout_cpk = cpk.Cpk.load_bytes(layout_raw, encoding='cp932')
+        dl_rel = 'layout/download/layout_download_common.csv'
+        store_rel = 'layout/town/layout_town_store_item_list.csv'
+        dl_info = next((i for i in layout_cpk.file_infos() if i.full_path == dl_rel), None)
+        store_info = next((i for i in layout_cpk.file_infos() if i.full_path == store_rel), None)
+        assert dl_info is not None, f'missing {dl_rel} in {layout_src}'
+        assert store_info is not None, f'missing {store_rel} in {layout_src}'
+        new_layout = cpk_inplace.patch(layout_raw, {
+            dl_rel: patch_download_layout(layout_cpk.file_bytes(dl_info.toc_index)),
+            store_rel: patch_store_item_layout(layout_cpk.file_bytes(store_info.toc_index)),
+        })
+        layout_out = OUT / 'layout.cpk'
+        layout_out.write_bytes(new_layout)
+        report['download_layout'] = 'patched'
+        report['store_item_layout'] = 'patched'
+        print('layout ->', layout_out, layout_out.stat().st_size, 'bytes; 2 files replaced')
+
+    ss_src = SRC / 'spritestudio.cpk'
+    ss_patches = {
+        'spritestudio/explore_bonus_animation/explore_bonus_animation.png': 'explore_bonus_animation.png',
+        'spritestudio/explore_result_animation/explore_result_animation2.png': 'explore_result_animation2.png',
+        'spritestudio/home_animation/home_animation.png': 'home_animation.png',
+        'spritestudio/map_townname/map_townname.png': 'map_townname.png',
+        'spritestudio/partystrage_animation/partystrage_animation.png': 'partystrage_animation.png',
+        'spritestudio/unit_animation/unit_animation.png': 'unit_animation.png',
+    }
+    ss_replace = {
+        rel: (KO / 'sprites/spritestudio' / local_name).read_bytes()
+        for rel, local_name in ss_patches.items()
+        if (KO / 'sprites/spritestudio' / local_name).is_file()
+    }
+    if ss_src.is_file() and ss_replace:
+        ss_raw = ss_src.read_bytes()
+        new_ss = cpk_inplace.patch(ss_raw, ss_replace)
+        ss_out = OUT / 'spritestudio.cpk'
+        ss_out.write_bytes(new_ss)
+        report['spritestudio_patched'] = len(ss_replace)
+        print('spritestudio ->', ss_out, ss_out.stat().st_size, 'bytes;', len(ss_replace), 'files replaced')
+
     (OUT / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
+    verify_protected_cpk_frames(SRC, OUT)
     print('text rows replaced', report.get('text_rows_replaced'), '(kept JP:', len(report.get('text_rows_kept_japanese', [])), ')',
           'buff', report.get('buff_desc'), 'bad_state', report.get('bad_state_desc'),
           'sprites', sum(report['sprites_patched'].values()), 'in', len(report['sprites_patched']), 'atlases;',
           'missing', len(report['sprites_missing']), 'resized', len(report['resized']))
+
+
+def patch_download_layout(raw: bytes) -> bytes:
+    """Widen download_label_01/02 in layout_download_common.csv so 28-char Korean lines fit on one line each."""
+    bom = b'\xef\xbb\xbf' if raw.startswith(b'\xef\xbb\xbf') else b''
+    text = raw[len(bom):].decode('utf-8')
+    old1 = '67,998,530,30,20,download_label_01,,'
+    new1 = '111,998,600,30,20,download_label_01,,'
+    old2 = '85,1034,490,30,20,download_label_02,,'
+    new2 = '111,1036,600,30,20,download_label_02,,'
+    assert old1 in text, f'missing {old1!r} in layout_download_common.csv'
+    assert old2 in text, f'missing {old2!r} in layout_download_common.csv'
+    text = text.replace(old1, new1, 1).replace(old2, new2, 1)
+    return bom + text.encode('utf-8')
+
+
+def patch_store_item_layout(raw: bytes) -> bytes:
+    """Widen town_store_item_list_name in layout_town_store_item_list.csv (162 -> 236px)."""
+    bom = b'\xef\xbb\xbf' if raw.startswith(b'\xef\xbb\xbf') else b''
+    text = raw[len(bom):].decode('utf-8')
+    old = '128,99,162,20,18,town_store_item_list_name,,'
+    new = '128,99,236,20,18,town_store_item_list_name,,'
+    assert old in text, f'missing {old!r} in layout_town_store_item_list.csv'
+    text = text.replace(old, new, 1)
+    return bom + text.encode('utf-8')
 
 
 if __name__ == '__main__':

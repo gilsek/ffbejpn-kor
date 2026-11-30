@@ -85,7 +85,7 @@ import json
 import os
 
 EVENT_GATE_TAG = '0xkoNP8U'
-EVENT_GATE_CARRIERS = ('lEHBdOEf', '6H1R9WID', '4kA1Ne05', 'Daud71Hn')
+EVENT_GATE_CARRIERS = ('lEHBdOEf', '6H1R9WID', '4kA1Ne05', 'Daud71Hn', '0D9mpGUR')
 GATE_TAB = '1'                     # qnUhs32P, 1-based; irrelevant to SealUtil, kept in the captured shape
 WINDOW_START = '1577836800'        # 2020-01-01 UTC (expired: GateScene ignores the row)
 WINDOW_END = '1609459200'          # 2021-01-01 UTC
@@ -599,7 +599,7 @@ def ensure_test_keys(server):
     import ffbe_player as fp
     import player_state as ps
     player = fp.State.player
-    if player is None:
+    if player is None or getattr(player, 'mode', '') == 'frozen':
         return []
     granted = []
     for item_id in JP_SEAL_TEST_KEY_IDS:
@@ -617,24 +617,55 @@ def ensure_test_keys(server):
     return granted
 
 
+def _open_missions_by_dungeon(missions):
+    """Return {dungeon_id: [mission_id, ...]} sorted by numeric mission id for open missions."""
+    by_dungeon = {}
+    for mid, row in missions.items():
+        if not isinstance(row, dict) or str(row.get('1C7GDEv4') or '') != '':
+            continue
+        did = str(row.get('U9iHsau3') or '')
+        if did and str(mid):
+            by_dungeon.setdefault(did, []).append(str(mid))
+    for mids in by_dungeon.values():
+        mids.sort(key=int)
+    return by_dungeon
+
+
 def _build_item_map():
-    """{mission id: key item id} for every enabled tab's area mission AND its sibling (both are served rows)."""
+    """{mission id: key item id} for every enabled tab's area mission, its sibling, and stage 2+ missions."""
+    by_dungeon = {}
+    try:
+        by_dungeon = _open_missions_by_dungeon(_master_rows('F_MISSION_MST.ndjson', 'qo3PECw6'))
+    except OSError:
+        pass
     items = {}
     for tab in sorted(SEAL_TABS):
         spec = SEAL_TABS[tab]
         if not spec['enabled']:
             continue
+        item_id = str(spec['item'])
         for entry in spec['areas']:
             for name in ('mission', 'sibling'):
                 mission_id = str(entry.get(name) or '')
                 if mission_id:
-                    items[mission_id] = str(spec['item'])
+                    items[mission_id] = item_id
+            if tab != 0:
+                for mission_id in by_dungeon.get(entry['dungeon'], ()):
+                    items[mission_id] = item_id
+    return items
+
+
+def _item_map():
+    items = _state.get('items')
+    if items is None:
+        items = _build_item_map()
+        _state['items'] = items
     return items
 
 
 def seal_item_for(mission_id):
     """The key item one entry into `mission_id` costs, or None when it is not an enabled tab's mission."""
-    return (_state.get('items') or {}).get(str(mission_id or ''))
+    return _item_map().get(str(mission_id or ''))
 
 
 def _mission_of(req):
@@ -646,7 +677,7 @@ def _mission_of(req):
         mission_id = str(rows[0].get(MISSION_KEY) or '')
         if mission_id:
             return mission_id
-    items = _state.get('items') or {}
+    items = _item_map()
     for group in req.values():
         if not isinstance(group, list):
             continue
@@ -710,6 +741,7 @@ def build_rows():
         _log('masters unavailable, no seal rows: ' + str(exc))
         _state['rows'] = []
         return _state['rows']
+    by_dungeon = _open_missions_by_dungeon(missions)
     rows = []
     for tab in sorted(SEAL_TABS):
         spec = SEAL_TABS[tab]
@@ -727,8 +759,14 @@ def build_rows():
             # carries the open date-text window; SealUtil never reads these two dates.
             period = ({'VjJQ51uG': PARADE_WINDOW[0], 'm8ivD4NX': PARADE_WINDOW[1]}
                       if area in PARADE_AREAS else {})
-            rows.append(dict(_BASE_ROW, uv60hgDW=area, U9iHsau3=dungeon, qo3PECw6=mission,
-                             mTHe6pI0=spec['rule'], **{'4yT7FUqj': art}, **period))
+            if tab != 0:
+                emit_mids = [mission] + [m for m in by_dungeon.get(dungeon, []) if m != mission]
+            else:
+                emit_mids = [mission]
+            for i, mid in enumerate(emit_mids):
+                extra = period if i == 0 else {}
+                rows.append(dict(_BASE_ROW, uv60hgDW=area, U9iHsau3=dungeon, qo3PECw6=mid,
+                                 mTHe6pI0=spec['rule'], **{'4yT7FUqj': art}, **extra))
             if sibling:
                 rows.append(dict(_BASE_ROW, uv60hgDW=area, U9iHsau3=dungeon, qo3PECw6=sibling,
                                  mTHe6pI0=spec['rule'], **{'4yT7FUqj': art}))
@@ -742,24 +780,45 @@ def build_rows():
 # VjJQ51uG <= now < m8ivD4NX, and those two are parsed by CommonUtils::convertToTime (strptime
 # "%Y-%m-%d %H:%M:%S"), so they are DATE TEXT here, not epoch. The gate display window (NTXoA6e2/7Gvw6J82)
 # stays the expired epoch of _BASE_ROW so GateScene adds no Event tile, exactly like the seal rows.
-PARADE_AREAS = ('954',)
-PARADE_WINDOW = ('2020-01-01 00:00:00', '2099-12-31 23:59:59')
+PARADE_AREAS = ('954', '2000', '2001', '2002', '2003', '2004', '2005', '2006', '2007', '2008')
+PARADE_WINDOW = ('2020-01-01 00:00:00', '2037-12-31 23:59:59')
 
 
 def _parade_rows(dungeons, missions):
+    by_dungeon = _open_missions_by_dungeon(missions)
     first = {}
     for mission_id, mission in missions.items():
         d = str(mission.get('U9iHsau3'))
         if d not in first or int(mission_id) < int(first[d]):
             first[d] = mission_id
     rows = []
+    seen = set()
+    parade_dungeons = []
     for dungeon_id, dungeon in sorted(dungeons.items()):
-        if str(dungeon.get('uv60hgDW')) not in PARADE_AREAS or str(dungeon.get('69fVGgcI')) != '1':
+        area_id = str(dungeon.get('uv60hgDW') or '')
+        if area_id not in PARADE_AREAS or str(dungeon.get('69fVGgcI')) != '1':
             continue
-        rows.append(dict(_BASE_ROW, uv60hgDW=str(dungeon.get('uv60hgDW')), U9iHsau3=dungeon_id,
-                         qo3PECw6=first.get(dungeon_id, ''), mTHe6pI0='',
+        mid = first.get(dungeon_id, '')
+        rows.append(dict(_BASE_ROW, uv60hgDW=area_id, U9iHsau3=dungeon_id,
+                         qo3PECw6=mid, mTHe6pI0='',
                          VjJQ51uG=PARADE_WINDOW[0], m8ivD4NX=PARADE_WINDOW[1]))
-    _log('parade period rows: %s' % (','.join(r['U9iHsau3'] for r in rows) or '-'))
+        parade_dungeons.append(dungeon_id)
+        if mid:
+            seen.add((area_id, mid))
+    key_count = 0
+    for dungeon_id, dungeon in sorted(dungeons.items()):
+        area_id = str(dungeon.get('uv60hgDW') or '')
+        if not dungeon.get('4TMf2Kjy') or area_id in SEAL_AREAS:
+            continue
+        for mid in by_dungeon.get(dungeon_id, ()):
+            if (area_id, mid) in seen:
+                continue
+            rows.append(dict(_BASE_ROW, uv60hgDW=area_id, U9iHsau3=dungeon_id,
+                             qo3PECw6=mid, mTHe6pI0='',
+                             VjJQ51uG=PARADE_WINDOW[0], m8ivD4NX=PARADE_WINDOW[1]))
+            seen.add((area_id, mid))
+            key_count += 1
+    _log('parade period rows: %s (+ %d key-item rows)' % (','.join(parade_dungeons) or '-', key_count))
     return rows
 
 
@@ -777,7 +836,7 @@ def parade_rows():
 
 _BASE_ROW = {
     'qnUhs32P': GATE_TAB,
-    'VjJQ51uG': WINDOW_START, 'm8ivD4NX': WINDOW_END, 'NTXoA6e2': WINDOW_START,
+    'VjJQ51uG': PARADE_WINDOW[0], 'm8ivD4NX': PARADE_WINDOW[1], 'NTXoA6e2': WINDOW_START,
     '7Gvw6J82': WINDOW_END, 'V48um7Jw': WINDOW_END,
     '4yT7FUqj': ART,
     '0iWgxc1X': '0', '45wVefcS': '', '5mouF8P1': '', 'B2FW5Qjq': '',
@@ -863,7 +922,6 @@ def install(server):
         return
     _state['server'] = server
     _state['flag_path'] = _flag_path(server)
-    build_rows()                    # validate now so a bad table shows at start-up, not on the first reply
     import ffbe_player as fp
     carriers = tuple(str(c) for c in (getattr(fp, 'EVENT_GATE_CARRIERS', None) or EVENT_GATE_CARRIERS))
     _state['carriers'] = carriers
@@ -886,7 +944,7 @@ def install(server):
 
     cs.reply_pipeline = reply_pipeline
     cs._jp_seal_room_installed = True
-    _state['items'] = _build_item_map()
+    _state['items'] = None
     # ENTRY COST: wrap the mission start/end actions (the same `serve_actions` step jp_mission wraps), so
     # the spend lands BEFORE `apply_to_reply` and the reply already carries the new bag. A wrapped request
     # whose hook raises still runs its original handler, so the battle can never be broken by the cost.
@@ -897,11 +955,27 @@ def install(server):
         original = handlers.get(rid)
 
         def handler(spec, req):
+            if original is None:
+                return spec
+            spent = None
             try:
-                hook(req)
+                spent = hook(req)
             except Exception as exc:  # noqa: BLE001 - the entry cost must never break the request
                 _log(rid + ' hook failed: %r' % (exc,))
-            return original(spec, req) if original else spec
+            try:
+                return original(spec, req)
+            except Exception:
+                if isinstance(spent, tuple) and len(spent) >= 1:
+                    try:
+                        import ffbe_player as fp
+                        import player_state as ps
+                        p = fp.State.player
+                        if p is not None:
+                            p.grant_item(ps.BAG_ITEM_TYPE, spent[0], 1)
+                            _state['charged'] = None
+                    except Exception:  # noqa: BLE001
+                        pass
+                raise
 
         handlers[rid] = handler
 
@@ -911,6 +985,5 @@ def install(server):
         wrap(rid, on_mission_end)
     enabled = ','.join('%d(%s,%s)' % (t, SEAL_TABS[t]['rule'], SEAL_TABS[t]['item'])
                        for t in sorted(SEAL_TABS) if SEAL_TABS[t]['enabled'])
-    _log('installed: tabs %s, carriers %s, test keys %s, entry cost %s'
-         % (enabled or 'none', ','.join(carriers), JP_SEAL_TEST_KEYS,
-            ', '.join('%s->%s' % pair for pair in sorted(_state['items'].items())) or 'none'))
+    _log('installed: tabs %s, carriers %s, test keys %s (lazy init)'
+         % (enabled or 'none', ','.join(carriers), JP_SEAL_TEST_KEYS))

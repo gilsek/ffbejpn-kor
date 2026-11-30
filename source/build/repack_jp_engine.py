@@ -22,7 +22,7 @@ def main():
     ap.add_argument('--out',type=Path,required=True);ap.add_argument('--only',required=True);a=ap.parse_args()
     src=a.source.resolve();out=a.out.resolve()
     assert src!=out and src not in out.parents,'입력/출력 폴더를 분리한다'
-    names=a.only.split(',');assert all(Path(n).name==n for n in names)
+    names=[Path(n).as_posix() for n in a.only.split(',')];assert all(not Path(n).is_absolute() and '..' not in Path(n).parts for n in names)
     overlay={n:(B.ROOT/'build/engine_overlay'/n).read_bytes() for n in names}
     parts=['base','split_config.arm64_v8a','split_config.ja','split_config.xhdpi']
     assert all((src/(p+'.apk')).is_file() for p in parts)
@@ -35,6 +35,7 @@ def main():
     synced_cpks={}
     with zipfile.ZipFile(base) as z:
         imyname='assets/chaquopy/app.imy'
+        buildjson='assets/chaquopy/build.json'
         with zipfile.ZipFile(io.BytesIO(z.read(imyname))) as app:
             assert b'_jp_korean.install(game.server)' in app.read('android_game.py')
             mem=io.BytesIO()
@@ -43,6 +44,12 @@ def main():
                     if info.filename in overlay or info.filename in {n[:-3]+'.pyc' for n in names if n.endswith('.py')}:continue
                     target.writestr(info,app.read(info.filename))
                 for n,data in overlay.items():target.writestr(n,data)
+        imy_bytes=mem.getvalue()
+        bj_bytes=None
+        if buildjson in z.namelist():
+            bj=json.loads(z.read(buildjson).decode('utf-8'))
+            bj.setdefault('assets',{})['app.imy']=hashlib.sha1(imy_bytes).hexdigest()
+            bj_bytes=(json.dumps(bj,indent=4)+'\n').encode('utf-8')
         unsigned=out/'base-engine-unsigned.apk'
         with zipfile.ZipFile(unsigned,'w') as target:
             for info in z.infolist():
@@ -57,19 +64,22 @@ def main():
                         synced_cpks[info.filename]=new_sha
                         print(f'SYNCED CPK: {info.filename} ({new_sha[:16]})')
                         continue
-                target.writestr(info,mem.getvalue() if info.filename==imyname else z.read(info.filename))
+                payload=imy_bytes if info.filename==imyname else bj_bytes if info.filename==buildjson and bj_bytes is not None else z.read(info.filename)
+                target.writestr(info,payload)
     B.align_sign(unsigned,out/'base.apk')
     for p in parts[1:]:shutil.copyfile(src/(p+'.apk'),out/(p+'.apk'))
-    # APK 재서명으로 바뀌는 메타데이터/엔진/동기화 CPK 외 모든 원래 항목을 대조한다.
+    # APK 재서명으로 바뀌는 메타데이터/엔진/build.json/동기화 CPK 외 모든 원래 항목을 대조한다.
     with zipfile.ZipFile(base) as old,zipfile.ZipFile(out/'base.apk') as new:
         checked=0
         for name in old.namelist():
-            if name==imyname or name.startswith('META-INF/'):continue
+            if name==imyname or name==buildjson or name.startswith('META-INF/'):continue
             if name in synced_cpks:
                 assert new.read(name)==cpk_updates[name],name
             else:
                 assert old.read(name)==new.read(name),name
             checked+=1
+        if bj_bytes is not None:
+            assert json.loads(new.read(buildjson).decode('utf-8'))['assets']['app.imy']==hashlib.sha1(new.read(imyname)).hexdigest()
         with zipfile.ZipFile(io.BytesIO(new.read(imyname))) as app:
             for name,data in overlay.items():assert app.read(name)==data
     report={'overlay':{n:hashlib.sha256(d).hexdigest() for n,d in overlay.items()},

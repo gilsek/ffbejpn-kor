@@ -1,0 +1,6 @@
+[
+  {"handler": "hide_lump_set_btn", "symbol": "_ZN12MenuTopScene6setBtnEPN7cocos2d15SpriteBatchNodeES2_iiNSt6__ndk112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEES9_S9_S9_", "kind": "replace",
+   "expect": "0xfc190fe8", "note": "jp_hide_lump.js:26"},
+  {"handler": "hide_lump_home_check", "symbol": "_ZN9HomeScene24checkAllResourceDownloadEv", "kind": "replace",
+   "expect": "0xf81e0ff3", "note": "suppress Home one-time lump download popup (LUMP_DOWNLOAD_CHECK_SWITCH_ID=10011001)"}
+]

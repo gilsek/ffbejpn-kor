@@ -1,0 +1,47 @@
+[
+  {
+    "handler": "battle_speed_enter",
+    "symbol": "_ZN13BattleManager10initializeEP11BattleScene",
+    "kind": "attach"
+  },
+  {
+    "handler": "battle_speed_exit",
+    "symbol": "_ZN11BattleSceneD2Ev",
+    "kind": "attach"
+  },
+  {
+    "handler": "battle_speed_replace_scene",
+    "symbol": "_ZN7cocos2d8Director12replaceSceneEPNS_5SceneE",
+    "kind": "attach"
+  },
+  {
+    "handler": "battle_speed_pop_scene",
+    "symbol": "_ZN7cocos2d8Director8popSceneEv",
+    "kind": "attach"
+  },
+  {
+    "handler": "battle_speed_push_scene",
+    "symbol": "_ZN7cocos2d8Director9pushSceneEPNS_5SceneE",
+    "kind": "attach"
+  },
+  {
+    "handler": "battle_speed_clear_battle",
+    "symbol": "_ZN11BattleScene11clearBattleEb",
+    "kind": "attach"
+  },
+  {
+    "handler": "battle_speed_wave_progress",
+    "symbol": "_ZN15WaveBattleScene24switchWaveBattleProgressEv",
+    "kind": "replace"
+  },
+  {
+    "handler": "battle_speed_access_php",
+    "symbol": "_ZN9GameScene9accessPhpEP11RequestData",
+    "kind": "attach"
+  },
+  {
+    "handler": "battle_speed_sched_update",
+    "symbol": "_ZN7cocos2d9Scheduler6updateEf",
+    "kind": "replace"
+  }
+]
