@@ -28,5 +28,15 @@
     "handler": "qol_mission_loop_limit_raid",
     "symbol": "_ZN17MissionRepeatUtil16getLoopLimitRaidEv",
     "kind": "replace"
+  },
+  {
+    "handler": "qol_item_mst_read_param",
+    "symbol": "_ZN15ItemMstResponse9readParamEiiPKcS1_b",
+    "kind": "attach"
+  },
+  {
+    "handler": "qol_bag_limit_frame",
+    "symbol": "_ZN9GameUtils16getLimitFrameCntEii",
+    "kind": "replace"
   }
 ]

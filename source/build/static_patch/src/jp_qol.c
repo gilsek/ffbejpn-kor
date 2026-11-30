@@ -2,6 +2,7 @@
 //   1. Login Bonus scenes auto-dismiss after ~2.0s (TotalLoginBonusScene uses stage state machine).
 //   2. Battle dialogue auto-advances after ~1.5s at 1x/2x (paused/disabled at 4x).
 #include <stdint.h>
+#include <string.h>
 #include <time.h>
 
 #include "exvkr.h"
@@ -13,6 +14,9 @@
 #define QOL_LB_TOTAL_MAX_TRIES        4
 #define QOL_BTALK_WAIT_NS   1500000000LL
 #define QOL_MISSION_LOOP_LIMIT       99
+#define QOL_ESPER_ORE_ID_MIN   106210200
+#define QOL_ESPER_ORE_ID_MAX   106211000
+#define QOL_BAG_SLOT_LIMIT         8000
 
 typedef int (*qol_lb_is_anim_fn)(void *);
 typedef void (*qol_lb_void_fn)(void *);
@@ -179,4 +183,39 @@ int exvkr_h_qol_mission_loop_limit(exvkr_ctx *c) {
 int exvkr_h_qol_mission_loop_limit_raid(exvkr_ctx *c) {
   c->x[0] = QOL_MISSION_LOOP_LIMIT;
   return 1;
+}
+
+int exvkr_h_qol_item_mst_read_param(exvkr_ctx *c) {
+  const char *key = (const char *)(uintptr_t)c->x[3];
+  const char *val = (const char *)(uintptr_t)c->x[4];
+  if (!key || !val) return 0;
+
+  if (strcmp(key, "9J6uRe8f") == 0 && strcmp(val, "999") == 0) {
+    c->x[4] = (uint64_t)(uintptr_t)"9999";
+    return 0;
+  }
+
+  if (strcmp(key, "bz6RS3pI") == 0 && strcmp(val, "0") == 0) {
+    int32_t col = (int32_t)(c->x[2] & 0xffffffffu);
+    const char *self = (const char *)(uintptr_t)c->x[0];
+    if (col > 0 && self) {
+      const char *item = *(const char *const *)(self + 0x28);
+      if (item) {
+        int32_t item_id = *(const int32_t *)(item + 0x24);
+        if (item_id >= QOL_ESPER_ORE_ID_MIN && item_id <= QOL_ESPER_ORE_ID_MAX) {
+          c->x[4] = (uint64_t)(uintptr_t)"400";
+        }
+      }
+    }
+  }
+  return 0;
+}
+
+int exvkr_h_qol_bag_limit_frame(exvkr_ctx *c) {
+  int32_t kind = (int32_t)(c->x[0] & 0xffffffffu);
+  if (kind == 10 || kind == 20 || kind == 21 || kind == 22) {
+    c->x[0] = QOL_BAG_SLOT_LIMIT;
+    return 1;
+  }
+  return 0;
 }

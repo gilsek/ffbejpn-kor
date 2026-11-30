@@ -604,6 +604,7 @@ def install(server):
     jp_arena.install()
     import jp_unit_fixes
     jp_unit_fixes.install_brave_shift_persistence()
+    install_esper_ore_sell_price()
     # Keep HOME mail (t8TPs6o2 / QB47tpMF.Ei5Kx2Bb) and mission (NI12Hvxy / WS1g0ECn) badges current on every reply.
     import capture_server as cs
     inner_pipeline = cs.reply_pipeline
@@ -3348,6 +3349,8 @@ SLOT_SHOPS = {   # shop id: (counts key, team-row token, F_TEAM_LV_MST base, ext
     '14': ('friend', 'tsT4vP7w', 'Q7Lwvb9q', 'f14WH76D'),
     '15': ('material_item', '9w3Pi6XJ', '3GFW75z9', 'K3oJ2jwP'),
 }
+BAG_SLOT_LIMIT = 8000
+BAG_EXPANDED_SHOPS = frozenset({'10', '11', '12', '13', '15'})  # exclude '14' (friend)
 
 
 def expand_slots(player, shop_id, slots):
@@ -3362,8 +3365,11 @@ def expand_slots(player, shop_id, slots):
     # APK/IPA-only updates do not refresh F_SHOP_MST.ndjson inside the data pack; keep server price aligned with client Ver41_1ks9q4Pj.dat (10 lapis).
     if str(shop_id) in SLOT_SHOPS:
         price_each = 10
-    lv = ps.team_level_mst(player.data['rank']['level']) or {}
+    lv = ps.team_level_mst((player.data.get('rank') or {}).get('level', 1)) or {}
+    base = int(lv.get(base_col) or 0)
     ext = int(lv.get(ext_col) or 0)
+    if str(shop_id) in BAG_EXPANDED_SHOPS and base < BAG_SLOT_LIMIT:
+        ext = max(ext, BAG_SLOT_LIMIT - base)
     counts = player.data.setdefault('counts', {})
     now = int(counts.get(key, 0) or 0)
     if step <= 0 or slots <= 0 or slots % step:
@@ -6130,3 +6136,33 @@ def install_esper_switch_fix(server):
         State.state_dirty = True
         print('JP compat: repaired Ramuh/Carbuncle esper ownership from mission switches', flush=True)
     print('JP compat: esper switch table fix enabled (Ramuh 7 <-> Carbuncle 4)', flush=True)
+
+
+_ESPER_ORE_SELL_GIL = '400'
+
+
+def install_esper_ore_sell_price():
+    """Allow selling esper ores (106210200..106211000) for 400 gil each in ItemSellRequest."""
+    import exvius_actions_shops as eas
+
+    if getattr(eas._product, '_jp_esper_ore_sell_wrapped', False):
+        return
+    orig_product = eas._product
+
+    def _product(kind, item_id):
+        row = orig_product(kind, item_id)
+        if not isinstance(row, dict):
+            return row
+        try:
+            if int(kind) == 20 and 106210200 <= int(str(item_id)) <= 106211000:
+                if int(str(row.get('bz6RS3pI') or '0')) <= 0:
+                    out = dict(row)
+                    out['bz6RS3pI'] = _ESPER_ORE_SELL_GIL
+                    return out
+        except (TypeError, ValueError):
+            pass
+        return row
+
+    _product._jp_esper_ore_sell_wrapped = True
+    eas._product = _product
+    print('JP compat: esper ore sell price enabled (400 gil)', flush=True)

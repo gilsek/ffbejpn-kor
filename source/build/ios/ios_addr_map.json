@@ -3967,6 +3967,46 @@
         ]
       ],
       "src": []
+    },
+    "_ZN15ItemMstResponse9readParamEiiPKcS1_b": {
+      "status": "verified",
+      "reason": "verified via 15ItemMstResponse RTTI vtable +3; identical prologue & this+0x28 ItemMst*",
+      "android_elf": "0x1df0038",
+      "ios_va": "0x10025d984",
+      "ios_off": "0x25d984",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "rtti_vtable_slot+3"
+      ],
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_item_mst_read_param",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN9GameUtils16getLimitFrameCntEii": {
+      "status": "verified",
+      "reason": "verified via ShopExtensionSelectScene::initialize bl & identical switch(10,20,21,22,27)",
+      "android_elf": "0x1484ef0",
+      "ios_va": "0x1000ea230",
+      "ios_off": "0xea230",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_bl_ShopExtensionSelectScene"
+      ],
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_bag_limit_frame",
+          "replace"
+        ]
+      ],
+      "src": []
     }
   },
   "c_helpers": {

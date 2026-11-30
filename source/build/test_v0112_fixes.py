@@ -415,6 +415,71 @@ class TestV0112Fixes(unittest.TestCase):
             for tok in want_toks:
                 self.assertIn(tok, last_drops, f'{mid} missing {tok} in {last_drops}')
 
+    def test_11_esper_ore_sellable(self):
+        import exvius_actions_shops as eas
+        jp_compat.install_esper_ore_sell_price()
+        p = self._fresh_player()
+        gil0 = int(p.currencies.get('gil') or 0)
+        for ore_id in (106210200, 106210300, 106211000):
+            p.grant_item(20, ore_id, 5)
+        p.grant_item(20, 101000100, 2)  # 포션 (bz6RS3pI=10)
+
+        # Valid esper ore sale: 400 gil each -> 3 * 400 + 2 * 400 = 2000 gil
+        req_ok = {'2tHu3Chy': [{
+            '8X7LwE3r': '20:106210200:3,20:106210300:2',
+            '97h4mIQo': '2000',
+        }]}
+        eas.item_sell({}, req_ok)
+        self.assertEqual(p.item_count(20, 106210200), 2)
+        self.assertEqual(p.item_count(20, 106210300), 3)
+        self.assertEqual(int(p.currencies.get('gil') or 0), gil0 + 2000)
+
+        # Mismatched price (0 gil) must still be refused
+        req_bad = {'2tHu3Chy': [{
+            '8X7LwE3r': '20:106211000:1',
+            '97h4mIQo': '0',
+        }]}
+        out_bad = eas.item_sell({'SENTINEL': 1}, req_bad)
+        self.assertEqual(out_bad.get('SENTINEL'), 1)
+        self.assertEqual(p.item_count(20, 106211000), 5)
+
+        # Normal item (Potion, 10 gil) regression check
+        req_pot = {'2tHu3Chy': [{
+            '8X7LwE3r': '20:101000100:2',
+            '97h4mIQo': '20',
+        }]}
+        eas.item_sell({}, req_pot)
+        self.assertEqual(p.item_count(20, 101000100), 0)
+        self.assertEqual(int(p.currencies.get('gil') or 0), gil0 + 2020)
+
+    def test_12_bag_slot_expansion_cap_8000(self):
+        p = self._fresh_player()
+        p.currencies['lapis_free'] = 100000
+
+        # Shop '11' (item): base 1400 -> can expand +6600 (total 8000), refuse +5 over 8000
+        res_item = jp_compat.expand_slots(p, '11', 6600)
+        self.assertNotIn('refused', res_item, res_item)
+        self.assertEqual(int(p.data['counts']['item']), 6600)
+        res_item_over = jp_compat.expand_slots(p, '11', 5)
+        self.assertIn('refused', res_item_over)
+        self.assertEqual(int(p.data['counts']['item']), 6600)
+
+        # Shop '10' (unit): base 1000 -> can expand +7000 (total 8000), refuse +5 over 8000
+        res_unit = jp_compat.expand_slots(p, '10', 7000)
+        self.assertNotIn('refused', res_unit, res_unit)
+        self.assertEqual(int(p.data['counts']['unit_add']), 7000)
+        res_unit_over = jp_compat.expand_slots(p, '10', 5)
+        self.assertIn('refused', res_unit_over)
+        self.assertEqual(int(p.data['counts']['unit_add']), 7000)
+
+        # Shop '14' (friend): keep original F_TEAM_LV_MST ext cap (100), refuse +105
+        res_friend_ok = jp_compat.expand_slots(p, '14', 100)
+        self.assertNotIn('refused', res_friend_ok, res_friend_ok)
+        self.assertEqual(int(p.data['counts']['friend']), 100)
+        res_friend_over = jp_compat.expand_slots(p, '14', 5)
+        self.assertIn('refused', res_friend_over)
+        self.assertEqual(int(p.data['counts']['friend']), 100)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
