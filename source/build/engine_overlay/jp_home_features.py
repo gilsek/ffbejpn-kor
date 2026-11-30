@@ -118,7 +118,7 @@ def home_parade_rows():
             'XY5ZfS0w': OPEN_UNTIL,
             '0dh7yRIN': OPEN_UNTIL,
             'RdV4nK8w': '0',
-            'td06MKEX': '65000',
+            'td06MKEX': '65077',
         },
         {
             'uv60hgDW': DV_ABYSS_HOME_AREA,
@@ -132,7 +132,7 @@ def home_parade_rows():
             'XY5ZfS0w': OPEN_UNTIL,
             '0dh7yRIN': OPEN_UNTIL,
             'RdV4nK8w': '2',
-            'td06MKEX': '65000',
+            'td06MKEX': '68009',
         },
     ]
 

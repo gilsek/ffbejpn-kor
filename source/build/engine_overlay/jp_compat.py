@@ -552,6 +552,11 @@ def install(server):
         jp_home_features.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP home features NOT installed (%r)' % (exc,), flush=True)
+    try:
+        import jp_parade_rewards
+        jp_parade_rewards.install(server)
+    except Exception as exc:  # noqa: BLE001
+        print('JP parade rewards NOT installed (%r)' % (exc,), flush=True)
     # Home-quest (SP challenge) detail WebView: F_URL_MST SP_CHALLENGE_DETAIL_URL posts to
     # `<WEB>/lapis/app/php/web/statics/spChallenge.php`, which the engine had no page for -- 404 and a blank
     # panel on the device (2026-11-20 16:33:19). jp_sp_detail answers it with the served groups' missions.
@@ -4512,6 +4517,10 @@ def _jp_gate_parade_events(inner):
         if not present:
             return out
         out = dict(out)
+        try:
+            from jp_parade_rewards import parade_schedule_for_area
+        except Exception:  # noqa: BLE001
+            parade_schedule_for_area = lambda _a: '65000'
         out['gXrD1h58'] = [{'uv60hgDW': area, 'L84eYzxv': '650001', 'D1GdY4Vh': '1',
                             'VjJQ51uG': '2020-01-01 00:00:00', 'm8ivD4NX': JP_GATE_WINDOW_END,
                             'BGFw7qi4': JP_GATE_WINDOW_END, '2oL4dNFy': JP_GATE_WINDOW_END,
@@ -4519,7 +4528,8 @@ def _jp_gate_parade_events(inner):
                             # +0xa8 is XY5ZfS0w (ParadeEventInfoResponse::readParam 0x1dc3de0), the date
                             # touchEnded compares with now; empty -> 0 -> notice -3993 "최신 개최 정보..."
                             'XY5ZfS0w': JP_GATE_WINDOW_END, '0dh7yRIN': JP_GATE_WINDOW_END,
-                            'RdV4nK8w': '2' if 2000 <= int(area) <= 2008 else '0', 'td06MKEX': '65000'}
+                            'RdV4nK8w': '2' if 2000 <= int(area) <= 2008 else '0',
+                            'td06MKEX': parade_schedule_for_area(area)}
                            for area in sorted(present, key=lambda a: (0 if a == '2512' else 1 if a == '2008' else 2, int(a)))]
         return out
 
