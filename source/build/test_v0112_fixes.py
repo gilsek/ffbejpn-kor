@@ -480,6 +480,135 @@ class TestV0112Fixes(unittest.TestCase):
         self.assertIn('refused', res_friend_over)
         self.assertEqual(int(p.data['counts']['friend']), 100)
 
+    def test_13_bs_sublimation_skill_awakening(self):
+        p = self._fresh_player()
+        tifa = p.grant_unit('207000317', granted_rarity=7)
+        other = p.grant_unit('100000105', granted_rarity=5)
+        iid = str(tifa['instance_id'])
+        p.add_currency('gil', 1_000_000)
+        for mat_id, cnt in ((271001300, 100), (271001400, 50), (260000010, 50)):
+            p.grant_item(20, mat_id, cnt)
+
+        # Tier 1 -> 2 (236134 -> 236135) and Tier 2 -> 3 (236135 -> 236136) for BS-exclusive ability
+        for rid in ('300000057', '300000058'):
+            req = {'NcI0GgU9': [{'6uIYE15X': iid, 'SJ56uhz2': rid, 'yjY4GK3X': '2'}]}
+            raw_out = ea.HANDLERS['s48Qzvhd']({}, req)
+            out = p.apply_to_reply(raw_out, reply_id='s48Qzvhd')
+            self.assertNotIn('B71MekS8', out)
+            self.assertIn('j0e1xIv9', out)
+
+        rows = {(r['og2GHy49'], r['1MH7Na23']): r['6bHxDEL0'] for r in out['j0e1xIv9']}
+        self.assertEqual(rows.get((iid, '236134')), '236136')
+        self.assertEqual(p.data['exvius_sublimation']['skills'][iid]['236134'], '236136')
+
+        # Unrelated unit must still be refused
+        bad_req = {'NcI0GgU9': [{'6uIYE15X': str(other['instance_id']), 'SJ56uhz2': '300000057', 'yjY4GK3X': '2'}]}
+        bad_out = ea.HANDLERS['s48Qzvhd']({}, bad_req)
+        self.assertNotIn('j0e1xIv9', bad_out)
+
+    def test_14_collab_raid_increase_stats_normalized(self):
+        for mid in ('64100101', '64100103', '63800101', '65300101'):
+            b = bc.assemble(mid)
+            self.assertIsInstance(b, dict)
+            parts = b.get('bV34YIJQ') or []
+            self.assertTrue(parts, f'missing bV34YIJQ for {mid}')
+            self.assertEqual(parts[0].get('fh31sk7B'), '100', mid)
+            self.assertEqual(parts[0].get('Pn5w9dfh'), '5', mid)
+            self.assertEqual(parts[0].get('T8xMDAZ4'), '5', mid)
+
+        # Non-allowlisted area 4480 must remain untouched
+        b4480 = bc.assemble('44800101')
+        self.assertIsInstance(b4480, dict)
+        self.assertGreaterEqual(int(b4480['bV34YIJQ'][0]['fh31sk7B']), 100_000_000)
+
+    def test_15_nv_starlight_elena_in_gacha(self):
+        ga_path = os.path.join(OVERLAY, 'gacha_authored.json')
+        with open(ga_path, encoding='utf-8') as fh:
+            ga = json.load(fh)
+        by_id = {str(b['id']): set() for b in ga.get('banners', [])}
+        for b in ga.get('banners', []):
+            bid = str(b['id'])
+            pool = b.get('pool')
+            if isinstance(pool, list):
+                by_id[bid].update(str(u.get('unit_id')) for u in pool)
+            elif isinstance(pool, dict):
+                for t in pool.get('tiers', []):
+                    by_id[bid].update(str(u.get('unit_id')) for u in t.get('units', []))
+        self.assertIn('401008607', by_id.get('99100013', set()))
+        self.assertIn('401008607', by_id.get('99200000', set()))
+        self.assertIn('401008507', by_id.get('99200000', set()))
+        self.assertIn('401008707', by_id.get('99200000', set()))
+
+        html_path = os.path.join(ROOT, 'docs', 'gacha-table.html')
+        with open(html_path, encoding='utf-8') as fh:
+            html = fh.read()
+        self.assertIn('401008607', html)
+
+    def test_16_crash_report_whitelist_and_optout(self):
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import jp_account_sync
+        import jp_crash_report
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state_dir = root / 'state'
+            state_dir.mkdir(parents=True)
+            (state_dir / 'campaign.json').write_text('{"identity":{"user_id":"999999"}}', encoding='utf-8')
+            jp_account_sync.save_config(state_dir, {
+                'server_url': 'https://ffbekr.gilsek.me',
+                'sync_key': 'EXV-SECRET-KEY-1234',
+                'pin': '9876',
+                'crash_report': True,
+            })
+
+            dump_text = (
+                'sig=SIGSEGV\nsi_code=1\nfault=0x18\n'
+                'pc=game+0x123456\nlr=game+0x654321\nsp=0x7fff0000\nfp=0x7fff0020\n'
+                'f0=game+0x111111\nf1=exvkr+0x2220\n'
+            )
+            payload = jp_crash_report.build_native_payload(dump_text, app_version='0.1.18')
+            self.assertIsNotNone(payload)
+            serialized = json.dumps(payload)
+            for forbidden in ('EXV-SECRET-KEY-1234', '9876', '999999', 'campaign'):
+                self.assertNotIn(forbidden, serialized)
+            self.assertEqual(set(payload.keys()), {
+                'kind', 'app_version', 'platform', 'os_version', 'fingerprint', 'summary', 'detail',
+            })
+
+            # Opt-out must delete pending dump without calling HTTP
+            pending = root / jp_crash_report.PENDING_FILENAME
+            pending.write_text(dump_text, encoding='utf-8')
+            jp_account_sync.set_crash_report(state_dir, False)
+            with patch.object(jp_account_sync, '_http_request') as mock_http:
+                jp_crash_report._upload_pending_once(state_dir)
+                mock_http.assert_not_called()
+            self.assertFalse(pending.exists())
+
+            # Retry meta cleanup after MAX_RETRIES
+            jp_account_sync.set_crash_report(state_dir, True)
+            pending.write_text(dump_text, encoding='utf-8')
+            meta = root / jp_crash_report.META_FILENAME
+            meta.write_text(json.dumps({'attempts': 2, 'first_try_at': 9999999999.0}), encoding='utf-8')
+            with patch.object(jp_account_sync, '_http_request', side_effect=RuntimeError('net err')):
+                jp_crash_report._upload_pending_once(state_dir)
+            self.assertFalse(pending.exists())
+            self.assertFalse(meta.exists())
+
+            # Cooldown + session cap on Python exception hook
+            srv = SimpleNamespace(st=SimpleNamespace(STATE_FILE=str(state_dir / 'campaign.json')))
+            jp_crash_report._LAST_REPORT_TS.clear()
+            jp_crash_report._SESSION_REPORT_COUNT = 0
+            with patch.object(jp_account_sync, '_http_request', return_value=(201, {}, b'{"ok":true}')):
+                try:
+                    raise KeyError('secret_user_id_should_not_appear_if_not_used')
+                except KeyError as exc:
+                    self.assertTrue(jp_crash_report.report_python_exception(srv, exc, req_id='BtlStart'))
+                    # Same fingerprint within 5 min cooldown -> skipped
+                    self.assertFalse(jp_crash_report.report_python_exception(srv, exc, req_id='BtlStart'))
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

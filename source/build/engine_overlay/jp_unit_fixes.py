@@ -401,6 +401,40 @@ def _scrub_special_parties(player):
         player.dirty = True
 
 
+_SUBLIMATION_JPW_CACHE: tuple[int, dict[str, list[tuple[str, str]]]] | None = None
+
+
+def _unit_sublimation_family(master_id: str, units_table: dict) -> set[str]:
+    """Return all form/series IDs (base, series, Brave Shift, NV+) belonging to `master_id`."""
+    global _SUBLIMATION_JPW_CACHE
+    tid = id(units_table)
+    if _SUBLIMATION_JPW_CACHE is None or _SUBLIMATION_JPW_CACHE[0] != tid:
+        by_jpw: dict[str, list[tuple[str, str]]] = {}
+        for uid, u in units_table.items():
+            if not isinstance(u, dict):
+                continue
+            jpw = str(u.get(UM_NV_SERIES) or '')
+            if jpw and jpw != '0':
+                by_jpw.setdefault(jpw, []).append((str(uid), str(u.get(UM_SERIES) or '')))
+        _SUBLIMATION_JPW_CACHE = (tid, by_jpw)
+    by_jpw = _SUBLIMATION_JPW_CACHE[1]
+
+    mid = str(master_id)
+    seeds = {mid}
+    master = units_table.get(mid)
+    if isinstance(master, dict):
+        w = str(master.get(UM_SERIES) or '')
+        if w and w != '0':
+            seeds.add(w)
+    out = set(seeds)
+    for s in seeds:
+        for rel_id, rel_w in by_jpw.get(s, ()):
+            out.add(rel_id)
+            if rel_w and rel_w != '0':
+                out.add(rel_w)
+    return out
+
+
 def install(server):
     import exvius_actions as ea
     import exvius_actions_shops as sh
@@ -848,26 +882,70 @@ def install(server):
         ea.HANDLERS['k6NI9Tm1'] = unit_ex_class_up
         sh.unit_ex_class_up = unit_ex_class_up
 
-    # --- 2a. Sublimation skill: allow magic (yjY4GK3X == '1') when F_MAGIC_MST owns the base skill ---
+    # --- 2a. Sublimation skill: allow magic (yjY4GK3X == '1') and BS/NV+ form recipes -------------
     orig_sublimation_skill = sh.HANDLERS.get(SUBLIMATION_SKILL_REQUEST)
     if orig_sublimation_skill is not None and not getattr(orig_sublimation_skill, '_jp_unit_fixes_wrapped', False):
-        def sublimation_skill_wrapped(spec, req):
-            if isinstance(req, dict):
-                node = ea._node(req, 'NcI0GgU9')
-                if isinstance(node, dict) and str(node.get('yjY4GK3X') or '') == '1':
-                    rid = str(node.get('SJ56uhz2') or '')
-                    recipe = sh._table('F_SUBLIMATION_RECIPE_MST', 'SJ56uhz2').get(rid)
-                    if recipe is not None:
-                        base_skill = str(recipe.get('hxu12ZFS') or '')
-                        if base_skill and base_skill in sh._table('F_MAGIC_MST', 'QV1HE7Wq'):
-                            req = _copy.deepcopy(req)
-                            req['NcI0GgU9'][0]['yjY4GK3X'] = '2'
-            return orig_sublimation_skill(spec, req)
+        @sh._action
+        def jp_sublimation_skill(spec, req):
+            from ffbe_player import score_quest_action
+            n = sh._node(req, 'NcI0GgU9') or {}
+            iid = str(n.get('6uIYE15X', ''))
+            unit = sh._unit(iid)
+            recipes = sh._table('F_SUBLIMATION_RECIPE_MST', 'SJ56uhz2')
+            row = recipes.get(str(n.get('SJ56uhz2')))
+            sh._require(row is not None, 'unknown sublimation recipe')
+            skill_type = sh._int(n.get('yjY4GK3X'), 1)
+            if skill_type == 1:
+                base_skill = str(row.get('hxu12ZFS') or '')
+                sh._require(
+                    bool(base_skill) and base_skill in sh._table('F_MAGIC_MST', 'QV1HE7Wq'),
+                    'skill type mismatch',
+                )
+            else:
+                sh._require(skill_type == 2, 'skill type mismatch')
+            if str(row['59kRbpKz']) != '0':
+                acquired = State.player.data.get('exvius_exbonus', {}).get('units', {}).get(iid, {}).get('details', {})
+                bonuses = sh._rows('F_UNIT_EX_BONUS_MST')
+                sh._require(
+                    any(
+                        str(b['xm7c08IS']) == '8'
+                        and str(b['xHZj7Va5']) == str(row['SJ56uhz2'])
+                        and int(acquired.get(str(b['L3Nx1Jpb']), 0)) > 0
+                        for b in bonuses
+                    ),
+                    'the EX-bonus enhancement limit has not been unlocked',
+                )
+            units_table = sh._table('F_UNIT_MST', UM_ID)
+            _ = units_table[str(unit['master_id'])]
+            allowed = {x for x in str(row['25oxcKwN']).split(',') if x}
+            family = _unit_sublimation_family(str(unit['master_id']), units_table)
+            sh._require(bool(family & allowed), 'unit is not allowed for this recipe')
+            state = _copy.deepcopy(sh._feature('sublimation'))
+            skills = state.setdefault('skills', {}).setdefault(iid, {})
+            before, after = str(row['hxu12ZFS']), str(row['Q1n9iYgz'])
+            root = next((r for r, current in skills.items() if str(current) == before), before)
+            if str(skills.get(root, '')) == after:
+                return sh._reply(spec)
+            predecessors = {str(r['Q1n9iYgz']): str(r['hxu12ZFS']) for r in recipes.values()}
+            sh._require(root in skills or before not in predecessors, 'previous skill tier has not been learned')
+            sh._require(root not in skills or str(skills[root]) == before, 'skill recipe is stale')
+            tier, previous = 1, before
+            while previous != root and tier < 5 and previous in predecessors:
+                previous = predecessors[previous]
+                tier += 1
+            sh._pay(sh._triples(row['HS7V6Ww1']), sh._int(row['7UR4J2SE']))
+            skills[root] = after
+            sh._store('sublimation', state)
+            if previous == root:
+                score_quest_action('1', param=str(tier))
+            out = sh._reply(spec)
+            out['j0e1xIv9'] = [{'og2GHy49': iid, '1MH7Na23': root, '6bHxDEL0': after}]
+            return out
 
-        sublimation_skill_wrapped._jp_unit_fixes_wrapped = True
-        sh.HANDLERS[SUBLIMATION_SKILL_REQUEST] = sublimation_skill_wrapped
-        ea.HANDLERS[SUBLIMATION_SKILL_REQUEST] = sublimation_skill_wrapped
-        sh.sublimation_skill = sublimation_skill_wrapped
+        jp_sublimation_skill._jp_unit_fixes_wrapped = True
+        sh.HANDLERS[SUBLIMATION_SKILL_REQUEST] = jp_sublimation_skill
+        ea.HANDLERS[SUBLIMATION_SKILL_REQUEST] = jp_sublimation_skill
+        sh.sublimation_skill = jp_sublimation_skill
 
     # --- 2b. ★7 -> NV awakening: JP 11.0.0 does not require Lv 120 or STMR 100% -------------------
     # Upstream exvius_actions_shops._awaken_unit(plus=False) enforces GL's max_level and STMR 100%

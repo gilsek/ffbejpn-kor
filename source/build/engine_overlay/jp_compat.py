@@ -647,6 +647,11 @@ def install(server):
         except Exception:
             pass
     print('JP compat: HOME mail and mission badges synced on every reply', flush=True)
+    try:
+        import jp_crash_report
+        jp_crash_report.install(server)
+    except Exception as exc:  # noqa: BLE001
+        print('JP compat: crash reporter skipped (%r)' % (exc,), flush=True)
 
 
 # --- Unit fusion batches (UnitMixRequest UiSC9y8R -> f08du6EW, 2026-11-20) ---------------------------------------

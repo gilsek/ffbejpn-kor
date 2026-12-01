@@ -61,6 +61,7 @@ typedef int (*exvkr_handler)(exvkr_ctx *c);
 uintptr_t exvkr_base(void);              // libgame.so load address
 const char *exvkr_files_dir(void);       // "/data/data/<pkg>/files/"
 int exvkr_should_log(unsigned n);        // 1..5, then powers of two
+void jp_crash_dump_init(void);           // install native crash dumper once
 #define EXVKR_PTR(off) ((void *)(exvkr_base() + (off)))
 #define EXVKR_FN(type, off) ((type)(exvkr_base() + (off)))
 

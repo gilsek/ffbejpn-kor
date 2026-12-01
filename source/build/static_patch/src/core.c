@@ -53,6 +53,7 @@ const char *exvkr_files_dir(void) {
 __attribute__((constructor)) static void exvkr_ios_ctor(void) {
   g_base = (uintptr_t)_dyld_get_image_header(0);
   if (g_base) *(uintptr_t *)(g_base + EXVKR_IOS_SLOT_FN_OFF) = (uintptr_t)&exvkr_dispatch;
+  jp_crash_dump_init();
   EXVKR_LOG("SHIM_READY_IOS base=%p sites=%d files=%s", (void *)g_base, EXVKR_SITE_COUNT, exvkr_files_dir());
 }
 #endif
@@ -65,6 +66,7 @@ __attribute__((visibility("default"))) int exvkr_dispatch(int id, exvkr_ctx *c) 
     Dl_info info;
     if (dladdr(__builtin_return_address(0), &info) && info.dli_fbase) g_base = (uintptr_t)info.dli_fbase;
 #endif
+    jp_crash_dump_init();
     EXVKR_LOG("SHIM_READY base=%p sites=%d files=%s", (void *)g_base, EXVKR_SITE_COUNT, exvkr_files_dir());
   }
   if (!g_base || id <= 0 || id > EXVKR_SITE_COUNT || !exvkr_table[id]) return 0;

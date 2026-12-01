@@ -31,13 +31,9 @@ JP_FROM = '20240901'
 SEASON5 = '20241227'          # altema storykouryakuitiran-20949: 5th season added after the 2024-12-27 maintenance
 DEVICE_FILES = 'exvius/data/static'   # relative to /data/data/<pkg>/files
 # JP F_UNIT_MST id -> different character in the engine's Global F_UNIT_MST (name and stats both differ)
-# NOTE: Engine now uses JP F_UNIT_MST.ndjson; 401014207/14307/14507/14607 (Duane/Elena/Hyoh/Richt) were removed from
-# ID_CONFLICT so their NV (*07) forms appear natively instead of falling back to NV+ (*27).
-ID_CONFLICT = {
-    '401008507',               # JP ヨシキリ / GL Kaito
-    '401008607',               # JP スターライトエレナ / GL Godrea
-    '401008707',               # JP イバラ / GL Emperor Foo
-}
+# NOTE: Engine now uses JP F_UNIT_MST.ndjson; all former GL-conflict IDs (401008507 ヨシキリ,
+# 401008607 スターライトエレナ, 401008707 イバラ, 401014207/14307/14507/14607) are native JP NV units.
+ID_CONFLICT: set[str] = set()
 
 os.environ.update(GACHA_ONLY='all', GACHA_CAMPAIGN='all', GACHA_STANDARD='1', GACHA_CATALOGUE='1',
                   GACHA_COMMUNITY='1', GACHA_NAMED='1', EXVIUS_SUMMON_ARCHIVE='1',

@@ -722,6 +722,19 @@ def _handle_sync_action(server, op: str, payload: dict) -> str | None:
         out = jp_account_sync.set_auto_sync(state_dir, bool(payload.get('enabled', True)))
         return json.dumps(out, ensure_ascii=False)
 
+    if op == 'sync_set_crash_report':
+        enabled = bool(payload.get('enabled', True))
+        with server.STATE_LOCK:
+            state_dir = _state_dir(server)
+        out = jp_account_sync.set_crash_report(state_dir, enabled)
+        if not enabled:
+            try:
+                import jp_crash_report
+                jp_crash_report.clear_pending(state_dir)
+            except Exception:
+                pass
+        return json.dumps(out, ensure_ascii=False)
+
     if op == 'sync_background_push':
         pushed = _run_auto_push_now(server, reason='background')
         return json.dumps({'ok': True, 'pushed': pushed}, ensure_ascii=False)

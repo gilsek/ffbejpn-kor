@@ -20,7 +20,7 @@ EXCLUDE_EXTS = {
     '.pyc', '.pyo', '.apk', '.ipa', '.so', '.dylib', '.a', '.o', '.dll',
     '.exe', '.jar', '.jks', '.keystore', '.p12', '.mobileprovision',
     '.cpk', '.dat', '.zip', '.tar', '.gz', '.7z', '.png', '.jpg', '.jpeg',
-    '.webp', '.acb', '.awb', '.ttf', '.otf', '.db', '.sqlite',
+    '.webp', '.acb', '.awb', '.ttf', '.otf', '.db', '.sqlite', '.env',
 }
 
 MAX_FILE_BYTES = 25 * 1024 * 1024  # 25 MB safety guard (GitHub limit 100 MB)
@@ -28,6 +28,7 @@ MAX_FILE_BYTES = 25 * 1024 * 1024  # 25 MB safety guard (GitHub limit 100 MB)
 PRESERVE_REL = {'LICENSE', 'README.md'}
 EXCLUDE_REL = {
     'translations/chapter1-ko/test_deepseek.py',  # hardcoded test API key; never publish
+    'tools/sync_worker/.env',
 }
 
 SECRET_PATTERNS = (
@@ -35,6 +36,7 @@ SECRET_PATTERNS = (
     ('GitHub classic token', re.compile(r'ghp_[A-Za-z0-9]{20,}')),
     ('GitHub fine-grained token', re.compile(r'github_pat_[A-Za-z0-9_]{20,}')),
     ('OpenAI/DeepSeek key', re.compile(r'sk-[A-Za-z0-9]{20,}')),
+    ('Cloudflare API token', re.compile(r'cfut_[A-Za-z0-9_-]{20,}')),
     ('Private key block', re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----')),
     ('Keystore password', re.compile(r'(?:storepass|keypass)\s*[=:]\s*["\']?(?!\$\{|<|os\.environ)[A-Za-z0-9!@#$%^&*_-]{6,}', re.I)),
 )

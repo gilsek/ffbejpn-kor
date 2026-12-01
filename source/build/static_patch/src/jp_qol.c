@@ -2,6 +2,7 @@
 //   1. Login Bonus scenes auto-dismiss after ~2.0s (TotalLoginBonusScene uses stage state machine).
 //   2. Battle dialogue auto-advances after ~1.5s at 1x/2x (paused/disabled at 4x).
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -16,6 +17,7 @@
 #define QOL_MISSION_LOOP_LIMIT       99
 #define QOL_ESPER_ORE_ID_MIN   106210200
 #define QOL_ESPER_ORE_ID_MAX   106211000
+#define QOL_ESPER_ORE_SELL_GIL       400
 #define QOL_BAG_SLOT_LIMIT         8000
 
 typedef int (*qol_lb_is_anim_fn)(void *);
@@ -204,6 +206,28 @@ int exvkr_h_qol_item_mst_read_param(exvkr_ctx *c) {
         int32_t item_id = *(const int32_t *)(item + 0x24);
         if (item_id >= QOL_ESPER_ORE_ID_MIN && item_id <= QOL_ESPER_ORE_ID_MAX) {
           c->x[4] = (uint64_t)(uintptr_t)"400";
+        }
+      }
+    }
+  }
+
+  // picojson iterates keys via std::map (alphabetical order), so "bz6RS3pI" often runs before
+  // "tL6G9egd" when item+0x24 is still 0; also patch item+0x50 when "tL6G9egd" arrives.
+  if (strcmp(key, "tL6G9egd") == 0) {
+    int32_t col = (int32_t)(c->x[2] & 0xffffffffu);
+    const char *self = (const char *)(uintptr_t)c->x[0];
+    if (col > 0 && self) {
+      int32_t item_id = atoi(val);
+      if (item_id >= QOL_ESPER_ORE_ID_MIN && item_id <= QOL_ESPER_ORE_ID_MAX) {
+        char *item = *(char **)(self + 0x28);
+        if (item && *(int32_t *)(item + 0x50) == 0) {
+          *(int32_t *)(item + 0x50) = QOL_ESPER_ORE_SELL_GIL;
+          static int logged;
+          if (!logged) {
+            logged = 1;
+            EXVKR_LOG("QOL_ESPER_ORE patched sellGil=%d for item_id=%d (col=%d)",
+                      QOL_ESPER_ORE_SELL_GIL, item_id, col);
+          }
         }
       }
     }

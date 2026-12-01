@@ -44,6 +44,17 @@ _authored_cache: dict | None = None
 _jp_break_cache: dict[str, dict] | None = None
 _jp_ai_fixes_cache: dict[str, dict] | None = None
 
+_RAID_INCREASE_NORMALIZE_AREAS = frozenset({'6380', '6390', '6410', '6530'})
+_RAID_INCREASE_IDS = frozenset({'36', '37', '38'})
+_RAID_BASE_HP_THRESHOLD = 100_000_000
+_RAID_NORMALIZED_BASE = {
+    'fh31sk7B': '100',
+    '9NBV1XCS': '100',
+    'Pn5w9dfh': '5',
+    '84FJM3PD': '100',
+    'T8xMDAZ4': '5',
+}
+
 
 def _jp_break_parts() -> dict[str, dict]:
     global _jp_break_cache
@@ -103,6 +114,43 @@ def _apply_part_ai_fixes(bundle):
     return bundle
 
 
+def _normalize_raid_increase_stats(bundle, mission):
+    """Normalize inflated raid boss base stats when MissionIncreaseMst (36/37/38) scales Lv1-3."""
+    if not isinstance(bundle, dict) or not isinstance(bundle.get('bV34YIJQ'), list):
+        return bundle
+    from player_state import mission_row
+    row = mission_row(str(mission))
+    if not isinstance(row, dict):
+        return bundle
+    area = str(row.get('uv60hgDW') or '')
+    inc = str(row.get('9Ahc8Vqn') or '')
+    if (
+        area not in _RAID_INCREASE_NORMALIZE_AREAS
+        or str(row.get('Esxe71j3') or '') != '21'
+        or inc not in _RAID_INCREASE_IDS
+    ):
+        return bundle
+    new_parts = []
+    changed = False
+    for part in bundle['bV34YIJQ']:
+        if isinstance(part, dict):
+            try:
+                hp = int(part.get('fh31sk7B') or 0)
+            except (TypeError, ValueError):
+                hp = 0
+            if hp >= _RAID_BASE_HP_THRESHOLD:
+                updated = dict(part)
+                updated.update(_RAID_NORMALIZED_BASE)
+                new_parts.append(updated)
+                changed = True
+                continue
+        new_parts.append(part)
+    if changed:
+        bundle['bV34YIJQ'] = new_parts
+        _note(f'battle: normalized raid base stats for {mission} (area={area}, inc={inc})')
+    return bundle
+
+
 def _load_authored(authored, default_path):
     global _authored_cache
     if authored is not None:
@@ -156,7 +204,7 @@ def _jp_derived(mission, authored):
         row = mission_row(mid)
         if row:
             bundle['1IfDqR4n'] = [copy.deepcopy(row)]
-    return _apply_part_ai_fixes(bundle)
+    return _normalize_raid_increase_stats(_apply_part_ai_fixes(bundle), mid)
 
 
 def install(server=None):
@@ -206,7 +254,7 @@ def install(server=None):
                       % mid)
 
         try:
-            return _apply_part_ai_fixes(inner_assemble(mission, *args, **kwargs))
+            return _normalize_raid_increase_stats(_apply_part_ai_fixes(inner_assemble(mission, *args, **kwargs)), mid)
         except (SystemExit, Exception) as exc:  # defensively: the upstream call already catches these
             _note('battle: derived bundle unavailable for %s (%r)' % (mid, exc))
             return None

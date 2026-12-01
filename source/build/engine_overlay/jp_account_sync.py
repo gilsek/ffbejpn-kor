@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 
 DEFAULT_SERVER_URL = 'https://ffbekr.gilsek.me'
-USER_AGENT = 'ExviusKR/0.1.8'
+USER_AGENT = 'ExviusKR/0.1.18'
 KEY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 ENC_MAGIC = b'EXV1'
 MAX_SYNC_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
@@ -132,6 +132,7 @@ def load_config(state_dir: Path) -> dict:
         'device_name': '',
         'last_sync_at': '',
         'auto_sync': True,
+        'crash_report': True,
         'last_pushed_sha256': '',
     }
     if p.is_file():
@@ -143,6 +144,7 @@ def load_config(state_dir: Path) -> dict:
             if not cfg.get('server_url'):
                 cfg['server_url'] = DEFAULT_SERVER_URL
             cfg['auto_sync'] = bool(cfg.get('auto_sync', True))
+            cfg['crash_report'] = bool(cfg.get('crash_report', True))
             with _CFG_CACHE_LOCK:
                 _CFG_CACHE[cache_key] = (st.st_mtime_ns, st.st_size, dict(cfg))
             return cfg
@@ -151,6 +153,7 @@ def load_config(state_dir: Path) -> dict:
     if not cfg.get('server_url'):
         cfg['server_url'] = DEFAULT_SERVER_URL
     cfg['auto_sync'] = bool(cfg.get('auto_sync', True))
+    cfg['crash_report'] = bool(cfg.get('crash_report', True))
     return cfg
 
 
@@ -182,12 +185,20 @@ def public_config(state_dir: Path) -> dict:
         'device_name': cfg.get('device_name') or '',
         'last_sync_at': cfg.get('last_sync_at') or '',
         'auto_sync': bool(cfg.get('auto_sync', True)),
+        'crash_report': bool(cfg.get('crash_report', True)),
     }
 
 
 def set_auto_sync(state_dir: Path, enabled: bool) -> dict:
     cfg = load_config(state_dir)
     cfg['auto_sync'] = bool(enabled)
+    save_config(state_dir, cfg)
+    return {'ok': True, 'sync': public_config(state_dir)}
+
+
+def set_crash_report(state_dir: Path, enabled: bool) -> dict:
+    cfg = load_config(state_dir)
+    cfg['crash_report'] = bool(enabled)
     save_config(state_dir, cfg)
     return {'ok': True, 'sync': public_config(state_dir)}
 

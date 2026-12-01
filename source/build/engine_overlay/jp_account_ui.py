@@ -186,6 +186,18 @@ details.adv summary {
         <button class="btn btn-sm" onclick="clearSuspend()">미션 재개 초기화 (무한 튕김 복구)</button>
       </div>
     </div>
+    <div class="card">
+      <div class="card-top" style="margin-bottom:6px;">
+        <div class="card-title">오류 보고</div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+        <input id="crash-report-chk" type="checkbox" onchange="toggleCrashReport(this.checked)" style="width:18px;height:18px;accent-color:var(--accent);">
+        <span>오류 로그 자동 보고</span>
+      </label>
+      <div style="font-size:12px;color:var(--muted);margin-top:6px;">
+        세이브·계정 정보는 전송하지 않으며, 크래시 위치 코드만 전송합니다.
+      </div>
+    </div>
     <div id="backups-list"></div>
   </div>
 
@@ -459,6 +471,8 @@ function render() {
   document.getElementById('sync-connected-box').classList.toggle('hidden', !s.configured);
   document.getElementById('sync-setup-box').classList.toggle('hidden', !!s.configured);
   document.getElementById('sync-auto-chk').checked = s.auto_sync !== false;
+  const crashChk = document.getElementById('crash-report-chk');
+  if (crashChk) crashChk.checked = s.crash_report !== false;
   if (s.configured) {
     document.getElementById('sync-info').innerHTML =
       `<span>기기: <b>${esc(s.device_name || '-')}</b></span><span>최근 동기화: ${esc(fmtDate(s.last_sync_at))}</span>`;
@@ -707,6 +721,15 @@ async function syncToggleAuto(enabled) {
     if (!res.ok) throw new Error(res.error);
     applyState(res);
     toast(enabled ? '자동 동기화를 켰습니다.' : '자동 동기화를 껐습니다.');
+  } catch (e) { toast(e.message, true); }
+}
+
+async function toggleCrashReport(enabled) {
+  try {
+    const res = await callNative({ op: 'sync_set_crash_report', enabled: !!enabled });
+    if (!res.ok) throw new Error(res.error);
+    applyState(res);
+    toast(enabled ? '오류 로그 자동 보고를 켰습니다.' : '오류 로그 자동 보고를 껐습니다.');
   } catch (e) { toast(e.message, true); }
 }
 

@@ -79,8 +79,10 @@ static int safe_str(const char *p, char *out, size_t cap) {
 
 // ---- ui_ko image set ---------------------------------------------------------------------------------------
 #define UK_NAME_MAX 128
-#define UK_NAMES_MAX 1024  // 256 → 1024 (2026-11-21): 튜토리얼 팝업 263장이 더해져 index가 270줄 넘음
+#define UK_NAMES_MAX 2048  // 1024 → 2048 (2026-12-01): 기존 270 + 던전 817 + 가챠 158 = 1,245장 수용
 #define UK_PEND_MAX 16
+#define UK_CACHE_MAX_FILES 64
+#define UK_CACHE_MAX_BYTES (16u * 1024u * 1024u)
 #define UK_ICON_MAX 32
 #define UK_ICON_LEN 512
 
@@ -95,9 +97,14 @@ static int g_pend_n;
 typedef struct { char name[UK_NAME_MAX]; char *buf; size_t len; } uiko_file;
 static uiko_file *g_ucache;
 static int g_ucache_n, g_ucache_cap;
+static size_t g_ucache_bytes;
 
 // Last criFsBinder_Find name captured for the 500 ms decode window (set by uiovr_binder_find).
 static char g_uiko_pend_name[UK_NAME_MAX];
+
+static int uiko_name_cmp(const void *a, const void *b) {
+  return strcmp((const char *)a, (const char *)b);
+}
 
 static int uiko_ready(void) {
   const char *dir;
@@ -137,6 +144,7 @@ static int uiko_ready(void) {
     p = e + 1;
   }
   if (p < limit && *p && g_uiko_n >= UK_NAMES_MAX) EXVKR_LOG("UIKO index truncated at %d names", UK_NAMES_MAX);
+  if (g_uiko_n > 1) qsort(g_uiko_names, (size_t)g_uiko_n, UK_NAME_MAX, uiko_name_cmp);
   free(t);
   g_uiko_state = 1;
   EXVKR_LOG("UIKO hook installed, images %d", g_uiko_n);
@@ -144,9 +152,8 @@ static int uiko_ready(void) {
 }
 
 static int uiko_has(const char *name) {
-  for (int i = 0; i < g_uiko_n; i++)
-    if (strcmp(g_uiko_names[i], name) == 0) return 1;
-  return 0;
+  if (g_uiko_n <= 0) return 0;
+  return bsearch(name, g_uiko_names, (size_t)g_uiko_n, UK_NAME_MAX, uiko_name_cmp) != NULL;
 }
 
 // pending: extract size -> name, as the Frida Map (one Find licenses one decode of that exact length).
@@ -189,10 +196,16 @@ static const uiko_file *uiko_file_get(const char *name) {
   snprintf(path, sizeof path, "%s%s", dir, name);
   buf = exvkr_read_file(path, &len);
   if (!buf) return NULL;
+  while (g_ucache_n > 0 && (g_ucache_n >= UK_CACHE_MAX_FILES || g_ucache_bytes + len > UK_CACHE_MAX_BYTES)) {
+    free(g_ucache[0].buf);
+    g_ucache_bytes -= g_ucache[0].len;
+    if (g_ucache_n > 1) memmove(&g_ucache[0], &g_ucache[1], (size_t)(g_ucache_n - 1) * sizeof g_ucache[0]);
+    g_ucache_n--;
+  }
   if (g_ucache_n >= g_ucache_cap) {
     int nc = g_ucache_cap ? g_ucache_cap * 2 : 8;
     uiko_file *nd = (uiko_file *)realloc(g_ucache, (size_t)nc * sizeof *nd);
-    if (!nd) return NULL;  // never hand out a buffer we could not track
+    if (!nd) { free(buf); return NULL; }  // never hand out a buffer we could not track
     g_ucache = nd;
     g_ucache_cap = nc;
   }
@@ -200,6 +213,7 @@ static const uiko_file *uiko_file_get(const char *name) {
   snprintf(f->name, sizeof f->name, "%s", name);
   f->buf = buf;
   f->len = len;
+  g_ucache_bytes += len;
   return f;
 }
 
