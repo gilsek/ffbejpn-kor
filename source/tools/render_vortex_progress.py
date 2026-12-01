@@ -26,18 +26,27 @@ MD_PATH = ARTIFACT_DIR / "vortex_cp205_progress.md"
 def main(wave: str | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--per-page", type=int, default=10)
-    ap.add_argument("--wave", choices=["vortex_cp205", "vortex_rest79"], default="vortex_cp205")
+    ap.add_argument("--wave", choices=["vortex_cp205", "vortex_rest79", "native520"], default="vortex_cp205")
     args = ap.parse_args([] if wave is not None else None)
     target_wave = wave or args.wave
 
     if target_wave == "vortex_rest79":
         files, infos = bts._load_vortex_rest79_items()
+        out_dir = bts.VORTEX_KO_DIR
         manifest_path = ROOT / "build/out/banners_ko/waves_single/vortex_rest79/manifest.json"
         md_path = ARTIFACT_DIR / "vortex_rest79_progress.md"
         title = "# 나머지 배너 79장 (복원 5장 + 클린 74장) 누적 현황"
         page_prefix = "vortex_rest79_page_"
+    elif target_wave == "native520":
+        files, infos = bts._load_native520_items()
+        out_dir = bts.NATIVE_KO_DIR
+        manifest_path = ROOT / "build/out/banners_ko/waves_single/native520/manifest.json"
+        md_path = ARTIFACT_DIR / "native520_progress.md"
+        title = "# 1순위 네이티브 CPK 배너 520장 누적 현황"
+        page_prefix = "native520_page_"
     else:
         files, infos, _ = bts._load_vortex_cp205_items()
+        out_dir = bts.VORTEX_KO_DIR
         manifest_path = MANIFEST_PATH
         md_path = MD_PATH
         title = "# 워터마크 배너 205장 1패스 작업 누적 현황"
@@ -50,7 +59,7 @@ def main(wave: str | None = None) -> int:
     errors: list[dict] = []
     for idx, f in enumerate(files, 1):
         st = gen.get(f, {})
-        out_p = bts.VORTEX_KO_DIR / f
+        out_p = out_dir / f
         if st.get("status") == "done" and out_p.is_file():
             done_items.append((idx, f))
         elif st.get("status") == "error":
@@ -80,7 +89,7 @@ def main(wave: str | None = None) -> int:
             for row_i, (global_idx, f) in enumerate(chunk):
                 y0 = 10 + row_i * 275
                 orig_rgba = Image.open(ROOT / infos[f]["src_path"]).convert("RGBA")
-                ko_rgba = Image.open(bts.VORTEX_KO_DIR / f).convert("RGBA")
+                ko_rgba = Image.open(out_dir / f).convert("RGBA")
                 sd.text((20, y0), f"#{global_idx:03d} JP_ORIG ({f})", fill=(255, 240, 160, 255))
                 sd.text((680, y0), f"#{global_idx:03d} KO_1PASS ({f})", fill=(160, 255, 190, 255))
                 sheet.alpha_composite(orig_rgba, (20, y0 + 22))

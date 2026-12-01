@@ -18,5 +18,25 @@
     "handler": "crash_guard_party_scrl_add",
     "symbol": "_ZN16UnitPartyScrlObj9addObjectEiff",
     "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_mr_ctor",
+    "symbol": "_ZN21MissionResultUnitInfoC2Ev",
+    "kind": "attach"
+  },
+  {
+    "handler": "crash_guard_mr_dtor",
+    "symbol": "_ZN21MissionResultUnitInfoD2Ev",
+    "kind": "attach"
+  },
+  {
+    "handler": "crash_guard_vc_set_back_info",
+    "symbol": "_ZN24VcSceneTransitionManager28setBackToUnitDetailSceneInfoEPNS_25BackToUnitDetailSceneInfoE",
+    "kind": "attach"
+  },
+  {
+    "handler": "crash_guard_vc_gen_unit_detail",
+    "symbol": "_ZN24VcSceneTransitionManager23generateUnitDetailSceneEv",
+    "kind": "attach"
   }
 ]

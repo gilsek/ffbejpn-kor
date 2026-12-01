@@ -21,7 +21,7 @@ import urllib.parse
 import urllib.request
 
 DEFAULT_SERVER_URL = 'https://ffbekr.gilsek.me'
-USER_AGENT = 'ExviusKR/0.1.18-hotfix2'
+USER_AGENT = 'ExviusKR/0.1.18-hotfix3'
 KEY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 ENC_MAGIC = b'EXV1'
 MAX_SYNC_UNCOMPRESSED_BYTES = 64 * 1024 * 1024

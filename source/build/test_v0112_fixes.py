@@ -609,6 +609,22 @@ class TestV0112Fixes(unittest.TestCase):
                     # Same fingerprint within 5 min cooldown -> skipped
                     self.assertFalse(jp_crash_report.report_python_exception(srv, exc, req_id='BtlStart'))
 
+    def test_17_arena_special_party_contiguous_decks(self):
+        import jp_arena
+        jp_arena.install()
+        p = self._fresh_player()
+        # Simulate corrupted/short arena special party with non-contiguous IDs and invalid active_deck
+        p.data.setdefault('party', {}).setdefault('special', {})['2'] = {
+            'decks': [{'id': 2, 'name': 'Arena3', 'members': []}],
+            'active_deck': 99,
+            'beast_decks': {},
+        }
+        p2 = p.special_party('2')
+        ids = [d['id'] for d in p2['decks']]
+        self.assertGreaterEqual(len(ids), 5)
+        self.assertEqual(ids, list(range(len(ids))))
+        self.assertIn(p2['active_deck'], ids)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

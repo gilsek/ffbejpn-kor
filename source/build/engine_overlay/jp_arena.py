@@ -648,18 +648,66 @@ def install():
                 def _special_party_arena(self, kind):
                     if str(kind) == '2':
                         party_root = self.data.setdefault('party', {})
+                        normal_decks = [d for d in (party_root.get('decks') or []) if isinstance(d, dict)]
+                        target_cnt = min(10, max(5, len(normal_decks)))
                         special = party_root.get('special')
-                        if isinstance(special, dict) and '2' in special:
-                            return special['2']
-                        default_decks = _copy.deepcopy((party_root.get('decks') or [])[:5])
-                        for idx, d in enumerate(default_decks):
-                            if isinstance(d, dict) and (not d.get('name') or str(d.get('name')).startswith('Party ')):
-                                d['name'] = f'Arena{idx + 1}'
-                        deck_ids = {str(d.get('id')) for d in default_decks if isinstance(d, dict)}
+                        existing = special.get('2') if isinstance(special, dict) else None
+                        if isinstance(existing, dict):
+                            cur_decks = [d for d in (existing.get('decks') or []) if isinstance(d, dict)]
+                            by_id = {}
+                            for d in cur_decks:
+                                try:
+                                    by_id[int(d.get('id'))] = d
+                                except (TypeError, ValueError):
+                                    pass
+                            changed = False
+                            if len(by_id) < target_cnt or any(i not in by_id for i in range(target_cnt)):
+                                normal_by_id = {}
+                                for idx_n, nd in enumerate(normal_decks):
+                                    try:
+                                        normal_by_id[int(nd.get('id'))] = nd
+                                    except (TypeError, ValueError):
+                                        normal_by_id[idx_n] = nd
+                                fixed = []
+                                for i in range(target_cnt):
+                                    if i in by_id:
+                                        fixed.append(by_id[i])
+                                    elif i in normal_by_id:
+                                        nd_copy = _copy.deepcopy(normal_by_id[i])
+                                        nd_copy['id'] = i
+                                        if not nd_copy.get('name') or str(nd_copy.get('name')).startswith('Party '):
+                                            nd_copy['name'] = f'Arena{i + 1}'
+                                        fixed.append(nd_copy)
+                                        changed = True
+                                    else:
+                                        fixed.append({'id': i, 'name': f'Arena{i + 1}', 'members': []})
+                                        changed = True
+                                existing['decks'] = fixed
+                            valid_ids = {int(d['id']) for d in existing.get('decks') or ()}
+                            cur_ad = existing.get('active_deck')
+                            try:
+                                cur_ad_i = int(cur_ad)
+                            except (TypeError, ValueError):
+                                cur_ad_i = -1
+                            if cur_ad_i not in valid_ids:
+                                existing['active_deck'] = 0 if 0 in valid_ids else (min(valid_ids) if valid_ids else 0)
+                                changed = True
+                            if changed and self._mutate():
+                                self.dirty = True
+                            return existing
+                        default_decks = []
+                        for i in range(target_cnt):
+                            if i < len(normal_decks):
+                                d = _copy.deepcopy(normal_decks[i])
+                                d['id'] = i
+                                if not d.get('name') or str(d.get('name')).startswith('Party '):
+                                    d['name'] = f'Arena{i + 1}'
+                                default_decks.append(d)
+                            else:
+                                default_decks.append({'id': i, 'name': f'Arena{i + 1}', 'members': []})
+                        deck_ids = {str(d.get('id')) for d in default_decks}
                         ad = party_root.get('arena_deck')
-                        active = int(ad) if ad is not None and str(ad) in deck_ids else (
-                            int(default_decks[0]['id']) if default_decks else 0
-                        )
+                        active = int(ad) if ad is not None and str(ad) in deck_ids else 0
                         default = {
                             'decks': default_decks,
                             'active_deck': active,

@@ -31,6 +31,7 @@ GLOSSARY_JSON_PATH = ROOT / "translations/banners-ko/banner_glossary.json"
 SINGLE_ALL_DIR = ROOT / "build/out/banners_ko/single_all"
 WAVES_SINGLE_DIR = ROOT / "build/out/banners_ko/waves_single"
 VORTEX_KO_DIR = ROOT / "translations/banners-ko/vortex_banner_ko"
+NATIVE_KO_DIR = ROOT / "translations/banners-ko/native_cpk_ko"
 ARTIFACT_DIR = Path(r"C:\Users\USER\.gemini\antigravity\brain\4a2391b3-41dd-4218-842e-18ee621bfb02")
 JP_RE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 
@@ -134,22 +135,26 @@ def analyze_banner(info: dict, model: str = "gemini-flash") -> tuple[dict, dict]
     return b["style"], b["layout_map"]
 
 
-def _to_canvas_pct_bbox(bbox: dict) -> dict[str, float]:
+def _to_canvas_pct_bbox(bbox: dict, ow: int = 640, oh: int = 240) -> dict[str, float]:
+    paste_h = int(round(PASTE_W * oh / ow))
+    paste_y = (CANVAS_H - paste_h) // 2
     bx = float(bbox["x"]) / 100.0
     by = float(bbox["y"]) / 100.0
     bw = float(bbox["w"]) / 100.0
     bh = float(bbox["h"]) / 100.0
     cx = (PASTE_X + bx * PASTE_W) / CANVAS_W * 100.0
-    cy = (PASTE_Y + by * PASTE_H) / CANVAS_H * 100.0
+    cy = (paste_y + by * paste_h) / CANVAS_H * 100.0
     cw = (bw * PASTE_W) / CANVAS_W * 100.0
-    ch = (bh * PASTE_H) / CANVAS_H * 100.0
+    ch = (bh * paste_h) / CANVAS_H * 100.0
     return {"x": round(cx, 1), "y": round(cy, 1), "w": round(cw, 1), "h": round(ch, 1)}
 
 
-def build_single_prompt(style: dict, layout_map: dict, remove_bboxes: list[dict] | None = None) -> str:
+def build_single_prompt(
+    style: dict, layout_map: dict, remove_bboxes: list[dict] | None = None, ow: int = 640, oh: int = 240
+) -> str:
     lock_lines = []
     for t in layout_map.get("texts", []):
-        cb = _to_canvas_pct_bbox(t["bbox"])
+        cb = _to_canvas_pct_bbox(t["bbox"], ow=ow, oh=oh)
         lock_lines.append(
             f'- "{t["id"]}" at bbox x={cb["x"]}% y={cb["y"]}% w={cb["w"]}% h={cb["h"]}% '
             f'(color {t.get("color", "#FFFFFF")}, stroke {t.get("stroke", "none")}): '
@@ -159,7 +164,7 @@ def build_single_prompt(style: dict, layout_map: dict, remove_bboxes: list[dict]
     if remove_bboxes:
         cleanup_lines = []
         for bb in remove_bboxes:
-            cb = _to_canvas_pct_bbox(bb)
+            cb = _to_canvas_pct_bbox(bb, ow=ow, oh=oh)
             v_pos = "top" if float(bb["y"]) < 50.0 else "bottom"
             h_pos = "left" if float(bb["x"]) < 50.0 else "right"
             cleanup_lines.append(
@@ -387,14 +392,16 @@ def _generate_one_single(
     work_dir.mkdir(parents=True, exist_ok=True)
     orig_rgba = Image.open(ROOT / info["src_path"]).convert("RGBA")
     ow, oh = orig_rgba.size
+    paste_h = int(round(PASTE_W * oh / ow))
+    paste_y = (CANVAS_H - paste_h) // 2
 
     canvas = Image.new("RGBA", (CANVAS_W, CANVAS_H), (*btb.BG_RGB, 255))
-    up_im = orig_rgba.resize((PASTE_W, PASTE_H), Image.Resampling.LANCZOS)
-    canvas.alpha_composite(up_im, (PASTE_X, PASTE_Y))
+    up_im = orig_rgba.resize((PASTE_W, paste_h), Image.Resampling.LANCZOS)
+    canvas.alpha_composite(up_im, (PASTE_X, paste_y))
     jp_16x9 = work_dir / f"{stem}_16x9_jp.png"
     canvas.convert("RGB").save(jp_16x9)
 
-    prompt = build_single_prompt(spec["style"], spec["layout_map"], remove_bboxes=remove_bboxes)
+    prompt = build_single_prompt(spec["style"], spec["layout_map"], remove_bboxes=remove_bboxes, ow=ow, oh=oh)
     if extra_rule:
         prompt += "\n- " + extra_rule
 
@@ -452,9 +459,9 @@ def _generate_one_single(
     aw, ah = ai_im.size
     crop_box = (
         int(round(PASTE_X / CANVAS_W * aw)),
-        int(round(PASTE_Y / CANVAS_H * ah)),
+        int(round(paste_y / CANVAS_H * ah)),
         int(round((PASTE_X + PASTE_W) / CANVAS_W * aw)),
-        int(round((PASTE_Y + PASTE_H) / CANVAS_H * ah)),
+        int(round((paste_y + paste_h) / CANVAS_H * ah)),
     )
     jp_rgb = Image.open(jp_16x9).convert("RGB")
     crop_box = btb._find_best_crop_shift(jp_rgb, ai_im, crop_box, max_shift=16)
@@ -973,6 +980,70 @@ def cmd_vortex_rest79(force: bool = False) -> None:
             print(f"[VORTEX REST79 GEN ERROR] {idx}/{len(files)} {name}: {msg[:200]}", flush=True)
 
 
+def _load_native520_items() -> tuple[list[str], dict[str, dict]]:
+    art = json.loads((ROOT / "build/engine_overlay/jp_event_art.json").read_text(encoding="utf-8"))
+    by_area = art.get("by_area", {})
+    art_meta = art.get("art", {})
+    inv = json.loads(INV_PATH.read_text(encoding="utf-8"))["items"]
+    files = sorted({fn for fn in by_area.values() if not fn.startswith("name_") and not art_meta.get(fn, {}).get("path")})
+    assert len(files) == 520, f"Expected 520 native CPK banners, got {len(files)}"
+    infos: dict[str, dict] = {}
+    for fn in files:
+        src_rel = f"build/out/vortex_season/cpk_dump/raw/{fn}"
+        inv_entry = inv.get(fn, {})
+        sz = inv_entry.get("size")
+        if not sz:
+            with Image.open(ROOT / src_rel) as im:
+                sz = list(im.size)
+        infos[fn] = {
+            "name": fn,
+            "src_path": src_rel,
+            "size": sz,
+            "area_ja": inv_entry.get("area_ja", ""),
+            "area_ko": inv_entry.get("area_ko", ""),
+        }
+    return files, infos
+
+
+def cmd_native520(force: bool = False) -> None:
+    wave = "native520"
+    files, infos = _load_native520_items()
+    specs_path = bap.WAVES_SPEC_DIR / f"{wave}_single_specs.json"
+    work_dir = WAVES_SINGLE_DIR / wave / "work"
+    specs = json.loads(specs_path.read_text(encoding="utf-8"))
+    manifest = _load_single_manifest(wave)
+    NATIVE_KO_DIR.mkdir(parents=True, exist_ok=True)
+
+    for idx, name in enumerate(files, 1):
+        out_p = NATIVE_KO_DIR / name
+        if not force and manifest["generated"].get(name, {}).get("status") == "done" and out_p.is_file():
+            continue
+        try:
+            metrics = _generate_one_single(name, infos[name], specs[name], work_dir, out_p)
+            manifest["generated"][name] = {
+                "status": "done",
+                "attempts": manifest["generated"].get(name, {}).get("attempts", 0) + 1,
+                **metrics,
+            }
+            _save_single_manifest(wave, manifest)
+            print(
+                f"[NATIVE520 GEN] {idx}/{len(files)} {name}: mad={metrics['band_mads']} untrans={metrics['untranslated_band']}",
+                flush=True,
+            )
+        except Exception as exc:
+            msg = str(exc)
+            if "FATAL gflow error" in msg or any(tok in msg.lower() for tok in ("auth", "credit", "insufficient", "login")):
+                _save_single_manifest(wave, manifest)
+                raise
+            manifest["generated"][name] = {
+                "status": "error",
+                "attempts": manifest["generated"].get(name, {}).get("attempts", 0) + 1,
+                "error": msg[:260],
+            }
+            _save_single_manifest(wave, manifest)
+            print(f"[NATIVE520 GEN ERROR] {idx}/{len(files)} {name}: {msg[:200]}", flush=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     group = ap.add_mutually_exclusive_group(required=True)
@@ -984,6 +1055,7 @@ def main() -> int:
     group.add_argument("--test-vortex-1pass", action="store_true")
     group.add_argument("--vortex-cp205", choices=["analyze", "generate", "qa", "all"], default=None)
     group.add_argument("--vortex-rest79", choices=["generate"], default=None)
+    group.add_argument("--native520", choices=["generate"], default=None)
     ap.add_argument("--batch-size", type=int, default=4)
     ap.add_argument("--model", default="gemini-flash")
     ap.add_argument("--force", action="store_true")
@@ -1007,6 +1079,8 @@ def main() -> int:
         cmd_vortex_cp205(args.vortex_cp205, batch_size=args.batch_size, model=args.model, force=args.force)
     elif args.vortex_rest79:
         cmd_vortex_rest79(force=args.force)
+    elif args.native520:
+        cmd_native520(force=args.force)
     return 0
 
 
