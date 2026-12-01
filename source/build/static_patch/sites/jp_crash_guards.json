@@ -35,6 +35,11 @@
     "kind": "attach"
   },
   {
+    "handler": "crash_guard_vc_clear_infos",
+    "symbol": "_ZN24VcSceneTransitionManager10clearInfosEv",
+    "kind": "attach"
+  },
+  {
     "handler": "crash_guard_vc_gen_unit_detail",
     "symbol": "_ZN24VcSceneTransitionManager23generateUnitDetailSceneEv",
     "kind": "attach"

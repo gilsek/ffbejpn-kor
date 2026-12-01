@@ -683,7 +683,13 @@ def install():
                                         fixed.append({'id': i, 'name': f'Arena{i + 1}', 'members': []})
                                         changed = True
                                 existing['decks'] = fixed
-                            valid_ids = {int(d['id']) for d in existing.get('decks') or ()}
+                            valid_ids = set()
+                            for d in existing.get('decks') or ():
+                                if isinstance(d, dict):
+                                    try:
+                                        valid_ids.add(int(d.get('id')))
+                                    except (TypeError, ValueError):
+                                        pass
                             cur_ad = existing.get('active_deck')
                             try:
                                 cur_ad_i = int(cur_ad)
