@@ -23,13 +23,27 @@ ARTIFACT_DIR = Path(
 MD_PATH = ARTIFACT_DIR / "vortex_cp205_progress.md"
 
 
-def main() -> int:
+def main(wave: str | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--per-page", type=int, default=10)
-    args = ap.parse_args()
+    ap.add_argument("--wave", choices=["vortex_cp205", "vortex_rest79"], default="vortex_cp205")
+    args = ap.parse_args([] if wave is not None else None)
+    target_wave = wave or args.wave
 
-    files, infos, _ = bts._load_vortex_cp205_items()
-    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8")) if MANIFEST_PATH.is_file() else {"generated": {}}
+    if target_wave == "vortex_rest79":
+        files, infos = bts._load_vortex_rest79_items()
+        manifest_path = ROOT / "build/out/banners_ko/waves_single/vortex_rest79/manifest.json"
+        md_path = ARTIFACT_DIR / "vortex_rest79_progress.md"
+        title = "# 나머지 배너 79장 (복원 5장 + 클린 74장) 누적 현황"
+        page_prefix = "vortex_rest79_page_"
+    else:
+        files, infos, _ = bts._load_vortex_cp205_items()
+        manifest_path = MANIFEST_PATH
+        md_path = MD_PATH
+        title = "# 워터마크 배너 205장 1패스 작업 누적 현황"
+        page_prefix = "vortex_cp205_page_"
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {"generated": {}}
     gen = manifest.get("generated", {})
 
     done_items: list[tuple[int, str]] = []
@@ -47,7 +61,7 @@ def main() -> int:
     for p_idx in range(0, len(done_items), per_page):
         chunk = done_items[p_idx : p_idx + per_page]
         page_num = p_idx // per_page + 1
-        page_name = f"vortex_cp205_page_{page_num:02d}.png"
+        page_name = f"{page_prefix}{page_num:02d}.png"
         out_png = ARTIFACT_DIR / page_name
         exp_h = 28 + 275 * len(chunk)
 
@@ -96,7 +110,7 @@ def main() -> int:
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M KST")
     pct = (len(done_items) / len(files) * 100.0) if files else 0.0
     lines = [
-        "# 워터마크 배너 205장 1패스 작업 누적 현황",
+        title,
         "",
         f"- **마지막 갱신**: {now_str}",
         f"- **진행률**: **{len(done_items)} / {len(files)}** (`{pct:.1f}%`)",
@@ -122,7 +136,7 @@ def main() -> int:
             lines.append(f"| #{r['idx']:03d} | `{r['name']}` | {r['area_ko']} | `{r['untrans']}` |")
         lines.append("")
 
-    MD_PATH.write_text("\n".join(lines), encoding="utf-8")
+    md_path.write_text("\n".join(lines), encoding="utf-8")
 
     summary = {
         "done": len(done_items),

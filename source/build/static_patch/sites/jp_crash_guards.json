@@ -13,5 +13,10 @@
     "handler": "crash_guard_party_get_order",
     "symbol": "_ZN17BasePartyInfoList18getObjectWithOrderEi",
     "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_party_scrl_add",
+    "symbol": "_ZN16UnitPartyScrlObj9addObjectEiff",
+    "kind": "replace"
   }
 ]

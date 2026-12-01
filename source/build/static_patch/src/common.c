@@ -191,7 +191,7 @@ static int load_libcxx(void) {
 
 const char *exvkr_str_data(const void *s, size_t *len) {
   const unsigned char *p = (const unsigned char *)s;
-  if (!s) {
+  if ((uintptr_t)s < 0x10000u) {
     if (len) *len = 0;
     return NULL;
   }
@@ -275,7 +275,7 @@ static int load_libcxx(void) {
 
 const char *exvkr_str_data(const void *s, size_t *len) {
   const unsigned char *p = (const unsigned char *)s;
-  if (!s) {
+  if ((uintptr_t)s < 0x10000u) {
     if (len) *len = 0;
     return NULL;
   }

@@ -901,6 +901,78 @@ def cmd_vortex_cp205(
         )
 
 
+def _load_vortex_rest79_items() -> tuple[list[str], dict[str, dict]]:
+    clean5 = {
+        "08e99d6dbb0091b7.png",
+        "34bdb26ccf796b0b.png",
+        "7116aa1d5284d743.png",
+        "c11e15424b9116a9.png",
+        "d936376c923e42fc.png",
+    }
+    audit = json.loads((ROOT / "translations/banners-ko/vortex_284_audit.json").read_text(encoding="utf-8"))
+    inv = json.loads(INV_PATH.read_text(encoding="utf-8"))["items"]
+    pure74 = sorted(k for k, v in audit.items() if k not in clean5 and not v.get("clutter"))
+    files = sorted(list(clean5) + pure74)
+    assert len(files) == 79, f"Expected 79 remaining vortex banners, got {len(files)}"
+    infos: dict[str, dict] = {}
+    for k in files:
+        a = audit[k]
+        sname = a.get("standin_name", "")
+        inv_entry = inv.get(sname, {})
+        src = (
+            f"build/out/banners_ko/vortex_clean/{k}"
+            if k in clean5
+            else f"build/out/jp_offline/engine/static/client/files/ko/vortex_banner/{k}"
+        )
+        infos[k] = {
+            "name": k,
+            "src_path": src,
+            "size": a["size"],
+            "area_ja": inv_entry.get("area_ja", ""),
+            "area_ko": inv_entry.get("area_ko", ""),
+        }
+    return files, infos
+
+
+def cmd_vortex_rest79(force: bool = False) -> None:
+    wave = "vortex_rest79"
+    files, infos = _load_vortex_rest79_items()
+    specs_path = bap.WAVES_SPEC_DIR / f"{wave}_single_specs.json"
+    work_dir = WAVES_SINGLE_DIR / wave / "work"
+    specs = json.loads(specs_path.read_text(encoding="utf-8"))
+    manifest = _load_single_manifest(wave)
+    VORTEX_KO_DIR.mkdir(parents=True, exist_ok=True)
+
+    for idx, name in enumerate(files, 1):
+        out_p = VORTEX_KO_DIR / name
+        if not force and manifest["generated"].get(name, {}).get("status") == "done" and out_p.is_file():
+            continue
+        try:
+            metrics = _generate_one_single(name, infos[name], specs[name], work_dir, out_p)
+            manifest["generated"][name] = {
+                "status": "done",
+                "attempts": manifest["generated"].get(name, {}).get("attempts", 0) + 1,
+                **metrics,
+            }
+            _save_single_manifest(wave, manifest)
+            print(
+                f"[VORTEX REST79 GEN] {idx}/{len(files)} {name}: mad={metrics['band_mads']} untrans={metrics['untranslated_band']}",
+                flush=True,
+            )
+        except Exception as exc:
+            msg = str(exc)
+            if "FATAL gflow error" in msg or any(tok in msg.lower() for tok in ("auth", "credit", "insufficient", "login")):
+                _save_single_manifest(wave, manifest)
+                raise
+            manifest["generated"][name] = {
+                "status": "error",
+                "attempts": manifest["generated"].get(name, {}).get("attempts", 0) + 1,
+                "error": msg[:260],
+            }
+            _save_single_manifest(wave, manifest)
+            print(f"[VORTEX REST79 GEN ERROR] {idx}/{len(files)} {name}: {msg[:200]}", flush=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     group = ap.add_mutually_exclusive_group(required=True)
@@ -911,6 +983,7 @@ def main() -> int:
     group.add_argument("--all-wave", default=None)
     group.add_argument("--test-vortex-1pass", action="store_true")
     group.add_argument("--vortex-cp205", choices=["analyze", "generate", "qa", "all"], default=None)
+    group.add_argument("--vortex-rest79", choices=["generate"], default=None)
     ap.add_argument("--batch-size", type=int, default=4)
     ap.add_argument("--model", default="gemini-flash")
     ap.add_argument("--force", action="store_true")
@@ -932,6 +1005,8 @@ def main() -> int:
         cmd_test_vortex_1pass(model=args.model)
     elif args.vortex_cp205:
         cmd_vortex_cp205(args.vortex_cp205, batch_size=args.batch_size, model=args.model, force=args.force)
+    elif args.vortex_rest79:
+        cmd_vortex_rest79(force=args.force)
     return 0
 
 

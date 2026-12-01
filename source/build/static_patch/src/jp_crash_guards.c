@@ -38,3 +38,27 @@ int exvkr_h_crash_guard_party_get_order(exvkr_ctx *c) {
   }
   return 0;
 }
+
+int exvkr_h_crash_guard_party_scrl_add(exvkr_ctx *c) {
+  typedef void *(*shared_fn_t)(void);
+  typedef void *(*get_obj_fn_t)(void *, int);
+  static shared_fn_t s_shared = NULL;
+  static get_obj_fn_t s_get_obj = NULL;
+  static int s_resolved = 0;
+  if (!s_resolved) {
+    s_shared = (shared_fn_t)exvkr_sym("_ZN17UserPartyDeckList6sharedEv");
+    s_get_obj = (get_obj_fn_t)exvkr_sym("_ZN17UserPartyDeckList9getObjectEi");
+    s_resolved = 1;
+  }
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
+  if (!self) return 1;
+  if (s_shared && s_get_obj) {
+    void *decks = s_shared();
+    int32_t deck_idx = *(const int32_t *)(self + 0x348);
+    if (!decks || !s_get_obj(decks, deck_idx)) {
+      EXVKR_LOG("CRASH_GUARD party_scrl_add skipped NULL deck idx=%d", (int)deck_idx);
+      return 1;
+    }
+  }
+  return 0;
+}
