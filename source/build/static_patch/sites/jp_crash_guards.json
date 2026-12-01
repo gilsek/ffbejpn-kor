@@ -1,0 +1,17 @@
+[
+  {
+    "handler": "crash_guard_mission_result_play_end",
+    "symbol": "_ZN21MissionResultUnitInfo15playEndCallbackEPN2ss6PlayerE",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_map_load_append",
+    "symbol": "_ZN14MapDrawManager14loadAppendDataEP15AppendEventDatai",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_party_get_order",
+    "symbol": "_ZN17BasePartyInfoList18getObjectWithOrderEi",
+    "kind": "replace"
+  }
+]

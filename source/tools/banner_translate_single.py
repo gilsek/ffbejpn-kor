@@ -43,7 +43,7 @@ JRPG_TONE_GUIDE = """Korean Localization Tone Guide (STRICT):
 - Whenever `area_ko` is provided, use it verbatim for the main dungeon/character title without altering a single syllable."""
 
 
-def _sanitize_layout_maps(layout_maps: list[dict]) -> None:
+def _sanitize_layout_maps(layout_maps: list[dict], model: str = "gemini-flash") -> None:
     dirty = set()
     for lm in layout_maps:
         cw = float(lm.get("canvas", {}).get("width", 640) or 640)
@@ -76,7 +76,7 @@ def _sanitize_layout_maps(layout_maps: list[dict]) -> None:
             + json.dumps({str(i): s for i, s in enumerate(dirty_list)}, ensure_ascii=False)
             + '\nReturn JSON: {"fixed": {"0": "...", ...}}'
         )
-        fres = bap._keyrouter_call([{"type": "text", "text": fix_prompt}], model="gemini-flash")
+        fres = bap._keyrouter_call([{"type": "text", "text": fix_prompt}], model=model)
         fmap = fres.get("fixed", fres)
         rep = {orig: str(fmap.get(str(i), orig)).replace("・", "·").strip() for i, orig in enumerate(dirty_list)}
         for lm in layout_maps:
@@ -125,7 +125,7 @@ Return JSON: {{"banners": [{{"name": "<file>", "style": {{...}}, "layout_map": {
     parts.append({"type": "text", "text": prompt})
     res = bap._keyrouter_call(parts, model=model)
     by_name = {b["name"]: b for b in res.get("banners", [])}
-    _sanitize_layout_maps([b["layout_map"] for b in by_name.values() if "layout_map" in b])
+    _sanitize_layout_maps([b["layout_map"] for b in by_name.values() if "layout_map" in b], model=model)
     return by_name
 
 
@@ -177,7 +177,22 @@ def build_single_prompt(style: dict, layout_map: dict, remove_bboxes: list[dict]
         intro_line = "Replace ONLY the Japanese text inside the banner with the Korean text below.\n"
         final_rule = "- Do not add, remove, or move any text. Do not translate anything not listed above."
 
-    style_json = json.dumps(style, ensure_ascii=False)
+    prompt_style = style
+    if remove_bboxes and isinstance(style, dict):
+        prompt_style = dict(style)
+        gr = prompt_style.get("07_reproduction_guardrails")
+        if isinstance(gr, dict):
+            gr_copy = dict(gr)
+            for k in ("must_keep", "must_not"):
+                if isinstance(gr_copy.get(k), list):
+                    gr_copy[k] = [
+                        s
+                        for s in gr_copy[k]
+                        if not any(tok in str(s).lower() for tok in ("copyright", "square enix", "watermark"))
+                    ]
+            prompt_style["07_reproduction_guardrails"] = gr_copy
+
+    style_json = json.dumps(prompt_style, ensure_ascii=False)
     return (
         "Edit this 16:9 image containing a single centered game banner on a solid #22262E slate background. "
         + intro_line
