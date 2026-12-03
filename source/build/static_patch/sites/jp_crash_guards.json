@@ -68,5 +68,17 @@
     "handler": "crash_guard_bc_permit_bs",
     "symbol": "_ZN15BattleCharacter18isPermitBraveShiftEv",
     "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_bu_resist_death_total",
+    "offset": "0x136bbb8",
+    "kind": "attach",
+    "expect": "0x79c2dc08"
+  },
+  {
+    "handler": "crash_guard_bu_resist_death_equip",
+    "offset": "0x136bc84",
+    "kind": "attach",
+    "expect": "0x79c2dc08"
   }
 ]

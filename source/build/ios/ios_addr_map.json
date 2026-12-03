@@ -5079,6 +5079,23 @@
       "ios_word": null,
       "insn": "cbz w0, #0x100712d10",
       "note": "cbz w0, #0x100712d10 (+0x328 in ResultBaseScene::setRematchBtn)"
+    },
+    {
+      "label": "site:jp_crash_guards.json:crash_guard_bu_resist_death_total",
+      "status": "skip_ios",
+      "android_elf": "0x136bbb8",
+      "reason": "iOS BattleUnit::getTotalStatusResistDeath (0x100581974) delegates to getEquipStatusResistDeath (0x1005819bc); both read the +0x16e equip-mst resist through the single EquipItemMst::getStatusResistDeath accessor (0x10013e22c) guarded by crash_guard_bu_resist_death_equip"
+    },
+    {
+      "label": "site:jp_crash_guards.json:crash_guard_bu_resist_death_equip",
+      "status": "verified",
+      "android_elf": "0x136bc84",
+      "ios_va": "0x10013e22c",
+      "ios_off": "0x13e22c",
+      "ios_expect": "0xd10043ff",
+      "ios_word": null,
+      "insn": "sub sp, sp, #0x10",
+      "note": "EquipItemMst::getStatusResistDeath prologue (sub sp,sp,#0x10); guard NULL x0 before ldrh [x8,#0x16e] at 0x10013e238, shared by getTotal/getEquipStatusResistDeath"
     }
   ]
 }

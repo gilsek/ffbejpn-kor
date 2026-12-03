@@ -26,6 +26,9 @@
 
 #define ART_BANNER_W 640
 
+// Guards the lazily built art/dims tables and the g_acache file cache against uiovr_art_reset.
+static pthread_mutex_t g_art_lock = PTHREAD_MUTEX_INITIALIZER;
+
 // ---- safe game-memory access -------------------------------------------------------------------------------
 // The Frida script would throw from readS32/readFloat on an unmapped page; in C that is a SIGSEGV. Every read of a
 // game object checks the pages first (mincore fails with ENOMEM on an unmapped range).
@@ -96,20 +99,22 @@ static int art_load(void) {
   exvkr_json *j;
   const exvkr_json *art;
   int n;
-  if (g_art_state) return g_art_state > 0;
+  int ok = 0;
+  pthread_mutex_lock(&g_art_lock);
+  if (g_art_state) { ok = g_art_state > 0; goto done; }
   dir = exvkr_exvius_dir();
-  if (!dir) return 0;
+  if (!dir) goto done;
   snprintf(path, sizeof path, "%sjp_banner_art.json", dir);
   text = exvkr_read_file(path, &len);
-  if (!text) return 0;
+  if (!text) goto done;
   j = exvkr_json_parse(text);
   free(text);
-  if (!j) { EXVKR_LOG("BANNER_ART bad jp_banner_art.json"); return 0; }
+  if (!j) { EXVKR_LOG("BANNER_ART bad jp_banner_art.json"); goto done; }
   art = exvkr_json_get(j, "art");
-  if (exvkr_json_type(art) != EXVKR_JOBJ) { exvkr_json_free(j); return 0; }
+  if (exvkr_json_type(art) != EXVKR_JOBJ) { exvkr_json_free(j); goto done; }
   n = exvkr_json_len(art);
   g_by_size = (art_size_ent *)calloc((size_t)(n > 0 ? n : 1), sizeof *g_by_size);
-  if (!g_by_size) { exvkr_json_free(j); return 0; }
+  if (!g_by_size) { exvkr_json_free(j); goto done; }
   g_by_cap = n;
   for (int i = 0; i < n; i++) {
     const exvkr_json *a = exvkr_json_at(art, i);
@@ -128,14 +133,21 @@ static int art_load(void) {
   g_art_json = j;
   g_art_state = 1;
   EXVKR_LOG("BANNER_ART map=%d stamp=%s", g_by_n, exvkr_json_str(exvkr_json_get(j, "stamp"), "-"));
-  return 1;
+  ok = 1;
+done:
+  pthread_mutex_unlock(&g_art_lock);
+  return ok;
 }
 
 // JS `bySize[size] = ...` over an object: a later key with the same size wins.
+// Take g_art_lock so a concurrent art_reset_tables() cannot tear g_by_size/g_by_n. Safe for re-entry: this is
+// only called from uiovr_art_decode() with the lock released, and it never calls another locking helper.
 static const art_size_ent *art_by_size(int n) {
   const art_size_ent *hit = NULL;
+  pthread_mutex_lock(&g_art_lock);
   for (int i = 0; i < g_by_n; i++)
     if (g_by_size[i].size == n) hit = &g_by_size[i];
+  pthread_mutex_unlock(&g_art_lock);
   return hit;
 }
 
@@ -184,32 +196,41 @@ static int art_load_dims(void) {
   char *text;
   size_t len = 0;
   exvkr_json *j;
-  if (g_dims_state) return g_dims_state > 0;
+  int ok = 0;
+  pthread_mutex_lock(&g_art_lock);
+  if (g_dims_state) { ok = g_dims_state > 0; goto done; }
   dir = exvkr_exvius_dir();
-  if (!dir) return 0;
+  if (!dir) goto done;
   snprintf(path, sizeof path, "%sjp_art_dims.json", dir);
   text = exvkr_read_file(path, &len);
-  if (!text) return 0;
+  if (!text) goto done;
   j = exvkr_json_parse(text);
   free(text);
-  if (!j) return 0;
+  if (!j) goto done;
   if (!art_dim_add(exvkr_json_get(j, "dims")) || !art_dim_add(exvkr_json_get(j, "by_size"))) {
     g_dim_n = 0;
     exvkr_json_free(j);
-    return 0;
+    goto done;
   }
   g_dims_json = j;
   g_dims_state = 1;
   EXVKR_LOG("BANNER_ART dims=%d", g_dim_n);
-  return 1;
+  ok = 1;
+done:
+  pthread_mutex_unlock(&g_art_lock);
+  return ok;
 }
 
 // JS `artDims[key]`: the by_size block is assigned after dims, so the last entry with that key wins.
+// Take g_art_lock for the same reset-race reason as art_by_size(); it never re-enters another locking helper.
 static const art_dim_ent *art_dim(const char *name) {
+  const art_dim_ent *hit = NULL;
   if (!name) return NULL;
+  pthread_mutex_lock(&g_art_lock);
   for (int i = g_dim_n - 1; i >= 0; i--)
-    if (strcmp(g_dims[i].name, name) == 0) return &g_dims[i];
-  return NULL;
+    if (strcmp(g_dims[i].name, name) == 0) { hit = &g_dims[i]; break; }
+  pthread_mutex_unlock(&g_art_lock);
+  return hit;
 }
 
 // ---- PNG IHDR ----------------------------------------------------------------------------------------------
@@ -295,21 +316,34 @@ static void art_rel_path(const char *dir, const char *rel, char *out, size_t cap
 }
 
 static const art_file *art_file_get(const char *rel, const char *path) {
+  const art_file *res = NULL;
+  pthread_mutex_lock(&g_art_lock);
   for (int i = 0; i < g_acache_n; i++)
-    if (strcmp(g_acache[i].rel, rel) == 0) return &g_acache[i];
+    if (strcmp(g_acache[i].rel, rel) == 0) { res = &g_acache[i]; break; }
+  pthread_mutex_unlock(&g_art_lock);
+  if (res) return res;
   {
     size_t len = 0;
     char *buf;
     art_file *f;
 #ifdef __APPLE__
+    // Never block the art lock on a network fetch/resource miss.
     if (!exvkr_file_exists(path)) exvkr_ios_fetch_resource(rel, path);
 #endif
     buf = exvkr_read_file(path, &len);
     if (!buf) return NULL;
+    pthread_mutex_lock(&g_art_lock);
+    for (int i = 0; i < g_acache_n; i++)
+      if (strcmp(g_acache[i].rel, rel) == 0) {
+        free(buf);
+        f = &g_acache[i];
+        pthread_mutex_unlock(&g_art_lock);
+        return f;
+      }
     if (g_acache_n >= g_acache_cap) {
       int nc = g_acache_cap ? g_acache_cap * 2 : 16;
       art_file *nd = (art_file *)realloc(g_acache, (size_t)nc * sizeof *nd);
-      if (!nd) return NULL;  // never hand out a buffer we could not track
+      if (!nd) { free(buf); pthread_mutex_unlock(&g_art_lock); return NULL; }  // never hand out a buffer we could not track
       g_acache = nd;
       g_acache_cap = nc;
     }
@@ -317,6 +351,7 @@ static const art_file *art_file_get(const char *rel, const char *path) {
     snprintf(f->rel, sizeof f->rel, "%s", rel);
     f->buf = buf;
     f->len = len;
+    pthread_mutex_unlock(&g_art_lock);
     return f;
   }
 }
@@ -386,15 +421,42 @@ void uiovr_art_hires_drop(void *img) {
 // LoginScene::changeNextScene: loadArtMap() can run on splash images before Chaquopy starts and copies the updated
 // jp_banner_art.json from app.imy, so drop the cached tables when leaving LoginScene. The decoded PNG buffers stay
 // (cocos may still hold a pointer into them), exactly like bytesCache in the Frida script.
-void uiovr_art_reset(void) {
-  if (g_by_size) { free(g_by_size); g_by_size = NULL; }
+static void art_reset_tables(void) {
+  // Do NOT free g_by_size/g_dims/g_art_json/g_dims_json: art_by_size()/art_dim() hand back interior pointers
+  // that a decode on a native render thread may still be reading after the lock is released, and the entries'
+  // key/path strings live inside the JSON. Freeing them here would be a use-after-free. This runs at most a
+  // couple of times per app run, so intentionally leak the small one-shot allocations and only drop the
+  // index/counters; the next decode reloads them from disk.
+  g_by_size = NULL;
   g_by_n = g_by_cap = 0;
-  if (g_art_json) { exvkr_json_free(g_art_json); g_art_json = NULL; }
+  g_art_json = NULL;
   g_art_state = 0;
-  if (g_dims) { free(g_dims); g_dims = NULL; }
+  g_dims = NULL;
   g_dim_n = g_dim_cap = 0;
-  if (g_dims_json) { exvkr_json_free(g_dims_json); g_dims_json = NULL; }
+  g_dims_json = NULL;
   g_dims_state = 0;
+}
+
+// Full purge for the iOS updater: drop the JSON tables and the decoded PNG file cache so the next engine start
+// reloads banner art from the freshly installed files. Runs before mark_ready (engine not yet using the buffers).
+void uiovr_art_reset(void) {
+  pthread_mutex_lock(&g_art_lock);
+  art_reset_tables();
+  // Do NOT free the decoded PNG cache: a native thread may still hold an art_file* (or its buf) that
+  // art_file_get() returned earlier. Leak this small one-shot allocation and only drop the index; the next
+  // decode reloads from the freshly installed files.
+  g_acache = NULL;
+  g_acache_n = g_acache_cap = 0;
+  pthread_mutex_unlock(&g_art_lock);
+  EXVKR_LOG("BANNER_ART reset on data install");
+}
+
+// LoginScene exit: drop the JSON tables so a copied jp_banner_art.json reloads, but keep the decoded PNG buffers
+// (cocos may still hold a pointer into them), exactly like bytesCache in the Frida script.
+static void uiovr_art_reset_tables(void) {
+  pthread_mutex_lock(&g_art_lock);
+  art_reset_tables();
+  pthread_mutex_unlock(&g_art_lock);
   EXVKR_LOG("BANNER_ART reset on login exit");
 }
 
@@ -616,7 +678,7 @@ int exvkr_h_uiovr_login_next(exvkr_ctx *c) {
     g_mst_self = NULL;
   }
 #endif
-  uiovr_art_reset();
+  uiovr_art_reset_tables();
   return 0;
 }
 

@@ -21,6 +21,7 @@ import java.util.Locale;
  */
 public final class DataDownloadActivity extends Activity implements DataUpdates.Progress {
     static final String EXTRA_START_UPDATE = "exvius_start_update";
+    static final String EXTRA_MAIN_PID = "exvius_main_pid";
     private static final String METERED_WARNING =
         "현재 모바일 데이터로 연결돼 있습니다. 요금제에 따라 데이터 요금이 나올 수 있으니 Wi-Fi 연결을 권장합니다.";
 
@@ -101,12 +102,12 @@ public final class DataDownloadActivity extends Activity implements DataUpdates.
         final android.content.Context app = getApplicationContext();
         Thread t = new Thread(new Runnable() {
             public void run() {
-                final DataUpdates.UpdateInfo info = DataUpdates.checkLatestFast(app, 3500L);
+                final DataUpdates.UpdateInfo info = DataUpdates.checkLatestFast(app, 8000L);
                 runOnUiThread(new Runnable() {
                     public void run() {
                         if (destroyed || isFinishing()) return;
                         if (info == null) {
-                            // Offline, error, or >3.5s slow network: enter game immediately and allow bg retry.
+                            // Offline, error, or >8s slow network: enter game immediately and allow bg retry.
                             prewarmAndOpenGame(true);
                             return;
                         }
@@ -166,14 +167,11 @@ public final class DataDownloadActivity extends Activity implements DataUpdates.
     private void showPendingExitPrompt() {
         if (activeDialog != null && activeDialog.isShowing()) activeDialog.dismiss();
         activeDialog = new AlertDialog.Builder(this)
-            .setTitle("재실행 필요")
-            .setMessage("대기 중인 게임 데이터 업데이트가 있습니다.\n앱을 완전히 종료한 뒤 다시 실행하면 바로 설치됩니다.")
+            .setTitle("재시작 필요")
+            .setMessage("대기 중인 게임 데이터 업데이트가 있습니다.\n지금 재시작하면 바로 설치됩니다.")
             .setCancelable(false)
-            .setPositiveButton("지금 종료", new DialogInterface.OnClickListener() {
-                public void onClick(DialogInterface dialog, int which) {
-                    finishAffinity();
-                    System.exit(0);
-                }
+            .setPositiveButton("지금 재시작", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface dialog, int which) { restartNow(); }
             })
             .setNegativeButton("나중에 계속", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface dialog, int which) {
@@ -181,6 +179,35 @@ public final class DataDownloadActivity extends Activity implements DataUpdates.
                 }
             })
             .show();
+    }
+
+    /**
+     * Applies a pending update with a single tap by restarting the app in a clean process.
+     *
+     * <p>Android 10+ (this app targets SDK 34) forbids background activity launches, so a pending
+     * {@code AlarmManager}/{@code PendingIntent} start is unreliable, and starting the launcher in this
+     * same process then calling {@code System.exit(0)} would kill the new activity before the game's
+     * native code releases the data files. {@link RestartActivity} runs in its own {@code :restart}
+     * process, so it survives this process exit and re-launches the cold-start downloader, which installs
+     * {@code pending.json} before opening the game.
+     */
+    private void restartNow() {
+        if (destroyed) return;
+        try {
+            Intent restart = new Intent(this, RestartActivity.class);
+            restart.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            // Hand our PID to the :restart process so it can guarantee this process is gone before the
+            // fresh downloader starts, closing the process-reuse race where native data files are still
+            // mapped during pending.json install.
+            restart.putExtra(EXTRA_MAIN_PID, android.os.Process.myPid());
+            startActivity(restart);
+            finishAffinity();
+            Runtime.getRuntime().exit(0);
+        } catch (RuntimeException ignored) {
+            // Trampoline unavailable: plain exit, so the next manual launch still installs the update.
+            finishAffinity();
+            System.exit(0);
+        }
     }
 
     private void requestNotificationPermission() {

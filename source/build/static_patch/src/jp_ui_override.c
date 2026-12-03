@@ -22,6 +22,7 @@
 #endif
 #include <time.h>
 #include <unistd.h>
+#include <pthread.h>
 
 #include "exvkr.h"
 #include "exvkr_sites.h"
@@ -90,6 +91,9 @@ static char g_uiko_names[UK_NAMES_MAX][UK_NAME_MAX];
 static int g_uiko_n;
 static int g_uiko_state;  // 0 = not read, 1 = installed, -1 = no index.txt
 
+// Guards g_uiko_names/g_uiko_n/g_uiko_state, g_pend and g_ucache against uiovr_uiko_reset.
+static pthread_mutex_t g_uiko_lock = PTHREAD_MUTEX_INITIALIZER;
+
 typedef struct { int64_t size; char name[UK_NAME_MAX]; } uiko_pend;
 static uiko_pend g_pend[UK_PEND_MAX];
 static int g_pend_n;
@@ -116,13 +120,18 @@ static int uiko_ready(void) {
   char *t;
   size_t len = 0;
   char *p;
-  if (g_uiko_state) return g_uiko_state > 0;
+  pthread_mutex_lock(&g_uiko_lock);
+  if (g_uiko_state) {
+    int ready = g_uiko_state > 0;
+    pthread_mutex_unlock(&g_uiko_lock);
+    return ready;
+  }
   g_uiko_state = -1;
   dir = exvkr_ui_ko_dir();
-  if (!dir) return 0;
+  if (!dir) { pthread_mutex_unlock(&g_uiko_lock); return 0; }
   snprintf(path, sizeof path, "%sindex.txt", dir);
   t = exvkr_read_file(path, &len);
-  if (!t) { EXVKR_LOG("UIKO no index, not installed"); return 0; }
+  if (!t) { EXVKR_LOG("UIKO no index, not installed"); pthread_mutex_unlock(&g_uiko_lock); return 0; }
   p = t;
   char *limit = t + len;
   while (p < limit && *p && g_uiko_n < UK_NAMES_MAX) {
@@ -148,19 +157,27 @@ static int uiko_ready(void) {
   free(t);
   g_uiko_state = 1;
   EXVKR_LOG("UIKO hook installed, images %d", g_uiko_n);
+  pthread_mutex_unlock(&g_uiko_lock);
   return 1;
 }
 
 static int uiko_has(const char *name) {
-  if (g_uiko_n <= 0) return 0;
-  return bsearch(name, g_uiko_names, (size_t)g_uiko_n, UK_NAME_MAX, uiko_name_cmp) != NULL;
+  int hit = 0;
+  if (!name) return 0;
+  pthread_mutex_lock(&g_uiko_lock);
+  if (g_uiko_n > 0)
+    hit = bsearch(name, g_uiko_names, (size_t)g_uiko_n, UK_NAME_MAX, uiko_name_cmp) != NULL;
+  pthread_mutex_unlock(&g_uiko_lock);
+  return hit;
 }
 
 // pending: extract size -> name, as the Frida Map (one Find licenses one decode of that exact length).
 static void uiko_pending_add(int64_t size, const char *name) {
+  pthread_mutex_lock(&g_uiko_lock);
   for (int i = 0; i < g_pend_n; i++) {
     if (g_pend[i].size != size) continue;
     snprintf(g_pend[i].name, sizeof g_pend[i].name, "%s", name);
+    pthread_mutex_unlock(&g_uiko_lock);
     return;
   }
   if (g_pend_n >= UK_PEND_MAX) {  // drop the oldest
@@ -170,17 +187,22 @@ static void uiko_pending_add(int64_t size, const char *name) {
   g_pend[g_pend_n].size = size;
   snprintf(g_pend[g_pend_n].name, sizeof g_pend[g_pend_n].name, "%s", name);
   g_pend_n++;
+  pthread_mutex_unlock(&g_uiko_lock);
 }
 
 static int uiko_pending_take(int n, char *out, size_t cap) {
+  int hit = 0;
+  pthread_mutex_lock(&g_uiko_lock);
   for (int i = 0; i < g_pend_n; i++) {
     if (g_pend[i].size != n) continue;
     snprintf(out, cap, "%s", g_pend[i].name);
     memmove(&g_pend[i], &g_pend[i + 1], (size_t)(g_pend_n - i - 1) * sizeof g_pend[0]);
     g_pend_n--;
-    return 1;
+    hit = 1;
+    break;
   }
-  return 0;
+  pthread_mutex_unlock(&g_uiko_lock);
+  return hit;
 }
 
 static const uiko_file *uiko_file_get(const char *name) {
@@ -189,13 +211,16 @@ static const uiko_file *uiko_file_get(const char *name) {
   char *buf;
   size_t len = 0;
   uiko_file *f;
-  for (int i = 0; i < g_ucache_n; i++)
-    if (strcmp(g_ucache[i].name, name) == 0) return &g_ucache[i];
+  const uiko_file *found = NULL;
+  pthread_mutex_lock(&g_uiko_lock);
+  for (int i = 0; i < g_ucache_n; i++) {
+    if (strcmp(g_ucache[i].name, name) == 0) { found = &g_ucache[i]; goto done; }
+  }
   dir = exvkr_ui_ko_dir();
-  if (!dir) return NULL;
+  if (!dir) goto done;
   snprintf(path, sizeof path, "%s%s", dir, name);
   buf = exvkr_read_file(path, &len);
-  if (!buf) return NULL;
+  if (!buf) goto done;
   while (g_ucache_n > 0 && (g_ucache_n >= UK_CACHE_MAX_FILES || g_ucache_bytes + len > UK_CACHE_MAX_BYTES)) {
     free(g_ucache[0].buf);
     g_ucache_bytes -= g_ucache[0].len;
@@ -205,7 +230,7 @@ static const uiko_file *uiko_file_get(const char *name) {
   if (g_ucache_n >= g_ucache_cap) {
     int nc = g_ucache_cap ? g_ucache_cap * 2 : 8;
     uiko_file *nd = (uiko_file *)realloc(g_ucache, (size_t)nc * sizeof *nd);
-    if (!nd) { free(buf); return NULL; }  // never hand out a buffer we could not track
+    if (!nd) { free(buf); goto done; }  // never hand out a buffer we could not track
     g_ucache = nd;
     g_ucache_cap = nc;
   }
@@ -214,7 +239,28 @@ static const uiko_file *uiko_file_get(const char *name) {
   f->buf = buf;
   f->len = len;
   g_ucache_bytes += len;
-  return f;
+  found = f;
+done:
+  pthread_mutex_unlock(&g_uiko_lock);
+  return found;
+}
+
+// Drop every cached ui_ko table/image so the next game thread reloads from freshly installed files. Called by
+// the iOS updater after a data-pack install. This is at most one time per app run, but the native cocos/render
+// threads may still hold pointers returned earlier by uiko_file_get (g_ucache / g_ucache[i].buf). Freeing them
+// here would be a use-after-free, so intentionally leak these small one-shot allocations and only drop the
+// index/counters: the next lookup repopulates from the freshly installed files.
+void uiovr_uiko_reset(void) {
+  pthread_mutex_lock(&g_uiko_lock);
+  g_ucache = NULL;  // not freed on purpose (see note above): holding threads keep a valid buffer
+  g_ucache_n = g_ucache_cap = 0;
+  g_ucache_bytes = 0;
+  g_uiko_n = 0;
+  g_uiko_state = 0;
+  g_pend_n = 0;
+  g_uiko_pend_name[0] = 0;
+  pthread_mutex_unlock(&g_uiko_lock);
+  EXVKR_LOG("UIKO reset on data install");
 }
 
 // Picks the file name to feed: homeBanner_02.png -> homeBanner_02_w<N>.png when world_icon.txt holds a story world

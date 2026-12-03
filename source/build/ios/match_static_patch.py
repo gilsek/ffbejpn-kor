@@ -169,6 +169,10 @@ KNOWN_IOS_SYMBOLS = {
 }
 
 KNOWN_IOS_OFFSETS = {
+    # iOS inlines the +0x16e equip-mst death-resist read into a standalone accessor (ldrh+sxth). Both
+    # BattleUnit::getTotalStatusResistDeath and getEquipStatusResistDeath reach it (the former delegates to
+    # the latter), so a single guard at the accessor prologue covers both Android sites.
+    'site:jp_crash_guards.json:crash_guard_bu_resist_death_equip': {'ios_va': 0x10013e22c, 'ios_expect': 0xd10043ff, 'note': 'EquipItemMst::getStatusResistDeath prologue (sub sp,sp,#0x10); guard NULL x0 before ldrh [x8,#0x16e] at 0x10013e238, shared by getTotal/getEquipStatusResistDeath'},
     'site:jp_offline.json:offline_builtin_acb': {'ios_va': 0x100e33f84, 'ios_expect': 0xa9ba6ffc, 'note': 'criAtomExAcb_LoadAcbData prologue stp x28,x27,[sp,#-0x60]! (no 4B thunk on iOS)'},
     'site:jp_offline.json:offline_gate_tap': {'ios_va': 0x1002c5d9c, 'ios_expect': 0x6b0002bf, 'note': 'cmp w21, w0 (touched=x21, current=x0)'},
     'site:jp_offline.json:offline_seal_tap': {'ios_va': 0x1008b03c8, 'ios_expect': 0x6b15001f, 'note': 'cmp w0, w21'},
@@ -225,6 +229,14 @@ KNOWN_IOS_OFFSETS = {
     'patch:jp_lb_index.json:lb_index_check_cmp_count': {'ios_va': 0x1004c3324, 'ios_expect': 0x6b0802ff, 'ios_word': 0x6b0802ff, 'note': 'cmp w23,w8 is already 32-bit on iOS'},
     'patch:jp_lb_index.json:lb_index_write_mov_w2': {'ios_va': 0x1004c3380, 'ios_expect': 0x52800042, 'ios_word': 0x52800082, 'note': 'LimitBurstLvMst index writer mov w2,#2 -> #4'},
     'patch:jp_lb_index.json:lb_index_write_str_count': {'ios_va': 0x1004c3374, 'ios_expect': [0x79001fe8, 0x91003be1], 'ios_word': [0xb9000fe8, 0x910033e1], 'note': 'strh w8,[sp,#0xe]; add x1,sp,#0xe -> str w8,[sp,#0xc]; add x1,sp,#0xc'},
+}
+
+# Offset sites that have no distinct iOS patch site: the shared iOS target is already guarded by another entry.
+KNOWN_IOS_OFFSET_SKIPS = {
+    'site:jp_crash_guards.json:crash_guard_bu_resist_death_total':
+        'iOS BattleUnit::getTotalStatusResistDeath (0x100581974) delegates to getEquipStatusResistDeath '
+        '(0x1005819bc); both read the +0x16e equip-mst resist through the single EquipItemMst::getStatusResistDeath '
+        'accessor (0x10013e22c) guarded by crash_guard_bu_resist_death_equip',
 }
 
 
@@ -1214,8 +1226,16 @@ def main():
     a_starts = sorted(android.keys())
     in_func_offsets = []
     for fn, s in off_sites:
+        label = f'site:{fn}:{s["handler"]}'
+        if label in KNOWN_IOS_OFFSET_SKIPS:
+            in_func_offsets.append({
+                'label': label, 'status': 'skip_ios',
+                'android_elf': hex(int(s['offset'], 16)),
+                'reason': KNOWN_IOS_OFFSET_SKIPS[label],
+            })
+            continue
         in_func_offsets.append(match_in_func_offset(
-            int(s['offset'], 16), f'site:{fn}:{s["handler"]}', [int(s['expect'], 16)],
+            int(s['offset'], 16), label, [int(s['expect'], 16)],
             a_raw, a_segs, i_raw, i_segs, android, ios, a_starts, ctx))
     for fn, s in word_patches:
         in_func_offsets.append(match_in_func_offset(

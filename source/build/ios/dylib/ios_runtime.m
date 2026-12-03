@@ -373,6 +373,22 @@ static void exv_hud_schedule_hide(uint64_t expectedGen) {
 
 int exvkr_ios_fetch_resource(const char *rel, const char *dst_path) {
     if (!rel || !rel[0] || !dst_path || !dst_path[0]) return 0;
+
+    // Do not start the embedded Python engine before the updater has finished downloading/installing data.
+    // Background callers may block until the updater is ready; the main thread must never block (the updater
+    // UI runs there), so it safely misses instead of deadlocking the download screen.
+    if (!exvkr_ios_updater_is_ready()) {
+        if ([NSThread isMainThread]) {
+            static unsigned g_res_defer_logs = 0;
+            unsigned n = __atomic_add_fetch(&g_res_defer_logs, 1, __ATOMIC_RELAXED);
+            if (n <= 8) {
+                exvkr_ios_log("IOS_RES_FETCH defer (updater not ready, main thread) rel=%s", rel);
+            }
+            return 0;
+        }
+        exvkr_ios_updater_wait_until_ready();
+    }
+
     __block int ok = 0;
     @autoreleasepool {
         NSString *relStr = [NSString stringWithUTF8String:rel];

@@ -413,3 +413,32 @@ int exvkr_h_crash_guard_bc_permit_bs(exvkr_ctx *c) {
   }
   return 0;
 }
+
+// ---- 9. BattleUnit equip "status resist death" NULL guard (Android + iOS) --------------------------------
+// BattleUnit::getTotalStatusResistDeath / getEquipStatusResistDeath sum the int16 death resist at +0x16e of
+// each equipped item's EquipItemMst. The mst pointer comes from a virtual getter (Android: blr [vtbl+0x728]
+// right before the read at 0x136bbb8 / 0x136bc84; iOS: EquipItemMst::getStatusResistDeath accessor, ldrh
+// [x8,#0x16e] at 0x10013e238) that returns NULL when an equip id has no EquipItemMst, and the +0x16e load
+// then faults (SIGSEGV game+0x136bbb8). Substitute a zero-filled fake mst only when the pointer is NULL so the
+// read yields 0; real equips are left untouched, preserving the resist math exactly.
+static const unsigned char g_zero_equip_mst[0x200];
+static int g_resist_death_null_logs = 0;
+
+static int crash_guard_resist_death_ptr(exvkr_ctx *c, const char *site) {
+  if (c->x[0] == 0) {
+    c->x[0] = (uint64_t)(uintptr_t)g_zero_equip_mst;
+    if (g_resist_death_null_logs < 3) {
+      g_resist_death_null_logs++;
+      EXVKR_LOG("CRASH_GUARD %s NULL resist-death mst -> zero", site);
+    }
+  }
+  return 0;
+}
+
+int exvkr_h_crash_guard_bu_resist_death_total(exvkr_ctx *c) {
+  return crash_guard_resist_death_ptr(c, "bu_resist_death_total");
+}
+
+int exvkr_h_crash_guard_bu_resist_death_equip(exvkr_ctx *c) {
+  return crash_guard_resist_death_ptr(c, "bu_resist_death_equip");
+}

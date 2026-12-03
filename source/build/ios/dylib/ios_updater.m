@@ -1557,7 +1557,7 @@ static void exv_updater_worker(void) {
             NSDictionary *installed = exv_read_json_dict(installedP);
             NSDictionary *pendingManifest = exv_read_json_dict(pendingP);
             BOOL installedReady = (installed != nil) && [fm fileExistsAtPath:fUnitPath];
-            BOOL gameWasReady = NO;
+            BOOL gameWasReady = (exvkr_ios_py_is_active() || exvkr_ios_updater_is_ready()) ? YES : NO;
 
             if (!installedReady || pendingManifest != nil) {
                 exv_upd_set_ui(YES,
@@ -1570,7 +1570,7 @@ static void exv_updater_worker(void) {
                 NSError *err = nil;
                 // Cold-start pre-check BEFORE exv_upd_mark_ready(): if a new data pack exists,
                 // install it immediately on this launch (0 reboots) instead of staging pending.json.
-                manifest = exv_fetch_manifest(installedReady ? 4.0 : 20.0, &err);
+                manifest = exv_fetch_manifest(installedReady ? 6.0 : 20.0, &err);
                 if (!manifest) {
                     if (installedReady) {
                         exvkr_ios_log("UPDATER offline or manifest fetch failed (%s), using installed revision %lld",
@@ -1664,6 +1664,13 @@ static void exv_updater_worker(void) {
                         exv_upd_prompt_app_update(iosApp);
                     });
                 }
+                // A pending.json left from a previous launch no longer has anything to install (we are
+                // up-to-date), so drop it; otherwise the UI keeps showing "preparing update" and the stale
+                // journal can wedge later launches.
+                if (pendingManifest) {
+                    [fm removeItemAtPath:pendingP error:nil];
+                    exvkr_ios_log("UPDATER removed stale pending.json (revision %lld)", manRev);
+                }
                 exvkr_ios_log("UPDATER up-to-date (revision %lld, %lu packs)", manRev, (unsigned long)packs.count);
                 exv_upd_mark_ready();
                 return;
@@ -1744,6 +1751,8 @@ static void exv_updater_worker(void) {
                     }
                     // Otherwise "종료" then "다시 시도" was pressed: ask again instead of downloading.
                 }
+                // Re-check right before touching live data: the engine may have come up while the prompt was open.
+                if (!gameWasReady && exvkr_ios_py_is_active()) gameWasReady = YES;
                 if (gameWasReady) {
                     // Do not overwrite live game files while the engine is running; stage pending.json for next cold start.
                     NSData *manData = [NSJSONSerialization dataWithJSONObject:manifest options:0 error:nil];
@@ -1972,6 +1981,10 @@ static void exv_updater_worker(void) {
                 exv_clear_pack_files(updatesDir, pk[@"sha256"]);
             }
 
+            // Data packs were replaced on disk: drop the in-process hook caches so the next engine start reloads
+            // ui_ko images and banner art from the newly installed files (must run before mark_ready prewarms).
+            uiovr_uiko_reset();
+            uiovr_art_reset();
             exvkr_ios_log("UPDATER finished revision %lld (%d packs)", manRev, packCount);
             exv_upd_mark_ready();
             return;

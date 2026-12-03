@@ -33,6 +33,12 @@ int exvkr_ios_py_handle_http(NSString *method, NSString *path, NSDictionary *hea
 #endif
 #include <stdint.h>
 
+// Hook-cache invalidation (implemented in jp_ui_override.c / jp_ui_override_art.c). The iOS updater
+// calls these right after a data-pack install, before the engine is (re)started, so the next run reloads
+// ui_ko images and banner art from the freshly installed files instead of stale in-process caches.
+void uiovr_uiko_reset(void);
+void uiovr_art_reset(void);
+
 typedef struct {
   uint64_t x[31];        // +0x000 x0..x30 (x30 = lr at the site)
   uint64_t nzcv;         // +0x0f8
