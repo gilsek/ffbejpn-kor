@@ -138,11 +138,12 @@ POOL = {
         450800, 450870, 450810, 450880, 450820, 450900, 450830, 450930,
         450840, 450940, 450860, 450910, 450850, 450890, 451110,
     ),
-    'value_weights': {10: 40, 15: 25, 20: 22, 30: 9, 40: 4},
+    'value_weights': {10: 5, 15: 10, 20: 25, 30: 35, 40: 25},
     # Offline balance weights (JP server drop table is not published): (NORMAL, RARE, UNIQUE) per 1000
-    # across floors 1-4 / 5-7 / 8-10. RARE pool (30 abilities) is twice the UNIQUE pool (15), so RARE
-    # gets the higher tier weight (70:30 on floor-10 guaranteed special, ~1.17% vs 1.00% per skill on 8-10).
-    'odds': ((900, 65, 35), (780, 145, 75), (500, 350, 150)),
+    # across floors 1-4 / 5-7 / 8-10. Plain stats stay as a light 20%/10%/0% filler (weighted toward
+    # +20~40%) while RARE (30 abilities) and UNIQUE (15 abilities) keep a 2:1 ratio (~45% each per 10F run,
+    # ~20% for both a specific RARE + specific UNIQUE in one run).
+    'odds': ((200, 535, 265), (100, 600, 300), (0, 665, 335)),
     'last_floor_special': True,
 }
 

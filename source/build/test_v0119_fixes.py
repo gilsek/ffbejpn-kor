@@ -418,6 +418,93 @@ class StealRewardsFixTests(unittest.TestCase):
             jp_multi_lb._repair = orig_repair
 
 
+class ItemStackAutoSellTests(unittest.TestCase):
+    def _find_item(self, stack_str: str, sell_nonzero: bool) -> tuple[int, int]:
+        tbl = ps._load_ndjson('F_ITEM_MST.ndjson', 'tL6G9egd')
+        for iid, r in sorted(tbl.items()):
+            if str(r.get('9J6uRe8f') or '') != stack_str:
+                continue
+            p = int(str(r.get('bz6RS3pI') or '0'))
+            if sell_nonzero and p > 0:
+                return int(iid), p
+            if not sell_nonzero and p == 0 and not (106210200 <= int(iid) <= 106211000):
+                return int(iid), 0
+        raise AssertionError(f'No item found for stack={stack_str} sell_nonzero={sell_nonzero}')
+
+    def test_01_grant_item_autosells_overflow_for_9999_and_99999_and_esper_ore(self):
+        p = _fresh_player('live')
+        p.currencies['gil'] = 1000
+
+        # 1) 999 -> 9999 expanded stack with sell price > 0.
+        id_9k, price_9k = self._find_item('999', True)
+        p.grant_item(20, id_9k, 9995)
+        self.assertEqual(p.item_count(20, id_9k), 9995)
+        self.assertEqual(p.currencies['gil'], 1000)
+
+        p.grant_item(20, id_9k, 14)  # 4 fit into 9999, 10 overflow -> auto-sold
+        self.assertEqual(p.item_count(20, id_9k), 9999)
+        self.assertEqual(p.currencies['gil'], 1000 + 10 * price_9k)
+
+        # 2) 99999 stack with sell price > 0.
+        id_99k, price_99k = self._find_item('99999', True)
+        gil_before = p.currencies['gil']
+        p.grant_item(20, id_99k, 100005)  # 6 overflow
+        self.assertEqual(p.item_count(20, id_99k), 99999)
+        self.assertEqual(p.currencies['gil'], gil_before + 6 * price_99k)
+
+        # 3) Esper ore (106210200, bz6RS3pI=0 in master, 400 gil override, 999->9999 cap).
+        gil_before = p.currencies['gil']
+        p.grant_item(20, 106210200, 10009)  # 10 overflow * 400 = +4000 gil
+        self.assertEqual(p.item_count(20, 106210200), 9999)
+        self.assertEqual(p.currencies['gil'], gil_before + 4000)
+
+        # 4) Unsellable (0 gil) item: preserved (not silently destroyed without compensation).
+        id_zero, _ = self._find_item('999', False)
+        gil_before = p.currencies['gil']
+        p.grant_item(20, id_zero, 10050)
+        self.assertEqual(p.item_count(20, id_zero), 10050)
+        self.assertEqual(p.currencies['gil'], gil_before)
+
+        # 5) Already-overflowed existing row (before > cap) receiving a small grant:
+        # clamps to cap and credits (before + count - cap) * price.
+        p2 = _fresh_player('live')
+        p2.currencies['gil'] = 500
+        p2.data['inventory']['items'].append({'item_type': 20, 'item_id': id_9k, 'count': 10020})
+        p2.grant_item(20, id_9k, 5)
+        self.assertEqual(p2.item_count(20, id_9k), 9999)
+        self.assertEqual(p2.currencies['gil'], 500 + (10020 + 5 - 9999) * price_9k)
+
+    def test_02_existing_overflow_save_auto_repaired_on_load_and_gil_capped(self):
+        import tempfile
+        id_99k, _price_99k = self._find_item('99999', True)
+        id_zero, _ = self._find_item('999', False)
+        raw = ps.default_state()
+        raw['currencies']['gil'] = 499_999_900
+        raw['inventory']['items'].append({'item_type': 20, 'item_id': id_99k, 'count': 250_000})
+        raw['inventory']['items'].append({'item_type': 20, 'item_id': id_zero, 'count': 12_000})
+        with tempfile.TemporaryDirectory() as td:
+            save_path = os.path.join(td, 'player_state.json')
+            with open(save_path, 'w', encoding='utf-8') as fh:
+                json.dump(raw, fh)
+            loaded = ps.PlayerState.load(save_path, mode='live')
+        self.assertEqual(loaded.item_count(20, id_99k), 99999)
+        self.assertEqual(loaded.item_count(20, id_zero), 12_000)
+        self.assertEqual(loaded.currencies['gil'], 500_000_000)
+
+    def test_03_frozen_mode_and_non_type20_untouched(self):
+        id_9k, _ = self._find_item('999', True)
+        frozen = _fresh_player('frozen')
+        gil_before = frozen.currencies['gil']
+        frozen.grant_item(20, id_9k, 20000)
+        self.assertEqual(frozen.item_count(20, id_9k), 0)
+        self.assertEqual(frozen.currencies['gil'], gil_before)
+
+        # Type 23 (important item) is untouched by type-20 stack autosell.
+        live = _fresh_player('live')
+        live.grant_item(23, 300, 15000)
+        self.assertEqual(live.item_count(23, 300), 15000)
+
+
 if __name__ == '__main__':
     res = unittest.main(verbosity=2, exit=False)
     if not res.result.wasSuccessful():

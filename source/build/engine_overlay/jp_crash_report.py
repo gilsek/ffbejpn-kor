@@ -19,7 +19,7 @@ import traceback
 
 import jp_account_sync
 
-APP_VERSION = '0.1.18-hotfix4'
+APP_VERSION = '0.1.19-hotfix2'
 PENDING_FILENAME = 'exvkr_crash_pending.txt'
 META_FILENAME = 'exvkr_crash_pending.meta'
 MAX_PAYLOAD_BYTES = 16 * 1024

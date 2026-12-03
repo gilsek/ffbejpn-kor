@@ -606,6 +606,7 @@ def install(server):
     import jp_unit_fixes
     jp_unit_fixes.install_brave_shift_persistence()
     install_esper_ore_sell_price()
+    install_item_stack_autosell()
     # Keep HOME mail (t8TPs6o2 / QB47tpMF.Ei5Kx2Bb) and mission (NI12Hvxy / WS1g0ECn) badges current on every reply.
     import capture_server as cs
     inner_pipeline = cs.reply_pipeline
@@ -6328,10 +6329,12 @@ def install_steal_rewards(server):
                 if gil_added > 0:
                     r[_STEAL_GIL_REP_TOKEN] = str(gil_added)
 
-        if credited_kinds or gil_added > 0:
+        if credited_kinds or gil_added > 0 or getattr(player, '_jp_autosold', False):
+            if getattr(player, '_jp_autosold', False):
+                player._jp_autosold = False
             player.dirty = True
             # Trigger apply_to_reply full player-group projection (0dNXQa3R, MBPCGT84, rL81fVUI,
-            # Md0N5abE, 3oU9Ktb7, B71MekS8) so stolen items and gil sync immediately after battle.
+            # Md0N5abE, 3oU9Ktb7, B71MekS8) so stolen/auto-sold items and gil sync immediately after battle.
             out.setdefault('B71MekS8', [])
             if 28 in credited_kinds:
                 from exvius_actions_shops import _point_rows
@@ -6508,3 +6511,137 @@ def install_esper_ore_sell_price():
     _product._jp_esper_ore_sell_wrapped = True
     eas._product = _product
     print('JP compat: esper ore sell price enabled (400 gil)', flush=True)
+
+
+def _item_stack_cap_and_price(ps, item_id) -> tuple[int | None, int]:
+    """Return (effective_max_stack, sell_price_gil) for an item_type=20 master row.
+
+    Mirrors jp_qol.c's 999 -> 9999 stack expansion and 400-gil esper ore sell price.
+    """
+    row = ps._load_ndjson('F_ITEM_MST.ndjson', 'tL6G9egd').get(str(item_id))
+    if not isinstance(row, dict):
+        return None, 0
+    raw_stack = str(row.get('9J6uRe8f') or '').strip()
+    if raw_stack.isascii() and raw_stack.isdigit() and int(raw_stack) > 0:
+        cap = 9999 if raw_stack == '999' else int(raw_stack)
+    else:
+        cap = None
+    raw_price = str(row.get('bz6RS3pI') or '0').strip()
+    price = int(raw_price) if raw_price.isascii() and raw_price.isdigit() else 0
+    try:
+        iid_int = int(str(item_id))
+        if price <= 0 and 106210200 <= iid_int <= 106211000:
+            price = int(_ESPER_ORE_SELL_GIL)
+    except (TypeError, ValueError):
+        pass
+    return cap, max(0, price)
+
+
+def _trim_overflow_item_stacks(ps, data: dict) -> tuple[int, int]:
+    """Clamp sellable (price > 0) item_type=20 stacks exceeding their single-slot cap and credit sell gil.
+
+    Unsellable (0-gil) items such as keys/Star Quartz/exchange tickets are left untouched so nothing is
+    silently destroyed without compensation. Returns (trimmed_item_rows, total_gil_credited).
+    """
+    if not isinstance(data, dict):
+        return 0, 0
+    inv = data.get('inventory')
+    items = inv.get('items') if isinstance(inv, dict) else None
+    if not isinstance(items, list):
+        return 0, 0
+    trimmed = 0
+    gil_gain = 0
+    for it in items:
+        if not isinstance(it, dict) or str(it.get('item_type')) != '20':
+            continue
+        try:
+            cnt = int(it.get('count', 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if cnt <= 0:
+            continue
+        cap, price = _item_stack_cap_and_price(ps, it.get('item_id'))
+        if cap is None or price <= 0 or cnt <= cap:
+            continue
+        overflow = cnt - cap
+        it['count'] = cap
+        trimmed += 1
+        gil_gain += overflow * price
+    if gil_gain > 0:
+        cur = data.setdefault('currencies', {})
+        before = int(cur.get('gil', 0) or 0)
+        after = _clamp_gil(before + gil_gain)
+        cur['gil'] = after
+        gil_gain = max(0, after - before)
+    return trimmed, gil_gain
+
+
+def install_item_stack_autosell():
+    """Prevent sellable item_type=20 bag overflow by auto-selling excess beyond one stack slot (9999/99999)."""
+    import player_state as ps
+    import ffbe_state as fs
+
+    cls = ps.PlayerState
+    if getattr(cls.grant_item, '_jp_stack_autosell_wrapped', False):
+        return
+
+    orig_grant = cls.grant_item
+
+    def grant_item_with_autosell(self, item_type, item_id, count: int) -> int:
+        try:
+            cnt_int = int(count)
+        except (TypeError, ValueError):
+            return orig_grant(self, item_type, item_id, count)
+        if not self._mutate() or str(item_type) != '20' or cnt_int <= 0:
+            return orig_grant(self, item_type, item_id, count)
+        cap, price = _item_stack_cap_and_price(ps, item_id)
+        if cap is None or price <= 0:
+            return orig_grant(self, item_type, item_id, count)
+        before = int(self.item_count(20, item_id))
+        total = before + cnt_int
+        if total <= cap:
+            return orig_grant(self, item_type, item_id, count)
+        overflow = total - cap
+        add_to_bag = max(0, cap - before)
+        if add_to_bag > 0:
+            orig_grant(self, 20, item_id, add_to_bag)
+        else:
+            for it in self._items():
+                if str(it.get('item_type')) == '20' and str(it.get('item_id')) == str(item_id):
+                    it['count'] = cap
+                    break
+        self.add_currency('gil', overflow * price)
+        self._jp_autosold = True
+        self.dirty = True
+        return cap
+
+    grant_item_with_autosell._jp_stack_autosell_wrapped = True
+    cls.grant_item = grant_item_with_autosell
+
+    orig_normalise = ps._normalise
+
+    def _normalise_with_autosell(data: dict) -> dict:
+        out = orig_normalise(data)
+        if isinstance(out, dict):
+            try:
+                trimmed, gil_gain = _trim_overflow_item_stacks(ps, out)
+                if trimmed:
+                    print('JP compat: auto-sold %d overflow item stack(s) on load (+%d gil)' % (trimmed, gil_gain), flush=True)
+            except Exception as exc:  # noqa: BLE001
+                print('JP compat: item stack autosell on load skipped (%r)' % (exc,), flush=True)
+        return out
+
+    ps._normalise = _normalise_with_autosell
+
+    # Also repair an already-loaded live player save if present.
+    player = getattr(fs.State, 'player', None)
+    if player is not None and getattr(player, 'mode', 'live') != 'frozen':
+        try:
+            trimmed, gil_gain = _trim_overflow_item_stacks(ps, player.data)
+            if trimmed:
+                player.dirty = True
+                print('JP compat: auto-sold %d overflow item stack(s) on active save (+%d gil)' % (trimmed, gil_gain), flush=True)
+        except Exception as exc:  # noqa: BLE001
+            print('JP compat: item stack autosell on active save skipped (%r)' % (exc,), flush=True)
+
+    print('JP compat: item stack overflow auto-sell enabled (single-slot cap 9999/99999)', flush=True)

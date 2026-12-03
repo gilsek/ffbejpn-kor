@@ -1242,7 +1242,7 @@ def draw_name_banner(name_ko, dst):
 
 
 CHALLENGE_ICON_DIR = ROOT / 'inputs/challenge_icons'
-CHALLENGE_BASE_BANNER = ROOT / 'inputs/jp_cpk_banners/spd_bn_top_00004.png'
+CHALLENGE_BASE_BANNER = ROOT / 'inputs/ko_custom_banners/spd_bn_top_00004_ko_base.png'
 CUSTOM_NAME_SPECS = {
     '902': {
         'base': CHALLENGE_BASE_BANNER,
@@ -1285,19 +1285,19 @@ CUSTOM_NAME_SPECS = {
         'quartz': True,
     },
     '950': {
-        'base': ROOT / 'inputs/jp_cpk_banners/spd_20221129_bn_kakera.png',
+        'base': ROOT / 'inputs/ko_custom_banners/spd_20221129_bn_kakera_ko.png',
         'bubble_text': '출격한 NV 유닛의 조각 획득!',
     },
     '3288': {
-        'base': ROOT / 'inputs/jp_cpk_banners/spd_20240411_bn_kakera_isekai.png',
+        'base': ROOT / 'inputs/ko_custom_banners/spd_20240411_bn_kakera_isekai_ko.png',
         'bubble_text': '[이세계의 강자] 카테고리 한정',
     },
     '3298': {
-        'base': ROOT / 'inputs/jp_cpk_banners/spd_20240930_bn_kakera_hanki.png',
+        'base': ROOT / 'inputs/ko_custom_banners/spd_20240930_bn_kakera_hanki_ko.png',
         'bubble_text': '[반기를 든 자들] 카테고리 한정',
     },
     '3300': {
-        'base': ROOT / 'inputs/jp_cpk_banners/spd_20250421_bn_kakera_crystal.png',
+        'base': ROOT / 'inputs/ko_custom_banners/spd_20250421_bn_kakera_crystal_ko.png',
         'bubble_text': '[크리스탈의 가호] 카테고리 한정',
     },
     **{
@@ -1325,6 +1325,38 @@ def _composite_with_shadow(canvas, icon, pos):
     canvas.alpha_composite(icon, (x, y))
 
 
+def _composite_grounded(canvas, icon, cx, bottom_y, aura_rgba=None):
+    """바닥 접지 그림자·얇은 외곽 그림자(선택적 광채)로 아이콘을 배너 바닥에 자연스럽게 안착시킨다."""
+    from PIL import ImageDraw, ImageFilter
+    w, h = icon.size
+    x = int(round(cx - w / 2.0))
+    y = int(round(bottom_y - h))
+    if aura_rgba is not None:
+        aura = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+        cy = bottom_y - h * 0.5
+        ImageDraw.Draw(aura).ellipse(
+            [cx - w * 0.72, cy - h * 0.62, cx + w * 0.72, cy + h * 0.62],
+            fill=aura_rgba,
+        )
+        canvas.alpha_composite(aura.filter(ImageFilter.GaussianBlur(8.0)))
+    floor = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    ImageDraw.Draw(floor).ellipse(
+        [cx - w * 0.48, bottom_y - 6, cx + w * 0.48, bottom_y + 5],
+        fill=(4, 6, 16, 175),
+    )
+    canvas.alpha_composite(floor.filter(ImageFilter.GaussianBlur(3.0)))
+    _composite_with_shadow(canvas, icon, (x, y))
+
+
+def _load_challenge_icon(filename, target_h):
+    im = Image.open(CHALLENGE_ICON_DIR / filename).convert('RGBA')
+    bbox = im.getbbox()
+    if bbox:
+        im = im.crop(bbox)
+    scale = target_h / max(im.height, 1)
+    return im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.Resampling.LANCZOS)
+
+
 def draw_custom_name_banner(spec, dst):
     """원본 배너 + 드랍 아이콘(도전의 방) 또는 부제 배너(야신 토멸전)를 640x240 PNG8로 저장한다."""
     if spec.get('prebuilt'):
@@ -1341,35 +1373,18 @@ def draw_custom_name_banner(spec, dst):
     canvas = base.copy()
 
     if spec.get('base'):
-        # 일본판 원본 도전의 방 배너 우측 말풍선 아래(y=122..160)의 하단 문구 위쪽 공간에 드랍 아이콘을 작게 나열한다.
+        # 한국어 클린 베이스 우측 말풍선 아래 비워둔 전시 공간에 드랍 아이콘을 접지 배치한다.
         doors = spec.get('doors') or []
         if doors:
             for idx, dname in enumerate(doors):
-                im = Image.open(CHALLENGE_ICON_DIR / dname).convert('RGBA')
-                bbox = im.getbbox()
-                if bbox:
-                    im = im.crop(bbox)
-                scale = 38.0 / max(im.height, 1)
-                nw = max(1, int(round(im.width * scale)))
-                nh = max(1, int(round(im.height * scale)))
-                im = im.resize((nw, nh), Image.Resampling.LANCZOS)
-                px = 396 + idx * 42 + max(0, (38 - nw) // 2)
-                py = 122 + max(0, (38 - nh) // 2)
-                _composite_with_shadow(canvas, im, (px, py))
+                im = _load_challenge_icon(dname, 56.0)
+                _composite_grounded(canvas, im, 392 + idx * 60, 200)
             if spec.get('quartz'):
-                qim = Image.open(CHALLENGE_ICON_DIR / 'item_9216.png').convert('RGBA')
-                qbbox = qim.getbbox()
-                if qbbox:
-                    qim = qim.crop(qbbox)
-                qim = qim.resize((34, 34), Image.Resampling.LANCZOS)
-                _composite_with_shadow(canvas, qim, (480, 125))
+                qim = _load_challenge_icon('item_9216.png', 46.0)
+                _composite_grounded(canvas, qim, 508, 198, aura_rgba=(220, 45, 110, 62))
         elif spec.get('quartz'):
-            qim = Image.open(CHALLENGE_ICON_DIR / 'item_9216.png').convert('RGBA')
-            qbbox = qim.getbbox()
-            if qbbox:
-                qim = qim.crop(qbbox)
-            qim = qim.resize((38, 38), Image.Resampling.LANCZOS)
-            _composite_with_shadow(canvas, qim, (436, 122))
+            qim = _load_challenge_icon('item_9216.png', 52.0)
+            _composite_grounded(canvas, qim, 438, 198, aura_rgba=(220, 45, 110, 70))
         bubble_text = spec.get('bubble_text')
         if bubble_text:
             draw = ImageDraw.Draw(canvas, 'RGBA')

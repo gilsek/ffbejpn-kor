@@ -932,11 +932,12 @@ class EquipGrowTests(unittest.TestCase):
         rare_set = set(eg.POOL['rare'])
         unique_set = set(eg.POOL['unique'])
 
-        # 8-10F normal slots (floor 8 of 10): RARE (350/1000) should clearly exceed UNIQUE (150/1000).
+        # 8-10F normal slots (floor 8 of 10): 0% NORMAL, RARE (665/1000) vs UNIQUE (335/1000) (~2:1).
         r_cnt = u_cnt = 0
         trials = 1000
         for i in range(trials):
-            for _rar, aid in eg.draw(f'v0119-f8-{i}', 8, 10, ()):
+            for rar, aid in eg.draw(f'v0119-f8-{i}', 8, 10, ()):
+                self.assertIn(rar, (eg.RARE, eg.UNIQUE))
                 if aid in rare_set:
                     r_cnt += 1
                 elif aid in unique_set:
