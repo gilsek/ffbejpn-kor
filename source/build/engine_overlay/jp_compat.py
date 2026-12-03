@@ -475,6 +475,7 @@ def install(server):
     install_events(server)
     install_collapsed_missions(server)
     install_dungeon_key_drops(server)
+    install_steal_rewards(server)
     install_challenge_item_sync(server)
     install_esper_switch_fix(server)
     import jp_login_bonus
@@ -2558,21 +2559,171 @@ def _is_esper_boss(row):
                for s in str(row.get('dIPkNn61') or '').split(','))
 
 
-def encount_rows(mid, out):
+_PARTS_DROPS = None
+
+
+def _monster_parts_drops():
+    """(monster_id, parts_num) -> tuple of 4-field drop entries ('cat:id:cnt:rate') from F_MONSTER_PARTS_MST.tsv."""
+    global _PARTS_DROPS
+    if _PARTS_DROPS is None:
+        import json as _json, os
+        drops = {}
+        tsv_path = os.path.join(_content(), 'battle', 'F_MONSTER_PARTS_MST.tsv')
+        with open(tsv_path, encoding='utf-8') as fh:
+            first = fh.readline()
+            idx_mon, idx_parts, idx_drop = 0, 1, 50
+            if first.startswith('#'):
+                try:
+                    meta = _json.loads(first.lstrip('# ').strip())
+                    fields = meta.get('fields') or []
+                    if 'xqartN26' in fields and '6Yc4RkdM' in fields and '9BetM2Ds' in fields:
+                        idx_mon = fields.index('xqartN26')
+                        idx_parts = fields.index('6Yc4RkdM')
+                        idx_drop = fields.index('9BetM2Ds')
+                except (ValueError, TypeError) as exc:
+                    print('JP compat: F_MONSTER_PARTS_MST.tsv header parse failed (%r); falling back to columns (0, 1, 50)' % (exc,), flush=True)
+            else:
+                fh.seek(0)
+            for line in fh:
+                if not line or line.startswith('#'):
+                    continue
+                c = line.rstrip('\r\n').split('\t')
+                if len(c) <= max(idx_mon, idx_parts, idx_drop):
+                    continue
+                raw = c[idx_drop].strip()
+                if not raw:
+                    continue
+                valid = []
+                for entry in raw.split(','):
+                    parts = entry.strip().split(':')
+                    if len(parts) >= 4 and all(p.isascii() and p.isdigit() for p in parts[:4]):
+                        valid.append(':'.join(parts[:4]))
+                if valid:
+                    drops[(c[idx_mon].strip(), c[idx_parts].strip() or '1')] = tuple(valid)
+        _PARTS_DROPS = drops
+    return _PARTS_DROPS
+
+
+def _roll_drop_entries(entries, rng):
+    rolled = []
+    for it in entries:
+        f = it.split(':')
+        rate = int(f[3]) if len(f) > 3 and f[3].isdigit() else 100
+        if rng.randint(1, 100) <= rate:
+            rolled.append(it)
+    return rolled
+
+
+def encount_rows(mid, out, rng=None):
+    """Build EncountInfo (ENCOUNT_TAG) rows for exploration random encounters.
+
+    Binary contract (libgame.orig.so):
+    - EncountInfoResponse::readParam (0x1dddf10): 4K8t5dVh -> m_unawaresFlg (+0xf8, !=0 = enemy preemptive).
+      Pinned to '0' to disable unconditional enemy preemptive strikes in offline explorations.
+    - EncountBattleScene::getDropItemList (0x16135e0) -> EncountInfoList::getDropItemList(field, group, n)
+      (0x1d6e980) merges all EncountInfo rows matching (field, group, n), and MissionDropInfo::getDropItemList
+      (0x1d7bd9c) tags each MissionDropItemInfo with (xqartN26=monsterId, 6Yc4RkdM=partsNum, Z0EN6jSh=dispOrder).
+    - BattleScene::initDropInfo(MonsterUnit*) (0x161d700) attaches an item ONLY when all three match
+      (getMonsterID, getPartsNum, getDispOrder). Therefore each (slot, parts) gets its own row with only its
+      own rolled 4-field 9BetM2Ds drops — no duplication across slots, and EncountInfoList::drawing (0x1d6e794)
+      deduplicates by group id so encounter rates stay unchanged.
+    - Offline trade-off: jp_encount.c pins getEncountNum to 0, so re-encountering the same (field, group) within
+      one exploration visit reuses that visit's rolled row (other fields and fresh entries roll independently).
+    - Invariant: all rows for the same (field, group) share identical 4K8t5dVh='0', V2mCH5UR='', 14FMQseU='0'
+      because getObject/drawing inspect a single row per group.
+    """
+    import random as _random
     import capture_server as cs
+    rng = rng if rng is not None else _random
     row = cs.mission_row(mid) if hasattr(cs, 'mission_row') else None
     if str((row or {}).get('Y4VoF8yu')) != '2' or _is_esper_boss(row):  # explorations only, not esper boss rooms
         return []
-    groups = {str(r.get('2fY1IomW')) for v in out.values() if isinstance(v, list) for r in v
-              if isinstance(r, dict) and r.get('2fY1IomW')}
+    slots_by_group = {}
+    for r in (out.get('Bi6hVv34') or []):
+        if not isinstance(r, dict) or not r.get('2fY1IomW'):
+            continue
+        gid = str(r['2fY1IomW'])
+        disp = str(r.get('Z0EN6jSh') or '1')
+        mon_id = str(r.get('xqartN26') or '0')
+        slots_by_group.setdefault(gid, []).append((disp, mon_id))
+    for gid, s_list in slots_by_group.items():
+        seen = set()
+        dedup = []
+        for item in sorted(s_list, key=lambda x: (int(x[0]) if x[0].isdigit() else 0, x[1])):
+            if item not in seen:
+                seen.add(item)
+                dedup.append(item)
+        slots_by_group[gid] = dedup
+
+    parts_by_mon = {}
+    for r in (out.get('bV34YIJQ') or []):
+        if not isinstance(r, dict) or not r.get('xqartN26'):
+            continue
+        mon_id = str(r['xqartN26'])
+        pnum = str(r.get('6Yc4RkdM') or '1')
+        plist = parts_by_mon.setdefault(mon_id, [])
+        if pnum not in plist:
+            plist.append(pnum)
+    for mon_id, plist in parts_by_mon.items():
+        plist.sort(key=lambda x: int(x) if x.isdigit() else 0)
+
+    groups = set(slots_by_group) | {
+        str(r.get('2fY1IomW')) for v in out.values() if isinstance(v, list) for r in v
+        if isinstance(r, dict) and r.get('2fY1IomW')
+    }
     pool, why = exploration_pool(mid)
     missing = [g for g in pool if g not in groups]
     pool = [g for g in pool if g in groups]
     print('JP compat: encounters %s from %s: %s%s' % (mid, why, pool, (' (not in bundle: %s)' % missing) if missing else ''),
           flush=True)
-    return [{'qo3PECw6': str(mid), 'YzGa63QM': str(f), '2fY1IomW': g, 'h4Sjf96p': '0', 'Z0EN6jSh': '0',
-             'xqartN26': '0', '6Yc4RkdM': '0', '9BetM2Ds': '', 'MZn8LC6H': '', 'g4voc2Aw': '', 'Vf5DGw07': '',
-             '4K8t5dVh': '1', 'V2mCH5UR': '', '14FMQseU': '0'} for f in ENCOUNT_FIELDS for g in pool]
+    parts_drops = _monster_parts_drops()
+    mid_s = str(mid)
+    rows = []
+    for f in ENCOUNT_FIELDS:
+        f_s = str(f)
+        for g in pool:
+            slots = slots_by_group.get(g) or []
+            slot_targets = []
+            for disp, mon_id in slots:
+                for pnum in (parts_by_mon.get(mon_id) or ['1']):
+                    slot_targets.append((disp, mon_id, pnum))
+
+            cand_targets = []
+            rolled_rows = []
+            for disp, mon_id, pnum in slot_targets:
+                cands = parts_drops.get((mon_id, pnum))
+                if not cands:
+                    continue
+                cand_targets.append((disp, mon_id, pnum, cands))
+                rolled = _roll_drop_entries(cands, rng)
+                if rolled:
+                    rolled_rows.append((disp, mon_id, pnum, ','.join(rolled)))
+
+            if not rolled_rows and cand_targets:
+                # Guarantee at least one drop when a group has drop candidates so h4Sjf96p=0 reuse
+                # cannot pin a group to zero drops for the entire visit (same convention as roll_drops).
+                disp, mon_id, pnum, cands = rng.choice(cand_targets)
+                rolled_rows.append((disp, mon_id, pnum, rng.choice(cands)))
+
+            if rolled_rows:
+                for disp, mon_id, pnum, drop_csv in rolled_rows:
+                    rows.append({
+                        'qo3PECw6': mid_s, 'YzGa63QM': f_s, '2fY1IomW': g, 'h4Sjf96p': '0',
+                        'Z0EN6jSh': disp, 'xqartN26': mon_id, '6Yc4RkdM': pnum,
+                        '9BetM2Ds': drop_csv, 'MZn8LC6H': '', 'g4voc2Aw': '', 'Vf5DGw07': '',
+                        '4K8t5dVh': '0', 'V2mCH5UR': '', '14FMQseU': '0',
+                    })
+            else:
+                # Group has no drop candidates at all: keep one placeholder row (omitting 9BetM2Ds
+                # per SW-23 empty-CSV rule) so checkEnable/getObject still fire the encounter.
+                disp, mon_id, pnum = slot_targets[0] if slot_targets else ('0', '0', '0')
+                rows.append({
+                    'qo3PECw6': mid_s, 'YzGa63QM': f_s, '2fY1IomW': g, 'h4Sjf96p': '0',
+                    'Z0EN6jSh': disp, 'xqartN26': mon_id, '6Yc4RkdM': pnum,
+                    'MZn8LC6H': '', 'g4voc2Aw': '', 'Vf5DGw07': '',
+                    '4K8t5dVh': '0', 'V2mCH5UR': '', '14FMQseU': '0',
+                })
+    return rows
 
 
 def _strip_broken_field_replies(replies):
@@ -2687,7 +2838,8 @@ def install_encount(server):
                 rows = encount_rows(str(mid), out)
                 if rows:
                     out = dict(out); out[ENCOUNT_TAG] = rows
-                    print('JP compat: encounters for %s: %d groups x %d fields' % (mid, len(rows) // len(ENCOUNT_FIELDS), len(ENCOUNT_FIELDS)), flush=True)
+                    n_groups = len({r['2fY1IomW'] for r in rows})
+                    print('JP compat: encounters for %s: %d groups x %d fields (%d rows)' % (mid, n_groups, len(ENCOUNT_FIELDS), len(rows)), flush=True)
             except Exception as e:
                 print('JP compat: encounters failed %r' % (e,), flush=True)
         return out
@@ -2720,7 +2872,7 @@ def install_skill_names(server):
                     r = dict(r, G4L0YIB2=e['translation'])
                 new.append(r)
             out = dict(out); out['Wp39QX52'] = new
-        # Monster names (MonsterMst bV34YIJQ, MonsterPartsMst wbet57nF) carry the JP text; jp_korean.localize_monsters
+        # Monster names (MonsterPartsMst bV34YIJQ, MonsterMst wbet57nF) carry the JP text; jp_korean.localize_monsters
         # wraps server.reply_pipeline, which capture_server does not call (it imported the function), so do it here.
         for g in ('bV34YIJQ', 'wbet57nF'):
             rows = out.get(g) if isinstance(out, dict) else None
@@ -2981,14 +3133,52 @@ def install_shop(server):
         shop_meta['event_dids'] = event_dids
         shop_meta['did_to_bid'] = did_to_bid
 
+        # Normalize unit(10) and Vision Card(27) shop reward tuples so GachaSelectProductMst::
+        # setAnalyzeTargetInfo always populates targetLv (+0xe8) >= 1 instead of 0 (which crashes
+        # VisionCardGrowMst::getGrowthRate via arr[-1] when opening Vision Card detail from
+        # NVShopItemListScene). Native crash_guard_vc_growth_rate acts as second-line defense.
+        def _normalize_shop_reward_lv(raw):
+            parts = []
+            changed = False
+            for entry in filter(None, str(raw or '').split(',')):
+                fields = [f.strip() for f in entry.split(':')]
+                if (len(fields) == 3 and fields[0] in ('10', '27')
+                        and all(f.isascii() and f.isdigit() for f in fields)):
+                    parts.append(':'.join(fields + ['100', '1']))
+                    changed = True
+                elif (len(fields) == 4 and fields[0] in ('10', '27')
+                        and fields[3] == '100'
+                        and all(f.isascii() and f.isdigit() for f in fields)):
+                    parts.append(':'.join(fields + ['1']))
+                    changed = True
+                elif (len(fields) >= 5 and fields[0] in ('10', '27')
+                        and fields[4] == '0'
+                        and all(f.isascii() and f.isdigit() for f in fields)):
+                    fields[4] = '1'
+                    parts.append(':'.join(fields))
+                    changed = True
+                else:
+                    parts.append(entry.strip())
+            return ','.join(parts), changed
+
+        vc_lv_fixed = 0
+        for p in all_p:
+            new_rew, changed = _normalize_shop_reward_lv(p.get('P4puB2ch'))
+            if changed:
+                p['P4puB2ch'] = new_rew
+                pid = str(p.get('jPV7Xc4N') or '')
+                if pid in kept_offers:
+                    kept_offers[pid] = dict(kept_offers[pid], rewards=sc.parse(new_rew))
+                vc_lv_fixed += 1
+
         for n, d in enumerate(all_d):
             d['Z0EN6jSh'] = str(n + 1)
         for n, p in enumerate(all_p):
             p['Z0EN6jSh'] = str(n + 1)
-        print('JP compat: JP exchange shops added: %s; fragment select groups: %s; banners mapped %d/%d'
+        print('JP compat: JP exchange shops added: %s; fragment select groups: %s; banners mapped %d/%d; targetLv fixed %d'
               % (', '.join('%s(cat %s, %d)' % (s['key'], s['category'], len(s['products'])) for s in jp_shops['shops']),
                  ', '.join('%s(%d)' % (d['3X1gLufw'], sum(1 for p in frag_p if p['3X1gLufw'] == d['3X1gLufw'])) for d in frag_d),
-                 len(did_to_bid), len(all_d)),
+                 len(did_to_bid), len(all_d), vc_lv_fixed),
               flush=True)
         return all_d, all_p, kept_offers
 
@@ -6004,6 +6194,153 @@ def install_dungeon_key_drops(server):
         pl.mission_end_echo = mission_end_echo
 
     print('JP compat: pearl (37), brave (10), and enhance dungeon drops enabled', flush=True)
+
+
+# --- Battle steal rewards (2026-12-02) ------------------------------------------------------------------------
+# MissionResultInfoBase::toJsonGroup (0x1d71124) reports stolen items/gil on MissionEndRequest 09HRWXDf:
+#   Sp7fF6I9 -> itemType 20 (consumables/materials), Iyx9Bos7 -> 21 (equipment),
+#   E6kmo39Q -> 22 (materia/abilities), 3ueDCf8Y -> 23 (important items), Syar71nw -> stolen gil.
+# MissionResultResponse::readParam (0x1ddc168) reads back the same 4 item tokens into addItem(type, 2, csv)
+# (3-field 'kind:id:count' CSV) and kWb1Q7NT via atoi into addGil(val, 2).
+# Wrapping fb._credit_mission_rewards runs inside upstream claim_mission_rewards' one-time guard + rollback
+# and writes only actually-credited items/gil into the reply rows (avoiding echo/grant divergence).
+_STEAL_ITEM_CHANNELS = (
+    ('Sp7fF6I9', 20),
+    ('Iyx9Bos7', 21),
+    ('E6kmo39Q', 22),
+    ('3ueDCf8Y', 23),
+)
+_STEAL_GIL_REQ_TOKEN = 'Syar71nw'
+_STEAL_GIL_REP_TOKEN = 'kWb1Q7NT'
+_STEAL_ENTRY_COUNT_CAP = 999
+_STEAL_MAX_ENTRIES = 100
+_STEAL_GIL_CAP = 9_999_999
+
+
+def _parse_steal_request(src):
+    items_by_token = {}
+    total_entries = 0
+    for token, expected_kind in _STEAL_ITEM_CHANNELS:
+        raw = str(src.get(token) or '').strip()
+        if not raw:
+            continue
+        parsed = []
+        for entry in raw.split(','):
+            if total_entries >= _STEAL_MAX_ENTRIES:
+                break
+            f = [p.strip() for p in entry.split(':')]
+            if len(f) < 3 or not all(p.isascii() and p.isdigit() for p in f[:3]):
+                continue
+            kind, item_id, count = int(f[0]), int(f[1]), int(f[2])
+            if kind != expected_kind or item_id <= 0 or count <= 0:
+                continue
+            parsed.append({'kind': kind, 'id': item_id, 'count': min(count, _STEAL_ENTRY_COUNT_CAP)})
+            total_entries += 1
+        if parsed:
+            items_by_token[token] = parsed
+    raw_gil = str(src.get(_STEAL_GIL_REQ_TOKEN) or '').strip()
+    steal_gil = (
+        min(int(raw_gil), _STEAL_GIL_CAP)
+        if raw_gil and raw_gil.isascii() and raw_gil.isdigit() and int(raw_gil) > 0
+        else 0
+    )
+    return items_by_token, steal_gil
+
+
+_STEAL_MASTER_TABLES = {
+    20: ('F_ITEM_MST.ndjson', 'tL6G9egd'),
+    21: ('F_EQUIP_ITEM_MST.ndjson', 'J1YX9kmM'),
+    22: ('F_MATERIA_MST.ndjson', 'H5jBL0Vf'),
+    23: ('F_IMPORTANT_ITEM_MST.ndjson', '2dfixko3'),
+}
+
+
+def _known_steal_item(ps, kind, item_id):
+    meta = _STEAL_MASTER_TABLES.get(kind)
+    if meta is None:
+        return False
+    fname, key = meta
+    return str(item_id) in ps._load_ndjson(fname, key)
+
+
+def install_steal_rewards(server):
+    """Credit stolen items (Sp7fF6I9/Iyx9Bos7/E6kmo39Q/3ueDCf8Y) and gil (Syar71nw -> kWb1Q7NT) once per battle."""
+    import json as _json
+    import ffbe_battle as fb
+    import player_state as ps
+
+    if getattr(fb._credit_mission_rewards, '_jp_steal_wrapped', False):
+        return
+    orig_credit = fb._credit_mission_rewards
+
+    def _credit_mission_rewards_with_steal(plaintext, spec=None, mid=None):
+        out = orig_credit(plaintext, spec, mid)
+        player = fb.State.player
+        if (player is None or player.mode == 'frozen' or not plaintext
+                or (out is spec and spec is not None)
+                or not isinstance(out, dict) or fb.RESULT_TAG not in out):
+            return out
+        try:
+            req = _json.JSONDecoder().raw_decode(plaintext)[0]
+        except (ValueError, TypeError):
+            return out
+        rows = req.get(fb.RESULT_TAG) if isinstance(req, dict) else None
+        if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+            return out
+        src = rows[0]
+        items_by_token, steal_gil = _parse_steal_request(src)
+
+        result_rows = out.get(fb.RESULT_TAG)
+        if isinstance(result_rows, list):
+            for r in result_rows:
+                if isinstance(r, dict):
+                    for tok, _ in _STEAL_ITEM_CHANNELS:
+                        r.pop(tok, None)
+                    r.pop(_STEAL_GIL_REP_TOKEN, None)
+
+        credited_csv_by_token = {}
+        credited_kinds = set()
+        for tok, _expected_kind in _STEAL_ITEM_CHANNELS:
+            entries = items_by_token.get(tok) or []
+            credited_parts = []
+            for reward in entries:
+                if _known_steal_item(ps, reward['kind'], reward['id']) and player._can_credit(reward):
+                    granted = player._grant_items([reward])
+                    if granted:
+                        g0 = granted[0]
+                        credited_parts.append(f"{int(g0['kind'])}:{int(g0['id'])}:{int(g0['count'])}")
+                        credited_kinds.add(int(g0['kind']))
+            if credited_parts:
+                credited_csv_by_token[tok] = ','.join(credited_parts)
+
+        gil_added = 0
+        if steal_gil > 0:
+            before_gil = int(player.currencies.get('gil', 0))
+            after_gil = int(player.add_currency('gil', steal_gil))
+            gil_added = max(0, after_gil - before_gil)
+
+        if isinstance(result_rows, list):
+            for r in result_rows:
+                if not isinstance(r, dict):
+                    continue
+                for tok, csv_val in credited_csv_by_token.items():
+                    r[tok] = csv_val
+                if gil_added > 0:
+                    r[_STEAL_GIL_REP_TOKEN] = str(gil_added)
+
+        if credited_kinds or gil_added > 0:
+            player.dirty = True
+            # Trigger apply_to_reply full player-group projection (0dNXQa3R, MBPCGT84, rL81fVUI,
+            # Md0N5abE, 3oU9Ktb7, B71MekS8) so stolen items and gil sync immediately after battle.
+            out.setdefault('B71MekS8', [])
+            if 28 in credited_kinds:
+                from exvius_actions_shops import _point_rows
+                out['z36FApms'] = _point_rows()
+        return out
+
+    _credit_mission_rewards_with_steal._jp_steal_wrapped = True
+    fb._credit_mission_rewards = _credit_mission_rewards_with_steal
+    print('JP compat: battle steal rewards (Sp7fF6I9/Iyx9Bos7/E6kmo39Q/3ueDCf8Y + Syar71nw->kWb1Q7NT) enabled', flush=True)
 
 
 def install_challenge_item_sync(server):

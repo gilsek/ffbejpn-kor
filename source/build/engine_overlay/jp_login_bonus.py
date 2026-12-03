@@ -1037,7 +1037,11 @@ def _credit_groups(player, kinds):
     if 20 in kinds:
         groups['0dNXQa3R'] = player.item_rows()
     if 21 in kinds:
-        groups['MBPCGT84'] = player.equip_item_rows()
+        # Exclude custom Item World ids (>= 1e9) from wire MBPCGT84; they ride uRZxw78i only.
+        groups['MBPCGT84'] = [
+            r for r in player.equip_item_rows()
+            if not (str((r or {}).get('J1YX9kmM') or '').isdigit() and int(r['J1YX9kmM']) >= 1_000_000_000)
+        ]
     if 22 in kinds:
         rows = player.materia_rows()
         if rows:

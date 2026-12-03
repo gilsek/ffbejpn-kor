@@ -15,13 +15,98 @@ already written with level 0.
 """
 
 _installed = False
+_lb_max_cache = None
+
+
+def _lb_max_map():
+    """Return {lb_id: max_lv} cached from F_LIMITBURST_LV_MST.ndjson (exception-safe)."""
+    global _lb_max_cache
+    if _lb_max_cache is not None:
+        return _lb_max_cache
+    import player_state as ps
+    max_by_lb = {}
+    try:
+        rows = ps._load_ndjson('F_LIMITBURST_LV_MST.ndjson').get('__rows__', [])
+    except Exception as exc:  # noqa: BLE001 - never break save loading if master is missing
+        print('JP multi-LB: failed to load F_LIMITBURST_LV_MST: %s' % exc, flush=True)
+        return max_by_lb
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        lid = str(row.get(ps.LB_KEY) or '').strip()
+        lv_raw = str(row.get('7wV3QZ80') or '').strip()
+        if lid and lv_raw.isascii() and lv_raw.isdigit():
+            lv = int(lv_raw)
+            if lv > max_by_lb.get(lid, 0):
+                max_by_lb[lid] = lv
+    if max_by_lb:
+        _lb_max_cache = max_by_lb
+    return max_by_lb
+
+
+def unit_lb_bounds(master_id):
+    """Return (1, max_lb) for a unit with valid F_LIMITBURST_LV_MST rows, else None.
+
+    Upper bound matches upstream exvius_actions_shops.py:728,770 and jp_battle_growth.py:85:
+    min(F_LIMITBURST_LV_MST max across all CSV LB parts, F_UNIT_MST.ENwn42DV unit max LB lv).
+    """
+    import player_state as ps
+    mst = ps.unit_mst(str(master_id))
+    if not mst:
+        return None
+    lb_str = str(mst.get(ps.LB_KEY) or '').strip()
+    if not lb_str or lb_str == '0':
+        return None
+    max_by_lb = _lb_max_map()
+    part_maxes = []
+    for part in lb_str.split(','):
+        pid = part.strip()
+        if pid and pid != '0' and pid in max_by_lb:
+            part_maxes.append(max_by_lb[pid])
+    if not part_maxes:
+        return None
+    cap = min(part_maxes)
+    u_max_raw = str(mst.get('ENwn42DV') or '').strip()
+    if u_max_raw.isascii() and u_max_raw.isdigit() and int(u_max_raw) > 0:
+        cap = min(cap, int(u_max_raw))
+    return (1, max(1, cap))
+
+
+def clamp_lb_level(master_id, lb_level):
+    """Clamp lb_level into [1, max_lb] when the unit has an LB; preserve 0 otherwise."""
+    try:
+        lv = int(lb_level or 0)
+    except (TypeError, ValueError):
+        lv = 0
+    bounds = unit_lb_bounds(master_id)
+    if bounds is None:
+        return max(0, lv)
+    lo, hi = bounds
+    return max(lo, min(lv, hi))
 
 
 def _repair(data):
     import player_state as ps
     fixed = []
     for unit in (data or {}).get('roster') or []:
-        if int(unit.get('lb_level') or 0) < 1 and ps.limit_burst(unit.get('master_id')):
+        if not isinstance(unit, dict):
+            continue
+        mid = unit.get('master_id')
+        if not mid:
+            continue
+        raw_lv = unit.get('lb_level')
+        try:
+            lv = int(raw_lv or 0)
+        except (TypeError, ValueError):
+            lv = 0
+        bounds = unit_lb_bounds(mid)
+        if bounds is not None:
+            lo, hi = bounds
+            clamped = max(lo, min(lv, hi))
+            if clamped != lv:
+                unit['lb_level'] = clamped
+                fixed.append(str(unit.get('instance_id')))
+        elif lv < 1 and ps.limit_burst(mid):
             unit['lb_level'] = 1
             fixed.append(str(unit.get('instance_id')))
     return fixed
@@ -64,13 +149,26 @@ def install(server):
         if module is not None and getattr(module, 'limit_burst', None) is original:
             module.limit_burst = limit_burst
 
-    # A state loaded later goes through the engine's own _normalise repair (now with the fixed lookup);
-    # one that is already loaded is repaired here.
+    # Ensure every subsequent PlayerState.load() (account switch, backup restore, cloud sync)
+    # also repairs out-of-range (0 or > max_lb) lb_level values without ever failing load.
+    orig_normalise = getattr(ps, '_normalise', None)
+    if callable(orig_normalise) and not getattr(orig_normalise, '_jp_multi_lb_wrapped', False):
+        def _wrapped_normalise(data, *args, **kwargs):
+            res = orig_normalise(data, *args, **kwargs)
+            try:
+                _repair(res)
+            except Exception as exc:  # noqa: BLE001 - guard must never break save loading
+                print('JP multi-LB: _normalise repair skipped due to error: %s' % exc, flush=True)
+            return res
+        _wrapped_normalise._jp_multi_lb_wrapped = True
+        ps._normalise = _wrapped_normalise
+
+    # A state loaded later goes through _wrapped_normalise; one already loaded is repaired here.
     fixed = []
     player = State.player
     if player is not None and isinstance(getattr(player, 'data', None), dict):
         fixed = _repair(player.data)
         if fixed:
             player.dirty = True
-    print('JP multi-LB: CSV limit-burst ids resolved by their first id; repaired lb_level on %d unit(s)%s'
+    print('JP multi-LB: CSV limit-burst ids resolved + lb_level bounds enforced; repaired %d unit(s)%s'
           % (len(fixed), ': ' + ','.join(fixed) if fixed else ''), flush=True)

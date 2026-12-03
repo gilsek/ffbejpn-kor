@@ -4007,6 +4007,83 @@
         ]
       ],
       "src": []
+    },
+    "_ZN17VisionCardGrowMst13getGrowthRateEiii": {
+      "status": "verified",
+      "reason": "verified VisionCardGrowMst::getGrowthRate(maxlv, grow_type, lv) via ERROR log string 0x10cba6a",
+      "android_elf": "0x1c983f0",
+      "ios_va": "0x1003879b8",
+      "ios_off": "0x3879b8",
+      "sites": [
+        "jp_crash_guards.json:crash_guard_vc_growth_rate"
+      ],
+      "src": []
+    },
+    "_ZN15BattleCharacter15setLimitBurstIDEii": {
+      "status": "verified",
+      "reason": "verified BattleCharacter::setLimitBurstID(int, int) via not found LimitBurstMst Id log 0x10fd4cd ([x19,#0x1110/#0x1118])",
+      "android_elf": "0x13cd558",
+      "ios_va": "0x1008f8580",
+      "ios_off": "0x8f8580",
+      "sites": [
+        "jp_crash_guards.json:crash_guard_bc_set_lb_id"
+      ],
+      "src": []
+    },
+    "_ZN15BattleCharacter23reserveLimitBurstActionEib": {
+      "status": "verified",
+      "reason": "verified BattleCharacter::reserveLimitBurstAction(int, bool) from v0.1.18-hotfix4 iOS crash game+0x8fee9c ([x19,#0x1110/#0x1118])",
+      "android_elf": "0x13d567c",
+      "ios_va": "0x1008fee18",
+      "ios_off": "0x8fee18",
+      "sites": [
+        "jp_crash_guards.json:crash_guard_bc_reserve_lb"
+      ],
+      "src": []
+    },
+    "_ZN12MonsterParty17entryMonsterGroupEib": {
+      "status": "verified",
+      "reason": "verified MonsterParty::entryMonsterGroup(int, bool) via group_id: log string 0x10d2548",
+      "android_elf": "0x13e6054",
+      "ios_va": "0x100443670",
+      "ios_off": "0x443670",
+      "sites": [
+        "jp_crash_guards.json:crash_guard_monster_entry_group"
+      ],
+      "src": []
+    },
+    "_ZN18BattleGroupMstList6sharedEv": {
+      "status": "verified",
+      "reason": "verified BattleGroupMstList::shared() called at MonsterParty::entryMonsterGroup+0x24",
+      "android_elf": "0x1c61db8",
+      "ios_va": "0x1005199f4",
+      "ios_off": "0x5199f4",
+      "sites": [],
+      "src": [
+        "jp_crash_guards.c"
+      ]
+    },
+    "_ZN7cocos2d12__Dictionary12objectForKeyEl": {
+      "status": "verified",
+      "reason": "verified cocos2d::__Dictionary::objectForKey(long) called at MonsterParty::entryMonsterGroup+0x2c",
+      "android_elf": "0x21d4290",
+      "ios_va": "0x100cb874c",
+      "ios_off": "0xcb874c",
+      "sites": [],
+      "src": [
+        "jp_crash_guards.c"
+      ]
+    },
+    "_ZN15BattleCharacter18isPermitBraveShiftEv": {
+      "status": "verified",
+      "reason": "verified BattleCharacter::isPermitBraveShift() from v0.1.18-hotfix4 iOS crash game+0x900768 ([x19,#0x1140] -> vtable+0x548)",
+      "android_elf": "0x13d72d8",
+      "ios_va": "0x100900738",
+      "ios_off": "0x900738",
+      "sites": [
+        "jp_crash_guards.json:crash_guard_bc_permit_bs"
+      ],
+      "src": []
     }
   },
   "c_helpers": {
@@ -4330,42 +4407,17 @@
     },
     {
       "label": "site:jp_talk_wrap.json:talk_item_name_pre",
-      "status": "auto",
+      "status": "verified",
       "android_elf": "0x1b338f4",
       "android_insn": "str wzr, [sp]",
       "parent_sym": "_ZN13ItemFrameBase14setFrameLayoutEiffii",
       "parent_ios": "0x1008b6e38",
-      "ios_va": "0x1008b7538",
-      "ios_off": "0x8b7538",
-      "ios_expect": "0xf9001e60",
-      "insn": "str x0, [x19, #0x38]",
+      "ios_va": "0x1008b74b4",
+      "ios_off": "0x8b74b4",
+      "ios_expect": "0x52800027",
+      "insn": "mov w7, #0x1",
       "score": 5.66,
-      "candidates": [
-        {
-          "ios_va": "0x1008b7538",
-          "ios_word": "0xf9001e60",
-          "score": 5.66,
-          "insn": "str x0, [x19, #0x38]"
-        },
-        {
-          "ios_va": "0x1008b74bc",
-          "ios_word": "0xf9001a60",
-          "score": 4.93,
-          "insn": "str x0, [x19, #0x30]"
-        },
-        {
-          "ios_va": "0x1008b7438",
-          "ios_word": "0xf9002260",
-          "score": 4.8,
-          "insn": "str x0, [x19, #0x40]"
-        },
-        {
-          "ios_va": "0x1008b6fd8",
-          "ios_word": "0xf9003260",
-          "score": 4.0,
-          "insn": "str x0, [x19, #0x60]"
-        }
-      ]
+      "note": "mov w7, #1 right before bl LayoutUtils::createStringLabelList(x1=sp+0x28 itemName, s2=162.0f, w5=18) in ItemFrameBase::setFrameLayout (fixes iOS v0.1.18-hotfix4 SIGSEGV exvkr+0x4324)"
     },
     {
       "label": "site:jp_ui_override.json:uiovr_load_path",

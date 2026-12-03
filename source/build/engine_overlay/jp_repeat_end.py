@@ -147,8 +147,9 @@ def _replay(spec, attempt):
     return out
 
 
-ZERO_TOKENS = ('kcb0tsM6', '16LQuC5r', 'wuUakq71')   # unit exp, bonus gil, rank points (reply side)
-BONUS_TOKENS = ('GfQmi4h5', 'REB5tAL9')             # rank-up lapis, challenge rewards
+ZERO_TOKENS = ('kcb0tsM6', '16LQuC5r', 'wuUakq71', 'kWb1Q7NT')   # unit exp, bonus gil, rank points, stolen gil
+STEAL_ITEM_TOKENS = ('Iyx9Bos7', 'E6kmo39Q', '3ueDCf8Y')         # steal equip/materia/important (Sp7fF6I9 is in RESULT_ITEM_TOKENS)
+BONUS_TOKENS = ('GfQmi4h5', 'REB5tAL9')                          # rank-up lapis, challenge rewards
 ZERO_KEY = 'repeat_end_zero_served'
 
 
@@ -181,7 +182,7 @@ def _zero_reply(spec, attempt):
         for token in ZERO_TOKENS:
             if token in row:
                 row[token] = '0'
-        for token in tuple(RESULT_ITEM_TOKENS) + (RESULT_CAPTURE_TOKEN,) + BONUS_TOKENS:
+        for token in tuple(RESULT_ITEM_TOKENS) + STEAL_ITEM_TOKENS + (RESULT_CAPTURE_TOKEN,) + BONUS_TOKENS:
             row.pop(token, None)
         if lv_info:
             row['Qic38SuC'] = lv_info

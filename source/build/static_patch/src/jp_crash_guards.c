@@ -2,8 +2,11 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
 
 #include "exvkr.h"
+#include "exvkr_sites.h"
 
 // ---- 1. MissionResultUnitInfo UAF guard -----------------------------------------------------------------
 // ~MissionResultUnitInfo() removes this+0x1e0, 0x1e8, 0x1f8 from SS5PlayerList, but forgets this+0x228
@@ -212,3 +215,201 @@ int exvkr_h_crash_guard_vc_gen_unit_detail(exvkr_ctx *c) {
   return 0;
 }
 #endif
+
+// ---- 5. VisionCardGrowMst::getGrowthRate(maxlv, grow_type, lv) OOB guard (Android + iOS) ----------------
+// ShopExchangeItemListScene::pushItemDetailScene passes GachaSelectProductMst::targetLv (+0xe8), which can
+// be 0 (or exceed maxlv) for 3-field shop tuples or via GachaSelectProductMstList::getObjectWithExchangeID's
+// native bug (returns the last element on miss). getGrowthRate indexes arr[lv - 1] with no bounds check.
+int exvkr_h_crash_guard_vc_growth_rate(exvkr_ctx *c) {
+  int32_t maxlv = (int32_t)(uint32_t)c->x[1];
+  int32_t lv = (int32_t)(uint32_t)c->x[3];
+  int32_t orig_lv = lv;
+  if (lv < 1) lv = 1;
+  if (maxlv >= 1 && lv > maxlv) lv = maxlv;
+  if (lv != orig_lv) {
+    EXVKR_LOG("CRASH_GUARD vc_growth_rate clamped lv=%d -> %d (maxlv=%d grow=%d)",
+              (int)orig_lv, (int)lv, (int)maxlv, (int)(int32_t)(uint32_t)c->x[2]);
+    c->x[3] = (uint64_t)(uint32_t)lv;
+  }
+  return 0;
+}
+
+// ---- 6. BattleCharacter LimitBurstLvMst NULL deref guard (Android + iOS) --------------------------------
+// BattleCharacter::setLimitBurstID(lb_id, lb_lv) leaves LimitBurstLvMst* NULL when LimitBurstLvMstList::
+// getObject(lb_id, lb_lv) misses (e.g. lb_lv == 0 or lb_lv > max_lv for that LB id). Subsequent
+// BattleCharacter::reserveLimitBurstAction(lb_id, flag) dereferences LimitBurstLvMst* + 0x28 unguarded
+// (captured on iOS v0.1.18-hotfix4 at game+0x8fee9c).
+#if defined(__APPLE__)
+#define BC_LB_MST_OFF    0x1110u
+#define BC_LB_LV_MST_OFF 0x1118u
+#else
+#define BC_LB_MST_OFF    0x1158u
+#define BC_LB_LV_MST_OFF 0x1160u
+#endif
+
+int exvkr_h_crash_guard_bc_set_lb_id(exvkr_ctx *c) {
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
+  if ((uintptr_t)self < 0x10000u) {
+    c->x[0] = 0;
+    return 1;
+  }
+  int32_t lb_id = (int32_t)(uint32_t)c->x[1];
+  int32_t lb_lv = (int32_t)(uint32_t)c->x[2];
+  if (lb_id != 0 && lb_lv < 1) {
+    EXVKR_LOG("CRASH_GUARD bc_set_lb_id clamped lb_lv=%d -> 1 (lb_id=%d)", (int)lb_lv, (int)lb_id);
+    lb_lv = 1;
+    c->x[2] = 1;
+  }
+  exvkr_call_orig(c, crash_guard_bc_set_lb_id);
+  // If original call used lb_lv > 1 and LimitBurstLvMst lookup missed (e.g. lb_lv > max_lv for
+  // that LB id), retry once with lb_lv = 1. (If lb_lv was already 1, repeating the same lookup
+  // cannot succeed; bc_reserve_lb below skips cleanly if lb_lv_mst remains NULL.)
+  if (lb_id != 0 && lb_lv != 1) {
+    void *lb_mst = *(void *const *)(self + BC_LB_MST_OFF);
+    void *lb_lv_mst = *(void *const *)(self + BC_LB_LV_MST_OFF);
+    if (lb_mst && !lb_lv_mst) {
+      EXVKR_LOG("CRASH_GUARD bc_set_lb_id fallback lb_id=%d lb_lv=%d -> 1", (int)lb_id, (int)lb_lv);
+      c->x[0] = (uintptr_t)self;
+      c->x[1] = (uint64_t)(uint32_t)lb_id;
+      c->x[2] = 1;
+      exvkr_call_orig(c, crash_guard_bc_set_lb_id);
+    }
+  }
+  c->x[0] = 0;
+  return 1;
+}
+
+int exvkr_h_crash_guard_bc_reserve_lb(exvkr_ctx *c) {
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
+  if ((uintptr_t)self < 0x10000u) {
+    c->x[0] = 0;
+    return 1;
+  }
+  void *lb_mst = *(void *const *)(self + BC_LB_MST_OFF);
+  void *lb_lv_mst = *(void *const *)(self + BC_LB_LV_MST_OFF);
+  if (!lb_mst || !lb_lv_mst) {
+    int32_t lb_id = (int32_t)(uint32_t)c->x[1];
+#if defined(EXVKR_ORIG_crash_guard_bc_set_lb_id)
+    if (lb_id != 0 && EXVKR_ORIG_crash_guard_bc_set_lb_id != 0) {
+      ((void (*)(void *, int, int))exvkr_orig_fn(crash_guard_bc_set_lb_id))(self, lb_id, 1);
+      lb_mst = *(void *const *)(self + BC_LB_MST_OFF);
+      lb_lv_mst = *(void *const *)(self + BC_LB_LV_MST_OFF);
+    }
+#endif
+    if (!lb_mst || !lb_lv_mst) {
+      EXVKR_LOG("CRASH_GUARD bc_reserve_lb skipped NULL lb_mst=%p lb_lv_mst=%p lb_id=%d",
+                lb_mst, lb_lv_mst, (int)lb_id);
+      c->x[0] = 0;
+      return 1;
+    }
+    EXVKR_LOG("CRASH_GUARD bc_reserve_lb recovered lb_id=%d via lv=1", (int)lb_id);
+  }
+  return 0;
+}
+
+// ---- 7. MonsterParty::entryMonsterGroup(int, bool) NULL group guard (Android + iOS) ---------------------
+// MonsterParty::entryMonsterGroup looks up BattleGroupMstList::shared()->objectForKey(groupId), logs on
+// miss, then falls through and dereferences [x20, #0x30] without returning (captured on Android v0.1.18-hf4
+// at game+0x13e6134). Skip cleanly when the group ID is missing from BattleGroupMstList.
+int exvkr_h_crash_guard_monster_entry_group(exvkr_ctx *c) {
+  if ((uintptr_t)c->x[0] < 0x10000u) {
+    c->x[0] = 0;
+    return 1;
+  }
+  int32_t group_id = (int32_t)(uint32_t)c->x[1];
+  static void *(*fn_shared)(void);
+  static void *(*fn_obj_for_key)(void *, long);
+  static int resolved;
+  if (!__atomic_load_n(&resolved, __ATOMIC_ACQUIRE)) {
+    void *s1 = exvkr_sym("_ZN18BattleGroupMstList6sharedEv");
+    void *s2 = exvkr_sym("_ZN7cocos2d12__Dictionary12objectForKeyEl");
+    __atomic_store_n(&fn_shared, (void *(*)(void))s1, __ATOMIC_RELAXED);
+    __atomic_store_n(&fn_obj_for_key, (void *(*)(void *, long))s2, __ATOMIC_RELAXED);
+    __atomic_store_n(&resolved, 1, __ATOMIC_RELEASE);
+  }
+  void *(*shared_fn)(void) = __atomic_load_n(&fn_shared, __ATOMIC_RELAXED);
+  void *(*obj_fn)(void *, long) = __atomic_load_n(&fn_obj_for_key, __ATOMIC_RELAXED);
+  if (!shared_fn || !obj_fn) return 0;
+  void *list = shared_fn();
+  if ((uintptr_t)list < 0x10000u || !obj_fn(list, (long)group_id)) {
+    EXVKR_LOG("CRASH_GUARD monster_entry_group skipped missing group_id=%d", (int)group_id);
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}
+
+// ---- 8. BattleCharacter::isPermitBraveShift() dangling UnitInfoBase* guard (Android + iOS) --------------
+// BattleCharacter::initializeStatus stores UnitInfoBase* raw without retain() at +0x1188 (Android) /
+// +0x1140 (iOS). If that UnitInfoBase* is freed before BattleCharacter::isPermitBraveShift() runs,
+// reading vtable+0x548 crashes (captured on iOS v0.1.18-hotfix4 at game+0x900768).
+// Validate both page mapping AND that vtbl lies in the game binary's vtable section and vtbl[+0x548]
+// lies in the game binary's __text/.text section (blocks reused-heap UAF where memory is still mapped).
+#if defined(__APPLE__)
+#define BC_UNIT_INFO_OFF 0x1140u
+#define CG_VTBL_LO       0x11fce20u
+#define CG_VTBL_HI       0x1464c28u
+#define CG_TEXT_LO       0x0004000u
+#define CG_TEXT_HI       0x0f44628u
+#else
+#define BC_UNIT_INFO_OFF 0x1188u
+#define CG_VTBL_LO       0x2b53c20u
+#define CG_VTBL_HI       0x2e0afe8u
+#define CG_TEXT_LO       0x1145000u
+#define CG_TEXT_HI       0x256fe3cu
+#endif
+
+static int cg_mem_ok(const void *p, size_t n) {
+  static size_t pg;
+  if (!pg) {
+    long ps = sysconf(_SC_PAGESIZE);
+    pg = (ps > 0) ? (size_t)ps : 4096u;
+  }
+  uintptr_t a = (uintptr_t)p;
+  if (a < 0x10000u || !n || a + n < a) return 0;
+  uintptr_t first = a & ~(uintptr_t)(pg - 1);
+  uintptr_t last = (a + n - 1) & ~(uintptr_t)(pg - 1);
+#ifdef __APPLE__
+  char vec;
+#else
+  unsigned char vec;
+#endif
+  for (uintptr_t x = first; x <= last; x += pg) {
+    if (mincore((void *)x, pg, &vec) != 0) return 0;
+    if (x + pg < x) break;
+  }
+  return 1;
+}
+
+int exvkr_h_crash_guard_bc_permit_bs(exvkr_ctx *c) {
+  const uint8_t *self = (const uint8_t *)(uintptr_t)c->x[0];
+  if (!cg_mem_ok(self, BC_UNIT_INFO_OFF + sizeof(void *))) {
+    EXVKR_LOG("CRASH_GUARD bc_permit_bs skipped invalid self=%p", self);
+    c->x[0] = 0;
+    return 1;
+  }
+  const void *unit_info = *(void *const *)(self + BC_UNIT_INFO_OFF);
+  if (!unit_info) {
+    c->x[0] = 0;
+    return 1;
+  }
+  if (((uintptr_t)unit_info & 7u) != 0 || !cg_mem_ok(unit_info, sizeof(void *))) {
+    EXVKR_LOG("CRASH_GUARD bc_permit_bs skipped bad unit_info=%p", unit_info);
+    c->x[0] = 0;
+    return 1;
+  }
+  uintptr_t base = exvkr_base();
+  uintptr_t vtbl = (uintptr_t)(*(void *const *)unit_info);
+  if ((vtbl & 7u) != 0 || vtbl < base + CG_VTBL_LO || vtbl + 0x550u > base + CG_VTBL_HI) {
+    EXVKR_LOG("CRASH_GUARD bc_permit_bs skipped out-of-range vtbl=%p (unit_info=%p)", (void *)vtbl, unit_info);
+    c->x[0] = 0;
+    return 1;
+  }
+  uintptr_t fn = (uintptr_t)(*(void *const *)(vtbl + 0x548u));
+  if ((fn & 3u) != 0 || fn < base + CG_TEXT_LO || fn >= base + CG_TEXT_HI) {
+    EXVKR_LOG("CRASH_GUARD bc_permit_bs skipped out-of-range vtbl[0x548]=%p (vtbl=%p)", (void *)fn, (void *)vtbl);
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}

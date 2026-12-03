@@ -16,6 +16,7 @@ zip 엔트리 규칙(앱과의 약속, 바꾸지 말 것):
 """
 
 import argparse
+from datetime import date
 import hashlib
 import json
 import shutil
@@ -320,19 +321,79 @@ def _attach_app_metadata(manifest, args, base):
         manifest['iosApp'] = ios_app
 
 
-EXTRA_VERSION_DATE = '2026.11.21'
-EXTRA_POPUPS = 263
-EXTRA_INDEX_LINES = 270
-BASE_ZIP_DIRS = (ROOT / 'build/out/release/v0.1.0', ROOT / 'build/out/release')
+UK_NAMES_MAX = 2048         # build/static_patch/src/jp_ui_override.c (expanded 1024 -> 2048 in v0.1.18-hotfix4 / 229)
+UK_NAMES_LEGACY_MAX = 1024  # versionCode < 229 truncates ui_ko/index.txt at 1024 lines
+UK_NAMES_2048_MIN_VC = 229
+UK_NAME_MAX = 128           # jp_ui_override.c UK_NAME_MAX (includes NUL terminator -> len < 128)
+REV5_MIN_BASE_INDEX_LINES = 270  # data-013 (rev5) carries 7 base + 263 tutorial popups
+BASE_ZIP_DIRS = (
+    ROOT / 'build/out/release/rev5_final',
+    ROOT / 'build/out/release/v0.1.0',
+    ROOT / 'build/out/release',
+)
 
 
-def _find_base_ui_index(base_manifest):
-    """기준선의 ui_ko/index.txt(기존 7줄)를 찾는다. sha 가 기준선 data-011 과 같은 zip 을 우선하고,
-    없으면 build/out/release/ui_ko_index.txt 로 넘어간다."""
+def _check_updater_destination(name, *, allow_ui_ko=True):
+    """Verify zip entry matches Android DataPack.java and iOS ios_updater.m exv_zip_destination."""
+    parts = name.split('/')
+    if name == 'metadata/registry.json':
+        return True
+    if name.startswith('static/') and len(parts) >= 2:
+        return True
+    if name.startswith('ui_ko/') and len(parts) >= 2:
+        return allow_ui_ko
+    if name.startswith(('res/mst/', 'res/flat/')) and len(parts) == 3:
+        return True
+    if name.startswith(('ffbe/mst_ko/', 'ffbe/flat_ko/')) and len(parts) == 3:
+        return True
+    return False
+
+
+def _min_expected_base_index_lines(base_manifest, override=None):
+    if override is not None:
+        return int(override)
+    if int(base_manifest.get('revision') or 0) >= 5:
+        return REV5_MIN_BASE_INDEX_LINES
+    return 1
+
+
+def _find_base_ui_index(base_manifest, base_zip=None, min_lines=1):
+    """기준선의 최신 ui_ko/index.txt 를 찾는다. packs 를 뒤(최신)에서부터 순회해 기준선 sha 와
+    일치하고 min_lines 이상인 zip 만 채택한다. --base-zip 도 기준선 manifest sha256 을 필수 대조한다."""
+    packs = base_manifest.get('packs') or []
+    pack_sha_by_name = {
+        str(pack.get('url', '')).rsplit('/', 1)[-1]: pack.get('sha256')
+        for pack in packs
+    }
+    if base_zip is not None:
+        target = Path(base_zip)
+        if not target.is_file():
+            raise SystemExit(f'--base-zip 파일이 없습니다: {target}')
+        expected_sha = pack_sha_by_name.get(target.name)
+        if not expected_sha:
+            raise SystemExit(f'--base-zip 파일명이 기준선 manifest 에 없습니다: {target.name}')
+        if sha256(target) != expected_sha:
+            raise SystemExit(f'--base-zip sha256 이 기준선 manifest 와 다릅니다: {target}')
+        try:
+            with zipfile.ZipFile(target) as archive:
+                if 'ui_ko/index.txt' not in archive.namelist():
+                    raise SystemExit(f'--base-zip 안에 ui_ko/index.txt 가 없습니다: {target}')
+                body = archive.read('ui_ko/index.txt')
+        except (OSError, zipfile.BadZipFile) as exc:
+            raise SystemExit(f'--base-zip 을 열지 못했습니다: {target} ({exc})')
+        lines = [line.strip() for line in body.decode('utf-8').splitlines() if line.strip()]
+        if len(lines) < min_lines:
+            raise SystemExit(
+                f'--base-zip 의 ui_ko/index.txt 줄 수({len(lines)})가 최소 기준({min_lines}) 미만입니다: {target}'
+            )
+        return lines, f'zip: {target}'
+
     tried = set()
-    for pack in base_manifest.get('packs') or []:
+    stale_hits = []
+    for pack in reversed(packs):
         filename = str(pack.get('url', '')).rsplit('/', 1)[-1]
-        if not filename.endswith('.zip'):
+        expected_sha = pack.get('sha256')
+        if not filename.endswith('.zip') or not expected_sha:
             continue
         for folder in BASE_ZIP_DIRS:
             key = (str(folder), filename)
@@ -346,58 +407,158 @@ def _find_base_ui_index(base_manifest):
                 with zipfile.ZipFile(target) as archive:
                     if 'ui_ko/index.txt' not in archive.namelist():
                         continue
-                    if sha256(target) != pack.get('sha256'):
+                    if sha256(target) != expected_sha:
                         continue
                     body = archive.read('ui_ko/index.txt')
             except (OSError, zipfile.BadZipFile):
                 continue
             lines = [line.strip() for line in body.decode('utf-8').splitlines() if line.strip()]
-            if lines:
-                return lines, f'zip: {target}'
-    fallback = ROOT / 'build/out/release/ui_ko_index.txt'
-    if fallback.is_file():
-        lines = [line.strip() for line in fallback.read_text(encoding='utf-8').splitlines() if line.strip()]
-        if lines:
-            return lines, f'file: {fallback}'
-    raise SystemExit('기존 ui_ko/index.txt 를 찾지 못했습니다 '
-                     '(build/out/release/v0.1.0 의 data-011 zip 또는 build/out/release/ui_ko_index.txt)')
+            if len(lines) < min_lines:
+                stale_hits.append(f'{target.name}({len(lines)}줄)')
+                continue
+            return lines, f'zip: {target}'
+    # 7줄짜리 초기 레거시 파일 폴백은 data-013 이전(revision <= 4) 기준선에만 허용한다.
+    if int(base_manifest.get('revision') or 0) <= 4 and min_lines <= 7:
+        fallback = ROOT / 'build/out/release/ui_ko_index.txt'
+        if fallback.is_file():
+            lines = [line.strip() for line in fallback.read_text(encoding='utf-8').splitlines() if line.strip()]
+            if len(lines) >= min_lines:
+                return lines, f'file: {fallback}'
+    extra_hint = f' (구버전 index 발견: {", ".join(stale_hits)})' if stale_hits else ''
+    raise SystemExit(
+        f'기준선의 최신 ui_ko/index.txt(최소 {min_lines}줄)를 찾지 못했습니다{extra_hint}. '
+        '최신 ui_ko/index.txt 가 든 기준선 팩(예: rev5_final/jpkr-data-013.zip)을 --base-zip 으로 지정하세요.'
+    )
 
 
-def _load_extra_ui(ui_dir):
-    """--extra-ui-ko 폴더의 manifest.json 을 읽어 파일별 sha256·크기를 대조한다."""
+def _load_base_pack_names(base_manifest):
+    """로컬에 기준선 팩 zip 전체가 있으면 모든 엔트리 이름 집합을 반환하고, 일부라도 없으면 None."""
+    packs = base_manifest.get('packs') or []
+    all_names = set()
+    for pack in packs:
+        filename = str(pack.get('url', '')).rsplit('/', 1)[-1]
+        expected_sha = pack.get('sha256')
+        found = None
+        for folder in BASE_ZIP_DIRS:
+            cand = folder / filename
+            if cand.is_file() and cand.stat().st_size == pack.get('size'):
+                found = cand
+                break
+        if found is None or not expected_sha:
+            return None
+        try:
+            with zipfile.ZipFile(found) as archive:
+                all_names.update(archive.namelist())
+        except (OSError, zipfile.BadZipFile):
+            return None
+    return all_names
+
+
+def _load_extra_ui(ui_dir, auto_manifest_out=None):
+    """--extra-ui-ko 폴더의 그림 목록을 로드한다. manifest.json 이 있으면 크기·sha256 을 검증하고,
+    없으면 폴더 내 *.png 를 정렬 스캔해 manifest.json 사본을 auto_manifest_out 에 기록한다."""
     manifest_path = ui_dir / 'manifest.json'
-    if not manifest_path.is_file():
-        raise SystemExit(f'팝업 manifest 가 없습니다: {manifest_path}')
-    ui_manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-    if not isinstance(ui_manifest, dict):
-        raise SystemExit(f'팝업 manifest 형식이 다릅니다: {manifest_path}')
     rows = []
-    for name in sorted(ui_manifest):
-        info = ui_manifest[name] if isinstance(ui_manifest[name], dict) else {}
-        path = ui_dir / name
-        if not path.is_file():
-            raise SystemExit(f'팝업 그림이 없습니다: {path}')
+    if manifest_path.is_file():
+        ui_manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        if not isinstance(ui_manifest, dict):
+            raise SystemExit(f'ui_ko manifest 형식이 다릅니다: {manifest_path}')
+        for name in sorted(ui_manifest):
+            if len(name.encode('utf-8')) >= UK_NAME_MAX or '/' in name or '\\' in name or any(c.isspace() for c in name):
+                raise SystemExit(f'ui_ko 파일명이 규칙 위반입니다: {name!r}')
+            info = ui_manifest[name] if isinstance(ui_manifest[name], dict) else {}
+            path = ui_dir / name
+            if not path.is_file():
+                raise SystemExit(f'ui_ko 그림이 없습니다: {path}')
+            size = path.stat().st_size
+            digest = sha256(path)
+            if info.get('size') is not None and size != info['size']:
+                raise SystemExit(f'ui_ko 크기 불일치: {name} ({size} != {info["size"]})')
+            if not info.get('sha256'):
+                raise SystemExit(f'ui_ko manifest 에 sha256 이 없습니다: {name}')
+            if digest != info['sha256']:
+                raise SystemExit(f'ui_ko sha256 불일치: {name} ({digest} != {info["sha256"]})')
+            rows.append({'name': name, 'path': path, 'size': size, 'sha256': digest})
+        return rows, str(manifest_path)
+
+    generated = {}
+    for path in sorted(ui_dir.iterdir()):
+        if not path.is_file() or path.suffix.lower() != '.png':
+            continue
+        name = path.name
+        if len(name.encode('utf-8')) >= UK_NAME_MAX or any(c.isspace() for c in name):
+            raise SystemExit(f'ui_ko 파일명이 규칙 위반입니다: {name!r}')
         size = path.stat().st_size
         digest = sha256(path)
-        if info.get('size') is not None and size != info['size']:
-            raise SystemExit(f'팝업 크기 불일치: {name} ({size} != {info["size"]})')
-        if not info.get('sha256'):
-            raise SystemExit(f'팝업 manifest 에 sha256 이 없습니다: {name}')
-        if digest != info['sha256']:
-            raise SystemExit(f'팝업 sha256 불일치: {name} ({digest} != {info["sha256"]})')
         rows.append({'name': name, 'path': path, 'size': size, 'sha256': digest})
-    return rows
+        generated[name] = {'size': size, 'sha256': digest}
+    if not rows:
+        raise SystemExit(f'ui_ko 폴더에 PNG 파일이 없습니다: {ui_dir}')
+    written = None
+    if auto_manifest_out is not None:
+        auto_manifest_out.parent.mkdir(parents=True, exist_ok=True)
+        auto_manifest_out.write_text(json.dumps(generated, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+        written = str(auto_manifest_out)
+    return rows, written
+
+
+def _collect_extra_dirs(specs, expect_existing, rows, seen_names, violations, base_names=None):
+    """--extra-dir / --extra-dir-replace <zip_prefix>=<local_dir> 의 파일들을 rows 에 추가한다.
+    업데이터 허용 경로 계약(DataPack.java / ios_updater.m)과 base 팩 존재 여부를 검증한다."""
+    added = 0
+    flag_name = '--extra-dir-replace' if expect_existing else '--extra-dir'
+    for spec in specs or []:
+        prefix, sep, raw_dir = spec.partition('=')
+        prefix = prefix.strip().strip('/')
+        folder = Path(raw_dir)
+        if not sep or not prefix or not folder.is_dir():
+            raise SystemExit(f'{flag_name} 인자는 <zip 경로>=<폴더> 형식이어야 합니다: {spec}')
+        if prefix == 'ui_ko' or prefix.startswith('ui_ko/'):
+            raise SystemExit(f'{flag_name} 에 ui_ko/ 를 직접 넣을 수 없습니다(--extra-ui-ko 를 사용하세요): {spec}')
+        dir_files = [p for p in sorted(folder.rglob('*')) if p.is_file() and not p.is_symlink()]
+        if not dir_files:
+            raise SystemExit(f'{flag_name} 폴더에 파일이 없습니다: {folder}')
+        missing_in_base = []
+        present_in_base = []
+        for path in dir_files:
+            rel = path.relative_to(folder).as_posix()
+            name = f'{prefix}/{rel}'
+            if name in seen_names:
+                raise SystemExit(f'{flag_name} 엔트리 이름이 겹칩니다: {name}')
+            check_name(name, violations)
+            if not _check_updater_destination(name, allow_ui_ko=False):
+                raise SystemExit(f'{flag_name} 경로가 업데이터 허용 목록 밖입니다: {name}')
+            if base_names is not None:
+                if expect_existing and name not in base_names:
+                    missing_in_base.append(name)
+                elif not expect_existing and name in base_names:
+                    present_in_base.append(name)
+            size = path.stat().st_size
+            rows.append({'name': name, 'source': path, 'size': size, 'sig': f'f:{size}:{sha256(path)}'})
+            seen_names.add(name)
+            added += 1
+        if missing_in_base:
+            raise SystemExit(
+                f'--extra-dir-replace 대상 {len(missing_in_base)}개가 기준선 팩에 없습니다 '
+                f'(신규 파일이면 --extra-dir 사용): {missing_in_base[:5]}'
+            )
+        if present_in_base:
+            raise SystemExit(
+                f'--extra-dir 대상 {len(present_in_base)}개가 이미 기준선 팩에 있습니다 '
+                f'(덮어쓰기면 --extra-dir-replace 사용): {present_in_base[:5]}'
+            )
+    return added
 
 
 def build_extra(args):
-    """기준선 manifest 를 그대로 두고 새 팩 하나만 덧붙인다(원본 폴더/기존 팩 생성 경로를 타지 않는다)."""
+    """기준선 manifest 를 그대로 두고 새 증분 팩 하나만 덧붙인다(원본 폴더/기존 팩 생성 경로를 타지 않는다)."""
     base_path = args.base_manifest
     if not base_path.is_file():
         raise SystemExit(f'기준선 manifest 가 없습니다: {base_path}')
-    if not args.extra_ui_ko:
-        raise SystemExit('--base-manifest 모드에는 --extra-ui-ko 가 필요합니다.')
-    if not args.extra_ui_ko.is_dir():
-        raise SystemExit(f'팝업 폴더가 없습니다: {args.extra_ui_ko}')
+    if not args.extra_ui_ko and not args.extra_file and not args.extra_dir and not args.extra_dir_replace:
+        raise SystemExit('--base-manifest 모드에는 --extra-ui-ko, --extra-file, --extra-dir 중 하나 이상이 필요합니다.')
+    if args.extra_ui_ko and not args.extra_ui_ko.is_dir():
+        raise SystemExit(f'ui_ko 폴더가 없습니다: {args.extra_ui_ko}')
 
     base_manifest = json.loads(base_path.read_text(encoding='utf-8'))
     base_packs = base_manifest.get('packs') or []
@@ -412,47 +573,88 @@ def build_extra(args):
         if str(pack.get('url', '')).rsplit('/', 1)[-1] == pack_name:
             raise SystemExit(f'기준선에 같은 팩 파일명이 이미 있습니다: {pack_name}')
 
-    index_lines, index_source = _find_base_ui_index(base_manifest)
-    popups = _load_extra_ui(args.extra_ui_ko)
-    if len(popups) != EXTRA_POPUPS:
-        raise SystemExit(f'팝업 그림이 {EXTRA_POPUPS}장이 아닙니다: {len(popups)}')
-    popup_names = [row['name'] for row in popups]
-    if len(set(index_lines)) != len(index_lines):
-        raise SystemExit('기존 ui_ko/index.txt 에 중복된 파일명이 있습니다.')
-    overlap = sorted(set(index_lines) & set(popup_names))
-    if overlap:
-        raise SystemExit(f'팝업 파일명이 기존 ui_ko index 와 겹칩니다: {overlap}')
-    index_names = index_lines + popup_names
-    if len(index_names) != EXTRA_INDEX_LINES:
-        raise SystemExit(f'index.txt 줄 수가 {EXTRA_INDEX_LINES}이 아닙니다: {len(index_names)}')
+    output = args.output
+    output.mkdir(parents=True, exist_ok=True)
 
-    index_body = ''.join(name + '\n' for name in index_names).encode('utf-8')
+    base_names = _load_base_pack_names(base_manifest)
+    if base_names is None and (args.extra_dir or args.extra_dir_replace or args.extra_file):
+        print('Note: local base zips incomplete; skipping base-pack presence check for extra files/dirs', flush=True)
+
     violations = []
-    rows = [{'name': 'ui_ko/index.txt', 'source': index_body, 'size': len(index_body),
-             'sig': 'b:' + sha256_bytes(index_body)}]
-    for row in popups:
-        name = 'ui_ko/' + row['name']
-        check_name(name, violations)
-        rows.append({'name': name, 'source': row['path'], 'size': row['size'],
-                     'sig': f'f:{row["size"]}:{row["sha256"]}'})
-    # 기존 팩의 파일을 고친 판으로 덮어쓰는 추가 파일(예: res/mst/Ver12_QH70YTbz.dat 교환 확인 문구, 2026-11-21).
+    rows = []
+    seen_names = set()
+    index_source = None
+    index_lines = []
+    index_names = []
+    popups = []
+    ui_manifest_used = None
     replaced = 0
+
+    if args.extra_ui_ko:
+        min_base_lines = _min_expected_base_index_lines(base_manifest, args.expected_base_index_lines)
+        index_lines, index_source = _find_base_ui_index(base_manifest, args.base_zip, min_lines=min_base_lines)
+        auto_man = output / f'{pack_id}_ui_manifest.json'
+        popups, ui_manifest_used = _load_extra_ui(args.extra_ui_ko, auto_manifest_out=auto_man)
+        if args.expected_ui_count is not None and len(popups) != args.expected_ui_count:
+            raise SystemExit(f'ui_ko 그림 수가 예상과 다릅니다: {len(popups)} != {args.expected_ui_count}')
+        popup_names = [row['name'] for row in popups]
+        if len(set(index_lines)) != len(index_lines):
+            raise SystemExit('기존 ui_ko/index.txt 에 중복된 파일명이 있습니다.')
+        overlap = sorted(set(index_lines) & set(popup_names))
+        if overlap:
+            raise SystemExit(f'신규 ui_ko 파일명이 기존 index 와 겹칩니다: {overlap[:10]}')
+        index_names = index_lines + popup_names
+        if len(index_names) > UK_NAMES_MAX:
+            raise SystemExit(f'index.txt 줄 수가 네이티브 상한 UK_NAMES_MAX({UK_NAMES_MAX})를 초과합니다: {len(index_names)}')
+
+        index_body = ''.join(name + '\n' for name in index_names).encode('utf-8')
+        rows.append({'name': 'ui_ko/index.txt', 'source': index_body, 'size': len(index_body),
+                     'sig': 'b:' + sha256_bytes(index_body)})
+        seen_names.add('ui_ko/index.txt')
+        for row in popups:
+            name = 'ui_ko/' + row['name']
+            check_name(name, violations)
+            rows.append({'name': name, 'source': row['path'], 'size': row['size'],
+                         'sig': f'f:{row["size"]}:{row["sha256"]}'})
+            seen_names.add(name)
+
+    # 기존 팩의 파일을 고친 판으로 덮어쓰는 추가 파일(예: res/mst/Ver12_QH70YTbz.dat).
     for spec in args.extra_file or []:
         name, _, path = spec.partition('=')
         path = Path(path)
         if not name or not path.is_file():
             raise SystemExit(f'--extra-file 은 <zip 경로>=<파일> 형식이어야 합니다: {spec}')
-        if any(row['name'] == name for row in rows):
+        if name in seen_names:
             raise SystemExit(f'--extra-file 이름이 겹칩니다: {name}')
+        if name.startswith('ui_ko/'):
+            raise SystemExit(f'--extra-file 에 ui_ko/ 를 직접 넣을 수 없습니다(--extra-ui-ko 사용): {name}')
         check_name(name, violations)
+        if not _check_updater_destination(name, allow_ui_ko=False):
+            raise SystemExit(f'--extra-file 경로가 업데이터 허용 목록 밖입니다: {name}')
+        if base_names is not None and name not in base_names:
+            raise SystemExit(f'--extra-file 대상이 기준선 팩에 없습니다: {name}')
         size = path.stat().st_size
         rows.append({'name': name, 'source': path, 'size': size, 'sig': f'f:{size}:{sha256(path)}'})
+        seen_names.add(name)
         replaced += 1
+
+    # 신규 디렉터리 추가 (--extra-dir) 및 기존 팩 파일 덮어쓰기 디렉터리 (--extra-dir-replace).
+    extra_dir_new = _collect_extra_dirs(args.extra_dir, False, rows, seen_names, violations, base_names=base_names)
+    extra_dir_rep = _collect_extra_dirs(args.extra_dir_replace, True, rows, seen_names, violations, base_names=base_names)
+    replaced += extra_dir_rep
+
     if violations:
         raise SystemExit(f'zip 엔트리 경로 규칙 위반: {sorted(set(violations))}')
 
-    output = args.output
-    output.mkdir(parents=True, exist_ok=True)
+    min_vc = args.min_app_version_code
+    if min_vc is None:
+        min_vc = base_manifest.get('minAppVersionCode')
+    if len(index_names) > UK_NAMES_LEGACY_MAX and int(min_vc or 0) < UK_NAMES_2048_MIN_VC:
+        raise SystemExit(
+            f'ui_ko/index.txt 가 {len(index_names)}줄(> {UK_NAMES_LEGACY_MAX})이므로 '
+            f'--min-app-version-code 는 최소 {UK_NAMES_2048_MIN_VC} 이상이어야 합니다 (현재 {min_vc}).'
+        )
+
     target = output / pack_name
     with zipfile.ZipFile(target, 'w', allowZip64=True) as archive:
         for row in rows:
@@ -480,10 +682,8 @@ def build_extra(args):
             problems.append(f'{pack_name}: unpackedSize {expanded} != {unpacked}')
 
     revision = args.revision
-    min_vc = args.min_app_version_code
-    if min_vc is None:
-        min_vc = base_manifest.get('minAppVersionCode')
-    version = f'{EXTRA_VERSION_DATE}.{revision}'
+    version_date = args.version_date or date.today().strftime('%Y.%m.%d')
+    version = f'{version_date}.{revision}'
     packs = [dict(pack) for pack in base_packs] + [new_pack]
     manifest = {'schema': 1, 'revision': revision, 'version': version,
                 'minAppVersionCode': min_vc, 'packs': packs}
@@ -516,11 +716,14 @@ def build_extra(args):
         'baseRevision': base_manifest.get('revision'),
         'revision': revision,
         'version': version,
+        'minAppVersionCode': min_vc,
         'packs': len(packs),
         'newPack': {'id': pack_id, 'name': pack_name, 'entries': len(rows), 'size': size,
                     'unpackedSize': unpacked, 'sha256': digest},
         'uiIndex': {'source': index_source, 'existingLines': len(index_lines),
-                    'popupFiles': len(popups), 'lines': len(index_names)},
+                    'addedFiles': len(popups), 'lines': len(index_names),
+                    'manifest': ui_manifest_used},
+        'extraDirs': {'added': extra_dir_new, 'replaced': extra_dir_rep},
         'downloadBytes': manifest['downloadBytes'],
         'installedBytes': manifest['installedBytes'],
         'files': manifest['files'],
@@ -530,10 +733,12 @@ def build_extra(args):
     (output / 'check.json').write_text(json.dumps(check, indent=2) + '\n', encoding='utf-8')
 
     print(f'Extra pack {pack_name}: {size / 1e6:.1f} MB, expanded {unpacked / 1e6:.1f} MB, '
-          f'{len(rows)} entries (index {len(index_names)} lines, popups {len(popups)})', flush=True)
-    print(f'Base index source: {index_source}', flush=True)
+          f'{len(rows)} entries (index {len(index_names)} lines, ui_ko +{len(popups)}, '
+          f'extra_dir +{extra_dir_new}/replace {extra_dir_rep})', flush=True)
+    if index_source:
+        print(f'Base index source: {index_source} ({len(index_lines)} lines)', flush=True)
     print(f'revision {base_manifest.get("revision")} -> {revision}, packs {len(base_packs)} -> {len(packs)}, '
-          f'sha256 {digest}', flush=True)
+          f'minAppVersionCode {min_vc}, sha256 {digest}', flush=True)
     if problems:
         print('CHECK FAILED', flush=True)
         for problem in problems:
@@ -723,11 +928,23 @@ def main():
                         help='--base-manifest 모드에서는 생략하면 기준선 값을 유지한다')
     parser.add_argument('--base-manifest', type=Path, default=None,
                         help='기준선 latest.json. 주면 그 packs 를 그대로 두고 새 팩 하나만 덧붙인다')
+    parser.add_argument('--base-zip', type=Path, default=None,
+                        help='--base-manifest 모드에서 기존 ui_ko/index.txt 를 읽을 기준선 zip (기본: 최신 팩 자동 탐색)')
+    parser.add_argument('--expected-base-index-lines', type=int, default=None,
+                        help='--base-manifest 모드에서 기존 ui_ko/index.txt 최소 줄 수 (기본: rev>=5면 270)')
     parser.add_argument('--extra-ui-ko', type=Path, default=None,
-                        help='--base-manifest 모드에서 넣을 ui_ko 그림 폴더(manifest.json 키가 파일명)')
+                        help='--base-manifest 모드에서 넣을 ui_ko 그림 폴더 (manifest.json 있으면 검증, 없으면 PNG 스캔)')
+    parser.add_argument('--expected-ui-count', type=int, default=None,
+                        help='--extra-ui-ko 에 기대하는 PNG 장수 (지정 시 불일치하면 중단)')
     parser.add_argument('--extra-file', action='append', default=None,
                         help='--base-manifest 모드에서 새 팩에 같이 넣을 파일 <zip 경로>=<파일> (기존 파일을 덮어쓸 때)')
-    parser.add_argument('--extra-pack-id', default='data-013',
+    parser.add_argument('--extra-dir', action='append', default=None,
+                        help='--base-manifest 모드에서 새 팩에 신규로 통째로 넣을 폴더 <zip 접두>=<로컬 폴더>')
+    parser.add_argument('--extra-dir-replace', action='append', default=None,
+                        help='--base-manifest 모드에서 기존 팩 파일을 덮어쓸 폴더 <zip 접두>=<로컬 폴더> (files 개수 불변)')
+    parser.add_argument('--version-date', default=None,
+                        help='--base-manifest 모드 version 날짜 접두 YYYY.MM.DD (기본: 오늘 날짜)')
+    parser.add_argument('--extra-pack-id', default='data-014',
                         help='--base-manifest 모드에서 붙일 팩 id (파일명은 jpkr-<id>.zip)')
     parser.add_argument('--pack-mib', type=int, default=1400)
     parser.add_argument('--reuse', action='store_true',

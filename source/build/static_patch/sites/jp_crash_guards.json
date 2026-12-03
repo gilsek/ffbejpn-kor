@@ -43,5 +43,30 @@
     "handler": "crash_guard_vc_gen_unit_detail",
     "symbol": "_ZN24VcSceneTransitionManager23generateUnitDetailSceneEv",
     "kind": "attach"
+  },
+  {
+    "handler": "crash_guard_vc_growth_rate",
+    "symbol": "_ZN17VisionCardGrowMst13getGrowthRateEiii",
+    "kind": "attach"
+  },
+  {
+    "handler": "crash_guard_bc_set_lb_id",
+    "symbol": "_ZN15BattleCharacter15setLimitBurstIDEii",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_bc_reserve_lb",
+    "symbol": "_ZN15BattleCharacter23reserveLimitBurstActionEib",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_monster_entry_group",
+    "symbol": "_ZN12MonsterParty17entryMonsterGroupEib",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_bc_permit_bs",
+    "symbol": "_ZN15BattleCharacter18isPermitBraveShiftEv",
+    "kind": "replace"
   }
 ]

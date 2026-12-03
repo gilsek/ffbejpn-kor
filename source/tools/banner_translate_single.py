@@ -166,16 +166,23 @@ def build_single_prompt(
         for bb in remove_bboxes:
             cb = _to_canvas_pct_bbox(bb, ow=ow, oh=oh)
             v_pos = "top" if float(bb["y"]) < 50.0 else "bottom"
-            h_pos = "left" if float(bb["x"]) < 50.0 else "right"
-            cleanup_lines.append(
-                f'- Erase the small white text at the {v_pos}-{h_pos} corner '
-                f'(bbox x={cb["x"]}% y={cb["y"]}% w={cb["w"]}% h={cb["h"]}%) '
-                "and cleanly inpaint the underlying banner background and border frame."
-            )
+            if float(bb["w"]) >= 30.0:
+                cleanup_lines.append(
+                    f'- Erase the small white footnote/notice line at the {v_pos} edge '
+                    f'(bbox x={cb["x"]}% y={cb["y"]}% w={cb["w"]}% h={cb["h"]}%) '
+                    "and cleanly inpaint the underlying banner background and horizontal border frame."
+                )
+            else:
+                h_pos = "left" if float(bb["x"]) < 50.0 else "right"
+                cleanup_lines.append(
+                    f'- Erase the small white text at the {v_pos}-{h_pos} corner '
+                    f'(bbox x={cb["x"]}% y={cb["y"]}% w={cb["w"]}% h={cb["h"]}%) '
+                    "and cleanly inpaint the underlying banner background and border frame."
+                )
         cleanup_section = "\n\nAdditional cleanup:\n" + "\n".join(cleanup_lines)
         intro_line = (
             "Replace ONLY the Japanese text inside the banner with the Korean text below, "
-            "and erase ONLY the small corner text listed in Additional cleanup.\n"
+            "and erase ONLY the small text listed in Additional cleanup.\n"
         )
         final_rule = "- Do not add, move, or remove any other text not listed above. Do not translate anything not listed above."
     else:
@@ -376,6 +383,38 @@ def cmd_analyze_wave(wave: str, batch_size: int = 4, model: str = "gemini-flash"
     return gloss_path
 
 
+class ProfileBlockedError(RuntimeError):
+    def __init__(self, profile: str | None, detail: str, permanent: bool = False) -> None:
+        self.profile = profile
+        self.permanent = permanent
+        kind = "PERMANENT" if permanent else "TRAFFIC/RATE"
+        super().__init__(f"[{kind} profile={profile or 'default'}] {detail}")
+
+
+def _classify_gflow_error(text: str) -> str | None:
+    low = text.lower()
+    if any(
+        tok in low
+        for tok in ("auth", "credit", "configurationerror", "insufficient", "login", "session expired", "not logged in")
+    ):
+        return "permanent"
+    if any(
+        tok in low
+        for tok in (
+            "too_much_traffic",
+            "unusual_activity",
+            "rate_limit",
+            "rate limit",
+            "quota",
+            "resource_exhausted",
+            "daily limit",
+            "429",
+        )
+    ):
+        return "traffic"
+    return None
+
+
 def _generate_one_single(
     banner_name: str,
     info: dict,
@@ -384,6 +423,7 @@ def _generate_one_single(
     out_png_path: Path,
     extra_rule: str = "",
     remove_bboxes: list[dict] | None = None,
+    profile: str | None = None,
 ) -> dict:
     import numpy as np
     import time
@@ -409,6 +449,7 @@ def _generate_one_single(
     r_in = f"{r_dir}/{stem}_16x9_jp.png"
     r_out = f"{r_dir}/{stem}_16x9_out.png"
     local_ai: Path | None = None
+    profile_args = f", '--profile', {profile!r}" if profile else ""
 
     for attempt in range(3):
         try:
@@ -418,7 +459,7 @@ def _generate_one_single(
                 "import subprocess, sys\n"
                 f"cmd = ['gflow', 'image', 'generate', {prompt!r}, '--ref', {r_in!r}, "
                 "'--model', 'nano2.1', '--aspect', '16:9', '--out-file', "
-                f"{r_out!r}, '--json']\n"
+                f"{r_out!r}{profile_args}, '--json']\n"
                 "res = subprocess.run(cmd, capture_output=True, text=True)\n"
                 "if res.returncode != 0:\n"
                 "    print(res.stdout, file=sys.stderr)\n"
@@ -428,6 +469,7 @@ def _generate_one_single(
             )
             zsh_script = (
                 'export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"\n'
+                'export GFLOW_CLI_UPDATE_CHECK=0\n'
                 'export GFLOW_CLI_LEASE_WAIT_SECONDS=60\n'
                 "python3 - << 'PYEOF'\n" + py_remote + "PYEOF\n"
             )
@@ -435,9 +477,12 @@ def _generate_one_single(
             stdout_txt = proc.stdout.decode("utf-8", errors="replace").strip()
             stderr_txt = proc.stderr.decode("utf-8", errors="replace").strip()
             if proc.returncode != 0:
-                low = (stdout_txt + stderr_txt).lower()
-                if any(tok in low for tok in ("auth", "credit", "configurationerror", "insufficient", "login")):
-                    raise RuntimeError(f"FATAL gflow error for {banner_name}: {stderr_txt or stdout_txt}")
+                combined = f"{stdout_txt}\n{stderr_txt}".strip()
+                err_kind = _classify_gflow_error(combined)
+                if err_kind == "permanent":
+                    raise ProfileBlockedError(profile, f"FATAL gflow error for {banner_name}: {stderr_txt or stdout_txt}", permanent=True)
+                if err_kind == "traffic":
+                    raise ProfileBlockedError(profile, f"gflow rc={proc.returncode} for {banner_name}: {(stderr_txt or stdout_txt)[:300]}", permanent=False)
                 raise OSError(f"Transient gflow rc={proc.returncode}: {stderr_txt[:260]}")
 
             payload = json.loads(stdout_txt[stdout_txt.find("{") : stdout_txt.rfind("}") + 1])
@@ -449,7 +494,7 @@ def _generate_one_single(
             os.replace(tmp_dl, local_ai)
             break
         except (subprocess.CalledProcessError, OSError, json.JSONDecodeError) as exc:
-            print(f"[SINGLE GEN retry {attempt + 1}/3] {banner_name}: {exc}")
+            print(f"[SINGLE GEN retry {attempt + 1}/3] ({profile or 'default'}) {banner_name}: {exc}", flush=True)
             if attempt == 2:
                 raise
             time.sleep(5 * (attempt + 1))
@@ -485,7 +530,10 @@ def _generate_one_single(
             mads.append(round(mad, 2))
             if mad < 8.0:
                 untranslated = True
-    return {"band_mads": mads, "untranslated_band": untranslated}
+    res_meta = {"band_mads": mads, "untranslated_band": untranslated}
+    if profile:
+        res_meta["profile"] = profile
+    return res_meta
 
 
 def _load_single_manifest(wave: str) -> dict:
@@ -1005,7 +1053,98 @@ def _load_native520_items() -> tuple[list[str], dict[str, dict]]:
     return files, infos
 
 
-def cmd_native520(force: bool = False) -> None:
+class ProfilePool:
+    def __init__(self, profiles: list[str], cooldown_sec: float = 3600.0, max_consecutive_errors: int = 2) -> None:
+        self.profiles = list(profiles)
+        self.cooldown_sec = float(cooldown_sec)
+        self.max_consecutive_errors = int(max_consecutive_errors)
+        self.cur_idx = 0
+        self.blocked_until: dict[str, float] = {}
+        self.consecutive_errors: dict[str, int] = {}
+
+    def current(self) -> str | None:
+        if not self.profiles:
+            return None
+        return self.profiles[self.cur_idx]
+
+    def record_success(self, profile: str | None) -> None:
+        if profile:
+            self.consecutive_errors[profile] = 0
+
+    def mark_blocked(self, profile: str | None, reason: str, permanent: bool = False) -> None:
+        import time
+
+        if not profile:
+            return
+        self.blocked_until[profile] = float("inf") if permanent else (time.time() + self.cooldown_sec)
+        self.consecutive_errors[profile] = 0
+        cd_txt = "permanent" if permanent else f"{int(self.cooldown_sec)}s cooldown"
+        print(f"[PROFILE BLOCKED] {profile} ({cd_txt}): {reason}", flush=True)
+
+    def record_transient_error(self, profile: str | None, reason: str) -> bool:
+        if not profile:
+            return False
+        cnt = self.consecutive_errors.get(profile, 0) + 1
+        self.consecutive_errors[profile] = cnt
+        if cnt >= self.max_consecutive_errors:
+            self.mark_blocked(profile, f"{cnt} consecutive transient errors: {reason}", permanent=False)
+            return True
+        return False
+
+    def pick_next(self, exclude: set[str]) -> str | None:
+        import time
+
+        if not self.profiles:
+            return None
+        now = time.time()
+        n = len(self.profiles)
+        for step in range(1, n + 1):
+            cand_idx = (self.cur_idx + step) % n
+            cand = self.profiles[cand_idx]
+            if cand in exclude:
+                continue
+            if self.blocked_until.get(cand, 0.0) <= now:
+                prev = self.profiles[self.cur_idx]
+                self.cur_idx = cand_idx
+                print(f"[PROFILE SWAP] {prev} -> {cand}", flush=True)
+                return cand
+        return None
+
+
+def _is_native_footnote_to_erase(text_item: dict) -> bool:
+    ja = str(text_item.get("ja", ""))
+    return ("※" in ja) or ("無料召喚" in ja) or ("使用することができます" in ja)
+
+
+def _prepare_native_spec_and_cleanup(spec: dict) -> tuple[dict, list[dict]]:
+    clean_spec = dict(spec)
+    lm = dict(spec.get("layout_map", {}))
+    keep_texts = []
+    remove_bboxes = []
+    for t in lm.get("texts", []):
+        if _is_native_footnote_to_erase(t):
+            if isinstance(t.get("bbox"), dict):
+                remove_bboxes.append(t["bbox"])
+            continue
+        ja_s = str(t.get("ja", "")).strip()
+        ko_s = str(t.get("ko", "")).strip()
+        if ja_s and ja_s == ko_s:
+            continue
+        keep_texts.append(t)
+    lm["texts"] = keep_texts
+    clean_spec["layout_map"] = lm
+    return clean_spec, remove_bboxes
+
+
+def cmd_native520(
+    force: bool = False,
+    profiles: list[str] | None = None,
+    cooldown_sec: float = 3600.0,
+    jitter: tuple[float, float] | None = None,
+) -> None:
+    import random
+    import time
+
     wave = "native520"
     files, infos = _load_native520_items()
     specs_path = bap.WAVES_SPEC_DIR / f"{wave}_single_specs.json"
@@ -1014,34 +1153,118 @@ def cmd_native520(force: bool = False) -> None:
     manifest = _load_single_manifest(wave)
     NATIVE_KO_DIR.mkdir(parents=True, exist_ok=True)
 
+    pool = ProfilePool(profiles or [], cooldown_sec=cooldown_sec, max_consecutive_errors=2)
+    if profiles:
+        j_txt = f", jitter={jitter[0]:.1f}-{jitter[1]:.1f}s" if jitter else ""
+        print(
+            f"[NATIVE520] Profile pool enabled: {profiles} (start={pool.current()}, cooldown={int(cooldown_sec)}s{j_txt})",
+            flush=True,
+        )
+    consecutive_global_errors = 0
+
     for idx, name in enumerate(files, 1):
         out_p = NATIVE_KO_DIR / name
         if not force and manifest["generated"].get(name, {}).get("status") == "done" and out_p.is_file():
             continue
-        try:
-            metrics = _generate_one_single(name, infos[name], specs[name], work_dir, out_p)
-            manifest["generated"][name] = {
-                "status": "done",
-                "attempts": manifest["generated"].get(name, {}).get("attempts", 0) + 1,
-                **metrics,
-            }
-            _save_single_manifest(wave, manifest)
-            print(
-                f"[NATIVE520 GEN] {idx}/{len(files)} {name}: mad={metrics['band_mads']} untrans={metrics['untranslated_band']}",
-                flush=True,
-            )
-        except Exception as exc:
-            msg = str(exc)
-            if "FATAL gflow error" in msg or any(tok in msg.lower() for tok in ("auth", "credit", "insufficient", "login")):
+
+        clean_spec, remove_bboxes = _prepare_native_spec_and_cleanup(specs[name])
+        tried_profiles: set[str] = set()
+        while True:
+            active_profile = pool.current()
+            try:
+                metrics = _generate_one_single(
+                    name,
+                    infos[name],
+                    clean_spec,
+                    work_dir,
+                    out_p,
+                    remove_bboxes=remove_bboxes or None,
+                    profile=active_profile,
+                )
+                pool.record_success(active_profile)
+                consecutive_global_errors = 0
+                manifest["generated"][name] = {
+                    "status": "done",
+                    "attempts": manifest["generated"].get(name, {}).get("attempts", 0) + 1,
+                    **metrics,
+                }
+                _save_single_manifest(wave, manifest)
+                done_cnt = sum(
+                    1
+                    for fn in files
+                    if manifest["generated"].get(fn, {}).get("status") == "done" and (NATIVE_KO_DIR / fn).is_file()
+                )
+                print(
+                    f"[NATIVE520 GEN] {idx}/{len(files)} (done={done_cnt}/{len(files)}, profile={active_profile or 'default'}) "
+                    f"{name}: mad={metrics['band_mads']} untrans={metrics['untranslated_band']}",
+                    flush=True,
+                )
+                if jitter and done_cnt < len(files):
+                    time.sleep(random.uniform(jitter[0], jitter[1]))
+                break
+            except ProfileBlockedError as exc:
+                msg = str(exc)
+                if profiles:
+                    pool.mark_blocked(active_profile, msg[:220], permanent=exc.permanent)
+                    if active_profile:
+                        tried_profiles.add(active_profile)
+                    nxt = pool.pick_next(exclude=tried_profiles)
+                    if nxt is not None:
+                        continue
+                    manifest["generated"][name] = {
+                        "status": "error",
+                        "attempts": manifest["generated"].get(name, {}).get("attempts", 0) + 1,
+                        "error": msg[:260],
+                    }
+                    _save_single_manifest(wave, manifest)
+                    print(
+                        f"[NATIVE520 HALT] All profiles blocked/exhausted at {idx}/{len(files)} {name}. Stopping cleanly.",
+                        flush=True,
+                    )
+                    raise RuntimeError(f"All gflow profiles blocked/exhausted at {name}: {msg[:200]}") from exc
+                manifest["generated"][name] = {
+                    "status": "error",
+                    "attempts": manifest["generated"].get(name, {}).get("attempts", 0) + 1,
+                    "error": msg[:260],
+                }
                 _save_single_manifest(wave, manifest)
                 raise
-            manifest["generated"][name] = {
-                "status": "error",
-                "attempts": manifest["generated"].get(name, {}).get("attempts", 0) + 1,
-                "error": msg[:260],
-            }
-            _save_single_manifest(wave, manifest)
-            print(f"[NATIVE520 GEN ERROR] {idx}/{len(files)} {name}: {msg[:200]}", flush=True)
+            except Exception as exc:
+                msg = str(exc)
+                if "FATAL gflow error" in msg or any(tok in msg.lower() for tok in ("auth", "credit", "insufficient", "login")):
+                    _save_single_manifest(wave, manifest)
+                    raise
+                if profiles and pool.record_transient_error(active_profile, msg[:180]):
+                    if active_profile:
+                        tried_profiles.add(active_profile)
+                    nxt = pool.pick_next(exclude=tried_profiles)
+                    if nxt is not None:
+                        continue
+                    manifest["generated"][name] = {
+                        "status": "error",
+                        "attempts": manifest["generated"].get(name, {}).get("attempts", 0) + 1,
+                        "error": msg[:260],
+                    }
+                    _save_single_manifest(wave, manifest)
+                    print(
+                        f"[NATIVE520 HALT] All profiles exhausted after consecutive errors at {idx}/{len(files)} {name}. Stopping cleanly.",
+                        flush=True,
+                    )
+                    raise RuntimeError(f"All gflow profiles exhausted at {name}: {msg[:200]}") from exc
+                manifest["generated"][name] = {
+                    "status": "error",
+                    "attempts": manifest["generated"].get(name, {}).get("attempts", 0) + 1,
+                    "error": msg[:260],
+                }
+                _save_single_manifest(wave, manifest)
+                print(
+                    f"[NATIVE520 GEN ERROR] {idx}/{len(files)} (profile={active_profile or 'default'}) {name}: {msg[:200]}",
+                    flush=True,
+                )
+                consecutive_global_errors += 1
+                if not profiles and consecutive_global_errors >= 3:
+                    raise RuntimeError(f"3 consecutive errors without profile pool at {name}: {msg[:200]}") from exc
+                break
 
 
 def main() -> int:
@@ -1059,8 +1282,16 @@ def main() -> int:
     ap.add_argument("--batch-size", type=int, default=4)
     ap.add_argument("--model", default="gemini-flash")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--profiles", default=None, help="Comma-separated gflow profile fallback order (e.g. gilsek.alt7,gilsek.alt8,gilsek4358)")
+    ap.add_argument("--profile-cooldown", type=float, default=3600.0, help="Cooldown seconds before retrying a rate-limited profile")
+    ap.add_argument("--jitter", default=None, help="Random sleep seconds between banners, e.g. '4-9' or '5'")
     ap.add_argument("--out-dir", type=Path, default=ROOT / "build/out/banners_ko/single_pilot")
     args = ap.parse_args()
+    profile_list = [p.strip() for p in args.profiles.split(",") if p.strip()] if args.profiles else None
+    jitter_range: tuple[float, float] | None = None
+    if args.jitter:
+        parts = [float(x) for x in args.jitter.split("-", 1)]
+        jitter_range = (parts[0], parts[1]) if len(parts) == 2 else (0.0, parts[0])
     if args.banner:
         run_single(args.banner, args.out_dir if args.out_dir.is_absolute() else (ROOT / args.out_dir))
     elif args.analyze_wave:
@@ -1080,7 +1311,7 @@ def main() -> int:
     elif args.vortex_rest79:
         cmd_vortex_rest79(force=args.force)
     elif args.native520:
-        cmd_native520(force=args.force)
+        cmd_native520(force=args.force, profiles=profile_list, cooldown_sec=args.profile_cooldown, jitter=jitter_range)
     return 0
 
 

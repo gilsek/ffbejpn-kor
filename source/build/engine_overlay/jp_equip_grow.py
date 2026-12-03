@@ -139,7 +139,10 @@ POOL = {
         450840, 450940, 450860, 450910, 450850, 450890, 451110,
     ),
     'value_weights': {10: 40, 15: 25, 20: 22, 30: 9, 40: 4},
-    'odds': ((900, 35, 65), (780, 75, 145), (500, 150, 350)),
+    # Offline balance weights (JP server drop table is not published): (NORMAL, RARE, UNIQUE) per 1000
+    # across floors 1-4 / 5-7 / 8-10. RARE pool (30 abilities) is twice the UNIQUE pool (15), so RARE
+    # gets the higher tier weight (70:30 on floor-10 guaranteed special, ~1.17% vs 1.00% per skill on 8-10).
+    'odds': ((900, 65, 35), (780, 145, 75), (500, 350, 150)),
     'last_floor_special': True,
 }
 
@@ -1084,14 +1087,15 @@ def install_preload() -> None:
     orig_equip_item_rows = ps.PlayerState.equip_item_rows
 
     def equip_item_rows(self) -> list:
-        # OWNED custom equipment must stay in this list while it is worn. The JP client's own-count check
-        # (UnitEquipUtil::checkEquipCountAddUnitForParty 0x151f308 -> GameUtils::getItemNum(21,id) =
-        # UserEquipItemInfoList::getItemNum(id) + UserCustomEquipItemInfoList::getItemNumWithBaseItemId(id))
-        # counts a custom id ONLY through this list (the second term counts customs by their BASE id), so
-        # filtering custom ids out here made every custom-equipped slot read as owned 0 < equipped 1: the
-        # client stripped it and sent '1-0@...' on the next UnitEquipRequest (equip_drop.md, 2026-11-20).
-        # It is also the display object's source (UserEquipItemInfoList::getItemInfo, null = blank frame).
-        # The plain inventory bag is kept clean by _retain_owned_equipment below, not by hiding these rows.
+        # Keep OWNED worn custom ids in this server-side ownership list so upstream internal checks
+        # (_retain_owned_equipment -> party_load gear_left, inventory_favourite, etc.) treat custom
+        # equipment worn by units outside a loaded slot as owned instead of stripping them to '0'.
+        # On the wire, MBPCGT84 MUST NOT contain custom ids (>= 1e9): UnitEquipUtil::getEquipItemNum
+        # (0x151cf98) and getUserEquipItemInfo (0x151cf28) dispatch id >= EQUIP_ITEM_ID_USER_CUSTOM_OFFSET
+        # exclusively to UserCustomEquipItemInfoList (uRZxw78i), while EquipGrowEquipListScene::
+        # getEquipItemListBase (0x181815c) concatenates MBPCGT84 + uRZxw78i (creating ghost duplicates).
+        # Wire filtering happens at projection boundaries (PlayerState.groups() and jp_login_bonus).
+        # The plain inventory bag stays clean via retain_owned_equipment() below.
         rows = orig_equip_item_rows(self)
         customs = owned_custom_ids(self)
         out = [r for r in rows
@@ -1299,6 +1303,9 @@ def install(server=None) -> None:  # noqa: ARG001
 
     def groups(self) -> dict:
         out = orig_groups(self)
+        if isinstance(out.get('MBPCGT84'), list):
+            # Wire MBPCGT84 carries plain equipment only; custom equipment (>= 1e9) rides uRZxw78i.
+            out['MBPCGT84'] = [r for r in out['MBPCGT84'] if not _is_custom_id((r or {}).get('J1YX9kmM'))]
         special4 = (self.data.get('party') or {}).get('special', {}).get('4')
         if special4 is not None:
             out.update(self.special_party_groups('4'))
@@ -1330,7 +1337,11 @@ def install(server=None) -> None:  # noqa: ARG001
         out = orig_apply_to_reply(self, spec, reply_id=reply_id)
         if isinstance(out, dict) and out is not spec:
             rid = str(reply_id)
-            if rid == 'mRPo5n2j':
+            if rid == 'Q7jV6pno' and 'uRZxw78i' not in out:
+                records = custom_records(self)
+                if records:
+                    out['uRZxw78i'] = records
+            elif rid == 'mRPo5n2j':
                 for tag in ('m9n5WfZC', '2Vpt4r6j', 'XHDGT97W', '49rQB3fP'):
                     out.pop(tag, None)
             elif rid == 'pB3st6Tg':
@@ -1930,9 +1941,10 @@ def install(server=None) -> None:  # noqa: ARG001
     # --- UnitEquip (pB3st6Tg): custom gear ids & party type '4' ---
     orig_unit_equip = ea.HANDLERS.get('pB3st6Tg') or ea.unit_equip
 
-    # equip_item_rows() now carries worn custom ids (so the client counts them as owned), and the engine's
-    # _retain_owned_equipment() tops up inventory.equipment from that list -- which would land synthetic ids in
-    # the plain bag. Custom equipment lives only in player.data['exvius_equip_grow']['custom'], so drop its rows.
+    # equip_item_rows() keeps worn custom ids for server-side ownership checks (e.g. party_load gear_left),
+    # and the engine's _retain_owned_equipment() tops up inventory.equipment from that list -- which would
+    # land synthetic ids in the plain bag. Custom equipment lives only in player.data['exvius_equip_grow']['custom'],
+    # so drop its rows from inventory.equipment while returning the full owned list to callers like party_load.
     orig_retain_owned = eae._retain_owned_equipment
 
     def retain_owned_equipment():

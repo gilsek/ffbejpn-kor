@@ -300,6 +300,14 @@ def _reinforce_row(entry: dict) -> dict:
     if entry.get('shift_abilities'):
         mat_wire += '|' + _pack_slots(entry.get('shift_abilities') or [])
 
+    try:
+        import jp_multi_lb
+        lb_lv = jp_multi_lb.clamp_lb_level(uid, entry.get('lb_level'))
+    except Exception:
+        lb_lv = _int(entry.get('lb_level'), 0)
+        if lb_lv < 1 and ps.limit_burst(uid):
+            lb_lv = 1
+
     row = {
         'm3Wghr1j': fid,
         '9qh17ZUf': str(entry.get('display_name') or ''),
@@ -309,7 +317,7 @@ def _reinforce_row(entry: dict) -> dict:
         '10fNKueF': str(lv),
         ps.TEAM_NEED_EXP: '0',
         'X9ABM7En': '0',
-        'a71oxzCH': str(entry.get('lb_level') or 0),
+        'a71oxzCH': str(lb_lv),
         'EXf5G3Mk': '0',
         '80NUYFMJ': mat_wire,
         '93Y6evuT': equip_wire,

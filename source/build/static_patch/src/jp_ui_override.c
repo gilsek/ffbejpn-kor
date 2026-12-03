@@ -81,7 +81,7 @@ static int safe_str(const char *p, char *out, size_t cap) {
 #define UK_NAME_MAX 128
 #define UK_NAMES_MAX 2048  // 1024 → 2048 (2026-12-01): 기존 270 + 던전 817 + 가챠 158 = 1,245장 수용
 #define UK_PEND_MAX 16
-#define UK_CACHE_MAX_FILES 64
+#define UK_CACHE_MAX_FILES 256
 #define UK_CACHE_MAX_BYTES (16u * 1024u * 1024u)
 #define UK_ICON_MAX 32
 #define UK_ICON_LEN 512

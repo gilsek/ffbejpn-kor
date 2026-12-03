@@ -158,6 +158,14 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN18FriendSuggestScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1007c95c8, 'reason': 'verified FriendSuggestScene::touchBegan'},
     '_ZN18FriendSuggestScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1007c9608, 'reason': 'verified FriendSuggestScene::touchMoved'},
     '_ZN18FriendSuggestScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1007c9648, 'reason': 'verified FriendSuggestScene::touchEnded'},
+    # Cross-platform crash guards (v0.1.19: Android + iOS)
+    '_ZN17VisionCardGrowMst13getGrowthRateEiii': {'ios_va': 0x1003879b8, 'reason': 'verified VisionCardGrowMst::getGrowthRate(maxlv, grow_type, lv) via ERROR log string 0x10cba6a'},
+    '_ZN15BattleCharacter15setLimitBurstIDEii': {'ios_va': 0x1008f8580, 'reason': 'verified BattleCharacter::setLimitBurstID(int, int) via not found LimitBurstMst Id log 0x10fd4cd ([x19,#0x1110/#0x1118])'},
+    '_ZN15BattleCharacter23reserveLimitBurstActionEib': {'ios_va': 0x1008fee18, 'reason': 'verified BattleCharacter::reserveLimitBurstAction(int, bool) from v0.1.18-hotfix4 iOS crash game+0x8fee9c ([x19,#0x1110/#0x1118])'},
+    '_ZN12MonsterParty17entryMonsterGroupEib': {'ios_va': 0x100443670, 'reason': 'verified MonsterParty::entryMonsterGroup(int, bool) via group_id: log string 0x10d2548'},
+    '_ZN18BattleGroupMstList6sharedEv': {'ios_va': 0x1005199f4, 'reason': 'verified BattleGroupMstList::shared() called at MonsterParty::entryMonsterGroup+0x24'},
+    '_ZN7cocos2d12__Dictionary12objectForKeyEl': {'ios_va': 0x100cb874c, 'reason': 'verified cocos2d::__Dictionary::objectForKey(long) called at MonsterParty::entryMonsterGroup+0x2c'},
+    '_ZN15BattleCharacter18isPermitBraveShiftEv': {'ios_va': 0x100900738, 'reason': 'verified BattleCharacter::isPermitBraveShift() from v0.1.18-hotfix4 iOS crash game+0x900768 ([x19,#0x1140] -> vtable+0x548)'},
 }
 
 KNOWN_IOS_OFFSETS = {
@@ -194,6 +202,7 @@ KNOWN_IOS_OFFSETS = {
     'site:jp_talk_wrap.json:talk_wrap_advance': {'ios_va': 0x1004c4994, 'ios_expect': 0x1e2c296b, 'note': 'fadd s11, s11, s12 in TagString::parse'},
     'site:jp_talk_wrap.json:talk_script_depth_1': {'ios_va': 0x1005c6d98, 'ios_expect': 0xd10343ff, 'note': 'MapScriptManager::initialize'},
     'site:jp_talk_wrap.json:talk_script_depth_2': {'ios_va': 0x1005c72e0, 'ios_expect': 0xd104c3ff, 'note': 'MapScriptManager::initializeForStorySummary'},
+    'site:jp_talk_wrap.json:talk_item_name_pre': {'ios_va': 0x1008b74b4, 'ios_expect': 0x52800027, 'note': 'mov w7, #1 right before bl LayoutUtils::createStringLabelList(x1=sp+0x28 itemName, s2=162.0f, w5=18) in ItemFrameBase::setFrameLayout (fixes iOS v0.1.18-hotfix4 SIGSEGV exvkr+0x4324)'},
     'site:jp_talk_wrap.json:talk_script_depth_3': {'ios_va': 0x1005c7888, 'ios_expect': 0xd10343ff, 'note': 'MapScriptManager::createShowTextListForStorySummary'},
     'site:jp_talk_wrap.json:talk_script_depth_4': {'ios_va': 0x1005c7c9c, 'ios_expect': 0xd10283ff, 'note': 'MapScriptManager::initializeChoice'},
     'site:jp_talk_wrap.json:talk_script_depth_5': {'ios_va': 0x1005c7f90, 'ios_expect': 0xa9be4ff4, 'note': 'MapScriptManager::proc prologue stp x20,x19,[sp,#-0x20]!'},

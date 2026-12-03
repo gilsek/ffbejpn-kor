@@ -276,12 +276,13 @@ class EquipGrowTests(unittest.TestCase):
             'Er92Kdhm': [{'xBi3L6yR': '4', 'r21y0YzS': '0', '93Y6evuT': f'{self.unit_id}:1-1000000001@2-0'}],
         })
         proj = self.player.apply_to_reply(res, reply_id='pB3st6Tg')
-        # The worn custom id IS in the owned list: the client's own-count check
-        # (UnitEquipUtil::checkEquipCountAddUnitForParty -> GameUtils::getItemNum(21,id)) reads this list for a
-        # custom id and otherwise sees owned 0, strips the slot and sends '1-0@...' (equip_drop.md 2026-11-20).
+        # Server-side equip_item_rows() keeps the worn custom id for internal ownership checks
+        # (e.g. party_load gear_left), while wire MBPCGT84 MUST omit custom ids (>= 1e9) so the
+        # client renders them solely from uRZxw78i without ghost duplicates in EquipGrowEquipListScene.
         mbp = {r['J1YX9kmM']: int(r['Qy5EvcK1']) for r in self.player.equip_item_rows()}
         self.assertEqual(mbp.get('1000000001'), 1)
-        self.assertIn('1000000001', {r['J1YX9kmM'] for r in proj['MBPCGT84']})
+        self.assertNotIn('1000000001', {r['J1YX9kmM'] for r in proj['MBPCGT84']})
+        self.assertNotIn('1000000001', {r['J1YX9kmM'] for r in self.player.groups()['MBPCGT84']})
         self.assertNotIn('1000000001', {str(r['item_id']) for r in self.player.data['inventory']['equipment']})
         self.assertIn('1000000001', {r['XjLm3Y0r'] for r in proj['uRZxw78i']})
         self.assertNotIn('m9n5WfZC', proj)
@@ -654,8 +655,10 @@ class EquipGrowTests(unittest.TestCase):
         ea.HANDLERS['pB3st6Tg']({}, {'Er92Kdhm': [
             {'xBi3L6yR': '4', 'r21y0YzS': '0', '93Y6evuT': f'{self.unit_id}:1-{cid}@2-{self.equip_id}'}]})
         self.assertEqual(self.player.special_party('4')['deck_equips']['0'][self.unit_id]['equipment'].get('1'), cid)
-        # ...the client now counts it as owned (1), so its own check no longer strips it.
+        # Server-side equip_item_rows() counts worn custom gear as owned (1) for internal checks,
+        # while wire groups()['MBPCGT84'] omits it (wire delivery is exclusively via uRZxw78i).
         self.assertEqual({r['J1YX9kmM']: int(r['Qy5EvcK1']) for r in self.player.equip_item_rows()}.get(cid), 1)
+        self.assertNotIn(cid, {r['J1YX9kmM'] for r in self.player.groups()['MBPCGT84']})
         # Retaining owned equipment for a party save must not put the synthetic id into the plain bag.
         eae._retain_owned_equipment()
         self.assertNotIn(cid, {str(r['item_id']) for r in self.player.data['inventory']['equipment']})
@@ -883,6 +886,76 @@ class EquipGrowTests(unittest.TestCase):
             'nQ1iAGf3': f'{self.unit_id}:999999-888888',
         }]})
         self.assertEqual(u['vision_card'], '0-9301-500000100')
+
+    def test_27_custom_wire_filtering_and_off_slot_party_load_preservation(self):
+        import jp_login_bonus
+
+        # Ensure a second roster unit exists outside the saved party slot.
+        if len(self.player.data['roster']) < 2:
+            self.player.grant_unit('100000102')
+        u_in_slot = self.player.data['roster'][0]
+        u_off_slot = self.player.data['roster'][1]
+        uid_in = str(u_in_slot['instance_id'])
+        uid_off = str(u_off_slot['instance_id'])
+
+        # Create owned custom weapon 1000000001 and equip it on the off-slot unit in story party.
+        ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': self.equip_id}]})
+        eg.eg_state(self.player)['run']['ex_learn'] = '24:100070'
+        ea.HANDLERS['k8ew94DN']({}, {'YEFfeo27': [{'1Zsh27mS': '', '6tSP4s8J': '1', 'a1bk2rmo': '1'}]})
+        cid = '1000000001'
+        ea.HANDLERS['pB3st6Tg']({}, {'Er92Kdhm': [
+            {'xBi3L6yR': '1', 'r21y0YzS': '0', '93Y6evuT': f'{uid_off}:1-{cid}@2-0'}]})
+        self.assertEqual(u_off_slot['equipment']['1'], cid)
+
+        # Save a regular (party type 1) slot containing ONLY u_in_slot, then load it.
+        ea.HANDLERS['CE98eghN']({}, {'b7Ay4Ju8': [{
+            'YLi31qam': '1', 'o0T4S52k': '0', 'xBi3L6yR': '1', 'r21y0YzS': '0',
+            '2A6fYiEC': f'0:0:{uid_in}', '93Y6evuT': f'{uid_in}:1-0', '80NUYFMJ': '',
+            'XZ4Kh7Ic': '', 'G4L0YIB2': 'SlotA', 'w1JG7i9j': '', '2c8nqLrM': '', 'nQ1iAGf3': '',
+        }]})
+        load_res = ea.HANDLERS['Q7jV6pno']({}, {'b7Ay4Ju8': [{
+            'YLi31qam': '1', 'o0T4S52k': '0', 'xBi3L6yR': '1', 'r21y0YzS': '0',
+        }]})
+        proj = self.player.apply_to_reply(load_res, reply_id='Q7jV6pno')
+
+        # Off-slot unit MUST retain its custom weapon (not stripped to '0' by upstream gear_left).
+        self.assertEqual(u_off_slot['equipment']['1'], cid)
+        # Wire MBPCGT84 must NOT contain the custom id, while uRZxw78i MUST carry it.
+        self.assertNotIn(cid, {r['J1YX9kmM'] for r in proj.get('MBPCGT84', [])})
+        self.assertIn(cid, {r['XjLm3Y0r'] for r in proj.get('uRZxw78i', [])})
+
+        # jp_login_bonus._credit_groups(player, {21}) must also omit custom ids from MBPCGT84.
+        lb_groups = jp_login_bonus._credit_groups(self.player, {21})
+        self.assertNotIn(cid, {r['J1YX9kmM'] for r in lb_groups.get('MBPCGT84', [])})
+
+    def test_28_rare_vs_unique_draw_odds_distribution(self):
+        rare_set = set(eg.POOL['rare'])
+        unique_set = set(eg.POOL['unique'])
+
+        # 8-10F normal slots (floor 8 of 10): RARE (350/1000) should clearly exceed UNIQUE (150/1000).
+        r_cnt = u_cnt = 0
+        trials = 1000
+        for i in range(trials):
+            for _rar, aid in eg.draw(f'v0119-f8-{i}', 8, 10, ()):
+                if aid in rare_set:
+                    r_cnt += 1
+                elif aid in unique_set:
+                    u_cnt += 1
+        self.assertGreater(r_cnt, u_cnt * 1.6)
+
+        # 10F draws guarantee at least one special (RARE or UNIQUE) and keep RARE:UNIQUE near 70:30.
+        f10_r = f10_u = 0
+        for i in range(trials):
+            picks = eg.draw(f'v0119-f10-{i}', 10, 10, ())
+            self.assertTrue(any(rar in (eg.RARE, eg.UNIQUE) for rar, _ in picks))
+            for _rar, aid in picks:
+                if aid in rare_set:
+                    f10_r += 1
+                elif aid in unique_set:
+                    f10_u += 1
+        ratio_r = f10_r / (f10_r + f10_u)
+        self.assertGreater(ratio_r, 0.62)
+        self.assertLess(ratio_r, 0.78)
 
 
 if __name__ == '__main__':

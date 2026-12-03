@@ -65,10 +65,16 @@ def main(wave: str | None = None) -> int:
         elif st.get("status") == "error":
             errors.append({"idx": idx, "name": f, "error": st.get("error", "")})
 
+    cache_path = ARTIFACT_DIR / f".{page_prefix}cache.json"
+    page_cache: dict[str, list[str]] = (
+        json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.is_file() else {}
+    )
+
     pages = []
     per_page = args.per_page
     for p_idx in range(0, len(done_items), per_page):
         chunk = done_items[p_idx : p_idx + per_page]
+        chunk_names = [f for _, f in chunk]
         page_num = p_idx // per_page + 1
         page_name = f"{page_prefix}{page_num:02d}.png"
         out_png = ARTIFACT_DIR / page_name
@@ -76,12 +82,14 @@ def main(wave: str | None = None) -> int:
 
         need_render = True
         if len(chunk) == per_page and out_png.is_file():
-            try:
-                with Image.open(out_png) as im:
-                    if im.size == (1340, exp_h):
-                        need_render = False
-            except Exception:
-                need_render = True
+            cached_names = page_cache.get(page_name)
+            if cached_names is None or cached_names == chunk_names:
+                try:
+                    with Image.open(out_png) as im:
+                        if im.size == (1340, exp_h):
+                            need_render = False
+                except Exception:
+                    need_render = True
 
         if need_render:
             sheet = Image.new("RGBA", (1340, exp_h), (32, 34, 42, 255))
@@ -95,6 +103,7 @@ def main(wave: str | None = None) -> int:
                 sheet.alpha_composite(orig_rgba, (20, y0 + 22))
                 sheet.alpha_composite(ko_rgba, (680, y0 + 22))
             bap._atomic_save_png(sheet.convert("RGB"), out_png)
+        page_cache[page_name] = chunk_names
 
         rows_meta = []
         for global_idx, f in chunk:
@@ -146,6 +155,7 @@ def main(wave: str | None = None) -> int:
         lines.append("")
 
     md_path.write_text("\n".join(lines), encoding="utf-8")
+    bap._atomic_write_json(cache_path, page_cache)
 
     summary = {
         "done": len(done_items),

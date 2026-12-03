@@ -765,6 +765,8 @@ def install():
                                 out['8PEB5o7G'] = grp['8PEB5o7G']
                             if 'MBPCGT84' in grp:
                                 out['MBPCGT84'] = grp['MBPCGT84']
+                            if 'uRZxw78i' in grp:
+                                out['uRZxw78i'] = grp['uRZxw78i']
                             return out
                     return _orig_apply_to_reply(self, spec, reply_id=reply_id)
 
