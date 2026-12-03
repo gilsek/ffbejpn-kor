@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 5,
-  "version": "2026.11.21.5",
+  "revision": 6,
+  "version": "2026.12.03.6",
   "minAppVersionCode": 195,
   "packs": [
     {
@@ -94,11 +94,18 @@
       "size": 49319145,
       "unpackedSize": 49285912,
       "sha256": "119fdeeab0abec79e71dbc72e4605d6490f81fe1fcafec072566505bbebd2651"
+    },
+    {
+      "id": "data-014",
+      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.0/jpkr-data-014.zip",
+      "size": 46912667,
+      "unpackedSize": 46781661,
+      "sha256": "3369e959077634b1c95dd4951b3eb4dc9dca8c6eacf27897166137c80c811d4a"
     }
   ],
-  "downloadBytes": 14829184487,
-  "installedBytes": 15065773678,
-  "files": 14474,
+  "downloadBytes": 14876097154,
+  "installedBytes": 15112555339,
+  "files": 14995,
   "app": {
     "version": "0.1.19",
     "versionName": "0.1.19",
