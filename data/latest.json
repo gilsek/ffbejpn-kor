@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 9,
-  "version": "2026.12.03.9",
+  "revision": 10,
+  "version": "2026.12.03.10",
   "minAppVersionCode": 229,
   "packs": [
     {
@@ -122,11 +122,18 @@
       "size": 2174519,
       "unpackedSize": 2154366,
       "sha256": "a62ec4e53172a522413cd709816f9d8d8a34bbe21c8876d36ac7162ece97bce4"
+    },
+    {
+      "id": "data-018",
+      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.0/jpkr-data-018.zip",
+      "size": 21388,
+      "unpackedSize": 47259,
+      "sha256": "77e00287e2e031184dddfcddbd85f646939f63340acd155783161fecd1fd8760"
     }
   ],
-  "downloadBytes": 14892976634,
-  "installedBytes": 15129389419,
-  "files": 15327,
+  "downloadBytes": 14892998022,
+  "installedBytes": 15129436678,
+  "files": 15343,
   "app": {
     "version": "0.1.19-hotfix2",
     "versionName": "0.1.19-hotfix2",
