@@ -542,16 +542,23 @@ static void exv_upd_prompt_app_update(NSDictionary *iosApp) {
 // Called from the updater thread. The alert is built and presented on the main thread; the answer is
 // handed back through g_user_action_kind + g_user_action_sem, like the other prompts in this file
 // (kind 3 = proceed with the download, kind 2 = skip this update, kind 1 = retry from the overlay).
-static void exv_upd_prompt_download(BOOL firstInstall, uint64_t dataBytes) {
+static void exv_upd_prompt_download_attempt(BOOL firstInstall, uint64_t dataBytes, int attempt) {
     dispatch_async(dispatch_get_main_queue(), ^{
         UIWindow *win = exv_upd_active_window();
         UIViewController *vc = win ? exv_upd_top_vc(win) : nil;
         // Another alert (e.g. the app-update prompt shown first on a fresh install) may still be up;
         // wait for it to disappear instead of trying to stack a second presentation on it.
         if (!vc || [vc isKindOfClass:[UIAlertController class]]) {
+            if (!firstInstall && attempt >= 30) {
+                exvkr_ios_log("UPDATER prompt_download gave up after %d retries (vc=%p); deferring update", attempt, vc);
+                g_user_action_kind = 2;
+                __atomic_store_n(&g_dl_prompt_answered, 1, __ATOMIC_RELEASE);
+                if (g_user_action_sem) dispatch_semaphore_signal(g_user_action_sem);
+                return;
+            }
             // Window may not be created yet during earliest startup; retry shortly on main queue.
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                exv_upd_prompt_download(firstInstall, dataBytes);
+                exv_upd_prompt_download_attempt(firstInstall, dataBytes, attempt + 1);
             });
             return;
         }
@@ -1364,7 +1371,17 @@ static void exv_apply_registry_and_cleanup(NSString *lapisDir) {
 // ---- Manifest & Update Flow ---------------------------------------------------------------------------------
 static NSDictionary *exv_fetch_manifest(NSTimeInterval timeout, NSError **errOut) {
     NSString *urlStr = exv_upd_latest_url();
-    NSURL *url = [NSURL URLWithString:urlStr];
+    NSURLComponents *comps = [NSURLComponents componentsWithString:urlStr];
+    NSURL *url = nil;
+    if (comps) {
+        NSMutableArray<NSURLQueryItem *> *q = [NSMutableArray arrayWithArray:(comps.queryItems ?: @[])];
+        long long ts = (long long)([[NSDate date] timeIntervalSince1970] * 1000.0);
+        [q addObject:[NSURLQueryItem queryItemWithName:@"t" value:[NSString stringWithFormat:@"%lld", ts]]];
+        comps.queryItems = q;
+        url = comps.URL;
+    } else {
+        url = [NSURL URLWithString:urlStr];
+    }
     if (!url) {
         if (errOut) {
             *errOut = [NSError errorWithDomain:@"ExvUpdater" code:10 userInfo:@{
@@ -1384,17 +1401,28 @@ static NSDictionary *exv_fetch_manifest(NSTimeInterval timeout, NSError **errOut
                                                    timeoutInterval:timeout];
     req.HTTPMethod = @"GET";
     [req setValue:@"ExviusOfflineKR-iOS/0.1.2" forHTTPHeaderField:@"User-Agent"];
+    [req setValue:@"no-cache" forHTTPHeaderField:@"Cache-Control"];
 
-    [[sess dataTaskWithRequest:req completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+    NSURLSessionDataTask *task = [sess dataTaskWithRequest:req completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
         respData = d;
         reqErr = e;
         if ([r isKindOfClass:[NSHTTPURLResponse class]]) {
             status = ((NSHTTPURLResponse *)r).statusCode;
         }
         dispatch_semaphore_signal(sem);
-    }] resume];
+    }];
+    [task resume];
 
-    dispatch_semaphore_wait(sem, DISPATCH_TIME_FOREVER);
+    long waited = dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)((timeout + 1.0) * NSEC_PER_SEC)));
+    if (waited != 0) {
+        [sess invalidateAndCancel];
+        if (errOut) {
+            *errOut = [NSError errorWithDomain:@"ExvUpdater" code:408 userInfo:@{
+                NSLocalizedDescriptionKey: @"매니페스트 확인 시간이 초과되었습니다."
+            }];
+        }
+        return nil;
+    }
     [sess finishTasksAndInvalidate];
 
     if (reqErr || status != 200 || !respData) {
@@ -1531,10 +1559,7 @@ static void exv_updater_worker(void) {
             BOOL installedReady = (installed != nil) && [fm fileExistsAtPath:fUnitPath];
             BOOL gameWasReady = NO;
 
-            if (installedReady && pendingManifest == nil) {
-                exv_upd_mark_ready();
-                gameWasReady = YES;
-            } else {
+            if (!installedReady || pendingManifest != nil) {
                 exv_upd_set_ui(YES,
                                pendingManifest ? @"대기 중인 게임 데이터 업데이트를 준비하는 중..." : @"최신 게임 데이터 정보를 확인하는 중...",
                                pendingManifest ? @"" : exv_upd_latest_url(), 0.0f, NO);
@@ -1543,7 +1568,9 @@ static void exv_updater_worker(void) {
             NSDictionary *manifest = pendingManifest;
             if (!manifest) {
                 NSError *err = nil;
-                manifest = exv_fetch_manifest(installedReady ? 6.0 : 20.0, &err);
+                // Cold-start pre-check BEFORE exv_upd_mark_ready(): if a new data pack exists,
+                // install it immediately on this launch (0 reboots) instead of staging pending.json.
+                manifest = exv_fetch_manifest(installedReady ? 4.0 : 20.0, &err);
                 if (!manifest) {
                     if (installedReady) {
                         exvkr_ios_log("UPDATER offline or manifest fetch failed (%s), using installed revision %lld",
@@ -1585,23 +1612,6 @@ static void exv_updater_worker(void) {
             }
 
             NSDictionary *iosApp = exv_detect_ios_app_update(manifest);
-            if (iosApp) {
-                g_user_action_kind = 0;
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    g_pending_ios_app = iosApp;
-                    g_ui_show_update_btn = YES;
-                    exv_upd_prompt_app_update(iosApp);
-                });
-                if (installedReady) {
-                    // Wait up to 30s so a failed alert presentation cannot hang the updater indefinitely.
-                    dispatch_semaphore_wait(g_user_action_sem,
-                                            dispatch_time(DISPATCH_TIME_NOW, (int64_t)(30 * NSEC_PER_SEC)));
-                    if (g_user_action_kind == 2 || __atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
-                        exv_upd_mark_ready();
-                        return;
-                    }
-                }
-            }
 
             long long manRev = [manifest[@"revision"] longLongValue];
             long long curRev = [installed[@"revision"] longLongValue];
@@ -1611,6 +1621,13 @@ static void exv_updater_worker(void) {
             int myVC = exv_upd_app_version_code();
 
             if (minAppVC > myVC) {
+                if (iosApp) {
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        g_pending_ios_app = iosApp;
+                        g_ui_show_update_btn = YES;
+                        exv_upd_prompt_app_update(iosApp);
+                    });
+                }
                 if (installedReady) {
                     exvkr_ios_log("UPDATER minAppVersionCode=%d > current=%d; keeping existing install", minAppVC, myVC);
                     exv_upd_mark_ready();
@@ -1640,9 +1657,33 @@ static void exv_updater_worker(void) {
                 }
             }
             if (!needUpdate) {
+                if (iosApp) {
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        g_pending_ios_app = iosApp;
+                        g_ui_show_update_btn = YES;
+                        exv_upd_prompt_app_update(iosApp);
+                    });
+                }
                 exvkr_ios_log("UPDATER up-to-date (revision %lld, %lu packs)", manRev, (unsigned long)packs.count);
                 exv_upd_mark_ready();
                 return;
+            }
+            if (iosApp) {
+                g_user_action_kind = 0;
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    g_pending_ios_app = iosApp;
+                    g_ui_show_update_btn = YES;
+                    exv_upd_prompt_app_update(iosApp);
+                });
+                if (installedReady) {
+                    // Wait up to 30s so the app-update alert finishes before presenting the data-update alert.
+                    dispatch_semaphore_wait(g_user_action_sem,
+                                            dispatch_time(DISPATCH_TIME_NOW, (int64_t)(30 * NSEC_PER_SEC)));
+                    if (g_user_action_kind == 2 || __atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+                        exv_upd_mark_ready();
+                        return;
+                    }
+                }
             }
 
             // Load install-progress.json journal for resume across packs
@@ -1676,7 +1717,7 @@ static void exv_updater_worker(void) {
                 while (!answered) {
                     g_user_action_kind = 0;
                     __atomic_store_n(&g_dl_prompt_answered, 0, __ATOMIC_RELEASE);
-                    exv_upd_prompt_download(!installedReady, requiredBytes);
+                    exv_upd_prompt_download_attempt(!installedReady, requiredBytes, 0);
                     for (;;) {
                         if (__atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
                             exv_upd_mark_ready();

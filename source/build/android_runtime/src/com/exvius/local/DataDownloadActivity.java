@@ -31,6 +31,8 @@ public final class DataDownloadActivity extends Activity implements DataUpdates.
     private boolean repairAssets;
     private boolean destroyed;
     private boolean startedFromGame;
+    private boolean opened;
+    private AlertDialog activeDialog;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -45,20 +47,29 @@ public final class DataDownloadActivity extends Activity implements DataUpdates.
             DataUpdates.prepare(this, this, false);
             return;
         }
-        if (DataUpdates.ready(this) && (!DataUpdates.hasPending(this) || DataUpdates.gameOpened())) {
-            Thread prewarm = new Thread(new Runnable() {
-                public void run() {
-                    try {
-                        Class<?> cls = Class.forName("com.exvius.local.LocalGameBridge");
-                        cls.getMethod("titleAction", String.class).invoke(null, "status");
-                    } catch (Throwable ignored) {}
+        if (DataUpdates.ready(this)) {
+            if (DataUpdates.hasPending(this) && DataUpdates.gameOpened()) {
+                // Pending data update exists while the previous game process is still alive.
+                // Never silently skip to openGame(); let the user cleanly exit the process in one tap.
+                showDownloadPage();
+                status.setText("대기 중인 게임 데이터 업데이트가 있습니다.\n앱을 종료한 뒤 다시 실행하면 바로 설치됩니다.");
+                progress.setIndeterminate(false);
+                showPendingExitPrompt();
+                return;
+            }
+            if (!DataUpdates.hasPending(this)) {
+                if (DataUpdates.gameOpened() || !DataUpdates.isOnline(this)) {
+                    prewarmAndOpenGame(true);
+                    return;
                 }
-            }, "ExviusEnginePrewarm");
-            prewarm.setDaemon(true);
-            prewarm.start();
-            DataUpdates.checkLatestInBackground(getApplicationContext());
-            openGame();
-            return;
+                // Cold start while online: check latest.json BEFORE opening Lapis/prewarm so a new data pack
+                // can be downloaded & installed immediately with 0 reboots.
+                showDownloadPage();
+                status.setText("업데이트를 확인하는 중...");
+                progress.setIndeterminate(true);
+                runColdStartPreCheck();
+                return;
+            }
         }
         requestNotificationPermission();
         repairAssets = DataUpdates.clientAssetsMissing(this);
@@ -69,6 +80,107 @@ public final class DataDownloadActivity extends Activity implements DataUpdates.
             return;
         }
         askFirstInstall();
+    }
+
+    private void prewarmAndOpenGame(boolean checkBg) {
+        Thread prewarm = new Thread(new Runnable() {
+            public void run() {
+                try {
+                    Class<?> cls = Class.forName("com.exvius.local.LocalGameBridge");
+                    cls.getMethod("titleAction", String.class).invoke(null, "status");
+                } catch (Throwable ignored) {}
+            }
+        }, "ExviusEnginePrewarm");
+        prewarm.setDaemon(true);
+        prewarm.start();
+        if (checkBg) DataUpdates.checkLatestInBackground(getApplicationContext());
+        openGame();
+    }
+
+    private void runColdStartPreCheck() {
+        final android.content.Context app = getApplicationContext();
+        Thread t = new Thread(new Runnable() {
+            public void run() {
+                final DataUpdates.UpdateInfo info = DataUpdates.checkLatestFast(app, 3500L);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (destroyed || isFinishing()) return;
+                        if (info == null) {
+                            // Offline, error, or >3.5s slow network: enter game immediately and allow bg retry.
+                            prewarmAndOpenGame(true);
+                            return;
+                        }
+                        DataUpdates.markBackgroundCheckDone();
+                        if (info.dataBytes > 0) {
+                            progress.setIndeterminate(false);
+                            showColdStartUpdatePrompt(info);
+                            return;
+                        }
+                        if (info.appVersionCode > 0) {
+                            DataUpdates.queuePromptForGame(info);
+                        }
+                        prewarmAndOpenGame(false);
+                    }
+                });
+            }
+        }, "ExviusColdStartCheck");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void showColdStartUpdatePrompt(final DataUpdates.UpdateInfo info) {
+        StringBuilder text = new StringBuilder();
+        text.append("새 게임 데이터: ").append(sizeText(info.dataBytes));
+        if (info.appVersionCode > 0) {
+            String name = info.appVersionName;
+            if (name == null || name.length() == 0) name = String.valueOf(info.appVersionCode);
+            else if (!name.startsWith("v")) name = "v" + name;
+            text.append("\n새 앱 ").append(name).append(": ").append(sizeText(info.appBytes));
+            text.append("\n합계 ").append(sizeText(info.dataBytes + info.appBytes));
+        }
+        if (info.metered) text.append("\n\n").append(METERED_WARNING);
+        if (activeDialog != null && activeDialog.isShowing()) activeDialog.dismiss();
+        activeDialog = new AlertDialog.Builder(this)
+            .setTitle("업데이트가 있습니다")
+            .setMessage(text.toString())
+            .setCancelable(false)
+            .setPositiveButton("지금 받기", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface dialog, int which) {
+                    if (destroyed || isFinishing()) return;
+                    requestNotificationPermission();
+                    status.setText("게임 데이터를 내려받을 준비를 하고 있습니다.");
+                    progress.setIndeterminate(true);
+                    DataUpdates.prepare(DataDownloadActivity.this, DataDownloadActivity.this, false);
+                }
+            })
+            .setNegativeButton("나중에", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface dialog, int which) {
+                    if (destroyed || isFinishing()) return;
+                    if (info.appVersionCode > 0) DataUpdates.queuePromptForGame(info);
+                    prewarmAndOpenGame(false);
+                }
+            })
+            .show();
+    }
+
+    private void showPendingExitPrompt() {
+        if (activeDialog != null && activeDialog.isShowing()) activeDialog.dismiss();
+        activeDialog = new AlertDialog.Builder(this)
+            .setTitle("재실행 필요")
+            .setMessage("대기 중인 게임 데이터 업데이트가 있습니다.\n앱을 완전히 종료한 뒤 다시 실행하면 바로 설치됩니다.")
+            .setCancelable(false)
+            .setPositiveButton("지금 종료", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface dialog, int which) {
+                    finishAffinity();
+                    System.exit(0);
+                }
+            })
+            .setNegativeButton("나중에 계속", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface dialog, int which) {
+                    if (!destroyed && !isFinishing()) openGame();
+                }
+            })
+            .show();
     }
 
     private void requestNotificationPermission() {
@@ -176,6 +288,9 @@ public final class DataDownloadActivity extends Activity implements DataUpdates.
     }
 
     private void openGame() {
+        if (opened || destroyed || isFinishing()) return;
+        opened = true;
+        if (activeDialog != null && activeDialog.isShowing()) activeDialog.dismiss();
         if (startedFromGame) {
             finish();
             overridePendingTransition(0, 0);
@@ -183,6 +298,9 @@ public final class DataDownloadActivity extends Activity implements DataUpdates.
         }
         Intent game = new Intent();
         game.setClassName(getPackageName(), "com.square_enix.ffbejpn.Lapis");
+        if (DataUpdates.gameOpened()) {
+            game.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        }
         startActivity(game);
         overridePendingTransition(0, 0);
         finish();
@@ -190,6 +308,8 @@ public final class DataDownloadActivity extends Activity implements DataUpdates.
 
     @Override public void onDestroy() {
         destroyed = true;
+        if (activeDialog != null && activeDialog.isShowing()) activeDialog.dismiss();
+        activeDialog = null;
         DataUpdates.detach(this);
         super.onDestroy();
     }
@@ -207,7 +327,7 @@ public final class DataDownloadActivity extends Activity implements DataUpdates.
 
     @Override public void complete() {
         runOnUiThread(new Runnable() {
-            public void run() { if (!isFinishing()) openGame(); }
+            public void run() { if (!isFinishing()) prewarmAndOpenGame(false); }
         });
     }
 
@@ -218,6 +338,10 @@ public final class DataDownloadActivity extends Activity implements DataUpdates.
                 if (status == null) showDownloadPage();
                 status.setText(message);
                 progress.setIndeterminate(false);
+                if (DataUpdates.hasPending(DataDownloadActivity.this) && DataUpdates.gameOpened()) {
+                    showPendingExitPrompt();
+                    return;
+                }
                 retry.setVisibility(View.VISIBLE);
                 if (DataUpdates.ready(DataDownloadActivity.this) && !DataUpdates.hasPartialInstall(DataDownloadActivity.this))
                     play.setVisibility(View.VISIBLE);

@@ -104,6 +104,23 @@ public final class DataUpdates {
 
     static boolean working() { return working.get(); }
 
+    static void markBackgroundCheckDone() { bgCheckStarted.set(true); }
+
+    static void queuePromptForGame(UpdateInfo info) {
+        if (info == null || !info.hasUpdate()) return;
+        synchronized (DataUpdates.class) {
+            pendingPromptInfo = info;
+        }
+    }
+
+    static boolean isOnline(Context context) { return online(context); }
+
+    private static String latestNoCacheUrl() {
+        return android.net.Uri.parse(LATEST).buildUpon()
+            .appendQueryParameter("t", String.valueOf(System.currentTimeMillis()))
+            .build().toString();
+    }
+
     static void checkLatestInBackground(final Context context) {
         if (context == null || !bgCheckStarted.compareAndSet(false, true)) return;
         final Context app = context.getApplicationContext();
@@ -298,20 +315,31 @@ public final class DataUpdates {
      * caller can start the game without holding it up. Nothing is downloaded beyond the small manifest.
      */
     public static UpdateInfo checkLatest(final Context context) {
+        return checkLatestWithTimeout(context, "check_latest", 8000L, 4000, 5000);
+    }
+
+    /** Short cold-start pre-check before Lapis launches; returns null on offline/error/timeout. */
+    public static UpdateInfo checkLatestFast(final Context context, final long joinMs) {
+        return checkLatestWithTimeout(context, "check_latest_fast", joinMs, 2500, 3000);
+    }
+
+    private static UpdateInfo checkLatestWithTimeout(final Context context, final String key, final long joinMs,
+                                                     final int connectMs, final int readMs) {
         final Context appContext = context.getApplicationContext();
         final UpdateInfo[] found = new UpdateInfo[1];
         Thread worker = new Thread(new Runnable() {
             public void run() {
                 try {
-                    found[0] = checkLatestNow(appContext);
+                    found[0] = checkLatestNow(appContext, key, connectMs, readMs);
                 } catch (Exception error) {
                     found[0] = null;
                 }
             }
         }, "ExviusUpdateCheck");
+        worker.setDaemon(true);
         worker.start();
         try {
-            worker.join(8000L);
+            worker.join(joinMs);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             return null;
@@ -319,9 +347,9 @@ public final class DataUpdates {
         return worker.isAlive() ? null : found[0];
     }
 
-    private static UpdateInfo checkLatestNow(Context context) throws Exception {
+    private static UpdateInfo checkLatestNow(Context context, String key, int connectMs, int readMs) throws Exception {
         if (!online(context)) return null;
-        File latest = downloadQuick(context, "check_latest", LATEST, ".json");
+        File latest = downloadQuick(context, key, latestNoCacheUrl(), ".json", connectMs, readMs);
         try {
             JSONObject manifest = new JSONObject(read(latest));
             validate(manifest);
@@ -349,19 +377,20 @@ public final class DataUpdates {
             return new UpdateInfo(data, code, name, size, metered(context));
         } finally {
             try {
-                // A separate key: an abandoned, timed-out check can never touch the real download file.
-                clearDownload(context, "check_latest", ".json");
+                // Separate keys prevent a timed-out fast check from colliding with a background check.
+                clearDownload(context, key, ".json");
             } catch (Exception ignored) {
             }
         }
     }
 
     /** One short attempt at the small update manifest; checkLatest() enforces the overall deadline. */
-    private static File downloadQuick(Context context, String key, String url, String suffix) throws Exception {
+    private static File downloadQuick(Context context, String key, String url, String suffix,
+                                      int connectMs, int readMs) throws Exception {
         File target = downloadFile(context, key, suffix);
         File part = new File(target.getParentFile(), target.getName() + ".part");
         if (part.exists() && !part.delete()) throw new IOException("Cannot restart update check");
-        transfer(url, part, -1, 0, 0, true, 4000, 5000);
+        transfer(url, part, -1, 0, 0, true, connectMs, readMs);
         if (target.exists() && !target.delete()) throw new IOException("Cannot replace the update information");
         try {
             android.system.Os.rename(part.getPath(), target.getPath());
@@ -403,10 +432,10 @@ public final class DataUpdates {
     // ---------------------------------------------------------------- HTTP transfer (in process)
 
     private static HttpURLConnection open(String address, long range) throws IOException {
-        return open(address, range, 30000, 60000);
+        return open(address, range, 30000, 60000, false);
     }
-    private static HttpURLConnection open(String address, long range, int connectTimeout, int readTimeout)
-            throws IOException {
+    private static HttpURLConnection open(String address, long range, int connectTimeout, int readTimeout,
+                                          boolean noCache) throws IOException {
         URL url = new URL(address);
         for (int redirect = 0; redirect < 6; redirect++) {
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
@@ -414,6 +443,10 @@ public final class DataUpdates {
             connection.setConnectTimeout(connectTimeout);
             connection.setReadTimeout(readTimeout);
             connection.setRequestProperty("User-Agent", "ExviusOfflineKR/0.1.0");
+            if (noCache) {
+                connection.setUseCaches(false);
+                connection.setRequestProperty("Cache-Control", "no-cache");
+            }
             if (range > 0) connection.setRequestProperty("Range", "bytes=" + range + "-");
             int code = connection.getResponseCode();
             if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
@@ -441,7 +474,7 @@ public final class DataUpdates {
             if (part.exists() && !part.delete()) throw new IOException("Cannot restart download");
         }
         if (expected > 0 && existing == expected) return;
-        HttpURLConnection connection = open(address, existing, connectTimeout, readTimeout);
+        HttpURLConnection connection = open(address, existing, connectTimeout, readTimeout, small);
         try {
             int code = connection.getResponseCode();
             boolean append;
@@ -676,7 +709,7 @@ public final class DataUpdates {
                 if (!hasPending(context)) {
                     File current = state(context, "installed.json");
                     File latest = current.isFile() ? current :
-                        download(context, "latest", LATEST, ".json", -1, 0, 0, true);
+                        download(context, "latest", latestNoCacheUrl(), ".json", -1, 0, 0, true);
                     write(state(context, "pending.json"), read(latest));
                     if (!current.isFile()) clearDownload(context, "latest", ".json");
                 }
@@ -686,7 +719,7 @@ public final class DataUpdates {
                 installPending(context, false);
             } else {
                 if (!online(context)) throw new IOException("게임 데이터를 내려받으려면 인터넷에 연결해 주세요.");
-                File latest = download(context, "latest", LATEST, ".json", -1, 0, 0, true);
+                File latest = download(context, "latest", latestNoCacheUrl(), ".json", -1, 0, 0, true);
                 JSONObject manifest = new JSONObject(read(latest));
                 validate(manifest);
                 clearDownload(context, "latest", ".json");
