@@ -20,6 +20,7 @@ static pthread_cond_t  g_upd_cond  = PTHREAD_COND_INITIALIZER;
 static int g_upd_started = 0;
 static int g_upd_ready   = 0;
 static volatile int g_upd_skipped = 0;
+static uint64_t g_check_overlay_gen = 0;
 
 static dispatch_queue_t g_upd_queue = nil;
 static dispatch_semaphore_t g_user_action_sem = nil;
@@ -988,6 +989,25 @@ static BOOL exv_write_all(int fd, const uint8_t *buf, size_t n) {
     return YES;
 }
 
+static void exv_unlink_index_variants(NSString *dir, NSString *base) {
+    if (!dir.length || !base.length) return;
+    NSString *p1 = [dir stringByAppendingPathComponent:[base stringByAppendingString:@".i"]];
+    unlink(p1.UTF8String);
+    NSString *stem = [base stringByDeletingPathExtension];
+    if (stem.length > 0 && ![stem isEqualToString:base]) {
+        NSString *p2 = [dir stringByAppendingPathComponent:[stem stringByAppendingString:@".i"]];
+        unlink(p2.UTF8String);
+    }
+    NSRange us = [base rangeOfString:@"_"];
+    if (us.location != NSNotFound && us.location + 1 < base.length) {
+        NSString *token = [[base substringFromIndex:us.location + 1] stringByDeletingPathExtension];
+        if (token.length > 0 && ![token isEqualToString:stem]) {
+            NSString *p3 = [dir stringByAppendingPathComponent:[token stringByAppendingString:@".i"]];
+            unlink(p3.UTF8String);
+        }
+    }
+}
+
 static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t expectedUnpacked,
                               int packIdx, int packCount, BOOL *corruptOut, NSError **errOut) {
     if (corruptOut) *corruptOut = NO;
@@ -1022,6 +1042,7 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
     uint64_t lastReportBytes = 0;
     off_t offset = 0;
     int entries = 0;
+    int invalidatedCopies = 0;
     BOOL ok = YES;
     NSString *errMsg = nil;
     BOOL isCorrupt = NO;
@@ -1281,6 +1302,19 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
                 errMsg = @"설치 파일을 최종 위치로 옮기지 못했습니다.";
                 break;
             }
+            if ([entryName hasPrefix:@"res/mst/"] || [entryName hasPrefix:@"res/flat/"]) {
+                NSString *subDir = [entryName hasPrefix:@"res/mst/"] ? @"ffbe/mst" : @"ffbe/flat";
+                NSString *base = [entryName lastPathComponent];
+                if (base.length > 0) {
+                    NSString *cacheDir = [lapisStd stringByAppendingPathComponent:subDir];
+                    NSString *cachedCopy = [cacheDir stringByAppendingPathComponent:base];
+                    if (unlink(cachedCopy.UTF8String) == 0) {
+                        invalidatedCopies++;
+                    }
+                    exv_unlink_index_variants(cacheDir, base);
+                    exv_unlink_index_variants(lapisStd, base);
+                }
+            }
 
             totalUnpacked += written;
             if (totalUnpacked - lastReportBytes >= (16ULL * 1024ULL * 1024ULL) ||
@@ -1315,20 +1349,32 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
         }
         return NO;
     }
+    if (invalidatedCopies > 0) {
+        exvkr_ios_log("UPDATER invalidated %d stale ffbe/{mst,flat} copies for pack %d/%d",
+                      invalidatedCopies, packIdx, packCount);
+    }
     return YES;
 }
 
 static void exv_delete_stale_index_files(NSString *lapisDir) {
-    // Remove stale *.i index files from <Lapis>/ root
+    // Remove stale *.i index files from <Lapis>/ root and <Lapis>/ffbe/{mst,mst_ko,flat}/
     NSFileManager *fm = [NSFileManager defaultManager];
-    NSArray<NSString *> *items = [fm contentsOfDirectoryAtPath:lapisDir error:nil];
+    NSArray<NSString *> *dirs = @[
+        lapisDir,
+        [lapisDir stringByAppendingPathComponent:@"ffbe/mst"],
+        [lapisDir stringByAppendingPathComponent:@"ffbe/mst_ko"],
+        [lapisDir stringByAppendingPathComponent:@"ffbe/flat"],
+    ];
     int removed = 0;
-    for (NSString *item in items) {
-        if ([[item.pathExtension lowercaseString] isEqualToString:@"i"]) {
-            NSString *p = [lapisDir stringByAppendingPathComponent:item];
-            BOOL isDir = NO;
-            if ([fm fileExistsAtPath:p isDirectory:&isDir] && !isDir) {
-                if ([fm removeItemAtPath:p error:nil]) removed++;
+    for (NSString *dir in dirs) {
+        NSArray<NSString *> *items = [fm contentsOfDirectoryAtPath:dir error:nil];
+        for (NSString *item in items) {
+            if ([[item.pathExtension lowercaseString] isEqualToString:@"i"]) {
+                NSString *p = [dir stringByAppendingPathComponent:item];
+                BOOL isDir = NO;
+                if ([fm fileExistsAtPath:p isDirectory:&isDir] && !isDir) {
+                    if ([fm removeItemAtPath:p error:nil]) removed++;
+                }
             }
         }
     }
@@ -1366,6 +1412,15 @@ static void exv_apply_registry_and_cleanup(NSString *lapisDir) {
     }
 
     exv_delete_stale_index_files(lapisDir);
+
+    NSString *mstStamp = [lapisDir stringByAppendingPathComponent:@"exvius/mst_ko_patch.stamp"];
+    NSString *storyStamp = [lapisDir stringByAppendingPathComponent:@"exvius/story_ko_patch.stamp"];
+    int stampsRemoved = 0;
+    if (unlink(mstStamp.UTF8String) == 0) stampsRemoved++;
+    if (unlink(storyStamp.UTF8String) == 0) stampsRemoved++;
+    if (stampsRemoved > 0) {
+        exvkr_ios_log("UPDATER invalidated %d patch stamp(s) for fresh re-verification", stampsRemoved);
+    }
 }
 
 // ---- Manifest & Update Flow ---------------------------------------------------------------------------------
@@ -1567,10 +1622,30 @@ static void exv_updater_worker(void) {
 
             NSDictionary *manifest = pendingManifest;
             if (!manifest) {
+                uint64_t checkTok = 0;
+                if (installedReady) {
+                    checkTok = __atomic_add_fetch(&g_check_overlay_gen, 1, __ATOMIC_RELEASE);
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
+                                   dispatch_get_main_queue(), ^{
+                        if (!exvkr_ios_updater_is_ready() &&
+                            __atomic_load_n(&g_check_overlay_gen, __ATOMIC_ACQUIRE) == checkTok &&
+                            !g_overlay_wanted) {
+                            g_overlay_wanted = YES;
+                            g_ui_status = @"업데이트 확인 중...";
+                            g_ui_detail = @"최신 게임 데이터 정보를 확인하고 있습니다.";
+                            g_ui_progress = 0.0f;
+                            g_ui_show_retry = NO;
+                            exv_upd_refresh_ui_on_main();
+                        }
+                    });
+                }
                 NSError *err = nil;
                 // Cold-start pre-check BEFORE exv_upd_mark_ready(): if a new data pack exists,
                 // install it immediately on this launch (0 reboots) instead of staging pending.json.
                 manifest = exv_fetch_manifest(installedReady ? 6.0 : 20.0, &err);
+                if (installedReady) {
+                    __atomic_add_fetch(&g_check_overlay_gen, 1, __ATOMIC_RELEASE);
+                }
                 if (!manifest) {
                     if (installedReady) {
                         exvkr_ios_log("UPDATER offline or manifest fetch failed (%s), using installed revision %lld",

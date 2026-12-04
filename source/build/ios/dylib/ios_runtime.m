@@ -771,6 +771,36 @@ static WKNavigation *swz_wkLoadRequest(WKWebView *self, SEL _cmd, NSURLRequest *
     return ((WKNavigation *(*)(id, SEL, NSURLRequest *))orig_wkLoadRequest)(self, _cmd, request);
 }
 
+static IMP orig_doCaller = NULL;
+static BOOL s_paused_for_updater = NO;
+static unsigned g_docaller_paused_frames = 0;
+
+static void swz_doCaller(id self, SEL _cmd, id sender) {
+    if (!exvkr_ios_updater_is_ready()) {
+        if (!s_paused_for_updater) {
+            s_paused_for_updater = YES;
+            g_docaller_paused_frames = 0;
+            exvkr_ios_log("CCDirectorCaller doCaller: paused (waiting for updater)");
+        }
+        g_docaller_paused_frames++;
+        return;
+    }
+    if (s_paused_for_updater) {
+        s_paused_for_updater = NO;
+        SEL initSel = NSSelectorFromString(@"initLastDisplayTime");
+        if (initSel && [self respondsToSelector:initSel]) {
+            IMP initImp = [self methodForSelector:initSel];
+            if (initImp) {
+                ((void (*)(id, SEL))initImp)(self, initSel);
+            }
+        }
+        exvkr_ios_log("CCDirectorCaller doCaller: resumed after %u paused frames", g_docaller_paused_frames);
+    }
+    if (orig_doCaller) {
+        ((void (*)(id, SEL, id))orig_doCaller)(self, _cmd, sender);
+    }
+}
+
 __attribute__((constructor(101))) static void exvkr_ios_runtime_init(void) {
     @autoreleasepool {
         [NSURLProtocol registerClass:[ExvURLProtocol class]];
@@ -801,6 +831,16 @@ __attribute__((constructor(101))) static void exvkr_ios_runtime_init(void) {
         Method m5 = class_getInstanceMethod([WKWebView class], @selector(loadRequest:));
         if (m5) {
             orig_wkLoadRequest = method_setImplementation(m5, (IMP)swz_wkLoadRequest);
+        }
+
+        Class ccCaller = NSClassFromString(@"CCDirectorCaller");
+        SEL doCallerSel = NSSelectorFromString(@"doCaller:");
+        Method m6 = (ccCaller && doCallerSel) ? class_getInstanceMethod(ccCaller, doCallerSel) : NULL;
+        if (m6) {
+            orig_doCaller = method_setImplementation(m6, (IMP)swz_doCaller);
+            exvkr_ios_log("CCDirectorCaller doCaller: swizzled");
+        } else {
+            exvkr_ios_log("CCDirectorCaller doCaller: NOT FOUND (cls=%p)", (__bridge void *)ccCaller);
         }
 
         dispatch_async(dispatch_get_main_queue(), ^{

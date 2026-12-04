@@ -5,12 +5,14 @@ resign with paid dev identity, and install/launch on iPhone 15 Pro.
 """
 import argparse
 import hashlib
+import ipaddress
 import json
 import plistlib
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -179,8 +181,26 @@ CERT_HASH = '2CBDE777D2C5FD2C4FBB77910D1B6F7E2CA5C0D5'
 TEAM_ID = 'SB6F43LW8T'
 PROFILE_PATH = '/Users/gilsek/Library/Developer/Xcode/UserData/Provisioning Profiles/33255fd5-b4f3-4c6b-a9ed-7520a3fee0b9.mobileprovision'
 DEFAULT_UDID = '00008130-001904D93642001C'
-DEFAULT_ENGINE_URL = 'http://<device-ip>:18080'
+DEFAULT_ENGINE_URL = 'http://127.0.0.1:18080'
 DEFAULT_BUNDLE_ID = 'com.exvius.jpkorean.app'
+
+
+def _validate_engine_url(engine_url: str, allow_lan_engine: bool = False) -> None:
+    parsed = urllib.parse.urlparse(engine_url)
+    host = (parsed.hostname or '').strip()
+    if not host:
+        raise ValueError(f'Invalid ExvEngineURL (missing host): {engine_url!r}')
+    if allow_lan_engine:
+        return
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return
+    if not ip.is_loopback and (ip.is_private or ip.is_link_local):
+        raise ValueError(
+            f'Refusing to embed private/LAN IP in Info.plist ExvEngineURL: {engine_url!r}. '
+            'Use http://127.0.0.1:18080 (default) or pass --allow-lan-engine explicitly.'
+        )
 
 CORE_STEMS = (
     'jp_offline',
@@ -214,7 +234,8 @@ def select_shim_sources(only_stems):
     return srcs, hdrs
 
 
-def build_stage(profile, engine_url, bundle_id, manifest_url=None, assets_prefix=None):
+def build_stage(profile, engine_url, bundle_id, manifest_url=None, assets_prefix=None, allow_lan_engine=False):
+    _validate_engine_url(engine_url, allow_lan_engine=allow_lan_engine)
     if STAGE_DIR.exists():
         shutil.rmtree(STAGE_DIR)
     STAGE_DIR.mkdir(parents=True)
@@ -402,6 +423,8 @@ def main():
     ap.add_argument('--profile', choices=('core', 'full'), default='full')
     ap.add_argument('--udid', default=DEFAULT_UDID)
     ap.add_argument('--engine-url', default=DEFAULT_ENGINE_URL)
+    ap.add_argument('--allow-lan-engine', action='store_true',
+                    help='allow private/LAN IP addresses (192.168.*, 10.*, 172.16-31.*) in Info.plist ExvEngineURL')
     ap.add_argument('--manifest-url', default=None, help='override ExvManifestURL in Info.plist')
     ap.add_argument('--assets-prefix', default=None, help='override ExvAssetsPrefix in Info.plist')
     ap.add_argument('--bundle-id', default=DEFAULT_BUNDLE_ID)
@@ -412,11 +435,14 @@ def main():
     ap.add_argument('--no-launch', action='store_true')
     args = ap.parse_args()
 
+    _validate_engine_url(args.engine_url, allow_lan_engine=args.allow_lan_engine)
+
     # Step A: Patch iOS Mach-O locally
     run([sys.executable, '-I', ROOT / 'build/ios/patch_ios_binary.py', '--profile', args.profile])
 
     # Step B: Prepare local staging folder
-    build_stage(args.profile, args.engine_url, args.bundle_id, args.manifest_url, args.assets_prefix)
+    build_stage(args.profile, args.engine_url, args.bundle_id, args.manifest_url, args.assets_prefix,
+                allow_lan_engine=args.allow_lan_engine)
 
     # Step C: Ensure unmodified FF EXVIUS.app and 48kHz BGM/SE ACBs are synced to macmini once
     chk = subprocess.run(['ssh', 'macmini', 'test -f ~/ffbe_ios_build/orig_app/.synced_v1'], check=False)

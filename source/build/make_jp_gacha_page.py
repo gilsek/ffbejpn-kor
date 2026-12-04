@@ -15,6 +15,7 @@ from datetime import datetime, timezone, timedelta
 import json
 from pathlib import Path
 import re
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 GACHA_PATH = ROOT / 'build/engine_overlay/gacha_authored.json'
@@ -40,7 +41,35 @@ VC_MST_PATH = MST_DIR / 'F_VISION_CARD_MST.ndjson'
 VC_ACQ_PATH = MST_DIR / 'F_VISION_CARD_LV_ACQUIRE_MST.ndjson'
 SUBCAT_MST_PATH = MST_DIR / 'F_UNIT_SUB_CATEGORY_MST.ndjson'
 SEASON_ART_DIR = ROOT / 'build/out/jp_offline/gacha/season_art'
+STATIC_SEASON_ART_DIR = ROOT / 'build/out/jp_offline/engine/static/client/files/ko/season_art'
 DEFAULT_OUT = ROOT / 'docs/gacha-table.html'
+
+
+def _season_art_dirs() -> list[Path]:
+    dirs = [SEASON_ART_DIR, STATIC_SEASON_ART_DIR]
+    try:
+        common = subprocess.check_output(
+            ['git', 'rev-parse', '--git-common-dir'], cwd=ROOT, text=True, stderr=subprocess.DEVNULL
+        ).strip()
+        common_root = (ROOT / common).resolve().parent
+        alt = common_root / 'build/out/jp_offline/gacha/season_art'
+        if alt not in dirs:
+            dirs.append(alt)
+    except Exception:
+        pass
+    return [d for d in dirs if d.is_dir()]
+
+
+def _find_season_art(bid: str, dirs: list[Path]) -> Path | None:
+    for d in dirs:
+        p = d / f'{bid}_detail.png'
+        if p.is_file():
+            return p
+    for d in dirs:
+        p = d / f'{bid}_list.png'
+        if p.is_file():
+            return p
+    return None
 
 TRIBE_KO = {
     1: '야수', 2: '조류', 3: '수서', 4: '악마', 5: '인간', 6: '기계',
@@ -729,6 +758,7 @@ def build_payload() -> tuple[dict, dict]:
     })
 
     banners_raw = doc.get('banners') or []
+    art_dirs = _season_art_dirs()
     units_dict: dict[str, list] = {}
     unit_lb_ref: dict[str, str] = {}
     bs_lb_ref: dict[str, str] = {}
@@ -820,7 +850,7 @@ def build_payload() -> tuple[dict, dict]:
                 filler_entries.append(entry)
 
         bid_str = str(b['id'])
-        has_img = (SEASON_ART_DIR / f'{bid_str}_detail.png').is_file() or (SEASON_ART_DIR / f'{bid_str}_list.png').is_file()
+        has_img = _find_season_art(bid_str, art_dirs) is not None
         banners_out.append({
             'id': bid_str,
             'name': str(b.get('name') or ''),
@@ -2885,7 +2915,8 @@ if (location.hash.startsWith('#unit=')) {
 
 
 def _export_banner_webps(banners: list[dict], out_dir: Path) -> int:
-    if not SEASON_ART_DIR.is_dir():
+    art_dirs = _season_art_dirs()
+    if not art_dirs:
         return 0
     from PIL import Image
     banners_dir = out_dir / 'banners'
@@ -2895,10 +2926,8 @@ def _export_banner_webps(banners: list[dict], out_dir: Path) -> int:
         if not b.get('img'):
             continue
         bid = b['id']
-        src = SEASON_ART_DIR / f'{bid}_detail.png'
-        if not src.is_file():
-            src = SEASON_ART_DIR / f'{bid}_list.png'
-        if not src.is_file():
+        src = _find_season_art(bid, art_dirs)
+        if src is None:
             continue
         dst = banners_dir / f'{bid}.webp'
         if dst.is_file() and dst.stat().st_mtime >= src.stat().st_mtime:
