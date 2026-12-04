@@ -133,7 +133,7 @@ class TestV0112Fixes(unittest.TestCase):
         p.add_currency('gil', 10000)
         p.grant_item(20, 203000500, 20)
         p.grant_item(20, 202000800, 5)
-        cid = '1000000001'
+        cid = str(jp_equip_grow.CUSTOM_OFFSET + 1)
         p.data['exvius_equip_grow'] = {
             'custom': {cid: {'base_item_id': '303000800', 'ex_learn': '24:100070', 'before_ex_learn': ''}},
             'custom_seq': 1,

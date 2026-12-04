@@ -13,7 +13,27 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-ORIG_APP = ROOT / 'build/ios_probe/ipa_extract/Payload/FF EXVIUS.app'
+
+
+def _resolve_read_input(rel: str) -> Path:
+    cand = ROOT / rel
+    if cand.exists():
+        return cand
+    try:
+        common = subprocess.check_output(
+            ['git', 'rev-parse', '--git-common-dir'], cwd=ROOT, text=True, stderr=subprocess.DEVNULL
+        ).strip()
+        common_root = (ROOT / common).resolve().parent
+        alt = common_root / rel
+        if alt.exists():
+            print(f'[WARN] worktree fallback to common repo: {rel} -> {alt}', flush=True)
+            return alt
+    except Exception:
+        pass
+    return cand
+
+
+ORIG_APP = _resolve_read_input('build/ios_probe/ipa_extract/Payload/FF EXVIUS.app')
 SP_SRC = ROOT / 'build/static_patch/src'
 SP_SITES = ROOT / 'build/static_patch/sites'
 IOS_PATCH_OUT = ROOT / 'build/out/ios_static_patch'
@@ -116,9 +136,9 @@ def stage_engine_app(dst_dir: Path) -> None:
         crypto_path.write_text(crypto_txt + _EXV_CC_HOOK, encoding='utf-8')
 
 KO_CPK_DIRS = (
-    ROOT / 'build/out/release/dev_overlay/flat_ko',
-    ROOT / 'build/out/ko_story/flat_ko',
-    ROOT / 'build/out/ko_map/flat_ko',
+    _resolve_read_input('build/out/release/dev_overlay/flat_ko'),
+    _resolve_read_input('build/out/ko_story/flat_ko'),
+    _resolve_read_input('build/out/ko_map/flat_ko'),
 )
 IOS_CPK_KO_NAMES = (
     '111010100.cpk',
@@ -300,19 +320,13 @@ def build_acb48k():
     print(f'Staged {count} 48000 Hz BGM/SE ACBs in {ACB48K_DIR}', flush=True)
 
 
-def build_ios_static_assets():
-    """Stage the 472 jp_banner_art.json PNGs and 7 Korean ios/cpk overrides for macmini caching."""
-    if STATIC_ASSETS_DIR.exists():
-        shutil.rmtree(STATIC_ASSETS_DIR)
-    exvius_data_dir = STATIC_ASSETS_DIR / 'exvius_data'
-    ios_cpk_ko_dir = STATIC_ASSETS_DIR / 'ios_cpk_ko'
-    exvius_data_dir.mkdir(parents=True)
-    ios_cpk_ko_dir.mkdir(parents=True)
-
-    banner_map = json.loads((OVERLAY_DIR / 'jp_banner_art.json').read_text(encoding='utf-8'))
+def _resolve_ios_static_inputs():
+    banner_bytes = (OVERLAY_DIR / 'jp_banner_art.json').read_bytes()
+    banner_map = json.loads(banner_bytes.decode('utf-8'))
     art = banner_map.get('art', {})
     banner_paths = sorted(set(v['path'] for v in art.values() if isinstance(v, dict) and v.get('path')))
     static_root = ENGINE_STATIC_DIR.resolve()
+    banner_files = []
     for rel in banner_paths:
         if not rel.startswith('exvius/data/static/'):
             raise ValueError(f'Unexpected jp_banner_art.json path: {rel}')
@@ -320,17 +334,54 @@ def build_ios_static_assets():
         src = (ENGINE_STATIC_DIR / sub).resolve()
         if not src.is_relative_to(static_root) or not src.is_file():
             raise FileNotFoundError(f'Missing banner art asset: {src}')
-        dst = exvius_data_dir / 'data/static' / sub
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
+        banner_files.append((sub, src))
 
+    cpk_files = []
     for name in IOS_CPK_KO_NAMES:
         src = next((d / name for d in KO_CPK_DIRS if (d / name).is_file()), None)
         if src is None:
             raise FileNotFoundError(f'Missing Korean CPK override for ios/cpk/{name}')
+        cpk_files.append((name, src))
+    return banner_bytes, banner_files, cpk_files
+
+
+def _compute_static_assets_hash(banner_bytes, banner_files, cpk_files) -> str:
+    h = hashlib.sha256()
+    h.update(b'jp_banner_art.json\0')
+    h.update(banner_bytes)
+    for sub, src in banner_files:
+        h.update(b'\0banner:')
+        h.update(sub.encode('utf-8'))
+        h.update(b'\0')
+        h.update(hashlib.sha256(src.read_bytes()).digest())
+    for name, src in cpk_files:
+        h.update(b'\0cpk:')
+        h.update(name.encode('utf-8'))
+        h.update(b'\0')
+        h.update(hashlib.sha256(src.read_bytes()).digest())
+    return h.hexdigest()[:12]
+
+
+def build_ios_static_assets(banner_files=None, cpk_files=None):
+    """Stage the jp_banner_art.json PNGs and 7 Korean ios/cpk overrides for macmini caching."""
+    if banner_files is None or cpk_files is None:
+        _, banner_files, cpk_files = _resolve_ios_static_inputs()
+    if STATIC_ASSETS_DIR.exists():
+        shutil.rmtree(STATIC_ASSETS_DIR)
+    exvius_data_dir = STATIC_ASSETS_DIR / 'exvius_data'
+    ios_cpk_ko_dir = STATIC_ASSETS_DIR / 'ios_cpk_ko'
+    exvius_data_dir.mkdir(parents=True)
+    ios_cpk_ko_dir.mkdir(parents=True)
+
+    for sub, src in banner_files:
+        dst = exvius_data_dir / 'data/static' / sub
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+
+    for name, src in cpk_files:
         shutil.copy2(src, ios_cpk_ko_dir / name)
 
-    print(f'Staged {len(banner_paths)} banner art files + {len(IOS_CPK_KO_NAMES)} Korean CPKs in {STATIC_ASSETS_DIR}',
+    print(f'Staged {len(banner_files)} banner art files + {len(cpk_files)} Korean CPKs in {STATIC_ASSETS_DIR}',
           flush=True)
 
 
@@ -379,11 +430,14 @@ def main():
         stream_dir_to_mac(ACB48K_DIR, '~/ffbe_ios_build/acb48k')
         run(['ssh', 'macmini', 'touch ~/ffbe_ios_build/acb48k/.synced_v1'])
 
-    chk_static = subprocess.run(['ssh', 'macmini', 'test -f ~/ffbe_ios_build/static_assets/.synced_v1'], check=False)
+    banner_bytes, banner_files, cpk_files = _resolve_ios_static_inputs()
+    static_hash = _compute_static_assets_hash(banner_bytes, banner_files, cpk_files)
+    static_stamp = f'.synced_{static_hash}'
+    chk_static = subprocess.run(['ssh', 'macmini', f'test -f ~/ffbe_ios_build/static_assets/{static_stamp}'], check=False)
     if args.sync_orig or chk_static.returncode != 0:
-        build_ios_static_assets()
+        build_ios_static_assets(banner_files, cpk_files)
         stream_dir_to_mac(STATIC_ASSETS_DIR, '~/ffbe_ios_build/static_assets')
-        run(['ssh', 'macmini', 'touch ~/ffbe_ios_build/static_assets/.synced_v1'])
+        run(['ssh', 'macmini', f'touch ~/ffbe_ios_build/static_assets/{static_stamp}'])
 
     # Step D: Stream lightweight stage dir to macmini
     stream_dir_to_mac(STAGE_DIR, '~/ffbe_ios_build/stage')

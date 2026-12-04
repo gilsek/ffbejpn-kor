@@ -831,7 +831,9 @@ def install_jp_nv_vision_card_guard(server=None):
     def guarded_nv_vision_card(unit_id):
         uid = str(unit_id)
         if uid in conflict_units:
-            return _ps.NV_DEFAULT_VISION_CARD
+            uname = str((_ps.unit_mst(uid) or {}).get('G4L0YIB2') or '')
+            if not uname.endswith(' (GL)'):
+                return _ps.NV_DEFAULT_VISION_CARD
         vc_id = orig_nv_vc(unit_id)
         if _ps.vision_card_mst(vc_id) is None:
             return _ps.NV_DEFAULT_VISION_CARD
@@ -3063,6 +3065,15 @@ def install_shop(server):
         all_d = frag_d + all_d
         all_p = frag_p + all_p
 
+        # Cache Vision Card Korean names from F_VISION_CARD_MST for labels() fallback.
+        vc_names_mst = {}
+        for row in sh._rows('F_VISION_CARD_MST'):
+            vid = str(row.get('5giCMUd2') or '').strip()
+            vname = str(row.get('G4L0YIB2') or '').strip()
+            if vid and vname:
+                vc_names_mst[vid] = vname
+        shop_meta['vc_names'] = vc_names_mst
+
         # --- Map every exchange shop's 3X1gLufw (did) to a JP F_BANNER_MST row ------------------------
         # Trust Coin (cat 3) uses ShopExchangeItemListScene -> BannerMst type 4 (native JP art).
         # Categories 4/5/6 use NVShopItemListScene -> BannerMst type 18 (1X65WPLU == 3X1gLufw).
@@ -3085,6 +3096,7 @@ def install_shop(server):
             '850001001': ('1500316', '80256'),  # EX 코인 상점 (cat 4, type 18 -> excoinexchange.png)
             '850001002': ('1500318', '80258'),  # 데일리 코인 상점 (cat 4, type 18 -> daily_coin_shop.png)
             '851000003': ('1500218', '80157'),  # 레이드 코인 교환소 (cat 4, type 18 -> bn_20200430_nvshop_daily.png)
+            '851000004': ('1500016', '49943'),  # 레드 스타쿼츠 교환소 (cat 4, type 18 -> bn_20200430_nvshop_daily.png)
         }
         used_urls = {u for u, _ in fixed_map.values()}
         kakera_pool = [(u, b) for u, b in by_img_url.get('bn_20201130_nv_weekly.png', {}).items() if u not in used_urls]
@@ -3344,10 +3356,15 @@ def install_shop(server):
     def labels():
         # Product names for the Frida hook on GachaSelectProductMst (summon_menu.js), in Korean from the JP masters.
         result = {}
-        for pid, offer in catalogue()[2].items():
+        offers = catalogue()[2]
+        vc_names = shop_meta.get('vc_names') or {}
+        for pid, offer in offers.items():
             texts = []
             for row in offer['rewards']:
-                name = names.get('%d:%s' % (row['kind'], row['id'])) or str(row['id'])
+                name = names.get('%d:%s' % (row['kind'], row['id']))
+                if not name and int(row['kind']) == 27:
+                    name = vc_names.get(str(row['id']))
+                name = name or str(row['id'])
                 if row['count'] > 1:
                     name += ' x' + str(row['count'])
                 texts.append(name)
@@ -4192,47 +4209,56 @@ JP_RAID_COINS = {
     '6610': 106326600,
 }
 COMMON_RAID_COIN_ID = 106301500
-LEGACY_RAID_COIN_IDS = frozenset(int(v) for v in JP_RAID_COINS.values() if int(v) != COMMON_RAID_COIN_ID)
+# Include 106309500 (ユグノア金貨, raid_archive.json event 3045) whose JP name lacks 'レイド'.
+LEGACY_RAID_COIN_IDS = frozenset(
+    {int(v) for v in JP_RAID_COINS.values() if int(v) != COMMON_RAID_COIN_ID} | {106309500}
+)
 _LEGACY_RAID_COIN_IDS_CACHE = None
 
 
-def _legacy_raid_coin_ids() -> frozenset:
-    """All legacy JP raid coin item IDs (1063* with 'レイド' in F_ITEM_MST, excluding COMMON_RAID_COIN_ID)."""
+def _legacy_raid_coin_ids(ps=None) -> frozenset:
+    """All legacy JP raid coin item IDs (1063* with 'レイド' in F_ITEM_MST + known raid coins, excluding COMMON_RAID_COIN_ID)."""
     global _LEGACY_RAID_COIN_IDS_CACHE
-    if _LEGACY_RAID_COIN_IDS_CACHE is None:
-        ids = set(LEGACY_RAID_COIN_IDS)
-        try:
-            from player_state import _load_ndjson
-            items = _load_ndjson('F_ITEM_MST.ndjson', 'tL6G9egd')
-            for iid_str, row in items.items():
-                if not iid_str.startswith('1063'):
-                    continue
-                if 'レイド' not in str((row or {}).get('G4L0YIB2') or ''):
-                    continue
-                try:
-                    iid = int(iid_str)
-                except ValueError:
-                    continue
-                if iid != COMMON_RAID_COIN_ID:
-                    ids.add(iid)
-        except (OSError, ValueError):
-            return frozenset(ids)
-        _LEGACY_RAID_COIN_IDS_CACHE = frozenset(ids)
-    return _LEGACY_RAID_COIN_IDS_CACHE
+    if ps is None:
+        import player_state as ps
+    try:
+        from pathlib import Path
+        mst_path = Path(str(getattr(ps, 'MST_DIR', '') or '')) / 'F_ITEM_MST.ndjson'
+        sig = _file_sig(mst_path)
+    except Exception:  # noqa: BLE001
+        return LEGACY_RAID_COIN_IDS
+    cached = _LEGACY_RAID_COIN_IDS_CACHE
+    if cached is not None and cached[0] == sig:
+        return cached[1]
+    _, mst_raids = _mst_item_meta_and_legacy_raids(ps)
+    ids = set(LEGACY_RAID_COIN_IDS)
+    for iid_str in mst_raids:
+        iid = int(iid_str)
+        if iid != COMMON_RAID_COIN_ID:
+            ids.add(iid)
+    frozen = frozenset(ids)
+    _LEGACY_RAID_COIN_IDS_CACHE = (sig, frozen)
+    return frozen
 
 
 def normalize_raid_coins(player) -> int:
-    """Convert legacy per-event raid coins in inventory 1:1 into COMMON_RAID_COIN_ID."""
+    """Convert legacy per-event raid coins in inventory 1:1 into COMMON_RAID_COIN_ID.
+
+    Deduplicates COMMON_RAID_COIN_ID rows and enforces both its per-item cap and the bag slot budget.
+    """
     if player is None:
         return 0
     inv = (getattr(player, 'data', None) or {}).get('inventory')
     items = inv.get('items') if isinstance(inv, dict) else None
     if not isinstance(items, list):
         return 0
-    legacy_ids = _legacy_raid_coin_ids()
+    import player_state as ps
+    legacy_ids = _legacy_raid_coin_ids(ps)
     total = 0
     kept = []
     common_row = None
+    common_sum = 0
+    changed = False
     for row in items:
         if not isinstance(row, dict):
             kept.append(row)
@@ -4245,24 +4271,41 @@ def normalize_raid_coins(player) -> int:
             kept.append(row)
             continue
         if itype == 20 and iid in legacy_ids:
+            changed = True
             if cnt > 0:
                 total += cnt
             continue
         if itype == 20 and iid == COMMON_RAID_COIN_ID:
             if common_row is None:
                 common_row = row
+                common_sum = max(0, cnt)
                 kept.append(row)
-            elif cnt > 0:
-                common_row['count'] = int(common_row.get('count') or 0) + cnt
+            else:
+                changed = True
+                if cnt > 0:
+                    common_sum += cnt
             continue
         kept.append(row)
-    if total <= 0:
+    max_cap = _exchange_currency_max_cap(ps, COMMON_RAID_COIN_ID)
+    if total <= 0 and not changed:
+        if common_row is not None and common_sum > max_cap:
+            common_row['count'] = max_cap
+            player.dirty = True
         return 0
+    new_total = common_sum + total
+    if new_total > max_cap:
+        print(
+            'JP compat: raid coin merge clamped %d -> %d (20:%d cap)'
+            % (new_total, max_cap, COMMON_RAID_COIN_ID),
+            flush=True,
+        )
+        new_total = max_cap
     if common_row is not None:
-        common_row['count'] = int(common_row.get('count') or 0) + total
-    else:
-        kept.append({'item_type': 20, 'item_id': COMMON_RAID_COIN_ID, 'count': total})
+        common_row['count'] = new_total
+    elif new_total > 0:
+        kept.append({'item_type': 20, 'item_id': COMMON_RAID_COIN_ID, 'count': new_total})
     inv['items'] = kept
+    _enforce_bag_total_slot_budget(ps, inv['items'])
     player.dirty = True
     return total
 JP_RAID_COUNTERPARTS = {
@@ -5705,39 +5748,250 @@ def install_mission_cap(limit):
 _DUNGEON_KEY_DROPS_CACHE = {}
 
 
-def _install_colosseum_fixes():
-    """Patch JP-missing Colosseum boss recipe books (30303/30402/30504) and guard against empty replies.
+_JP_CLSM_GRADE3_REWARDS = {
+    '30101': ('50:1:500', '20:201000900:20:100'),
+    '30102': ('20:106200100:5:100', '20:201001000:20:100'),
+    '30103': ('20:106211340:20:100', '20:201000900:30:100'),
+    '30104': ('21:404003500:1:100', '20:201001000:30:100'),
+    '30105': ('27:900020101:1:100:1', '20:201000900:55:100'),
+    '30201': ('50:1:500', '20:201001300:20:100'),
+    '30202': ('20:106200100:5:100', '20:201001400:20:100'),
+    '30203': ('20:106211340:20:100', '20:201001300:30:100'),
+    '30204': ('21:406003800:1:100', '20:201001400:30:100'),
+    '30205': ('27:900020101:1:100:1', '20:201001000:55:100'),
+    '30301': ('50:1:500', '20:201000900:20:100'),
+    '30302': ('20:106200100:5:100', '20:201001200:20:100'),
+    '30303': ('20:106211340:20:100', '20:201001400:30:100'),
+    '30304': ('21:307002200:1:100', '20:201001300:30:100'),
+    '30305': ('27:900020101:1:100:1', '20:201001000:25:100'),
+    '30401': ('50:1:500', '20:201001500:20:100'),
+    '30402': ('20:106200100:5:100', '20:201001600:20:100'),
+    '30403': ('20:106211340:20:100', '20:201000900:20:100'),
+    '30404': ('21:302006400:1:100', '20:201001200:20:100'),
+    '30405': ('27:900020101:1:100:1', '20:201001400:30:100'),
+}
+_JP_CLSM_REMOVED_ROUNDS = frozenset({'30501', '30502', '30503', '30504', '30505'})
+_CLSM_BYPASS_ORBS = None
 
-    1. JP F_RECIPE_BOOK_MST omits 1000000011..1000000013 (present in .global), causing PlayerState._can_credit()
-       to reject Colosseum boss first-clear rewards for rounds 30303/30402/30504.
-    2. exvius_colosseum._run() returns `spec` (which is None for 4uCSA3ko/3zgbapQ7/Un16HuNI) on any ValueError,
-       triggering client -3997 ("로컬 게임 데이터를 불러올 수 없습니다") -> Title -> active battle resume loop.
+
+def _install_colosseum_fixes():
+    """Align Colosseum masters, orb handling, reward parsing, and handler guards with JP 11.0.0.
+
+    1. JP F_CLSM_ROUND_MST Grade 3 (30101..30405) uses valid JP rewards (including 5-field VC
+       27:900020101:1:100:1 on 30x05) and omits GL S-rank 30501..30505 (30405 ewPqs8h6 == '0').
+    2. JP Colosseum spends NRG=5 (B6kyCQ9M) and ignores Arena 'clsm' orbs; bypass spend_orbs('clsm')
+       during ClsmStartRequest (4uCSA3ko) so Arena orb=0 never blocks Colosseum battle start.
+    3. Call _ea._all_handlers() first so handler wrapping does not depend on load order, accept
+       5-field VC rewards via exvius_rewards.parse (+ 4hPYneL3 projection), and guard 4uCSA3ko
+       so it never silently returns an encounter-less battle start.
     """
+    global _CLSM_BYPASS_ORBS
+    import copy as _copy
+    import threading as _threading
+    if _CLSM_BYPASS_ORBS is None:
+        _CLSM_BYPASS_ORBS = _threading.local()
+
     try:
         import player_state as ps
-        extra_books = (
-            {'staFu8U1': '1000000011', 'G4L0YIB2': 'ワイポーション', 'Z0EN6jSh': '90011',
-             '8Qt4Ccew': '1000000011', 'A86KwrGh': '1', 'gJf3zp8a': '90011', 'm23vY65S': '0', '7UR4J2SE': '10000'},
-            {'staFu8U1': '1000000012', 'G4L0YIB2': 'メガエーテル', 'Z0EN6jSh': '90012',
-             '8Qt4Ccew': '1000000012', 'A86KwrGh': '1', 'gJf3zp8a': '90012', 'm23vY65S': '0', '7UR4J2SE': '10000'},
-            {'staFu8U1': '1000000013', 'G4L0YIB2': 'ブラッドソード', 'Z0EN6jSh': '90013',
-             '8Qt4Ccew': '1000000013', 'A86KwrGh': '1', 'gJf3zp8a': '90013', 'm23vY65S': '0', '7UR4J2SE': '50000'},
-        )
-        keyed = ps._load_ndjson('F_RECIPE_BOOK_MST.ndjson', 'staFu8U1')
-        unkeyed = ps._load_ndjson('F_RECIPE_BOOK_MST.ndjson', None)
-        rows_list = unkeyed.setdefault('__rows__', [])
-        have_ids = {str(r.get('staFu8U1')) for r in rows_list if isinstance(r, dict)}
-        for row in extra_books:
-            keyed.setdefault(row['staFu8U1'], dict(row))
-            if row['staFu8U1'] not in have_ids:
-                rows_list.append(dict(row))
-                have_ids.add(row['staFu8U1'])
+        rnd_keyed = ps._load_ndjson('F_CLSM_ROUND_MST.ndjson', 'LiQ36UFf')
+        rnd_unkeyed = ps._load_ndjson('F_CLSM_ROUND_MST.ndjson', None)
+        for rid, (first_rew, rep_rew) in _JP_CLSM_GRADE3_REWARDS.items():
+            row = rnd_keyed.get(rid)
+            if isinstance(row, dict):
+                row['1x4bG2J8'] = first_rew
+                row['dX6cor8j'] = rep_rew
+                row['B6kyCQ9M'] = '5'
+        for rid in _JP_CLSM_REMOVED_ROUNDS:
+            rnd_keyed.pop(rid, None)
+        for row in rnd_keyed.values():
+            if isinstance(row, dict):
+                row.setdefault('B6kyCQ9M', '5')
+        if isinstance(rnd_unkeyed.get('__rows__'), list):
+            kept_rnd = []
+            for row in rnd_unkeyed['__rows__']:
+                if not isinstance(row, dict):
+                    continue
+                rid = str(row.get('LiQ36UFf') or '')
+                if rid in _JP_CLSM_REMOVED_ROUNDS:
+                    continue
+                if rid in _JP_CLSM_GRADE3_REWARDS:
+                    first_rew, rep_rew = _JP_CLSM_GRADE3_REWARDS[rid]
+                    row['1x4bG2J8'] = first_rew
+                    row['dX6cor8j'] = rep_rew
+                    row['B6kyCQ9M'] = '5'
+                else:
+                    row.setdefault('B6kyCQ9M', '5')
+                kept_rnd.append(row)
+            rnd_unkeyed['__rows__'] = kept_rnd
+
+        prog_keyed = ps._load_ndjson('F_CLSM_PROGRESS_MST.ndjson', 'i5pd8xr3')
+        prog_unkeyed = ps._load_ndjson('F_CLSM_PROGRESS_MST.ndjson', None)
+        if isinstance(prog_keyed.get('30405'), dict):
+            prog_keyed['30405']['ewPqs8h6'] = '0'
+        for pid in _JP_CLSM_REMOVED_ROUNDS:
+            prog_keyed.pop(pid, None)
+        if isinstance(prog_unkeyed.get('__rows__'), list):
+            kept_prog = []
+            for row in prog_unkeyed['__rows__']:
+                if not isinstance(row, dict):
+                    continue
+                pid = str(row.get('i5pd8xr3') or '')
+                if pid in _JP_CLSM_REMOVED_ROUNDS:
+                    continue
+                if pid == '30405':
+                    row['ewPqs8h6'] = '0'
+                kept_prog.append(row)
+            prog_unkeyed['__rows__'] = kept_prog
+
+        if not getattr(ps.PlayerState.spend_orbs, '_jp_clsm_orb_bypass', False):
+            orig_spend_orbs = ps.PlayerState.spend_orbs
+
+            def _spend_orbs(self, family, count, now=None):
+                if family == 'clsm' and getattr(_CLSM_BYPASS_ORBS, 'active', False):
+                    return True
+                return orig_spend_orbs(self, family, count, now)
+
+            _spend_orbs._jp_clsm_orb_bypass = True
+            ps.PlayerState.spend_orbs = _spend_orbs
     except Exception as exc:  # noqa: BLE001
-        print('JP compat: recipe book patch skipped (%r)' % (exc,), flush=True)
+        print('JP compat: Colosseum master/orb patch skipped (%r)' % (exc,), flush=True)
 
     try:
         import exvius_actions as _ea
         import exvius_colosseum as _ec
+        import exvius_rewards as _erw
+        from ffbe_state import State as _State, _note as _note
+
+        _ea._all_handlers()
+
+        if not getattr(_ec._state, '_jp_clsm_state_sanitized', False):
+            orig_state = _ec._state
+
+            def _state_sanitized():
+                model = orig_state()
+                valid_prog = _ec._mst('F_CLSM_PROGRESS_MST.ndjson', 'i5pd8xr3')
+                if not valid_prog:
+                    return model
+                unlocked = [p for p in (model.get('unlocked') or ()) if p in valid_prog]
+                if not unlocked:
+                    first = min(valid_prog, key=int)
+                    unlocked = [first]
+                model['unlocked'] = unlocked
+                if model.get('highest') not in valid_prog:
+                    model['highest'] = max(unlocked, key=int)
+                rounds = model.get('rounds')
+                if isinstance(rounds, dict):
+                    for k in [k for k in rounds if k not in valid_prog]:
+                        rounds.pop(k, None)
+                    _ec._progress(model, model['highest'])
+                if isinstance(model.get('active'), dict) and model['active'].get('progress') not in valid_prog:
+                    model['active'] = None
+                if isinstance(model.get('last_battle'), dict) and model['last_battle'].get('progress') not in valid_prog:
+                    model['last_battle'] = None
+                return model
+
+            _state_sanitized._jp_clsm_state_sanitized = True
+            _ec._state = _state_sanitized
+
+        if not getattr(_ec._run, '_jp_clsm_run_wrapped', False):
+            orig_run = _ec._run
+
+            def _run_jp(spec, req, action):
+                if action == 'start':
+                    player = _State.player
+                    seq_before = int(((player.data.get('exvius_colosseum') or {}).get('sequence')) or 0) if player is not None else 0
+                    _CLSM_BYPASS_ORBS.active = True
+                    try:
+                        out = orig_run(spec, req, action)
+                    finally:
+                        _CLSM_BYPASS_ORBS.active = False
+                    if (player is not None
+                            and player.mode != 'frozen'
+                            and isinstance(out, dict)
+                            and 'y35YvQjZ' in out):
+                        seq_after = int(((player.data.get('exvius_colosseum') or {}).get('sequence')) or 0)
+                        if seq_after > seq_before:
+                            node = _ec._node(req, 'wPBq3it9') or {}
+                            progress = str(node.get('i5pd8xr3', ''))
+                            cost = 5
+                            try:
+                                _, rrow = _ec._masters(progress)
+                                cost = int(rrow.get('B6kyCQ9M') or 5)
+                            except Exception:
+                                cost = 5
+                            rank = player.data.get('rank')
+                            if isinstance(rank, dict) and cost > 0:
+                                cur_nrg = int(rank.get('nrg', 0))
+                                if cur_nrg >= cost:
+                                    rank['nrg'] = cur_nrg - cost
+                                    player.dirty = True
+                                    out = dict(out)
+                                    out['3oU9Ktb7'] = [player._team_row()]
+                    return out
+                if action != 'end':
+                    return orig_run(spec, req, action)
+                player = _State.player
+                if player is None or player.mode == 'frozen':
+                    return spec
+                before, dirty = _copy.deepcopy(player.data), player.dirty
+                try:
+                    node = _ec._node(req, 'wPBq3it9') or {}
+                    progress = str(node.get('i5pd8xr3', ''))
+                    model = _ec._state()
+                    if progress not in model['unlocked']:
+                        raise ValueError('Colosseum round is not unlocked')
+                    source, round_row = _ec._masters(progress)
+                    saved = _ec._progress(model, progress)
+                    active = model.get('active')
+                    result = str(node.get('VR3DuS2M', ''))
+                    if result not in ('1', '2'):
+                        raise ValueError('Invalid Colosseum battle result')
+                    if active is None:
+                        previous = model.get('last_battle')
+                        return _ec._reply(spec, model, battle=previous if previous and previous['progress'] == progress else None)
+                    if active['progress'] != progress:
+                        raise ValueError('Colosseum result does not match the pending battle')
+                    win = result == '2'
+                    player.record_archive({
+                        'CLSM_BATTLE_CNT': 1,
+                        'CLSM_WIN_CNT': int(win),
+                        'CLSM_TOTAL_GET_POINT': max(0, active['win_points'] - saved['points']) if win else 0,
+                    })
+                    saved['battles'] += 1
+                    saved['wins'] += int(win)
+                    saved['points'] = active['win_points'] if win else active['lose_points']
+                    granted_vc = False
+                    if win and active['boss']:
+                        reward_text = round_row['1x4bG2J8' if saved['boss_wins'] == 0 else 'dX6cor8j']
+                        rewards = _erw.parse(reward_text)
+                        if not rewards or any(not player._can_credit(r) for r in rewards):
+                            raise ValueError('Original Colosseum reward has no inventory projection')
+                        if player._grant_items(rewards) != rewards:
+                            raise ValueError('Colosseum reward was not granted completely')
+                        granted_vc = any(int(r.get('kind', 0)) == 27 for r in rewards)
+                        saved['boss_wins'] += 1
+                        following = source.get('ewPqs8h6')
+                        if (following in _ec._mst('F_CLSM_PROGRESS_MST.ndjson', 'i5pd8xr3')
+                                and _ec._available(following) and following not in model['unlocked']):
+                            model['unlocked'].append(following)
+                            model['highest'] = following
+                            _ec._progress(model, following)
+                    saved['selection'] = None
+                    model['active'] = None
+                    model['last_battle'] = active
+                    _ec._save(model)
+                    out = _ec._reply(spec, model, battle=active)
+                    if granted_vc:
+                        out['4hPYneL3'] = player.vision_card_rows()
+                    return out
+                except (ValueError, KeyError, StopIteration, OSError) as error:
+                    player.data, player.dirty = before, dirty
+                    _note('Colosseum refused: ' + str(error))
+                    return spec
+
+            _run_jp._jp_clsm_run_wrapped = True
+            _ec._run = _run_jp
+
         for rid in ('4uCSA3ko', '3zgbapQ7', 'Un16HuNI'):
             orig = _ea.HANDLERS.get(rid)
             if not callable(orig) or getattr(orig, '_jp_clsm_safe', False):
@@ -5745,6 +5999,25 @@ def _install_colosseum_fixes():
 
             def _clsm_safe(spec, req, _inner=orig, _rid=rid):
                 res = _inner(spec, req)
+                if _rid == '4uCSA3ko':
+                    if isinstance(res, dict) and 'y35YvQjZ' in res:
+                        return res
+                    player = _State.player
+                    if player is not None and player.mode != 'frozen':
+                        node = _ea._node(req, 'wPBq3it9') or {}
+                        progress = str(node.get('i5pd8xr3', ''))
+                        restart = str(node.get('Jnt7cCV5', '0')) == '1'
+                        model = _ec._state()
+                        if not restart and progress in model.get('unlocked', ()) and _ec._available(progress):
+                            if model.get('active') and model['active'].get('progress') != progress:
+                                model['active'] = None
+                                _ec._save(model)
+                            if model.get('active') is None and _ec._progress(model, progress).get('selection') is None:
+                                _ec.lottery(spec, req)
+                            res = _inner(spec, req)
+                            if isinstance(res, dict) and 'y35YvQjZ' in res:
+                                return res
+                    return res
                 if isinstance(res, dict) and res:
                     return res
                 model = _ec._state()
@@ -5755,7 +6028,7 @@ def _install_colosseum_fixes():
 
             _clsm_safe._jp_clsm_safe = True
             _ea.HANDLERS[rid] = _clsm_safe
-        print('JP compat: Colosseum recipe book + empty-reply guard installed', flush=True)
+        print('JP compat: Colosseum JP Grade 3 masters + orb bypass + VC reward + encounter guard installed', flush=True)
     except Exception as exc:  # noqa: BLE001
         print('JP compat: Colosseum handler guard skipped (%r)' % (exc,), flush=True)
 
@@ -5873,8 +6146,10 @@ def _dungeon_key_drop_table():
         for entry in ki.split(','):
             parts = entry.strip().split(':')
             if len(parts) >= 2 and parts[0] == '20' and parts[1].isdigit():
-                iid = int(parts[1])
-                break
+                cand = int(parts[1])
+                if 260_000_000 <= cand < 261_000_000 or 360_000_000 <= cand < 361_000_000:
+                    iid = cand
+                    break
         if iid is None:
             continue
         mids = open_missions_by_did.get(str(did), ())
@@ -6346,10 +6621,120 @@ def install_steal_rewards(server):
     print('JP compat: battle steal rewards (Sp7fF6I9/Iyx9Bos7/E6kmo39Q/3ueDCf8Y + Syar71nw->kWb1Q7NT) enabled', flush=True)
 
 
+_DOOR_UNIT_IDS = frozenset({
+    903001101, 903001102,
+    903001201, 903001202,
+    903001301, 903001302,
+    903001401, 903001402,
+    903001501, 903001502,
+    903001601, 903001602,
+})
+
+
+def _credit_mission_clear_1x4(player, mid, spec):
+    """Credit F_MISSION_MST.1x4bG2J8 clear rewards into player, emit REB5tAL9, and project state.
+
+    Repeatability policy:
+    - Repeatable every clear: Lapis (50), items/materials (20, incl. Red Star Quartz 106211240),
+      and the 12 Door units (10:903001101..903001602).
+    - One-time only (tracked in player.data['exvius_mission_1x4_claims'] as '<mid>:<idx>'):
+      7/9-field moogles, regular units, and kind in {21, 22, 23, 26, 27, 60}.
+    """
+    import copy as _copy
+    import exvius_repeat as er
+    from ffbe_config import LAPIS_AWARD, RESULT_TAG
+    from ffbe_state import State, _note
+    from player_state import _load_ndjson
+
+    mid_str = str(mid or '')
+    if not mid_str:
+        return spec
+    mrow = _load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6').get(mid_str)
+    raw = str((mrow or {}).get('1x4bG2J8') or '').strip()
+    if not raw:
+        return spec
+
+    claims = player.data.setdefault('exvius_mission_1x4_claims', [])
+    granted_rows = []
+    for idx, entry in enumerate(raw.split(',')):
+        entry = entry.strip()
+        if not entry:
+            continue
+        try:
+            parsed = er.parse_rewards(entry)
+        except ValueError as exc:
+            _note('mission 1x4bG2J8 skipped (%s#%d): %s' % (mid_str, idx, exc))
+            continue
+        if not parsed:
+            continue
+        row = parsed[0]
+        kind = int(row['kind'])
+        iid = int(row['id'])
+        if kind == 50 and not LAPIS_AWARD:
+            continue
+        is_repeatable = (kind == 50) or (kind == 20) or (kind == 10 and iid in _DOOR_UNIT_IDS)
+        claim_key = '%s:%d' % (mid_str, idx)
+        if not is_repeatable and claim_key in claims:
+            continue
+        if not player._can_credit(row):
+            continue
+        granted = player._grant_items([row])
+        if granted:
+            granted_rows.extend(granted)
+            if not is_repeatable:
+                claims.append(claim_key)
+
+    if not granted_rows:
+        return spec
+
+    player.dirty = True
+    State.state_dirty = True
+    out = _copy.deepcopy(spec)
+    tokens = [
+        '0@%d:%d:%d@0' % (int(r['kind']), 1 if int(r['kind']) == 50 else int(r['id']), int(r['count']))
+        for r in granted_rows
+    ]
+    suffix = ','.join(tokens)
+    for row in out.get(RESULT_TAG) or ():
+        if isinstance(row, dict):
+            cur = str(row.get('REB5tAL9') or '').strip()
+            row['REB5tAL9'] = (cur + ',' + suffix) if cur else suffix
+
+    kinds = {int(r['kind']) for r in granted_rows}
+    if 10 in kinds:
+        out['B71MekS8'] = player._unit_rows()
+    if 20 in kinds:
+        out['0dNXQa3R'] = player.item_rows()
+    if 21 in kinds:
+        out['MBPCGT84'] = player.equip_item_rows()
+    if 22 in kinds:
+        out['rL81fVUI'] = player.materia_rows()
+    if 23 in kinds:
+        out['Md0N5abE'] = player.important_item_rows()
+    if 26 in kinds:
+        out['3Ys8WPS6'] = player.emblem_rows()
+    if 27 in kinds:
+        out['4hPYneL3'] = player.vision_card_rows()
+    if 50 in kinds:
+        out['J3pAG0I5'] = [{'T7sah9rc': str(player.currencies['lapis_free']),
+                            'cb3WmiD0': str(player.currencies['lapis_paid'])}]
+        out['3oU9Ktb7'] = [player._team_row()]
+    if 60 in kinds:
+        out['ZrDPm3j5'] = player.recipe_book_rows()
+    if 28 in kinds:
+        from exvius_actions_shops import _point_rows
+        out['z36FApms'] = _point_rows()
+    if kinds.intersection((90, 91)):
+        from exvius_actions_shops import _switches
+        out = _switches(out)
+    return out
+
+
 def install_challenge_item_sync(server):
-    """Ensure MissionEnd replies carry 0dNXQa3R when a challenge reward credits kind-20 items."""
+    """Wrap repeat_challenge_rewards to credit F_MISSION_MST.1x4bG2J8 and sync updated player groups."""
     import exvius_repeat as er
     import ffbe_pipeline as pl
+    from ffbe_config import RESULT_TAG
     from ffbe_state import State
 
     if getattr(er.repeat_challenge_rewards, '_jp_item_sync_wrapped', False):
@@ -6358,18 +6743,70 @@ def install_challenge_item_sync(server):
 
     def repeat_challenge_rewards(spec, mid, plaintext):
         player = State.player
-        before = player.item_rows() if player is not None else None
+        before_items = player.item_rows() if player is not None else None
+        attempt_before = (
+            dict((player.data.get('exvius_repeat') or {}).get('attempt') or {})
+            if player is not None else {}
+        )
         out = orig_repeat(spec, mid, plaintext)
-        if player is not None and isinstance(out, dict) and '0dNXQa3R' not in out:
-            after = player.item_rows()
-            if after != before:
-                out = dict(out)
-                out['0dNXQa3R'] = after
+        if player is not None and isinstance(out, dict):
+            attempt_after = (player.data.get('exvius_repeat') or {}).get('attempt') or {}
+            if (getattr(player, 'mode', '') != 'frozen'
+                    and RESULT_TAG in out
+                    and mid
+                    and attempt_before.get('mid') == str(mid)
+                    and attempt_before.get('status') == 'pending'
+                    and attempt_after.get('mid') == str(mid)
+                    and attempt_after.get('status') == 'completed'
+                    and attempt_after.get('cleared') is True
+                    and not attempt_after.get('mission_1x4_paid')):
+                attempt_after['mission_1x4_paid'] = True
+                out = _credit_mission_clear_1x4(player, mid, out)
+            if '0dNXQa3R' not in out:
+                after_items = player.item_rows()
+                if after_items != before_items:
+                    out = dict(out)
+                    out['0dNXQa3R'] = after_items
         return out
 
     repeat_challenge_rewards._jp_item_sync_wrapped = True
     er.repeat_challenge_rewards = repeat_challenge_rewards
     pl.repeat_challenge_rewards = repeat_challenge_rewards
+
+    # Mode _finish (exvius_actions_modes.py) calls repeat_challenge_rewards (which appends 1x4bG2J8
+    # tokens to REB5tAL9) and then _challenges, which overwrites result['REB5tAL9'] when mode
+    # challenges pay rewards. Preserve any REB5tAL9 already present on base_result and merge cleanly.
+    try:
+        import exvius_actions_modes as _eam
+        if not getattr(_eam._challenges, '_jp_reb_merge_wrapped', False):
+            orig_challenges = _eam._challenges
+
+            def _challenges_preserve_reb(mid, run, req, base_result=None):
+                base_reb = ''
+                clean_base = base_result
+                if isinstance(base_result, list) and base_result and isinstance(base_result[0], dict):
+                    base_reb = str(base_result[0].get('REB5tAL9') or '').strip()
+                    if base_reb:
+                        first = dict(base_result[0])
+                        first.pop('REB5tAL9', None)
+                        clean_base = [first] + list(base_result[1:])
+                out = orig_challenges(mid, run, req, clean_base)
+                if base_reb and isinstance(out, list) and out and isinstance(out[0], dict):
+                    mode_reb = str(out[0].get('REB5tAL9') or '').strip()
+                    base_tokens = [t.strip() for t in base_reb.split(',') if t.strip()]
+                    mode_tokens = [t.strip() for t in mode_reb.split(',') if t.strip()]
+                    if mode_tokens:
+                        base_set = set(base_tokens)
+                        merged = list(base_tokens) + [t for t in mode_tokens if t not in base_set]
+                        out[0]['REB5tAL9'] = ','.join(merged)
+                    elif base_tokens:
+                        out[0]['REB5tAL9'] = ','.join(base_tokens)
+                return out
+
+            _challenges_preserve_reb._jp_reb_merge_wrapped = True
+            _eam._challenges = _challenges_preserve_reb
+    except Exception as exc:  # noqa: BLE001
+        print('JP compat: mode _challenges REB5tAL9 preservation skipped (%r)' % (exc,), flush=True)
 
 
 _BEAST_BY_OPEN_SWITCH_CACHE = {}
@@ -6513,35 +6950,352 @@ def install_esper_ore_sell_price():
     print('JP compat: esper ore sell price enabled (400 gil)', flush=True)
 
 
+_EXCHANGE_CURRENCY_MAX_SLOTS = 100
+_EXCHANGE_CURRENCY_MAX_CAP = 99_999 * _EXCHANGE_CURRENCY_MAX_SLOTS  # 9,999,900 (exact 100 slots of 99,999)
+_BAG_TOTAL_SLOT_SAFE_BUDGET = 6000  # 2,000-slot cushion below client BAG_SLOT_LIMIT = 8,000
+_DEFAULT_BAG_SLOT_STEP = 9999
+_FRAGMENT_SELECT_TICKET_ID = '106213510'
+# Fallback mirror of jp_gacha.EXTRA_TICKETS type-20 entries if jp_gacha is unavailable.
+_EXTRA_GACHA_TICKET_20_FALLBACK = frozenset({
+    '106224700', '106223500', '106232020', '106232010',
+    '106212250', '106223100', '106212210', '106216600',
+    '106216800', '106231620', '106212660',
+})
+_ITEM_META_CACHE: tuple[tuple[str, int | None, int | None], dict[str, tuple[int | None, int]], frozenset[str]] | None = None
+_EXCHANGE_CURRENCY_IDS_CACHE: tuple[tuple, frozenset[str]] | None = None
+
+
+def _file_sig(path) -> tuple[str, int | None, int | None]:
+    resolved = str(path.resolve())
+    try:
+        st = path.stat()
+        return (resolved, st.st_mtime_ns, st.st_size)
+    except OSError:
+        return (resolved, None, None)
+
+
+def _iter_ndjson_file(path):
+    """Stream NDJSON dicts directly from disk without touching player_state._TABLES."""
+    import json as _json
+    try:
+        with open(path, encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    row = _json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict):
+                    yield row
+    except OSError:
+        return
+
+
+def _mst_item_meta_and_legacy_raids(ps) -> tuple[dict[str, tuple[int | None, int]], frozenset[str]]:
+    """Direct-streamed (effective_stack_cap, sell_price_gil) table and legacy raid IDs keyed by F_ITEM_MST stat."""
+    global _ITEM_META_CACHE
+    from pathlib import Path
+    mst_path = Path(str(getattr(ps, 'MST_DIR', '') or '')) / 'F_ITEM_MST.ndjson'
+    sig = _file_sig(mst_path)
+    cached = _ITEM_META_CACHE
+    if cached is not None and cached[0] == sig:
+        return cached[1], cached[2]
+    meta: dict[str, tuple[int | None, int]] = {}
+    legacy_raids: set[str] = set()
+    for row in _iter_ndjson_file(mst_path):
+        iid_str = str(row.get('tL6G9egd') or '').strip()
+        if not (iid_str.isascii() and iid_str.isdigit()):
+            continue
+        raw_stack = str(row.get('9J6uRe8f') or '').strip()
+        if raw_stack.isascii() and raw_stack.isdigit() and int(raw_stack) > 0:
+            cap = 9999 if raw_stack == '999' else int(raw_stack)
+        else:
+            cap = None
+        raw_price = str(row.get('bz6RS3pI') or '0').strip()
+        price = int(raw_price) if (raw_price.isascii() and raw_price.isdigit()) else 0
+        iid_int = int(iid_str)
+        if price <= 0 and 106210200 <= iid_int <= 106211000:
+            price = int(_ESPER_ORE_SELL_GIL)
+        meta[iid_str] = (cap, max(0, price))
+        if iid_str.startswith('1063') and 'レイド' in str(row.get('G4L0YIB2') or '') and iid_int != COMMON_RAID_COIN_ID:
+            legacy_raids.add(iid_str)
+    frozen_raids = frozenset(legacy_raids)
+    _ITEM_META_CACHE = (sig, meta, frozen_raids)
+    return meta, frozen_raids
+
+
+def _collect_gacha_item_cost_ids(doc) -> set[str]:
+    """Collect item_type=20 cost item_ids from a gacha JSON document (banners/secondary_offer/steps)."""
+    out: set[str] = set()
+    banners = doc.get('banners') if isinstance(doc, dict) else (doc if isinstance(doc, list) else ())
+    if not isinstance(banners, list):
+        return out
+
+    def _scan_cost(cost_obj):
+        entries = cost_obj if isinstance(cost_obj, list) else ([cost_obj] if isinstance(cost_obj, dict) else ())
+        for c in entries:
+            if not isinstance(c, dict):
+                continue
+            if str(c.get('kind') or '') in ('item', '20'):
+                cid = str(c.get('item_id') or '').strip()
+                if cid.isascii() and cid.isdigit():
+                    out.add(cid)
+
+    for b in banners:
+        if not isinstance(b, dict):
+            continue
+        _scan_cost(b.get('cost'))
+        sec = b.get('secondary_offer')
+        if isinstance(sec, dict):
+            _scan_cost(sec.get('cost'))
+        for step in (b.get('steps') or ()):
+            if isinstance(step, dict):
+                _scan_cost(step.get('cost'))
+    return out
+
+
+def _exchange_currency_master_ids(ps) -> frozenset[str]:
+    """Cached set of active item_type=20 exchange/summon/raid currencies derived strictly from real spending sources.
+
+    Streams files directly from Path(ps.MST_DIR) and overlay JSONs keyed by (resolved_path, mtime_ns, size),
+    never relying on player_state._TABLES so switching MST_DIR stays completely consistent.
+    """
+    global _EXCHANGE_CURRENCY_IDS_CACHE
+    import json as _json
+    from pathlib import Path
+
+    mst_root = Path(str(getattr(ps, 'MST_DIR', '') or ''))
+    p_medal = mst_root / 'F_MEDAL_EXCHANGE_MST.ndjson'
+    p_ticket = mst_root / 'F_TICKET_MST.ndjson'
+    p_item = mst_root / 'F_ITEM_MST.ndjson'
+    here = Path(__file__).resolve().parent
+    p_shops = here / 'jp_shops.json'
+    p_gacha = here / 'gacha_authored.json'
+
+    key = (_file_sig(p_medal), _file_sig(p_ticket), _file_sig(p_item), _file_sig(p_shops), _file_sig(p_gacha))
+    cached = _EXCHANGE_CURRENCY_IDS_CACHE
+    if cached is not None and cached[0] == key:
+        return cached[1]
+
+    ids: set[str] = {str(COMMON_RAID_COIN_ID), _FRAGMENT_SELECT_TICKET_ID}
+    ids.update(str(x) for x in LEGACY_RAID_COIN_IDS)
+    _, mst_raids = _mst_item_meta_and_legacy_raids(ps)
+    ids.update(mst_raids)
+
+    try:
+        import jp_gacha
+        for row in getattr(jp_gacha, 'EXTRA_TICKETS', {}).values():
+            if isinstance(row, (tuple, list)) and len(row) >= 2 and int(row[0]) == 20:
+                tid = str(row[1]).strip()
+                if tid.isascii() and tid.isdigit():
+                    ids.add(tid)
+    except Exception:  # noqa: BLE001
+        ids.update(_EXTRA_GACHA_TICKET_20_FALLBACK)
+
+    for row in _iter_ndjson_file(p_medal):
+        cid = str(row.get('ak2dhKm3') or '').strip()
+        if cid.isascii() and cid.isdigit():
+            ids.add(cid)
+
+    for row in _iter_ndjson_file(p_ticket):
+        if str(row.get('89EvGKHx') or '').strip() == '20':
+            tid = str(row.get('tL6G9egd') or '').strip()
+            if tid.isascii() and tid.isdigit():
+                ids.add(tid)
+
+    try:
+        shops_doc = _json.loads(p_shops.read_text(encoding='utf-8'))
+        for shop in (shops_doc.get('shops') or ()) if isinstance(shops_doc, dict) else ():
+            cur = shop.get('currency') if isinstance(shop, dict) else None
+            if isinstance(cur, (list, tuple)) and len(cur) == 2 and str(cur[0]) == '20':
+                cid = str(cur[1]).strip()
+                if cid.isascii() and cid.isdigit():
+                    ids.add(cid)
+    except Exception:  # noqa: BLE001
+        pass
+
+    try:
+        gacha_doc = _json.loads(p_gacha.read_text(encoding='utf-8'))
+        ids.update(_collect_gacha_item_cost_ids(gacha_doc))
+    except Exception:  # noqa: BLE001
+        pass
+
+    frozen = frozenset(ids)
+    _EXCHANGE_CURRENCY_IDS_CACHE = (key, frozen)
+    return frozen
+
+
+def _is_exchange_or_currency_item(ps, item_id) -> bool:
+    """Return True if item_type=20 item_id is an active exchange/summon/raid currency that must not auto-sell."""
+    iid_str = str(item_id).strip()
+    if not (iid_str.isascii() and iid_str.isdigit()):
+        return False
+    return iid_str in _exchange_currency_master_ids(ps)
+
+
 def _item_stack_cap_and_price(ps, item_id) -> tuple[int | None, int]:
     """Return (effective_max_stack, sell_price_gil) for an item_type=20 master row.
 
     Mirrors jp_qol.c's 999 -> 9999 stack expansion and 400-gil esper ore sell price.
     """
-    row = ps._load_ndjson('F_ITEM_MST.ndjson', 'tL6G9egd').get(str(item_id))
-    if not isinstance(row, dict):
-        return None, 0
-    raw_stack = str(row.get('9J6uRe8f') or '').strip()
-    if raw_stack.isascii() and raw_stack.isdigit() and int(raw_stack) > 0:
-        cap = 9999 if raw_stack == '999' else int(raw_stack)
-    else:
-        cap = None
-    raw_price = str(row.get('bz6RS3pI') or '0').strip()
-    price = int(raw_price) if raw_price.isascii() and raw_price.isdigit() else 0
-    try:
-        iid_int = int(str(item_id))
-        if price <= 0 and 106210200 <= iid_int <= 106211000:
-            price = int(_ESPER_ORE_SELL_GIL)
-    except (TypeError, ValueError):
-        pass
-    return cap, max(0, price)
+    meta, _ = _mst_item_meta_and_legacy_raids(ps)
+    return meta.get(str(item_id).strip(), (None, 0))
+
+
+def _exchange_currency_max_cap(ps, item_id) -> int:
+    """Exact 100-slot safety ceiling (100 * slot_size) for exchange/summon currencies."""
+    cap, _ = _item_stack_cap_and_price(ps, item_id)
+    if cap is not None and cap > 0:
+        return min(_EXCHANGE_CURRENCY_MAX_CAP, cap * _EXCHANGE_CURRENCY_MAX_SLOTS)
+    return _EXCHANGE_CURRENCY_MAX_CAP
+
+
+def _item_slot_step(ps, item_id) -> int:
+    cap, _ = _item_stack_cap_and_price(ps, item_id)
+    return cap if (cap is not None and cap > 0) else _DEFAULT_BAG_SLOT_STEP
+
+
+def _item_slot_count(count: int, step: int) -> int:
+    if count <= 0:
+        return 0
+    return (count + step - 1) // step
+
+
+def _dedupe_type20_items(items: list, target_id: str | None = None) -> bool:
+    """Merge duplicate item_type=20 rows (same item_id) in-place into one row with summed count."""
+    if not isinstance(items, list) or len(items) < 2:
+        return False
+    first_by_id: dict[str, dict] = {}
+    kept = []
+    merged = False
+    for it in items:
+        if not isinstance(it, dict) or str(it.get('item_type')) != '20':
+            kept.append(it)
+            continue
+        iid_str = str(it.get('item_id') or '').strip()
+        if not iid_str or (target_id is not None and iid_str != target_id):
+            kept.append(it)
+            continue
+        try:
+            cnt = int(it.get('count', 0) or 0)
+        except (TypeError, ValueError):
+            kept.append(it)
+            continue
+        primary = first_by_id.get(iid_str)
+        if primary is None:
+            first_by_id[iid_str] = it
+            kept.append(it)
+        else:
+            base_cnt = max(0, int(primary.get('count', 0) or 0))
+            primary['count'] = base_cnt + max(0, cnt)
+            merged = True
+    if merged:
+        items[:] = kept
+    return merged
+
+
+def _bag_total_slots(ps, items: list, exclude_item_id: str | None = None) -> int:
+    """Total bag slots occupied by item_type=20 rows (aggregating any duplicate item_ids)."""
+    if not isinstance(items, list):
+        return 0
+    totals: dict[str, int] = {}
+    for it in items:
+        if not isinstance(it, dict) or str(it.get('item_type')) != '20':
+            continue
+        iid_str = str(it.get('item_id') or '').strip()
+        if not iid_str or (exclude_item_id is not None and iid_str == exclude_item_id):
+            continue
+        try:
+            cnt = int(it.get('count', 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if cnt > 0:
+            totals[iid_str] = totals.get(iid_str, 0) + cnt
+    return sum(_item_slot_count(cnt, _item_slot_step(ps, iid_str)) for iid_str, cnt in totals.items())
+
+
+def _enforce_bag_total_slot_budget(ps, items: list, budget: int = _BAG_TOTAL_SLOT_SAFE_BUDGET) -> int:
+    """Clamp multi-slot item_type=20 stacks so total bag slots stay <= budget (default 6,000).
+
+    Uses fair water-filling across multi-slot (>1 slot) stacks so every item keeps at least 1 full slot.
+    Returns the number of item rows clamped.
+    """
+    if not isinstance(items, list):
+        return 0
+    _dedupe_type20_items(items)
+    fixed_slots = 0
+    multi: list[tuple[dict, str, int, int, int]] = []  # (row, iid_str, step, slots, count)
+    for it in items:
+        if not isinstance(it, dict) or str(it.get('item_type')) != '20':
+            continue
+        iid_str = str(it.get('item_id') or '').strip()
+        if not iid_str:
+            continue
+        try:
+            cnt = int(it.get('count', 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if cnt <= 0:
+            continue
+        step = _item_slot_step(ps, iid_str)
+        slots = _item_slot_count(cnt, step)
+        if slots <= 1:
+            fixed_slots += slots
+        else:
+            multi.append((it, iid_str, step, slots, cnt))
+    total_slots = fixed_slots + sum(m[3] for m in multi)
+    if total_slots <= budget:
+        return 0
+    if not multi:
+        print(
+            'JP compat: WARNING bag total slots (%d) exceeds safe budget (%d) with single-slot items only'
+            % (total_slots, budget),
+            flush=True,
+        )
+        return 0
+    lo, hi = 1, max(m[3] for m in multi)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if fixed_slots + sum(min(m[3], mid) for m in multi) >= budget:
+            hi = mid
+        else:
+            lo = mid + 1
+    level = lo
+    multi.sort(key=lambda m: (-m[3], -m[4], m[1]))
+    new_slots = [min(m[3], level) for m in multi]
+    cur_total = fixed_slots + sum(new_slots)
+    rem = max(0, cur_total - budget)
+    if rem > 0 and level > 1:
+        for i in range(len(multi)):
+            if rem <= 0:
+                break
+            if new_slots[i] == level:
+                new_slots[i] -= 1
+                rem -= 1
+    clamped = 0
+    for (it, _iid_str, step, orig_s, orig_cnt), target_s in zip(multi, new_slots):
+        if target_s < orig_s:
+            new_cnt = min(orig_cnt, target_s * step)
+            if new_cnt < orig_cnt:
+                it['count'] = new_cnt
+                clamped += 1
+    final_slots = fixed_slots + sum(new_slots)
+    print(
+        'JP compat: WARNING bag total slot budget (%d) exceeded (%d -> %d slots); clamped %d stack(s)'
+        % (budget, total_slots, final_slots, clamped),
+        flush=True,
+    )
+    return clamped
 
 
 def _trim_overflow_item_stacks(ps, data: dict) -> tuple[int, int]:
-    """Clamp sellable (price > 0) item_type=20 stacks exceeding their single-slot cap and credit sell gil.
+    """Consolidate duplicate type-20 rows, clamp sellable stacks to 1 slot (crediting gil),
+    clamp exchange/summon currencies to 100 slots (0 gil), and enforce the 6,000-slot total bag budget.
 
-    Unsellable (0-gil) items such as keys/Star Quartz/exchange tickets are left untouched so nothing is
-    silently destroyed without compensation. Returns (trimmed_item_rows, total_gil_credited).
+    Unsellable (0-gil) items such as keys/Star Quartz/fragments are preserved unless total bag slots
+    exceed _BAG_TOTAL_SLOT_SAFE_BUDGET (6,000). Returns (trimmed_item_rows, total_gil_credited).
     """
     if not isinstance(data, dict):
         return 0, 0
@@ -6549,6 +7303,7 @@ def _trim_overflow_item_stacks(ps, data: dict) -> tuple[int, int]:
     items = inv.get('items') if isinstance(inv, dict) else None
     if not isinstance(items, list):
         return 0, 0
+    _dedupe_type20_items(items)
     trimmed = 0
     gil_gain = 0
     for it in items:
@@ -6560,13 +7315,21 @@ def _trim_overflow_item_stacks(ps, data: dict) -> tuple[int, int]:
             continue
         if cnt <= 0:
             continue
-        cap, price = _item_stack_cap_and_price(ps, it.get('item_id'))
+        item_id = it.get('item_id')
+        if _is_exchange_or_currency_item(ps, item_id):
+            max_cap = _exchange_currency_max_cap(ps, item_id)
+            if cnt > max_cap:
+                it['count'] = max_cap
+                trimmed += 1
+            continue
+        cap, price = _item_stack_cap_and_price(ps, item_id)
         if cap is None or price <= 0 or cnt <= cap:
             continue
         overflow = cnt - cap
         it['count'] = cap
         trimmed += 1
         gil_gain += overflow * price
+    trimmed += _enforce_bag_total_slot_budget(ps, items)
     if gil_gain > 0:
         cur = data.setdefault('currencies', {})
         before = int(cur.get('gil', 0) or 0)
@@ -6594,26 +7357,83 @@ def install_item_stack_autosell():
             return orig_grant(self, item_type, item_id, count)
         if not self._mutate() or str(item_type) != '20' or cnt_int <= 0:
             return orig_grant(self, item_type, item_id, count)
-        cap, price = _item_stack_cap_and_price(ps, item_id)
-        if cap is None or price <= 0:
-            return orig_grant(self, item_type, item_id, count)
+
+        iid_str = str(item_id).strip()
+        items = self._items()
+        if _dedupe_type20_items(items, target_id=iid_str):
+            self.dirty = True
+
+        def _set_count(new_cnt: int) -> None:
+            for it in items:
+                if str(it.get('item_type')) == '20' and str(it.get('item_id') or '').strip() == iid_str:
+                    it['count'] = new_cnt
+                    self.dirty = True
+                    return
+            if new_cnt > 0:
+                orig_grant(self, 20, item_id, new_cnt)
+
         before = int(self.item_count(20, item_id))
         total = before + cnt_int
-        if total <= cap:
+        step = _item_slot_step(ps, item_id)
+        old_slots = _item_slot_count(before, step)
+
+        def _apply_budget_limit(desired: int) -> int:
+            new_slots = _item_slot_count(desired, step)
+            if new_slots <= old_slots:
+                return desired
+            other_slots = _bag_total_slots(ps, items, exclude_item_id=iid_str)
+            if other_slots + new_slots <= _BAG_TOTAL_SLOT_SAFE_BUDGET:
+                return desired
+            if other_slots >= _BAG_TOTAL_SLOT_SAFE_BUDGET:
+                _enforce_bag_total_slot_budget(ps, items)
+                other_slots = _bag_total_slots(ps, items, exclude_item_id=iid_str)
+            allowed_slots = max(0, _BAG_TOTAL_SLOT_SAFE_BUDGET - other_slots)
+            capped = min(desired, allowed_slots * step)
+            print(
+                'JP compat: WARNING grant_item(20:%s, +%d) clamped by bag slot budget %d (other=%d, allowed=%d -> count=%d)'
+                % (iid_str, cnt_int, _BAG_TOTAL_SLOT_SAFE_BUDGET, other_slots, allowed_slots, capped),
+                flush=True,
+            )
+            return capped
+
+        if _is_exchange_or_currency_item(ps, item_id):
+            max_cap = _exchange_currency_max_cap(ps, item_id)
+            target = _apply_budget_limit(min(total, max_cap))
+            cur_before = int(self.item_count(20, item_id))
+            if target == total and cur_before == before:
+                return orig_grant(self, item_type, item_id, count)
+            if target > cur_before:
+                return orig_grant(self, 20, item_id, target - cur_before)
+            if target < cur_before:
+                _set_count(target)
+            return target
+
+        cap, price = _item_stack_cap_and_price(ps, item_id)
+        if cap is None or price <= 0:
+            target = _apply_budget_limit(total)
+            cur_before = int(self.item_count(20, item_id))
+            if target == total and cur_before == before:
+                return orig_grant(self, item_type, item_id, count)
+            if target > cur_before:
+                return orig_grant(self, 20, item_id, target - cur_before)
+            if target < cur_before:
+                _set_count(target)
+            return target
+
+        target = _apply_budget_limit(min(total, cap))
+        cur_before = int(self.item_count(20, item_id))
+        if target == total and cur_before == before:
             return orig_grant(self, item_type, item_id, count)
-        overflow = total - cap
-        add_to_bag = max(0, cap - before)
-        if add_to_bag > 0:
-            orig_grant(self, 20, item_id, add_to_bag)
-        else:
-            for it in self._items():
-                if str(it.get('item_type')) == '20' and str(it.get('item_id')) == str(item_id):
-                    it['count'] = cap
-                    break
-        self.add_currency('gil', overflow * price)
-        self._jp_autosold = True
-        self.dirty = True
-        return cap
+        overflow = max(0, total - target)
+        if target > cur_before:
+            orig_grant(self, 20, item_id, target - cur_before)
+        elif target < cur_before:
+            _set_count(target)
+        if overflow > 0:
+            self.add_currency('gil', overflow * price)
+            self._jp_autosold = True
+            self.dirty = True
+        return target
 
     grant_item_with_autosell._jp_stack_autosell_wrapped = True
     cls.grant_item = grant_item_with_autosell
@@ -6626,7 +7446,10 @@ def install_item_stack_autosell():
             try:
                 trimmed, gil_gain = _trim_overflow_item_stacks(ps, out)
                 if trimmed:
-                    print('JP compat: auto-sold %d overflow item stack(s) on load (+%d gil)' % (trimmed, gil_gain), flush=True)
+                    if gil_gain > 0:
+                        print('JP compat: auto-sold %d overflow item stack(s) on load (+%d gil)' % (trimmed, gil_gain), flush=True)
+                    else:
+                        print('JP compat: clamped %d overflow item stack(s) on load' % (trimmed,), flush=True)
             except Exception as exc:  # noqa: BLE001
                 print('JP compat: item stack autosell on load skipped (%r)' % (exc,), flush=True)
         return out
@@ -6637,11 +7460,18 @@ def install_item_stack_autosell():
     player = getattr(fs.State, 'player', None)
     if player is not None and getattr(player, 'mode', 'live') != 'frozen':
         try:
+            inv_items = (player.data.get('inventory') or {}).get('items')
+            before_len = len(inv_items) if isinstance(inv_items, list) else 0
             trimmed, gil_gain = _trim_overflow_item_stacks(ps, player.data)
-            if trimmed:
+            after_len = len(inv_items) if isinstance(inv_items, list) else 0
+            if trimmed or after_len != before_len:
                 player.dirty = True
-                print('JP compat: auto-sold %d overflow item stack(s) on active save (+%d gil)' % (trimmed, gil_gain), flush=True)
+            if trimmed:
+                if gil_gain > 0:
+                    print('JP compat: auto-sold %d overflow item stack(s) on active save (+%d gil)' % (trimmed, gil_gain), flush=True)
+                else:
+                    print('JP compat: clamped %d overflow item stack(s) on active save' % (trimmed,), flush=True)
         except Exception as exc:  # noqa: BLE001
             print('JP compat: item stack autosell on active save skipped (%r)' % (exc,), flush=True)
 
-    print('JP compat: item stack overflow auto-sell enabled (single-slot cap 9999/99999)', flush=True)
+    print('JP compat: item stack overflow auto-sell enabled (single-slot cap 9999/99999, active exchange currencies exempt up to 100 slots / 9,999,900, bag budget 6,000 slots)', flush=True)

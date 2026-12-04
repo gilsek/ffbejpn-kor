@@ -116,8 +116,9 @@ class EquipGrowTests(unittest.TestCase):
 
         sched = {r['fSxqkF10']: r for r in out['jBL5XNf6']}
         self.assertIn('64017', sched)
-        self.assertEqual(sched['64017']['VjJQ51uG'], eg.OPEN_FROM)
-        self.assertEqual(sched['64017']['m8ivD4NX'], eg.OPEN_UNTIL)
+        _, _, _, s_start, s_end = eg.ensure_season(ps, self.player)
+        self.assertEqual(sched['64017']['VjJQ51uG'], eg._fmt_dt(s_start))
+        self.assertEqual(sched['64017']['m8ivD4NX'], eg._fmt_dt(s_end))
 
         # Login carrier 75fYdNxq also receives schedule banner 64017 even without jBL5XNf6 input.
         login_out = fpipe.serve_event_gate({}, '75fYdNxq')
@@ -154,7 +155,7 @@ class EquipGrowTests(unittest.TestCase):
         ea.HANDLERS['RQ5BjDE0']({}, {'b7Ay4Ju8': [{'Na7YM2v4': self.equip_id, '2A6fYiEC': ''}]})
         start_res = ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101'}]})
         self.assertEqual(self.player.orb_view('equip_grow')[0], 9)
-        self.assertEqual(start_res['uRZxw78i'][0]['XjLm3Y0r'], '1000000001')
+        self.assertEqual(start_res['uRZxw78i'][0]['XjLm3Y0r'], str(eg.CUSTOM_OFFSET + 1))
         self.assertEqual(start_res['uRZxw78i'][0]['J1YX9kmM'], self.equip_id)
         self.assertEqual(start_res['uRZxw78i'][0]['cEVau7d8'], '0')
         self.assertTrue(start_res['1P4YjSbT'][0]['aXqD3i9J'].startswith('78601,7860101,1,10,'))
@@ -207,7 +208,7 @@ class EquipGrowTests(unittest.TestCase):
 
         # Non-offered id is ignored cleanly.
         ea.HANDLERS['k8ew94DN']({}, {'YEFfeo27': [{'1Zsh27mS': '24:999999', '6tSP4s8J': '0', 'a1bk2rmo': '1'}]})
-        self.assertEqual(eg.eg_state(self.player)['custom']['1000000001']['ex_learn'], '')
+        self.assertEqual(eg.eg_state(self.player)['custom'][str(eg.CUSTOM_OFFSET + 1)]['ex_learn'], '')
 
         # Empty-finish on floor 1 with no ability learned deletes custom equip and returns base copy.
         fin_empty = ea.HANDLERS['k8ew94DN']({}, {'YEFfeo27': [{'1Zsh27mS': '', '6tSP4s8J': '1', 'a1bk2rmo': '1'}]})
@@ -233,22 +234,23 @@ class EquipGrowTests(unittest.TestCase):
         self.assertEqual(replaced, [100070, 108302, 450800])
 
     def test_08_keep_before_and_retire_and_continue_retire_rollback(self):
-        # Create owned custom item 1000000001 with 24:100070 first.
+        cid = str(eg.CUSTOM_OFFSET + 1)
+        # Create owned custom item (CUSTOM_OFFSET + 1) with 24:100070 first.
         ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': self.equip_id}]})
         eg.eg_state(self.player)['run']['ex_learn'] = '24:100070'
         ea.HANDLERS['k8ew94DN']({}, {'YEFfeo27': [{'1Zsh27mS': '', '6tSP4s8J': '1', 'a1bk2rmo': '1'}]})
-        self.assertEqual(eg.eg_state(self.player)['custom']['1000000001']['ex_learn'], '24:100070')
+        self.assertEqual(eg.eg_state(self.player)['custom'][cid]['ex_learn'], '24:100070')
 
-        # Re-enter with custom item 1000000001, mutate ex_learn in run, then retire via v51PM7wj -> rollback to 24:100070.
-        ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': '1000000001'}]})
+        # Re-enter with custom item, mutate ex_learn in run, then retire via v51PM7wj -> rollback to 24:100070.
+        ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': cid}]})
         eg.eg_state(self.player)['run']['ex_learn'] = '24:100070,24:450800'
         ret = ea.HANDLERS['v51PM7wj']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101'}]})
         self.assertIsNone(eg.eg_state(self.player)['run'])
-        self.assertEqual(eg.eg_state(self.player)['custom']['1000000001']['ex_learn'], '24:100070')
+        self.assertEqual(eg.eg_state(self.player)['custom'][cid]['ex_learn'], '24:100070')
         self.assertEqual(ret['uRZxw78i'][0]['cEVau7d8'], '1')
 
-        # Re-enter with custom item 1000000001, gain 450800, clear floor 1 & start floor 2, then V3CiWT0r -> rollback.
-        ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': '1000000001'}]})
+        # Re-enter with custom item, gain 450800, clear floor 1 & start floor 2, then V3CiWT0r -> rollback.
+        ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': cid}]})
         fpipe.credit_mission_rewards(
             json.dumps({'jQsE54Iz': [{'qo3PECw6': '7860101'}], '09HRWXDf': [{}]}),
             {'09HRWXDf': [{}]},
@@ -257,47 +259,49 @@ class EquipGrowTests(unittest.TestCase):
         ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860102'}]})
         ea.HANDLERS['V3CiWT0r']({}, {'jQsE54Iz': [{'qo3PECw6': '7860102'}]})
         self.assertIsNone(eg.eg_state(self.player)['run'])
-        self.assertEqual(eg.eg_state(self.player)['custom']['1000000001']['ex_learn'], '24:100070')
+        self.assertEqual(eg.eg_state(self.player)['custom'][cid]['ex_learn'], '24:100070')
 
         # Finishing with a1bk2rmo='2' (keep_before) also rolls back to before_ex_learn.
-        ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': '1000000001'}]})
+        ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': cid}]})
         eg.eg_state(self.player)['run']['ex_learn'] = '24:100070,24:450800'
         ea.HANDLERS['k8ew94DN']({}, {'YEFfeo27': [{'1Zsh27mS': '', '6tSP4s8J': '1', 'a1bk2rmo': '2'}]})
-        self.assertEqual(eg.eg_state(self.player)['custom']['1000000001']['ex_learn'], '24:100070')
+        self.assertEqual(eg.eg_state(self.player)['custom'][cid]['ex_learn'], '24:100070')
 
     def test_09_custom_equip_mbpcgt84_non_pollution_sell_fav_and_validate_state(self):
-        # Create owned custom item 1000000001.
+        cid = str(eg.CUSTOM_OFFSET + 1)
+        bad_cid = str(eg.CUSTOM_OFFSET + 999)
+        # Create owned custom item (CUSTOM_OFFSET + 1).
         ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': self.equip_id}]})
         eg.eg_state(self.player)['run']['ex_learn'] = '24:100070'
         ea.HANDLERS['k8ew94DN']({}, {'YEFfeo27': [{'1Zsh27mS': '', '6tSP4s8J': '1', 'a1bk2rmo': '1'}]})
 
-        # Equip custom item 1000000001 via UnitEquipRequest with party type '4'.
+        # Equip custom item via UnitEquipRequest with party type '4'.
         res = ea.HANDLERS['pB3st6Tg']({}, {
-            'Er92Kdhm': [{'xBi3L6yR': '4', 'r21y0YzS': '0', '93Y6evuT': f'{self.unit_id}:1-1000000001@2-0'}],
+            'Er92Kdhm': [{'xBi3L6yR': '4', 'r21y0YzS': '0', '93Y6evuT': f'{self.unit_id}:1-{cid}@2-0'}],
         })
         proj = self.player.apply_to_reply(res, reply_id='pB3st6Tg')
         # Server-side equip_item_rows() keeps the worn custom id for internal ownership checks
-        # (e.g. party_load gear_left), while wire MBPCGT84 MUST omit custom ids (>= 1e9) so the
+        # (e.g. party_load gear_left), while wire MBPCGT84 MUST omit custom ids (>= CUSTOM_OFFSET) so the
         # client renders them solely from uRZxw78i without ghost duplicates in EquipGrowEquipListScene.
         mbp = {r['J1YX9kmM']: int(r['Qy5EvcK1']) for r in self.player.equip_item_rows()}
-        self.assertEqual(mbp.get('1000000001'), 1)
-        self.assertNotIn('1000000001', {r['J1YX9kmM'] for r in proj['MBPCGT84']})
-        self.assertNotIn('1000000001', {r['J1YX9kmM'] for r in self.player.groups()['MBPCGT84']})
-        self.assertNotIn('1000000001', {str(r['item_id']) for r in self.player.data['inventory']['equipment']})
-        self.assertIn('1000000001', {r['XjLm3Y0r'] for r in proj['uRZxw78i']})
+        self.assertEqual(mbp.get(cid), 1)
+        self.assertNotIn(cid, {r['J1YX9kmM'] for r in proj['MBPCGT84']})
+        self.assertNotIn(cid, {r['J1YX9kmM'] for r in self.player.groups()['MBPCGT84']})
+        self.assertNotIn(cid, {str(r['item_id']) for r in self.player.data['inventory']['equipment']})
+        self.assertIn(cid, {r['XjLm3Y0r'] for r in proj['uRZxw78i']})
         self.assertNotIn('m9n5WfZC', proj)
 
         # state_coherence_issues accepts known custom equip ids while still rejecting bogus ids.
         self.assertEqual(ps.state_coherence_issues(self.player.data), [])
         bad = copy.deepcopy(self.player.data)
-        bad['roster'][0]['equipment']['1'] = '1000000999'
-        self.assertTrue(any('1000000999' in issue for issue in ps.state_coherence_issues(bad)))
+        bad['roster'][0]['equipment']['1'] = bad_cid
+        self.assertTrue(any(bad_cid in issue for issue in ps.state_coherence_issues(bad)))
 
         # Selling or favouriting a custom equip id does not crash or touch inventory/favourites.
-        ea.HANDLERS['d9Si7TYm']({}, {'2tHu3Chy': [{'8X7LwE3r': '21:1000000001:1', '97h4mIQo': '100'}]})
-        self.assertIn('1000000001', eg.eg_state(self.player)['custom'])
-        ea.HANDLERS['cVRHU84e']({}, {'K8pR0Fvb': [{'fW1S9dH0': '1000000001:1'}]})
-        self.assertNotIn('1000000001', self.player.data.get('inventory_favourites', {}).get('K8pR0Fvb', {}))
+        ea.HANDLERS['d9Si7TYm']({}, {'2tHu3Chy': [{'8X7LwE3r': f'21:{cid}:1', '97h4mIQo': '100'}]})
+        self.assertIn(cid, eg.eg_state(self.player)['custom'])
+        ea.HANDLERS['cVRHU84e']({}, {'K8pR0Fvb': [{'fW1S9dH0': f'{cid}:1'}]})
+        self.assertNotIn(cid, self.player.data.get('inventory_favourites', {}).get('K8pR0Fvb', {}))
 
     def test_10_party_type_4_edit_groups_and_deck_tag_stripping(self):
         story_active_before = str(self.player.data['party']['active_deck'])
@@ -389,7 +393,7 @@ class EquipGrowTests(unittest.TestCase):
         self.assertIsNone(eg.eg_state(self.player)['run'])
         self.assertEqual(fix_out['uRZxw78i'][0]['cEVau7d8'], '1')
         self.assertEqual(fix_out['1P4YjSbT'][0]['aXqD3i9J'], '')
-        final_slots = eg.parse_slots(eg.eg_state(self.player)['custom']['1000000001']['ex_learn'])
+        final_slots = eg.parse_slots(eg.eg_state(self.player)['custom'][str(eg.CUSTOM_OFFSET + 1)]['ex_learn'])
         self.assertEqual(len([a for a in final_slots if a > 0]), 3)
 
     def test_13_orb_recover_time_180_seconds(self):
@@ -419,11 +423,13 @@ class EquipGrowTests(unittest.TestCase):
 
     def test_14_preload_strips_unknown_equip_and_preserves_valid_custom_on_load(self):
         eg.install_preload()
+        cid = str(eg.CUSTOM_OFFSET + 1)
+        bad_cid = str(eg.CUSTOM_OFFSET + 999)
         with tempfile.TemporaryDirectory() as tmp:
-            # 1) Save with unknown equipment id '1000000001' (no custom record) loads cleanly and strips only slot 1.
+            # 1) Save with unknown equipment id (no custom record) loads cleanly and strips only slot 1.
             broken_path = pathlib.Path(tmp) / 'broken.json'
             raw_broken = copy.deepcopy(self.player.data)
-            raw_broken['roster'][0]['equipment']['1'] = '1000000001'
+            raw_broken['roster'][0]['equipment']['1'] = cid
             raw_broken['roster'][0]['equipment']['2'] = self.equip_id
             broken_path.write_text(json.dumps(ps._serialise(raw_broken)), encoding='utf-8')
             loaded_broken = ps.PlayerState.load(str(broken_path), mode='ephemeral')
@@ -431,20 +437,33 @@ class EquipGrowTests(unittest.TestCase):
             self.assertEqual(loaded_broken.data['roster'][0]['equipment']['2'], self.equip_id)
             self.assertEqual(ps.state_coherence_issues(loaded_broken.data), [])
 
-            # 2) Save with valid custom equip '1000000001' in exvius_equip_grow.custom keeps '1000000001' equipped on load.
+            # 2) Save with valid custom equip in exvius_equip_grow.custom keeps it equipped on load.
             ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': self.equip_id}]})
             eg.eg_state(self.player)['run']['ex_learn'] = '24:100070'
             ea.HANDLERS['k8ew94DN']({}, {'YEFfeo27': [{'1Zsh27mS': '', '6tSP4s8J': '1', 'a1bk2rmo': '1'}]})
-            self.player.data['roster'][0]['equipment']['1'] = '1000000001'
+            self.player.data['roster'][0]['equipment']['1'] = cid
             custom_path = pathlib.Path(tmp) / 'valid_custom.json'
             custom_path.write_text(json.dumps(ps._serialise(self.player.data)), encoding='utf-8')
             loaded_custom = ps.PlayerState.load(str(custom_path), mode='ephemeral')
-            self.assertEqual(loaded_custom.data['roster'][0]['equipment']['1'], '1000000001')
+            self.assertEqual(loaded_custom.data['roster'][0]['equipment']['1'], cid)
             self.assertEqual(ps.state_coherence_issues(loaded_custom.data), [])
+
+            # 2b) Legacy pre-v0.2.0 save with custom id '1000000001' auto-migrates to CUSTOM_OFFSET + 1 on load.
+            raw_legacy = copy.deepcopy(self.player.data)
+            legacy_rec = raw_legacy['exvius_equip_grow']['custom'].pop(cid)
+            raw_legacy['exvius_equip_grow']['custom']['1000000001'] = legacy_rec
+            raw_legacy['roster'][0]['equipment']['1'] = '1000000001'
+            legacy_path = pathlib.Path(tmp) / 'legacy_custom.json'
+            legacy_path.write_text(json.dumps(ps._serialise(raw_legacy)), encoding='utf-8')
+            loaded_legacy = ps.PlayerState.load(str(legacy_path), mode='ephemeral')
+            self.assertEqual(loaded_legacy.data['roster'][0]['equipment']['1'], cid)
+            self.assertIn(cid, loaded_legacy.data['exvius_equip_grow']['custom'])
+            self.assertNotIn('1000000001', loaded_legacy.data['exvius_equip_grow']['custom'])
+            self.assertEqual(ps.state_coherence_issues(loaded_legacy.data), [])
 
         # 3) UnitEquipRequest refuses unknown custom and unknown standard equipment ids while returning refresh.
         before = copy.deepcopy(self.player.data['roster'][0]['equipment'])
-        for bad_item in ('1000000999', '999999999'):
+        for bad_item in (bad_cid, '999999999'):
             res = ea.HANDLERS['pB3st6Tg']({}, {
                 'Er92Kdhm': [{'xBi3L6yR': '1', 'r21y0YzS': '0', '93Y6evuT': f'{self.unit_id}:1-{bad_item}@2-0'}],
             })
@@ -507,13 +526,14 @@ class EquipGrowTests(unittest.TestCase):
         self.assertEqual(eg.eg_state(self.player)['custom'][cid2]['ex_learn'], '24:100070')
 
     def test_16_pipeline_continue_retire_spends_100_lapis_and_keeps_abilities(self):
-        # Create pre-enhanced item 1000000001 with 24:100070.
+        cid = str(eg.CUSTOM_OFFSET + 1)
+        # Create pre-enhanced item (CUSTOM_OFFSET + 1) with 24:100070.
         ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': self.equip_id}]})
         eg.eg_state(self.player)['run']['ex_learn'] = '24:100070'
         ea.HANDLERS['k8ew94DN']({}, {'YEFfeo27': [{'1Zsh27mS': '', '6tSP4s8J': '1', 'a1bk2rmo': '1'}]})
 
-        # Enter run on 1000000001, gain 2nd ability on 1F, start 2F, lose & pay 100 lapis via V3CiWT0r.
-        aid2 = self._start_and_clear_floor('7860101', weapon_id='1000000001')
+        # Enter run on custom item, gain 2nd ability on 1F, start 2F, lose & pay 100 lapis via V3CiWT0r.
+        aid2 = self._start_and_clear_floor('7860101', weapon_id=cid)
         ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860102'}]})
         self.player.currencies['lapis_free'] = 250
         self.player.currencies['lapis_paid'] = 0
@@ -532,11 +552,11 @@ class EquipGrowTests(unittest.TestCase):
         self.assertEqual(self.player.currencies['lapis_free'], 150)
         self.assertEqual(res['J3pAG0I5'][0]['T7sah9rc'], '150')
         self.assertEqual(res['81kzGcgF'][0]['cEVau7d8'], '1')
-        self.assertEqual(eg.eg_state(self.player)['custom']['1000000001']['ex_learn'], f'24:100070,24:{aid2}')
+        self.assertEqual(eg.eg_state(self.player)['custom'][cid]['ex_learn'], f'24:100070,24:{aid2}')
         self.assertEqual(self.player.data['exvius_repeat']['attempt']['status'], 'retired')
 
         # Insufficient lapis (< 100) falls back cleanly to rollback.
-        self._start_and_clear_floor('7860101', weapon_id='1000000001')
+        self._start_and_clear_floor('7860101', weapon_id=cid)
         ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860102'}]})
         self.player.currencies['lapis_free'] = 50
         fpipe.reply_pipeline(
@@ -547,7 +567,7 @@ class EquipGrowTests(unittest.TestCase):
             spec_key='V3CiWT0r',
         )
         self.assertEqual(self.player.currencies['lapis_free'], 50)
-        self.assertEqual(eg.eg_state(self.player)['custom']['1000000001']['ex_learn'], f'24:100070,24:{aid2}')
+        self.assertEqual(eg.eg_state(self.player)['custom'][cid]['ex_learn'], f'24:100070,24:{aid2}')
 
     def test_17_point_milestone_rewards_mailbox_delivery_and_receive(self):
         # Clear 1F with 1 kill -> 150 pt reaches 7000101 (80pt: Rare Ticket x1) & 7000102 (150pt: Fire Cryst x10).
@@ -585,11 +605,15 @@ class EquipGrowTests(unittest.TestCase):
         self.assertEqual(len(self.player.data['roster']), roster_before + 1)
         self.assertEqual(str(self.player.data['roster'][-1]['master_id']), '904000105')
 
-        # Max points (315,000) delivers all 62 tiers and every mail is receivable.
+        # Max points (315,000) delivers all 62 tiers of season 1 (70001), auto-advances to season 2,
+        # and every delivered season-1 mail is receivable.
+        season1_rows = [str(r['rYGk3Q7t']) for r in eg._season_reward_rows(ps, '70001') if str(r.get('rYGk3Q7t', '')).isdigit()]
+        self.assertEqual(len(season1_rows), 62)
         eg.eg_state(self.player)['points'] = 315000
         ea.HANDLERS['U8F0Q25i']({}, {})
-        self.assertEqual(len(eg.eg_state(self.player)['claimed_rewards']), 62)
-        for rid in eg.eg_state(self.player)['claimed_rewards']:
+        self.assertEqual(eg.eg_state(self.player)['season_idx'], 1)
+        self.assertEqual(eg.eg_state(self.player)['claimed_rewards'], [])
+        for rid in season1_rows:
             mid = str(eg.MAIL_ID_OFFSET + int(rid))
             mail_row = next(m for m in self.player.mailbox if str(m['mail_id']) == mid)
             if not mail_row.get('receive_date'):
@@ -651,7 +675,7 @@ class EquipGrowTests(unittest.TestCase):
         ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': self.equip_id}]})
         eg.eg_state(self.player)['run']['ex_learn'] = '24:100070'
         ea.HANDLERS['k8ew94DN']({}, {'YEFfeo27': [{'1Zsh27mS': '', '6tSP4s8J': '1', 'a1bk2rmo': '1'}]})
-        cid = '1000000001'
+        cid = str(eg.CUSTOM_OFFSET + 1)
         ea.HANDLERS['pB3st6Tg']({}, {'Er92Kdhm': [
             {'xBi3L6yR': '4', 'r21y0YzS': '0', '93Y6evuT': f'{self.unit_id}:1-{cid}@2-{self.equip_id}'}]})
         self.assertEqual(self.player.special_party('4')['deck_equips']['0'][self.unit_id]['equipment'].get('1'), cid)
@@ -855,20 +879,38 @@ class EquipGrowTests(unittest.TestCase):
         beast_id = next(iter(ps._load_ndjson('F_BEAST_MST.ndjson', 'Iwfx42Wo')))
         self.player.data.setdefault('beasts', []).append({'esper_id': int(beast_id), 'rarity': 3, 'level': 1, 'exp': 0})
 
-        # 5-slot 49rQB3fP arriving with CN92arJK.xBi3L6yR='7' (observed in real JP capture) must persist to story beast_decks.
-        fpipe.apply_party_edit(json.dumps({
+        # 5-slot 49rQB3fP arriving with CN92arJK.xBi3L6yR='7' (Companion/Friend party) must persist
+        # to special_party('7')['beast_decks']['0'] WITHOUT polluting story player.data['beast_decks'].
+        story_beasts_before = copy.deepcopy(self.player.data['beast_decks'])
+        req_sp7 = json.dumps({
             'CN92arJK': [{'xBi3L6yR': '7', '9ze0U6kA': '0', 'r21y0YzS': '0'}],
             '5Eb0Rig6': [{'r21y0YzS': '0', '2A6fYiEC': f'0:0:{self.unit_id}', 'G4L0YIB2': 'PARTY1'}],
             '49rQB3fP': [{'r21y0YzS': '0', 'XZ4Kh7Ic': f'0:{beast_id},1:0,2:0,3:0,4:0'}],
-        }))
-        self.assertEqual(self.player.data['beast_decks']['0'], [int(beast_id), 0, 0, 0, 0])
+        })
+        fpipe.apply_party_edit(req_sp7)
+        self.assertEqual(self.player.special_party('7')['beast_decks']['0'], [int(beast_id), 0, 0, 0, 0])
+        self.assertTrue(self.player.special_party('7').get('user_edited'))
+        self.assertEqual(self.player.data['beast_decks'], story_beasts_before)
 
-        # 5-slot 49rQB3fP without 5Eb0Rig6 also persists.
+        # Also verify via full TS5Dx9aZ reply_pipeline with xBi3L6yR='7'.
+        req_sp7_slot1 = json.dumps({
+            'CN92arJK': [{'xBi3L6yR': '7', '9ze0U6kA': '0', 'r21y0YzS': '0'}],
+            '5Eb0Rig6': [{'r21y0YzS': '0', '2A6fYiEC': f'0:0:{self.unit_id}', 'G4L0YIB2': 'PARTY1'}],
+            '49rQB3fP': [{'r21y0YzS': '0', 'XZ4Kh7Ic': f'0:0,1:{beast_id},2:0,3:0,4:0'}],
+        })
+        ts5_out = fpipe.reply_pipeline({'LhVz6aD2': [{}]}, reply_id='TS5Dx9aZ', plaintext=req_sp7_slot1, mid=None, spec_key='TS5Dx9aZ')
+        self.assertEqual(self.player.special_party('7')['beast_decks']['0'], [0, int(beast_id), 0, 0, 0])
+        self.assertEqual(self.player.data['beast_decks'], story_beasts_before)
+        rebh = next(r for r in ts5_out['REbh19u0'] if r['r21y0YzS'] == '0')
+        self.assertEqual(rebh['XZ4Kh7Ic'], f'0:0,1:{beast_id},2:0,3:0,4:0')
+
+        # 5-slot 49rQB3fP for Story party ('1') without 5Eb0Rig6 persists to story beast_decks only.
         fpipe.apply_party_edit(json.dumps({
             'CN92arJK': [{'xBi3L6yR': '1', '9ze0U6kA': '0', 'r21y0YzS': '0'}],
-            '49rQB3fP': [{'r21y0YzS': '0', 'XZ4Kh7Ic': f'0:0,1:{beast_id},2:0,3:0,4:0'}],
+            '49rQB3fP': [{'r21y0YzS': '0', 'XZ4Kh7Ic': f'0:{beast_id},1:0,2:0,3:0,4:0'}],
         }))
-        self.assertEqual(self.player.data['beast_decks']['0'], [0, int(beast_id), 0, 0, 0])
+        self.assertEqual(self.player.data['beast_decks']['0'], [int(beast_id), 0, 0, 0, 0])
+        self.assertEqual(self.player.special_party('7')['beast_decks']['0'], [0, int(beast_id), 0, 0, 0])
 
         # Vision card formats: <slot>-<user_vc_id>, <user_vc_id>-<vc_id>, <slot>-<user_vc_id>-<vc_id>.
         self.player.data['vision_cards'] = [{'user_vc_id': '9301', 'vc_id': '500000100', 'level': 1}]
@@ -902,7 +944,7 @@ class EquipGrowTests(unittest.TestCase):
         ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': self.equip_id}]})
         eg.eg_state(self.player)['run']['ex_learn'] = '24:100070'
         ea.HANDLERS['k8ew94DN']({}, {'YEFfeo27': [{'1Zsh27mS': '', '6tSP4s8J': '1', 'a1bk2rmo': '1'}]})
-        cid = '1000000001'
+        cid = str(eg.CUSTOM_OFFSET + 1)
         ea.HANDLERS['pB3st6Tg']({}, {'Er92Kdhm': [
             {'xBi3L6yR': '1', 'r21y0YzS': '0', '93Y6evuT': f'{uid_off}:1-{cid}@2-0'}]})
         self.assertEqual(u_off_slot['equipment']['1'], cid)

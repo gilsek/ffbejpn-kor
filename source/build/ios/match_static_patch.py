@@ -166,6 +166,46 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN18BattleGroupMstList6sharedEv': {'ios_va': 0x1005199f4, 'reason': 'verified BattleGroupMstList::shared() called at MonsterParty::entryMonsterGroup+0x24'},
     '_ZN7cocos2d12__Dictionary12objectForKeyEl': {'ios_va': 0x100cb874c, 'reason': 'verified cocos2d::__Dictionary::objectForKey(long) called at MonsterParty::entryMonsterGroup+0x2c'},
     '_ZN15BattleCharacter18isPermitBraveShiftEv': {'ios_va': 0x100900738, 'reason': 'verified BattleCharacter::isPermitBraveShift() from v0.1.18-hotfix4 iOS crash game+0x900768 ([x19,#0x1140] -> vtable+0x548)'},
+    # Self-companion hooks (v0.2.0: Android + iOS)
+    '_ZN15SupportInfoList20deleteUseSupportInfoERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x10099048c, 'reason': 'verified SupportInfoList::deleteUseSupportInfo (36B) -> ReinforcementInfoList::shared(0x10009e528) + removeObject(0x10009e8c4), sole callee of MissionUtil::deleteReinforcementInfo(0x10086f9e4)'},
+    '_ZN18FriendUnitInfoList8isFriendERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x100446164, 'reason': 'verified FriendUnitInfoList::isFriend (44B) -> getObjectByFriendID(0x1004457c4) + vtable+0x730 == 1'},
+    # QoL BraveShift cutin skip (v0.2.0: Android + iOS)
+    '_ZN31LibraryUnitBraveShiftCutinScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x100402f6c, 'reason': 'verified LibraryUnitBraveShiftCutinScene::touchEnded (mov w0,#0; ret) via vtable'},
+    '_ZN31LibraryUnitBraveShiftCutinScene9backSceneEv': {'ios_va': 0x10040364c, 'reason': 'verified LibraryUnitBraveShiftCutinScene::backScene (ret) via vtable'},
+    '_ZN9ScrlLayer16setLayerPositionEN7cocos2d4Vec2E': {'ios_va': 0x100396470, 'reason': 'verified ScrlLayer::setLayerPosition(Vec2) indirect x1 pointer ABI'},
+    '_ZN16BishamonDataList6sharedEv': {'ios_va': 0x1000855b0, 'reason': 'verified BishamonDataList::shared singleton'},
+    '_ZN16BishamonDataList8getCountEb': {'ios_va': 0x100086334, 'reason': 'verified BishamonDataList::getCount(bool)'},
+    '_ZN16BishamonDataList15getBishamonDataEi': {'ios_va': 0x100086770, 'reason': 'verified BishamonDataList::getBishamonData(int)'},
+    '_ZN16BishamonDataList15updateOffsetPosEv': {'ios_va': 0x1000866ec, 'reason': 'verified BishamonDataList::updateOffsetPos()'},
+    '_ZN9EdgeAnime10pauseAnimeEv': {'ios_va': 0x1001185dc, 'reason': 'verified EdgeAnime::pauseAnime() called from loopZoomOut/loopReleaseShift'},
+    # GL 9.0.0 Morale system & native cocos2d-x HUD (v0.2.0: Android + iOS)
+    '_ZN11BattleScene10loopBattleEv': {'ios_va': 0x1001af7a8, 'reason': 'verified BattleScene::loopBattle()'},
+    '_ZN11BattleParty8initTurnEv': {'ios_va': 0x10022c908, 'reason': 'verified BattleParty::initTurn()'},
+    '_ZN10BattleUnit8initDeadEv': {'ios_va': 0x100570628, 'reason': 'verified BattleUnit::initDead()'},
+    '_ZN10BattleUnit11procCommandEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPS_S7_bbiS6_': {'ios_va': 0x100554310, 'reason': 'verified BattleUnit::procCommand static ABI with [x29,#0x10] p9 stack slot'},
+    '_ZN10BattleUnit15setPassiveParamEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x100584fd0, 'reason': 'verified BattleUnit::setPassiveParam'},
+    '_ZN10BattleUnit16checkPassiveBuffEv': {'ios_va': 0x10056bbc4, 'reason': 'verified BattleUnit::checkPassiveBuff calling isDead(0x1005669f4)'},
+    '_ZN10BattleUnit16getCoefficientUpEbb': {'ios_va': 0x100597974, 'reason': 'verified BattleUnit::getCoefficientUp(bool, bool)'},
+    '_ZN10BattleUnit12isPlayerUnitEv': {'ios_va': 0x100562d78, 'reason': 'verified BattleUnit::isPlayerUnit()'},
+    '_ZN9GameLayer8getLayerEi': {'ios_va': 0x1006dbcf0, 'reason': 'verified GameLayer::getLayer(int)'},
+    '_ZN7cocos2d3Ref7releaseEv': {'ios_va': 0x100d5376c, 'reason': 'verified cocos2d::Ref::release()'},
+    '_ZN7cocos2d4Node9getParentEv': {'ios_va': 0x100cb0a0c, 'reason': 'verified cocos2d::Node::getParent()'},
+    '_ZNK7cocos2d4Node9getParentEv': {'ios_va': 0x100cb0a14, 'reason': 'verified cocos2d::Node::getParent() const'},
+    '_ZN7cocos2d4Node14setAnchorPointERKNS_4Vec2E': {'ios_va': 0x100ce9de8, 'reason': 'verified cocos2d::Node::setAnchorPoint'},
+    '_ZN7cocos2d4Node11setPositionEff': {'ios_va': 0x100ce9be0, 'reason': 'verified cocos2d::Node::setPosition(float, float)'},
+    '_ZN7cocos2d4Node9setScaleXEf': {'ios_va': 0x100ce9b14, 'reason': 'verified cocos2d::Node::setScaleX(float)'},
+    '_ZN7cocos2d4Node10setVisibleEb': {'ios_va': 0x100ce9db0, 'reason': 'verified cocos2d::Node::setVisible(bool)'},
+    '_ZN7cocos2d6Sprite6createERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE': {'ios_va': 0x100d2af48, 'reason': 'verified cocos2d::Sprite::create(const string&)'},
+    '_ZN7cocos2d6Sprite14setAnchorPointERKNS_4Vec2E': {'ios_va': 0x100d2d558, 'reason': 'verified cocos2d::Sprite::setAnchorPoint'},
+    '_ZN7cocos2d6Sprite11setPositionEff': {'ios_va': 0x100d2d0b4, 'reason': 'verified cocos2d::Sprite::setPosition(float, float)'},
+    '_ZN7cocos2d6Sprite9setScaleXEf': {'ios_va': 0x100d2d33c, 'reason': 'verified cocos2d::Sprite::setScaleX(float)'},
+    '_ZN7cocos2d6Sprite10setVisibleEb': {'ios_va': 0x100d2d5c8, 'reason': 'verified cocos2d::Sprite::setVisible(bool)'},
+    '_ZN7cocos2d5Label16createWithBMFontERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEES9_RKNS_14TextHAlignmentEiRKNS_4Vec2E': {'skip_ios': True, 'reason': 'dead-stripped on iOS; jp_morale.c falls back to Label::create() + setBMFontFilePath() + setString()'},
+    '_ZN7cocos2d5Label6createEv': {'ios_va': 0x100d0b874, 'reason': 'verified cocos2d::Label::create() for iOS BMFont morale HUD'},
+    '_ZN7cocos2d5Label17setBMFontFilePathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEERKNS_4Vec2Ef': {'ios_va': 0x100d0ca14, 'reason': 'verified cocos2d::Label::setBMFontFilePath for iOS BMFont morale HUD'},
+    '_ZN7cocos2d5Label9setStringERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE': {'ios_va': 0x100d0cadc, 'reason': 'verified cocos2d::Label::setString(const string&)'},
+    '_ZN7cocos2d9FileUtils11getInstanceEv': {'ios_va': 0x100d5f72c, 'reason': 'verified cocos2d::FileUtils::getInstance()'},
+    '_ZN7cocos2d9FileUtils13addSearchPathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEEb': {'skip_ios': True, 'reason': 'optional on iOS; FileUtils::isAbsolutePath (0x100cfb0cc) resolves absolute .fnt + relative page image directly'},
 }
 
 KNOWN_IOS_OFFSETS = {
@@ -229,6 +269,8 @@ KNOWN_IOS_OFFSETS = {
     'patch:jp_lb_index.json:lb_index_check_cmp_count': {'ios_va': 0x1004c3324, 'ios_expect': 0x6b0802ff, 'ios_word': 0x6b0802ff, 'note': 'cmp w23,w8 is already 32-bit on iOS'},
     'patch:jp_lb_index.json:lb_index_write_mov_w2': {'ios_va': 0x1004c3380, 'ios_expect': 0x52800042, 'ios_word': 0x52800082, 'note': 'LimitBurstLvMst index writer mov w2,#2 -> #4'},
     'patch:jp_lb_index.json:lb_index_write_str_count': {'ios_va': 0x1004c3374, 'ios_expect': [0x79001fe8, 0x91003be1], 'ios_word': [0xb9000fe8, 0x910033e1], 'note': 'strh w8,[sp,#0xe]; add x1,sp,#0xe -> str w8,[sp,#0xc]; add x1,sp,#0xc'},
+    'patch:jp_qol.json:qol_gacha_autodemo_no_bs_push': {'ios_va': 0x100854c90, 'ios_expect': 0x34001b68, 'ios_word': 0xd503201f, 'note': 'GachaPayDetailScene::changeUnitAnimation cbz w8,#0x100854ffc -> nop (skip auto-demo BS push)'},
+    'patch:jp_qol.json:qol_gacha_autodemo_no_bs_return_push': {'ios_va': 0x100855240, 'ios_expect': 0x36001240, 'ios_word': 0xd503201f, 'note': 'GachaPayDetailScene::changeUnitAnimation tbz w0,#0,#0x100855488 -> nop (skip auto-demo BS return push)'},
 }
 
 # Offset sites that have no distinct iOS patch site: the shared iOS target is already guarded by another entry.

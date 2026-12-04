@@ -38,5 +38,29 @@
     "handler": "qol_bag_limit_frame",
     "symbol": "_ZN9GameUtils16getLimitFrameCntEii",
     "kind": "replace"
+  },
+  {
+    "handler": "qol_bs_cutin_touch_ended",
+    "symbol": "_ZN31LibraryUnitBraveShiftCutinScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE",
+    "kind": "replace"
+  },
+  {
+    "handler": "qol_bs_cutin_back_scene",
+    "symbol": "_ZN31LibraryUnitBraveShiftCutinScene9backSceneEv",
+    "kind": "replace"
+  },
+  {
+    "kind": "patch",
+    "name": "qol_gacha_autodemo_no_bs_push",
+    "offset": "0x1ae28cc",
+    "expect": ["0x340068a8"],
+    "words": ["0xd503201f"]
+  },
+  {
+    "kind": "patch",
+    "name": "qol_gacha_autodemo_no_bs_return_push",
+    "offset": "0x1ae32cc",
+    "expect": ["0x54000f0a"],
+    "words": ["0xd503201f"]
   }
 ]

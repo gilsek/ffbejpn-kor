@@ -1,5 +1,10 @@
 {
 "by_size": {
+"107668": {
+"h": 320,
+"name": "gacha_20250901_allNV_11ren_top.png",
+"w": 640
+},
 "160842": {
 "h": 240,
 "name": "spd_20190920_bn_list_darkvisions.png",
@@ -240,6 +245,11 @@
 "name": "spd_20210129_bn_list_Chronicle_FF9_01.png",
 "w": 640
 },
+"34574": {
+"h": 180,
+"name": "spd_bn_rengoku-goku_top.png",
+"w": 640
+},
 "35477": {
 "h": 240,
 "name": "spd_20210430_bn_list_Chronicle_FF6.png",
@@ -290,6 +300,11 @@
 "name": "spd_20210225_bn_list_Chronicle_FFBE2nd_01.png",
 "w": 640
 },
+"40839": {
+"h": 180,
+"name": "spd_bn_geneitoubatu_top.png",
+"w": 640
+},
 "40894": {
 "h": 240,
 "name": "spd_20210319_bn_list_Chronicle_FF11.png",
@@ -310,14 +325,34 @@
 "name": "spd_20210331_bn_list_Chronicle_FF7.png",
 "w": 640
 },
+"42593": {
+"h": 180,
+"name": "spd_bn_partyability_top.png",
+"w": 640
+},
+"44502": {
+"h": 170,
+"name": "gacha_20220711_xeno_exchange_crown02_top.png",
+"w": 640
+},
+"44662": {
+"h": 180,
+"name": "spd_bn_new_series_boss_top.png",
+"w": 640
+},
 "45608": {
-"h": 160,
+"h": 170,
 "name": "gacha_20221220_seiken_exchange_crown1_top.png",
 "w": 640
 },
 "45663": {
-"h": 160,
+"h": 170,
 "name": "gacha_20220909_FF5_exchange_crown_top.png",
+"w": 640
+},
+"45967": {
+"h": 170,
+"name": "gacha_20230531_dai_exchange_crown_top.png",
 "w": 640
 },
 "46004": {
@@ -335,13 +370,18 @@
 "name": "gacha_20230428_FFBE_exchange_crown_top.png",
 "w": 640
 },
+"46396": {
+"h": 170,
+"name": "gacha_20220711_xeno_exchange_crown_top.png",
+"w": 640
+},
 "46400": {
 "h": 160,
 "name": "gacha_20230228_FF2_exchange_crown1_top.png",
 "w": 640
 },
 "46413": {
-"h": 160,
+"h": 170,
 "name": "gacha_20221220_seiken_exchange_crown2_top.png",
 "w": 640
 },
@@ -361,13 +401,18 @@
 "w": 640
 },
 "46586": {
-"h": 160,
+"h": 170,
 "name": "gacha_20220930_FFBE_exchange_crown_top.png",
 "w": 640
 },
 "46627": {
-"h": 160,
+"h": 170,
 "name": "gacha_20230421_FFBE_exchange_crown_top.png",
+"w": 640
+},
+"46647": {
+"h": 170,
+"name": "gacha_20230320_FF7event_reprintpickup_top.png",
 "w": 640
 },
 "46796": {
@@ -395,6 +440,16 @@
 "name": "gacha_20221031_FFBE_exchange_crown2_top.png",
 "w": 640
 },
+"47612": {
+"h": 170,
+"name": "gacha_20230320_WOTV_exchange_crown_top.png",
+"w": 640
+},
+"47682": {
+"h": 170,
+"name": "gacha_20230531_dai_exchange_crown3_top.png",
+"w": 640
+},
 "48075": {
 "h": 160,
 "name": "gacha_20230310_FF9_exchange_crown_top.png",
@@ -406,7 +461,7 @@
 "w": 640
 },
 "48096": {
-"h": 160,
+"h": 170,
 "name": "gacha_20221220_seiken_exchange_crown3_top.png",
 "w": 640
 },
@@ -426,13 +481,28 @@
 "w": 640
 },
 "48566": {
-"h": 160,
+"h": 170,
 "name": "gacha_20220822_FFBE_exchange_crown_top.png",
 "w": 640
 },
 "48625": {
 "h": 160,
 "name": "gacha_20230111_FF8_exchange_crown_top.png",
+"w": 640
+},
+"48670": {
+"h": 170,
+"name": "gacha_20240630_FFBE_exchange_crown_top.png",
+"w": 640
+},
+"48711": {
+"h": 170,
+"name": "gacha_20230531_dai_exchange_crown2_top.png",
+"w": 640
+},
+"48855": {
+"h": 170,
+"name": "gacha_20240111_Party_soil_top.png",
 "w": 640
 },
 "48880": {
@@ -490,15 +560,30 @@
 "name": "spd_20201130_bn_list_FF5_03_last.png",
 "w": 640
 },
+"53145": {
+"h": 240,
+"name": "spd_20200918_bn_shingi.png",
+"w": 640
+},
 "53170": {
 "h": 240,
 "name": "spd_20210319_bn_list_FF11_02.png",
+"w": 640
+},
+"53212": {
+"h": 240,
+"name": "spd_20210112_bn_shingi.png",
 "w": 640
 },
 "53331": {
 "h": 240,
 "name": "spd_20201130_bn_list_FF5_01.png",
 "w": 640
+},
+"53348": {
+"h": 186,
+"name": "gacha_20250901_free.png",
+"w": 626
 },
 "53413": {
 "h": 240,
@@ -605,6 +690,11 @@
 "name": "spd_20221220_bn_list_seiken_crown2.png",
 "w": 640
 },
+"55730": {
+"h": 240,
+"name": "spd_20250331_bn_shingi.png",
+"w": 640
+},
 "55757": {
 "h": 240,
 "name": "spd_20210121_bn_list_FF15_02.png",
@@ -678,6 +768,11 @@
 "56384": {
 "h": 240,
 "name": "spd_20250120_bn_list_guruguru_weapon.png",
+"w": 640
+},
+"56453": {
+"h": 240,
+"name": "spd_20230920_bn_shingi.png",
 "w": 640
 },
 "56535": {
@@ -835,6 +930,11 @@
 "name": "spd_20201120_bn_shingi.png",
 "w": 640
 },
+"57989": {
+"h": 240,
+"name": "spd_20201106_bn_shingi.png",
+"w": 640
+},
 "58030": {
 "h": 240,
 "name": "spd_20240219_bn_list_evolve_ROTO.png",
@@ -844,6 +944,11 @@
 "h": 240,
 "name": "spd_20250220_bn_list_xeno_01.png",
 "w": 640
+},
+"58182": {
+"h": 186,
+"name": "gacha_20250916_reprintevent_ticket.png",
+"w": 626
 },
 "58207": {
 "h": 240,
@@ -934,6 +1039,11 @@
 "h": 240,
 "name": "spd_20211210_bn_list_FFBE_02.png",
 "w": 640
+},
+"58706": {
+"h": 186,
+"name": "gacha_20250901_SP_pickup_11ren_01.png",
+"w": 626
 },
 "58715": {
 "h": 240,
@@ -1115,6 +1225,11 @@
 "name": "spd_20231120_bn_list_evolve_xeno.png",
 "w": 640
 },
+"59950": {
+"h": 186,
+"name": "gacha_20250916_reprintevent_NVticket.png",
+"w": 626
+},
 "59988": {
 "h": 240,
 "name": "spd_20231031_bn_list_PE_weapon.png",
@@ -1203,6 +1318,11 @@
 "60457": {
 "h": 240,
 "name": "spd_20221130_bn_list_FF7_reprint_01.png",
+"w": 640
+},
+"60494": {
+"h": 240,
+"name": "spd_20211119_bn_ikai_shingi.png",
 "w": 640
 },
 "60499": {
@@ -1390,6 +1510,11 @@
 "name": "spd_20210121_bn_list_FF15_01.png",
 "w": 640
 },
+"61625": {
+"h": 240,
+"name": "spd_20190121_bn_top_ERB.png",
+"w": 640
+},
 "61657": {
 "h": 240,
 "name": "spd_20240430_bn_list_FFBE_01.png",
@@ -1499,6 +1624,11 @@
 "h": 240,
 "name": "spd_20220930_bn_list_FFBE_01_last.png",
 "w": 640
+},
+"62345": {
+"h": 186,
+"name": "gacha_20250901_SP_pickup.png",
+"w": 626
 },
 "62391": {
 "h": 240,
@@ -1725,6 +1855,11 @@
 "name": "spd_20220630_bn_list_FF6_crown_last.png",
 "w": 640
 },
+"63636": {
+"h": 240,
+"name": "spd_bn_top_kadomatu.png",
+"w": 640
+},
 "63647": {
 "h": 240,
 "name": "spd_20201022_bn_list_FFBE_02.png",
@@ -1793,6 +1928,11 @@
 "63909": {
 "h": 240,
 "name": "spd_20230531_bn_list_dai_weapon2.png",
+"w": 640
+},
+"63912": {
+"h": 240,
+"name": "spd_bn_top_hero.png",
 "w": 640
 },
 "63920": {
@@ -2133,6 +2273,11 @@
 "65501": {
 "h": 240,
 "name": "spd_20230310_bn_list_FF9_reprint_tansaku.png",
+"w": 640
+},
+"65518": {
+"h": 240,
+"name": "spd_20210430_bn_top3.png",
 "w": 640
 },
 "65541": {
@@ -3256,9 +3401,9 @@
 "w": 640
 },
 "70704": {
-"h": 240,
+"h": 235,
 "name": "spd_20200521_bn_list_wp.png",
-"w": 640
+"w": 637
 },
 "70724": {
 "h": 240,
@@ -3965,6 +4110,11 @@
 "name": "spd_20211007_bn_list_Chronicle_FFBE_last.png",
 "w": 640
 },
+"78799": {
+"h": 320,
+"name": "gacha_20250916_coin_top.png",
+"w": 640
+},
 "78832": {
 "h": 240,
 "name": "spd_20181120_bn_list_tower.png",
@@ -3978,6 +4128,11 @@
 "79485": {
 "h": 240,
 "name": "spd_20210219_bn_list_seiken3_last.png",
+"w": 640
+},
+"79981": {
+"h": 320,
+"name": "gacha_20250901_SP_pickup_11ren_top.png",
 "w": 640
 },
 "80041": {
@@ -4040,6 +4195,11 @@
 "name": "spd_20220420_bn_list_FF10_last.png",
 "w": 640
 },
+"82279": {
+"h": 320,
+"name": "gacha_20240719_NVticket2_top.png",
+"w": 640
+},
 "82302": {
 "h": 240,
 "name": "spd_20220729_bn_list_FF7_vw_last.png",
@@ -4083,6 +4243,11 @@
 "83918": {
 "h": 240,
 "name": "spd_2023_bn_list_hametu.png",
+"w": 640
+},
+"84985": {
+"h": 320,
+"name": "gacha_20240719_NVticket_top.png",
 "w": 640
 },
 "85296": {
@@ -4154,6 +4319,16 @@
 "h": 240,
 "name": "spd_20181211_bn_list_SBF_07.png",
 "w": 640
+},
+"91857": {
+"h": 320,
+"name": "gacha_20240719_NVticket_WOTV_top.png",
+"w": 640
+},
+"94022": {
+"h": 320,
+"name": "gacha_20250916_allNV_BS_NVplus_11ren_top.png",
+"w": 640
 }
 },
 "dims": {
@@ -4162,19 +4337,29 @@
 "src": "global_same_name",
 "w": 640
 },
+"gacha_20220711_xeno_exchange_crown02_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20220711_xeno_exchange_crown_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
 "gacha_20220729_FF7_exchange_crown_top.png": {
 "h": 170,
-"src": "global_same_name",
+"src": "jp_discord_exact",
 "w": 640
 },
 "gacha_20220810_FF7_exchange_crown_top.png": {
 "h": 170,
-"src": "global_same_name",
+"src": "jp_discord_exact",
 "w": 640
 },
 "gacha_20220822_FFBE_exchange_crown_top.png": {
-"h": 160,
-"src": "global_same_name",
+"h": 170,
+"src": "jp_discord_exact",
 "w": 640
 },
 "gacha_20220822_log_quartz_top.png": {
@@ -4188,8 +4373,8 @@
 "w": 640
 },
 "gacha_20220909_FF5_exchange_crown_top.png": {
-"h": 160,
-"src": "global_same_name",
+"h": 170,
+"src": "jp_discord_exact",
 "w": 640
 },
 "gacha_20220921_FFBE_exchange_crown_top.png": {
@@ -4198,8 +4383,8 @@
 "w": 640
 },
 "gacha_20220930_FFBE_exchange_crown_top.png": {
-"h": 160,
-"src": "global_same_name",
+"h": 170,
+"src": "jp_discord_exact",
 "w": 640
 },
 "gacha_20221011_FFBE_exchange_crown_top.png": {
@@ -4233,18 +4418,18 @@
 "w": 640
 },
 "gacha_20221220_seiken_exchange_crown1_top.png": {
-"h": 160,
-"src": "global_same_name",
+"h": 170,
+"src": "jp_discord_exact",
 "w": 640
 },
 "gacha_20221220_seiken_exchange_crown2_top.png": {
-"h": 160,
-"src": "global_same_name",
+"h": 170,
+"src": "jp_discord_exact",
 "w": 640
 },
 "gacha_20221220_seiken_exchange_crown3_top.png": {
-"h": 160,
-"src": "global_same_name",
+"h": 170,
+"src": "jp_discord_exact",
 "w": 640
 },
 "gacha_20221228_FF8_exchange_crown_top.png": {
@@ -4297,9 +4482,19 @@
 "src": "global_same_name",
 "w": 640
 },
+"gacha_20230320_FF7event_reprintpickup_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20230320_WOTV_exchange_crown_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20230421_FFBE_exchange_crown_top.png": {
-"h": 160,
-"src": "global_same_name",
+"h": 170,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20230428_FF4_exchange_crown_top.png": {
@@ -4317,1404 +4512,1514 @@
 "src": "global_same_name",
 "w": 640
 },
+"gacha_20230531_dai_exchange_crown2_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20230531_dai_exchange_crown3_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20230531_dai_exchange_crown_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20240111_Party_soil_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20240630_FFBE_exchange_crown_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20240719_NVticket2_top.png": {
+"h": 320,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20240719_NVticket_WOTV_top.png": {
+"h": 320,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20240719_NVticket_top.png": {
+"h": 320,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250901_SP_pickup.png": {
+"h": 186,
+"src": "jp_discord_exact",
+"w": 626
+},
+"gacha_20250901_SP_pickup_11ren_01.png": {
+"h": 186,
+"src": "jp_discord_exact",
+"w": 626
+},
+"gacha_20250901_SP_pickup_11ren_top.png": {
+"h": 320,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250901_allNV_11ren_top.png": {
+"h": 320,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250901_free.png": {
+"h": 186,
+"src": "jp_discord_exact",
+"w": 626
+},
+"gacha_20250916_allNV_BS_NVplus_11ren_top.png": {
+"h": 320,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_coin_top.png": {
+"h": 320,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_reprintevent_NVticket.png": {
+"h": 186,
+"src": "jp_discord_exact",
+"w": 626
+},
+"gacha_20250916_reprintevent_ticket.png": {
+"h": 186,
+"src": "jp_discord_exact",
+"w": 626
+},
 "spd_20161021_bn_list_ffbe.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20161022_bn_list_treasurehouse.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20170612_bn_list_12quest.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20171001_bn_list_ffbe.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20180219_bn_list_wp_last_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20180330_bn_list_tizu.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20180410_bn_list_wp.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20180410_bn_list_wp_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20181120_bn_list_tower.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20181120_bn_list_tower_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20181211_bn_list_BF_06.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20181211_bn_list_BF_13.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20181211_bn_list_SBF_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20181211_bn_list_SBF_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20181211_bn_list_SBF_07.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20181227_bn_list_SBB_000.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_20190121_bn_top_ERB.png": {
+"h": 240,
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20190329_bn_list_SS.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20190426_bn_list_exproom.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20190426_bn_list_treasurehouse.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20190920_bn_list_darkvisions.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20191017_bn_list_ffbe_extra_06.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20191017_bn_list_ffbe_extra_06_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20191205_bn_list_treasurehouse.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200410_bn_list_wp.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200410_bn_list_wp_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200430_bn_list_FF7R_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200430_bn_list_FF7R_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200430_bn_list_FF7R_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200430_bn_list_FF7R_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200430_bn_list_FF7R_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200430_bn_list_FF7R_04_2_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200430_bn_list_FF7R_04_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200430_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_FF7.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_FF7_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_FF7_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_FF7_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_FFBE_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_FFBE_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_FFBE_04_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_bossrush_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_bossrush_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_bossrush_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_bossrush_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_bossrush_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200511_bn_list_bossrush_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200521_bn_list_FF7R_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200521_bn_list_FF7R_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200521_bn_list_wp.png": {
-"h": 240,
-"src": "spd_bn_list",
-"w": 640
+"h": 235,
+"src": "jp_cpk_exact",
+"w": 637
 },
 "spd_20200521_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_list_FFBE_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_list_FFBE_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_list_bossrush_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_list_bossrush_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_list_bossrush_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_list_bossrush_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_list_bossrush_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_list_bossrush_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200531_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200611_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200611_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200611_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200611_bn_list_FFBE_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200611_bn_list_FFBE_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200611_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200611_bn_list_FFBE_04_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200611_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200619_bn_list_FF12_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200619_bn_list_FF12_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200619_bn_list_FF12_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200619_bn_list_FF12_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200619_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200630_bn_list_FFII_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200630_bn_list_FFII_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200630_bn_list_FFII_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200630_bn_list_FFII_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200630_bn_list_bossrush_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200630_bn_list_bossrush_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200630_bn_list_bossrush_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200630_bn_list_bossrush_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200630_bn_list_bossrush_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200630_bn_list_bossrush_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200630_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200708_bn_list_kiseki_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200708_bn_list_kiseki_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200708_bn_list_kiseki_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200708_bn_list_kiseki_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200708_bn_list_kiseki_06.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200708_bn_list_kiseki_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200710_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200710_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200710_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200710_bn_list_FFBE_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200710_bn_list_FFBE_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200710_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200710_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200715_bn_list_FF6.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200715_bn_list_FF6_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200715_bn_list_FF6_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200715_bn_list_FF6_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200721_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200721_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200721_bn_list_FFBE_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200721_bn_list_FFBE_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200721_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200729_bn_KH_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200729_bn_list_KH_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200729_bn_list_KH_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200729_bn_list_KH_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200729_bn_list_KH_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200811_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200811_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200811_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200811_bn_list_FFBE_04_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200811_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200821_bn_list_FF3_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200821_bn_list_FF3_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200821_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200821_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200821_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200831_bn_list_FF6_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200831_bn_list_FF6_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200831_bn_list_FF6_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200831_bn_list_FF6_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200831_bn_list_FF6_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200831_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200908_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200908_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200908_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200908_bn_list_FFBE_04_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200910_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200918_bn_list_FFVI_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200918_bn_list_FFVI_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200918_bn_list_FFVI_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_20200918_bn_shingi.png": {
+"h": 240,
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200930_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200930_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200930_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200930_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200930_bn_list_FFBE_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20200930_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201006_bn_list_scoreattack.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201012_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201014_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201014_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201014_bn_list_FFBE_04_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201020_bn_list_BlueMagic.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201022_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201022_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201022_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201022_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201030_bn_list_LRFF13_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201030_bn_list_LRFF13_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201030_bn_list_LRFF13_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201030_bn_list_LRFF13_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201030_bn_list_LRFF13_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201030_bn_list_LRFF13_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201030_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_20201106_bn_shingi.png": {
+"h": 240,
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201111_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201111_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201111_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201111_bn_list_FFBE_04_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201111_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201120_bn_list_LRFF13_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201120_bn_list_LRFF13_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201120_bn_list_LRFF13_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201120_bn_list_LRFF13_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201120_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201130_bn_list_FF5_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201130_bn_list_FF5_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201130_bn_list_FF5_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201130_bn_list_FF5_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201130_bn_list_FF5_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201130_bn_list_FF5_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201130_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201202_bn_list_FFBE_mogu01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201202_bn_list_FFBE_mogu02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201211_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201211_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201211_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201211_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201215_bn_list_scoreattack_christmas.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201221_bn_list_FA_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201221_bn_list_FA_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201221_bn_list_FA_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201221_bn_list_FA_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201221_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201228_bn_list_FF15_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201228_bn_list_FF15_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201228_bn_list_FF15_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201228_bn_list_FF15_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201228_bn_list_FF15_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201228_bn_list_FF8_reprint.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201228_bn_list_FF8_reprint_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20201231_bn_list_Chronicle_FF15_Ifrit.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210111_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210111_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210111_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_20210112_bn_shingi.png": {
+"h": 240,
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210121_bn_list_Chronicle_FF15.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210121_bn_list_FF15_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210121_bn_list_FF15_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210121_bn_list_FF15_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210129_bn_list_Chronicle_FF9.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210129_bn_list_Chronicle_FF9_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210129_bn_list_Chronicle_FF9_Beatrix.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210129_bn_list_FF9_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210129_bn_list_FF9_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210129_bn_list_FF9_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210129_bn_list_FF9_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210210_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210210_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210219_bn_list_seiken3.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210219_bn_list_seiken3_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210225_bn_list_Chronicle_FFBE2nd_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210225_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210225_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210225_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210225_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_2021025_bn_list_Chronicle_FFBE2nd_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210310_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210310_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210310_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210310_bn_list_FFBE_04_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210315_bn_list_FF7R_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210315_bn_list_FF7R_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210315_bn_list_FF7R_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210315_bn_list_FF7R_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210315_bn_list_FF7R_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210319_bn_list_Chronicle_FF11.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210319_bn_list_Chronicle_FF11_Lilith.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210319_bn_list_FF11_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210319_bn_list_FF11_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210319_bn_list_FF11_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210319_bn_list_FF11_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210331_bn_list_Chronicle_FF7.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210331_bn_list_Chronicle_FF7_Heli.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210331_bn_list_FF7R_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210331_bn_list_FF7R_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210331_bn_list_FF7R_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210331_bn_list_FF7R_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210409_bn_list_FF7_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210409_bn_list_FF7_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210409_bn_list_FF7_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210409_bn_list_FF7_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210409_bn_list_darkvisions.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210419_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210419_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210419_bn_list_FFBE_04_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210430_bn_list_Chronicle_FF6.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210430_bn_list_Chronicle_FF6_2.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210430_bn_list_Chronicle_FF6_Orthros.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210430_bn_list_FF6_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210430_bn_list_FF6_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210430_bn_list_FF6_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_20210430_bn_top3.png": {
+"h": 240,
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210510_bn_list_Chronicle_FF0.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210510_bn_list_Chronicle_FF0_Charlo.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210510_bn_list_FF0_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210510_bn_list_FF0_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210510_bn_list_FF0_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210510_bn_list_FF0_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210520_bn_list_Chronicle_FFBE3rd_Tetra.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210520_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210520_bn_list_FFBE_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210531_bn_list_Chronicle_FFBE2nd_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210531_bn_list_Chronicle_FFBE3rd_Voir.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210531_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210531_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210531_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210531_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210610_bn_list_DQMSL_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210610_bn_list_DQMSL_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210621_bn_list_LOM.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210621_bn_list_LOM_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210630_bn_list_Chronicle_FF10_2.png": {
@@ -5724,2628 +6029,2676 @@
 },
 "spd_20210630_bn_list_Chronicle_FF10_Behemoth.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210630_bn_list_FF10_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210630_bn_list_FF10_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210630_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210630_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210630_bn_list_FFBE_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210712_bn_list_FF10_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210712_bn_list_FF10_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210721_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210721_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210721_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210730_bn_list_Chronicle_FFBE4th_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210730_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210730_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210810_bn_list_Chronicle_FF5_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210810_bn_list_FF5_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210810_bn_list_FF5_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210810_bn_list_FF5_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210820_bn_list_Xeno.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210820_bn_list_Xeno_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210820_bn_list_Xeno_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210820_bn_list_Xeno_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210831_bn_list_Chronicle_FF4_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210831_bn_list_Chronicle_FF4_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210831_bn_list_FF4_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210831_bn_list_FF4_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210906_bn_list_sinoalice_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210910_bn_list_Chronicle_FF4_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210910_bn_list_FF4_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210910_bn_list_FF4_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210921_bn_list_6th_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210921_bn_list_6th_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210921_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210930_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210930_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210930_bn_list_FFBE_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210930_bn_list_sairin-2.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210930_bn_list_sairin-3.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210930_bn_list_sairin-4.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20210930_bn_list_sairin-5.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211007_bn_list_Chronicle_FFBE.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211007_bn_list_Chronicle_FFBE_ex.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211007_bn_list_Chronicle_FFBE_ex_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211007_bn_list_Chronicle_FFBE_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211014_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211014_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211014_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211014_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211021_bn_list_ffbe.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211021_bn_list_ffbe_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211029_bn_list_Chronicle_FF8_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211029_bn_list_Chronicle_FF8_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211029_bn_list_Chronicle_FF8_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211029_bn_list_Chronicle_FF8_ex.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211029_bn_list_FF8_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211029_bn_list_FF8_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211029_bn_list_FF8_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211029_bn_list_FF8_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211110_bn_list_4th02_3.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211110_bn_list_FF8_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211110_bn_list_FF8_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211110_bn_list_FF8_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_20211119_bn_ikai_shingi.png": {
+"h": 240,
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211119_bn_list_WOTV_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211119_bn_list_WOTV_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211119_bn_list_WOTV_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211119_bn_list_WOTV_unit01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211119_bn_list_WOTV_unit01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211119_bn_list_WOTV_unit02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211119_bn_list_WOTV_unit02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211119_bn_list_WOTV_unit03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211130_bn_list_Chronicle_FF1_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211130_bn_list_Chronicle_FF1_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211130_bn_list_FF1_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211130_bn_list_FF1_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211130_bn_list_FF1_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211210_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211210_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211210_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211217_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211217_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211217_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211217_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211217_bn_list_FFBE_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211217_bn_list_FFBE_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211228_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211228_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211228_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211228_bn_list_FFBE_mogu.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211228_bn_list_bushin.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20211228_bn_list_bushin_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_202112_bn_list_sairin.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220111_bn_list_Chronicle_FFBE.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220111_bn_list_Chronicle_FFBE_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220111_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220111_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220120_bn_list_dai_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220120_bn_list_dai_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220120_bn_list_dai_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220120_bn_list_dai_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220120_bn_list_dai_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220131_bn_list_dai_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220131_bn_list_dai_chara_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220131_bn_list_dqdai.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220131_bn_list_dqdai_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220131_bn_list_dqdai_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220210_bn_list_Chronicle_FF2_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220210_bn_list_Chronicle_FF2_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220210_bn_list_FF2_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220210_bn_list_FF2_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220210_bn_list_FF2_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220218_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220218_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220218_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220218_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220218_bn_list_FFBE_Reprint01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220218_bn_list_FFBE_Reprint02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220228_bn_list_Chronicle_FF12_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220228_bn_list_Chronicle_FF12_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220228_bn_list_FF12_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220228_bn_list_FF12_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220228_bn_list_FF12_Reprint.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220310_bn_list_Chronicle_FF12_04.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220310_bn_list_Chronicle_FF12_ex02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220310_bn_list_FF12_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220310_bn_list_FF12_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220318_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220318_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220318_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220318_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220318_bn_list_FFBE_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220331_bn_list_FF10_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220331_bn_list_FF10_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220331_bn_list_FF10_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220411_bn_list_FF10_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220411_bn_list_FF10_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220411_bn_list_FF10_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220411_bn_list_FF10_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220411_bn_list_FF10_03_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220411_bn_list_FF10_Reprint.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220411_bn_list_FF10_Reprint_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220411_bn_list_seiken_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220411_bn_list_seiken_chara_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220411_bn_list_seiken_reprint.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220411_bn_list_seiken_reprint_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220420_bn_list_FF10.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220420_bn_list_FF10_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220420_bn_list_FFBE_reprint_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220420_bn_list_FFBE_reprint_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220420_bn_list_dramatic.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220420_bn_list_dramatic_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220428_bn_list_FF10-2_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220428_bn_list_FF10-2_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220428_bn_list_FF10-2_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220428_bn_list_FF10-2_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220428_bn_list_FF10-2_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220428_bn_list_FF10-2_chara_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220511_bn_list_FF9_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220511_bn_list_FF9_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220520_bn_list_DQMSL_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220520_bn_list_DQMSL_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220520_bn_list_DQMSL_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220520_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220520_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220520_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220520_bn_list_FFBE_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220531_bn_list_FF4_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220531_bn_list_FF4_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220531_bn_list_FF4_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220610_bn_list_ChronoCross_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220610_bn_list_ChronoCross_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220610_bn_list_ChronoCross_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220610_bn_list_ChronoCross_03.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220610_bn_list_ChronoCross_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220621_bn_list_Chronicle_FF3.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220621_bn_list_Chronicle_FF3_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220621_bn_list_FF3_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220621_bn_list_FF3_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220621_bn_list_FF3_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220621_bn_list_FF3_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220630_bn_list_FF6_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220630_bn_list_FF6_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220630_bn_list_FF6_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220630_bn_list_FF6_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220630_bn_list_FF6_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220630_bn_list_FF6_tansaku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220630_bn_list_FF6_tansaku_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220711_bn_list_xeno_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220711_bn_list_xeno_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220711_bn_list_xeno_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220711_bn_list_xeno_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220711_bn_list_xeno_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220711_bn_list_xeno_crown02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220711_bn_list_xeno_crown02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220720_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220720_bn_list_FFBE_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220720_bn_list_FFBE_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220720_bn_list_FFBE_genko.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220729_bn_list_FF7_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220729_bn_list_FF7_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220729_bn_list_FF7_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220729_bn_list_FF7_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220729_bn_list_FF7_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220729_bn_list_FF7_tansaku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220729_bn_list_FF7_tansaku_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220729_bn_list_FF7_vison.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220729_bn_list_FF7_vison_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220729_bn_list_FF7_vw.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220729_bn_list_FF7_vw_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220810_bn_list_FF7_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220810_bn_list_FF7_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220810_bn_list_FF7_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220810_bn_list_FF7_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220810_bn_list_FF7_vision.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220810_bn_list_FF7_vision_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220822_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220822_bn_list_FFBE_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220822_bn_list_FFBE_genko.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220822_bn_list_FFBE_genko_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220822_bn_list_FFBE_vision.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220831_bn_list_FF5_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220831_bn_list_FF5_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220831_bn_list_FF5_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220831_bn_list_FF5_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220831_bn_list_FF5_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220831_bn_list_FF5_tansaku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220831_bn_list_FF5_tansaku_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220909_bn_list_FF5_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220909_bn_list_FF5_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220909_bn_list_FF5_tansaku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220909_bn_list_FF5_vision.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220921_bn_list_FFBE_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220921_bn_list_FFBE_genko.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220921_bn_list_FFBE_genko_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220930_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220930_bn_list_FFBE_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220930_bn_list_FFBE_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220930_bn_list_FFBE_02_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220930_bn_list_FFBE_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220930_bn_list_FFBE_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220930_bn_list_masyou-3.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220930_bn_list_masyou-4.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220930_bn_list_masyou-4_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20220930_bn_list_masyou.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221011_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221011_bn_list_FFBE_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221011_bn_list_FFBE_vision.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221011_bn_list_FFBE_vision_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221021_bn_list_FF6_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221021_bn_list_FF6_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221021_bn_list_FFBE7th_present.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221031_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221031_bn_list_FFBE_crown1.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221031_bn_list_FFBE_crown2.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221031_bn_list_FFBE_crown2_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221031_bn_list_FFBE_weapon_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221110_bn_list_BlueMagic.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221110_bn_list_FF11_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221110_bn_list_FF11_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221110_bn_list_FF11_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221110_bn_list_FF11_weapon_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221120_bn_list_ROTO_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221120_bn_list_ROTO_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221120_bn_list_ROTO_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221120_bn_list_ROTO_chara_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221120_bn_list_ROTO_vision.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221120_bn_list_ROTO_weapon1.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221120_bn_list_ROTO_weapon1_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221120_bn_list_ROTO_weapon2.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221120_bn_list_ROTO_weapon2_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221122_bn_list_FF12_vision_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221122_bn_list_FF5_vision_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221122_bn_list_FF7RI_vision.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221122_bn_list_FF7RI_vision_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221122_bn_list_FF7R_vison.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221122_bn_list_FF7R_vison_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221122_bn_list_FFBE_vision_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_35thchoice.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_35thchoice_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_CCFF7R_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_CCFF7R_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_CCFF7R_weapon_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_FF7_Reno_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_FF7_Reno_vison_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_FF7_Sephiroth_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_FF7_Sonon_vision.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_FF7_Sonon_vision_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_FF7_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_FF7_reprint_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_FF7_reprint_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221130_bn_list_FFBE_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221209_bn_list_CCFF7R_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221209_bn_list_CCFF7R_01_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221209_bn_list_CCFF7R_vision.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221209_bn_list_CCFF7R_vision_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221209_bn_list_CCFF7R_weapon1_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221209_bn_list_CCFF7R_weapon2_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221209_bn_list_FF7_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221209_bn_list_FF7_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221220_bn_list_LoM_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221220_bn_list_LoM_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221220_bn_list_seiken_crown1.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221220_bn_list_seiken_crown2.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221220_bn_list_seiken_crown3.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221228_bn_list_FF8.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221228_bn_list_FF8_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221228_bn_list_FFBE_mogu.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20221228_bn_list_newyearkourin.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_2022_bn_list_masyou.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230111_bn_list_FF8_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230131_bn_list_FF0_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230131_bn_list_FF0_reprint_tansaku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230210_bn_list_FF0_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230217_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230228_bn_list_FF9_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230310_bn_list_FF9_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230310_bn_list_FF9_reprint_tansaku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230320_bn_list_WOTV_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230320_bn_list_WOTV_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230320_bn_list_WOTV_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230329_bn_list_FF13.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230329_bn_list_FF13_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230329_bn_list_FF6_crown_last.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230329_bn_list_rengoku0401.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230410_bn_list_FF13_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230410_bn_list_FF13_tansaku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230421_bn_list_FF10_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230421_bn_list_labyrinth.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230428_bn_list_FF10_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230428_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230511_bn_list_FF_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230511_bn_list_FF_tansaku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230519_bn_list_dai_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230519_bn_list_dai_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230519_bn_list_dai_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230519_bn_list_dai_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230519_bn_list_dai_weapon2.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230531_bn_list_dai_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230531_bn_list_dai_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230531_bn_list_dai_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230531_bn_list_dai_crown2.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230531_bn_list_dai_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230531_bn_list_dai_weapon2.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230612_bn_list_FF_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230620_bn_list_FF4_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230630_bn_list_FF6_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230630_bn_list_FFT_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230630_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230710_bn_list_FFT_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230710_bn_list_FFT_tansaku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230720_bn_list_seiken_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230720_bn_list_seiken_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230720_bn_list_seiken_vision.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230720_bn_list_seiken_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230720_bn_list_seiken_weapon2.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230731_bn_list_FF15.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230731_bn_list_FF15_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230810_bn_list_FF15_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230810_bn_list_FF15_tansaku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230821_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230831_bn_list_FA_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230831_bn_list_FA_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230831_bn_list_FA_crown2.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230831_bn_list_FA_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230911_bn_list_FA_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230911_bn_list_FA_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230911_bn_list_FA_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230919_bn_list_FFBE8th_sp.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230919_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230920_bn_list_FF14.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_20230920_bn_shingi.png": {
+"h": 240,
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20230930_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231010_bn_list_8th.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231010_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231031_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231031_bn_list_PE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231031_bn_list_PE_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231110_bn_list_WOTV_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231110_bn_list_WOTV_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231110_bn_list_evolve_WOTV.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231120_bn_list_evolve_xeno.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231120_bn_list_xeno.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231120_bn_list_xeno_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231120_bn_list_xeno_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231130_bn_list_xeno_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231130_bn_list_xeno_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231211_bn_list_FF10_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231220_bn_list_FF10_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231228_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231228_bn_list_newyear_present.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20231228_bn_list_newyearkourin.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_2023_bn_list_hametu.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240111_bn_list_evolve.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240111_bn_list_saga_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240111_bn_list_saga_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240111_bn_list_saga_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240111_bn_list_saga_weapon2.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240119_bn_list_evolve.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240119_bn_list_saga_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240119_bn_list_saga_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240119_bn_list_saga_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240131_bn_list_FF12_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240209_bn_list_FF12_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240219_bn_list_ROTO_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240219_bn_list_evolve_ROTO.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240219_bn_list_roto.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240219_bn_list_roto_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240228_bn_list_ROTO_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240228_bn_list_roto_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240228_bn_list_roto_chara.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240310_bn_list_FF2_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240318_bn_list_FF7_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240329_bn_list_FF7_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240329_bn_list_rengoku0401.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240411_bn_list_FF16_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240411_bn_list_rengoku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240411_bn_shingi.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240419_bn_list_FF16.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240419_bn_list_FF16_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240430_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240510_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240520_bn_list_FF3_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240531_bn_list_FF6_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240610_bn_list_FF6_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240620_bn_list_SO2_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240620_bn_list_SO2_evolve.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240620_bn_list_SO2_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240630_bn_list_FF10_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240710_bn_list_FF10_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240719_bn_list_WOTV_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240719_bn_list_WOTV_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240719_bn_list_WOTV_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240731_bn_list_FF15.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240731_bn_list_FF15_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240809_bn_list_FF15_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240819_bn_list_FFBE9th_sp.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240819_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240831_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240831_bn_list_mugen.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240911_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20240930_bn_list_FF13_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241002_bn_list_HUB_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241002_bn_list_HUB_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241002_bn_list_HUB_tansaku01_top.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241011_bn_list_FF13_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241022_bn_list_FFBE9th.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241031_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241111_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241120_bn_list_LoM_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241120_bn_list_VoM_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241120_bn_list_VoM_evolve.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241120_bn_list_VoM_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241130_bn_list_FF8_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241130_bn_list_otameshi_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241209_bn_list_FF8_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241227_bn_list_FF7.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241227_bn_list_FF7_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241227_bn_list_papuwa_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241227_bn_list_papuwa_evolve.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241227_bn_list_papuwa_sp.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20241227_bn_list_papuwa_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_2024_bn_list_boukoku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_2024_bn_list_kyukyoku.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250110_bn_list_FF7_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250120_bn_list_guruguru_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250120_bn_list_guruguru_evolve.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250120_bn_list_guruguru_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250131_bn_list_FF4_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250210_bn_list_FF4_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250220_bn_list_xeno_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250220_bn_list_xeno_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250220_bn_list_xeno_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250228_bn_list_FF9_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250310_bn_list_FF9_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250319_bn_list_FFBE.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250319_bn_list_WOTV_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250319_bn_list_WOTV_crown.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250319_bn_list_WOTV_weapon.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250331_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250331_bn_list_choice.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_20250331_bn_shingi.png": {
+"h": 240,
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250411_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250411_bn_list_FFBE_partyability.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250430_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250430_bn_list_FFBE_partyability.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250515_bn_list_FF5_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250530_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250530_bn_list_FFBE_partyability.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250616_bn_list_FFBE.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250616_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250630_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250715_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250731_bn_list_FFBE_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250815_bn_list_FFBE.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250901_bn_list_rensen.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250916_bn_list_FFBE.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250916_bn_list_rensen.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_20250930_bn_list_rensen.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_2025_bn_list_keisyou.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_bn_geneitoubatu_top.png": {
+"h": 180,
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_00001.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_00002.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_00003.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_00004.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_00005.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_00006_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_00009_02.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_00012.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_00013.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_00014_01.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_bonus.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_countdown0.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_countdown1.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_countdown10.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_countdown2.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_countdown3.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_countdown4.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_countdown5.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_countdown6.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_countdown7.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_countdown8.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_countdown9.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_list_dummy.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_bn_new_series_boss_top.png": {
+"h": 180,
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_bn_partyability_top.png": {
+"h": 180,
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_bn_rengoku-goku_top.png": {
+"h": 180,
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_rengoku_top.png": {
 "h": 180,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_top_00003.png": {
 "h": 240,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_bn_top_hero.png": {
+"h": 240,
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_bn_top_kadomatu.png": {
+"h": 240,
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_bn_toubatu_top.png": {
 "h": 180,
-"src": "global_same_name",
+"src": "jp_cpk_exact",
 "w": 640
 },
 "spd_ver780_bn_list_darkvisionsabyss.png": {
 "h": 240,
-"src": "spd_bn_list",
+"src": "jp_cpk_exact",
 "w": 640
 }
 },
-"note": "stand-in PNG sizes for build/frida/jp_offline.js banner feeding. Regenerate with python -I -X utf8 build/make_jp_art_dims.py after jp_banner_art.json changes. JP CPK bodies are encrypted; spd tiles are 640x240, gacha names use the Global same-name PNG. Entries whose byte size collides with a unit sprite sheet are omitted on purpose.",
+"note": "stand-in PNG sizes for jp_ui_override_art.c / jp_offline.js banner feeding. Regenerate with python -I -X utf8 build/make_jp_art_dims.py after jp_banner_art.json changes. Prefers exact byte-size JP PNGs (jp_cpk_banners, Discord JP dump), then spd 640x240 tiles, then Global same-name estimates. Entries whose byte size collides with a unit sprite sheet without exact JP dims are omitted on purpose.",
 "stats": {
 "collision_name_only": 0,
-"entries": 972,
-"global_same_name": 59,
-"recorded": 836,
-"spd_bn_list": 777,
-"unknown": 136
+"entries": 936,
+"global_same_name": 23,
+"jp_cpk_exact": 817,
+"jp_discord_exact": 19,
+"jp_discord_exif": 11,
+"recorded": 871,
+"spd_bn_list": 1,
+"unknown": 65
 },
 "version": 1
 }

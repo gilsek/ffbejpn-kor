@@ -37,6 +37,9 @@ FRIEND_VC_SUGGEST_TAG = 't6TEMSm0'   # FriendVisionCardInfoResponse(0, 5) (pairs
 FRIEND_VC_SEARCH_TAG = '34gR2aD9'    # FriendVisionCardInfoResponse(0, 4) (pairs with 2K05IxtX)
 FRIEND_LV_TAG = 'UaPBS5H0'
 DEFAULT_CAT = 'nvp'
+SELF_COMPANION_PREFIX = '99999000'
+SELF_COMPANION_IDS = frozenset('%s%d' % (SELF_COMPANION_PREFIX, i) for i in range(1, 6))
+REINFORCEMENT_SETTING_REQ = 'ZSq2y7EX'
 
 # Official F_SEASON_EVENT_GROUP_FRIEND_LV_MST (Ver39_v5aCt9ne.dat) thresholds:
 # Lv 1 (0..1), Lv 2 (2..3), Lv 3 (4..5), Lv 4 (6..7), Lv 5 (8..9),
@@ -206,6 +209,8 @@ def _load_ex_meta() -> dict:
     sub_recipes: dict[str, tuple[str, str]] = {}
     ex_stats_by_series: dict[str, list[tuple[int, int, int]]] = {}
     ex_sub_by_series: dict[str, list[tuple[int, str]]] = {}
+    ex_skill_by_id: dict[str, str] = {}
+    magic_ids: set[str] = set()
     try:
         import player_state as ps
         mst = ps._load_ndjson('F_UNIT_MST.ndjson', '3HriTp6B') or {}
@@ -243,10 +248,17 @@ def _load_ex_meta() -> dict:
             if 1 <= kind <= 6:
                 val = _int(r.get('xHZj7Va5'), 0) * max(1, _int(r.get('es0Yun3Z'), 1))
                 ex_stats_by_series.setdefault(s, []).append((kind - 1, val, step))
+            elif kind == 7:
+                bid = str(r.get('L3Nx1Jpb') or '').strip()
+                aid = str(r.get('xHZj7Va5') or '').strip()
+                if bid and aid:
+                    ex_skill_by_id[bid] = aid
             elif kind == 8:
                 rid = str(r.get('xHZj7Va5') or '')
                 if rid:
                     ex_sub_by_series.setdefault(s, []).append((step, rid))
+        magic_tbl = ps._load_ndjson('F_MAGIC_MST.ndjson', 'QV1HE7Wq') or {}
+        magic_ids = {str(k) for k in magic_tbl}
     except Exception:
         pass
     _EX_META = {
@@ -255,6 +267,8 @@ def _load_ex_meta() -> dict:
         'sub_recipes': sub_recipes,
         'ex_stats': ex_stats_by_series,
         'ex_sub': ex_sub_by_series,
+        'ex_skill_by_id': ex_skill_by_id,
+        'magic_ids': magic_ids,
     }
     return _EX_META
 
@@ -285,7 +299,7 @@ def _friend_ex_fields(uid: str, nv_ex: int, lv: int) -> tuple[list[int], str, st
     return exbonus, ','.join(skills), ','.join(subs), limit_ex
 
 
-def _reinforce_row(entry: dict) -> dict:
+def _reinforce_row(entry: dict, tab: str = '1') -> dict:
     import player_state as ps
     fid = str(entry.get('friend_id') or '')
     uid = str(entry.get('master_id') or '')
@@ -321,7 +335,7 @@ def _reinforce_row(entry: dict) -> dict:
         'EXf5G3Mk': '0',
         '80NUYFMJ': mat_wire,
         '93Y6evuT': equip_wire,
-        'Y58ENcB4': '1',
+        'Y58ENcB4': tab,
         'L8d0fqpT': str(entry.get('rank') or 200),
         'f8vk4JrD': str(entry.get('nv_ex_level') or 3),
     }
@@ -359,7 +373,7 @@ def _reinforce_row(entry: dict) -> dict:
     return row
 
 
-def _vc_info_row(entry: dict) -> dict | None:
+def _vc_info_row(entry: dict, tab: str = '1') -> dict | None:
     vc_id = str(entry.get('vision_card') or '')
     if not vc_id:
         return None
@@ -370,7 +384,7 @@ def _vc_info_row(entry: dict) -> dict | None:
         'gXb32xzQ': _vc_key(fid, vc_id),
         'm3Wghr1j': fid,
         'og2GHy49': fid + '1',
-        'Y58ENcB4': '1',
+        'Y58ENcB4': tab,
         '7wV3QZ80': str(vc_lv),
         'B6H34Mea': '0',
         'X9ABM7En': '0',
@@ -414,22 +428,409 @@ def _suggest_entries(state: dict, selected_cat: str) -> list[dict]:
     ]
 
 
-def _vc_rows(entries: list[dict]) -> list[dict]:
-    known: dict[str, dict] = {}
+def _vc_rows(entries: list[dict], tab: str = '1') -> list[dict]:
+    known: dict[tuple[str, str], dict] = {}
     for entry in entries:
-        vrow = _vc_info_row(entry)
+        vrow = _vc_info_row(entry, tab=tab)
         if vrow is not None:
-            known[vrow['gXb32xzQ']] = vrow
+            known[(str(vrow.get('Y58ENcB4') or '1'), str(vrow['gXb32xzQ']))] = vrow
     return list(known.values())
 
 
+def _attach_vc_rows(out: dict, tag: str, rows: list[dict]) -> None:
+    known: dict[tuple[str, str], dict] = {}
+    for vrow in rows:
+        if isinstance(vrow, dict) and vrow.get('gXb32xzQ'):
+            known[(str(vrow.get('Y58ENcB4') or '1'), str(vrow['gXb32xzQ']))] = vrow
+    if known:
+        out[tag] = list(known.values())
+    else:
+        out.pop(tag, None)
+
+
 def _attach_vc_tag(out: dict, tag: str, entries: list[dict]) -> None:
-    out.pop(VCINFO_LEGACY_TAG, None)
-    if not entries:
-        return
-    rows = _vc_rows(entries)
-    if rows:
-        out[tag] = rows
+    _attach_vc_rows(out, tag, _vc_rows(entries) if entries else [])
+
+
+def _slot_values(raw, size: int = 6) -> list[str]:
+    if isinstance(raw, dict):
+        return [str(raw.get(str(i), raw.get(i, '0')) or '0') for i in range(1, size + 1)]
+    if isinstance(raw, list):
+        vals = [str(v or '0') for v in raw]
+        return (vals + ['0'] * size)[:size]
+    return ['0'] * size
+
+
+def _materia_values(raw) -> list[str]:
+    if isinstance(raw, list):
+        vals = [str(v or '0') for v in raw]
+        return vals if len(vals) >= 4 else vals + ['0'] * (4 - len(vals))
+    if isinstance(raw, dict):
+        top = max((int(k) for k in raw if str(k).isdigit()), default=4)
+        size = max(4, top)
+        return [str(raw.get(str(i), raw.get(i, '0')) or '0') for i in range(1, size + 1)]
+    return ['0'] * 4
+
+
+def _resolve_owned_vc(raw_val, by_uid: dict[str, dict], by_mid: dict[str, dict]) -> dict | None:
+    text = str(raw_val or '').strip()
+    if not text or text in ('0', '0-0'):
+        return None
+    parts = [p.strip() for p in text.split('-') if p.strip() and p.strip() != '0']
+    if not parts:
+        return None
+    for tok in parts:
+        vc = by_uid.get(tok)
+        if vc is not None:
+            return vc
+    for tok in parts:
+        vc = by_mid.get(tok)
+        if vc is not None:
+            return vc
+    return None
+
+
+def _custom_weapon_wire(customs: dict, eq_ids: list[str]) -> str:
+    if not isinstance(customs, dict) or not customs:
+        return ''
+    seen: set[str] = set()
+    entries: list[str] = []
+    for raw_id in eq_ids:
+        cid = str(raw_id or '').strip()
+        if not cid or cid == '0' or cid in seen or cid not in customs:
+            continue
+        seen.add(cid)
+        rec = customs.get(cid)
+        if not isinstance(rec, dict):
+            continue
+        base_id = str(rec.get('base_item_id') or '').strip()
+        if not base_id:
+            continue
+        parts = [cid, base_id]
+        for tok in str(rec.get('ex_learn') or '').split(','):
+            tok = tok.strip()
+            if ':' in tok:
+                stype, aid = tok.split(':', 1)
+                stype, aid = stype.strip(), aid.strip()
+                if stype.isdigit() and aid.isdigit() and int(aid) > 0:
+                    parts.append('%s@%s' % (stype, aid))
+        entries.append(':'.join(parts))
+    return ','.join(entries)
+
+
+def self_companion_entries(player=None) -> list[dict]:
+    """Build up to 5 self-companion entries from special_party('7') deck 0 (slots 0..4 -> tabs 1..5).
+
+    Synthetic IDs '999990001'..'999990005' are never stored in exvius_friends['relations'] or
+    returned by load_friends().
+    """
+    import player_state as ps
+    if player is None:
+        from ffbe_state import State
+        player = State.player
+    if player is None or not isinstance(getattr(player, 'data', None), dict):
+        return []
+    data = player.data
+    special7 = ((data.get('party') or {}).get('special') or {}).get('7')
+    if not isinstance(special7, dict) or not special7.get('user_edited'):
+        return []
+    decks = special7.get('decks') or []
+    deck0 = next((d for d in decks if isinstance(d, dict) and str(d.get('id')) == '0'), None)
+    if deck0 is None:
+        return []
+    members = deck0.get('members') or []
+    if not members:
+        return []
+
+    raw_units = data.get('roster')
+    if isinstance(raw_units, list):
+        roster_by_id = {
+            str(u.get('instance_id')): u
+            for u in raw_units
+            if isinstance(u, dict) and u.get('instance_id') is not None
+        }
+    elif isinstance(data.get('units'), dict):
+        roster_by_id = {str(k): v for k, v in data['units'].items() if isinstance(v, dict)}
+    else:
+        roster_by_id = {}
+
+    vc_by_uid: dict[str, dict] = {}
+    vc_by_mid: dict[str, dict] = {}
+    raw_vcs = data.get('vision_cards')
+    vc_iter = raw_vcs.values() if isinstance(raw_vcs, dict) else (raw_vcs or ())
+    for vc in vc_iter:
+        if not isinstance(vc, dict):
+            continue
+        vid = str(vc.get('vc_id') or '').strip()
+        uvid = str(vc.get('user_vc_id') or '').strip()
+        if uvid:
+            vc_by_uid[uvid] = vc
+        if vid and vid not in vc_by_mid:
+            vc_by_mid[vid] = vc
+
+    beasts_by_id: dict[str, dict] = {}
+    raw_beasts = data.get('beasts')
+    if isinstance(raw_beasts, dict):
+        beasts_by_id = {str(k): v for k, v in raw_beasts.items() if isinstance(v, dict)}
+    elif isinstance(raw_beasts, list):
+        for b in raw_beasts:
+            if isinstance(b, dict) and b.get('esper_id') is not None:
+                beasts_by_id[str(b['esper_id'])] = b
+
+    deck0_equips = (special7.get('deck_equips') or {}).get('0')
+    if not isinstance(deck0_equips, dict):
+        deck0_equips = {}
+    deck0_bs = deck0.get('brave_shift') if isinstance(deck0.get('brave_shift'), dict) else {}
+    beast_deck0 = (special7.get('beast_decks') or {}).get('0')
+    customs = ((data.get('exvius_equip_grow') or {}).get('custom') or {})
+    sub_block = data.get('exvius_sublimation') or {}
+    sub_skills_map = sub_block.get('skills') or {}
+    sub_slots_map = sub_block.get('slots') or {}
+    exbonus_units = (data.get('exvius_exbonus') or {}).get('units') or {}
+
+    player_name = str(((data.get('identity') or {}).get('handle_name')) or 'Rain')
+    emblem_id = _int((data.get('profile') or {}).get('player_emblem_id'), 0)
+    rank = max(1, _int((data.get('rank') or {}).get('level'), 1))
+    meta = _load_ex_meta()
+
+    out: list[dict] = []
+    seen_slots: set[int] = set()
+    ordered_members = sorted(
+        (m for m in members if isinstance(m, dict)),
+        key=lambda m: _int(m.get('disp_order'), 99),
+    )
+    for member in ordered_members:
+        slot = _int(member.get('disp_order'), -1)
+        if not (0 <= slot < 5) or slot in seen_slots:
+            continue
+        iid = str(member.get('instance_id') or member.get('id') or '').strip()
+        unit = roster_by_id.get(iid)
+        if unit is None:
+            continue
+        uid = str(unit.get('master_id') or '').strip()
+        if not uid:
+            continue
+        seen_slots.add(slot)
+
+        fid = '%s%d' % (SELF_COMPANION_PREFIX, slot + 1)
+        tab = str(slot + 1)
+        synth_uid = fid + '1'
+        display_name = '%s [슬롯%d]' % (player_name, slot + 1)
+
+        lv = max(1, _int(unit.get('level'), 1))
+        nv_ex = _int(unit.get('nv_ex_level'), 0)
+        limit_ex = _int(unit.get('limit_ex_lv'), 0)
+        try:
+            import jp_multi_lb
+            lb_lv = jp_multi_lb.clamp_lb_level(uid, unit.get('lb_level'))
+        except Exception:
+            lb_lv = _int(unit.get('lb_level'), 0)
+            if lb_lv < 1 and ps.limit_burst(uid):
+                lb_lv = 1
+        lb_exp = _int(unit.get('lb_exp'), 0)
+
+        raw_deck_loadout = deck0_equips.get(iid)
+        if isinstance(raw_deck_loadout, dict):
+            loadout = dict(unit)
+            loadout.update(raw_deck_loadout)
+        else:
+            loadout = unit
+        norm_vc = _resolve_owned_vc(loadout.get('vision_card'), vc_by_uid, vc_by_mid)
+        shift_vc_cand = _resolve_owned_vc(loadout.get('shift_vision_card'), vc_by_uid, vc_by_mid)
+        has_shift = bool(
+            loadout.get('shift_equipment')
+            or loadout.get('shift_materia')
+            or shift_vc_cand is not None
+        )
+        eq_norm = _slot_values(loadout.get('equipment'), 6)
+        eq_bs = _slot_values(loadout.get('shift_equipment'), 6) if has_shift else []
+        equip_wire = _pack_slots(eq_norm)
+        if has_shift:
+            equip_wire += '|' + _pack_slots(eq_bs)
+
+        mat_norm = _materia_values(loadout.get('materia'))
+        mat_wire = _pack_slots(mat_norm)
+        if has_shift:
+            mat_bs = _materia_values(loadout.get('shift_materia'))
+            mat_wire += '|' + _pack_slots(mat_bs)
+
+        row: dict[str, str] = {
+            'm3Wghr1j': fid,
+            '9qh17ZUf': display_name,
+            'n69quiCJ': str(emblem_id),
+            'og2GHy49': synth_uid,
+            ps.UNIT_KEY: uid,
+            '10fNKueF': str(lv),
+            ps.TEAM_NEED_EXP: '0',
+            'X9ABM7En': '0',
+            'a71oxzCH': str(lb_lv),
+            'EXf5G3Mk': str(lb_exp),
+            '80NUYFMJ': mat_wire,
+            '93Y6evuT': equip_wire,
+            'Y58ENcB4': tab,
+            'L8d0fqpT': str(rank),
+            'f8vk4JrD': str(nv_ex),
+            'P8S2IV7C': str(limit_ex),
+        }
+
+        for token, point in zip(('f17L8wuX', 'o6m7L38B'), unit.get('affinity_points') or ()):
+            if str(point).isdigit():
+                row[token] = str(point)
+
+        base_stats = ps.unit_stats(uid, lv)
+        pots = unit.get('stat_pots') or [0] * 6
+        doors = unit.get('stat_doors') or [0] * 6
+        ex_st = ps.unit_ex_stats(unit)
+        exbonus = unit.get('exbonus_stats') or [0] * 6
+        if not any(exbonus):
+            eb_details = (exbonus_units.get(iid) or {}).get('details')
+            if isinstance(eb_details, dict) and eb_details:
+                exbonus = ps.exbonus_status_bonus(uid, eb_details)
+        for idx, tok in enumerate(ps.STAT_TOKENS):
+            row[tok] = '%d-%d-%d-%d-%d' % (
+                _int(base_stats[idx], 0),
+                _int(pots[idx], 0),
+                _int(doors[idx], 0),
+                _int(ex_st[idx], 0),
+                _int(exbonus[idx], 0),
+            )
+
+        # EX unlocked skills (LKfgs12C): series NV-EX level unlocks + acquired EX-bonus kind-7 skills
+        series = meta['unit_series'].get(uid, '')
+        unlocked_skills: list[str] = []
+        seen_sk: set[str] = set()
+        if series:
+            for ex_req, sid in meta['series_skills'].get(series, ()):
+                if ex_req <= nv_ex and sid not in seen_sk:
+                    seen_sk.add(sid)
+                    unlocked_skills.append('0:' + sid)
+        eb_details = (exbonus_units.get(iid) or {}).get('details')
+        if isinstance(eb_details, dict):
+            for bid, cnt in eb_details.items():
+                if _int(cnt, 0) > 0:
+                    aid = meta['ex_skill_by_id'].get(str(bid))
+                    if aid and aid not in seen_sk:
+                        seen_sk.add(aid)
+                        unlocked_skills.append('0:' + aid)
+        if unlocked_skills:
+            row['LKfgs12C'] = ','.join(unlocked_skills)
+
+        # Sublimation / Crown awakenings (7prvxi90) & slot bitmask (T9Apq5fS)
+        unit_subs = sub_skills_map.get(iid)
+        if isinstance(unit_subs, dict) and unit_subs:
+            sub_parts = []
+            magic_ids = meta['magic_ids']
+            for root_id, new_id in unit_subs.items():
+                r_s, n_s = str(root_id or '').strip(), str(new_id or '').strip()
+                if r_s and n_s:
+                    stype = '1' if r_s in magic_ids else '2'
+                    sub_parts.append('%s:%s:%s' % (stype, r_s, n_s))
+            if sub_parts:
+                row['7prvxi90'] = ','.join(sub_parts)
+        if iid in sub_slots_map:
+            row['T9Apq5fS'] = str(_int(sub_slots_map[iid], 0))
+
+        # Brave Shift starting form flag (w1JG7i9j)
+        if iid in deck0_bs:
+            bs_flag = _int(deck0_bs.get(iid), 0)
+        elif 'brave_shift' in loadout:
+            bs_flag = _int(loadout.get('brave_shift'), 0)
+        else:
+            bs_flag = _int(unit.get('brave_shift'), 0)
+        if bs_flag == 1:
+            row['w1JG7i9j'] = '%s:1' % synth_uid
+
+        if loadout.get('skin_id') not in (None, ''):
+            row['2c8nqLrM'] = str(loadout['skin_id'])
+
+        # Item World custom weapon abilities (7yPoWe4Z) across normal & shift equipment
+        cw_wire = _custom_weapon_wire(customs, eq_norm + eq_bs)
+        if cw_wire:
+            row['7yPoWe4Z'] = cw_wire
+
+        # Esper & Esper Board (XZ4Kh7Ic + Th31onuv; never set i5pd8xr3)
+        esper_id = 0
+        if isinstance(beast_deck0, list) and slot < len(beast_deck0):
+            esper_id = _int(beast_deck0[slot], 0)
+        elif isinstance(beast_deck0, dict):
+            esper_id = _int(beast_deck0.get(str(slot), beast_deck0.get(slot)), 0)
+        if esper_id > 0:
+            beast = beasts_by_id.get(str(esper_id))
+            if beast is not None:
+                erar = max(1, _int(beast.get('rarity'), 1))
+                elv = max(1, _int(beast.get('level'), 1))
+                bst = ps.beast_stats(esper_id, erar, elv)
+                if bst and any(bst):
+                    row['XZ4Kh7Ic'] = ','.join(str(v) for v in ([esper_id, erar, elv] + list(bst)))
+                    board = str(beast.get('board') or '').strip()
+                    if board:
+                        row['Th31onuv'] = board
+
+        # Companion Vision Cards (9iW4xAFL) with synthetic keys f'{fid}_0' / f'{fid}_1'
+        vc_rows: list[dict] = []
+        shift_vc = shift_vc_cand if has_shift else None
+        if norm_vc is not None:
+            vc_rows.append({
+                '5giCMUd2': str(norm_vc['vc_id']),
+                'gXb32xzQ': '%s_0' % fid,
+                'm3Wghr1j': fid,
+                'og2GHy49': synth_uid,
+                'Y58ENcB4': tab,
+                '7wV3QZ80': str(max(1, _int(norm_vc.get('level'), 1))),
+                'B6H34Mea': str(_int(norm_vc.get('exp'), 0)),
+                'X9ABM7En': str(_int(norm_vc.get('total_exp'), 0)),
+            })
+        if shift_vc is not None:
+            vc_rows.append({
+                '5giCMUd2': str(shift_vc['vc_id']),
+                'gXb32xzQ': '%s_1' % fid,
+                'm3Wghr1j': fid,
+                'og2GHy49': synth_uid,
+                'Y58ENcB4': tab,
+                '7wV3QZ80': str(max(1, _int(shift_vc.get('level'), 1))),
+                'B6H34Mea': str(_int(shift_vc.get('exp'), 0)),
+                'X9ABM7En': str(_int(shift_vc.get('total_exp'), 0)),
+            })
+        if norm_vc is not None and shift_vc is not None:
+            row['5giCMUd2'] = str(norm_vc['vc_id'])
+            row['nQ1iAGf3'] = '0-%s_0|0-%s_1' % (fid, fid)
+        elif norm_vc is not None:
+            row['5giCMUd2'] = str(norm_vc['vc_id'])
+            row['nQ1iAGf3'] = '0-%s_0' % fid
+        elif shift_vc is not None:
+            row['5giCMUd2'] = str(shift_vc['vc_id'])
+            row['nQ1iAGf3'] = '0-0|0-%s_1' % fid
+
+        # 9Tbns0eI commits the object on client readParam — keep it last.
+        row['9Tbns0eI'] = fid
+        out.append({
+            'slot': slot,
+            'tab': tab,
+            'friend_id': fid,
+            'instance_id': synth_uid,
+            'source_instance_id': iid,
+            'master_id': uid,
+            'level': lv,
+            'display_name': display_name,
+            'row': row,
+            'vc_rows': vc_rows,
+        })
+    return out
+
+
+def _self_detail_row(entry: dict, category: int, now: str) -> dict:
+    row = dict(entry['row'])
+    owner = row.pop('9Tbns0eI', entry['friend_id'])
+    row.update({
+        'K3BV17gk': str(category),
+        'Utx8P1Qo': '10',
+        '4p8h7i9g': now,
+        'G8mtXbf6': now,
+        'X6jT6zrQ': '',
+        '8zE6w9RP': '0',
+    })
+    row['9Tbns0eI'] = owner
+    return row
 
 
 def _ope(out: dict, deleted: str = '') -> dict:
@@ -534,21 +935,76 @@ def friend_list(spec, req):
     return _ope(out)
 
 
+def _populate_all_tab_reinforcements(out: dict, by_tab: dict[str, dict], acc_units: list[dict]) -> None:
+    out.pop('9Tp2fiyB', None)
+    out.pop(VCINFO_TAG, None)
+    out.pop(VCINFO_LEGACY_TAG, None)
+
+    slot1 = by_tab.get('1')
+    pzf_rows = ([dict(slot1['row'])] if slot1 is not None else []) + [_reinforce_row(u, tab='1') for u in acc_units]
+    tab1_vc = (list(slot1['vc_rows']) if slot1 is not None else []) + _vc_rows(acc_units, tab='1')
+    out['pzf5se6V'] = pzf_rows
+    _attach_vc_rows(out, VCINFO_TAG, tab1_vc)
+
+    extra_rows: list[dict] = []
+    extra_vc: list[dict] = []
+    for tab in ('2', '3', '4', '5'):
+        entry = by_tab.get(tab)
+        if entry is not None:
+            extra_rows.append(dict(entry['row']))
+            extra_vc.extend(entry['vc_rows'])
+        extra_rows.extend(_reinforce_row(u, tab=tab) for u in acc_units)
+        extra_vc.extend(_vc_rows(acc_units, tab=tab))
+    if extra_rows:
+        out['9Tp2fiyB'] = extra_rows
+    _attach_vc_rows(out, VCINFO_LEGACY_TAG, extra_vc)
+
+
 def friend_reinforcements(spec, req):
     state = _state()
     _write_menu(state)
     accepted = _accepted_entries(state)
+    acc_units = [u for u, _ in accepted]
+    self_entries = self_companion_entries()
+    by_tab = {e['tab']: e for e in self_entries}
+
+    node = (
+        (req.get('I53AVzSo') or [{}])[0]
+        if isinstance(req, dict) and isinstance(req.get('I53AVzSo'), list) and req.get('I53AVzSo')
+        else {}
+    )
+    req_tab = str((node or {}).get('Y58ENcB4') or '').strip()
+
     now = _now()
     out = dict(spec) if isinstance(spec, dict) else {}
-    out.pop('9Tp2fiyB', None)
-    out.pop(VCINFO_TAG, None)
-    out['pzf5se6V'] = [_reinforce_row(u) for u, _ in accepted]
+
+    if req_tab in ('1', '2', '3', '4', '5'):
+        out.pop('9Tp2fiyB', None)
+        out.pop(VCINFO_TAG, None)
+        out.pop(VCINFO_LEGACY_TAG, None)
+        entry = by_tab.get(req_tab)
+        pzf_rows = ([dict(entry['row'])] if entry is not None else []) + [
+            _reinforce_row(u, tab=req_tab) for u in acc_units
+        ]
+        vc_rows = (list(entry['vc_rows']) if entry is not None else []) + _vc_rows(acc_units, tab=req_tab)
+        out['pzf5se6V'] = pzf_rows
+        _attach_vc_rows(out, VCINFO_TAG, vc_rows)
+    else:
+        # Full load / MissionEnd refresh (req_tab == '-1' or omitted):
+        # Tab 1 goes in pzf5se6V + 9iW4xAFL (clearing); Tabs 2..5 ride 9Tp2fiyB + 2MKHk9cg (non-clearing).
+        _populate_all_tab_reinforcements(out, by_tab, acc_units)
+
     out['56gJBnVh'] = [_friend_list_row(u, rel, 1, now) for u, rel in accepted]
-    acc_units = [u for u, _ in accepted]
-    _attach_vc_tag(out, VCINFO_TAG, acc_units)
     _attach_vc_tag(out, FRIEND_VC_LIST_TAG, acc_units)
     out[FRIEND_LV_TAG] = [_friend_lv_row(state)]
     return _ope(out)
+
+
+def reinforcement_setting(spec, req):
+    """ReinforcementSettingRequest (ZSq2y7EX): return updated reinforcements + LhVz6aD2 projection."""
+    out = friend_reinforcements(spec, req)
+    out.setdefault('LhVz6aD2', [{}])
+    return out
 
 
 def friend_search(spec, req):
@@ -567,11 +1023,21 @@ def friend_search(spec, req):
 
 
 def friend_detail(spec, req):
-    cat = _load_catalog()
-    state = _state()
     target = _target(req)
     node = (req.get('I53AVzSo') or [{}])[0] if isinstance(req.get('I53AVzSo'), list) and req.get('I53AVzSo') else {}
     category = _int((node or {}).get('K3BV17gk'), 1)
+    if target in SELF_COMPANION_IDS:
+        out = dict(spec) if isinstance(spec, dict) else {}
+        entry = next((e for e in self_companion_entries() if e['friend_id'] == target), None)
+        if entry is not None:
+            cat_val = category if category in (1, 2, 3, 4, 5) else 1
+            out['2vuhy0Ex'] = [_self_detail_row(entry, cat_val, _now())]
+            _attach_vc_rows(out, FRIEND_VC_DETAIL_TAG, entry['vc_rows'])
+        else:
+            out['2vuhy0Ex'] = []
+        return out
+    cat = _load_catalog()
+    state = _state()
     entry = cat['by_id'].get(target)
     if entry is None or category not in (1, 2, 3, 4, 5):
         return _refuse(spec, 'unknown friend detail target %r/%r' % (target, category))
@@ -611,16 +1077,14 @@ def friend_request(spec, req):
     now = _now()
     accepted = _accepted_entries(state)
     cands = _suggest_entries(state, _selected_cat())
+    by_tab = {e['tab']: e for e in self_companion_entries()}
     from exvius_actions import _refresh
     out = dict(spec) if isinstance(spec, dict) else {}
-    out.pop('9Tp2fiyB', None)
-    out.pop(VCINFO_TAG, None)
     out['2vuhy0Ex'] = [_friend_list_row(entry, state['relations'][target], 1, now)]
     out['56gJBnVh'] = [_friend_list_row(u, r, 1, now) for u, r in accepted]
     out['f6yGgCj2'] = [_friend_list_row(u, {}, 5, now) for u in cands]
-    out['pzf5se6V'] = [_reinforce_row(u) for u, _ in accepted]
     acc_units = [u for u, _ in accepted]
-    _attach_vc_tag(out, VCINFO_TAG, acc_units)
+    _populate_all_tab_reinforcements(out, by_tab, acc_units)
     _attach_vc_tag(out, FRIEND_VC_LIST_TAG, acc_units)
     _attach_vc_tag(out, FRIEND_VC_SUGGEST_TAG, cands)
     _attach_vc_tag(out, FRIEND_VC_DETAIL_TAG, [entry])
@@ -659,6 +1123,20 @@ def friend_agree(spec, req):
 def friend_delete(spec, req):
     state = _state()
     target = _target(req)
+    if target in SELF_COMPANION_IDS:
+        now = _now()
+        accepted = _accepted_entries(state)
+        acc_units = [u for u, _ in accepted]
+        cands = _suggest_entries(state, _selected_cat())
+        by_tab = {e['tab']: e for e in self_companion_entries()}
+        out = dict(spec) if isinstance(spec, dict) else {}
+        out['56gJBnVh'] = [_friend_list_row(u, r, 1, now) for u, r in accepted]
+        out['f6yGgCj2'] = [_friend_list_row(u, {}, 5, now) for u in cands]
+        _populate_all_tab_reinforcements(out, by_tab, acc_units)
+        _attach_vc_tag(out, FRIEND_VC_LIST_TAG, acc_units)
+        _attach_vc_tag(out, FRIEND_VC_SUGGEST_TAG, cands)
+        out[FRIEND_LV_TAG] = [_friend_lv_row(state)]
+        return _ope(out, deleted='')
     if target not in state['relations'] or not _writable():
         return _refuse(spec, 'delete unknown friend %r' % target)
     state['relations'].pop(target, None)
@@ -668,15 +1146,13 @@ def friend_delete(spec, req):
     now = _now()
     accepted = _accepted_entries(state)
     cands = _suggest_entries(state, _selected_cat())
+    by_tab = {e['tab']: e for e in self_companion_entries()}
     from exvius_actions import _refresh
     out = dict(spec) if isinstance(spec, dict) else {}
-    out.pop('9Tp2fiyB', None)
-    out.pop(VCINFO_TAG, None)
     out['56gJBnVh'] = [_friend_list_row(u, r, 1, now) for u, r in accepted]
-    out['pzf5se6V'] = [_reinforce_row(u) for u, _ in accepted]
-    out['f6yGgCj2'] = [_friend_list_row(u, {}, 5, now) for u in cands]
     acc_units = [u for u, _ in accepted]
-    _attach_vc_tag(out, VCINFO_TAG, acc_units)
+    out['f6yGgCj2'] = [_friend_list_row(u, {}, 5, now) for u in cands]
+    _populate_all_tab_reinforcements(out, by_tab, acc_units)
     _attach_vc_tag(out, FRIEND_VC_LIST_TAG, acc_units)
     _attach_vc_tag(out, FRIEND_VC_SUGGEST_TAG, cands)
     out[FRIEND_LV_TAG] = [_friend_lv_row(state)]
@@ -688,9 +1164,16 @@ def friend_refuse(spec, req):
 
 
 def friend_favorite(spec, req):
+    target = _target(req)
+    if target in SELF_COMPANION_IDS:
+        out = dict(spec) if isinstance(spec, dict) else {}
+        entry = next((e for e in self_companion_entries() if e['friend_id'] == target), None)
+        if entry is not None:
+            out['2vuhy0Ex'] = [_self_detail_row(entry, 1, _now())]
+            _attach_vc_rows(out, FRIEND_VC_DETAIL_TAG, entry['vc_rows'])
+        return out
     cat = _load_catalog()
     state = _state()
-    target = _target(req)
     node = (req.get('I53AVzSo') or [{}])[0] if isinstance(req.get('I53AVzSo'), list) and req.get('I53AVzSo') else {}
     flag = _int((node or {}).get('8zE6w9RP'), -1)
     if target not in cat['by_id'] or target not in state['relations'] or flag not in (0, 1) or not _writable():
@@ -710,6 +1193,7 @@ _HANDLERS = {
     'a2d6omAy': friend_delete,          # FriendDeleteRequest
     'u7Id4bMg': friend_list,            # FriendListRequest
     'AJhnI37s': friend_reinforcements,  # GetReinforcementInfoRequest
+    REINFORCEMENT_SETTING_REQ: reinforcement_setting,  # ReinforcementSettingRequest
     '7kG0JAvE': friend_detail,          # FriendDetailRequest
     '1oE3Fwn4': friend_favorite,        # FriendFavoriteRequest
     '3siZRSU4': friend_search,          # FriendSearchRequest
@@ -790,6 +1274,41 @@ def install(server):
     ff.load_friends = load_friends
     ff.serve_friends = serve_friends
     pl.serve_friends = serve_friends
+
+    try:
+        import exvius_actions_modes as modes
+        if not getattr(modes._helper, '_jp_friends_wrapped', False):
+            orig_helper = modes._helper
+
+            def _helper_with_self_companions(op):
+                fri = str(op.get('dUX7Pt5i') or '')
+                guest = str(op.get('w40YsHIz') or '')
+                modes._need(not (fri and guest), 'two selected helpers')
+                helper = fri or guest
+                if helper in SELF_COMPANION_IDS:
+                    entry = next((e for e in self_companion_entries() if e['friend_id'] == helper), None)
+                    modes._need(entry is not None, 'helper is not in the offline friend roster')
+                    sent_mid = str(op.get('qLke7K8f') or '').strip()
+                    resolved_mid = sent_mid or str(entry['master_id'])
+                    modes._need(
+                        resolved_mid == str(entry['master_id']),
+                        'helper master ID mismatch',
+                    )
+                    own = str(op.get('ATkxpa3b') or '')
+                    if own:
+                        from ffbe_state import State
+                        modes._need(
+                            any(str(u['instance_id']) == own for u in State.player.data['roster']),
+                            'own helper is not owned',
+                        )
+                    modes._number(op.get('0XUs3Tv6', 0))
+                    return helper
+                return orig_helper(op)
+
+            _helper_with_self_companions._jp_friends_wrapped = True
+            modes._helper = _helper_with_self_companions
+    except ImportError:
+        pass
 
     cat = _load_catalog()
     _INSTALLED = True

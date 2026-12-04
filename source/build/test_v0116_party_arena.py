@@ -30,6 +30,7 @@ import exvius_arena as ar  # noqa: E402
 import ffbe_player as fp  # noqa: E402
 import ffbe_state as fs  # noqa: E402
 import jp_compat  # noqa: E402
+import jp_equip_grow as eg  # noqa: E402
 import player_state as ps  # noqa: E402
 
 ps.MST_DIR = str(JP_MST)
@@ -193,17 +194,18 @@ class MultiPartyEquipAndArenaTests(unittest.TestCase):
         p.data['party']['decks'][0]['members'] = [{'member_type': 1, 'disp_order': 0, 'instance_id': uid0}]
         p.data['party']['decks'][1]['members'] = [{'member_type': 1, 'disp_order': 0, 'instance_id': uid1}]
         p.data.setdefault('inventory', {}).setdefault('equipment', []).append({'item_id': '302000100', 'count': 1})
-        p.data.setdefault('exvius_equip_grow', {}).setdefault('custom', {})['1000000001'] = {
+        cid = str(eg.CUSTOM_OFFSET + 1)
+        p.data.setdefault('exvius_equip_grow', {}).setdefault('custom', {})[cid] = {
             'base_id': '302000100', 'ex_learn': '',
         }
 
         # Equip 1-copy sword + custom weapon on u0 in deck 0
         ea.HANDLERS['pB3st6Tg']({}, {
-            'Er92Kdhm': [{'xBi3L6yR': '1', 'r21y0YzS': '0', '93Y6evuT': f'{uid0}:1-302000100@2-1000000001'}],
+            'Er92Kdhm': [{'xBi3L6yR': '1', 'r21y0YzS': '0', '93Y6evuT': f'{uid0}:1-302000100@2-{cid}'}],
         })
         # Equip the SAME 1-copy sword + custom weapon on u1 in deck 1
         ea.HANDLERS['pB3st6Tg']({}, {
-            'Er92Kdhm': [{'xBi3L6yR': '1', 'r21y0YzS': '1', '93Y6evuT': f'{uid1}:1-302000100@2-1000000001'}],
+            'Er92Kdhm': [{'xBi3L6yR': '1', 'r21y0YzS': '1', '93Y6evuT': f'{uid1}:1-302000100@2-{cid}'}],
         })
 
         # Verify deck 0 and deck 1 each keep their own assignments regardless of active_deck
@@ -212,18 +214,18 @@ class MultiPartyEquipAndArenaTests(unittest.TestCase):
             rows = p._equip_rows()
             d0 = {r['og2GHy49']: r['93Y6evuT'] for r in rows if r['r21y0YzS'] == '0'}
             d1 = {r['og2GHy49']: r['93Y6evuT'] for r in rows if r['r21y0YzS'] == '1'}
-            self.assertIn('1-302000100@2-1000000001', d0.get(uid0, ''))
+            self.assertIn(f'1-302000100@2-{cid}', d0.get(uid0, ''))
             self.assertNotIn('302000100', d0.get(uid1, ''))
-            self.assertIn('1-302000100@2-1000000001', d1.get(uid1, ''))
+            self.assertIn(f'1-302000100@2-{cid}', d1.get(uid1, ''))
             self.assertNotIn('302000100', d1.get(uid0, ''))
 
         # Same-deck custom weapon duplicate must still be refused
         p.data['party']['decks'][0]['members'].append({'member_type': 0, 'disp_order': 1, 'instance_id': uid1})
         ea.HANDLERS['pB3st6Tg']({}, {
-            'Er92Kdhm': [{'xBi3L6yR': '1', 'r21y0YzS': '0', '93Y6evuT': f'{uid1}:1-1000000001'}],
+            'Er92Kdhm': [{'xBi3L6yR': '1', 'r21y0YzS': '0', '93Y6evuT': f'{uid1}:1-{cid}'}],
         })
         d0_after = {r['og2GHy49']: r['93Y6evuT'] for r in p._equip_rows() if r['r21y0YzS'] == '0'}
-        self.assertNotIn('1000000001', d0_after.get(uid1, ''))
+        self.assertNotIn(cid, d0_after.get(uid1, ''))
 
     def test_multi_deck_semicolon_unit_equip_request(self):
         p = _fresh_player()

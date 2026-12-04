@@ -28,7 +28,24 @@ SITES_DIR = SP_DIR / 'sites'
 OUT = ROOT / 'build/out/ios_static_patch'
 GEN = OUT / 'gen'
 ADDR_MAP_JSON = ROOT / 'build/ios/ios_addr_map.json'
-ORIG_IOS_BIN = ROOT / 'build/ios_probe/ipa_extract/Payload/FF EXVIUS.app/FF EXVIUS'
+def _resolve_read_input(rel: str) -> Path:
+    cand = ROOT / rel
+    if cand.exists():
+        return cand
+    try:
+        common = subprocess.check_output(
+            ['git', 'rev-parse', '--git-common-dir'], cwd=ROOT, text=True, stderr=subprocess.DEVNULL
+        ).strip()
+        common_root = (ROOT / common).resolve().parent
+        alt = common_root / rel
+        if alt.exists():
+            return alt
+    except Exception:
+        pass
+    return cand
+
+
+ORIG_IOS_BIN = _resolve_read_input('build/ios_probe/ipa_extract/Payload/FF EXVIUS.app/FF EXVIUS')
 NDK_BIN = Path.home() / 'AppData/Local/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/bin'
 
 IBASE = 0x100000000
@@ -60,6 +77,23 @@ IOS_EXTRA_PATCHES = (
         'va': 0x100403fb4,
         'expect_words': [0x54000283],  # b.lo #0x100404004
         'new_words': [0x54000323],     # b.lo #0x100404018
+    },
+    {
+        # Raise UserEquipItemMstList::EQUIP_ITEM_ID_USER_CUSTOM_OFFSET from 1,000,000,000 (0x3b9aca00)
+        # to 1,520,000,000 (0x5a995c00) to match Android jp_offline.json (v0.2.0 GL custom equip IDs 1.5B..1.51B).
+        'name': 'equip_custom_offset_rodata',
+        'file': 'jp_offline.json',
+        'va': 0x1010513a4,
+        'expect_words': [0x3b9aca00],
+        'new_words': [0x5a995c00],
+    },
+    {
+        # UserEquipItemMstList::objectForKey(int) inline 0x3b9aca00 threshold (getObject tail-calls objectForKey).
+        'name': 'equip_custom_offset_objectForKey',
+        'file': 'jp_offline.json',
+        'va': 0x1008ac7e4,
+        'expect_words': [0x52994008, 0x72a77348],  # mov w8, #0xca00; movk w8, #0x3b9a, lsl #16
+        'new_words': [0x528b8008, 0x72ab5328],     # mov w8, #0x5c00; movk w8, #0x5a99, lsl #16
     },
 )
 
@@ -155,7 +189,9 @@ def relocate(word, va, label):
         return out, {t}
     if m == 'prfm' and ops[1].type == A64.ARM64_OP_IMM:
         return out + ['    nop', f'    b {nxt}'], set()
-    if 'pc' in insn.op_str or m in ('ret', 'br', 'blr', 'braa', 'retaa', 'eret'):
+    if m == 'ret':
+        return out + [f'    .inst {word:#010x}'], set()
+    if 'pc' in insn.op_str or m in ('br', 'blr', 'braa', 'retaa', 'eret'):
         raise ValueError(f'{va:#x}: cannot displace {m} {insn.op_str}')
     return out + [f'    .inst {word:#010x}', f'    b {nxt}'], set()
 
@@ -215,7 +251,8 @@ def load_ios_targets(only_stems, addr_map, orig_raw, segs):
                     skipped_sites.append(dict(handler=h, file=path.name, reason=sv.get('reason', status)))
                     continue
                 iva = int(sv['ios_va'], 16)
-                exp_word = None
+                exp_spec = s.get('ios_expect') or sv.get('ios_expect')
+                exp_word = int(exp_spec, 16) if exp_spec else None
             else:
                 lbl = f'site:{path.name}:{h}'
                 ov = off_map.get(lbl)
@@ -240,11 +277,16 @@ def load_ios_targets(only_stems, addr_map, orig_raw, segs):
     for ep in IOS_EXTRA_PATCHES:
         patches.append(dict(ep, file_off=va_to_off(segs, ep['va'])))
 
-    vas = [s['va'] for s in active_sites] + [
-        p['va'] + 4 * i for p in patches for i in range(len(p['new_words']))
-    ]
-    if len(set(vas)) != len(vas):
-        raise ValueError('Duplicate patched VA detected!')
+    # Several site files may hook the same function (e.g. jp_battle_speed and jp_morale both attach to
+    # BattleManager::initialize / ~BattleScene); cave_source chains them into one stub. Byte patches must stay
+    # disjoint from each other and from every hook site.
+    patch_vas = [p['va'] + 4 * i for p in patches for i in range(len(p['new_words']))]
+    if len(set(patch_vas)) != len(patch_vas):
+        raise ValueError('Duplicate byte patch VA detected!')
+    site_vas = {s['va'] for s in active_sites}
+    for v in patch_vas:
+        if v in site_vas:
+            raise ValueError(f'Byte patch at {v:#x} overlaps a hook site!')
     return active_sites, skipped_sites, patches
 
 
@@ -255,20 +297,34 @@ def cave_source(sites):
     qload = '\n'.join(f'    ldp q{i}, q{i + 1}, [x2, #{i * 16:#x}]' for i in range(0, 32, 2))
     body, absolutes = [], set()
     defsyms = dict(SLOT_FN=SLOT_FN_VA)
+    groups, order = {}, []
     for s in sites:
-        i = s['id']
-        disp, abss = relocate(s['word'], s['va'], f'L{i}')
+        if s['va'] not in groups:
+            groups[s['va']] = []
+            order.append(s['va'])
+        groups[s['va']].append(s)
+    for va in order:
+        kinds = {s['kind'] for s in groups[va]}
+        if len(kinds) != 1:
+            raise ValueError(f'{va:#x}: mixed hook kinds at one address: {sorted(kinds)}')
+    for va in order:
+        grp = groups[va]
+        primary = grp[0]
+        i = primary['id']
+        disp, abss = relocate(primary['word'], va, f'L{i}')
         absolutes |= abss
-        absolutes.add(s['va'] + 4)
-        body.append(f"""// {i}: {s['handler']} ({s['kind']}) {s.get('symbol') or hex(s['va'])}
+        absolutes.add(va + 4)
+        handlers = ', '.join(s['handler'] for s in grp)
+        body.append(f"""// {i}: {handlers} ({primary['kind']}) {primary.get('symbol') or hex(va)}
 stub_{i}:
     sub sp, sp, #{CTX_SIZE:#x}
     stp x0, x1, [sp]
-    str x30, [sp, #0xf0]
-    mov x0, #{i}
-    bl hook_common
-    ldr x30, [sp, #0xf0]""")
-        if s['kind'] == 'replace':
+    str x30, [sp, #0xf0]""")
+        for s in grp:
+            body.append(f'    mov x0, #{s["id"]}')
+            body.append('    bl hook_common')
+        body.append('    ldr x30, [sp, #0xf0]')
+        if primary['kind'] == 'replace':
             body.append(f"""    ldr x16, [sp, #0x108]
     add sp, sp, #{CTX_SIZE:#x}
     cbz x16, orig_{i}
@@ -277,7 +333,7 @@ stub_{i}:
             body.append(f'    add sp, sp, #{CTX_SIZE:#x}')
         body.append(f'orig_{i}:')
         body += disp
-        defsyms[f'site_L{i}_next'] = s['va'] + 4
+        defsyms[f'site_L{i}_next'] = va + 4
     defsyms.update({f'A_{a:x}': a for a in absolutes})
     return defsyms, f"""// generated by patch_ios_binary.py — do not edit
     .text
@@ -344,8 +400,11 @@ def build_cave(sites):
     with open(elf, 'rb') as f:
         symtab = ELFFile(f).get_section_by_name('.symtab')
         addr = lambda n: symtab.get_symbol_by_name(n)[0]['st_value']
-        stubs = {s['id']: addr(f"stub_{s['id']}") for s in sites}
-        origs = {s['id']: addr(f"orig_{s['id']}") for s in sites}
+        primary = {}
+        for s in sites:
+            primary.setdefault(s['va'], s['id'])
+        stubs = {s['id']: addr(f"stub_{primary[s['va']]}") for s in sites}
+        origs = {s['id']: addr(f"orig_{primary[s['va']]}") for s in sites}
     return blob, stubs, origs
 
 

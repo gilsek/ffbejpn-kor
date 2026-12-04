@@ -57,6 +57,9 @@ FAV_INFO_TAG = 'F2pYJGt5'
 FAV_UNIT_KEY = 'og2GHy49'
 UNIT_COMMIT_KEY = '9Tbns0eI'
 
+UNIQUE_CROWN_KEY = 'Ew8e6BAc'   # F_UNIT_MST column: the unit's dedicated master-crown item
+UNIVERSAL_CROWN_ID = 235037700  # the generic crown every sublimation-skill recipe costs
+
 EXE_SHINE = 0
 EXE_PIECE = 1
 SHINE_RARITIES = ('5', '6')
@@ -155,6 +158,40 @@ def _exbonus_series_of(master_id):
 def _num(value, default=None):
     text = str(value if value is not None else '')
     return int(text) if text.isascii() and text.isdigit() else default
+
+
+def _pay_with_master_crowns(materials, gil, unit, units_table):
+    """Pay a sublimation-skill cost, spending the unit's dedicated master crown before the universal one.
+
+    JP recipes list only the universal crown (235037700), but the client lets the target unit's own
+    master crown (F_UNIT_MST column Ew8e6BAc) satisfy the cost first (FFBE rule). Split every universal
+    crown row so the dedicated crown is consumed first and only the shortfall stays universal. Other
+    materials and units without a dedicated crown pass through unchanged, and sh._pay still raises
+    Refused('insufficient unequipped materials') when the combined total is short.
+    """
+    import exvius_actions_shops as sh
+    from ffbe_state import State
+
+    master = units_table.get(str(unit['master_id'])) or {}
+    unique_crown = _num(master.get(UNIQUE_CROWN_KEY))
+    if not unique_crown or unique_crown == UNIVERSAL_CROWN_ID or State.player is None:
+        return sh._pay(materials, gil)
+    remaining_uniq = State.player.item_count(20, unique_crown)
+    if remaining_uniq <= 0:
+        return sh._pay(materials, gil)
+    out = []
+    for row in materials:
+        if int(row['kind']) == 20 and str(row['id']) == str(UNIVERSAL_CROWN_ID) and remaining_uniq > 0:
+            uniq_use = min(int(row['count']), remaining_uniq)
+            remaining_uniq -= uniq_use
+            if uniq_use > 0:
+                out.append({'kind': 20, 'id': unique_crown, 'count': uniq_use})
+            uni_use = int(row['count']) - uniq_use
+            if uni_use > 0:
+                out.append({'kind': 20, 'id': row['id'], 'count': uni_use})
+        else:
+            out.append(row)
+    return sh._pay(out, gil)
 
 
 def _csv_ids(raw):
@@ -385,6 +422,15 @@ def _scrub_special_parties(player):
         if not isinstance(entry, dict):
             continue
         decks = entry.get('decks') or []
+        if kind == '7' and not entry.get('user_edited'):
+            for deck in decks:
+                if deck.get('members'):
+                    deck['members'] = []
+                    changed = True
+            if entry.get('beast_decks'):
+                entry['beast_decks'] = {}
+                changed = True
+            continue
         if not entry.get('user_edited') and decks == story_decks:
             for deck in decks:
                 if deck.get('members'):
@@ -627,6 +673,29 @@ def install(server):
         drop_units._jp_unit_fixes_wrapped = True
         ps.PlayerState.drop_units = drop_units
 
+    if not getattr(ps.PlayerState._beast_deck_rows, '_jp_unit_fixes_wrapped', False):
+        orig_beast_deck_rows = ps.PlayerState._beast_deck_rows
+
+        def _beast_deck_rows(self, party=None):
+            special7 = ((self.data.get('party') or {}).get('special') or {}).get('7')
+            if party is not None and party is special7:
+                decks = party.get('beast_decks') or {}
+                count = ps.BEAST_DECK_SLOTS
+                rows = []
+                for deck in party.get('decks') or []:
+                    did = str(deck['id'])
+                    slots = list(decks.get(did) or [0] * count)
+                    slots = [int(x or 0) for x in (slots + [0] * count)[:count]]
+                    rows.append({
+                        'r21y0YzS': did,
+                        'XZ4Kh7Ic': ','.join(f'{i}:{slots[i]}' for i in range(count)),
+                    })
+                return rows
+            return orig_beast_deck_rows(self, party)
+
+        _beast_deck_rows._jp_unit_fixes_wrapped = True
+        ps.PlayerState._beast_deck_rows = _beast_deck_rows
+
     if not getattr(fp.apply_party_edit, '_jp_unit_fixes_wrapped', False):
         orig_apply_party_edit = fp.apply_party_edit
 
@@ -637,8 +706,53 @@ def install(server):
             special = {'7': '7', '8': '8', '11': '11', '50': '11'}.get(str(setting.get('xBi3L6yR', '1')))
             orig_apply_party_edit(plaintext)
             if special and State.player is not None and State.player.mode != 'frozen':
-                entry = (State.player.data.get('party') or {}).get('special', {}).get(special)
+                entry = State.player.special_party(special) if special == '7' else (
+                    (State.player.data.get('party') or {}).get('special', {}).get(special)
+                )
                 if isinstance(entry, dict):
+                    if special == '7' and isinstance(req, dict):
+                        # Bug A: allow clearing all 5 companion slots on deck 0 (empty 2A6fYiEC).
+                        deck_rows = req.get('5Eb0Rig6')
+                        if isinstance(deck_rows, list):
+                            for row in deck_rows:
+                                if (isinstance(row, dict) and str(row.get('r21y0YzS')) == '0'
+                                        and str(row.get('2A6fYiEC') or '').strip() == ''):
+                                    deck0 = next(
+                                        (d for d in (entry.get('decks') or [])
+                                         if isinstance(d, dict) and str(d.get('id')) == '0'),
+                                        None,
+                                    )
+                                    if deck0 is not None:
+                                        deck0['members'] = []
+                                        deck0.pop('brave_shift', None)
+                                        State.player.dirty = True
+                        # Bug B: ReinforcementSettingScene sends 5 esper slots ('0:x..4:x') for party_type '7'.
+                        beast_rows = req.get('49rQB3fP')
+                        if isinstance(beast_rows, list):
+                            owned_beasts = {str(b.get('esper_id')) for b in (State.player.data.get('beasts') or [])}
+                            special_decks = {str(d.get('id')) for d in (entry.get('decks') or []) if isinstance(d, dict)}
+                            for brow in beast_rows:
+                                if not isinstance(brow, dict):
+                                    continue
+                                did = str(brow.get('r21y0YzS') or '')
+                                if did not in special_decks:
+                                    continue
+                                parsed = {}
+                                bad = False
+                                for pair in filter(None, str(brow.get('XZ4Kh7Ic') or '').split(',')):
+                                    bits = pair.split(':')
+                                    if len(bits) != 2 or not bits[0].isdigit() or not bits[1].isdigit():
+                                        bad = True
+                                        break
+                                    slot_i, esper = int(bits[0]), bits[1]
+                                    if slot_i < 0 or slot_i >= 5 or slot_i in parsed or (
+                                            esper != '0' and esper not in owned_beasts):
+                                        bad = True
+                                        break
+                                    parsed[slot_i] = esper
+                                if not bad and set(parsed) == set(range(5)):
+                                    entry.setdefault('beast_decks', {})[did] = [int(parsed[i]) for i in range(5)]
+                                    State.player.dirty = True
                     entry['user_edited'] = True
                     State.player.dirty = True
 
@@ -933,7 +1047,7 @@ def install(server):
             while previous != root and tier < 5 and previous in predecessors:
                 previous = predecessors[previous]
                 tier += 1
-            sh._pay(sh._triples(row['HS7V6Ww1']), sh._int(row['7UR4J2SE']))
+            _pay_with_master_crowns(sh._triples(row['HS7V6Ww1']), sh._int(row['7UR4J2SE']), unit, units_table)
             skills[root] = after
             sh._store('sublimation', state)
             if previous == root:

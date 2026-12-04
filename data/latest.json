@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "revision": 10,
-  "version": "2026.12.03.10",
-  "minAppVersionCode": 229,
+  "revision": 11,
+  "version": "2026.12.05.11",
+  "minAppVersionCode": 234,
   "packs": [
     {
       "id": "data-001",
@@ -129,25 +129,32 @@
       "size": 21388,
       "unpackedSize": 47259,
       "sha256": "77e00287e2e031184dddfcddbd85f646939f63340acd155783161fecd1fd8760"
+    },
+    {
+      "id": "gl-units-r1",
+      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.0/jpkr-gl-units-r1.zip",
+      "size": 432852434,
+      "unpackedSize": 525538472,
+      "sha256": "7296a622ac88a27e47d86f750f3c9ca4164c65a963d4f44a3249013af51dd2bd"
     }
   ],
-  "downloadBytes": 14892998022,
-  "installedBytes": 15129436678,
-  "files": 15343,
+  "downloadBytes": 15325850456,
+  "installedBytes": 15654975150,
+  "files": 15583,
   "app": {
-    "version": "0.1.19-hotfix3",
-    "versionName": "0.1.19-hotfix3",
-    "versionCode": 233,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.19-hotfix3/ExviusKR-v0.1.19-hotfix3.apk",
-    "size": 205393817,
-    "sha256": "f9baf26e8a4d1f05713eabaad1d2372595dfbbd8205c03c0f0799f7c4649248f"
+    "version": "0.2.0",
+    "versionName": "0.2.0",
+    "versionCode": 234,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.0/ExviusKR-v0.2.0.apk",
+    "size": 205385625,
+    "sha256": "55a51d2def9e4edd6793a25ae34c8c12ff2044c1597762c31fb323f9761b87a2"
   },
   "iosApp": {
-    "version": "0.1.19-hotfix3",
-    "versionName": "0.1.19-hotfix3",
-    "versionCode": 233,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.19-hotfix3/ExviusKR-v0.1.19-hotfix3.ipa",
-    "size": 280417111,
-    "sha256": "2cead3e136015d528b76960b6dacb3e4e487b64d1665196b114c64e36b6db8b0"
+    "version": "0.2.0",
+    "versionName": "0.2.0",
+    "versionCode": 234,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.0/ExviusKR-v0.2.0.ipa",
+    "size": 250568797,
+    "sha256": "189e83b1fa9d5d3d7302f119a30b01ed48e35babfef721ec09be7388d2aa95ae"
   }
 }

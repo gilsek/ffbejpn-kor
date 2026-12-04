@@ -657,3 +657,87 @@ int exvkr_h_frd_scene_dtor(exvkr_ctx *c) {
   if (ui) ui->used = 0;
   return 0;
 }
+
+// ---- self-companion hooks (999990001..999990005) ----------------------------------------------------------
+// SortUtil::compReinforceInfo (date-added sort) calls isFriend(a) && isFriend(b), then dereferences
+// getObjectByFriendID(a/b)->getStateChangeDate() with no NULL check. Self-companions are intentionally
+// absent from FriendUnitInfoList, so let those two call sites fall back to the tiebreaker.
+//
+// iOS Mach-O (FF EXVIUS, plain ARM64: cputype=0x100000c, cpusubtype=0x0, non-PAC):
+//   0x10012d2a4 (off 0x12d2a4): 0x940c63b0  bl #0x100446164 (FriendUnitInfoList::isFriend)
+//   0x10012d2a8 (off 0x12d2a8): 0x34001d00  cbz w0, #0x10012d648  -> LR = base + 0x12d2a8
+//   0x10012d2cc (off 0x12d2cc): 0x940c63a6  bl #0x100446164 (FriendUnitInfoList::isFriend)
+//   0x10012d2d0 (off 0x12d2d0): 0x34001bc0  cbz w0, #0x10012d648  -> LR = base + 0x12d2d0
+#ifdef __APPLE__
+#define FRD_SORT_ISFRIEND_RET1 0x12d2a8u
+#define FRD_SORT_ISFRIEND_RET2 0x12d2d0u
+#else
+#define FRD_SORT_ISFRIEND_RET1 0x14c8d88u
+#define FRD_SORT_ISFRIEND_RET2 0x14c8db0u
+#endif
+
+static int frd_is_self_companion(const void *std_str) {
+  size_t len = 0;
+  const char *s = exvkr_str_data(std_str, &len);
+  if (!s || len != 9) return 0;
+  if (memcmp(s, "99999000", 8) != 0) return 0;
+  return s[8] >= '1' && s[8] <= '5';
+}
+
+int exvkr_h_frd_delete_use_support(exvkr_ctx *c) {
+  if (frd_is_self_companion((const void *)c->x[1])) return 1;
+  return 0;
+}
+
+int exvkr_h_frd_is_friend(exvkr_ctx *c) {
+  if (frd_is_self_companion((const void *)c->x[1])) {
+    uintptr_t base = exvkr_base();
+    if (c->x[30] == base + FRD_SORT_ISFRIEND_RET1 || c->x[30] == base + FRD_SORT_ISFRIEND_RET2) {
+      c->x[0] = 0;
+      return 1;
+    }
+    c->x[0] = 1;
+    return 1;
+  }
+  return 0;
+}
+
+typedef const void *(*frd_get_id_fn)(const void *);
+
+static const void *frd_reinforce_friend_id(const void *info) {
+  uintptr_t vtbl, fn;
+  if (!info || (uintptr_t)info <= 0x10000u) return NULL;
+  vtbl = *(const uintptr_t *)info;
+  if (vtbl <= 0x10000u || (vtbl & 7u) != 0) return NULL;
+  fn = *(const uintptr_t *)(vtbl + 0x630u);
+  if (fn <= 0x10000u || (fn & 3u) != 0) return NULL;
+  return ((frd_get_id_fn)fn)(info);
+}
+
+int exvkr_h_frd_comp_reinforce(exvkr_ctx *c) {
+  const void *a = (const void *)c->x[0];
+  const void *b = (const void *)c->x[1];
+  const void *id_a, *id_b;
+  int sa, sb;
+  if (!a || !b) return 0;
+  if (a == b) {
+    c->x[0] = 0;
+    return 1;
+  }
+  id_a = frd_reinforce_friend_id(a);
+  id_b = frd_reinforce_friend_id(b);
+  sa = frd_is_self_companion(id_a);
+  sb = frd_is_self_companion(id_b);
+  if (!sa && !sb) return 0;
+  if (sa != sb) {
+    c->x[0] = sa ? 1 : 0;
+    return 1;
+  }
+  {
+    size_t la = 0, lb = 0;
+    const char *pa = exvkr_str_data(id_a, &la);
+    const char *pb = exvkr_str_data(id_b, &lb);
+    c->x[0] = (pa && pb && la == 9 && lb == 9 && pa[8] < pb[8]) ? 1 : 0;
+    return 1;
+  }
+}

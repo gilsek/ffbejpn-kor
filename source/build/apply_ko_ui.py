@@ -17,7 +17,18 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools/vendor'))
+_vendor = ROOT / 'tools/vendor'
+if not _vendor.is_dir() and (ROOT / '.git').is_file():
+    _gd = (ROOT / '.git').read_text(encoding='utf-8').strip()
+    if _gd.startswith('gitdir:'):
+        _gpath = Path(_gd.split(':', 1)[1].strip())
+        if not _gpath.is_absolute():
+            _gpath = (ROOT / _gpath).resolve()
+        if _gpath.parent.name == 'worktrees' and _gpath.parent.parent.name == '.git':
+            _alt = _gpath.parents[2] / 'tools/vendor'
+            if _alt.is_dir():
+                _vendor = _alt
+sys.path.insert(0, str(_vendor))
 from cricodecs import cpk  # noqa: E402
 sys.path.insert(0, str(ROOT / 'tools'))
 import cpk_inplace  # noqa: E402
@@ -268,21 +279,27 @@ def main():
     if layout_src.is_file():
         layout_raw = layout_src.read_bytes()
         layout_cpk = cpk.Cpk.load_bytes(layout_raw, encoding='cp932')
+        layout_by = {i.full_path: i for i in layout_cpk.file_infos()}
         dl_rel = 'layout/download/layout_download_common.csv'
         store_rel = 'layout/town/layout_town_store_item_list.csv'
-        dl_info = next((i for i in layout_cpk.file_infos() if i.full_path == dl_rel), None)
-        store_info = next((i for i in layout_cpk.file_infos() if i.full_path == store_rel), None)
-        assert dl_info is not None, f'missing {dl_rel} in {layout_src}'
-        assert store_info is not None, f'missing {store_rel} in {layout_src}'
-        new_layout = cpk_inplace.patch(layout_raw, {
-            dl_rel: patch_download_layout(layout_cpk.file_bytes(dl_info.toc_index)),
-            store_rel: patch_store_item_layout(layout_cpk.file_bytes(store_info.toc_index)),
-        })
+        assert dl_rel in layout_by, f'missing {dl_rel} in {layout_src}'
+        assert store_rel in layout_by, f'missing {store_rel} in {layout_src}'
+        layout_replace = {
+            dl_rel: patch_download_layout(layout_cpk.file_bytes(layout_by[dl_rel].toc_index)),
+            store_rel: patch_store_item_layout(layout_cpk.file_bytes(layout_by[store_rel].toc_index)),
+        }
+        for rel in GACHA_PAY_ROLE_LAYOUTS:
+            assert rel in layout_by, f'missing {rel} in {layout_src}'
+            layout_replace[rel] = patch_gacha_pay_role_layout(
+                layout_cpk.file_bytes(layout_by[rel].toc_index), rel)
+        new_layout = cpk_inplace.patch(layout_raw, layout_replace)
         layout_out = OUT / 'layout.cpk'
         layout_out.write_bytes(new_layout)
         report['download_layout'] = 'patched'
         report['store_item_layout'] = 'patched'
-        print('layout ->', layout_out, layout_out.stat().st_size, 'bytes; 2 files replaced')
+        report['gacha_pay_role_layout'] = 'patched'
+        print('layout ->', layout_out, layout_out.stat().st_size,
+              f'bytes; {len(layout_replace)} files replaced')
 
     ss_src = SRC / 'spritestudio.cpk'
     ss_patches = {
@@ -337,6 +354,41 @@ def patch_store_item_layout(raw: bytes) -> bytes:
     assert old in text, f'missing {old!r} in layout_town_store_item_list.csv'
     text = text.replace(old, new, 1)
     return bom + text.encode('utf-8')
+
+
+GACHA_PAY_ROLE_LAYOUTS = (
+    'layout/gacha/layout_gachaPayDetail_640x960.csv',
+    'layout/gacha/layout_gachaPayDetail_640x1024.csv',
+    'layout/gacha/layout_gachaPayDetail_640x1136.csv',
+)
+_GACHA_PAY_ROLE_X = {'1': ('265', '260'), '2': ('305', '300'), '3': ('345', '340')}
+_GACHA_PAY_ROLE_RE = re.compile(
+    r'^(?P<x>\d+),(?P<rest>\d+,40,22,0,gacha_pay_unit_role_(?P<idx>[123]),payDetail/unit_type_patk\.png,)$'
+)
+
+
+def patch_gacha_pay_role_layout(raw: bytes, rel: str = '') -> bytes:
+    """Shift gacha_pay_unit_role_1..3 X by -5pt (265/305/345 -> 260/300/340) to center on x=320.0pt."""
+    bom = b'\xef\xbb\xbf' if raw.startswith(b'\xef\xbb\xbf') else b''
+    text = raw[len(bom):].decode('utf-8')
+    newline = '\r\n' if '\r\n' in text else '\n'
+    seen = set()
+    out_lines = []
+    for line in text.split(newline):
+        m = _GACHA_PAY_ROLE_RE.match(line)
+        if m:
+            idx, x, rest = m.group('idx'), m.group('x'), m.group('rest')
+            old_x, new_x = _GACHA_PAY_ROLE_X[idx]
+            assert idx not in seen, f'duplicate gacha_pay_unit_role_{idx} in {rel}'
+            assert x in (old_x, new_x), f'unexpected X={x} for gacha_pay_unit_role_{idx} in {rel}'
+            seen.add(idx)
+            out_lines.append(f'{new_x},{rest}')
+        else:
+            out_lines.append(line)
+    assert seen == {'1', '2', '3'}, f'missing gacha_pay_unit_role slots ({seen}) in {rel}'
+    patched = bom + newline.join(out_lines).encode('utf-8')
+    assert len(patched) == len(raw), f'CSV byte size changed in {rel}: {len(raw)} -> {len(patched)}'
+    return patched
 
 
 if __name__ == '__main__':

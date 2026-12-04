@@ -15,7 +15,12 @@ import urllib.parse
 from collections import Counter
 from html import escape
 
-CUSTOM_OFFSET = 1_000_000_000
+# Raised from JP 11.0.0's 1,000,000,000 to official GL 9.0.0's 1,520,000,000 (0x5a995c00)
+# so ported GL equipment IDs (1100000022..1100000838) are treated as ordinary equipment.
+CUSTOM_OFFSET = 1_520_000_000
+LEGACY_CUSTOM_MIN = 1_000_000_000
+LEGACY_CUSTOM_MAX = 1_100_000_000  # GL equipment starts at 1,100,000,022 (zero overlap)
+LEGACY_CUSTOM_DELTA = CUSTOM_OFFSET - LEGACY_CUSTOM_MIN  # 520_000_000
 # The shipped exvius_actions_shops.item_sell, kept by install() before the custom-id guard replaces it.
 _ORIG_ITEM_SELL = None
 EQUIP_TYPE = 21
@@ -179,9 +184,282 @@ def _decode_plaintext(plaintext) -> dict | None:
     return parsed if isinstance(parsed, dict) else None
 
 
+_WIRE_EQUIP_PAIR_RE = re.compile(r'(?<=-)(\d+)(?=(?:[@|,;]|$))')
+
+
 def _is_custom_id(value) -> bool:
+    if isinstance(value, bool):
+        return False
     s = str(value or '')
-    return s.isdigit() and int(s) >= CUSTOM_OFFSET
+    return s.isascii() and s.isdigit() and int(s) >= CUSTOM_OFFSET
+
+
+def _is_legacy_custom_id(value) -> bool:
+    if isinstance(value, bool):
+        return False
+    s = str(value or '')
+    return s.isascii() and s.isdigit() and LEGACY_CUSTOM_MIN <= int(s) < LEGACY_CUSTOM_MAX
+
+
+def _is_gl_equip_id(value) -> bool:
+    if isinstance(value, bool):
+        return False
+    s = str(value or '')
+    return s.isascii() and s.isdigit() and LEGACY_CUSTOM_MAX <= int(s) < CUSTOM_OFFSET
+
+
+def _remap_legacy_custom_id(value, id_map: dict[int, int] | None = None):
+    """Shift a legacy custom equip ID in [1_000_000_000, 1_100_000_000) via id_map or +520_000_000."""
+    if not _is_legacy_custom_id(value):
+        return value, False
+    old_int = int(str(value))
+    shifted = id_map.get(old_int, old_int + LEGACY_CUSTOM_DELTA) if id_map else (old_int + LEGACY_CUSTOM_DELTA)
+    return (shifted if isinstance(value, int) else str(shifted)), True
+
+
+def _remap_wire_equip_str(raw: str, id_map: dict[int, int] | None = None) -> tuple[str, int]:
+    """Remap legacy custom equip IDs inside a 93Y6evuT wire string (`iid:1-<id>@2-<id>|...`)."""
+    hits = 0
+
+    def _sub(m: re.Match) -> str:
+        nonlocal hits
+        tok = m.group(1)
+        if _is_legacy_custom_id(tok):
+            hits += 1
+            old_int = int(tok)
+            return str(id_map.get(old_int, old_int + LEGACY_CUSTOM_DELTA) if id_map else (old_int + LEGACY_CUSTOM_DELTA))
+        return tok
+
+    return _WIRE_EQUIP_PAIR_RE.sub(_sub, raw), hits
+
+
+def _remap_equip_fields(container, id_map: dict[int, int] | None = None) -> int:
+    """Remap legacy custom equip IDs inside a unit/loadout dict's equipment & shift_equipment."""
+    if not isinstance(container, dict):
+        return 0
+    changed = 0
+    for field in ('equipment', 'shift_equipment'):
+        eq = container.get(field)
+        if isinstance(eq, dict):
+            for slot, val in list(eq.items()):
+                new_val, hit = _remap_legacy_custom_id(val, id_map)
+                if hit:
+                    eq[slot] = new_val
+                    changed += 1
+        elif isinstance(eq, list):
+            for idx, val in enumerate(eq):
+                new_val, hit = _remap_legacy_custom_id(val, id_map)
+                if hit:
+                    eq[idx] = new_val
+                    changed += 1
+    return changed
+
+
+def _remap_id_keyed_dict(mapping, id_map: dict[int, int] | None = None) -> int:
+    if not isinstance(mapping, dict):
+        return 0
+    legacy_keys = [k for k in list(mapping) if _is_legacy_custom_id(k)]
+    if not legacy_keys:
+        return 0
+    changed = 0
+    # Normalize existing non-legacy keys to str so int/str keys merge cleanly on collision.
+    for k in list(mapping):
+        if not _is_legacy_custom_id(k) and not isinstance(k, str):
+            val = mapping.pop(k)
+            sk = str(k)
+            if sk in mapping:
+                cur = mapping[sk]
+                if isinstance(cur, int) and not isinstance(cur, bool) and isinstance(val, int) and not isinstance(val, bool):
+                    mapping[sk] = cur + val
+            else:
+                mapping[sk] = val
+    for old_k in sorted(legacy_keys, key=lambda k: int(str(k))):
+        val = mapping.pop(old_k)
+        old_int = int(str(old_k))
+        new_int = id_map.get(old_int, old_int + LEGACY_CUSTOM_DELTA) if id_map else (old_int + LEGACY_CUSTOM_DELTA)
+        new_k = str(new_int)
+        if new_k in mapping:
+            cur = mapping[new_k]
+            if isinstance(cur, int) and not isinstance(cur, bool) and isinstance(val, int) and not isinstance(val, bool):
+                mapping[new_k] = cur + val
+        else:
+            mapping[new_k] = val
+        changed += 1
+    return changed
+
+
+def migrate_legacy_custom_ids(data: dict) -> int:
+    """Idempotently migrate legacy Item World custom equip IDs from [1.0e9, 1.1e9) to +520M (>= 1.52e9).
+
+    GL ported equipment IDs start at 1,100,000,022, so [1_000_000_000, 1_100_000_000) has zero overlap
+    with GL equipment and is safe to remap unconditionally across all equipment-ID containers.
+    """
+    if not isinstance(data, dict):
+        return 0
+    changed = 0
+    id_map: dict[int, int] = {}
+
+    # 1) exvius_equip_grow: custom map, active run, selected weapon, custom_seq
+    eg = data.get('exvius_equip_grow')
+    if isinstance(eg, dict):
+        customs = eg.get('custom')
+        if isinstance(customs, dict):
+            legacy_keys = [k for k in list(customs) if _is_legacy_custom_id(k)]
+            if legacy_keys:
+                existing_custom_ints = {int(str(k)) for k in customs if _is_custom_id(k)}
+                next_free = max(existing_custom_ints, default=CUSTOM_OFFSET) + 1
+                max_seq = 0
+                for old_k in sorted(legacy_keys, key=lambda k: int(str(k))):
+                    rec = customs.pop(old_k)
+                    old_int = int(str(old_k))
+                    cand = old_int + LEGACY_CUSTOM_DELTA
+                    if str(cand) in customs or cand in existing_custom_ints:
+                        while str(next_free) in customs or next_free in existing_custom_ints:
+                            next_free += 1
+                        new_int = next_free
+                        next_free += 1
+                    else:
+                        new_int = cand
+                    existing_custom_ints.add(new_int)
+                    id_map[old_int] = new_int
+                    customs[str(new_int)] = rec
+                    max_seq = max(max_seq, new_int - CUSTOM_OFFSET)
+                    changed += 1
+                if max_seq > 0:
+                    cur_seq = int(eg.get('custom_seq', 0) or 0)
+                    if max_seq > cur_seq:
+                        eg['custom_seq'] = max_seq
+        run = eg.get('run')
+        if isinstance(run, dict) and 'custom_id' in run:
+            new_val, hit = _remap_legacy_custom_id(run.get('custom_id'), id_map)
+            if hit:
+                run['custom_id'] = new_val
+                changed += 1
+        if 'selected' in eg:
+            new_val, hit = _remap_legacy_custom_id(eg.get('selected'), id_map)
+            if hit:
+                eg['selected'] = new_val
+                changed += 1
+
+    # 2) Roster units
+    for unit in data.get('roster') or []:
+        changed += _remap_equip_fields(unit, id_map)
+
+    # 3) Party & special party deck_equips (story, arena, equip_grow, DV, etc.)
+    party_root = data.get('party')
+    if isinstance(party_root, dict):
+        parties = [party_root] + [
+            sp for sp in (party_root.get('special') or {}).values() if isinstance(sp, dict)
+        ]
+        for p_obj in parties:
+            for d_map in (p_obj.get('deck_equips') or {}).values():
+                if not isinstance(d_map, dict):
+                    continue
+                for loadout in d_map.values():
+                    changed += _remap_equip_fields(loadout, id_map)
+
+    # 4) Saved party register slots (both structured loadouts and wire 93Y6evuT/Na7YM2v4 strings)
+    party_reg = data.get('exvius_party_register')
+    if isinstance(party_reg, dict):
+        for slot_rec in (party_reg.get('slots') or {}).values():
+            if not isinstance(slot_rec, dict):
+                continue
+            for loadout in (slot_rec.get('loadouts') or {}).values():
+                changed += _remap_equip_fields(loadout, id_map)
+            wire_eq = slot_rec.get('93Y6evuT')
+            if isinstance(wire_eq, str) and wire_eq:
+                new_wire, hits = _remap_wire_equip_str(wire_eq, id_map)
+                if hits:
+                    slot_rec['93Y6evuT'] = new_wire
+                    changed += hits
+            if 'Na7YM2v4' in slot_rec:
+                new_val, hit = _remap_legacy_custom_id(slot_rec.get('Na7YM2v4'), id_map)
+                if hit:
+                    slot_rec['Na7YM2v4'] = new_val
+                    changed += 1
+
+    # 5) Companion / arena / friend unit loadouts if present
+    for key in ('companions', 'exvius_companions'):
+        comp = data.get(key)
+        if isinstance(comp, list):
+            for entry in comp:
+                changed += _remap_equip_fields(entry, id_map)
+        elif isinstance(comp, dict):
+            for entry in comp.values():
+                changed += _remap_equip_fields(entry, id_map)
+
+    # 6) Inventory equipment bag & optional top-level equip_items
+    inv = data.get('inventory')
+    if isinstance(inv, dict) and isinstance(inv.get('equipment'), list):
+        eq_list = inv['equipment']
+        bag_changed = False
+        for idx, row in enumerate(eq_list):
+            if isinstance(row, dict) and 'item_id' in row:
+                new_val, hit = _remap_legacy_custom_id(row.get('item_id'), id_map)
+                if hit:
+                    row['item_id'] = new_val
+                    changed += 1
+                    bag_changed = True
+            else:
+                new_val, hit = _remap_legacy_custom_id(row, id_map)
+                if hit:
+                    eq_list[idx] = new_val
+                    changed += 1
+                    bag_changed = True
+        if bag_changed:
+            deduped = []
+            by_id = {}
+            for row in eq_list:
+                if not isinstance(row, dict) or 'item_id' not in row:
+                    deduped.append(row)
+                    continue
+                k = str(row['item_id'])
+                if k in by_id:
+                    by_id[k]['count'] = max(int(by_id[k].get('count', 0) or 0), int(row.get('count', 0) or 0))
+                else:
+                    by_id[k] = row
+                    deduped.append(row)
+            eq_list[:] = deduped
+
+    equip_items = data.get('equip_items')
+    if isinstance(equip_items, dict):
+        changed += _remap_id_keyed_dict(equip_items, id_map)
+    elif isinstance(equip_items, list):
+        for idx, row in enumerate(equip_items):
+            if isinstance(row, dict) and 'item_id' in row:
+                new_val, hit = _remap_legacy_custom_id(row.get('item_id'), id_map)
+                if hit:
+                    row['item_id'] = new_val
+                    changed += 1
+            else:
+                new_val, hit = _remap_legacy_custom_id(row, id_map)
+                if hit:
+                    equip_items[idx] = new_val
+                    changed += 1
+
+    # 7) Equipment favourites (inventory_favourites['K8pR0Fvb'] and optional favourites container)
+    inv_fav = data.get('inventory_favourites')
+    if isinstance(inv_fav, dict):
+        changed += _remap_id_keyed_dict(inv_fav.get('K8pR0Fvb'), id_map)
+    fav = data.get('favourites')
+    if isinstance(fav, dict):
+        for sub_key in ('K8pR0Fvb', 'equipment', 'equip_items'):
+            sub = fav.get(sub_key)
+            if isinstance(sub, dict):
+                changed += _remap_id_keyed_dict(sub, id_map)
+            elif isinstance(sub, list):
+                for idx, val in enumerate(sub):
+                    new_val, hit = _remap_legacy_custom_id(val, id_map)
+                    if hit:
+                        sub[idx] = new_val
+                        changed += 1
+
+    if changed:
+        print(
+            f'state: migrated {changed} legacy custom equip reference(s) (+{LEGACY_CUSTOM_DELTA} -> >= {CUSTOM_OFFSET})',
+            flush=True,
+        )
+    return changed
 
 
 def _mission_table(ps) -> dict:
@@ -1035,6 +1313,7 @@ def _inspect_custom_state(ps, data) -> tuple[set[str], list[str], list[str]]:
                 valid_cids.add(cid_s)
         return valid_cids, bad_cids, issues
     abilities = None
+    has_gl_equips = None
     for cid, rec in list(customs.items()):
         cid_s = str(cid)
         if not _is_custom_id(cid_s):
@@ -1047,9 +1326,15 @@ def _inspect_custom_state(ps, data) -> tuple[set[str], list[str], list[str]]:
             continue
         base_id = str(rec.get('base_item_id') or '')
         if not base_id or equips.get(base_id) is None:
-            issues.append(f'custom equip {cid_s} names unknown F_EQUIP_ITEM_MST id {base_id!r}')
-            bad_cids.append(cid_s)
-            continue
+            allow_unloaded_gl = False
+            if _is_gl_equip_id(base_id):
+                if has_gl_equips is None:
+                    has_gl_equips = any(_is_gl_equip_id(k) for k in equips)
+                allow_unloaded_gl = not has_gl_equips
+            if not allow_unloaded_gl:
+                issues.append(f'custom equip {cid_s} names unknown F_EQUIP_ITEM_MST id {base_id!r}')
+                bad_cids.append(cid_s)
+                continue
         slots = parse_slots(rec.get('ex_learn', '')) + parse_slots(rec.get('before_ex_learn', ''))
         bad_ab = []
         if any(slots):
@@ -1091,7 +1376,7 @@ def install_preload() -> None:
         # Keep OWNED worn custom ids in this server-side ownership list so upstream internal checks
         # (_retain_owned_equipment -> party_load gear_left, inventory_favourite, etc.) treat custom
         # equipment worn by units outside a loaded slot as owned instead of stripping them to '0'.
-        # On the wire, MBPCGT84 MUST NOT contain custom ids (>= 1e9): UnitEquipUtil::getEquipItemNum
+        # On the wire, MBPCGT84 MUST NOT contain custom ids (>= CUSTOM_OFFSET, 1.52e9): UnitEquipUtil::getEquipItemNum
         # (0x151cf98) and getUserEquipItemInfo (0x151cf28) dispatch id >= EQUIP_ITEM_ID_USER_CUSTOM_OFFSET
         # exclusively to UserCustomEquipItemInfoList (uRZxw78i), while EquipGrowEquipListScene::
         # getEquipItemListBase (0x181815c) concatenates MBPCGT84 + uRZxw78i (creating ghost duplicates).
@@ -1129,6 +1414,9 @@ def install_preload() -> None:
         out = orig_normalise(data)
         if not isinstance(out, dict):
             return out
+        # Migrate legacy [1.0e9, 1.1e9) custom equip IDs to +520M (>= 1.52e9) BEFORE coherence inspection
+        # so existing Item World weapons & active runs survive the offset raise cleanly.
+        migrate_legacy_custom_ids(out)
         valid_cids, bad_cids, _ = _inspect_custom_state(ps, out)
         eg = out.get('exvius_equip_grow')
         if isinstance(eg, dict):
@@ -1241,6 +1529,13 @@ def install(server=None) -> None:  # noqa: ARG001
     import exvius_repeat as er
 
     install_preload()
+    # If a save was already loaded before install_preload() ran, migrate legacy custom equip IDs in memory
+    # (including frozen mode so no unmigrated 1000000001 ID is ever projected to the client).
+    _active_player = getattr(fp.State, 'player', None)
+    if _active_player is not None and isinstance(getattr(_active_player, 'data', None), dict):
+        if migrate_legacy_custom_ids(_active_player.data):
+            if getattr(_active_player, 'mode', 'live') != 'frozen':
+                _active_player.dirty = True
     ea._all_handlers()
     _install_web_routes(server, ps, fp)
 
@@ -1305,7 +1600,7 @@ def install(server=None) -> None:  # noqa: ARG001
     def groups(self) -> dict:
         out = orig_groups(self)
         if isinstance(out.get('MBPCGT84'), list):
-            # Wire MBPCGT84 carries plain equipment only; custom equipment (>= 1e9) rides uRZxw78i.
+            # Wire MBPCGT84 carries plain equipment only; custom equipment (>= CUSTOM_OFFSET, 1.52e9) rides uRZxw78i.
             out['MBPCGT84'] = [r for r in out['MBPCGT84'] if not _is_custom_id((r or {}).get('J1YX9kmM'))]
         special4 = (self.data.get('party') or {}).get('special', {}).get('4')
         if special4 is not None:
@@ -1443,14 +1738,21 @@ def install(server=None) -> None:  # noqa: ARG001
             if bad or n not in (5, 6) or set(parsed) != set(range(n)):
                 print(f'party-beast: rejected deck={did} raw={brow.get("XZ4Kh7Ic")!r}', flush=True)
                 continue
-            if n == 6 and special_party is not None and did in special_decks:
+            if special_kind == '7' and n == 5 and special_party is not None and did in special_decks:
+                new_slots = [int(parsed[i]) for i in range(5)]
+                if special_party.get('beast_decks', {}).get(did) != new_slots or not special_party.get('user_edited'):
+                    special_party.setdefault('beast_decks', {})[did] = new_slots
+                    special_party['user_edited'] = True
+                    player.dirty = True
+                    print(f'party-beast: special(7) deck={did} -> {new_slots}', flush=True)
+            elif n == 6 and special_party is not None and did in special_decks:
                 new_slots = [int(parsed[i]) for i in range(6)]
                 if special_party.get('beast_decks', {}).get(did) != new_slots:
                     special_party.setdefault('beast_decks', {})[did] = new_slots
                     special_party['user_edited'] = True
                     player.dirty = True
                     print(f'party-beast: special({special_kind}) deck={did} -> {new_slots}', flush=True)
-            elif n == 5 and did in story_decks:
+            elif special_party is None and n == 5 and did in story_decks:
                 new_slots = [int(parsed[i]) for i in range(5)]
                 cur = (state.get('beast_decks') or {}).get(did)
                 if cur != new_slots:
@@ -2237,6 +2539,10 @@ def install(server=None) -> None:  # noqa: ARG001
                         deck_map[iid] = prev_loadout
                         if ptype == '1' and did == normal_active:
                             roster[iid].update(fields)
+                        changed = True
+                if ptype == '7' and isinstance(target_party, dict) and bucket_updates:
+                    if not target_party.get('user_edited'):
+                        target_party['user_edited'] = True
                         changed = True
             if changed:
                 player.dirty = True

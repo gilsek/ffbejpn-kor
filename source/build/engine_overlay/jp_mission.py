@@ -21,16 +21,64 @@ from pathlib import Path
 START_IDS = ('BSq28mwY', '29JRaDbd')
 CONTINUE_IDS = ('LuCN4tU5', 'GfI4LaU3', 'e9RP8Cto')   # MissionContinueRequest, MissionReStartRequest, MissionWaveReStartRequest
 MISSION_GROUP, MISSION_KEY = 'jQsE54Iz', 'qo3PECw6'
+HELPER_FRIEND_KEY, HELPER_GUEST_KEY, HELPER_MASTER_KEY = 'dUX7Pt5i', 'w40YsHIz', 'qLke7K8f'
 
 _path = None
-_state = {'mission': None, 'continues': 0}
+_state = {'mission': None, 'continues': 0, 'helper_id': None, 'helper_master': None}
+
+
+def _operation_of(req):
+    rows = (req or {}).get(MISSION_GROUP) if isinstance(req, dict) else None
+    if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+        return rows[0]
+    return {}
 
 
 def _mission_of(req):
-    rows = (req or {}).get(MISSION_GROUP) if isinstance(req, dict) else None
-    if isinstance(rows, list) and rows and isinstance(rows[0], dict):
-        return str(rows[0].get(MISSION_KEY) or '') or None
+    return str(_operation_of(req).get(MISSION_KEY) or '') or None
+
+
+def _resolve_helper_master(helper_id):
+    """Resolve companion master_id from self-companions, friend catalog, or offline friends."""
+    hid = str(helper_id or '').strip()
+    if not hid:
+        return None
+    try:
+        import jp_friends
+        for entry in jp_friends.self_companion_entries():
+            if str(entry.get('friend_id')) == hid:
+                mid = str(entry.get('master_id') or '').strip()
+                if mid.isdigit():
+                    return mid
+        cat_entry = (jp_friends._load_catalog().get('by_id') or {}).get(hid)
+        if isinstance(cat_entry, dict):
+            mid = str(cat_entry.get('master_id') or '').strip()
+            if mid.isdigit():
+                return mid
+    except Exception:
+        pass
+    try:
+        from ffbe_friends import load_friends
+        for friend in load_friends():
+            if str(friend.get('friend_id')) == hid:
+                mid = str((friend.get('unit') or {}).get('master_id') or '').strip()
+                if mid.isdigit():
+                    return mid
+    except Exception:
+        pass
     return None
+
+
+def helper_master_for(mission_id, helper_id):
+    """Return recorded or resolved companion master_id for MissionEnd challenge checks."""
+    hid = str(helper_id or '').strip()
+    if not hid:
+        return None
+    stored_master = str(_state.get('helper_master') or '').strip()
+    if (_state.get('helper_id') == hid and stored_master.isdigit()
+            and (not mission_id or str(_state.get('mission') or '') == str(mission_id))):
+        return stored_master
+    return _resolve_helper_master(hid)
 
 
 def _save():
@@ -46,7 +94,12 @@ def _load():
     try:
         data = json.loads(_path.read_text(encoding='utf-8'))
         if isinstance(data, dict):
-            _state.update(mission=data.get('mission'), continues=int(data.get('continues') or 0))
+            _state.update(
+                mission=data.get('mission'),
+                continues=int(data.get('continues') or 0),
+                helper_id=data.get('helper_id'),
+                helper_master=data.get('helper_master'),
+            )
     except (OSError, ValueError, TypeError):
         pass
 
@@ -94,8 +147,20 @@ def _note_world(mission_id):
 
 
 def on_start(req):
-    _state['mission'] = _mission_of(req)
+    op = _operation_of(req)
+    mid = str(op.get(MISSION_KEY) or '') or None
+    helper_id = str(op.get(HELPER_FRIEND_KEY) or op.get(HELPER_GUEST_KEY) or '').strip() or None
+    raw_master = str(op.get(HELPER_MASTER_KEY) or '').strip()
+    if raw_master.isdigit():
+        helper_master = raw_master
+    elif helper_id:
+        helper_master = _resolve_helper_master(helper_id)
+    else:
+        helper_master = None
+    _state['mission'] = mid
     _state['continues'] = 0
+    _state['helper_id'] = helper_id
+    _state['helper_master'] = helper_master
     _save()
     try:
         _note_world(_state['mission'])
@@ -156,5 +221,33 @@ def install(server_state_file):
                 return count == 0
         return original_check(ctx, param)
     battle.CONDITION_CHECKS['38'] = no_continue
+
+    if not getattr(battle.mission_result_from, '_jp_mission_helper_wrapped', False):
+        orig_mission_result_from = battle.mission_result_from
+
+        def mission_result_from_with_helper(plaintext=None):
+            if plaintext:
+                try:
+                    req = json.JSONDecoder().raw_decode(plaintext)[0]
+                except Exception:
+                    req = None
+                if isinstance(req, dict):
+                    rows = req.get(MISSION_GROUP)
+                    if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+                        op = rows[0]
+                        helper_id = str(op.get(HELPER_FRIEND_KEY) or op.get(HELPER_GUEST_KEY) or '').strip()
+                        existing_master = str(op.get(HELPER_MASTER_KEY) or '').strip()
+                        if helper_id and not existing_master.isdigit():
+                            mid = str(op.get(MISSION_KEY) or '')
+                            master = helper_master_for(mid, helper_id)
+                            if master:
+                                patched = dict(req)
+                                patched[MISSION_GROUP] = [dict(op, **{HELPER_MASTER_KEY: master})] + list(rows[1:])
+                                return orig_mission_result_from(json.dumps(patched))
+            return orig_mission_result_from(plaintext)
+
+        mission_result_from_with_helper._jp_mission_helper_wrapped = True
+        battle.mission_result_from = mission_result_from_with_helper
+
     _installed = True
-    print('JP mission: continue count from start/continue requests (condition 38)', flush=True)
+    print('JP mission: continue count (condition 38) + companion master_id persistence', flush=True)

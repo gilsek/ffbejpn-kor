@@ -14,7 +14,13 @@ import unittest
 sys.path.append(site.getusersitepackages())
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_MAIN_FALLBACK = r'C:\Users\USER\Documents\Projects\exvius-offline-ko'
 ENGINE = os.path.join(ROOT, 'build', 'out', 'ios_engine_runtime', 'app')
+if not os.path.isdir(ENGINE):
+    ENGINE = os.path.join(_MAIN_FALLBACK, 'build', 'out', 'ios_engine_runtime', 'app')
+KO_MST_DIR = os.path.join(ROOT, 'build', 'out', 'ko_names', 'mst_ko')
+if not os.path.isdir(KO_MST_DIR):
+    KO_MST_DIR = os.path.join(_MAIN_FALLBACK, 'build', 'out', 'ko_names', 'mst_ko')
 MST = os.path.join(ROOT, 'build', 'out', 'jp_offline', 'engine', 'static', 'mst_decoded')
 OVERLAY = os.path.join(ROOT, 'build', 'engine_overlay')
 
@@ -60,10 +66,10 @@ class TestV0110Fixes(unittest.TestCase):
         jp_compat.install_encount(cls.server)
         jp_compat.install_profile_update(cls.server)
         jp_compat.install_story_units(cls.server)
+        jp_unit_fixes.install(cls.server)
         jp_equip_grow.install(cls.server)
         jp_mission.install(cls.server.st.STATE_FILE)
         jp_missing_handlers.install(cls.server)
-        jp_unit_fixes.install(cls.server)
         jp_unit_refusals.install(cls.server)
 
     @classmethod
@@ -380,7 +386,7 @@ class TestV0110Fixes(unittest.TestCase):
                 nd_rows[r['gdR2tJI9']] = r.get('8f7mxN3j')
         self.assertEqual(nd_rows, {k: '10' for k in target_ids})
 
-        dat_path = Path(ROOT) / 'build/out/ko_names/mst_ko/Ver41_1ks9q4Pj.dat'
+        dat_path = Path(KO_MST_DIR) / 'Ver41_1ks9q4Pj.dat'
         recs = D.decode(dat_path.read_bytes(), 'X0FA6Ewh', localized=False)[1]
         dat_rows = {r['gdR2tJI9']: r.get('8f7mxN3j') for r in recs if r.get('gdR2tJI9') in target_ids}
         self.assertEqual(dat_rows, {k: '10' for k in target_ids})
@@ -415,10 +421,17 @@ class TestV0110Fixes(unittest.TestCase):
         p.data['exvius_friends'] = {'relations': {f1: {'type': 1, 'favorite': 0}, f2: {'type': 1, 'favorite': 0}}}
 
         rep = jf.friend_reinforcements({}, {})
-        self.assertNotIn('2MKHk9cg', rep)
         self.assertTrue(rep.get('9iW4xAFL'))
+        self.assertEqual({r['Y58ENcB4'] for r in rep['9iW4xAFL']}, {'1'})
         vc_keys = {r['gXb32xzQ'] for r in rep['9iW4xAFL']}
         self.assertGreaterEqual(len(vc_keys), 2)
+        # Full load populates Tabs 2..5 in 9Tp2fiyB + 2MKHk9cg; single-tab omits both
+        self.assertEqual({r['Y58ENcB4'] for r in rep.get('9Tp2fiyB', [])}, {'2', '3', '4', '5'})
+        self.assertEqual({r['Y58ENcB4'] for r in rep.get('2MKHk9cg', [])}, {'2', '3', '4', '5'})
+        rep_tab1 = jf.friend_reinforcements({}, {'I53AVzSo': [{'Y58ENcB4': '1'}]})
+        self.assertNotIn('9Tp2fiyB', rep_tab1)
+        self.assertNotIn('2MKHk9cg', rep_tab1)
+        self.assertEqual({r['gXb32xzQ'] for r in rep_tab1.get('9iW4xAFL', [])}, vc_keys)
 
         # Single-friend detail emits only the target entry in E6F15aW2 (m_mode=1 updates in-place without clearing)
         det = jf.friend_detail({}, {'I53AVzSo': [{'m3Wghr1j': f1, 'K3BV17gk': '1'}]})
@@ -658,10 +671,10 @@ class TestV0110Fixes(unittest.TestCase):
             state_dir.mkdir(parents=True)
             ios_mst.mkdir(parents=True)
             # Write minimal dummy .dat for all files except Ver41, and put real baseline or mismatched Ver41
-            ko_ver41 = Path(ROOT) / 'build/out/ko_names/mst_ko/Ver41_1ks9q4Pj.dat'
+            ko_ver41 = Path(KO_MST_DIR) / 'Ver41_1ks9q4Pj.dat'
             # Copy all 20 current ko files to native_files so verified == len(files), except Ver41 in ffbe/mst/ has 20 lines of dummy
             for bname in patch_doc['files']:
-                src = Path(ROOT) / 'build/out/ko_names/mst_ko' / bname
+                src = Path(KO_MST_DIR) / bname
                 if src.is_file():
                     (root / bname).write_bytes(src.read_bytes())
             spec41 = patch_doc['files']['Ver41_1ks9q4Pj.dat']
@@ -762,7 +775,7 @@ class TestV0110Fixes(unittest.TestCase):
             state_dir.mkdir(parents=True)
             ios_mst.mkdir(parents=True)
             for bname in patch_doc['files']:
-                src = Path(ROOT) / 'build/out/ko_names/mst_ko' / bname
+                src = Path(KO_MST_DIR) / bname
                 if src.is_file():
                     (root / bname).write_bytes(src.read_bytes())
 
@@ -783,16 +796,16 @@ class TestV0110Fixes(unittest.TestCase):
             jp_korean.apply_mst_ko_patch(srv)
             self.assertFalse((root / 'TK61DudV.i').exists())
             self.assertFalse((ios_mst / 'TK61DudV.i').exists())
-            self.assertEqual(stamp.read_text(encoding='utf-8').strip(), version + ':ios_mst_idx2')
+            self.assertTrue(
+                stamp.read_text(encoding='utf-8').strip().startswith(version + ':ios_mst_idx3|')
+            )
 
-            # Case C: partial sha_mismatch (verified < len(files)) still does NOT repeatedly delete .i on subsequent boots.
+            # Case C: partial sha_mismatch (verified < len(files)) does NOT delete unmodified .dat's .i on subsequent boots.
             (root / 'Ver12_QH70YTbz.dat').write_bytes(b'corrupted_partial\n')
             stamp.unlink()
-            (root / 'exvius' / 'mst_ko_idx_repair.stamp').unlink()
-            (root / 'TK61DudV.i').write_bytes(b'stale_once')
-            jp_korean.apply_mst_ko_patch(srv)
-            self.assertFalse((root / 'TK61DudV.i').exists())
             (root / 'TK61DudV.i').write_bytes(b'rebuilt_by_client')
+            jp_korean.apply_mst_ko_patch(srv)
+            self.assertTrue((root / 'TK61DudV.i').exists())
             jp_korean.apply_mst_ko_patch(srv)
             self.assertTrue((root / 'TK61DudV.i').exists())
 

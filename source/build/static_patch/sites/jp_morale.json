@@ -1,0 +1,47 @@
+[
+  {
+    "handler": "morale_battle_init",
+    "symbol": "_ZN13BattleManager10initializeEP11BattleScene",
+    "kind": "attach"
+  },
+  {
+    "handler": "morale_loop",
+    "symbol": "_ZN11BattleScene10loopBattleEv",
+    "kind": "attach"
+  },
+  {
+    "handler": "morale_scene_dtor",
+    "symbol": "_ZN11BattleSceneD2Ev",
+    "kind": "attach"
+  },
+  {
+    "handler": "morale_init_turn",
+    "symbol": "_ZN11BattleParty8initTurnEv",
+    "kind": "attach"
+  },
+  {
+    "handler": "morale_init_dead",
+    "symbol": "_ZN10BattleUnit8initDeadEv",
+    "kind": "attach"
+  },
+  {
+    "handler": "morale_proc_command",
+    "symbol": "_ZN10BattleUnit11procCommandEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPS_S7_bbiS6_",
+    "kind": "replace"
+  },
+  {
+    "handler": "morale_set_passive",
+    "symbol": "_ZN10BattleUnit15setPassiveParamEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE",
+    "kind": "replace"
+  },
+  {
+    "handler": "morale_check_passive",
+    "symbol": "_ZN10BattleUnit16checkPassiveBuffEv",
+    "kind": "attach"
+  },
+  {
+    "handler": "morale_coeff_up",
+    "symbol": "_ZN10BattleUnit16getCoefficientUpEbb",
+    "kind": "replace"
+  }
+]

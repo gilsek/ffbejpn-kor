@@ -73,6 +73,40 @@ GOT_DLOPEN = 0x2e11240
 GOT_DLSYM = 0x2e29ce8
 CTX_SIZE = 0x320
 
+# Built-in libgame.so 11.0.0 data/instruction patches always applied alongside sites/*.json.
+# GL 9.0.0 equipment IDs (TMR/STMR, 1100000022..1100000838) exceed JP 11.0.0's default
+# UserEquipItemMstList::EQUIP_ITEM_ID_USER_CUSTOM_OFFSET = 1,000,000,000 (0x3b9aca00), causing
+# JP libgame.so to misroute GL equipment to UserCustomEquipItemInfoList (blank white box + NULL
+# BaseItem* SIGSEGV in UnitDetailScene::pushItemDetailScene on tap). Raising the threshold to
+# GL 9.0.0's 1,520,000,000 (0x5a995c00) across the .rodata symbol (read via GOT 0x2e44d28 by all
+# 16 external callers) and the two same-TU inlined immediates fixes every lookup cleanly.
+BUILTIN_PATCHES = (
+    {
+        'kind': 'patch',
+        'name': 'equip_custom_offset_rodata',
+        'file': 'build_static_patch.py',
+        'va': 0x25fe698,  # _ZN20UserEquipItemMstList32EQUIP_ITEM_ID_USER_CUSTOM_OFFSETE (file_off == va)
+        'expect_words': [0x3b9aca00],  # 1,000,000,000
+        'new_words': [0x5a995c00],     # 1,520,000,000 (official GL 9.0.0 value)
+    },
+    {
+        'kind': 'patch',
+        'name': 'equip_custom_offset_objectForKey',
+        'file': 'build_static_patch.py',
+        'va': 0x1d2f95c,  # _ZN20UserEquipItemMstList12objectForKeyEi+0xc
+        'expect_words': [0x52994008, 0x72a77348],  # mov w8, #0xca00; movk w8, #0x3b9a, lsl #16
+        'new_words': [0x528b8008, 0x72ab5328],     # mov w8, #0x5c00; movk w8, #0x5a99, lsl #16
+    },
+    {
+        'kind': 'patch',
+        'name': 'equip_custom_offset_getObject',
+        'file': 'build_static_patch.py',
+        'va': 0x1d2f9bc,  # _ZN20UserEquipItemMstList9getObjectEi+0xc
+        'expect_words': [0x52994008, 0x72a77348],  # mov w8, #0xca00; movk w8, #0x3b9a, lsl #16
+        'new_words': [0x528b8008, 0x72ab5328],     # mov w8, #0x5c00; movk w8, #0x5a99, lsl #16
+    },
+)
+
 CS = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM)
 CS.detail = True
 
@@ -89,7 +123,7 @@ def sha256(data):
 def load_sites(dynsym):
     """-> (hook sites, byte patches). A byte patch is
     {"kind": "patch", "name": ..., "offset": "0x..", "expect": ["0x..", ...], "words": ["0x..", ...]}"""
-    sites, patches, seen = [], [], set()
+    sites, patches, seen = [], [dict(p) for p in BUILTIN_PATCHES], set()
     for path in sorted((HERE / 'sites').glob('*.json')):
         if ONLY is not None and path.stem not in ONLY:
             continue
@@ -116,9 +150,16 @@ def load_sites(dynsym):
                 if 'expect' not in s:
                     raise ValueError(f'{path.name} {h}: offset sites need "expect"')
             sites.append(dict(s, va=va, file=path.name, id=len(sites) + 1))
-    vas = [s['va'] for s in sites] + [p['va'] + 4 * i for p in patches for i in range(len(p['new_words']))]
-    if len(set(vas)) != len(vas):
-        raise ValueError('two sites patch the same address')
+    # Several scripts may hook the SAME function (e.g. jp_battle_speed and jp_morale both attach to
+    # BattleManager::initialize / ~BattleScene). Those are chained into one stub (see cave_source). Byte patches,
+    # however, must stay disjoint from each other and from every hook site.
+    patch_vas = [p['va'] + 4 * i for p in patches for i in range(len(p['new_words']))]
+    if len(set(patch_vas)) != len(patch_vas):
+        raise ValueError('two byte patches overlap')
+    site_vas = {s['va'] for s in sites}
+    for v in patch_vas:
+        if v in site_vas:
+            raise ValueError(f'byte patch at {v:#x} overlaps a hook site')
     return sites, patches
 
 
@@ -160,7 +201,9 @@ def relocate(word, va, label):
         return out, {t}
     if m == 'prfm' and ops[1].type == A64.ARM64_OP_IMM:
         return out + ['    nop', f'    b {nxt}'], set()
-    if 'pc' in insn.op_str or m in ('ret', 'br', 'blr', 'braa', 'retaa', 'eret'):
+    if m == 'ret':
+        return out + [f'    .inst {word:#010x}'], set()
+    if 'pc' in insn.op_str or m in ('br', 'blr', 'braa', 'retaa', 'eret'):
         raise ValueError(f'{va:#x}: cannot displace {m} {insn.op_str}')
     return out + [f'    .inst {word:#010x}', f'    b {nxt}'], set()
 
@@ -172,20 +215,36 @@ def cave_source(sites, words):
     qload = '\n'.join(f'    ldp q{i}, q{i + 1}, [x2, #{i * 16:#x}]' for i in range(0, 32, 2))
     body, absolutes = [], set()
     defsyms = dict(SLOT_FN=SLOT_FN, SLOT_FAIL=SLOT_FAIL, GOT_DLOPEN=GOT_DLOPEN, GOT_DLSYM=GOT_DLSYM)
+    # Group sites that share a VA: only one instruction can be displaced, so chain every handler in the group
+    # through the same stub (they all see the same [sp]/registers; each hook_common sees the previous one's result).
+    groups, order = {}, []
     for s in sites:
-        i = s['id']
-        disp, abss = relocate(words[i], s['va'], f'L{i}')
+        if s['va'] not in groups:
+            groups[s['va']] = []
+            order.append(s['va'])
+        groups[s['va']].append(s)
+    for va in order:
+        kinds = {s['kind'] for s in groups[va]}
+        if len(kinds) != 1:
+            raise ValueError(f'{va:#x}: mixed hook kinds at one address: {sorted(kinds)}')
+    for va in order:
+        grp = groups[va]
+        primary = grp[0]
+        i = primary['id']
+        disp, abss = relocate(words[i], va, f'L{i}')
         absolutes |= abss
-        absolutes.add(s['va'] + 4)
-        body.append(f"""// {i}: {s['handler']} ({s['kind']}) {s.get('symbol') or hex(s['va'])}
+        absolutes.add(va + 4)
+        handlers = ', '.join(s['handler'] for s in grp)
+        body.append(f"""// {i}: {handlers} ({primary['kind']}) {primary.get('symbol') or hex(va)}
 stub_{i}:
     sub sp, sp, #{CTX_SIZE:#x}
     stp x0, x1, [sp]
-    str x30, [sp, #0xf0]
-    mov x0, #{i}
-    bl hook_common
-    ldr x30, [sp, #0xf0]""")
-        if s['kind'] == 'replace':
+    str x30, [sp, #0xf0]""")
+        for s in grp:
+            body.append(f'    mov x0, #{s["id"]}')
+            body.append('    bl hook_common')  # returns with x0/x1 = ctx values; x30 = return into this stub
+        body.append('    ldr x30, [sp, #0xf0]')
+        if primary['kind'] == 'replace':
             body.append(f"""    ldr x16, [sp, #0x108]
     add sp, sp, #{CTX_SIZE:#x}
     cbz x16, orig_{i}
@@ -194,7 +253,7 @@ stub_{i}:
             body.append(f'    add sp, sp, #{CTX_SIZE:#x}')
         body.append(f'orig_{i}:')
         body += disp
-        defsyms[f'site_L{i}_next'] = s['va'] + 4
+        defsyms[f'site_L{i}_next'] = va + 4
     # absolute addresses are linker symbols (--defsym): adrp/b need relocations, not assembler constants
     defsyms.update({f'A_{a:x}': a for a in absolutes})
     return defsyms, f"""// generated by build_static_patch.py — do not edit
@@ -297,8 +356,11 @@ def build_cave(sites, words):
     with open(elf, 'rb') as f:
         symtab = ELFFile(f).get_section_by_name('.symtab')
         addr = lambda n: symtab.get_symbol_by_name(n)[0]['st_value']
-        stubs = {s['id']: addr(f"stub_{s['id']}") for s in sites}
-        origs = {s['id']: addr(f"orig_{s['id']}") for s in sites}
+        primary = {}  # va -> first site id (the group's stub_/orig_ label)
+        for s in sites:
+            primary.setdefault(s['va'], s['id'])
+        stubs = {s['id']: addr(f"stub_{primary[s['va']]}") for s in sites}
+        origs = {s['id']: addr(f"orig_{primary[s['va']]}") for s in sites}
     return binf.read_bytes(), stubs, origs
 
 

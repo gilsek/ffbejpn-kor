@@ -46,7 +46,10 @@ def main():
         n, t, k = (v.decode() for v in m.groups())
         man[n] = (t, k)
     jp = load(OLD / 'downloads/ffbejpdata-archive-org', man)
-    ko = load(ROOT / 'build/out/ko_names/mst_ko', man)
+    ko_dir = ROOT / 'build/out/ko_names/mst_ko'
+    if not ko_dir.exists():
+        ko_dir = Path(r'C:\Users\USER\Documents\Projects\exvius-offline-ko\build\out\ko_names\mst_ko')
+    ko = load(ko_dir, man)
     conflict = set(json.loads((ROOT / 'build/engine_overlay/jp_valid_ids.json').read_text(encoding='utf-8'))
                    ['conflict_units'])
     src = json.loads(SRC.read_text(encoding='utf-8'))

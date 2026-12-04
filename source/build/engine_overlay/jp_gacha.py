@@ -152,6 +152,48 @@ def wire_type(banner, code, original):
 STAR = {1: '★1', 2: '★2', 3: '★3', 4: '★4', 5: '★5', 6: '★6', 7: 'NV', 8: 'NV'}
 
 
+def _unit_mst_names():
+    """Lazily cache unit_id -> display name (F_UNIT_MST.G4L0YIB2) for runtime fallback."""
+    global _UNIT_NAMES_MST
+    if _UNIT_NAMES_MST is None:
+        names = {}
+        try:
+            import player_state as ps
+            mst = ps._load_ndjson('F_UNIT_MST.ndjson', '3HriTp6B') or {}
+            for uid, row in mst.items():
+                if isinstance(row, dict):
+                    name = str(row.get('G4L0YIB2') or '').strip()
+                    if name:
+                        names[str(uid)] = name
+        except Exception:
+            pass
+        if not names:
+            try:
+                import json as _json
+                from pathlib import Path as _Path
+                import player_state as ps
+                mst_dir = getattr(ps, 'MST_DIR', None)
+                if mst_dir:
+                    p = _Path(mst_dir) / 'F_UNIT_MST.ndjson'
+                    if p.is_file():
+                        with p.open(encoding='utf-8') as fh:
+                            for line in fh:
+                                line = line.strip()
+                                if not line:
+                                    continue
+                                row = _json.loads(line)
+                                uid = str(row.get('3HriTp6B') or '').strip()
+                                name = str(row.get('G4L0YIB2') or '').strip()
+                                if uid and name:
+                                    names[uid] = name
+            except Exception:
+                pass
+        if names:
+            _UNIT_NAMES_MST = names
+        return names
+    return _UNIT_NAMES_MST
+
+
 def _unit_series_map():
     """Lazily cache unit_id -> series_id (F_UNIT_MST.woghJa61) for owned-unit matching."""
     global _UNIT_SERIES
@@ -247,15 +289,26 @@ def rates_page(banner_id):
         share = sum(float(r['rate']) for r in tiers[rar]) * 100 / total
         body += '<tr><td>%s</td><td>%d</td><td>%.2f%%</td></tr>' % (STAR.get(rar, str(rar)), len(tiers[rar]), share)
     body += '</tbody></table>'
+    mst_names = None
+
+    def _display_name(uid):
+        nonlocal mst_names
+        name = _NAMES_KO.get(uid)
+        if name:
+            return name
+        if mst_names is None:
+            mst_names = _unit_mst_names()
+        return mst_names.get(uid) or uid
+
     for rar in sorted(tiers, reverse=True):
         body += '<h2>' + STAR.get(rar, str(rar)) + '</h2><table><tbody>'
-        for r in sorted(tiers[rar], key=lambda x: _NAMES_KO.get(str(x['unit_id']), '')):
+        for r in sorted(tiers[rar], key=lambda x: _display_name(str(x['unit_id']))):
             uid = str(r['unit_id'])
             owned = _is_owned(uid)
             badge = '<span class="owned">보유중 ✓</span>' if owned else ''
             row_cls = ' class="is-owned"' if owned else ''
             body += '<tr%s><td>%s%s</td><td>%.4f%%</td></tr>' % (
-                row_cls, escape(_NAMES_KO.get(uid) or uid), badge, float(r['rate']) * 100 / total)
+                row_cls, escape(_display_name(uid)), badge, float(r['rate']) * 100 / total)
         body += '</tbody></table>'
     return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1"><title>제공 비율</title>'
@@ -271,6 +324,7 @@ def rates_page(banner_id):
 
 _NAMES_KO = None
 _UNIT_SERIES = None
+_UNIT_NAMES_MST = None
 
 
 def _install_rates_page():

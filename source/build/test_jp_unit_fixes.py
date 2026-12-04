@@ -421,6 +421,115 @@ check('★7->NV missing materials: stays ★7',
       (_nva_player.roster_row(_u_tifa2['instance_id']) or {}).get('master_id') == '207000307',
       repr(_out_short.get('6U5w20zk')))
 
+# --- 12. Sublimation-skill master crown (Ew8e6BAc): dedicated crown spent before universal -------------
+_TIFA = '207003607'          # 유연한 발차기 recipes 300005084/85/86, Ew8e6BAc=350009800
+_TIFA_CROWN = 350009800
+_UNIV_CROWN = 235037700
+
+
+def _sub_stage(iid, recipe_id):
+    return ea.HANDLERS['s48Qzvhd'](
+        {}, {'NcI0GgU9': [{'6uIYE15X': iid, 'SJ56uhz2': recipe_id, 'yjY4GK3X': '2'}]})
+
+
+def _skill_of(iid, root):
+    return (player().data.get('exvius_sublimation', {}).get('skills', {}).get(iid) or {}).get(root)
+
+
+def _run_tifa_tiers():
+    """Run the three 유연한 발차기 tiers in order; return ({tier: out}, [dedicated after each], [universal])."""
+    outs, ded, uni = {}, [], []
+    for rid in ('300005084', '300005085', '300005086'):
+        outs[rid] = _sub_stage(_tifa_iid, rid)
+        ded.append(player().item_count(20, _TIFA_CROWN))
+        uni.append(player().item_count(20, _UNIV_CROWN))
+    return outs, ded, uni
+
+
+# (a) universal 0 + dedicated 4 -> all tiers succeed, dedicated 4->3->2->0
+fresh_player()
+player().add_currency('gil', 10_000_000)
+_tifa = add_unit(_TIFA, 900000100)
+_tifa_iid = str(_tifa['instance_id'])
+player().grant_item(20, _TIFA_CROWN, 4)
+_outs, _ded, _uni = _run_tifa_tiers()
+check('crown (a): all three tiers answered',
+      all(_outs[r].get('j0e1xIv9') for r in ('300005084', '300005085', '300005086')),
+      repr({r: bool(_outs[r].get('j0e1xIv9')) for r in _outs}))
+check('crown (a): dedicated 4->3->2->0', _ded == [3, 2, 0], repr(_ded))
+check('crown (a): universal never used', _uni == [0, 0, 0], repr(_uni))
+check('crown (a): final skill 1454340 -> 1454620', _skill_of(_tifa_iid, '1454340') == '1454620',
+      repr(player().data.get('exvius_sublimation')))
+_node_a = (_outs['300005086'].get('j0e1xIv9') or [{}])[0]
+check('crown (a): tier3 reply j0e1xIv9 1454340 -> 1454620',
+      _node_a.get('1MH7Na23') == '1454340' and _node_a.get('6bHxDEL0') == '1454620',
+      repr(_node_a))
+
+# (b) dedicated 2 + universal 2 -> dedicated first, universal only for the tier-3 shortfall
+fresh_player()
+player().add_currency('gil', 10_000_000)
+_tifa = add_unit(_TIFA, 900000101)
+_tifa_iid = str(_tifa['instance_id'])
+player().grant_item(20, _TIFA_CROWN, 2)
+player().grant_item(20, _UNIV_CROWN, 2)
+_outs, _ded, _uni = _run_tifa_tiers()
+check('crown (b): dedicated 2->1->0->0', _ded == [1, 0, 0], repr(_ded))
+check('crown (b): universal 2->2->2->0 (tier-3 shortfall only)', _uni == [2, 2, 0], repr(_uni))
+check('crown (b): final skill 1454340 -> 1454620', _skill_of(_tifa_iid, '1454340') == '1454620',
+      repr(player().data.get('exvius_sublimation')))
+
+# (c) dedicated 0 + universal 4 -> universal only (existing behaviour, no regression)
+fresh_player()
+player().add_currency('gil', 10_000_000)
+_tifa = add_unit(_TIFA, 900000102)
+_tifa_iid = str(_tifa['instance_id'])
+player().grant_item(20, _UNIV_CROWN, 4)
+_outs, _ded, _uni = _run_tifa_tiers()
+check('crown (c): dedicated untouched at 0', _ded == [0, 0, 0], repr(_ded))
+check('crown (c): universal 4->3->2->0', _uni == [3, 2, 0], repr(_uni))
+check('crown (c): final skill 1454340 -> 1454620', _skill_of(_tifa_iid, '1454340') == '1454620',
+      repr(player().data.get('exvius_sublimation')))
+
+# (d) dedicated 1 + universal 0 -> tier1 succeeds, tier2 refused with rollback, no negative items
+fresh_player()
+player().add_currency('gil', 10_000_000)
+_tifa = add_unit(_TIFA, 900000103)
+_tifa_iid = str(_tifa['instance_id'])
+player().grant_item(20, _TIFA_CROWN, 1)
+_out1 = _sub_stage(_tifa_iid, '300005084')
+check('crown (d): tier1 succeeds and spends dedicated 1->0',
+      bool(_out1.get('j0e1xIv9')) and player().item_count(20, _TIFA_CROWN) == 0
+      and _skill_of(_tifa_iid, '1454340') == '1454600',
+      repr((bool(_out1.get('j0e1xIv9')), player().item_count(20, _TIFA_CROWN),
+            player().data.get('exvius_sublimation'))))
+_out2 = _sub_stage(_tifa_iid, '300005085')
+check('crown (d): tier2 refused (no result row)',
+      not _out2.get('j0e1xIv9'), repr(_out2.get('j0e1xIv9')))
+check('crown (d): rollback keeps skill at 1454600',
+      _skill_of(_tifa_iid, '1454340') == '1454600',
+      repr(player().data.get('exvius_sublimation')))
+check('crown (d): no negative item counts',
+      player().item_count(20, _TIFA_CROWN) == 0 and player().item_count(20, _UNIV_CROWN) == 0,
+      repr((player().item_count(20, _TIFA_CROWN), player().item_count(20, _UNIV_CROWN))))
+
+# (e) ordinary ability awakening with non-crown materials still works (helper passes through)
+fresh_player()
+player().add_currency('gil', 10_000_000)
+_bs = add_unit('207000317', 900000104)          # same JPW8Vs40 family as recipe 300000057/58
+_bs_iid = str(_bs['instance_id'])
+for _mid, _cnt in ((271001300, 100), (271001400, 50), (260000010, 50)):
+    player().grant_item(20, _mid, _cnt)
+for _rid in ('300000057', '300000058'):
+    _sub_stage(_bs_iid, _rid)
+check('crown (e): non-crown ability 236134 -> 236136', _skill_of(_bs_iid, '236134') == '236136',
+      repr(player().data.get('exvius_sublimation')))
+check('crown (e): non-crown material counts debited exactly',
+      player().item_count(20, 271001300) == 65
+      and player().item_count(20, 271001400) == 27
+      and player().item_count(20, 260000010) == 40,
+      repr((player().item_count(20, 271001300), player().item_count(20, 271001400),
+            player().item_count(20, 260000010))))
+
 # --- summary -------------------------------------------------------------------------------------------
 failed = [name for name, ok, _ in RESULTS if not ok]
 print('\n%d/%d passed' % (len(RESULTS) - len(failed), len(RESULTS)))

@@ -1037,10 +1037,17 @@ def _credit_groups(player, kinds):
     if 20 in kinds:
         groups['0dNXQa3R'] = player.item_rows()
     if 21 in kinds:
-        # Exclude custom Item World ids (>= 1e9) from wire MBPCGT84; they ride uRZxw78i only.
+        # Exclude custom Item World ids (>= CUSTOM_OFFSET / 1.52e9) from wire MBPCGT84; they ride uRZxw78i only.
+        try:
+            import jp_equip_grow as _jeg
+            _custom_offset = int(_jeg.CUSTOM_OFFSET)
+        except Exception:  # noqa: BLE001
+            _custom_offset = 1_520_000_000
         groups['MBPCGT84'] = [
             r for r in player.equip_item_rows()
-            if not (str((r or {}).get('J1YX9kmM') or '').isdigit() and int(r['J1YX9kmM']) >= 1_000_000_000)
+            if not (str((r or {}).get('J1YX9kmM') or '').isascii()
+                    and str((r or {}).get('J1YX9kmM') or '').isdigit()
+                    and int(r['J1YX9kmM']) >= _custom_offset)
         ]
     if 22 in kinds:
         rows = player.materia_rows()

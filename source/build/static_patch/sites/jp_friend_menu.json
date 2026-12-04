@@ -12,5 +12,21 @@
   {"handler": "frd_scene_invisible", "symbol": "_ZN18FriendSuggestScene16onSceneInvisibleEv", "kind": "attach",
    "note": "Clean up companion category overlay when leaving FriendSuggestScene"},
   {"handler": "frd_scene_dtor", "symbol": "_ZN18FriendSuggestSceneD1Ev", "kind": "attach",
-   "note": "Clean up companion category state when FriendSuggestScene is destroyed"}
+   "note": "Clean up companion category state when FriendSuggestScene is destroyed"},
+  {"handler": "frd_delete_use_support",
+   "symbol": "_ZN15SupportInfoList20deleteUseSupportInfoERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE",
+   "kind": "replace",
+   "ios_expect": "0xa9be4ff4",
+   "note": "Keep synthetic self-companions (999990001..999990005) selectable across consecutive battles"},
+  {"handler": "frd_is_friend",
+   "symbol": "_ZN18FriendUnitInfoList8isFriendERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE",
+   "kind": "replace",
+   "ios_expect": "0xa9bf7bfd",
+   "note": "Treat self-companions (999990001..999990005) as friends for Esper/LB/passives & no post-battle request popup"},
+  {"handler": "frd_comp_reinforce",
+   "symbol": "_ZN8SortUtil17compReinforceInfoEPKvS1_",
+   "kind": "replace",
+   "expect": "0xa9bb67fa",
+   "ios_expect": "0xa9bb67fa",
+   "note": "Pin self-companions (999990001..999990005) to top of reinforcement list in every tab regardless of sort mode"}
 ]

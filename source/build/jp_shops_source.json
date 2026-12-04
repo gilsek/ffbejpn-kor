@@ -508,6 +508,114 @@
      "reward": "22:504237549:1",
      "price": 10000,
      "limit": null
+    },
+    {
+     "name": "探求のブレイブ",
+     "reward": "20:260000420:1",
+     "price": 5000,
+     "limit": null
+    },
+    {
+     "name": "ミニタフドア",
+     "reward": "10:903001101:1",
+     "price": 50000,
+     "limit": null
+    },
+    {
+     "name": "タフドア",
+     "reward": "10:903001102:1",
+     "price": 200000,
+     "limit": null
+    },
+    {
+     "name": "ミニマジドア",
+     "reward": "10:903001201:1",
+     "price": 50000,
+     "limit": null
+    },
+    {
+     "name": "マジドア",
+     "reward": "10:903001202:1",
+     "price": 200000,
+     "limit": null
+    },
+    {
+     "name": "ミニパワドア",
+     "reward": "10:903001301:1",
+     "price": 50000,
+     "limit": null
+    },
+    {
+     "name": "パワドア",
+     "reward": "10:903001302:1",
+     "price": 200000,
+     "limit": null
+    },
+    {
+     "name": "ミニデフドア",
+     "reward": "10:903001401:1",
+     "price": 50000,
+     "limit": null
+    },
+    {
+     "name": "デフドア",
+     "reward": "10:903001402:1",
+     "price": 200000,
+     "limit": null
+    },
+    {
+     "name": "ミニインテリドア",
+     "reward": "10:903001501:1",
+     "price": 50000,
+     "limit": null
+    },
+    {
+     "name": "インテリドア",
+     "reward": "10:903001502:1",
+     "price": 200000,
+     "limit": null
+    },
+    {
+     "name": "ミニスピルドア",
+     "reward": "10:903001601:1",
+     "price": 50000,
+     "limit": null
+    },
+    {
+     "name": "スピルドア",
+     "reward": "10:903001602:1",
+     "price": 200000,
+     "limit": null
+    },
+    {
+     "name": "赤閃の鍵",
+     "reward": "20:500000001:1",
+     "price": 10000,
+     "limit": null
+    },
+    {
+     "name": "黄閃の鍵",
+     "reward": "20:500000002:1",
+     "price": 10000,
+     "limit": null
+    },
+    {
+     "name": "緑閃の鍵",
+     "reward": "20:500000003:1",
+     "price": 10000,
+     "limit": null
+    },
+    {
+     "name": "青閃の鍵",
+     "reward": "20:500000004:1",
+     "price": 10000,
+     "limit": null
+    },
+    {
+     "name": "紫閃の鍵",
+     "reward": "20:500000005:1",
+     "price": 10000,
+     "limit": null
     }
    ]
   },
@@ -920,6 +1028,216 @@
      "assumed": [
       "limit"
      ]
+    }
+   ]
+  },
+  {
+   "key": "raid_coin",
+   "name_ja": "レイドコイン交換所",
+   "name_ko": "레이드 코인 교환소",
+   "category": 4,
+   "currency": "20:106301500",
+   "reset_months": 0,
+   "sources": [],
+   "products": [
+    {
+     "name": "キングタフポット",
+     "reward": "10:900000301:1",
+     "price": 200,
+     "limit": null
+    },
+    {
+     "name": "キングマジポット",
+     "reward": "10:900001301:1",
+     "price": 200,
+     "limit": null
+    },
+    {
+     "name": "キングパワポット",
+     "reward": "10:900002301:1",
+     "price": 200,
+     "limit": null
+    },
+    {
+     "name": "キングデフポット",
+     "reward": "10:900003301:1",
+     "price": 200,
+     "limit": null
+    },
+    {
+     "name": "キングインテリポット",
+     "reward": "10:900004301:1",
+     "price": 200,
+     "limit": null
+    },
+    {
+     "name": "キングスピルポット",
+     "reward": "10:900005301:1",
+     "price": 200,
+     "limit": null
+    },
+    {
+     "name": "キングバーストポット",
+     "reward": "10:905000104:1",
+     "price": 200,
+     "limit": null
+    },
+    {
+     "name": "タフポット",
+     "reward": "10:900000201:1",
+     "price": 50,
+     "limit": null
+    },
+    {
+     "name": "マジポット",
+     "reward": "10:900001201:1",
+     "price": 50,
+     "limit": null
+    },
+    {
+     "name": "パワポット",
+     "reward": "10:900002201:1",
+     "price": 50,
+     "limit": null
+    },
+    {
+     "name": "デフポット",
+     "reward": "10:900003201:1",
+     "price": 50,
+     "limit": null
+    },
+    {
+     "name": "インテリポット",
+     "reward": "10:900004201:1",
+     "price": 50,
+     "limit": null
+    },
+    {
+     "name": "スピルポット",
+     "reward": "10:900005201:1",
+     "price": 50,
+     "limit": null
+    },
+    {
+     "name": "バーストポット",
+     "reward": "10:905000103:1",
+     "price": 50,
+     "limit": null
+    },
+    {
+     "name": "ジャボテンエンペラー",
+     "reward": "10:902000405:1",
+     "price": 100,
+     "limit": null
+    },
+    {
+     "name": "ギルガメファミリー",
+     "reward": "10:900010401:1",
+     "price": 100,
+     "limit": null
+    },
+    {
+     "name": "トラストモーグリ(★4)",
+     "reward": "10:904000104:1",
+     "price": 150,
+     "limit": null
+    },
+    {
+     "name": "トラストモーグリ(★5)",
+     "reward": "10:904000105:1",
+     "price": 300,
+     "limit": null
+    },
+    {
+     "name": "スーパートラストモーグリ交換チケット",
+     "reward": "20:106211340:1",
+     "price": 500,
+     "limit": null
+    }
+   ]
+  },
+  {
+   "key": "red_star_quartz",
+   "name_ja": "レッドスタークォーツ交換所",
+   "name_ko": "레드 스타쿼츠 교환소",
+   "category": 4,
+   "currency": "20:106211240",
+   "reset_months": 0,
+   "sources": [],
+   "location": "F_MEDAL_EXCHANGE_MST (73901..73912) placed in スペシャルショップ (category 4) for direct exchange",
+   "unlimited": true,
+   "products": [
+    {
+     "name": "ミニタフドア",
+     "reward": "10:903001101:1",
+     "price": 3,
+     "limit": null
+    },
+    {
+     "name": "タフドア",
+     "reward": "10:903001102:1",
+     "price": 9,
+     "limit": null
+    },
+    {
+     "name": "ミニマジドア",
+     "reward": "10:903001201:1",
+     "price": 3,
+     "limit": null
+    },
+    {
+     "name": "マジドア",
+     "reward": "10:903001202:1",
+     "price": 6,
+     "limit": null
+    },
+    {
+     "name": "ミニパワドア",
+     "reward": "10:903001301:1",
+     "price": 3,
+     "limit": null
+    },
+    {
+     "name": "パワドア",
+     "reward": "10:903001302:1",
+     "price": 15,
+     "limit": null
+    },
+    {
+     "name": "ミニデフドア",
+     "reward": "10:903001401:1",
+     "price": 3,
+     "limit": null
+    },
+    {
+     "name": "デフドア",
+     "reward": "10:903001402:1",
+     "price": 15,
+     "limit": null
+    },
+    {
+     "name": "ミニインテリドア",
+     "reward": "10:903001501:1",
+     "price": 3,
+     "limit": null
+    },
+    {
+     "name": "インテリドア",
+     "reward": "10:903001502:1",
+     "price": 15,
+     "limit": null
+    },
+    {
+     "name": "ミニスピルドア",
+     "reward": "10:903001601:1",
+     "price": 3,
+     "limit": null
+    },
+    {
+     "name": "スピルドア",
+     "reward": "10:903001602:1",
+     "price": 15,
+     "limit": null
     }
    ]
   }

@@ -56,13 +56,16 @@ typedef int (*exvkr_handler)(exvkr_ctx *c);
 #define EXVKR_LOG(...) exvkr_ios_log(__VA_ARGS__)
 #define EXVKR_NODE_SHIFT  (-0x48)
 #define EXVKR_SCENE_SHIFT (-0x68)
+#define EXVKR_BMGR_SHIFT  (-0x48)   // BattleManager::initialize field shift (scene +0x308 -> +0x2c0)
 #else
 #define EXVKR_LOG(...) __android_log_print(ANDROID_LOG_INFO, EXVKR_TAG, __VA_ARGS__)
 #define EXVKR_NODE_SHIFT  0
 #define EXVKR_SCENE_SHIFT 0
+#define EXVKR_BMGR_SHIFT  0
 #endif
 #define EXVKR_NODE_OFF(off)  ((off) + EXVKR_NODE_SHIFT)
 #define EXVKR_SCENE_OFF(off) ((off) + EXVKR_SCENE_SHIFT)
+#define EXVKR_BMGR_OFF(off)  ((off) + EXVKR_BMGR_SHIFT)
 
 uintptr_t exvkr_base(void);              // libgame.so load address
 const char *exvkr_files_dir(void);       // "/data/data/<pkg>/files/"
@@ -73,6 +76,13 @@ void jp_crash_dump_init(void);           // install native crash dumper once
 
 void exvkr_call_orig_abs(exvkr_ctx *c, uintptr_t fn);   // call_orig.S
 #define exvkr_call_orig(c, handler) exvkr_call_orig_abs((c), exvkr_base() + EXVKR_ORIG_##handler)
+
+// Like exvkr_call_orig_abs, but also passes ONE 8-byte stack argument (the caller's [sp] slot). Used for the
+// BattleUnit::procCommand family where the 9th argument (p9 std::string*) lives at [sp] and the register-only
+// wrapper above would leave it clobbered. The wrapper keeps sp 16-byte aligned (sub sp, sp, #16; str arg0, [sp]).
+void exvkr_call_orig_stack1(exvkr_ctx *c, uintptr_t fn, uint64_t stack_arg0);
+#define exvkr_call_orig_stack1_m(c, handler, arg0) \
+  exvkr_call_orig_stack1((c), exvkr_base() + EXVKR_ORIG_##handler, (arg0))
 
 // ---- common.c --------------------------------------------------------------------------------------------
 #include <stddef.h>

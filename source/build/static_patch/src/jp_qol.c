@@ -1,6 +1,7 @@
 // QoL hooks:
 //   1. Login Bonus scenes auto-dismiss after ~2.0s (TotalLoginBonusScene uses stage state machine).
 //   2. Battle dialogue auto-advances after ~1.5s at 1x/2x (paused/disabled at 4x).
+//   3. LibraryUnitBraveShiftCutinScene instant skip on tap / Android Back (restores zoomed GameLayer + BishamonData).
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -242,4 +243,165 @@ int exvkr_h_qol_bag_limit_frame(exvkr_ctx *c) {
     return 1;
   }
   return 0;
+}
+
+// ---- LibraryUnitBraveShiftCutinScene instant skip (touchEnded / backScene) ----
+// Verified against JP 11.0.0 libgame.so (0x01b6a5a4..0x01b6bc60):
+//   +0x544 m_state: 1=initZoomIn, 2=loopZoomIn, 5=initZoomOut, 6=loopZoomOut,
+//                   7=initReleaseShift, 8=loopReleaseShift, 9=popScene(false, true)
+//   +0x558 m_edgeAnime (EdgeAnime*), +0x56c m_startLayer, +0x570 m_endLayer,
+//   +0x5b0 m_zoomDummyNode (GameSprite* / cocos2d::Node*).
+typedef struct {
+  float x;
+  float y;
+} qol_vec2;
+
+typedef void *(*qol_shared_fn)(void);
+typedef void *(*qol_gl_get_layer_fn)(void *, int32_t);
+typedef void (*qol_scrl_set_pos_fn)(void *, const qol_vec2 *);
+typedef void (*qol_node_void_fn)(void *);
+typedef int32_t (*qol_bdl_count_fn)(void *, uint8_t);
+typedef void *(*qol_bdl_get_fn)(void *, int32_t);
+typedef void (*qol_node_set_anchor_fn)(void *, const qol_vec2 *);
+typedef void (*qol_node_set_scale_fn)(void *, float);
+typedef void (*qol_bd_set_change_alpha_fn)(void *, uint8_t);
+
+static qol_shared_fn p_gl_shared;
+static qol_gl_get_layer_fn p_gl_get_layer;
+static qol_scrl_set_pos_fn p_scrl_set_pos;
+static qol_node_void_fn p_node_stop_all;
+static qol_shared_fn p_bdl_shared;
+static qol_bdl_count_fn p_bdl_get_count;
+static qol_bdl_get_fn p_bdl_get_data;
+static qol_node_void_fn p_bdl_update_offset;
+static qol_node_void_fn p_edge_pause;
+static int g_bs_syms_resolved;
+
+static void qol_resolve_bs_syms(void) {
+  if (g_bs_syms_resolved) return;
+  g_bs_syms_resolved = 1;
+  p_gl_shared = (qol_shared_fn)exvkr_sym("_ZN9GameLayer6sharedEv");
+  p_gl_get_layer = (qol_gl_get_layer_fn)exvkr_sym("_ZN9GameLayer8getLayerEi");
+  // ScrlLayer::setLayerPosition(cocos2d::Vec2) passes non-trivial Vec2 indirectly via pointer in x1.
+  p_scrl_set_pos = (qol_scrl_set_pos_fn)exvkr_sym("_ZN9ScrlLayer16setLayerPositionEN7cocos2d4Vec2E");
+  p_node_stop_all = (qol_node_void_fn)exvkr_sym("_ZN7cocos2d4Node14stopAllActionsEv");
+  p_bdl_shared = (qol_shared_fn)exvkr_sym("_ZN16BishamonDataList6sharedEv");
+  p_bdl_get_count = (qol_bdl_count_fn)exvkr_sym("_ZN16BishamonDataList8getCountEb");
+  p_bdl_get_data = (qol_bdl_get_fn)exvkr_sym("_ZN16BishamonDataList15getBishamonDataEi");
+  p_bdl_update_offset = (qol_node_void_fn)exvkr_sym("_ZN16BishamonDataList15updateOffsetPosEv");
+  p_edge_pause = (qol_node_void_fn)exvkr_sym("_ZN9EdgeAnime10pauseAnimeEv");
+}
+
+static int qol_bs_cutin_skip(void *scene, const char *via) {
+  if (!scene) return 0;
+  int32_t *state_p = (int32_t *)((char *)scene + EXVKR_SCENE_OFF(0x544));
+  int32_t state = *state_p;
+  if (state < 1 || state > 8) return 0;
+
+  qol_resolve_bs_syms();
+
+  // Stop zoom dummy actions if initZoomIn created it (+0x5b0).
+  void *dummy = *(void **)((char *)scene + EXVKR_SCENE_OFF(0x5b0));
+  if (dummy && p_node_stop_all) {
+    p_node_stop_all(dummy);
+  }
+
+  // Forward Brave Shift states 2..6 (after initZoomIn) modified GameLayer layers and BishamonData.
+  // (state 1 is before initZoomIn; states 7..8 are initReleaseShift/loopReleaseShift with no layer zoom.)
+  // 1) Replicate original loopZoomOut completion cleanup (0x01b6b174..0x01b6b228):
+  //    restore GameLayer anchor/scale/pos (0x01b6b174..0x01b6b1e0) and BishamonData::setIsChangeAlpha(0)
+  //    (0x01b6b1e4..0x01b6b224), followed by EdgeAnime::pauseAnime() at 0x01b6b228 below.
+  if (state >= 2 && state <= 6) {
+    int32_t start_layer = *(int32_t *)((char *)scene + EXVKR_SCENE_OFF(0x56c));
+    int32_t end_layer = *(int32_t *)((char *)scene + EXVKR_SCENE_OFF(0x570));
+    if (p_gl_shared && p_gl_get_layer && start_layer >= 0 && end_layer >= start_layer &&
+        (end_layer - start_layer) <= 64) {
+      void *gl = p_gl_shared();
+      if (gl) {
+        const qol_vec2 anchor = {0.5f, 0.5f};
+        const qol_vec2 zero = {0.0f, 0.0f};
+        for (int32_t i = start_layer; i <= end_layer; i++) {
+          void *layer = p_gl_get_layer(gl, i);
+          if (!layer) continue;
+          void **vt = *(void ***)layer;
+          if (vt) {
+            qol_node_set_anchor_fn set_anchor = (qol_node_set_anchor_fn)vt[0x148 / sizeof(void *)];
+            if (set_anchor) set_anchor(layer, &anchor);
+            qol_node_set_scale_fn set_scale = (qol_node_set_scale_fn)vt[0x80 / sizeof(void *)];
+            if (set_scale) set_scale(layer, 1.0f);
+          }
+          if (p_scrl_set_pos) {
+            p_scrl_set_pos(layer, &zero);
+          }
+        }
+      }
+    }
+
+    if (p_bdl_shared && p_bdl_get_count && p_bdl_get_data) {
+      void *bdl = p_bdl_shared();
+      if (bdl) {
+        int32_t cnt = p_bdl_get_count(bdl, 0);
+        for (int32_t i = 0; i < cnt; i++) {
+          void *bd = p_bdl_get_data(bdl, i);
+          if (!bd) continue;
+          void **bd_vt = *(void ***)bd;
+          if (bd_vt) {
+            qol_bd_set_change_alpha_fn set_ca = (qol_bd_set_change_alpha_fn)bd_vt[0x5a8 / sizeof(void *)];
+            if (set_ca) set_ca(bd, 0);
+          }
+          // 2) Additional manual reset for mid-action skip, based on BishamonData::updateOffsetPos
+          //    Android (0x015c9bb8): move_dummy +0x4d0, bmfw +0x460 (offset +0x38..+0x40 & alpha +0x50).
+          //    iOS     (0x1000ce2ac): move_dummy +0x440, bmfw +0x3d0 (-0x90 shift vs Android; bmfw fields identical).
+#if defined(__APPLE__)
+          void *move_dummy = *(void **)((char *)bd + 0x440u);
+#else
+          void *move_dummy = *(void **)((char *)bd + 0x4d0u);
+#endif
+          if (move_dummy) {
+            if (p_node_stop_all) p_node_stop_all(move_dummy);
+#if defined(__APPLE__)
+            char *bmfw = *(char **)((char *)bd + 0x3d0u);
+#else
+            char *bmfw = *(char **)((char *)bd + 0x460u);
+#endif
+            if (bmfw) {
+              // Immediately overwritten by p_bdl_update_offset(bdl) below, which recomputes final offset (posX/-posY) and alpha.
+              *(float *)(bmfw + 0x38) = 0.0f;
+              *(float *)(bmfw + 0x3c) = 0.0f;
+              *(float *)(bmfw + 0x40) = 0.0f;
+              *(float *)(bmfw + 0x50) = 1.0f;
+            }
+          }
+        }
+        if (cnt > 0 && p_bdl_update_offset) {
+          p_bdl_update_offset(bdl);
+        }
+      }
+    }
+  }
+
+  // Match original loopZoomOut (0x01b6b228) / loopReleaseShift (0x01b6b324) cleanup:
+  // only call EdgeAnime::pauseAnime(); do not call stopEdgeActions (removes child + nulls +0x378).
+  void *edge = *(void **)((char *)scene + EXVKR_SCENE_OFF(0x558));
+  if (edge && p_edge_pause) {
+    p_edge_pause(edge);
+  }
+
+  *state_p = 9;
+  EXVKR_LOG("QOL_BS_CUTIN skip via=%s prev_state=%d scene=0x%llx",
+            via, state, (unsigned long long)(uintptr_t)scene);
+  return 1;
+}
+
+int exvkr_h_qol_bs_cutin_touch_ended(exvkr_ctx *c) {
+  if (qol_bs_cutin_skip((void *)(uintptr_t)c->x[0], "touch")) {
+    c->x[0] = 1;
+    return 1;
+  }
+  return 0;
+}
+
+int exvkr_h_qol_bs_cutin_back_scene(exvkr_ctx *c) {
+  qol_bs_cutin_skip((void *)(uintptr_t)c->x[0], "back");
+  return 1;
 }
