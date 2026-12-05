@@ -845,11 +845,22 @@ def load_gacha_form_uids(html_path: Path) -> tuple[set[str], set[str], dict[str,
     names: dict[str, str] = {}
     for uid, u in units.items():
         names[uid] = str(u[0])
-        bs = (u[11] or {}).get('bs')
+        ext = u[11] or {}
+        bs = ext.get('bs')
         if bs and bs.get('id'):
             bs_id = str(bs['id'])
             bs_uids.add(bs_id)
-            names[bs_id] = f'{u[0]} (BS)'
+            names[bs_id] = f'{u[0]} ({"SLB" if bs.get("slb") else "BS"})'
+        mx = ext.get('max')
+        if mx and mx.get('id'):
+            mx_id = str(mx['id'])
+            bs_uids.add(mx_id)
+            names[mx_id] = f'{u[0]} (MAX)'
+            mbs = mx.get('bs')
+            if mbs and mbs.get('id'):
+                mbs_id = str(mbs['id'])
+                bs_uids.add(mbs_id)
+                names[mbs_id] = f'{u[0]} ({"NVA-SLB" if mbs.get("slb") else "NVA-BS"})'
     return base_uids, bs_uids, data.get('gif_remap', {}), set(data.get('no_gif', [])), names
 
 

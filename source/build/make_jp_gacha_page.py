@@ -68,6 +68,8 @@ LEADER_SKILL_MST_PATH = _mst_path('F_LEADER_SKILL_MST.ndjson')
 HIDDEN_SKILL_LINK_PATH = _mst_path('F_UNIT_SERIES_HIDDEN_SKILL_MST.ndjson')
 HIDDEN_SKILL_MST_PATH = _mst_path('F_HIDDEN_SKILL_MST.ndjson')
 NV_EX_PATH = _mst_path('F_NV_EX_CLASS_UP_MST.ndjson')
+NV_SHIFT_MST_PATH = _mst_path('F_NV_SHIFT_MST.ndjson')
+UNIT_CLASS_UP_PATH = _mst_path('F_UNIT_CLASS_UP_MST.ndjson')
 VC_MST_PATH = _mst_path('F_VISION_CARD_MST.ndjson')
 VC_ACQ_PATH = _mst_path('F_VISION_CARD_LV_ACQUIRE_MST.ndjson')
 SUBCAT_MST_PATH = _mst_path('F_UNIT_SUB_CATEGORY_MST.ndjson')
@@ -397,12 +399,19 @@ def _load_unit_meta() -> tuple[dict[str, dict], dict[str, str], dict[str, str]]:
             base_nv = str(row.get('JPW8Vs40') or '')
             if base_nv and base_nv != uid and base_nv != '0':
                 bs_map[base_nv] = uid
+            try:
+                nv_flag = int(row.get('5Mgpv8hJ') or 0)
+            except ValueError:
+                nv_flag = 0
+            shift_id = str(row.get('rZhG3M4b') or '0')
 
             mst_name = str(row.get('G4L0YIB2') or '')
             meta[uid] = {
                 'ko_mst': mst_name if USE_V020_MST else '',
                 'jp': orig_names.get(uid) or ('' if USE_V020_MST else mst_name),
                 'rarity': rarity,
+                'nv': nv_flag,
+                'shift_id': shift_id,
                 'max_lv': max_lv,
                 'stats': stats,
                 'pots': pots,
@@ -422,6 +431,72 @@ def _load_unit_meta() -> tuple[dict[str, dict], dict[str, str], dict[str, str]]:
             }
     series_max_lb = {ser: lb for ser, (_, lb) in series_best.items()}
     return meta, series_max_lb, bs_map
+
+
+def _load_nv_shifts() -> dict[str, str]:
+    if not NV_SHIFT_MST_PATH.is_file():
+        return {}
+    out: dict[str, str] = {}
+    with NV_SHIFT_MST_PATH.open(encoding='utf-8') as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            sid = str(row.get('rZhG3M4b') or '')
+            if sid:
+                out[sid] = str(row.get('4fbM3gWc') or '')
+    return out
+
+
+def _load_unit_class_up() -> dict[str, str]:
+    if not UNIT_CLASS_UP_PATH.is_file():
+        return {}
+    out: dict[str, str] = {}
+    with UNIT_CLASS_UP_PATH.open(encoding='utf-8') as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            src = str(row.get('3HriTp6B') or '')
+            dst = str(row.get('t74crqAL') or '')
+            if src and dst and dst != '0':
+                out[src] = dst
+    return out
+
+
+def _build_bs_obj(
+    base_uid: str,
+    base_um: dict,
+    bs_map: dict[str, str],
+    unit_meta: dict[str, dict],
+    shift_map: dict[str, str],
+    needed_series: set[str],
+) -> tuple[dict | None, str]:
+    bs_uid = bs_map.get(base_uid)
+    if not bs_uid or bs_uid not in unit_meta:
+        return None, ''
+    bm = unit_meta[bs_uid]
+    b_ser = bm.get('series') or ''
+    if b_ser:
+        needed_series.add(b_ser)
+    b_lb_id = bm.get('lb_id') or ''
+    bs_obj: dict = {
+        'id': bs_uid,
+        'ser': b_ser,
+        'st': bm.get('stats') or [0, 0, 0, 0, 0, 0],
+        'p': bm.get('pots') or [[0, 0]] * 6,
+        'r': bm.get('roles') or [],
+        'eq': bm.get('equips') or [],
+        'er': bm.get('elem_res') or [],
+        'ar': bm.get('ailm_res') or [],
+        'ml': bm.get('magic_lv') or [],
+        'lb': None,
+    }
+    if shift_map.get(base_um.get('shift_id') or '', '') == '3':
+        bs_obj['slb'] = 1
+    return bs_obj, b_lb_id
 
 
 def _load_ko_table_map(needed_tables: set[str]) -> dict[tuple[str, str, str], str]:
@@ -917,6 +992,8 @@ def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
     doc = json.loads(GACHA_PATH.read_text(encoding='utf-8'))
     ko_names: dict[str, str] = json.loads(KO_NAMES_PATH.read_text(encoding='utf-8'))
     unit_meta, series_max_lb, bs_map = _load_unit_meta()
+    shift_map = _load_nv_shifts()
+    class_up = _load_unit_class_up()
 
     ko_map = _load_ko_table_map({
         'F_EQUIP_ITEM_MST',
@@ -935,7 +1012,11 @@ def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
     units_dict: dict[str, list] = {}
     unit_lb_ref: dict[str, str] = {}
     bs_lb_ref: dict[str, str] = {}
+    max_lb_ref: dict[str, str] = {}
+    max_bs_lb_ref: dict[str, str] = {}
     unit_ls_ref: dict[str, str] = {}
+    max_ls_ref: dict[str, str] = {}
+    max_uid_to_bases: dict[str, list[str]] = {}
     needed_series: set[str] = set()
     banners_out: list[dict] = []
 
@@ -955,11 +1036,12 @@ def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
                 ko = ko_names.get(uid) or um.get('ko_mst') or um.get('jp') or uid
                 jp = um.get('jp') or ''
                 rarity_val = um.get('rarity') or r
+                nv_val = um.get('nv') or 0
                 series = um.get('series') or ''
                 if series:
                     needed_series.add(series)
                 lb_id = um.get('lb_id') or ''
-                if rarity_val < 7 and series and series in series_max_lb:
+                if not lb_id and rarity_val < 7 and series and series in series_max_lb:
                     lb_id = series_max_lb[series]
                 ls_id = um.get('ls_id') or ''
                 if lb_id:
@@ -968,27 +1050,59 @@ def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
                     unit_ls_ref[uid] = ls_id
 
                 bs_obj = None
-                bs_uid = bs_map.get(uid)
-                if bs_uid and bs_uid in unit_meta:
-                    bm = unit_meta[bs_uid]
-                    b_ser = bm.get('series') or ''
-                    if b_ser:
-                        needed_series.add(b_ser)
-                    b_lb_id = bm.get('lb_id') or ''
+                max_obj = None
+                tmr_key = um.get('tmr') or ''
+                stmr_key = um.get('stmr') or ''
+
+                if nv_val >= 1:
+                    bs_obj, b_lb_id = _build_bs_obj(uid, um, bs_map, unit_meta, shift_map, needed_series)
                     if b_lb_id:
                         bs_lb_ref[uid] = b_lb_id
-                    bs_obj = {
-                        'id': bs_uid,
-                        'ser': b_ser,
-                        'st': bm.get('stats') or [0, 0, 0, 0, 0, 0],
-                        'p': bm.get('pots') or [[0, 0]] * 6,
-                        'r': bm.get('roles') or [],
-                        'eq': bm.get('equips') or [],
-                        'er': bm.get('elem_res') or [],
-                        'ar': bm.get('ailm_res') or [],
-                        'ml': bm.get('magic_lv') or [],
-                        'lb': None,
-                    }
+                else:
+                    cur = uid
+                    visited = {cur}
+                    while cur in class_up:
+                        nxt = class_up[cur]
+                        if nxt in visited or nxt not in unit_meta:
+                            break
+                        cur = nxt
+                        visited.add(cur)
+                    if cur != uid:
+                        mm = unit_meta[cur]
+                        m_ser = mm.get('series') or ''
+                        if m_ser:
+                            needed_series.add(m_ser)
+                        if not tmr_key:
+                            tmr_key = mm.get('tmr') or ''
+                        if not stmr_key:
+                            stmr_key = mm.get('stmr') or ''
+                        m_lb_id = mm.get('lb_id') or ''
+                        if m_lb_id:
+                            max_lb_ref[uid] = m_lb_id
+                        m_ls_id = mm.get('ls_id') or ''
+                        if m_ls_id:
+                            max_ls_ref[uid] = m_ls_id
+                        m_bs_obj, m_bs_lb_id = _build_bs_obj(cur, mm, bs_map, unit_meta, shift_map, needed_series)
+                        if m_bs_lb_id:
+                            max_bs_lb_ref[uid] = m_bs_lb_id
+                        max_uid_to_bases.setdefault(cur, []).append(uid)
+                        max_obj = {
+                            'id': cur,
+                            'r': mm.get('rarity') or rarity_val,
+                            'nv': 1 if (mm.get('nv') or 0) >= 1 else 0,
+                            'lv': mm.get('max_lv') or 0,
+                            'st': mm.get('stats') or [0, 0, 0, 0, 0, 0],
+                            'p': mm.get('pots') or [[0, 0]] * 6,
+                            'rls': mm.get('roles') or [],
+                            'eq': mm.get('equips') or [],
+                            'er': mm.get('elem_res') or [],
+                            'ar': mm.get('ailm_res') or [],
+                            'ml': mm.get('magic_lv') or [],
+                            'ct': mm.get('cats') or [],
+                            'lb': None,
+                            'ls': None,
+                            'bs': m_bs_obj,
+                        }
 
                 ext = {
                     'p': um.get('pots') or [[0, 0]] * 6,
@@ -1002,14 +1116,16 @@ def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
                     'vc': '',
                     'bs': bs_obj,
                 }
+                if max_obj is not None:
+                    ext['max'] = max_obj
                 units_dict[uid] = [
                     ko,
                     '' if jp == ko else jp,
                     rarity_val,
                     um.get('max_lv') or 0,
                     um.get('stats') or [0, 0, 0, 0, 0, 0],
-                    um.get('tmr') or '',
-                    um.get('stmr') or '',
+                    tmr_key,
+                    stmr_key,
                     series,
                     um.get('roles') or [],
                     None,
@@ -1043,32 +1159,58 @@ def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
             needed_reward_keys.add(u[6])
     rewards_dict = _build_rewards(needed_reward_keys, ko_map)
 
-    all_lb_ids = set(unit_lb_ref.values()) | set(bs_lb_ref.values())
+    all_lb_ids = (
+        set(unit_lb_ref.values())
+        | set(bs_lb_ref.values())
+        | set(max_lb_ref.values())
+        | set(max_bs_lb_ref.values())
+    )
     lb_dict = _load_limit_bursts(all_lb_ids, ko_map)
-    ls_dict = _load_leader_skills(set(unit_ls_ref.values()), ko_map)
+    ls_dict = _load_leader_skills(set(unit_ls_ref.values()) | set(max_ls_ref.values()), ko_map)
     for uid, lid in unit_lb_ref.items():
         if lid in lb_dict:
             units_dict[uid][9] = lb_dict[lid]
     for uid, lid in bs_lb_ref.items():
         if lid in lb_dict and units_dict[uid][11].get('bs'):
             units_dict[uid][11]['bs']['lb'] = lb_dict[lid]
+    for uid, lid in max_lb_ref.items():
+        if lid in lb_dict and units_dict[uid][11].get('max'):
+            units_dict[uid][11]['max']['lb'] = lb_dict[lid]
+    for uid, lid in max_bs_lb_ref.items():
+        mx = units_dict[uid][11].get('max')
+        if lid in lb_dict and mx and mx.get('bs'):
+            mx['bs']['lb'] = lb_dict[lid]
     for uid, lsid in unit_ls_ref.items():
         if lsid in ls_dict:
             units_dict[uid][10] = ls_dict[lsid]
+    for uid, lsid in max_ls_ref.items():
+        if lsid in ls_dict and units_dict[uid][11].get('max'):
+            units_dict[uid][11]['max']['ls'] = ls_dict[lsid]
 
-    unit_vc_map, vc_dict = _load_vision_cards(set(units_dict.keys()), ko_map)
+    vc_query_uids = set(units_dict.keys()) | set(max_uid_to_bases.keys())
+    unit_vc_map, vc_dict = _load_vision_cards(vc_query_uids, ko_map)
     for uid, vc_ref in unit_vc_map.items():
         if uid in units_dict:
             units_dict[uid][11]['vc'] = vc_ref
+        for base_uid in max_uid_to_bases.get(uid, []):
+            if base_uid in units_dict and not units_dict[base_uid][11]['vc']:
+                units_dict[base_uid][11]['vc'] = vc_ref
 
     skills_payload = build_skills_payload(needed_series, ko_map)
     subcats = _load_subcats()
 
     all_form_uids: set[str] = set(units_dict.keys())
     for u in units_dict.values():
-        bs = (u[11] or {}).get('bs')
+        ext = u[11] or {}
+        bs = ext.get('bs')
         if bs and bs.get('id'):
             all_form_uids.add(str(bs['id']))
+        mx = ext.get('max')
+        if mx and mx.get('id'):
+            all_form_uids.add(str(mx['id']))
+            mbs = mx.get('bs')
+            if mbs and mbs.get('id'):
+                all_form_uids.add(str(mbs['id']))
 
     local_sprite_uids = sorted(
         u for u in all_form_uids
@@ -1271,10 +1413,28 @@ h1 { margin: 0 0 6px; font-size: 20px; font-weight: 800; }
 .badges { display: flex; flex-wrap: wrap; gap: 5px; }
 .rbadge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; }
 .rb-nv { color: var(--nv); background: var(--nv-bg); border: 1px solid rgba(255,107,157,0.35); }
+.rb-r7 { color: #ffcf5c; background: rgba(255,207,92,0.16); border: 1px solid rgba(255,207,92,0.45); }
+.rb-r6 { color: #ffad66; background: rgba(255,173,102,0.14); border: 1px solid rgba(255,173,102,0.38); }
 .rb-r5 { color: var(--r5); background: var(--r5-bg); border: 1px solid rgba(245,196,81,0.35); }
 .rb-r4 { color: var(--r4); background: var(--r4-bg); border: 1px solid rgba(200,162,255,0.35); }
 .rb-r3 { color: var(--r3); background: var(--r3-bg); border: 1px solid rgba(94,200,255,0.35); }
 .rb-r12 { color: var(--r12); background: var(--r12-bg); border: 1px solid rgba(154,176,214,0.35); }
+.fbadge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 5px;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+.fb-bs { color: #d8b4fe; background: rgba(123, 44, 191, 0.28); border: 1px solid rgba(192, 132, 252, 0.5); }
+.fb-slb { color: #ffb085; background: rgba(234, 88, 12, 0.24); border: 1px solid rgba(251, 146, 60, 0.5); }
+.u-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.u-name-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.u-stats { display: block; font-family: monospace; font-size: 10.5px; color: #9ec5ff; font-weight: 600; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview-toggle-wrap { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.preview-lbl { font-weight: 700; color: #cfe0ff; }
 .chev { font-size: 12px; color: var(--muted); flex-shrink: 0; }
 .card-body { border-top: 1px solid var(--border); padding: 12px 14px; background: #0f1727; }
 .r-group { margin-bottom: 14px; }
@@ -1313,8 +1473,8 @@ h1 { margin: 0 0 6px; font-size: 20px; font-weight: 800; }
   border-radius: 8px;
   padding: 3px;
 }
-.u-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-.u-jp { display: block; font-size: 11px; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.u-name { flex: 1; min-width: 0; font-weight: 700; }
+.u-jp { display: block; font-size: 11px; color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
 .u-right { text-align: right; flex-shrink: 0; font-family: monospace; font-size: 11.5px; color: var(--muted); }
 .u-rate { color: var(--text); font-weight: 700; display: block; font-size: 12.5px; }
 details.filler-box {
@@ -1384,23 +1544,24 @@ details.filler-box summary {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 10px 8px 28px;
+  padding: 10px 8px 34px;
   overflow: hidden;
 }
 .stage img {
   image-rendering: pixelated;
   max-width: 100%;
-  max-height: 165px;
+  max-height: 162px;
   object-fit: contain;
   transition: transform 0.15s ease;
 }
 .stage-note {
   position: absolute;
-  bottom: 6px;
+  bottom: 5px;
   left: 8px;
   right: 8px;
   margin: 0;
-  font-size: 11.5px;
+  font-size: 11px;
+  line-height: 1.3;
   color: var(--muted);
   text-align: center;
 }
@@ -1475,6 +1636,8 @@ details.filler-box summary {
   cursor: pointer;
 }
 .bs-toggle button.active { background: #7b2cbf; color: #fff; }
+.bs-toggle button.active-max { background: #1e4280; color: #fff; }
+.bs-toggle button.active-slb { background: #c2410c; color: #fff; }
 .m-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1754,7 +1917,16 @@ details.filler-box summary {
         <button class="ex-chip" onclick="applyExample('전체 부활')">전체 부활</button>
         <button class="ex-chip" onclick="applyExample('ㅁㅇㅍㄴ')">ㅁㅇㅍㄴ</button>
       </div>
-      <span class="skills-status" id="skills-status">스킬 데이터 불러오는 중...</span>
+      <span style="display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="preview-toggle-wrap">
+          <span class="preview-lbl">미리보기:</span>
+          <span class="view-toggle" id="preview-toggle">
+            <button class="active" data-pm="max" onclick="setPreviewMode('max')">최종 진화형</button>
+            <button data-pm="base" onclick="setPreviewMode('base')">소환 태생형</button>
+          </span>
+        </span>
+        <span class="skills-status" id="skills-status">스킬 데이터 불러오는 중...</span>
+      </span>
     </div>
     <div class="filter-stack">
       <div class="filter-row">
@@ -1854,12 +2026,18 @@ const DATA = JSON.parse(document.getElementById('gacha-data').textContent);
 const TAB_LABELS = { ffbe: 'FFBE', ff_series: 'FF 시리즈', collaborations: '콜라보' };
 const RAR_META = {
   7: { label: 'NV', cls: 'rb-nv' },
+  6: { label: '★6', cls: 'rb-r6' },
   5: { label: '★5', cls: 'rb-r5' },
   4: { label: '★4', cls: 'rb-r4' },
   3: { label: '★3', cls: 'rb-r3' },
   2: { label: '★2', cls: 'rb-r12' },
   1: { label: '★1', cls: 'rb-r12' },
 };
+function rarityMeta(r, isNv) {
+  if (isNv) return { label: 'NV', cls: 'rb-nv' };
+  if (r === 7) return { label: '★7', cls: 'rb-r7' };
+  return RAR_META[r] || { label: `★${r || '?'}`, cls: 'rb-r12' };
+}
 const ROLE_KO = {
   1: '물리공격', 2: '마법공격', 3: '물리방어', 4: '마법방어',
   5: '회복', 6: '지원', 7: '방해', 8: '만능',
@@ -1915,6 +2093,7 @@ let activeRar = 'all';
 let activeRole = 'all';
 let searchScope = 'all';
 let viewMode = 'banners';
+let previewMode = 'max';
 let query = '';
 let quickLimit = 48;
 const expanded = new Set();
@@ -1922,6 +2101,7 @@ const expanded = new Set();
 let currentUid = null;
 let currentForm = 'base';
 let currentMotion = '1idle';
+let autoSlbMotion = false;
 let currentZoom = 2;
 let stageReqSeq = 0;
 let modalMainTab = 'skills';
@@ -1982,11 +2162,15 @@ function buildBaseIndex() {
   for (const uid of Object.keys(DATA.units)) {
     const [ko, jp, rar, , , tmrKey, stmrKey, series, roles, lb, ls, ext] = unitInfo(uid);
     const e = ext || {};
-    const bs = e.bs || null;
+    const mx = e.max || null;
+    const bs = (mx && mx.bs) ? mx.bs : (e.bs || null);
     const allRoles = new Set(roles || []);
+    if (mx && Array.isArray(mx.rls)) mx.rls.forEach(r => allRoles.add(r));
     if (bs && Array.isArray(bs.r)) bs.r.forEach(r => allRoles.add(r));
     const roleStr = [...allRoles].map(r => (ROLE_KO[r] || '') + ' ' + (ROLE_ALIASES[r] || '')).join(' ');
-    const catList = (e.ct || []).map(cid => subcats[cid] || cid);
+    const catIdSet = new Set(e.ct || []);
+    if (mx && Array.isArray(mx.ct)) mx.ct.forEach(cid => catIdSet.add(cid));
+    const catList = [...catIdSet].map(cid => subcats[cid] || cid);
     const catStr = catList.join(' ');
     const tribeStr = TRIBE_KO[e.tr] || '';
 
@@ -2001,17 +2185,21 @@ function buildBaseIndex() {
     if (vc) trustParts.push(vc[0], vc[1] || '', ...(vc[2] || []));
     const trustText = trustParts.join(' ');
 
-    const lbName = [lb ? (lb[0] || '') : '', bs && bs.lb ? (bs.lb[0] || '') : ''].filter(Boolean).join(' ');
-    const lbExp = [lb ? (lb[1] || '') : '', bs && bs.lb ? (bs.lb[1] || '') : ''].filter(Boolean).join(' ');
-    const lsName = ls ? (ls[0] || '') : '';
-    const lsExp = ls ? (ls[1] || '') : '';
+    const lbList = [lb, mx ? mx.lb : null, bs ? bs.lb : null].filter(Boolean);
+    const lbName = lbList.map(x => x[0] || '').filter(Boolean).join(' ');
+    const lbExp = lbList.map(x => x[1] || '').filter(Boolean).join(' ');
+    const lsList = [ls, mx ? mx.ls : null].filter(Boolean);
+    const lsName = lsList.map(x => x[0] || '').filter(Boolean).join(' ');
+    const lsExp = lsList.map(x => x[1] || '').filter(Boolean).join(' ');
+    const allIds = [uid, mx ? mx.id : '', bs ? bs.id : ''].filter(Boolean).join(' ').toLowerCase();
 
     UNIT_IDX[uid] = {
-      uid: uid.toLowerCase(),
+      uid: allIds,
       koNorm: norm(ko),
       koCho: chosung(ko),
       jpNorm: norm(jp),
       roleNorm: norm(roleStr + ' ' + tribeStr),
+      allRoles,
       catNorm: norm(catStr),
       catCho: chosung(catStr),
       catList,
@@ -2035,6 +2223,7 @@ function buildBaseIndex() {
       skEntries: null,
       series: series || '',
       bsSeries: bs ? (bs.ser || '') : '',
+      bsIsSlb: !!(bs && bs.slb),
     };
     UNIT_META[uid] = { tabs: new Set(), rarities: new Set(), bannerCount: 0, maxRarity: rar || 0 };
   }
@@ -2104,7 +2293,10 @@ function buildSkillIndex() {
 window.__onSkillsLoaded = function() {
   buildSkillIndex();
   if (query.trim()) render();
-  if (currentUid && modalMainTab === 'skills') renderModalTabBody(currentUid);
+  if (currentUid) {
+    renderModalTabs(currentUid);
+    if (modalMainTab === 'skills') renderModalTabBody(currentUid);
+  }
 };
 
 buildBaseIndex();
@@ -2202,29 +2394,34 @@ function searchUnit(uid, tokens, scope) {
 
     if (allowSkill) {
       if (tokenMatchesField(tok, idx.lsNameNorm, idx.lsNameCho)) {
-        if (68 > tokScore) { tokScore = 68; tokReason = ls ? `리더 스킬: ${ls[0]}` : '리더 스킬'; }
+        const lsObj = (unitInfo(uid)[11] && unitInfo(uid)[11].max && unitInfo(uid)[11].max.ls) || ls;
+        if (68 > tokScore) { tokScore = 68; tokReason = lsObj ? `리더 스킬: ${lsObj[0]}` : '리더 스킬'; }
       } else if (!isChosungToken(tok) && idx.lsExpNorm.includes(tok)) {
-        if (56 > tokScore) { tokScore = 56; tokReason = ls ? `리더 스킬: ${ls[0]} — ${snip(ls[1], 42)}` : '리더 스킬 효과'; }
+        const lsObj = (unitInfo(uid)[11] && unitInfo(uid)[11].max && unitInfo(uid)[11].max.ls) || ls;
+        if (56 > tokScore) { tokScore = 56; tokReason = lsObj ? `리더 스킬: ${lsObj[0]} — ${snip(lsObj[1], 42)}` : '리더 스킬 효과'; }
       }
 
       if (tokenMatchesField(tok, idx.lbNameNorm, idx.lbNameCho)) {
-        if (66 > tokScore) { tokScore = 66; tokReason = lb ? `LB: ${lb[0]}` : 'LB'; }
+        const lbObj = (unitInfo(uid)[11] && unitInfo(uid)[11].max && unitInfo(uid)[11].max.lb) || lb;
+        if (66 > tokScore) { tokScore = 66; tokReason = lbObj ? `LB: ${lbObj[0]}` : 'LB'; }
       } else if (!isChosungToken(tok) && idx.lbExpNorm.includes(tok)) {
-        if (54 > tokScore) { tokScore = 54; tokReason = lb ? `LB: ${lb[0]} — ${snip(lb[1], 42)}` : 'LB 효과'; }
+        const lbObj = (unitInfo(uid)[11] && unitInfo(uid)[11].max && unitInfo(uid)[11].max.lb) || lb;
+        if (54 > tokScore) { tokScore = 54; tokReason = lbObj ? `LB: ${lbObj[0]} — ${snip(lbObj[1], 42)}` : 'LB 효과'; }
       }
 
       if (idx.skEntries) {
+        const bsTag = idx.bsIsSlb ? '[SLB] ' : '[BS] ';
         if (tokenMatchesField(tok, idx.skNameNorm, idx.skNameCho)) {
           if (64 > tokScore) {
             tokScore = 64;
             const hit = idx.skEntries.find(e => tokenMatchesField(tok, e[2], e[3]));
-            tokReason = hit ? `${hit[5] ? '[BS] ' : ''}스킬: ${hit[0]}` : '습득 스킬';
+            tokReason = hit ? `${hit[5] ? bsTag : ''}스킬: ${hit[0]}` : '습득 스킬';
           }
         } else if (!isChosungToken(tok) && idx.skExpNorm.includes(tok)) {
           if (50 > tokScore) {
             tokScore = 50;
             const hit = idx.skEntries.find(e => e[4].includes(tok));
-            tokReason = hit ? `${hit[5] ? '[BS] ' : ''}스킬: ${hit[0]} — ${snip(hit[1], 44)}` : '스킬 효과';
+            tokReason = hit ? `${hit[5] ? bsTag : ''}스킬: ${hit[0]} — ${snip(hit[1], 44)}` : '스킬 효과';
           }
         }
       }
@@ -2242,6 +2439,8 @@ function searchUnit(uid, tokens, scope) {
 
 function unitMatchesRole(uid, roleFilter) {
   if (roleFilter === 'all') return true;
+  const idx = UNIT_IDX[uid];
+  if (idx && idx.allRoles) return idx.allRoles.has(Number(roleFilter));
   const roles = unitInfo(uid)[8] || [];
   return roles.includes(Number(roleFilter));
 }
@@ -2301,6 +2500,59 @@ function roleBadgesHtml(roles) {
   return roles.map(r => `<span class="role-tag">${esc(ROLE_KO[r] || r)}</span>`).join('');
 }
 
+function formBadgeHtml(bsObj) {
+  if (!bsObj || !bsObj.id) return '';
+  return bsObj.slb
+    ? '<span class="fbadge fb-slb" title="슈퍼 리미트 버스트 (기본 외형 동일 · LB 강화)">SLB</span>'
+    : '<span class="fbadge fb-bs" title="브레이브 시프트 (변신)">BS</span>';
+}
+
+function getDisplayForm(uid) {
+  const info = unitInfo(uid);
+  const ext = info[11] || {};
+  const mx = ext.max || null;
+  const isMax = previewMode === 'max' && !!mx;
+  return {
+    dispUid: isMax ? mx.id : uid,
+    dispRar: isMax ? mx.r : (info[2] || 0),
+    dispNv: isMax ? !!mx.nv : (info[2] >= 7 && !mx),
+    dispMaxLv: isMax ? (mx.lv || 0) : (info[3] || 0),
+    dispStats: isMax ? (mx.st || info[4]) : (info[4] || [0, 0, 0, 0, 0, 0]),
+    dispRoles: isMax ? (mx.rls && mx.rls.length ? mx.rls : (info[8] || [])) : (info[8] || []),
+    activeBs: isMax ? (mx.bs || null) : (mx ? null : (ext.bs || null)),
+    hasMax: !!mx,
+    isMax,
+    mx,
+  };
+}
+
+function cardRarityBadgeHtml(uid, dropRar, includeSingle) {
+  const info = unitInfo(uid);
+  const ext = info[11] || {};
+  const mx = ext.max || null;
+  const r0 = dropRar || info[2] || 0;
+  if (previewMode === 'max' && mx) {
+    const baseLbl = `★${r0}`;
+    const maxMeta = rarityMeta(mx.r, !!mx.nv);
+    return `<span class="rbadge ${maxMeta.cls}">${baseLbl} → ${maxMeta.label}</span>`;
+  }
+  if (!includeSingle) return '';
+  const m = rarityMeta(r0, r0 >= 7 && !mx);
+  return `<span class="rbadge ${m.cls}">${m.label}</span>`;
+}
+
+function fmtCardStats(stats, maxLv) {
+  if (!Array.isArray(stats) || !stats.some(v => v > 0)) return '';
+  const sub = [
+    ['공', Number(stats[2] || 0)],
+    ['방', Number(stats[3] || 0)],
+    ['마', Number(stats[4] || 0)],
+    ['정', Number(stats[5] || 0)],
+  ].sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const lvPart = maxLv ? `Lv.${maxLv} · ` : '';
+  return `${lvPart}HP ${Number(stats[0] || 0).toLocaleString()} · ${sub[0][0]} ${sub[0][1]} · ${sub[1][0]} ${sub[1][1]}`;
+}
+
 function renderUnitGroup(entries, tokens, rarFilter) {
   const byRar = new Map();
   for (const [uid, r, pct] of entries) {
@@ -2317,11 +2569,19 @@ function renderUnitGroup(entries, tokens, rarFilter) {
     const sumPct = list.reduce((acc, x) => acc + x[1], 0);
     const itemsHtml = list.map(([uid, pct]) => {
       const [ko, jp] = unitInfo(uid);
+      const df = getDisplayForm(uid);
       const hit = tokens.length > 0 && searchUnit(uid, tokens, searchScope).matched;
+      const evoBadge = cardRarityBadgeHtml(uid, r, false);
+      const bsBadge = formBadgeHtml(df.activeBs);
+      const stLine = fmtCardStats(df.dispStats, df.dispMaxLv);
       return `<div class="u-item${hit ? ' matched' : ''}" onclick="openUnit('${esc(uid)}')">
-        <img class="u-sprite" loading="lazy" decoding="async" src="${spriteUrl(uid)}" alt="" onerror="onSpriteError(this,'${esc(uid)}')">
-        <div class="u-name" title="${esc(ko)}">${esc(ko)}${jp ? `<span class="u-jp">${esc(jp)}</span>` : ''}</div>
-        <div class="u-right"><span class="u-rate">${fmtRate(pct)}</span><span>${esc(uid)}</span></div>
+        <img class="u-sprite" loading="lazy" decoding="async" src="${spriteUrl(df.dispUid)}" alt="" onerror="onSpriteError(this,'${esc(df.dispUid)}')">
+        <div class="u-name" title="${esc(ko)}">
+          <div class="u-top">${evoBadge}${bsBadge}<span class="u-name-txt">${esc(ko)}</span></div>
+          ${jp ? `<span class="u-jp">${esc(jp)}</span>` : ''}
+          ${stLine ? `<span class="u-stats">${esc(stLine)}</span>` : ''}
+        </div>
+        <div class="u-right"><span class="u-rate">${fmtRate(pct)}</span><span>${esc(df.dispUid)}</span></div>
       </div>`;
     }).join('');
     return `<div class="r-group">
@@ -2382,17 +2642,22 @@ function renderQuickUnits(results, isDexMode) {
     : `유닛 바로보기 (${results.length.toLocaleString()}명 일치 — 클릭하여 상세·스킬 확인)`;
 
   const cardsHtml = shown.map(({ uid, reason }) => {
-    const [ko, jp, rarity, , , , , , roles] = unitInfo(uid);
-    const rMeta = RAR_META[rarity] || { label: `★${rarity || '?'}`, cls: 'rb-r12' };
+    const [ko, jp, rarity] = unitInfo(uid);
+    const df = getDisplayForm(uid);
+    const rBadge = cardRarityBadgeHtml(uid, rarity, true);
+    const bsBadge = formBadgeHtml(df.activeBs);
+    const stLine = fmtCardStats(df.dispStats, df.dispMaxLv);
     return `<div class="qu-card" onclick="openUnit('${esc(uid)}')">
-      <img class="u-sprite" loading="lazy" decoding="async" src="${spriteUrl(uid)}" alt="" onerror="onSpriteError(this,'${esc(uid)}')">
+      <img class="u-sprite" loading="lazy" decoding="async" src="${spriteUrl(df.dispUid)}" alt="" onerror="onSpriteError(this,'${esc(df.dispUid)}')">
       <div class="qu-info">
         <div class="qu-top">
-          <span class="rbadge ${rMeta.cls}">${rMeta.label}</span>
+          ${rBadge}
+          ${bsBadge}
           <span class="qu-name">${esc(ko)}</span>
-          ${roleBadgesHtml(roles)}
+          ${roleBadgesHtml(df.dispRoles)}
         </div>
-        <div class="qu-sub">${jp ? esc(jp) + ' · ' : ''}ID: ${esc(uid)}</div>
+        <div class="qu-sub">${jp ? esc(jp) + ' · ' : ''}ID: ${esc(df.dispUid)}</div>
+        ${stLine ? `<div class="u-stats">${esc(stLine)}</div>` : ''}
         ${reason ? `<div class="qu-reason">${esc(reason)}</div>` : ''}
       </div>
     </div>`;
@@ -2484,24 +2749,38 @@ function render() {
   }).join('');
 }
 
+function getUnitBs(uid) {
+  const ext = unitInfo(uid)[11] || {};
+  if (ext.max && ext.max.bs && ext.max.bs.id) return ext.max.bs;
+  if (ext.bs && ext.bs.id) return ext.bs;
+  return null;
+}
+
 function activeFormUid() {
   if (!currentUid) return null;
+  const ext = unitInfo(currentUid)[11] || {};
   if (currentForm === 'bs') {
-    const ext = unitInfo(currentUid)[11] || {};
-    if (ext.bs && ext.bs.id) return ext.bs.id;
+    const bs = getUnitBs(currentUid);
+    if (bs && bs.id) return bs.id;
+  }
+  if (currentForm === 'max' && ext.max && ext.max.id) {
+    return ext.max.id;
   }
   return currentUid;
 }
 
 function stageNoteText(mode, motion) {
+  const bs = currentUid ? getUnitBs(currentUid) : null;
+  const isSlbForm = currentForm === 'bs' && !!(bs && bs.slb);
+  const slbPrefix = isSlbForm ? '슈퍼 LB 폼 (기본 외형 동일 · LB 모션/배율 강화) · ' : '';
   if (mode === 'no_win') {
-    return `해당 BS 폼은 승리 모션 없음 · 정지 SD 표시 (${currentZoom}x)`;
+    return `${slbPrefix}해당 폼은 승리 모션 없음 · 정지 SD 표시 (${currentZoom}x)`;
   }
   if (mode === 'static') {
-    return `정지 SD 스프라이트 표시 중 (${currentZoom}x · 해당 모션 미지원)`;
+    return `${slbPrefix}정지 SD 스프라이트 표시 중 (${currentZoom}x · 해당 모션 미지원)`;
   }
   const mObj = MOTIONS.find(x => x[0] === motion);
-  return `${mObj ? mObj[1] : motion} 모션 (${currentZoom}x)`;
+  return `${slbPrefix}${mObj ? mObj[1] : motion} 모션 (${currentZoom}x)`;
 }
 
 function loadStageImage() {
@@ -2565,11 +2844,16 @@ function setZoom(z) {
   }
 }
 
+function syncMotionBarActive() {
+  document.querySelectorAll('#motion-bar .pill').forEach(el => {
+    el.classList.toggle('active', el.dataset.m === currentMotion);
+  });
+}
+
 function setMotion(motion) {
   currentMotion = motion;
-  document.querySelectorAll('#motion-bar .pill').forEach(el => {
-    el.classList.toggle('active', el.dataset.m === motion);
-  });
+  autoSlbMotion = false;
+  syncMotionBarActive();
   loadStageImage();
 }
 
@@ -2625,7 +2909,18 @@ function formatAcquireCond(kind, rar, lv, nv, ex) {
 }
 
 function setForm(form) {
+  const bs = currentUid ? getUnitBs(currentUid) : null;
+  const enteringSlb = form === 'bs' && !!(bs && bs.slb);
   currentForm = form;
+  if (enteringSlb && currentMotion === '1idle') {
+    currentMotion = 'limitatk';
+    autoSlbMotion = true;
+    syncMotionBarActive();
+  } else if (!enteringSlb && autoSlbMotion) {
+    currentMotion = '1idle';
+    autoSlbMotion = false;
+    syncMotionBarActive();
+  }
   if (currentUid) {
     renderModalHeaderAndHero(currentUid);
     renderModalTabs(currentUid);
@@ -2663,24 +2958,57 @@ function searchByCat(catName) {
 function getActiveFormData(uid) {
   const info = unitInfo(uid);
   const ext = info[11] || {};
-  const bs = ext.bs || null;
+  const mx = ext.max || null;
+  const bs = getUnitBs(uid);
   if (currentForm === 'bs' && bs) {
+    const parentMaxLv = mx ? (mx.lv || info[3] || 0) : (info[3] || 0);
+    const parentCats = (mx && mx.ct && mx.ct.length) ? mx.ct : (ext.ct || []);
     return {
       formUid: bs.id,
+      rarity: 7,
+      isNv: true,
+      maxLv: parentMaxLv,
       series: bs.ser || info[7] || '',
-      stats: bs.st || info[4],
-      pots: bs.p || ext.p || [],
-      roles: bs.r && bs.r.length ? bs.r : (info[8] || []),
-      equips: bs.eq || ext.eq || [],
+      stats: bs.st || (mx ? mx.st : info[4]),
+      pots: bs.p || (mx ? mx.p : ext.p) || [],
+      roles: bs.r && bs.r.length ? bs.r : ((mx && mx.rls && mx.rls.length) ? mx.rls : (info[8] || [])),
+      equips: bs.eq || (mx ? mx.eq : ext.eq) || [],
       elemRes: bs.er || [],
       ailmRes: bs.ar || [],
       magicLv: bs.ml || [],
-      lb: bs.lb || info[9],
-      ls: info[10],
+      cats: parentCats,
+      lb: bs.lb || (mx ? mx.lb : info[9]),
+      ls: (mx && mx.ls) || info[10],
+      isSlb: !!bs.slb,
+      isBaseOfEvo: false,
+    };
+  }
+  if (currentForm === 'max' && mx) {
+    return {
+      formUid: mx.id,
+      rarity: mx.r || info[2] || 0,
+      isNv: !!mx.nv,
+      maxLv: mx.lv || info[3] || 0,
+      series: info[7] || '',
+      stats: mx.st || info[4] || [0, 0, 0, 0, 0, 0],
+      pots: mx.p || ext.p || [],
+      roles: mx.rls && mx.rls.length ? mx.rls : (info[8] || []),
+      equips: mx.eq && mx.eq.length ? mx.eq : (ext.eq || []),
+      elemRes: mx.er || [],
+      ailmRes: mx.ar || [],
+      magicLv: mx.ml || [],
+      cats: mx.ct && mx.ct.length ? mx.ct : (ext.ct || []),
+      lb: mx.lb || info[9],
+      ls: mx.ls || info[10],
+      isSlb: false,
+      isBaseOfEvo: false,
     };
   }
   return {
     formUid: uid,
+    rarity: info[2] || 0,
+    isNv: (info[2] >= 7 && !mx),
+    maxLv: info[3] || 0,
     series: info[7] || '',
     stats: info[4] || [0, 0, 0, 0, 0, 0],
     pots: ext.p || [],
@@ -2689,38 +3017,80 @@ function getActiveFormData(uid) {
     elemRes: ext.er || [],
     ailmRes: ext.ar || [],
     magicLv: ext.ml || [],
+    cats: ext.ct || [],
     lb: info[9],
     ls: info[10],
+    isSlb: false,
+    isBaseOfEvo: !!mx,
   };
+}
+
+function getFormSkillList(uid, fd) {
+  const sk = window.GACHA_SKILLS;
+  if (!sk) return null;
+  const rawList = (sk.us || {})[fd.series] || [];
+  if (fd.isBaseOfEvo) {
+    const baseRar = unitInfo(uid)[2] || 0;
+    return rawList.filter(([, , rar, , nv]) => nv === 0 && rar <= baseRar).filter(([kind]) => kind !== 2);
+  }
+  return rawList;
 }
 
 function renderModalHeaderAndHero(uid) {
   const info = unitInfo(uid);
-  const [ko, jp, rarity, maxLv] = info;
+  const [ko, jp, rarity] = info;
   const ext = info[11] || {};
-  const hasBs = !!(ext.bs && ext.bs.id);
+  const mx = ext.max || null;
+  const bs = getUnitBs(uid);
+  const hasMax = !!(mx && mx.id);
+  const hasBs = !!(bs && bs.id);
   const fd = getActiveFormData(uid);
-  const rMeta = RAR_META[rarity] || { label: `★${rarity || '?'}`, cls: 'rb-r12' };
+  const rMeta = rarityMeta(fd.rarity, fd.isNv);
+  const rBadgeHtml = (hasMax && currentForm === 'max')
+    ? `<span class="rbadge ${rMeta.cls}">★${rarity} → ${rMeta.label}</span>`
+    : `<span class="rbadge ${rMeta.cls}">${rMeta.label}</span>`;
+  const bsBadgeHtml = (hasBs && (!hasMax || currentForm !== 'base')) ? formBadgeHtml(bs) : '';
 
   const tribeStr = TRIBE_KO[ext.tr] || '';
   const genderStr = ext.g ? (GENDER_KO[ext.g] || '') : '';
   const tgStr = [tribeStr, genderStr].filter(Boolean).join(' · ');
 
   document.getElementById('m-title').innerHTML =
-    `<span class="rbadge ${rMeta.cls}">${rMeta.label}</span>` +
+    rBadgeHtml +
+    bsBadgeHtml +
     `<span>${esc(ko)}</span>` +
     roleBadgesHtml(fd.roles) +
     (tgStr ? `<span class="s-chip">${esc(tgStr)}</span>` : '');
 
+  let formSuffix = '';
+  if (currentForm === 'bs') {
+    formSuffix = fd.isSlb ? ' (슈퍼 LB)' : ' (브레이브 시프트)';
+  } else if (currentForm === 'max' && hasMax) {
+    formSuffix = mx.nv ? ' (최종 NV 각성)' : ' (최종 각성)';
+  } else if (currentForm === 'base' && hasMax) {
+    formSuffix = ' (소환 태생)';
+  }
   document.getElementById('m-sub').textContent =
-    `${jp ? jp + ' · ' : ''}ID: ${fd.formUid}${currentForm === 'bs' ? ' (브레이브 시프트)' : ''}${maxLv ? ' · 최대 Lv.' + maxLv : ''}`;
+    `${jp ? jp + ' · ' : ''}ID: ${fd.formUid}${formSuffix}${fd.maxLv ? ' · 최대 Lv.' + fd.maxLv : ''}`;
 
-  document.getElementById('m-bs-toggle').innerHTML = hasBs
-    ? `<span class="bs-toggle">
-        <button class="${currentForm === 'base' ? 'active' : ''}" onclick="setForm('base')">일반 폼</button>
-        <button class="${currentForm === 'bs' ? 'active' : ''}" onclick="setForm('bs')">브레이브 시프트</button>
-      </span>`
-    : '';
+  let toggleHtml = '';
+  if (hasMax) {
+    const maxLbl = mx.nv ? 'NV' : `★${mx.r}`;
+    const bsBtn = hasBs
+      ? `<button class="${currentForm === 'bs' ? (bs.slb ? 'active-slb' : 'active') : ''}" onclick="setForm('bs')">${bs.slb ? '슈퍼 LB (SLB)' : '브레이브 시프트'}</button>`
+      : '';
+    toggleHtml = `<span class="bs-toggle">
+      <button class="${currentForm === 'max' ? 'active-max' : ''}" onclick="setForm('max')">최종 각성 (${maxLbl})</button>
+      ${bsBtn}
+      <button class="${currentForm === 'base' ? 'active-max' : ''}" onclick="setForm('base')">소환 태생 (★${rarity})</button>
+    </span>`;
+  } else if (hasBs) {
+    toggleHtml = `<span class="bs-toggle">
+      <button class="${currentForm === 'base' ? 'active-max' : ''}" onclick="setForm('base')">일반 폼</button>
+      <button class="${currentForm === 'bs' ? (bs.slb ? 'active-slb' : 'active') : ''}" onclick="setForm('bs')">${bs.slb ? '슈퍼 LB (SLB)' : '브레이브 시프트'}</button>
+    </span>`;
+  }
+  document.getElementById('m-bs-toggle').innerHTML = toggleHtml;
 
   const specCol = document.getElementById('m-specs-col');
   const blocks = [];
@@ -2751,7 +3121,7 @@ function renderModalHeaderAndHero(uid) {
   }
 
   const subcats = DATA.subcats || {};
-  const cats = (ext.ct || []).map(cid => subcats[cid] || cid).filter(Boolean);
+  const cats = (fd.cats || []).map(cid => subcats[cid] || cid).filter(Boolean);
   if (cats.length) {
     blocks.push(`<div class="spec-block"><div class="spec-label">카테고리 (클릭 시 검색)</div><div class="chip-row">${cats.map(c => `<button class="s-chip cat" onclick="searchByCat('${esc(c)}')">${esc(c)}</button>`).join('')}</div></div>`);
   }
@@ -2790,8 +3160,8 @@ function renderModalTabs(uid) {
   const info = unitInfo(uid);
   const ext = info[11] || {};
   const fd = getActiveFormData(uid);
-  const sk = window.GACHA_SKILLS;
-  const skCount = sk ? ((sk.us || {})[fd.series] || []).length : '?';
+  const skList = getFormSkillList(uid, fd);
+  const skCount = skList ? skList.length : '?';
   const rewardCount = (info[5] ? 1 : 0) + (info[6] ? 1 : 0) + (ext.vc ? 1 : 0);
   const appearCount = getBannerAppearances(uid).length;
 
@@ -2867,12 +3237,13 @@ function renderModalTabBody(uid, keepInputFocus = false) {
     const isHit = highlightTokens.length > 0 && highlightTokens.every(t =>
       tokenMatchesField(t, norm((fd.lb[0] || '') + ' ' + (fd.lb[1] || '')), chosung(fd.lb[0] || ''))
     );
+    const lbBadgeLbl = (currentForm === 'bs' && fd.isSlb) ? 'SLB' : 'LB';
     topCards.push(`<div class="skill-card${isHit ? ' matched' : ''}">
       <div class="skill-row">
         <img class="sk-ico" loading="lazy" src="${ICON_BASE}/lb.png" alt="" onerror="this.style.display='none'">
         <div class="skill-main">
           <div class="skill-head">
-            <span class="sbadge sb-lb">LB</span>
+            <span class="sbadge sb-lb">${lbBadgeLbl}</span>
             <span class="skill-name">${esc(fd.lb[0] || '리미트 버스트')}</span>
           </div>
           ${fd.lb[1] ? `<div class="skill-desc">${esc(fd.lb[1])}</div>` : ''}
@@ -2892,7 +3263,7 @@ function renderModalTabBody(uid, keepInputFocus = false) {
     return;
   }
 
-  const rawList = (sk.us || {})[fd.series] || [];
+  const rawList = getFormSkillList(uid, fd) || [];
   const items = [];
   for (const [kind, sid, rar, lv, nv, ex] of rawList) {
     const row = kind === 1 ? (sk.mg || {})[sid] : (sk.ab || {})[sid];
@@ -2987,8 +3358,10 @@ function renderModalTabBody(uid, keepInputFocus = false) {
 
 function openUnit(uid) {
   currentUid = uid;
-  currentForm = 'base';
+  const ext = unitInfo(uid)[11] || {};
+  currentForm = (previewMode === 'max' && ext.max && ext.max.id) ? 'max' : 'base';
   currentMotion = '1idle';
+  autoSlbMotion = false;
   modalMainTab = searchScope === 'trust' ? 'rewards' : 'skills';
   modalSkillTab = 'all';
   modalSkillQuery = '';
@@ -3013,6 +3386,7 @@ function closeUnit() {
   document.getElementById('unit-modal').classList.remove('open');
   document.body.style.overflow = '';
   currentUid = null;
+  autoSlbMotion = false;
   if (location.hash.startsWith('#unit=')) {
     history.replaceState(null, '', location.pathname + location.search);
   }
@@ -3107,6 +3481,14 @@ function setView(mode) {
   quickLimit = 48;
   document.querySelectorAll('#view-toggle button').forEach(el => {
     el.classList.toggle('active', el.dataset.view === mode);
+  });
+  render();
+}
+
+function setPreviewMode(mode) {
+  previewMode = mode;
+  document.querySelectorAll('#preview-toggle button').forEach(el => {
+    el.classList.toggle('active', el.dataset.pm === mode);
   });
   render();
 }
