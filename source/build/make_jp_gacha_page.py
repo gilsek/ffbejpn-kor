@@ -1490,7 +1490,7 @@ details.filler-box summary {
 }
 .empty { text-align: center; padding: 36px 12px; color: var(--muted); }
 
-/* Character Detail Modal */
+/* Character Detail Modal — Fixed-Shell Layout (0px shift across form/motion tabs) */
 .modal-bg {
   position: fixed;
   inset: 0;
@@ -1506,29 +1506,93 @@ details.filler-box summary {
 .modal {
   width: 100%;
   max-width: 920px;
-  max-height: 92vh;
-  overflow-y: auto;
+  height: min(88vh, 880px);
+  max-height: min(88vh, 880px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 14px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
 }
 .m-head {
-  position: sticky;
-  top: 0;
+  flex-shrink: 0;
   z-index: 5;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 14px 16px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
   background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
-.m-title { font-size: 17px; font-weight: 800; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.m-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
-.m-head-actions { display: flex; gap: 6px; flex-shrink: 0; }
-.m-body { padding: 14px 16px 18px; }
+.m-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.m-head-info {
+  flex: 1;
+  min-width: 0;
+}
+.m-title {
+  font-size: 16.5px;
+  font-weight: 800;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  line-height: 26px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.m-title > * { flex-shrink: 0; }
+.m-title .m-title-name {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+  height: 18px;
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-head-actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+.m-form-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  height: 32px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.m-form-bar::-webkit-scrollbar { display: none; }
+.m-form-bar.hidden { display: none; }
+.m-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 14px 16px 18px;
+}
+@media (max-width: 699px) {
+  .modal-bg { padding: 8px; }
+  .modal { height: 92dvh; max-height: 92dvh; }
+  .m-head { padding: 10px 12px; gap: 6px; }
+  .m-body { padding: 10px 12px 14px; }
+}
 .stage {
   position: relative;
   height: 220px;
@@ -1550,20 +1614,24 @@ details.filler-box summary {
 .stage img {
   image-rendering: pixelated;
   max-width: 100%;
-  max-height: 162px;
+  max-height: 156px;
   object-fit: contain;
   transition: transform 0.15s ease;
 }
 .stage-note {
   position: absolute;
-  bottom: 5px;
+  bottom: 6px;
   left: 8px;
   right: 8px;
   margin: 0;
+  height: 18px;
+  line-height: 18px;
   font-size: 11px;
-  line-height: 1.3;
   color: var(--muted);
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .zoom-bar {
   position: absolute;
@@ -1606,8 +1674,8 @@ details.filler-box summary {
   border-radius: 10px;
   padding: 8px 10px;
 }
-.spec-label { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
-.stat-pot { font-size: 10px; color: #7ee2b8; font-family: monospace; margin-top: 1px; }
+.spec-label { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 5px; height: 15px; line-height: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.stat-pot { font-size: 10px; color: #7ee2b8; font-family: monospace; margin-top: 2px; height: 14px; line-height: 14px; white-space: nowrap; overflow: hidden; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .s-chip {
   font-size: 11px;
@@ -1625,16 +1693,21 @@ details.filler-box summary {
 .s-chip.cat:hover { border-color: #ffd166; background: rgba(255, 209, 102, 0.22); }
 .s-chip.eq-chip { display: inline-flex; align-items: center; gap: 4px; }
 .eq-ico { width: 16px; height: 16px; object-fit: contain; flex-shrink: 0; }
-.bs-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.bs-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; height: 32px; flex-shrink: 0; }
 .bs-toggle button {
   border: 0;
   background: var(--panel2);
   color: var(--muted);
-  padding: 6px 10px;
+  padding: 0 12px;
+  height: 100%;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.12s, color 0.12s;
 }
+.bs-toggle button + button { border-left: 1px solid var(--border); }
 .bs-toggle button.active { background: #7b2cbf; color: #fff; }
 .bs-toggle button.active-max { background: #1e4280; color: #fff; }
 .bs-toggle button.active-slb { background: #c2410c; color: #fff; }
@@ -1681,9 +1754,13 @@ details.filler-box summary {
   border-radius: 8px;
   padding: 6px 8px;
   text-align: center;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
-.stat-k { font-size: 11px; color: var(--muted); }
-.stat-v { font-size: 13.5px; font-weight: 800; font-family: monospace; margin-top: 2px; }
+.stat-k { font-size: 11px; color: var(--muted); height: 15px; line-height: 15px; }
+.stat-v { font-size: 13.5px; font-weight: 800; font-family: monospace; margin-top: 2px; height: 18px; line-height: 18px; }
 .appear-list { display: flex; flex-direction: column; gap: 6px; }
 .appear-row {
   display: flex;
@@ -1988,17 +2065,21 @@ details.filler-box summary {
 <div class="modal-bg" id="unit-modal" onclick="onModalBackdrop(event)">
   <div class="modal" role="dialog" aria-modal="true">
     <div class="m-head">
-      <div>
-        <div class="m-title" id="m-title"></div>
-        <div class="m-sub" id="m-sub"></div>
+      <div class="m-head-top">
+        <div class="m-head-info">
+          <div class="m-title" id="m-title"></div>
+          <div class="m-sub" id="m-sub"></div>
+        </div>
+        <div class="m-head-actions">
+          <button class="btn" id="btn-copy-link" onclick="copyUnitLink()">링크 복사</button>
+          <button class="btn" onclick="closeUnit()">✕ 닫기</button>
+        </div>
       </div>
-      <div class="m-head-actions">
+      <div class="m-form-bar hidden" id="m-form-bar">
         <span id="m-bs-toggle"></span>
-        <button class="btn" id="btn-copy-link" onclick="copyUnitLink()">링크 복사</button>
-        <button class="btn" onclick="closeUnit()">✕ 닫기</button>
       </div>
     </div>
-    <div class="m-body">
+    <div class="m-body" id="m-body">
       <div class="m-hero">
         <div class="stage-col">
           <div class="stage">
@@ -2791,10 +2872,12 @@ function loadStageImage() {
   if (!uid) return;
   const reqId = ++stageReqSeq;
   note.textContent = '모션 불러오는 중...';
+  note.title = note.textContent;
   img.style.display = '';
   img.onload = () => {
     if (reqId !== stageReqSeq) return;
     note.textContent = stageNoteText(img.dataset.mode, motion);
+    note.title = note.textContent;
     applyZoomStyle();
   };
   img.onerror = () => {
@@ -2803,9 +2886,11 @@ function loadStageImage() {
       img.dataset.mode = 'static';
       img.src = spriteUrl(uid);
       note.textContent = stageNoteText('static', motion);
+      note.title = note.textContent;
     } else {
       img.style.display = 'none';
       note.textContent = '이미지를 불러올 수 없습니다.';
+      note.title = note.textContent;
     }
   };
   if (LOCAL_MOTIONS.has(uid)) {
@@ -2841,6 +2926,7 @@ function setZoom(z) {
   const note = document.getElementById('m-stage-note');
   if (img.dataset.mode) {
     note.textContent = stageNoteText(img.dataset.mode, currentMotion);
+    note.title = note.textContent;
   }
 }
 
@@ -3036,6 +3122,52 @@ function getFormSkillList(uid, fd) {
   return rawList;
 }
 
+function renderFormToggle(uid) {
+  const info = unitInfo(uid);
+  const rarity = info[2] || 0;
+  const ext = info[11] || {};
+  const mx = ext.max || null;
+  const bs = getUnitBs(uid);
+  const hasMax = !!(mx && mx.id);
+  const hasBs = !!(bs && bs.id);
+  const formBar = document.getElementById('m-form-bar');
+  const toggleWrap = document.getElementById('m-bs-toggle');
+
+  let toggleHtml = '';
+  if (hasMax) {
+    const maxLbl = mx.nv ? 'NV' : `★${mx.r}`;
+    const bsBtn = hasBs
+      ? `<button data-form="bs" data-slb="${bs.slb ? '1' : '0'}" onclick="setForm('bs')">${bs.slb ? '슈퍼 LB (SLB)' : '브레이브 시프트'}</button>`
+      : '';
+    toggleHtml = `<span class="bs-toggle">
+      <button data-form="max" onclick="setForm('max')">최종 각성 (${maxLbl})</button>
+      ${bsBtn}
+      <button data-form="base" onclick="setForm('base')">소환 태생 (★${rarity})</button>
+    </span>`;
+  } else if (hasBs) {
+    toggleHtml = `<span class="bs-toggle">
+      <button data-form="base" onclick="setForm('base')">일반 폼</button>
+      <button data-form="bs" data-slb="${bs.slb ? '1' : '0'}" onclick="setForm('bs')">${bs.slb ? '슈퍼 LB (SLB)' : '브레이브 시프트'}</button>
+    </span>`;
+  }
+  toggleWrap.innerHTML = toggleHtml;
+  formBar.classList.toggle('hidden', !toggleHtml);
+  syncFormToggleActive();
+}
+
+function syncFormToggleActive() {
+  document.querySelectorAll('#m-bs-toggle button[data-form]').forEach(btn => {
+    const f = btn.dataset.form;
+    if (f !== currentForm) {
+      btn.className = '';
+    } else if (f === 'bs') {
+      btn.className = btn.dataset.slb === '1' ? 'active-slb' : 'active';
+    } else {
+      btn.className = 'active-max';
+    }
+  });
+}
+
 function renderModalHeaderAndHero(uid) {
   const info = unitInfo(uid);
   const [ko, jp, rarity] = info;
@@ -3058,7 +3190,7 @@ function renderModalHeaderAndHero(uid) {
   document.getElementById('m-title').innerHTML =
     rBadgeHtml +
     bsBadgeHtml +
-    `<span>${esc(ko)}</span>` +
+    `<span class="m-title-name" title="${esc(ko)}">${esc(ko)}</span>` +
     roleBadgesHtml(fd.roles) +
     (tgStr ? `<span class="s-chip">${esc(tgStr)}</span>` : '');
 
@@ -3070,27 +3202,12 @@ function renderModalHeaderAndHero(uid) {
   } else if (currentForm === 'base' && hasMax) {
     formSuffix = ' (소환 태생)';
   }
-  document.getElementById('m-sub').textContent =
-    `${jp ? jp + ' · ' : ''}ID: ${fd.formUid}${formSuffix}${fd.maxLv ? ' · 최대 Lv.' + fd.maxLv : ''}`;
+  const subText = `${jp ? jp + ' · ' : ''}ID: ${fd.formUid}${formSuffix}${fd.maxLv ? ' · 최대 Lv.' + fd.maxLv : ''}`;
+  const subEl = document.getElementById('m-sub');
+  subEl.textContent = subText;
+  subEl.title = subText;
 
-  let toggleHtml = '';
-  if (hasMax) {
-    const maxLbl = mx.nv ? 'NV' : `★${mx.r}`;
-    const bsBtn = hasBs
-      ? `<button class="${currentForm === 'bs' ? (bs.slb ? 'active-slb' : 'active') : ''}" onclick="setForm('bs')">${bs.slb ? '슈퍼 LB (SLB)' : '브레이브 시프트'}</button>`
-      : '';
-    toggleHtml = `<span class="bs-toggle">
-      <button class="${currentForm === 'max' ? 'active-max' : ''}" onclick="setForm('max')">최종 각성 (${maxLbl})</button>
-      ${bsBtn}
-      <button class="${currentForm === 'base' ? 'active-max' : ''}" onclick="setForm('base')">소환 태생 (★${rarity})</button>
-    </span>`;
-  } else if (hasBs) {
-    toggleHtml = `<span class="bs-toggle">
-      <button class="${currentForm === 'base' ? 'active-max' : ''}" onclick="setForm('base')">일반 폼</button>
-      <button class="${currentForm === 'bs' ? (bs.slb ? 'active-slb' : 'active') : ''}" onclick="setForm('bs')">${bs.slb ? '슈퍼 LB (SLB)' : '브레이브 시프트'}</button>
-    </span>`;
-  }
-  document.getElementById('m-bs-toggle').innerHTML = toggleHtml;
+  syncFormToggleActive();
 
   const specCol = document.getElementById('m-specs-col');
   const blocks = [];
@@ -3099,8 +3216,8 @@ function renderModalHeaderAndHero(uid) {
   if (Array.isArray(fd.stats) && fd.stats.some(v => v > 0)) {
     const statBoxes = statNames.map((k, i) => {
       const pot = fd.pots[i] || [0, 0];
-      const potStr = (pot[0] || pot[1]) ? `<div class="stat-pot">+${pot[0]}${pot[1] ? '/+' + pot[1] : ''}</div>` : '';
-      return `<div class="stat-box"><div class="stat-k">${k}</div><div class="stat-v">${Number(fd.stats[i] || 0).toLocaleString()}</div>${potStr}</div>`;
+      const potTxt = (pot[0] || pot[1]) ? `+${pot[0]}${pot[1] ? '/+' + pot[1] : ''}` : '&nbsp;';
+      return `<div class="stat-box"><div class="stat-k">${k}</div><div class="stat-v">${Number(fd.stats[i] || 0).toLocaleString()}</div><div class="stat-pot">${potTxt}</div></div>`;
     }).join('');
     blocks.push(`<div class="spec-block"><div class="spec-label">기본 최대 능력치 (하단: 포트 / 도어 상한)</div><div class="stat-grid">${statBoxes}</div></div>`);
   }
@@ -3370,9 +3487,13 @@ function openUnit(uid) {
     `<button class="pill${m === currentMotion ? ' active' : ''}" data-m="${m}" onclick="setMotion('${m}')">${label}</button>`
   ).join('');
 
+  renderFormToggle(uid);
   renderModalHeaderAndHero(uid);
   renderModalTabs(uid);
   renderModalTabBody(uid);
+
+  const mBody = document.getElementById('m-body');
+  if (mBody) mBody.scrollTop = 0;
 
   document.getElementById('unit-modal').classList.add('open');
   document.body.style.overflow = 'hidden';
