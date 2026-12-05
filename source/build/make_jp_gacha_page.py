@@ -12,37 +12,94 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from datetime import datetime, timezone, timedelta
+import io
 import json
+import os
 from pathlib import Path
 import re
+import struct
 import subprocess
+import sys
+import urllib.error
+import urllib.request
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 GACHA_PATH = ROOT / 'build/engine_overlay/gacha_authored.json'
 KO_NAMES_PATH = ROOT / 'build/engine_overlay/jp_unit_names_ko.json'
-MST_DIR = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
-UNIT_MST_PATH = MST_DIR / 'F_UNIT_MST.ndjson'
-EQUIP_MST_PATH = MST_DIR / 'F_EQUIP_ITEM_MST.ndjson'
-EQUIP_EXPLAIN_PATH = MST_DIR / 'F_EQUIP_ITEM_EXPLAIN_MST.ndjson'
-MATERIA_MST_PATH = MST_DIR / 'F_MATERIA_MST.ndjson'
-ABILITY_MST_PATH = MST_DIR / 'F_ABILITY_MST.ndjson'
-ABILITY_EXPLAIN_PATH = MST_DIR / 'F_ABILITY_EXPLAIN_MST.ndjson'
-MAGIC_MST_PATH = MST_DIR / 'F_MAGIC_MST.ndjson'
-MAGIC_EXPLAIN_PATH = MST_DIR / 'F_MAGIC_EXPLAIN_MST.ndjson'
+V020_MST_DIR = ROOT / 'build/out/v020_gl_port/static/mst_decoded'
+JP_MST_DIR = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
+USE_V020_MST = V020_MST_DIR.is_dir()
+
+
+def _mst_path(filename: str) -> Path:
+    if USE_V020_MST:
+        cand = V020_MST_DIR / filename
+        if cand.is_file():
+            return cand
+    return JP_MST_DIR / filename
+
+
+MST_DIR = V020_MST_DIR if USE_V020_MST else JP_MST_DIR
+JP_UNIT_MST_PATH = JP_MST_DIR / 'F_UNIT_MST.ndjson'
+GL_MANIFEST_PATH = ROOT / 'translations/gl-units-ko/manifest.json'
+GL_UNIT_CPK_PATH = ROOT / 'build/out/v020_gl_port/flat/unit32.cpk'
+GL_ITEM_CPK_PATH = ROOT / 'build/out/v020_gl_port/flat/item_gl.cpk'
+GL_RELEASE_ITEM_ZIP = Path(
+    os.environ.get('EXVKR_GL_ITEM_ZIP')
+    or (Path.home() / 'Documents' / 'Projects' / 'ffbe_offline_modfix' / 'downloads' / 'release-2026.11.04.9' / 'exvius-data-003.zip')
+)
+GL_RELEASE_ITEM_CPK_MEMBER = 'native/common_lang/sd/item/Ver167_item1_common.cpk'
+REGIONAL_SPRITE_BASE = 'https://raw.githubusercontent.com/arandooku/ffbe-sprites/main/regional_units'
+
+UNIT_MST_PATH = _mst_path('F_UNIT_MST.ndjson')
+EQUIP_MST_PATH = _mst_path('F_EQUIP_ITEM_MST.ndjson')
+EQUIP_EXPLAIN_PATH = _mst_path('F_EQUIP_ITEM_EXPLAIN_MST.ndjson')
+MATERIA_MST_PATH = _mst_path('F_MATERIA_MST.ndjson')
+ABILITY_MST_PATH = _mst_path('F_ABILITY_MST.ndjson')
+ABILITY_EXPLAIN_PATH = _mst_path('F_ABILITY_EXPLAIN_MST.ndjson')
+MAGIC_MST_PATH = _mst_path('F_MAGIC_MST.ndjson')
+MAGIC_EXPLAIN_PATH = _mst_path('F_MAGIC_EXPLAIN_MST.ndjson')
 ITEMS_KO_DIR = ROOT / 'translations/items-ko'
 SKILLS_KO_DIR = ROOT / 'translations/skills-ko'
-SERIES_ACQ_PATH = MST_DIR / 'F_UNIT_SERIES_LV_ACQUIRE_MST.ndjson'
-LB_MST_PATH = MST_DIR / 'F_LIMITBURST_MST.ndjson'
-LEADER_SKILL_MST_PATH = MST_DIR / 'F_LEADER_SKILL_MST.ndjson'
-HIDDEN_SKILL_LINK_PATH = MST_DIR / 'F_UNIT_SERIES_HIDDEN_SKILL_MST.ndjson'
-HIDDEN_SKILL_MST_PATH = MST_DIR / 'F_HIDDEN_SKILL_MST.ndjson'
-NV_EX_PATH = MST_DIR / 'F_NV_EX_CLASS_UP_MST.ndjson'
-VC_MST_PATH = MST_DIR / 'F_VISION_CARD_MST.ndjson'
-VC_ACQ_PATH = MST_DIR / 'F_VISION_CARD_LV_ACQUIRE_MST.ndjson'
-SUBCAT_MST_PATH = MST_DIR / 'F_UNIT_SUB_CATEGORY_MST.ndjson'
+SERIES_ACQ_PATH = _mst_path('F_UNIT_SERIES_LV_ACQUIRE_MST.ndjson')
+LB_MST_PATH = _mst_path('F_LIMITBURST_MST.ndjson')
+LEADER_SKILL_MST_PATH = _mst_path('F_LEADER_SKILL_MST.ndjson')
+HIDDEN_SKILL_LINK_PATH = _mst_path('F_UNIT_SERIES_HIDDEN_SKILL_MST.ndjson')
+HIDDEN_SKILL_MST_PATH = _mst_path('F_HIDDEN_SKILL_MST.ndjson')
+NV_EX_PATH = _mst_path('F_NV_EX_CLASS_UP_MST.ndjson')
+VC_MST_PATH = _mst_path('F_VISION_CARD_MST.ndjson')
+VC_ACQ_PATH = _mst_path('F_VISION_CARD_LV_ACQUIRE_MST.ndjson')
+SUBCAT_MST_PATH = _mst_path('F_UNIT_SUB_CATEGORY_MST.ndjson')
+ICON_MST_PATH = _mst_path('F_ICON_MST.ndjson')
 SEASON_ART_DIR = ROOT / 'build/out/jp_offline/gacha/season_art'
 STATIC_SEASON_ART_DIR = ROOT / 'build/out/jp_offline/engine/static/client/files/ko/season_art'
 DEFAULT_OUT = ROOT / 'docs/gacha-table.html'
+
+# GL prefixes remapped in port_gl_units.py due to JP unit ID collisions.
+GL_PREFIX_REMAP = {
+    '4010085': '4010201',
+    '4010086': '4010202',
+    '4010087': '4010203',
+    '4010142': '4010204',
+    '4010143': '4010205',
+    '4010145': '4010206',
+    '4010146': '4010207',
+}
+GL_REMAPPED_PREFIXES = set(GL_PREFIX_REMAP.values())
+# JP NV units whose root sprite/GIF in arandooku/ffbe-sprites is overwritten by GL 7★ Kaito/Godrea/Foo.
+COLLIDING_JP_SPRITE_UIDS = {'401008507', '401008607', '401008707'}
+# Remapped GL 5★ units whose non-colliding animated GIFs exist under original GL IDs.
+GIF_REMAP = {
+    '401020105': '401008505',
+    '401020205': '401008605',
+    '401020305': '401008705',
+}
+# Ability icon files absent from lyrgard/ffbeEquip:
+# - ability_5000006.png is exported locally from GL release Ver167_item1_common.cpk
+# - ability_6000500.png (JP-only boost skill icon, 13 skills) falls back to ability_77.png
+LOCAL_ONLY_ABILITY_ICONS = {'ability_5000006.png'}
+ABILITY_ICON_FALLBACK = {'ability_6000500.png': 77}
 
 
 def _season_art_dirs() -> list[Path]:
@@ -209,9 +266,73 @@ def _parse_int_list(val: str | None) -> list[int]:
     return out
 
 
+def _pick_text(mst_val: str | None, ko_val: str | None) -> str | None:
+    if USE_V020_MST:
+        return mst_val or ko_val
+    return ko_val or mst_val
+
+
+def _load_orig_unit_names() -> dict[str, str]:
+    orig: dict[str, str] = {}
+    if JP_UNIT_MST_PATH.is_file():
+        with JP_UNIT_MST_PATH.open(encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                uid = str(row.get('3HriTp6B') or '')
+                nm = str(row.get('G4L0YIB2') or '')
+                if uid and nm:
+                    orig[uid] = nm
+    if GL_MANIFEST_PATH.is_file():
+        mf = json.loads(GL_MANIFEST_PATH.read_text(encoding='utf-8'))
+        for loc in mf.get('locations') or []:
+            if loc.get('table') == 'F_UNIT_MST' and loc.get('field') == 'G4L0YIB2':
+                uid = str(loc.get('final_id') or '')
+                en = str(loc.get('source_en') or '').strip()
+                if uid and en and uid not in orig:
+                    orig[uid] = en
+    return orig
+
+
+def _load_subcats() -> dict[str, str]:
+    out = dict(SUBCAT_KO)
+    if SUBCAT_MST_PATH.is_file():
+        with SUBCAT_MST_PATH.open(encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                cid = str(row.get('SVT5aU9n') or '')
+                name = _clean_ws(row.get('G4L0YIB2'))
+                if cid and name and cid not in out:
+                    out[cid] = name
+    return out
+
+
+def _load_icon_map() -> dict[str, str]:
+    if not ICON_MST_PATH.is_file():
+        return {}
+    out: dict[str, str] = {}
+    with ICON_MST_PATH.open(encoding='utf-8') as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            iid = str(row.get('0HUPxDf1') or '')
+            fname = str(row.get('qtkvrS60') or '').strip()
+            if iid and fname:
+                out[iid] = fname
+    return out
+
+
 def _load_unit_meta() -> tuple[dict[str, dict], dict[str, str], dict[str, str]]:
     if not UNIT_MST_PATH.is_file():
         return {}, {}, {}
+    orig_names = _load_orig_unit_names()
     meta: dict[str, dict] = {}
     series_best: dict[str, tuple[int, str]] = {}
     bs_map: dict[str, str] = {}
@@ -275,8 +396,10 @@ def _load_unit_meta() -> tuple[dict[str, dict], dict[str, str], dict[str, str]]:
             if base_nv and base_nv != uid and base_nv != '0':
                 bs_map[base_nv] = uid
 
+            mst_name = str(row.get('G4L0YIB2') or '')
             meta[uid] = {
-                'jp': str(row.get('G4L0YIB2') or ''),
+                'ko_mst': mst_name if USE_V020_MST else '',
+                'jp': orig_names.get(uid) or ('' if USE_V020_MST else mst_name),
                 'rarity': rarity,
                 'max_lv': max_lv,
                 'stats': stats,
@@ -366,13 +489,13 @@ def _build_rewards(needed_keys: set[str], ko_map: dict[tuple[str, str, str], str
     mg_exp_rows = _read_ndjson_subset(MAGIC_EXPLAIN_PATH, 'QV1HE7Wq', needed_mg_ids)
 
     def _ab_text(aid: str) -> tuple[str, str]:
-        name = _clean_ws(ko_map.get(('F_ABILITY_MST', aid, 'G4L0YIB2')) or (ab_rows.get(aid) or {}).get('G4L0YIB2'))
-        exp = _clean_ws(ko_map.get(('F_ABILITY_EXPLAIN_MST', aid, 'T7aEx3Mj')) or (ab_exp_rows.get(aid) or {}).get('T7aEx3Mj'))
+        name = _clean_ws(_pick_text((ab_rows.get(aid) or {}).get('G4L0YIB2'), ko_map.get(('F_ABILITY_MST', aid, 'G4L0YIB2'))))
+        exp = _clean_ws(_pick_text((ab_exp_rows.get(aid) or {}).get('T7aEx3Mj'), ko_map.get(('F_ABILITY_EXPLAIN_MST', aid, 'T7aEx3Mj'))))
         return name, exp
 
     def _mg_text(mid: str) -> tuple[str, str]:
-        name = _clean_ws(ko_map.get(('F_MAGIC_MST', mid, 'G4L0YIB2')) or (mg_rows.get(mid) or {}).get('G4L0YIB2'))
-        exp = _clean_ws(ko_map.get(('F_MAGIC_EXPLAIN_MST', mid, 'T7aEx3Mj')) or (mg_exp_rows.get(mid) or {}).get('T7aEx3Mj'))
+        name = _clean_ws(_pick_text((mg_rows.get(mid) or {}).get('G4L0YIB2'), ko_map.get(('F_MAGIC_MST', mid, 'G4L0YIB2'))))
+        exp = _clean_ws(_pick_text((mg_exp_rows.get(mid) or {}).get('T7aEx3Mj'), ko_map.get(('F_MAGIC_EXPLAIN_MST', mid, 'T7aEx3Mj'))))
         return name, exp
 
     rewards: dict[str, list] = {}
@@ -387,7 +510,7 @@ def _build_rewards(needed_keys: set[str], ko_map: dict[tuple[str, str, str], str
 
     for eid, row in equip_rows.items():
         rkey = f'21:{eid}'
-        ko_name = _clean_ws(ko_map.get(('F_EQUIP_ITEM_MST', eid, 'G4L0YIB2')) or row.get('G4L0YIB2')) or eid
+        ko_name = _clean_ws(_pick_text(row.get('G4L0YIB2'), ko_map.get(('F_EQUIP_ITEM_MST', eid, 'G4L0YIB2')))) or eid
         try:
             cat = int(row.get('8DZGF4Nn') or 0)
         except ValueError:
@@ -421,8 +544,10 @@ def _build_rewards(needed_keys: set[str], ko_map: dict[tuple[str, str, str], str
                 effects.append(f'[마법] {mg_name or mg_exp}')
         if not effects:
             eq_exp = _clean_ws(
-                ko_map.get(('F_EQUIP_ITEM_EXPLAIN_MST', eid, 'T7aEx3Mj'))
-                or (equip_exp_rows.get(eid) or {}).get('T7aEx3Mj')
+                _pick_text(
+                    (equip_exp_rows.get(eid) or {}).get('T7aEx3Mj'),
+                    ko_map.get(('F_EQUIP_ITEM_EXPLAIN_MST', eid, 'T7aEx3Mj')),
+                )
             )
             if eq_exp:
                 effects.append(eq_exp)
@@ -431,7 +556,7 @@ def _build_rewards(needed_keys: set[str], ko_map: dict[tuple[str, str, str], str
 
     for mid, row in mat_rows.items():
         rkey = f'22:{mid}'
-        ko_name = _clean_ws(ko_map.get(('F_MATERIA_MST', mid, 'G4L0YIB2')) or row.get('G4L0YIB2')) or mid
+        ko_name = _clean_ws(_pick_text(row.get('G4L0YIB2'), ko_map.get(('F_MATERIA_MST', mid, 'G4L0YIB2')))) or mid
         ab_ids = _split_ids(row.get('t42Xb3jV'))
         mg_ids = _split_ids(row.get('GiBvPK84'))
         kind_label = '마법 어빌리티' if (mg_ids and not ab_ids) else '어빌리티'
@@ -463,8 +588,8 @@ def _load_limit_bursts(lb_ids: set[str], ko_map: dict[tuple[str, str, str], str]
     lb_rows = _read_ndjson_subset(LB_MST_PATH, 'PR2HIc71', lb_ids)
     out: dict[str, list[str]] = {}
     for lid, row in lb_rows.items():
-        name = _clean_ws(ko_map.get(('F_LIMITBURST_MST', lid, 'G4L0YIB2')) or row.get('G4L0YIB2'))
-        exp = _clean_multiline(ko_map.get(('F_LIMITBURST_MST', lid, '6uvHX2JG')) or row.get('6uvHX2JG'))
+        name = _clean_ws(_pick_text(row.get('G4L0YIB2'), ko_map.get(('F_LIMITBURST_MST', lid, 'G4L0YIB2'))))
+        exp = _clean_multiline(_pick_text(row.get('6uvHX2JG'), ko_map.get(('F_LIMITBURST_MST', lid, '6uvHX2JG'))))
         if name or exp:
             out[lid] = [name, exp]
     return out
@@ -482,9 +607,9 @@ def _load_leader_skills(ls_ids: set[str], ko_map: dict[tuple[str, str, str], str
         aid = str(row.get('Ga5V42LZ') or '')
         if not aid:
             continue
-        name = _clean_ws(ko_map.get(('F_ABILITY_MST', aid, 'G4L0YIB2')) or (ab_rows.get(aid) or {}).get('G4L0YIB2'))
+        name = _clean_ws(_pick_text((ab_rows.get(aid) or {}).get('G4L0YIB2'), ko_map.get(('F_ABILITY_MST', aid, 'G4L0YIB2'))))
         exp = _clean_multiline(
-            ko_map.get(('F_ABILITY_EXPLAIN_MST', aid, 'T7aEx3Mj')) or (ab_exp_rows.get(aid) or {}).get('T7aEx3Mj')
+            _pick_text((ab_exp_rows.get(aid) or {}).get('T7aEx3Mj'), ko_map.get(('F_ABILITY_EXPLAIN_MST', aid, 'T7aEx3Mj')))
         )
         if name or exp:
             out[lsid] = [name, exp]
@@ -546,10 +671,6 @@ def _load_vision_cards(gacha_uids: set[str], ko_map: dict[tuple[str, str, str], 
 
     ab_rows = _read_ndjson_subset(ABILITY_MST_PATH, 'Ga5V42LZ', needed_ab_ids)
     ab_exp_rows = _read_ndjson_subset(ABILITY_EXPLAIN_PATH, 'Ga5V42LZ', needed_ab_ids)
-    stat_fields = (
-        ('HP', 'fh31sk7B'), ('MP', 'PC97pWQj'), ('공격', '9NBV1XCS'),
-        ('방어', 'Pn5w9dfh'), ('마력', '84FJM3PD'), ('정신', 'T8xMDAZ4'),
-    )
     # In F_VISION_CARD_MST: em5hx4FX=HP, L0MX7edB=MP, o7Ynu1XP=ATK, 6tyb58Kc=DEF, Y9H6TWnv=MAG, sa8Ewx3H=SPR
     vc_stat_fields = (
         ('HP', 'em5hx4FX'), ('MP', 'L0MX7edB'), ('공격', 'o7Ynu1XP'),
@@ -557,7 +678,7 @@ def _load_vision_cards(gacha_uids: set[str], ko_map: dict[tuple[str, str, str], 
     )
     vcs: dict[str, list] = {}
     for vc_id, row in vc_rows.items():
-        name = _clean_ws(ko_map.get(('F_VISION_CARD_MST', vc_id, 'G4L0YIB2')) or row.get('G4L0YIB2')) or vc_id
+        name = _clean_ws(_pick_text(row.get('G4L0YIB2'), ko_map.get(('F_VISION_CARD_MST', vc_id, 'G4L0YIB2')))) or vc_id
         stat_parts = []
         for s_lbl, s_fld in vc_stat_fields:
             val = _stat_max(row.get(s_fld))
@@ -566,8 +687,8 @@ def _load_vision_cards(gacha_uids: set[str], ko_map: dict[tuple[str, str, str], 
         stats_str = ' · '.join(stat_parts)
         effects: list[str] = []
         for lv, aid in sorted(vc_acq.get(vc_id, []), key=lambda x: x[0]):
-            ab_name = _clean_ws(ko_map.get(('F_ABILITY_MST', aid, 'G4L0YIB2')) or (ab_rows.get(aid) or {}).get('G4L0YIB2'))
-            ab_exp = _clean_ws(ko_map.get(('F_ABILITY_EXPLAIN_MST', aid, 'T7aEx3Mj')) or (ab_exp_rows.get(aid) or {}).get('T7aEx3Mj'))
+            ab_name = _clean_ws(_pick_text((ab_rows.get(aid) or {}).get('G4L0YIB2'), ko_map.get(('F_ABILITY_MST', aid, 'G4L0YIB2'))))
+            ab_exp = _clean_ws(_pick_text((ab_exp_rows.get(aid) or {}).get('T7aEx3Mj'), ko_map.get(('F_ABILITY_EXPLAIN_MST', aid, 'T7aEx3Mj'))))
             lv_prefix = f'[Lv.{lv}] ' if lv > 0 else ''
             if ab_name and ab_exp and ab_name != ab_exp:
                 effects.append(f'{lv_prefix}{ab_name}: {ab_exp}')
@@ -660,20 +781,36 @@ def build_skills_payload(needed_series: set[str], ko_map: dict[tuple[str, str, s
     ab_exp_rows = _read_ndjson_subset(ABILITY_EXPLAIN_PATH, 'Ga5V42LZ', needed_ab_ids)
     mg_rows = _read_ndjson_subset(MAGIC_MST_PATH, 'QV1HE7Wq', needed_mg_ids)
     mg_exp_rows = _read_ndjson_subset(MAGIC_EXPLAIN_PATH, 'QV1HE7Wq', needed_mg_ids)
+    icon_map = _load_icon_map()
 
-    def _parse_icon_num(raw: str | None) -> int:
+    def _resolve_icon(raw: str | None) -> int | str:
+        iid = str(raw or '').strip()
+        if not iid or iid == '0':
+            return 0
+        fname = icon_map.get(iid, '')
+        if fname:
+            if fname in LOCAL_ONLY_ABILITY_ICONS:
+                return f'icons/{Path(fname).stem}.webp'
+            if fname in ABILITY_ICON_FALLBACK:
+                return ABILITY_ICON_FALLBACK[fname]
+            m = re.fullmatch(r'ability_(\d+)\.png', fname)
+            if m:
+                num = int(m.group(1))
+                if 1 <= num <= 127:
+                    return num
+            return fname
         try:
-            n = int(raw or 0)
+            n = int(iid)
         except ValueError:
             return 0
-        return n - 700000000 if 700000000 <= n < 700100000 else 0
+        return n - 700000000 if 700000001 <= n <= 700000127 else 0
 
     ab: dict[str, list] = {}
     for aid in needed_ab_ids:
         row = ab_rows.get(aid) or {}
-        name = _clean_ws(ko_map.get(('F_ABILITY_MST', aid, 'G4L0YIB2')) or row.get('G4L0YIB2')) or aid
+        name = _clean_ws(_pick_text(row.get('G4L0YIB2'), ko_map.get(('F_ABILITY_MST', aid, 'G4L0YIB2')))) or aid
         exp = _clean_multiline(
-            ko_map.get(('F_ABILITY_EXPLAIN_MST', aid, 'T7aEx3Mj')) or (ab_exp_rows.get(aid) or {}).get('T7aEx3Mj')
+            _pick_text((ab_exp_rows.get(aid) or {}).get('T7aEx3Mj'), ko_map.get(('F_ABILITY_EXPLAIN_MST', aid, 'T7aEx3Mj')))
         )
         try:
             mp = int(row.get('8cY9hejo') or 0)
@@ -682,15 +819,15 @@ def build_skills_payload(needed_series: set[str], ko_map: dict[tuple[str, str, s
         is_passive = 1 if (
             mp == 0 and (str(row.get('5w1o9DPV') or '') == '3' or str(row.get('yjY4GK3X') or '') in ('4', '5'))
         ) else 0
-        icon_num = _parse_icon_num(row.get('0HUPxDf1'))
-        ab[aid] = [name, exp, mp, is_passive, icon_num]
+        icon_val = _resolve_icon(row.get('0HUPxDf1'))
+        ab[aid] = [name, exp, mp, is_passive, icon_val]
 
     mg: dict[str, list] = {}
     for mid in needed_mg_ids:
         row = mg_rows.get(mid) or {}
-        name = _clean_ws(ko_map.get(('F_MAGIC_MST', mid, 'G4L0YIB2')) or row.get('G4L0YIB2')) or mid
+        name = _clean_ws(_pick_text(row.get('G4L0YIB2'), ko_map.get(('F_MAGIC_MST', mid, 'G4L0YIB2')))) or mid
         exp = _clean_multiline(
-            ko_map.get(('F_MAGIC_EXPLAIN_MST', mid, 'T7aEx3Mj')) or (mg_exp_rows.get(mid) or {}).get('T7aEx3Mj')
+            _pick_text((mg_exp_rows.get(mid) or {}).get('T7aEx3Mj'), ko_map.get(('F_MAGIC_EXPLAIN_MST', mid, 'T7aEx3Mj')))
         )
         try:
             mp = int(row.get('8cY9hejo') or 0)
@@ -700,8 +837,8 @@ def build_skills_payload(needed_series: set[str], ko_map: dict[tuple[str, str, s
             mtype = int(row.get('6X0fxsdw') or 1)
         except ValueError:
             mtype = 1
-        icon_num = _parse_icon_num(row.get('0HUPxDf1'))
-        mg[mid] = [name, exp, mp, mtype, icon_num]
+        icon_val = _resolve_icon(row.get('0HUPxDf1'))
+        mg[mid] = [name, exp, mp, mtype, icon_val]
 
     return {'ab': ab, 'mg': mg, 'us': us}
 
@@ -779,7 +916,7 @@ def build_payload() -> tuple[dict, dict]:
             rate = float(p['rate'])
             if uid not in units_dict:
                 um = unit_meta.get(uid) or {}
-                ko = ko_names.get(uid) or um.get('jp') or uid
+                ko = ko_names.get(uid) or um.get('ko_mst') or um.get('jp') or uid
                 jp = um.get('jp') or ''
                 rarity_val = um.get('rarity') or r
                 series = um.get('series') or ''
@@ -889,6 +1026,23 @@ def build_payload() -> tuple[dict, dict]:
             units_dict[uid][11]['vc'] = vc_ref
 
     skills_payload = build_skills_payload(needed_series, ko_map)
+    subcats = _load_subcats()
+
+    all_form_uids: set[str] = set(units_dict.keys())
+    for u in units_dict.values():
+        bs = (u[11] or {}).get('bs')
+        if bs and bs.get('id'):
+            all_form_uids.add(str(bs['id']))
+
+    local_sprite_uids = sorted(
+        u for u in all_form_uids
+        if u[:7] in GL_REMAPPED_PREFIXES or u in COLLIDING_JP_SPRITE_UIDS
+    )
+    gif_remap_out = {k: v for k, v in GIF_REMAP.items() if k in all_form_uids}
+    no_gif_uids = sorted(
+        u for u in local_sprite_uids
+        if u not in gif_remap_out
+    )
 
     kst = timezone(timedelta(hours=9))
     now_kst = datetime.now(kst)
@@ -902,8 +1056,11 @@ def build_payload() -> tuple[dict, dict]:
         'units': units_dict,
         'rewards': rewards_dict,
         'vcs': vc_dict,
-        'subcats': SUBCAT_KO,
+        'subcats': subcats,
         'equip_cats': EQUIP_CAT_KO,
+        'local_sprites': local_sprite_uids,
+        'gif_remap': gif_remap_out,
+        'no_gif': no_gif_uids,
         'banners': banners_out,
     }
     return payload, skills_payload
@@ -1696,6 +1853,9 @@ const SPRITE_BASE = 'https://raw.githubusercontent.com/arandooku/ffbe-sprites/ma
 const EQUIP_ICON_BASE = 'https://raw.githubusercontent.com/lyrgard/ffbeEquip/master/static/img/icons/equipments';
 const ABILITY_ICON_BASE = 'https://raw.githubusercontent.com/lyrgard/ffbeEquip/master/static/img/items';
 const ICON_BASE = 'https://raw.githubusercontent.com/lyrgard/ffbeEquip/master/static/img/icons';
+const LOCAL_SPRITES = new Set(DATA.local_sprites || []);
+const GIF_REMAP = DATA.gif_remap || {};
+const NO_GIF = new Set(DATA.no_gif || []);
 const EQUIP_ICON_FILES = {
   1:'dagger',2:'sword',3:'greatSword',4:'katana',5:'staff',6:'rod',7:'bow',8:'axe',
   9:'hammer',10:'spear',11:'harp',12:'whip',13:'throwing',14:'gun',15:'mace',16:'fist',
@@ -2057,17 +2217,27 @@ function fmtRate(pct) {
 }
 
 function spriteUrl(uid) {
+  if (LOCAL_SPRITES.has(uid)) return `sprites/${uid}.webp`;
   return `${SPRITE_BASE}/unit_illustrations/unit_ills_${uid}.png`;
 }
 
 function motionGifUrl(uid, motion) {
-  return `${SPRITE_BASE}/animated_gifs/unit_${uid}_${motion}_opac.gif`;
+  const gid = GIF_REMAP[uid] || uid;
+  return `${SPRITE_BASE}/animated_gifs/unit_${gid}_${motion}_opac.gif`;
+}
+
+function abilityIconUrl(ico) {
+  if (!ico) return '';
+  if (typeof ico === 'number') return `${ABILITY_ICON_BASE}/ability_${ico}.png`;
+  if (typeof ico === 'string') return ico.startsWith('icons/') ? ico : `${ABILITY_ICON_BASE}/${ico}`;
+  return '';
 }
 
 function onSpriteError(img, uid) {
   if (!img.dataset.fb) {
     img.dataset.fb = '1';
-    img.src = `${SPRITE_BASE}/unit_icons/unit_icon_${uid}.png`;
+    const gid = GIF_REMAP[uid] || uid;
+    img.src = `${SPRITE_BASE}/unit_icons/unit_icon_${gid}.png`;
   } else {
     img.style.display = 'none';
   }
@@ -2289,7 +2459,7 @@ function loadStageImage() {
   img.style.display = '';
   img.onload = () => {
     if (img.dataset.mode === 'static') {
-      note.textContent = '정지 SD 스프라이트 표시 중 (모션 GIF 미지원 유닛)';
+      note.textContent = `정지 SD 스프라이트 표시 중 (${currentZoom}x · 모션 GIF 미지원 유닛)`;
     } else {
       const mObj = MOTIONS.find(x => x[0] === motion);
       note.textContent = `${mObj ? mObj[1] : motion} 모션 (${currentZoom}x)`;
@@ -2300,14 +2470,19 @@ function loadStageImage() {
     if (img.dataset.mode !== 'static') {
       img.dataset.mode = 'static';
       img.src = spriteUrl(uid);
-      note.textContent = '정지 SD 스프라이트 표시 중 (모션 GIF 미지원 유닛)';
+      note.textContent = `정지 SD 스프라이트 표시 중 (${currentZoom}x · 모션 GIF 미지원 유닛)`;
     } else {
       img.style.display = 'none';
       note.textContent = '이미지를 불러올 수 없습니다.';
     }
   };
-  img.dataset.mode = 'gif';
-  img.src = motionGifUrl(uid, motion);
+  if (NO_GIF.has(uid)) {
+    img.dataset.mode = 'static';
+    img.src = spriteUrl(uid);
+  } else {
+    img.dataset.mode = 'gif';
+    img.src = motionGifUrl(uid, motion);
+  }
 }
 
 function applyZoomStyle() {
@@ -2326,6 +2501,8 @@ function setZoom(z) {
   if (document.getElementById('m-img').dataset.mode === 'gif') {
     const mObj = MOTIONS.find(x => x[0] === currentMotion);
     note.textContent = `${mObj ? mObj[1] : currentMotion} 모션 (${currentZoom}x)`;
+  } else if (document.getElementById('m-img').dataset.mode === 'static') {
+    note.textContent = `정지 SD 스프라이트 표시 중 (${currentZoom}x · 모션 GIF 미지원 유닛)`;
   }
 }
 
@@ -2717,8 +2894,9 @@ function renderModalTabBody(uid, keepInputFocus = false) {
         const isHit = highlightTokens.length > 0 && highlightTokens.every(t =>
           tokenMatchesField(t, norm(it.name + ' ' + it.exp), chosung(it.name))
         );
-        const icoHtml = it.icon > 0
-          ? `<img class="sk-ico" loading="lazy" src="${ABILITY_ICON_BASE}/ability_${it.icon}.png" alt="" onerror="this.style.display='none'">`
+        const icoUrl = abilityIconUrl(it.icon);
+        const icoHtml = icoUrl
+          ? `<img class="sk-ico" loading="lazy" src="${esc(icoUrl)}" alt="" onerror="this.style.display='none'">`
           : '';
         return `<div class="skill-card${isHit ? ' matched' : ''}">
           <div class="skill-row">
@@ -2914,6 +3092,209 @@ if (location.hash.startsWith('#unit=')) {
 """
 
 
+def _unmask_cpk_utf(buf: bytearray, off: int) -> None:
+    size = struct.unpack_from('<Q', buf, off + 8)[0]
+    if buf[off + 16:off + 20] == b'@UTF':
+        return
+    m, t = 0x655F, 0x4115
+    for i in range(off + 16, off + 16 + size):
+        buf[i] ^= m & 0xFF
+        m = (m * t) & 0xFFFF
+
+
+def _crilayla_decompress(src: bytes) -> bytes:
+    if src[:8] != b'CRILAYLA':
+        return src
+    usize, csize = struct.unpack_from('<II', src, 8)
+    out = bytearray(0x100 + usize)
+    out[:0x100] = src[0x10 + csize:0x10 + csize + 0x100]
+    pos = 0x10 + csize - 1
+    pool = 0
+    left = 0
+    done = 0
+    end = 0x100 + usize - 1
+
+    def bits(count: int) -> int:
+        nonlocal pos, pool, left
+        value = 0
+        got = 0
+        while got < count:
+            if left == 0:
+                pool = src[pos]
+                left = 8
+                pos -= 1
+            take = min(left, count - got)
+            value = (value << take) | ((pool >> (left - take)) & ((1 << take) - 1))
+            left -= take
+            got += take
+        return value
+
+    while done < usize:
+        if bits(1):
+            ref = end - done + bits(13) + 3
+            length = 3
+            for level in (2, 3, 5):
+                val = bits(level)
+                length += val
+                if val != (1 << level) - 1:
+                    break
+            else:
+                while True:
+                    val = bits(8)
+                    length += val
+                    if val != 0xFF:
+                        break
+            for _ in range(length):
+                out[end - done] = out[ref]
+                ref -= 1
+                done += 1
+        else:
+            out[end - done] = bits(8)
+            done += 1
+    return bytes(out)
+
+
+def _extract_cpk_files(cpk_path: Path, wanted: set[str]) -> dict[str, bytes]:
+    if not wanted or not cpk_path.is_file():
+        return {}
+    tools_dir = str(ROOT / 'tools')
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    from inspect_cpk import utf_table
+
+    with cpk_path.open('rb') as fh:
+        hdr_raw = bytearray(fh.read(4096))
+        _unmask_cpk_utf(hdr_raw, 0)
+        hdr = utf_table(hdr_raw, 16)[0]
+        toc_off = hdr['TocOffset']
+        toc_size = hdr['TocSize']
+        base_off = min(toc_off, hdr['ContentOffset'])
+        fh.seek(toc_off)
+        toc_raw = bytearray(fh.read(toc_size))
+        _unmask_cpk_utf(toc_raw, 0)
+        rows = utf_table(toc_raw, 16)
+        found: dict[str, bytes] = {}
+        for r in rows:
+            fn = r['FileName']
+            if fn not in wanted:
+                continue
+            fh.seek(base_off + r['FileOffset'])
+            raw = fh.read(r['FileSize'])
+            found[fn] = _crilayla_decompress(raw)
+            if len(found) == len(wanted):
+                break
+    return found
+
+
+def _extract_cpk_bytes_from_raw(raw_cpk: bytes, wanted: set[str]) -> dict[str, bytes]:
+    if not wanted:
+        return {}
+    tools_dir = str(ROOT / 'tools')
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    from inspect_cpk import utf_table
+
+    data = bytearray(raw_cpk)
+    _unmask_cpk_utf(data, 0)
+    hdr = utf_table(data, 16)[0]
+    toc_off = hdr['TocOffset']
+    base_off = min(toc_off, hdr['ContentOffset'])
+    _unmask_cpk_utf(data, toc_off)
+    rows = utf_table(data, toc_off + 16)
+    found: dict[str, bytes] = {}
+    for r in rows:
+        fn = r['FileName']
+        if fn not in wanted:
+            continue
+        raw = bytes(data[base_off + r['FileOffset']:base_off + r['FileOffset'] + r['FileSize']])
+        found[fn] = _crilayla_decompress(raw)
+        if len(found) == len(wanted):
+            break
+    return found
+
+
+def _export_local_sprites(uids: list[str], out_dir: Path) -> list[str]:
+    if not uids:
+        return []
+
+    sprites_dir = out_dir / 'sprites'
+    sprites_dir.mkdir(parents=True, exist_ok=True)
+    need_gl: set[str] = set()
+    need_jp: list[str] = []
+    for uid in uids:
+        dst = sprites_dir / f'{uid}.webp'
+        if dst.is_file() and dst.stat().st_size > 0:
+            continue
+        if uid[:7] in GL_REMAPPED_PREFIXES:
+            need_gl.add(f'unit_ills_{uid}.png')
+        else:
+            need_jp.append(uid)
+
+    extracted: dict[str, bytes] = {}
+    if need_gl and GL_UNIT_CPK_PATH.is_file():
+        extracted.update(_extract_cpk_files(GL_UNIT_CPK_PATH, need_gl))
+    for uid in need_jp:
+        url = f'{REGIONAL_SPRITE_BASE}/jp/{uid}/unit_illustrations/unit_ills_{uid}.png'
+        req = urllib.request.Request(url, headers={'User-Agent': 'exvius-ko-gacha-page'})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                extracted[f'unit_ills_{uid}.png'] = resp.read()
+        except (urllib.error.URLError, OSError) as exc:
+            print(f'gacha-page: warning: failed to fetch sprite {uid} ({exc})', file=sys.stderr)
+
+    if extracted:
+        from PIL import Image
+        for fn, png_bytes in extracted.items():
+            uid = fn[len('unit_ills_'):-len('.png')]
+            dst = sprites_dir / f'{uid}.webp'
+            with Image.open(io.BytesIO(png_bytes)) as im:
+                im.save(dst, format='WEBP', lossless=True, quality=100, method=6)
+
+    exported = sorted(
+        u for u in uids
+        if (sprites_dir / f'{u}.webp').is_file() and (sprites_dir / f'{u}.webp').stat().st_size > 0
+    )
+    missing = sorted(set(uids) - set(exported))
+    if missing:
+        print(f'gacha-page: warning: missing local sprites: {", ".join(missing)}', file=sys.stderr)
+    return exported
+
+
+def _export_local_icons(out_dir: Path) -> set[str]:
+    icons_dir = out_dir / 'icons'
+    icons_dir.mkdir(parents=True, exist_ok=True)
+    need = {
+        fn for fn in LOCAL_ONLY_ABILITY_ICONS
+        if not ((icons_dir / f'{Path(fn).stem}.webp').is_file() and (icons_dir / f'{Path(fn).stem}.webp').stat().st_size > 0)
+    }
+    if need and GL_RELEASE_ITEM_ZIP.is_file():
+        try:
+            with zipfile.ZipFile(GL_RELEASE_ITEM_ZIP) as zf:
+                if GL_RELEASE_ITEM_CPK_MEMBER in zf.namelist():
+                    got = _extract_cpk_bytes_from_raw(zf.read(GL_RELEASE_ITEM_CPK_MEMBER), need)
+                    if got:
+                        from PIL import Image
+                        for fn, png_bytes in got.items():
+                            dst = icons_dir / f'{Path(fn).stem}.webp'
+                            with Image.open(io.BytesIO(png_bytes)) as im:
+                                im.save(dst, format='WEBP', lossless=True, quality=100, method=6)
+        except (OSError, zipfile.BadZipFile) as exc:
+            print(f'gacha-page: warning: failed to extract local icons from {GL_RELEASE_ITEM_ZIP} ({exc})', file=sys.stderr)
+
+    available = {
+        f'icons/{Path(fn).stem}.webp'
+        for fn in LOCAL_ONLY_ABILITY_ICONS
+        if (icons_dir / f'{Path(fn).stem}.webp').is_file() and (icons_dir / f'{Path(fn).stem}.webp').stat().st_size > 0
+    }
+    missing = sorted(
+        f'icons/{Path(fn).stem}.webp' for fn in LOCAL_ONLY_ABILITY_ICONS
+        if f'icons/{Path(fn).stem}.webp' not in available
+    )
+    if missing:
+        print(f'gacha-page: warning: missing local icons: {", ".join(missing)}', file=sys.stderr)
+    return available
+
+
 def _export_banner_webps(banners: list[dict], out_dir: Path) -> int:
     art_dirs = _season_art_dirs()
     if not art_dirs:
@@ -2946,7 +3327,20 @@ def main():
     ap.add_argument('--out', type=Path, default=DEFAULT_OUT, help='Output HTML path (default: docs/gacha-table.html)')
     args = ap.parse_args()
 
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     payload, skills_payload = build_payload()
+
+    banner_cnt = _export_banner_webps(payload['banners'], args.out.parent)
+    exported_sprites = _export_local_sprites(payload['local_sprites'], args.out.parent)
+    payload['local_sprites'] = exported_sprites
+    available_local_icons = _export_local_icons(args.out.parent)
+    icon_cnt = len(available_local_icons)
+    for bucket in (skills_payload.get('ab') or {}, skills_payload.get('mg') or {}):
+        for entry in bucket.values():
+            if isinstance(entry, list) and len(entry) >= 5 and isinstance(entry[4], str) and entry[4].startswith('icons/'):
+                if entry[4] not in available_local_icons:
+                    entry[4] = 0
+
     raw_json = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
     out_html = (
         _HTML_TEMPLATE
@@ -2957,15 +3351,15 @@ def main():
     skills_json = json.dumps(skills_payload, ensure_ascii=False, separators=(',', ':'))
     skills_js = f'window.GACHA_SKILLS={skills_json};window.__onSkillsLoaded&&window.__onSkillsLoaded();'
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    banner_cnt = _export_banner_webps(payload['banners'], args.out.parent)
     args.out.write_text(out_html, encoding='utf-8')
     skills_out = args.out.parent / 'gacha-skills.js'
     skills_out.write_text(skills_js, encoding='utf-8')
     print(
         f'gacha-page: wrote {args.out} ({len(out_html.encode("utf-8")):,} bytes) & '
         f'{skills_out} ({len(skills_js.encode("utf-8")):,} bytes, '
-        f'{payload["banner_count"]} banners, {banner_cnt} webps, {payload["unit_count"]} units, '
+        f'{payload["banner_count"]} banners, {banner_cnt} banner webps, '
+        f'{len(exported_sprites)} local sprites, {icon_cnt} local icons, '
+        f'{payload["unit_count"]} units, '
         f'{len(skills_payload["ab"])} abilities, {len(skills_payload["mg"])} magics)'
     )
 
