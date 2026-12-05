@@ -75,6 +75,8 @@ ICON_MST_PATH = _mst_path('F_ICON_MST.ndjson')
 SEASON_ART_DIR = ROOT / 'build/out/jp_offline/gacha/season_art'
 STATIC_SEASON_ART_DIR = ROOT / 'build/out/jp_offline/engine/static/client/files/ko/season_art'
 DEFAULT_OUT = ROOT / 'docs/gacha-table.html'
+DEFAULT_MOTIONS_DIR = Path(os.environ.get('EXVKR_MOTIONS_DIR') or r'D:\Release\ffbejpn-kor\docs\motions')
+LOCAL_MOTION_RE = re.compile(r'^(\d+)_(1idle|standby|2move|3atk|magicatk|limitatk|win)\.webp$')
 
 # GL prefixes remapped in port_gl_units.py due to JP unit ID collisions.
 GL_PREFIX_REMAP = {
@@ -877,7 +879,41 @@ def _cost_label(b: dict) -> str:
     return base
 
 
-def build_payload() -> tuple[dict, dict]:
+def _resolve_motions_dir(out_dir: Path | None = None, explicit: Path | None = None) -> Path | None:
+    if explicit is not None:
+        return explicit if explicit.is_dir() else None
+    candidates: list[Path] = []
+    if out_dir is not None:
+        candidates.append(out_dir / 'motions')
+    candidates.append(DEFAULT_MOTIONS_DIR)
+    for cand in candidates:
+        if cand.is_dir() and any(cand.glob('*.webp')):
+            return cand
+    return None
+
+
+def _scan_local_motions(all_form_uids: set[str], motions_dir: Path | None) -> tuple[list[str], list[str]]:
+    if motions_dir is None or not motions_dir.is_dir():
+        return [], []
+    uid_motions: dict[str, set[str]] = {}
+    with os.scandir(motions_dir) as it:
+        for entry in it:
+            if not entry.is_file():
+                continue
+            m = LOCAL_MOTION_RE.match(entry.name)
+            if not m:
+                continue
+            uid = m.group(1)
+            if uid not in all_form_uids:
+                continue
+            if entry.stat().st_size > 0:
+                uid_motions.setdefault(uid, set()).add(m.group(2))
+    local_motions = sorted(u for u, ms in uid_motions.items() if '1idle' in ms)
+    no_win_motion = sorted(u for u in local_motions if 'win' not in uid_motions[u])
+    return local_motions, no_win_motion
+
+
+def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
     doc = json.loads(GACHA_PATH.read_text(encoding='utf-8'))
     ko_names: dict[str, str] = json.loads(KO_NAMES_PATH.read_text(encoding='utf-8'))
     unit_meta, series_max_lb, bs_map = _load_unit_meta()
@@ -1038,10 +1074,12 @@ def build_payload() -> tuple[dict, dict]:
         u for u in all_form_uids
         if u[:7] in GL_REMAPPED_PREFIXES or u in COLLIDING_JP_SPRITE_UIDS
     )
+    local_motion_uids, no_win_motion_uids = _scan_local_motions(all_form_uids, motions_dir)
+    local_motions_set = set(local_motion_uids)
     gif_remap_out = {k: v for k, v in GIF_REMAP.items() if k in all_form_uids}
     no_gif_uids = sorted(
         u for u in local_sprite_uids
-        if u not in gif_remap_out
+        if u not in gif_remap_out and u not in local_motions_set
     )
 
     kst = timezone(timedelta(hours=9))
@@ -1059,6 +1097,8 @@ def build_payload() -> tuple[dict, dict]:
         'subcats': subcats,
         'equip_cats': EQUIP_CAT_KO,
         'local_sprites': local_sprite_uids,
+        'local_motions': local_motion_uids,
+        'no_win_motion': no_win_motion_uids,
         'gif_remap': gif_remap_out,
         'no_gif': no_gif_uids,
         'banners': banners_out,
@@ -1854,6 +1894,8 @@ const EQUIP_ICON_BASE = 'https://raw.githubusercontent.com/lyrgard/ffbeEquip/mas
 const ABILITY_ICON_BASE = 'https://raw.githubusercontent.com/lyrgard/ffbeEquip/master/static/img/items';
 const ICON_BASE = 'https://raw.githubusercontent.com/lyrgard/ffbeEquip/master/static/img/icons';
 const LOCAL_SPRITES = new Set(DATA.local_sprites || []);
+const LOCAL_MOTIONS = new Set(DATA.local_motions || []);
+const NO_WIN_MOTION = new Set(DATA.no_win_motion || []);
 const GIF_REMAP = DATA.gif_remap || {};
 const NO_GIF = new Set(DATA.no_gif || []);
 const EQUIP_ICON_FILES = {
@@ -1881,6 +1923,7 @@ let currentUid = null;
 let currentForm = 'base';
 let currentMotion = '1idle';
 let currentZoom = 2;
+let stageReqSeq = 0;
 let modalMainTab = 'skills';
 let modalSkillTab = 'all';
 let modalSkillQuery = '';
@@ -2222,6 +2265,7 @@ function spriteUrl(uid) {
 }
 
 function motionGifUrl(uid, motion) {
+  if (LOCAL_MOTIONS.has(uid)) return `motions/${uid}_${motion}.webp`;
   const gid = GIF_REMAP[uid] || uid;
   return `${SPRITE_BASE}/animated_gifs/unit_${gid}_${motion}_opac.gif`;
 }
@@ -2449,34 +2493,51 @@ function activeFormUid() {
   return currentUid;
 }
 
+function stageNoteText(mode, motion) {
+  if (mode === 'no_win') {
+    return `해당 BS 폼은 승리 모션 없음 · 정지 SD 표시 (${currentZoom}x)`;
+  }
+  if (mode === 'static') {
+    return `정지 SD 스프라이트 표시 중 (${currentZoom}x · 해당 모션 미지원)`;
+  }
+  const mObj = MOTIONS.find(x => x[0] === motion);
+  return `${mObj ? mObj[1] : motion} 모션 (${currentZoom}x)`;
+}
+
 function loadStageImage() {
   const img = document.getElementById('m-img');
   const note = document.getElementById('m-stage-note');
   const uid = activeFormUid();
   const motion = currentMotion;
   if (!uid) return;
+  const reqId = ++stageReqSeq;
   note.textContent = '모션 불러오는 중...';
   img.style.display = '';
   img.onload = () => {
-    if (img.dataset.mode === 'static') {
-      note.textContent = `정지 SD 스프라이트 표시 중 (${currentZoom}x · 모션 GIF 미지원 유닛)`;
-    } else {
-      const mObj = MOTIONS.find(x => x[0] === motion);
-      note.textContent = `${mObj ? mObj[1] : motion} 모션 (${currentZoom}x)`;
-    }
+    if (reqId !== stageReqSeq) return;
+    note.textContent = stageNoteText(img.dataset.mode, motion);
     applyZoomStyle();
   };
   img.onerror = () => {
-    if (img.dataset.mode !== 'static') {
+    if (reqId !== stageReqSeq) return;
+    if (img.dataset.mode === 'gif') {
       img.dataset.mode = 'static';
       img.src = spriteUrl(uid);
-      note.textContent = `정지 SD 스프라이트 표시 중 (${currentZoom}x · 모션 GIF 미지원 유닛)`;
+      note.textContent = stageNoteText('static', motion);
     } else {
       img.style.display = 'none';
       note.textContent = '이미지를 불러올 수 없습니다.';
     }
   };
-  if (NO_GIF.has(uid)) {
+  if (LOCAL_MOTIONS.has(uid)) {
+    if (motion === 'win' && NO_WIN_MOTION.has(uid)) {
+      img.dataset.mode = 'no_win';
+      img.src = spriteUrl(uid);
+    } else {
+      img.dataset.mode = 'gif';
+      img.src = motionGifUrl(uid, motion);
+    }
+  } else if (NO_GIF.has(uid)) {
     img.dataset.mode = 'static';
     img.src = spriteUrl(uid);
   } else {
@@ -2497,12 +2558,10 @@ function setZoom(z) {
     el.classList.toggle('active', Number(el.dataset.z) === z);
   });
   applyZoomStyle();
+  const img = document.getElementById('m-img');
   const note = document.getElementById('m-stage-note');
-  if (document.getElementById('m-img').dataset.mode === 'gif') {
-    const mObj = MOTIONS.find(x => x[0] === currentMotion);
-    note.textContent = `${mObj ? mObj[1] : currentMotion} 모션 (${currentZoom}x)`;
-  } else if (document.getElementById('m-img').dataset.mode === 'static') {
-    note.textContent = `정지 SD 스프라이트 표시 중 (${currentZoom}x · 모션 GIF 미지원 유닛)`;
+  if (img.dataset.mode) {
+    note.textContent = stageNoteText(img.dataset.mode, currentMotion);
   }
 }
 
@@ -3322,13 +3381,43 @@ def _export_banner_webps(banners: list[dict], out_dir: Path) -> int:
     return exported
 
 
+def _existing_has_local_motions(html_path: Path) -> bool:
+    if not html_path.is_file():
+        return False
+    try:
+        text = html_path.read_text(encoding='utf-8')
+    except OSError:
+        return False
+    m = re.search(r'"local_motions"\s*:\s*\[([^\]]*)\]', text)
+    return bool(m and m.group(1).strip())
+
+
 def main():
     ap = argparse.ArgumentParser(description='Generate interactive GitHub Pages gacha table HTML.')
     ap.add_argument('--out', type=Path, default=DEFAULT_OUT, help='Output HTML path (default: docs/gacha-table.html)')
+    ap.add_argument('--motions-dir', type=Path, default=None, help='Directory containing local <uid>_<motion>.webp files')
+    ap.add_argument(
+        '--allow-empty-motions',
+        action='store_true',
+        help='Allow overwriting an existing HTML with empty local_motions when motions_dir is missing or empty',
+    )
     args = ap.parse_args()
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    payload, skills_payload = build_payload()
+    motions_dir = _resolve_motions_dir(args.out.parent, args.motions_dir)
+    if motions_dir is None:
+        if not args.allow_empty_motions and _existing_has_local_motions(args.out):
+            raise SystemExit(
+                f'gacha-page: error: local motions dir not found and {args.out} already has local_motions; '
+                'pass --motions-dir PATH or --allow-empty-motions to overwrite'
+            )
+        print('gacha-page: warning: local motions dir not found; local_motions will be empty', file=sys.stderr)
+    payload, skills_payload = build_payload(motions_dir=motions_dir)
+    if not payload['local_motions'] and not args.allow_empty_motions and _existing_has_local_motions(args.out):
+        raise SystemExit(
+            f'gacha-page: error: 0 local_motions found in {motions_dir} and {args.out} already has local_motions; '
+            'pass --allow-empty-motions to overwrite'
+        )
 
     banner_cnt = _export_banner_webps(payload['banners'], args.out.parent)
     exported_sprites = _export_local_sprites(payload['local_sprites'], args.out.parent)
@@ -3358,7 +3447,8 @@ def main():
         f'gacha-page: wrote {args.out} ({len(out_html.encode("utf-8")):,} bytes) & '
         f'{skills_out} ({len(skills_js.encode("utf-8")):,} bytes, '
         f'{payload["banner_count"]} banners, {banner_cnt} banner webps, '
-        f'{len(exported_sprites)} local sprites, {icon_cnt} local icons, '
+        f'{len(exported_sprites)} local sprites, {len(payload["local_motions"])} local motions '
+        f'({len(payload["no_win_motion"])} no-win), {icon_cnt} local icons, '
         f'{payload["unit_count"]} units, '
         f'{len(skills_payload["ab"])} abilities, {len(skills_payload["mg"])} magics)'
     )
