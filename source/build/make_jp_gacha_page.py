@@ -2850,10 +2850,23 @@ function activeFormUid() {
   return currentUid;
 }
 
+function resolveWinFallbackUid(uid) {
+  if (!currentUid || currentForm !== 'bs') return null;
+  const ext = unitInfo(currentUid)[11] || {};
+  const fb = (ext.max && ext.max.id) ? ext.max.id : currentUid;
+  if (!fb || fb === uid || NO_GIF.has(fb) || NO_WIN_MOTION.has(fb)) return null;
+  return fb;
+}
+
 function stageNoteText(mode, motion) {
   const bs = currentUid ? getUnitBs(currentUid) : null;
   const isSlbForm = currentForm === 'bs' && !!(bs && bs.slb);
   const slbPrefix = isSlbForm ? '슈퍼 LB 폼 (기본 외형 동일 · LB 모션/배율 강화) · ' : '';
+  if (mode === 'base_win') {
+    return isSlbForm
+      ? `${slbPrefix}해당 폼 승리 모션 미수록 · 기본 폼 승리 모션 (${currentZoom}x)`
+      : `승리 시 변신 해제 · 기본 폼 승리 모션 (${currentZoom}x)`;
+  }
   if (mode === 'no_win') {
     return `${slbPrefix}해당 폼은 승리 모션 없음 · 정지 SD 표시 (${currentZoom}x)`;
   }
@@ -2870,6 +2883,9 @@ function loadStageImage() {
   const uid = activeFormUid();
   const motion = currentMotion;
   if (!uid) return;
+  const bs = currentUid ? getUnitBs(currentUid) : null;
+  const isNonSlbBs = currentForm === 'bs' && !!(bs && !bs.slb);
+  const winFallbackUid = motion === 'win' ? resolveWinFallbackUid(uid) : null;
   const reqId = ++stageReqSeq;
   note.textContent = '모션 불러오는 중...';
   note.title = note.textContent;
@@ -2883,9 +2899,19 @@ function loadStageImage() {
   img.onerror = () => {
     if (reqId !== stageReqSeq) return;
     if (img.dataset.mode === 'gif') {
+      if (motion === 'win' && winFallbackUid) {
+        img.dataset.mode = 'base_win';
+        img.src = motionGifUrl(winFallbackUid, 'win');
+        return;
+      }
       img.dataset.mode = 'static';
       img.src = spriteUrl(uid);
       note.textContent = stageNoteText('static', motion);
+      note.title = note.textContent;
+    } else if (img.dataset.mode === 'base_win') {
+      img.dataset.mode = 'no_win';
+      img.src = spriteUrl(uid);
+      note.textContent = stageNoteText('no_win', motion);
       note.title = note.textContent;
     } else {
       img.style.display = 'none';
@@ -2893,21 +2919,28 @@ function loadStageImage() {
       note.title = note.textContent;
     }
   };
-  if (LOCAL_MOTIONS.has(uid)) {
-    if (motion === 'win' && NO_WIN_MOTION.has(uid)) {
-      img.dataset.mode = 'no_win';
-      img.src = spriteUrl(uid);
+  let nextMode = 'gif';
+  let nextSrc = motionGifUrl(uid, motion);
+  if (motion === 'win' && (NO_WIN_MOTION.has(uid) || isNonSlbBs)) {
+    if (winFallbackUid) {
+      nextMode = 'base_win';
+      nextSrc = motionGifUrl(winFallbackUid, 'win');
     } else {
-      img.dataset.mode = 'gif';
-      img.src = motionGifUrl(uid, motion);
+      nextMode = 'no_win';
+      nextSrc = spriteUrl(uid);
     }
-  } else if (NO_GIF.has(uid)) {
-    img.dataset.mode = 'static';
-    img.src = spriteUrl(uid);
-  } else {
-    img.dataset.mode = 'gif';
-    img.src = motionGifUrl(uid, motion);
+  } else if (!LOCAL_MOTIONS.has(uid) && NO_GIF.has(uid)) {
+    nextMode = 'static';
+    nextSrc = spriteUrl(uid);
   }
+  img.dataset.mode = nextMode;
+  if (img.getAttribute('src') === nextSrc && img.complete && img.naturalWidth > 0) {
+    note.textContent = stageNoteText(nextMode, motion);
+    note.title = note.textContent;
+    applyZoomStyle();
+    return;
+  }
+  img.src = nextSrc;
 }
 
 function applyZoomStyle() {
