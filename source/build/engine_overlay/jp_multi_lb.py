@@ -14,8 +14,21 @@ player_state.limit_burst and the copies other modules imported by name, and repa
 already written with level 0.
 """
 
+import hashlib
+
 _installed = False
 _lb_max_cache = None
+
+
+def _roster_lb_sig(data) -> str:
+    """Fast SHA-1 signature over roster (master_id, lb_level, rarity) for boot fast-path."""
+    roster = (data or {}).get('roster') or []
+    parts = [
+        f"{u.get('master_id')}:{u.get('lb_level')}:{u.get('rarity')}"
+        for u in roster
+        if isinstance(u, dict)
+    ]
+    return hashlib.sha1('|'.join(parts).encode('utf-8')).hexdigest()[:16]
 
 
 def _lb_max_map():
@@ -87,8 +100,15 @@ def clamp_lb_level(master_id, lb_level):
 
 def _repair(data):
     import player_state as ps
+    if not isinstance(data, dict):
+        return []
+    sig = _roster_lb_sig(data)
+    meta = data.get('meta')
+    if isinstance(meta, dict) and meta.get('multi_lb_roster_sig') == sig:
+        return []
     fixed = []
-    for unit in (data or {}).get('roster') or []:
+    roster = data.get('roster') or []
+    for unit in roster:
         if not isinstance(unit, dict):
             continue
         mid = unit.get('master_id')
@@ -109,6 +129,10 @@ def _repair(data):
         elif lv < 1 and ps.limit_burst(mid):
             unit['lb_level'] = 1
             fixed.append(str(unit.get('instance_id')))
+    # Persist post-repair signature only when bounds were actually verified (or roster is empty)
+    # so subsequent boots skip synchronously loading 16.5MB F_LIMITBURST_LV_MST.ndjson.
+    if not roster or _lb_max_cache:
+        data.setdefault('meta', {})['multi_lb_roster_sig'] = _roster_lb_sig(data)
     return fixed
 
 
@@ -167,8 +191,10 @@ def install(server):
     fixed = []
     player = State.player
     if player is not None and isinstance(getattr(player, 'data', None), dict):
+        before_sig = (player.data.get('meta') or {}).get('multi_lb_roster_sig')
         fixed = _repair(player.data)
-        if fixed:
+        after_sig = (player.data.get('meta') or {}).get('multi_lb_roster_sig')
+        if fixed or after_sig != before_sig:
             player.dirty = True
     print('JP multi-LB: CSV limit-burst ids resolved + lb_level bounds enforced; repaired %d unit(s)%s'
           % (len(fixed), ': ' + ','.join(fixed) if fixed else ''), flush=True)

@@ -762,9 +762,31 @@ def install(server):
 
     if not getattr(ps.PlayerState.apply_to_reply, '_jp_unit_fixes_wrapped', False):
         original_apply = ps.PlayerState.apply_to_reply
+        _PLAYER_GROUP_TAGS = frozenset((
+            'LhVz6aD2',
+            # player_state.PlayerState.groups()
+            'B71MekS8', 'TJ9eL80N', '5Eb0Rig6', 'gP9TW2Bf', '1S8P2u9f', '49rQB3fP',
+            '8PEB5o7G', '3oU9Ktb7', 'J3pAG0I5', 'Md0N5abE', '0dNXQa3R', 'MBPCGT84',
+            '4hPYneL3', 'rL81fVUI', 'ZrDPm3j5', 'R5kozET8', 'hQKAwj18', 'dEA91X0o',
+            '5moIRSz6', 'Za8XDQi7', 'j0e1xIv9',
+            # special_party_groups (2, 4, 7, 8, 11)
+            'UC91b2Vj', 'IqkX0gV1', 'Bin1S0Wc',
+            'm9n5WfZC', '2Vpt4r6j', 'XHDGT97W',
+            'fqTUI1z6', 'DW7uH6Mn', 'REbh19u0',
+            'GV7Ej6n0', 'VE7KZ8CY', 'qVX5Lab8',
+            'zeucwm6H', 'wc8vSHPS', 'g8ZuTVvQ',
+            # overlay groups (jp_compat, jp_equip_grow, jp_explore, jp_unit_fixes)
+            'nE7pV2wr', 'uRZxw78i', '81kzGcgF', '2J1wCyhQ', 'w46Zt1MT', '4ixEZ1Pt',
+        ))
+        _SPECIAL_APPLY_REPLY_IDS = frozenset((
+            '68RQ9GwN', 'HaJp14F6', 'Q7jV6pno', 'Daud71Hn', '4kA1Ne05',
+        ))
 
         def apply_to_reply(self, spec, reply_id=None):
-            if str(reply_id) in (SACRIFICE_REQUEST, NV_SACRIFICE_REQUEST) and isinstance(spec, dict):
+            if not isinstance(spec, dict):
+                return spec
+            rid_s = str(reply_id) if reply_id is not None else ''
+            if rid_s in (SACRIFICE_REQUEST, NV_SACRIFICE_REQUEST):
                 groups = self.groups()
                 out = {tag: rows for tag, rows in spec.items() if tag not in groups}
                 out.pop(ea.UNIT_GROUP, None)
@@ -778,7 +800,7 @@ def install(server):
                 if granted:
                     out['4pYnBMw7'] = [{'tL6G9egd': iid, 'Qy5EvcK1': str(counts.get(iid, '0'))} for iid in sorted(granted)]
                 return out
-            if str(reply_id) == TRUST_COIN_REQUEST and isinstance(spec, dict):
+            if rid_s == TRUST_COIN_REQUEST:
                 groups = self.groups()
                 out = {tag: rows for tag, rows in spec.items() if tag not in groups}
                 out.pop(ea.UNIT_GROUP, None)
@@ -792,7 +814,7 @@ def install(server):
                 if tc_row is not None:
                     out[IMPORTANT_ADD_TAG] = [dict(tc_row)]
                 return out
-            if str(reply_id) in (SUBLIMATION_SKILL_REQUEST, UNIT_SUBLIMATION_REQUEST) and isinstance(spec, dict):
+            if rid_s in (SUBLIMATION_SKILL_REQUEST, UNIT_SUBLIMATION_REQUEST):
                 # SublimationPlayScene keeps a raw UserUnitInfo* across the request; returning B71MekS8
                 # triggers UserUnitInfoList::removeAllObjects() and frees that unit (Use-After-Free crash).
                 groups = self.groups()
@@ -802,13 +824,17 @@ def install(server):
                 out['3oU9Ktb7'] = groups['3oU9Ktb7']
                 if 'nSG9Jb1s' in groups:
                     out['nSG9Jb1s'] = groups['nSG9Jb1s']
-                if str(reply_id) == SUBLIMATION_SKILL_REQUEST:
+                if rid_s == SUBLIMATION_SKILL_REQUEST:
                     out.pop(UNIT_ADD_TAG, None)
                     if 'j0e1xIv9' in groups:
                         out['j0e1xIv9'] = groups['j0e1xIv9']
                     elif 'j0e1xIv9' in spec:
                         out['j0e1xIv9'] = spec['j0e1xIv9']
                 return out
+            # Fast-path: upstream PlayerState.apply_to_reply calls self.groups() (~1.6s on device)
+            # before checking whether spec actually contains LhVz6aD2 or any player group tag.
+            if rid_s not in _SPECIAL_APPLY_REPLY_IDS and not any(tag in spec for tag in _PLAYER_GROUP_TAGS):
+                return spec
             out = original_apply(self, spec, reply_id)
             # Any reply carrying the full unit list (B71MekS8) must also carry F2pYJGt5 when the roster has
             # favourited units so the client's UserFavoriteInfoList stays synchronized across refreshes.

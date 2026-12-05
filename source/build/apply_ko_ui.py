@@ -120,23 +120,41 @@ def keyed(path):
     return rows
 
 
-def korean_text(original: bytes, ko: dict, report):
+def _ko_csv_row(key: str, val: str) -> str:
+    body = val.rstrip(',')
+    # the client splits rows on every ASCII comma: keep only the row-terminating ones, use U+201A inside the text
+    return key + ',' + body.replace(',', COMMA) + val[len(body):]
+
+
+def korean_text(original: bytes, ko: dict, report, extra: dict = None):
     bom = original.startswith(b'\xef\xbb\xbf')
     text = original.decode('utf-8-sig')
     newline = '\r\n' if '\r\n' in text else '\n'
-    out, replaced, kept = [], 0, []
+    out, replaced, kept, seen = [], 0, [], set()
     for line in text.split(newline):
         key, sep, _ = line.partition(',')
+        if sep and key:
+            seen.add(key)
         if sep and key in ko:
-            val = ko[key]
-            body = val.rstrip(',')
-            # the client splits rows on every ASCII comma: keep only the row-terminating ones, use U+201A inside the text
-            out.append(key + ',' + body.replace(',', COMMA) + val[len(body):]); replaced += 1
+            out.append(_ko_csv_row(key, ko[key])); replaced += 1
         else:
             out.append(line)
             if sep and key:
                 kept.append(key)
+    appended = 0
+    if extra:
+        trailing_empty = bool(out and out[-1] == '')
+        if trailing_empty:
+            out.pop()
+        for key, val in extra.items():
+            if key not in seen:
+                out.append(_ko_csv_row(key, val))
+                seen.add(key)
+                appended += 1
+        if trailing_empty:
+            out.append('')
     report['text_rows_replaced'] = replaced
+    report['text_rows_appended'] = appended
     report['text_rows_kept_japanese'] = kept
     data = newline.join(out).encode('utf-8')
     return (b'\xef\xbb\xbf' + data) if bom else data
@@ -175,7 +193,8 @@ def patch_atlas(atlas: Image.Image, frames: dict, sprites: dict, report_list):
 
 def main():
     ko = keyed(KO / 'text_ko_memorial.csv')
-    ko.update(keyed(KO / 'text_ko_extra.csv'))
+    extra_ko = keyed(KO / 'text_ko_extra.csv')
+    ko.update(extra_ko)
     buff_ko = json.loads((KO / 'buff_desc_ko.json').read_text(encoding='utf-8'))
     extra = KO / 'buff_desc_extra_ko.json'
     if extra.exists():
@@ -246,7 +265,7 @@ def main():
         if cname == 'common':
             for info in infos:
                 if info.filename in ('text_ja.csv', 'text_en.csv'):
-                    replace[info.full_path] = korean_text(c.file_bytes(info.toc_index), ko, report)
+                    replace[info.full_path] = korean_text(c.file_bytes(info.toc_index), ko, report, extra_ko)
                 elif info.filename == 'buff_desc.txt':
                     lines = c.file_bytes(info.toc_index).decode('utf-8-sig').splitlines()
                     ko_lines = [buff_ko.get(f'BUFF_DESC_{i}') or line for i, line in enumerate(lines)]

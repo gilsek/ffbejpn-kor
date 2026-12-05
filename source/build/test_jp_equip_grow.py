@@ -110,7 +110,7 @@ class EquipGrowTests(unittest.TestCase):
         self.assertTrue(eg.OTHER_EQUIP_GROW_AREAS.isdisjoint(gate_areas))
         rows_786 = [r for r in out['0xkoNP8U'] if r['uv60hgDW'] == '786']
         self.assertEqual(len(rows_786), 10)
-        self.assertEqual(rows_786[0]['qnUhs32P'], '11')
+        self.assertEqual(rows_786[0]['qnUhs32P'], '41')
         self.assertEqual(rows_786[0]['4yT7FUqj'], eg.AREA_ART)
         self.assertEqual(rows_786[0]['oY0vAuE9'], '99')
 

@@ -150,18 +150,27 @@ def _keyrouter_call(content_parts: list[dict], model: str | None = None, tempera
             if status >= 400:
                 raise RuntimeError(f"Keyrouter HTTP {status}: {body_txt[:400]}")
             resp = json.loads(body_txt)
+            if "choices" not in resp or not resp["choices"]:
+                raise ValueError(f"Keyrouter response missing choices: {body_txt[:300]}")
             content = resp["choices"][0]["message"]["content"]
             return _extract_json_obj(content)
         except (subprocess.SubprocessError, OSError, KeyError, ValueError, json.JSONDecodeError) as exc:
             last_err = exc
             wait_s = min(30, 2 ** (attempt + 1))
-            print(f"[Keyrouter retry] {type(exc).__name__}: {str(exc)[:180]} | wait {wait_s}s")
+            print(f"[Keyrouter retry] {type(exc).__name__}: {str(exc)[:180]} | wait {wait_s}s", flush=True)
             time.sleep(wait_s)
     raise RuntimeError(f"Keyrouter call failed after 5 attempts: {last_err}")
 
 
-def _b64_part(path: Path, mime: str = "image/png") -> dict:
-    b64 = base64.b64encode(path.read_bytes()).decode("ascii")
+def _b64_part(path: Path, mime: str = "image/jpeg") -> dict:
+    import io
+    with Image.open(path) as im:
+        rgb = Image.new("RGB", im.size, (34, 38, 46))
+        rgba = im.convert("RGBA")
+        rgb.paste(rgba, mask=rgba.getchannel("A"))
+        buf = io.BytesIO()
+        rgb.save(buf, format="JPEG", quality=92)
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
     return {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}}
 
 

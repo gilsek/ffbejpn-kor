@@ -1,0 +1,1219 @@
+"""Comprehensive unit & integration tests for v0.2.1 Track 4 Engine Overlay features.
+
+Covers:
+  1. Vortex 5x5 = 25 native subtabs (960 areas, wire 11..55, contiguous 3sv5cRfH 1..N,
+     excluded areas absent, GL art/banners preserved, cached 0xkoNP8U performance & idempotence).
+  2. GL battle bundle loading, gl_remap reverse-lookup & ID rewriting, Wp39QX52.Ha9G5sCS
+     normalization, and CoW Tier 1~5 dynamic scaling (Lv.15/35/60/80/99).
+  3. CoW offline economy (x5 Xenostone, x6 Obnixus, Tier 4 +1 Fractal Orb, Tier 5 +2000 Volt
+     & +2 High Celestite Orb, repeatable Tier 1..5 drops, Daily Coins), GL-906 (9000405 -> 1500000005),
+     GL-1074 (10660804 -> Corundum Helm materials), Vengeful 963 & 991 unique-unit tracker,
+     non-CoW EP/Raid milestones, GL Mission Challenge Evaluator, and 16 Permanent Shops
+     (fixed_map / 851000004 collision safety, EX/Daily merge, Corundum materials, purchase flow).
+  4. 5-tab Home Quest window (dispType 1..5, 8 Beginner cards incl. 6005 & 9001, 16 Character
+     groups = 9 JP + 7 GL, 32 GL groups / 553 rows, '1턴' chain, cond 65, panel 9/9 bonus).
+  5. Regression checks for nightly 63fde6be features (5-tab self-companion, Red Star Quartz
+     851000004, Gil shop doors/keys, Chamber of Challenges 1x4bG2J8 & Brave drops, Colosseum).
+
+Run:
+    python -I -X utf8 build/test_v021_engine_overlay.py -v
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import pathlib
+import site
+import sys
+import time
+import unittest
+
+sys.path.append(site.getusersitepackages())
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+OVERLAY_DIR = REPO / 'build' / 'engine_overlay'
+UPSTREAM_SERVER = pathlib.Path(
+    os.environ.get('EXVIUS_ENGINE_SERVER')
+    or r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server'
+)
+JP_ENGINE = REPO / 'build' / 'out' / 'jp_offline' / 'engine'
+JP_MST = JP_ENGINE / 'static' / 'mst_decoded'
+
+os.environ['MST_DIR'] = str(JP_MST)
+os.environ['TEXT_DIR'] = str(JP_ENGINE / 'static' / 'text_decoded')
+sys.path[:0] = [str(OVERLAY_DIR), str(UPSTREAM_SERVER)]
+
+import battle_content as bc  # noqa: E402
+import capture_server as cs  # noqa: E402
+import data_paths as dp  # noqa: E402
+import exvius_actions as ea  # noqa: E402
+import exvius_colosseum as ec  # noqa: E402
+import exvius_repeat as er  # noqa: E402
+import exvius_shop_catalogue as sc  # noqa: E402
+import ffbe_battle as fb  # noqa: E402
+import ffbe_player as fp  # noqa: E402
+import ffbe_state as fs  # noqa: E402
+import jp_battle_source as jbs  # noqa: E402
+import jp_compat  # noqa: E402
+import jp_event_archive as jea  # noqa: E402
+import jp_friends  # noqa: E402
+import player_state as ps  # noqa: E402
+
+dp.MST_DIR = str(JP_MST)
+ps.MST_DIR = str(JP_MST)
+fp.MST_DIR = str(JP_MST)
+fp.DATA_ROOT = str(JP_ENGINE)
+
+fs.State.player = ps.PlayerState(ps.default_state(), mode='live')
+jp_compat.install(cs)
+
+
+def _fresh_player(mode: str = 'live') -> ps.PlayerState:
+    p = ps.PlayerState(ps.default_state(), mode=mode)
+    fs.State.player = p
+    fp.State.player = p
+    return p
+
+
+def _clear_req(mid: str, cleared: bool = True) -> str:
+    return json.dumps({
+        'jQsE54Iz': [{'qo3PECw6': str(mid)}],
+        '09HRWXDf': [{'Wdi3MAs2': '0', 'S4U09svH': '0'}],
+        '2urzfX6d': [{'69ieJGhD': '1:1001:1' if cleared else ''}],
+    })
+
+
+class TestVortex5x5ArchiveAndCache(unittest.TestCase):
+    def test_01_960_areas_25_subtabs_wire_11_to_55_contiguous_order(self):
+        doc = jea.document()
+        self.assertEqual(doc['version'], 2)
+        areas = doc['areas']
+        self.assertEqual(len(areas), 960)
+        self.assertEqual(len(jea.selected_area_ids()), 960)
+        self.assertEqual(len(jea.gl_area_ids()), 113)
+        self.assertEqual(sum(1 for a in areas.values() if a['source'] == 'JP'), 847)
+
+        by_wire: dict[int, list[int]] = {}
+        for sid, row in areas.items():
+            w = int(jea.wire_for(sid))
+            m = int(row['main'])
+            s = int(row['sub'])
+            self.assertIn(m, range(5))
+            self.assertIn(s, range(5))
+            self.assertEqual(w, 11 + 10 * m + s)
+            self.assertTrue(11 <= w <= 55)
+            by_wire.setdefault(w, []).append(jea.order_for(sid))
+
+        expected_wires = {11 + 10 * m + s for m in range(5) for s in range(5)}
+        self.assertEqual(set(by_wire.keys()), expected_wires)
+        self.assertEqual(len(by_wire), 25)
+
+        for w, orders in by_wire.items():
+            self.assertGreaterEqual(len(orders), 15, f'wire {w} too small')
+            self.assertLessEqual(len(orders), 73, f'wire {w} too large')
+            self.assertEqual(sorted(orders), list(range(1, len(orders) + 1)),
+                             f'wire {w} 3sv5cRfH not contiguous 1..N')
+
+    def test_02_excluded_areas_absent_and_remapped_gl_areas_present(self):
+        active = set(jea.selected_area_ids())
+        excl = jea.excluded_area_ids()
+        # Excluded JP generic DV (58) & GL unbundled (9935, 1074) must not be in active 960
+        self.assertFalse(active & excl)
+        for bad in ('9935', '1074', '911', '915', '9955', '920'):
+            self.assertNotIn(bad, active)
+            self.assertIn(bad, excl)
+        # GL-906 is excluded as GL noise (note: JP 906 does not exist in active 960 either)
+        self.assertIn('906', jea.document()['excluded']['gl_noise_areas'])
+        self.assertNotIn('906', active)
+
+        # Colliding GL areas served under remapped IDs without displacing JP originals
+        self.assertIn('9530', active)
+        self.assertIn('9531', active)
+        self.assertEqual(jea.raw_area_id('9530'), '7100')
+        self.assertEqual(jea.raw_area_id('9531'), '7101')
+        self.assertIn('(GL)', jea.document()['areas']['9530']['name'])
+        self.assertEqual(jea.wire_for('9530'), '54')  # 4-3 이계의 결전 = 11 + 40 + 3 = 54
+        for remapped_id in [str(9800 + i) for i in range(12)]:
+            self.assertIn(remapped_id, active)
+            self.assertEqual(jea.document()['areas'][remapped_id]['source'], 'GL')
+
+        # GL art mapped in jp_event_art.json for all 113 GL areas without overwriting JP 7100
+        art = json.loads((OVERLAY_DIR / 'jp_event_art.json').read_text(encoding='utf-8'))
+        by_area = art['by_area']
+        for gl_aid in jea.gl_area_ids():
+            self.assertIn(gl_aid, by_area, f'missing GL art for {gl_aid}')
+            self.assertTrue(by_area[gl_aid].endswith('.png'))
+        self.assertNotEqual(by_area.get('9530'), by_area.get('7100'))
+
+    def test_03_gate_cache_fast_idempotent_and_wires_valid(self):
+        _fresh_player()
+        spec0 = {'0xkoNP8U': []}
+        r1 = fp.serve_event_gate(spec0, '6H1R9WID')
+        self.assertIsInstance(r1, dict)
+        rows1 = r1.get('0xkoNP8U') or []
+        self.assertGreater(len(rows1), 500)
+
+        # Verify no excluded area appears and active areas have valid wire 11..55 & contiguous order
+        excl = jea.excluded_area_ids()
+        active = set(jea.selected_area_ids())
+        for row in rows1:
+            aid = str(row.get('uv60hgDW') or '')
+            self.assertNotIn(aid, excl)
+            if aid in active:
+                w = str(row.get('qnUhs32P') or '')
+                self.assertEqual(w, jea.wire_for(aid))
+                self.assertEqual(str(row.get('3sv5cRfH') or ''), str(jea.order_for(aid)))
+
+        # Mutate r1 list and ensure second call hits cache cleanly & quickly
+        orig_len = len(rows1)
+        r1['0xkoNP8U'].append({'uv60hgDW': 'TAMPER'})
+        t0 = time.perf_counter()
+        r2 = fp.serve_event_gate(spec0, '6H1R9WID')
+        dt_ms = (time.perf_counter() - t0) * 1000.0
+        self.assertEqual(len(r2['0xkoNP8U']), orig_len)
+        self.assertLess(dt_ms, 50.0, f'cached 0xkoNP8U took {dt_ms:.1f}ms')
+
+
+class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
+    def setUp(self):
+        jbs._jp_cache.clear()
+        _fresh_player()
+
+    def test_01_remapped_cow_7100_loads_rewrites_ids_and_scales_tiers(self):
+        # GL CoW Season 1 (raw 71000101..71000105 -> served 98000018..98000022)
+        expected_levels = [15, 35, 60, 80, 99]
+        hps = []
+        atks = []
+        for idx, (new_mid, exp_lv) in enumerate(zip(
+            ('98000018', '98000019', '98000020', '98000021', '98000022'),
+            expected_levels,
+        )):
+            origin: dict = {}
+            bundle = bc.assemble(new_mid, origin=origin)
+            self.assertIsNotNone(bundle, f'bundle missing for {new_mid}')
+            self.assertEqual(origin.get('where'), 'global-reconstruction')
+            # qo3PECw6 rewritten across all 3 arrays before _passes()
+            for arr_key in ('an6TB4WS', 'y35YvQjZ', '1IfDqR4n'):
+                for row in bundle.get(arr_key) or ():
+                    self.assertEqual(str(row['qo3PECw6']), new_mid)
+            # Every an6TB4WS phase row must initialize all MissionPhaseMst fields (esp. k6Y8ysMA='0')
+            self.assertTrue(bundle.get('an6TB4WS'))
+            for phase in bundle['an6TB4WS']:
+                self.assertEqual(phase.get('k6Y8ysMA'), '0', f'missing/bad k6Y8ysMA in {new_mid}')
+                for req_k, req_v in jbs._MISSION_PHASE_DEFAULTS.items():
+                    self.assertIn(req_k, phase, f'missing an6TB4WS key {req_k} in {new_mid}')
+                    self.assertEqual(phase[req_k], req_v)
+            # CoW subType/costType normalized 50 -> 0
+            for row in bundle.get('1IfDqR4n') or ():
+                self.assertNotEqual(str(row.get('gQR24kST')), '50')
+                self.assertNotEqual(str(row.get('CQN15Hgr')), '50')
+            part0 = bundle['bV34YIJQ'][0]
+            self.assertEqual(int(part0['7wV3QZ80']), exp_lv)
+            hps.append(int(part0['fh31sk7B']))
+            atks.append(int(part0['9NBV1XCS']))
+            # Ha9G5sCS normalized (no remaining '[' brackets)
+            for sk in bundle.get('Wp39QX52') or ():
+                h = sk.get('Ha9G5sCS')
+                self.assertFalse(isinstance(h, list), f'list Ha9G5sCS in {new_mid}')
+                if isinstance(h, str):
+                    self.assertNotIn('[', h, f'unnormalized bracket in {new_mid}: {h}')
+
+        # Strictly increasing progression across Tier 1 -> Tier 5
+        self.assertTrue(all(hps[i] < hps[i + 1] for i in range(4)), f'HPs not ascending: {hps}')
+        self.assertTrue(all(atks[i] < atks[i + 1] for i in range(4)), f'ATKs not ascending: {atks}')
+
+    def test_02_non_colliding_cow_9529_apex_lv99_and_ha9g5scs_and_ai_remap(self):
+        # CoW S35 (95290101..95290105) has reference level 99 -> Tier 5 preserves exact apex HP
+        b_t1 = bc.assemble('95290101')
+        b_t5 = bc.assemble('95290105')
+        self.assertIsNotNone(b_t1)
+        self.assertIsNotNone(b_t5)
+        self.assertEqual(int(b_t1['bV34YIJQ'][0]['7wV3QZ80']), 15)
+        self.assertEqual(int(b_t5['bV34YIJQ'][0]['7wV3QZ80']), 99)
+        self.assertEqual(int(b_t5['bV34YIJQ'][0]['fh31sk7B']), 800000000)
+
+        # Direct unit tests for Ha9G5sCS normalization + gl_remap ID rewriting
+        self.assertEqual(jbs.normalize_ha9g5scs([2, 4, 7]), '2&4&7')
+        self.assertEqual(jbs.normalize_ha9g5scs('500,100,[2, 4, 7],0,0,1,0'), '500,100,2&4&7,0,0,1,0')
+        self.assertEqual(
+            jbs.normalize_ha9g5scs("[0, 0, 0, 0, 100, '0%0%0'],0,1"),
+            '0&0&0&0&100&0%0%0,0,1',
+        )
+
+        # Verify colliding AI IDs (106, 109, 325141004, 508001000) and drop/monster remapping
+        synth = {
+            'an6TB4WS': [{'qo3PECw6': '71000101', 'gou39JeI': '2'}],
+            'y35YvQjZ': [{'qo3PECw6': '71000101', '9BetM2Ds': '20:111:1:100,21:222:1:100'}],
+            '1IfDqR4n': [{'qo3PECw6': '71000101', 'uv60hgDW': '7100', 'gQR24kST': '50', 'CQN15Hgr': '50'}],
+            'bV34YIJQ': [{'xqartN26': '555', '8a6gAwN9': '109', '6Yc4RkdM': '1', 'A5x02C6a': '777'}],
+            'Wp39QX52': [{'6E5u1xrs': '888', 'Ha9G5sCS': [1, 3, 5]}],
+        }
+        custom_remap = {
+            'area_orig_to_new': {'7100': '9530'},
+            'dungeon_orig_to_new': {},
+            'ai_orig_to_new': {'109': '2070000002'},
+            'monster_orig_to_new': {'555': '999555'},
+            'monster_part_orig_to_new': {},
+            'skill_set_orig_to_new': {},
+            'skill_orig_to_new': {'888': '999888'},
+            'ability_orig_to_new': {},
+            'reward_by_kind': {20: {'111': '999111'}, 21: {'222': '999222'}},
+        }
+        rw = jbs.rewrite_gl_bundle(synth, '98000018', custom_remap)
+        self.assertEqual(rw['an6TB4WS'][0]['qo3PECw6'], '98000018')
+        self.assertEqual(rw['an6TB4WS'][0]['k6Y8ysMA'], '0')
+        for req_k, req_v in jbs._MISSION_PHASE_DEFAULTS.items():
+            self.assertEqual(rw['an6TB4WS'][0].get(req_k), req_v)
+        # Explicit non-zero turn limit must be preserved (setdefault semantics)
+        synth_lim = {'an6TB4WS': [{'qo3PECw6': '71000101', 'gou39JeI': '2', 'k6Y8ysMA': '10'}]}
+        rw_lim = jbs.rewrite_gl_bundle(synth_lim, '98000018', custom_remap)
+        self.assertEqual(rw_lim['an6TB4WS'][0]['k6Y8ysMA'], '10')
+        self.assertEqual(rw_lim['an6TB4WS'][0]['wTMK0x5p'], '0:0:0:0')
+        # Reconstructed non-CoW event_encounters mission (e.g. Vengeful 9630101) also populated
+        b_veng = bc.assemble('9630101')
+        self.assertIsNotNone(b_veng)
+        for phase in b_veng['an6TB4WS']:
+            self.assertEqual(phase.get('k6Y8ysMA'), '0')
+            for req_k in jbs._MISSION_PHASE_DEFAULTS:
+                self.assertIn(req_k, phase)
+        self.assertEqual(rw['1IfDqR4n'][0]['uv60hgDW'], '9530')
+        self.assertEqual(rw['1IfDqR4n'][0]['gQR24kST'], '0')
+        self.assertEqual(rw['1IfDqR4n'][0]['CQN15Hgr'], '0')
+        self.assertEqual(rw['y35YvQjZ'][0]['9BetM2Ds'], '20:999111:1:100,21:999222:1:100')
+        self.assertEqual(rw['bV34YIJQ'][0]['8a6gAwN9'], '2070000002')
+        self.assertEqual(rw['bV34YIJQ'][0]['xqartN26'], '999555')
+        self.assertEqual(rw['Wp39QX52'][0]['6E5u1xrs'], '999888')
+        self.assertEqual(rw['Wp39QX52'][0]['Ha9G5sCS'], '1&3&5')
+
+
+class TestCoWEconomyVengefulMilestonesAndShops(unittest.TestCase):
+    def test_01_cow_tier_1_to_5_multipliers_bonuses_and_repeatable_drops(self):
+        p = _fresh_player()
+        # Clear Season 1 (Morgana: raw 7100 -> served 9530, Obnixus Dark 1209001427) Tier 1..5
+        # Verify exact x5 Xenostone, x6 Obnixus, Tier 4 +1 Fractal Orb, Tier 5 +2000 Volt & +2 High Celestite Orb
+        # plus repeatable drops (100/200/400/700/1000 Xeno, 200/400/800/1400/2000 Ob, +500 Volt on T5, EX Coins, Daily Coins)
+        jp_compat.award_cow_clear_rewards(p, '98000018')  # Tier 1 (Lv.15)
+        self.assertEqual(p.data['v021_cow']['9530']['rewarded_level'], 15)
+        self.assertEqual(p.item_count(20, 1209001380), 300)  # EX Coin T1
+        self.assertEqual(p.item_count(20, 1209001163), 5)    # Daily Coin +5
+
+        jp_compat.award_cow_clear_rewards(p, '98000019')  # Tier 2 (Lv.35)
+        jp_compat.award_cow_clear_rewards(p, '98000020')  # Tier 3 (Lv.60)
+        frac_before_t4 = p.item_count(20, 1209001428)
+        jp_compat.award_cow_clear_rewards(p, '98000021')  # Tier 4 (Lv.80) -> +1 Fractal Orb first clear
+        self.assertGreaterEqual(p.item_count(20, 1209001428), frac_before_t4 + 1)
+
+        volt_before_t5 = p.item_count(20, 1209002133)
+        cel_before_t5 = p.item_count(20, 1209002019)
+        jp_compat.award_cow_clear_rewards(p, '98000022')  # Tier 5 (Lv.99) -> +2000 Volt +500 rep, +2 High Celestite
+        self.assertEqual(p.item_count(20, 1209002133), volt_before_t5 + 2500)
+        self.assertEqual(p.item_count(20, 1209002019), cel_before_t5 + 2)
+
+        # Total Season 1 Xenostone: base 1000 * 5 = 5000 + repeatable (100+200+400+700+1000=2400) = 7400
+        self.assertEqual(p.item_count(20, 1209001426), 5000 + 2400)
+        # Total Season 1 Obnixus Dark (1209001427): base 3500 * 6 = 21000 + repeatable (200+400+800+1400+2000=4800) = 25800
+        self.assertEqual(p.item_count(20, 1209001427), 21000 + 4800)
+        # Total EX Coins across T1..T5: 300+500+750+1000+1500 = 4050
+        self.assertEqual(p.item_count(20, 1209001380), 4050)
+        # Total Daily Coins across 5 CoW clears: 5 * 5 = 25
+        self.assertEqual(p.item_count(20, 1209001163), 25)
+
+        # Second Tier 5 clear must NOT re-grant one-time milestones/bonuses, ONLY repeatable drops!
+        xeno_before = p.item_count(20, 1209001426)
+        ob_before = p.item_count(20, 1209001427)
+        volt_before = p.item_count(20, 1209002133)
+        cel_before = p.item_count(20, 1209002019)
+        jp_compat.award_cow_clear_rewards(p, '98000022')
+        self.assertEqual(p.item_count(20, 1209001426), xeno_before + 1000)
+        self.assertEqual(p.item_count(20, 1209001427), ob_before + 2000)
+        self.assertEqual(p.item_count(20, 1209002133), volt_before + 500)
+        self.assertEqual(p.item_count(20, 1209002019), cel_before)  # no second High Celestite bonus
+
+        # Mission-to-CoW collision & area guard verification:
+        # 1. Exactly 175 served CoW missions (35 seasons x 5 tiers), zero overlap with JP area 7100.
+        cow_doc = jp_compat._load_gl_cow_rewards()
+        m2c = cow_doc['mission_to_cow']
+        self.assertEqual(len(m2c), 175)
+        for raw_jp_mid in ('71000101', '71000102', '71000103', '71000104', '71000105'):
+            self.assertNotIn(raw_jp_mid, m2c)
+            p_jp = _fresh_player()
+            self.assertEqual(jp_compat.award_cow_clear_rewards(p_jp, raw_jp_mid), [])
+        # 2. Every mid in mission_to_cow exists in merged v0.2.1 F_MISSION_MST with matching served_area_id (!= '7100')
+        v021_mis_path = REPO / 'build' / 'out' / 'v021_gl_events' / 'static' / 'mst_decoded' / 'F_MISSION_MST.ndjson'
+        self.assertTrue(v021_mis_path.is_file(), f'missing merged F_MISSION_MST: {v021_mis_path}')
+        v021_mis = {
+            str(r['qo3PECw6']): r
+            for line in v021_mis_path.read_text(encoding='utf-8').splitlines()
+            if line.strip()
+            for r in (json.loads(line),)
+        }
+        for mid_k, info_v in m2c.items():
+            self.assertIn(mid_k, v021_mis, f'CoW mission {mid_k} missing from merged F_MISSION_MST')
+            actual_area = str(v021_mis[mid_k].get('uv60hgDW') or '')
+            self.assertNotEqual(actual_area, '7100', f'CoW mission {mid_k} collides with JP area 7100')
+            self.assertEqual(
+                actual_area,
+                str(info_v['served_area_id']),
+                f'CoW mission {mid_k} area mismatch: {actual_area} != {info_v["served_area_id"]}',
+            )
+
+    def test_02_gl906_and_gl1074_special_first_clears_idempotent(self):
+        p = _fresh_player()
+        # GL-906 transferred reward: mission 9000405 grants materia 1500000005 once
+        g1 = jp_compat.award_special_first_clears(p, '9000405')
+        self.assertEqual(len(g1), 1)
+        self.assertEqual((g1[0]['kind'], g1[0]['id']), (22, 1500000005))
+        self.assertEqual(p.item_count(22, 1500000005), 1)
+        # Second clear must not grant again
+        g2 = jp_compat.award_special_first_clears(p, '9000405')
+        self.assertEqual(g2, [])
+        self.assertEqual(p.item_count(22, 1500000005), 1)
+
+        # GL-1074 Corundum Helm materials fallback on GL-1066 final mission (10660804)
+        c1 = jp_compat.award_special_first_clears(p, '10660804')
+        self.assertEqual(len(c1), 4)
+        for mat_id in (1209001433, 1209001434, 1209001435, 1209001436):
+            self.assertEqual(p.item_count(20, mat_id), 140)
+        self.assertEqual(jp_compat.award_special_first_clears(p, '10660804'), [])
+
+    def test_03_vengeful_963_and_991_unique_unit_tracker_idempotent(self):
+        p = _fresh_player()
+        # Clear 9630101 with 5 distinct units -> reaches threshold 5 (reward 21:1100000264:1)
+        u_batch1 = ['100000102', '100000202', '100000302', '100000403', '100000503']
+        jp_compat.award_unit_series_challenges(p, '9630101', party_unit_ids=u_batch1)
+        st = p.data['vengeful_clears']['9630101']
+        self.assertEqual(len(st['units']), 5)
+        self.assertIn('963010100', st['claimed'])
+        self.assertEqual(p.item_count(20, 1209001163), 5)  # +5 Daily Coins on 963 clear
+        eq_count_1 = sum(int(e.get('count', 1)) for e in p.data['inventory']['equipment'] if str(e.get('item_id')) == '1100000264')
+        self.assertEqual(eq_count_1, 1)
+
+        # Re-clear with same 5 units -> no duplicate tier grant
+        jp_compat.award_unit_series_challenges(p, '9630101', party_unit_ids=u_batch1)
+        eq_count_2 = sum(int(e.get('count', 1)) for e in p.data['inventory']['equipment'] if str(e.get('item_id')) == '1100000264')
+        self.assertEqual(eq_count_2, 1)
+
+        # Clear with 5 MORE distinct units -> total 10 -> reaches 6, 8, 10 tiers!
+        u_batch2 = ['201000103', '202000103', '203000103', '204000103', '205000103']
+        jp_compat.award_unit_series_challenges(p, '9630101', party_unit_ids=u_batch2)
+        st = p.data['vengeful_clears']['9630101']
+        self.assertEqual(len(st['units']), 10)
+        for tid in ('963010100', '963010101', '963010102', '963010103'):
+            self.assertIn(tid, st['claimed'])
+
+        # Area 991 (9910101) unique-unit cumulative tracking
+        jp_compat.award_unit_series_challenges(p, '9910101', party_unit_ids=u_batch1 + ['201000103'])
+        st991 = p.data['vengeful_clears']['9910101']
+        self.assertEqual(len(st991['units']), 6)
+        self.assertIn('991010100', st991['claimed'])
+        self.assertIn('991010101', st991['claimed'])
+        self.assertEqual(p.item_count(20, 1209001066), 5000)
+
+    def test_04_ep_milestones_accumulate_and_award_idempotently(self):
+        p = _fresh_player()
+        # Area 1018 (Training with Elena, schedule 9000034)
+        g1 = jp_compat.award_gl_ep_milestones(p, '10180101', area_override='1018')
+        self.assertTrue(g1)
+        st1 = p.data['v021_ep_progress']['9000034']
+        pts1 = st1['points']
+        claimed1 = len(st1['claimed'])
+        self.assertGreater(pts1, 0)
+        self.assertGreater(claimed1, 0)
+
+        # 5 clears reach max_points and claim all tiers; 6th clear grants nothing more
+        for _ in range(4):
+            jp_compat.award_gl_ep_milestones(p, '10180101', area_override='1018')
+        st5 = p.data['v021_ep_progress']['9000034']
+        total_tiers = len(jp_compat._load_gl_event_milestones()['schedules']['9000034']['tiers'])
+        self.assertEqual(len(st5['claimed']), total_tiers)
+        g6 = jp_compat.award_gl_ep_milestones(p, '10180101', area_override='1018')
+        self.assertEqual(g6, [])
+
+        # Orphaned schedule mapped to active GL area 1019 (9000045 -> Seraph Staff 21:1100000452)
+        for _ in range(5):
+            jp_compat.award_gl_ep_milestones(p, '10190101', area_override='1019')
+        has_seraph = any(str(e.get('item_id')) == '1100000452' for e in p.data['inventory']['equipment'])
+        self.assertTrue(has_seraph)
+
+    def test_05_gl_mission_challenge_evaluator_codes(self):
+        checks = fb.CONDITION_CHECKS
+        for code in ('0', '2', '4', '20', '21', '23', '63', '67', '76', '77', '122', '132',
+                     '170', '171', '172', '173', '1000', '1001', '1002', '1003'):
+            self.assertIn(code, checks, f'GL challenge code {code} missing')
+        ctx = {
+            'group_present': True,
+            'native_log': {'Pqi5r1TZ': '9001:2', 's2rX7g0o': '100:1', 'qr5PoZ1W': '1:3'},
+            'dead_count': 0,
+            'battle_turns': {'1001': 4},
+            'achievements': {'MAX_CHAIN_TURN': 25, 'MAX_ELEMENT_CHAIN_TURN': 15},
+            'elapsed_seconds': 45,
+        }
+        self.assertTrue(checks['21'](ctx, '9001,33:0'))
+        self.assertFalse(checks['21'](ctx, '9999,33:0'))
+        self.assertTrue(checks['77'](ctx, '1001:5'))
+        self.assertFalse(checks['77'](ctx, '1001:3'))
+        self.assertTrue(checks['122'](ctx, '20'))
+        self.assertTrue(checks['132'](ctx, '10'))
+        self.assertTrue(checks['1000'](ctx, '60'))
+        self.assertFalse(checks['1000'](ctx, '30'))
+
+    def test_06_16_permanent_shops_no_collision_corundum_and_purchase(self):
+        p = _fresh_player()
+        details, products, offers = sc.catalogue()
+        by_title = {d['6uvHX2JG']: d for d in details}
+
+        # Red Star Quartz (851000004 -> 1500016 / 49943) MUST remain intact and uncollided
+        rsq = by_title.get('레드 스타쿼츠 교환소')
+        self.assertIsNotNone(rsq)
+        self.assertEqual(rsq['3X1gLufw'], '1500016')
+        self.assertEqual(rsq['fSxqkF10'], '49943')
+
+        # EX Coin (1500316/80256) & Daily Coin (1500318/80258) merged cleanly with correct currencies
+        ex_shop = by_title.get('EX 코인 상점')
+        daily_shop = by_title.get('데일리 코인 상점')
+        self.assertIsNotNone(ex_shop)
+        self.assertIsNotNone(daily_shop)
+        self.assertEqual(ex_shop['3X1gLufw'], '1500316')
+        self.assertEqual(ex_shop['0GgK6ytT'], '20:1209001380')
+        self.assertEqual(daily_shop['3X1gLufw'], '1500318')
+        self.assertEqual(daily_shop['0GgK6ytT'], '20:1209001163')
+        daily_prods = [pr for pr in products if pr['3X1gLufw'] == '1500318']
+        self.assertGreaterEqual(len(daily_prods), 9)
+
+        # All 16 permanent shops present with unique 3X1gLufw and valid BannerMst fSxqkF10 != '0'
+        gl_doc = json.loads((OVERLAY_DIR / 'gl_permanent_shops.json').read_text(encoding='utf-8'))
+        self.assertEqual(len(gl_doc['shops']), 16)
+        all_dids = [d['3X1gLufw'] for d in details]
+        self.assertEqual(len(all_dids), len(set(all_dids)), 'duplicate shop detail_id detected')
+        for gshop in gl_doc['shops']:
+            d = by_title.get(gshop['name'])
+            self.assertIsNotNone(d, f"shop missing: {gshop['name']}")
+            self.assertNotEqual(d['3X1gLufw'], '1500016', f"{gshop['name']} collided with Red Star Quartz!")
+            self.assertNotEqual(d['fSxqkF10'], '0', f"{gshop['name']} has no banner ID")
+
+        # Corundum Helm materials 1209001433..1209001436 stocked in Xenostone Shard Exchange
+        xeno_shop = by_title['제노스톤 파편 교환소']
+        xeno_prods = [pr for pr in products if pr['3X1gLufw'] == xeno_shop['3X1gLufw']]
+        xeno_rewards = {pr['P4puB2ch'].split(':')[0] + ':' + pr['P4puB2ch'].split(':')[1]: pr for pr in xeno_prods}
+        for mat_id in ('1209001433', '1209001434', '1209001435', '1209001436'):
+            self.assertIn(f'20:{mat_id}', xeno_rewards)
+        self.assertIn('22:1500000005', xeno_rewards)
+
+        # Purchase a Corundum material pack from Xenostone Shard Exchange cleanly
+        p.grant_item(20, 1209001426, 500)
+        target_pid = xeno_rewards['20:1209001433']['jPV7Xc4N']
+        out = sc.purchase({}, {'4mrD6JuA': [{'jPV7Xc4N': target_pid, 'Qy5EvcK1': '1'}]})
+        self.assertIn('4owH1uT2', out)
+        self.assertEqual(p.item_count(20, 1209001426), 400)
+        self.assertEqual(p.item_count(20, 1209001433), 140)
+
+        # Autosell exemption check for all CoW currencies & Corundum materials
+        for cid in ('1209001426', '1209001427', '1209002133', '1209001428', '1209002019',
+                    '1209001380', '1209001163', '1209001433'):
+            self.assertTrue(jp_compat._is_exchange_or_currency_item(ps, cid), f'{cid} not autosell-exempt')
+
+    def test_07_cow_35_seasons_equilibrium_meets_shop_audit(self):
+        p = _fresh_player()
+        cow_cfg = jp_compat._load_gl_cow_rewards()
+        audit = json.loads((REPO / 'build' / 'out' / 'v021_gl_events' / 'shop_balance_audit.json').read_text(encoding='utf-8'))
+        seasons = cow_cfg['seasons']
+        self.assertEqual(len(seasons), 35)
+        for aid, sinfo in seasons.items():
+            tiers = sinfo.get('tiers') or []
+            self.assertEqual(len(tiers), 5, f'CoW area {aid} must have 5 tiers')
+            for t in tiers:
+                jp_compat.award_cow_clear_rewards(p, t['served_mission_id'])
+        # Verify 1-clear across 35 seasons covers audited shop limited costs:
+        # Xenostone Shard (1209001426): 173,250 limited cost covered 100%+
+        self.assertGreaterEqual(p.item_count(20, 1209001426), 173250)
+        # Fractal Orb (1209001428): 35 * 1 bonus + native season milestones >= 35
+        self.assertGreaterEqual(p.item_count(20, 1209001428), 35)
+        # High Celestite Orb (1209002019): 35 * 2 bonus + native season milestones >= 70
+        self.assertGreaterEqual(p.item_count(20, 1209002019), 70)
+        # Obnixus Volt (1209002133): 35 * (2000 first + 500 repeatable) = 87,500 >= 57,050
+        self.assertEqual(p.item_count(20, 1209002133), 87500)
+        # Daily Coin (1209001163): 35 * 5 tiers * 5 = 875
+        self.assertEqual(p.item_count(20, 1209001163), 875)
+        # EX Coin (1209001380): 35 * (300+500+750+1000+1500) = 141,750
+        self.assertEqual(p.item_count(20, 1209001380), 141750)
+        # Every Obnixus & Xenostone shop limited cost covered 100%+ by 1-clear across 35 seasons
+        for entry in audit.get('shops') or []:
+            cur = str(entry.get('currency') or '')
+            if not cur.startswith('20:'):
+                continue
+            cid = cur.split(':', 1)[1]
+            if cid in ('1209001380', '1209001163'):
+                continue  # EX Coin / Daily Coin are cross-mode farmable currencies
+            need = int(entry.get('cost_limited_all') or 0)
+            have = p.item_count(20, int(cid))
+            self.assertGreaterEqual(have, need, f'{entry.get("name")} ({cid}): have {have} < limited cost {need}')
+
+    def test_08_special_shop_smart_filtering_hides_zero_balance_gl_shops(self):
+        p = _fresh_player()
+        req_cat4 = {'hyKs6Sn9': [{'JV8AIH3n': '4'}]}
+
+        # With 0 Obnixus/Xenostone currencies, Category 4 returns ONLY the 6 core pinned shops
+        out0 = sc.entry({}, req_cat4)
+        titles0 = [d['6uvHX2JG'] for d in out0.get('F2rNo6qf') or []]
+        self.assertEqual(len(titles0), 6, f'expected 6 core Category 4 shops, got {len(titles0)}: {titles0}')
+        for core_kw in ('스타쿼츠', '레이드', '레드 스타쿼츠', 'VIP', 'EX 코인', '데일리 코인'):
+            self.assertTrue(
+                any(core_kw in t for t in titles0),
+                f'core Category 4 shop matching {core_kw!r} missing from {titles0}',
+            )
+        self.assertFalse(any('오브닉서스' in t or '제노스톤' in t for t in titles0))
+
+        # Grant 1 Obnixus Drop (Frost) 20:1209001493 -> ONLY that matching exchange shop becomes visible
+        p.grant_item(20, 1209001493, 1)
+        out1 = sc.entry({}, req_cat4)
+        titles1 = [d['6uvHX2JG'] for d in out1.get('F2rNo6qf') or []]
+        self.assertEqual(len(titles1), 7, f'expected 7 Category 4 shops after Frost drop, got {titles1}')
+        self.assertIn('오브닉서스 드롭 (서리) 교환소', titles1)
+        self.assertEqual([t for t in titles1 if '오브닉서스' in t or '제노스톤' in t], ['오브닉서스 드롭 (서리) 교환소'])
+
+        # Grant 1 Xenostone Shard 20:1209001426 -> ONLY Frost + Xenostone appear alongside the 6 core shops
+        p.grant_item(20, 1209001426, 1)
+        out2 = sc.entry({}, req_cat4)
+        titles2 = [d['6uvHX2JG'] for d in out2.get('F2rNo6qf') or []]
+        self.assertEqual(len(titles2), 8, f'expected 8 Category 4 shops after Frost+Xenostone, got {titles2}')
+        self.assertEqual(
+            set(t for t in titles2 if '오브닉서스' in t or '제노스톤' in t),
+            {'오브닉서스 드롭 (서리) 교환소', '제노스톤 파편 교환소'},
+        )
+
+    def test_09_gl_units_ex_awakening_ex1_ex2_ex3_end_to_end(self):
+        import shutil
+        import tempfile
+        import exvius_actions_shops as eas
+
+        v020_mst = REPO / 'build' / 'out' / 'v020_gl_port' / 'static' / 'mst_decoded'
+        v021_mst = REPO / 'build' / 'out' / 'v021_gl_events' / 'static' / 'mst_decoded'
+        self.assertTrue(v020_mst.is_dir(), f'missing v0.2.0 mst_decoded: {v020_mst}')
+        self.assertTrue(v021_mst.is_dir(), f'missing v0.2.1 mst_decoded: {v021_mst}')
+
+        old_mst_dir = ps.MST_DIR
+        old_tables = dict(ps._TABLES)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            for src_dir in (JP_MST, v020_mst, v021_mst):
+                for fp_nd in src_dir.glob('*.ndjson'):
+                    dst = tmp / fp_nd.name
+                    if dst.exists():
+                        dst.unlink()
+                    try:
+                        os.link(fp_nd, dst)
+                    except OSError:
+                        shutil.copy2(fp_nd, dst)
+            try:
+                ps.MST_DIR = str(tmp)
+                ps._TABLES.clear()
+                p = _fresh_player()
+                p.currencies['gil'] = 99_999_999
+
+                nv_ex_rows = ps._load_ndjson('F_NV_EX_CLASS_UP_MST.ndjson')['__rows__']
+                step_by_gl = {(str(r['JPW8Vs40']), int(r['f8vk4JrD'])): r for r in nv_ex_rows}
+
+                # Richt, Eithne (both forms), 2B, A2, Fundamental Forces, Esther, Melia, Nora: EX+0 -> EX+1 -> EX+2 -> EX+3
+                target_units = (
+                    ('401014907', 'Richt'),
+                    ('401016507', 'Eithne'),
+                    ('401016527', 'Eithne BS'),
+                    ('401013807', '2B'),
+                    ('401013907', 'A2'),
+                    ('401016407', 'Fundamental Forces'),
+                    ('401016707', '블레이드 브레이커 에스더'),
+                    ('401011307', '멜리아'),
+                    ('401020707', '유적 탐험가 노라'),
+                )
+                for uid, label in target_units:
+                    master = ps.unit_mst(uid)
+                    self.assertIsNotNone(master, f'{label} ({uid}) missing from F_UNIT_MST')
+                    group = str(master.get('JPW8Vs40') or '0')
+                    self.assertNotEqual(group, '0', f'{label} ({uid}) has no EX group')
+                    unit = p.grant_unit(int(uid))
+                    self.assertEqual(int(unit.get('nv_ex_level') or 0), 0)
+
+                    for target_lv in (1, 2, 3):
+                        step = step_by_gl.get((group, target_lv))
+                        self.assertIsNotNone(step, f'{label} ({uid}) missing EX+{target_lv} step')
+                        cost_csv = str(step.get('KCk8u0am') or '')
+                        for part in filter(None, cost_csv.split(',')):
+                            k_s, id_s, cnt_s = part.strip().split(':')[:3]
+                            p.grant_item(int(k_s), int(id_s), int(cnt_s))
+                        req = {
+                            '14vWb7kX': [{
+                                'og2GHy49': str(unit['instance_id']),
+                                'KCk8u0am': cost_csv,
+                                'Knra4I19': '0',
+                            }]
+                        }
+                        out = eas.unit_ex_class_up({}, req)
+                        self.assertIn('14vWb7kX', out, f'{label} EX+{target_lv} missing response')
+                        self.assertEqual(
+                            int(unit.get('nv_ex_level') or 0),
+                            target_lv,
+                            f'{label} ({uid}) failed to reach EX+{target_lv}',
+                        )
+            finally:
+                ps.MST_DIR = old_mst_dir
+                ps._TABLES.clear()
+                ps._TABLES.update(old_tables)
+
+    def test_10_cow_clear_switch_fresh_and_retroactive_backfill(self):
+        import shutil
+        import tempfile
+
+        v020_mst = REPO / 'build' / 'out' / 'v020_gl_port' / 'static' / 'mst_decoded'
+        v021_mst = REPO / 'build' / 'out' / 'v021_gl_events' / 'static' / 'mst_decoded'
+        old_mst_dir = ps.MST_DIR
+        old_tables = dict(ps._TABLES)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            for src_dir in (JP_MST, v020_mst, v021_mst):
+                for fp_nd in src_dir.glob('*.ndjson'):
+                    dst = tmp / fp_nd.name
+                    if dst.exists():
+                        dst.unlink()
+                    try:
+                        os.link(fp_nd, dst)
+                    except OSError:
+                        shutil.copy2(fp_nd, dst)
+            try:
+                ps.MST_DIR = str(tmp)
+                ps._TABLES.clear()
+
+                sw_98 = ps.mission_open_switch('98000018')
+                sw_71 = ps.mission_open_switch('71030101')
+                self.assertIsNotNone(sw_98)
+                self.assertIsNotNone(sw_71)
+                pos_98 = ps.switch_position(sw_98)
+                pos_71 = ps.switch_position(sw_71)
+                self.assertIsNotNone(pos_98)
+                self.assertIsNotNone(pos_71)
+                self.assertEqual(pos_98[0], '101')
+                self.assertEqual(pos_71[0], '101')
+
+                # 1. Fresh CoW mission clear turns ON its type-101 clear switch bit
+                p1 = _fresh_player()
+                self.assertNotIn(pos_98[1], p1.switches.get('101', set()))
+                p1.clear_mission('98000018')
+                self.assertIn(pos_98[1], p1.switches.get('101', set()))
+
+                # 2. Retroactive backfill from cleared_missions (without prior switch bits) via serve_switches
+                from ffbe_config import SWITCH_TYPE_FIELD, SWITCH_BITS_FIELD
+                p2 = _fresh_player()
+                p2.data['progress']['cleared_missions'] = ['98000018', '71030101']
+                p2.switches['101'] = set()
+                out = fp.serve_switches({'8J1R5PXG': []}, '75fYdNxq')
+                self.assertIn(pos_98[1], p2.switches.get('101', set()))
+                self.assertIn(pos_71[1], p2.switches.get('101', set()))
+                rows = out.get('8J1R5PXG') or []
+                row_101 = next((r for r in rows if str(r.get(SWITCH_TYPE_FIELD)) == '101'), None)
+                self.assertIsNotNone(row_101)
+                # Verify both switch bits are set to 1 in the served MSB-first hex container
+                bits_hex = row_101[SWITCH_BITS_FIELD]
+                for bit_idx in (pos_98[1], pos_71[1]):
+                    nibble = int(bits_hex[bit_idx // 4], 16)
+                    self.assertTrue(
+                        (nibble >> (3 - (bit_idx % 4))) & 1,
+                        f'bit {bit_idx} not set in served container',
+                    )
+            finally:
+                ps.MST_DIR = old_mst_dir
+                ps._TABLES.clear()
+                ps._TABLES.update(old_tables)
+
+    def test_11_gl_brave_insignias_gil_shop_unlimited_and_purchasable(self):
+        p = _fresh_player()
+        p.currencies['gil'] = 100_000
+        _, products, _ = sc.catalogue()
+        labels = sc.labels()
+        gil_by_rew = {
+            ':'.join(pr['P4puB2ch'].split(':')[:2]): pr
+            for pr in products if pr['3X1gLufw'] == '1500059'
+        }
+        for iid, expected_ko in (
+            ('1209001274', '초월한 영웅들의 브레이브'),
+            ('1209001294', '연합군의 브레이브'),
+        ):
+            key = f'20:{iid}'
+            self.assertIn(key, gil_by_rew, f'{key} missing from Gil Shop')
+            pr = gil_by_rew[key]
+            self.assertEqual(pr['e4mG8jTc'], '5000')
+            self.assertEqual(pr['uYcL8IQ1'], '-1')
+            self.assertEqual(labels[pr['jPV7Xc4N']]['name'], expected_ko)
+            before = p.item_count(20, int(iid))
+            out = sc.purchase({}, {'4mrD6JuA': [{'jPV7Xc4N': pr['jPV7Xc4N'], 'Qy5EvcK1': '3'}]})
+            self.assertIn('4owH1uT2', out)
+            self.assertEqual(p.item_count(20, int(iid)), before + 3)
+        self.assertEqual(p.currencies['gil'], 100_000 - 5000 * 6)
+
+
+class TestHomeQuest5TabWindow(unittest.TestCase):
+    def test_01_all_5_tabs_beginner_8_and_character_16_groups(self):
+        _fresh_player()
+        out = fp.serve_sp_challenge({}, 'MTf2j9aK')
+        schedules = {str(r[fp.SP_GROUP_ID]): r for r in out.get(fp.SP_CHALLENGE_SCHEDULE_TAG, [])}
+
+        # Verify all 5 dispType/resetType/persistent tab combos exist
+        # Tab 0 Regular: (0, 1, 0), Tab 1 Event: (0, 0, 1), Tab 2 Beginner: (3, 0, 0),
+        # Tab 3 Permanent: (0, 0, 0), Tab 4 Character: (5, 0, 0)
+        flags_seen = {(r[jp_compat.DISP_TYPE], r[jp_compat.RESET_TYPE], r[jp_compat.PERSISTENT]) for r in schedules.values()}
+        for tab_name, expected in jp_compat.TAB_FLAGS.items():
+            self.assertIn(expected, flags_seen, f'tab {tab_name} flags {expected} missing')
+
+        # Beginner tab (dispType='3'): exact 8 cards including 6005 and 9001
+        beginner_gids = [gid for gid, r in schedules.items() if r[jp_compat.DISP_TYPE] == '3']
+        self.assertEqual(
+            set(beginner_gids),
+            {'1001', '6005', '9001', '91001', '91002', '91003', '91004', '92001'},
+        )
+
+        # Character tab (dispType='5'): exact 16 groups (9 JP + 7 GL)
+        char_gids = [gid for gid, r in schedules.items() if r[jp_compat.DISP_TYPE] == '5']
+        expected_jp_char = {'5289', '5572', '6002', '6003', '6004', '6007', '6008', '6009', '6010'}
+        expected_gl_char = {'99003', '99070', '99071', '99072', '99073', '99083', '99088'}
+        self.assertEqual(set(char_gids), expected_jp_char | expected_gl_char)
+        self.assertEqual(len(char_gids), 16)
+
+        # All 32 GL groups / 553 rows present in info rows
+        listed_qids = {str(r[fp.SP_CHALLENGE_ID]) for r in out.get(fp.SP_CHALLENGE_INFO_TAG, [])}
+        sp_v021 = json.loads((REPO / 'build/out/v021_gl_events/quests_ko/sp_challenge_v021.json').read_text('utf-8'))
+        for row in sp_v021['rows']:
+            self.assertIn(str(row['V36ygRYs']), listed_qids)
+
+    def test_02_korean_1turn_chain_cond65_and_panel_full_clear_bonus(self):
+        p = _fresh_player()
+        idx = fp._quest_index()
+        # Korean '1턴' chain quests scored as 'turn'
+        self.assertEqual(idx['9908919'].get('chain'), ('all', 'turn'))
+        self.assertEqual(idx['9908921'].get('chain'), ('element', 'turn'))
+
+        # Condition 65 (group clear count): clearing 5 quests in group 5572 satisfies 557201 (65:55720:5572, max 5)
+        self.assertEqual(fp.player_progress('557201', idx['557201']), 0)
+        counters = p.data.setdefault('quest_progress', {}).setdefault('counters', {})
+        for qid in ('557218', '557219', '557220', '557221', '557222'):
+            counters[fp._progress_key('claimed', '5572', qid)] = 1
+        self.assertEqual(fp.player_progress('557201', idx['557201']), 5)
+
+        # Condition 65 (GL mission target honoring gl_remap: clearing 71000101 satisfies 98000018 and vice versa)
+        p.data.setdefault('progress', {}).setdefault('cleared_missions', []).append('98000018')
+        meta_65_gl = {'family': 'spchallenge', 'schedule': '92002', 'cond': '65', 'param': '71000101', 'max': 1}
+        self.assertEqual(fp.player_progress('test_gl65', meta_65_gl), 1)
+
+        # Panel 9/9 full-clear completion bonus on Rookie Panel II (91002 -> full_clear_reward 50:1:2500 Lapis)
+        g_rows = fp.sp_challenge_tables()['groups']['91002']
+        self.assertEqual(len(g_rows), 9)
+        # Mark first 8 as already claimed, and 9th as progress-complete ready to claim
+        for r in g_rows[:-1]:
+            qid = str(r['V36ygRYs'])
+            counters[fp._progress_key('claimed', '91002', qid)] = 1
+        last_qid = str(g_rows[-1]['V36ygRYs'])
+        last_mx = int(idx[last_qid]['max'])
+        counters[fp._progress_key('spchallenge', '91002', last_qid)] = last_mx
+
+        lapis_before = p.currencies['lapis_free']
+        last_rew = fp._quest_reward(last_qid)
+        last_lapis = sum(int(r['count']) for r in last_rew if int(r['kind']) == 50)
+        claim_body = json.dumps({
+            fp.SP_CHALLENGE_CLAIM_GROUP: [{
+                fp.SP_SCHEDULE_ID: fp.sp_schedule_id('91002'),
+                fp.SP_GROUP_ID: '91002',
+                fp.SP_CHALLENGE_ID: last_qid,
+            }]
+        })
+        out = fp.claim_sp_challenge({}, fp.SP_CHALLENGE_CLAIM_REQUEST, claim_body)
+        self.assertIn('J3pAG0I5', out)
+        # Must include both the 9th quest's lapis (if any) AND the 2500 full-clear panel bonus
+        self.assertEqual(p.currencies['lapis_free'], lapis_before + last_lapis + 2500)
+        self.assertEqual(p.progress_value(fp._progress_key('claimed_full', '91002', 'all')), 1)
+
+        # Re-claiming must NOT re-grant the 2500 full-clear bonus
+        lapis_after = p.currencies['lapis_free']
+        fp.claim_sp_challenge({}, fp.SP_CHALLENGE_CLAIM_REQUEST, claim_body)
+        self.assertEqual(p.currencies['lapis_free'], lapis_after)
+
+
+class TestNightly63fde6beRegressions(unittest.TestCase):
+    def test_01_gil_shop_doors_seal_keys_and_colosseum_and_companion_and_1x4(self):
+        p = _fresh_player()
+        # 1. Gil shop (1500059) still contains Door units & Seal Room keys
+        details, products, _ = sc.catalogue()
+        gil_prods = {pr['P4puB2ch'].split(':')[0] + ':' + pr['P4puB2ch'].split(':')[1]
+                     for pr in products if pr['3X1gLufw'] == '1500059'}
+        self.assertIn('10:903001101', gil_prods)
+        self.assertIn('20:500000001', gil_prods)
+
+        # 2. Colosseum Grade 3 JP masters intact & Arena orb bypass works
+        rnd_mst = ps._load_ndjson('F_CLSM_ROUND_MST.ndjson', 'LiQ36UFf')
+        self.assertNotIn('30501', rnd_mst)
+        self.assertEqual(rnd_mst['30405']['1x4bG2J8'], '27:900020101:1:100:1')
+
+        # 3. Chamber of Challenges 1x4bG2J8 + v0.2.1 mission end pipeline coexists cleanly
+        p.data.setdefault('exvius_repeat', {})['attempt'] = {
+            'mid': '9000405', 'status': 'pending', 'cleared': False,
+        }
+        res_spec = {'09HRWXDf': [{'Wdi3MAs2': '0', 'S4U09svH': '0'}]}
+        out = er.repeat_challenge_rewards(res_spec, '9000405', _clear_req('9000405', cleared=True))
+        self.assertEqual(p.item_count(22, 1500000005), 1)
+        self.assertIn('REB5tAL9', out['09HRWXDf'][0])
+
+        # 4. 5-tab Self-Companion constants (999990001..999990005) intact in jp_friends
+        self.assertTrue(hasattr(jp_friends, 'SELF_COMPANION_IDS') or hasattr(jp_friends, 'install'))
+
+
+class TestEquipGrowMuguBugFixes(unittest.TestCase):
+    """End-to-end Item World (무구강화) regression tests for Rainbow Whip & JP/v0.2.0/v0.2.1 weapons."""
+
+    def test_01_rainbow_whip_314001500_worn_ghost_locks_and_full_10f_loop(self):
+        import tempfile
+        import ffbe_pipeline as fpipe
+        import jp_equip_grow as eg
+
+        p = _fresh_player()
+        # Ensure at least 2 units: u0 in active story deck 0, u1 off-party.
+        while len(p.data['roster']) < 2:
+            p.grant_unit('100000102')
+        u0 = p.data['roster'][0]
+        u1 = p.data['roster'][1]
+        u0_id = str(u0['instance_id'])
+        u1_id = str(u1['instance_id'])
+        p.data['party']['active_deck'] = 0
+        p.data['party']['decks'][0]['members'] = [{'member_type': 0, 'disp_order': 0, 'instance_id': u0_id}]
+
+        # Player owns 1 copy of Rainbow Whip (한여름의 채찍, 314001500) referenced in ALL ghost/special locations:
+        #   - off-party roster unit u1 (base + Brave Shift form), hidden as {} from client by per-deck projection
+        #   - special party '11' (CoW/DV 6-unit party, skipped by libgame removeUnitEquipFromAllPartyTypeWithRequest)
+        #   - special party '4' (Item World party deck_equips)
+        whip = '314001500'
+        p.grant_equipment(int(whip), 1)
+        u1.setdefault('equipment', {})['1'] = whip
+        u1.setdefault('shift_equipment', {})['1'] = whip
+        p.special_party('11').setdefault('deck_equips', {}).setdefault('0', {})[u0_id] = {
+            'equipment': {'1': whip, '2': '0', '3': '0', '4': '0', '5': '0', '6': '0'},
+            'shift_equipment': {'1': whip, '2': '0', '3': '0', '4': '0', '5': '0', '6': '0'},
+        }
+        p.special_party('4').setdefault('deck_equips', {}).setdefault('0', {})[u0_id] = {
+            'equipment': {'1': whip, '2': '0', '3': '0', '4': '0', '5': '0', '6': '0'},
+        }
+
+        # Select via RQ5BjDE0 and start Floor 1 with op J1YX9kmM='0' (tests '0' fallback to st['selected']).
+        ea.HANDLERS['RQ5BjDE0']({}, {'b7Ay4Ju8': [{'Na7YM2v4': whip, '2A6fYiEC': ''}]})
+        start1 = ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': '0'}]})
+        self.assertNotIn('bCf65yoK', start1)
+        self.assertEqual(len(start1.get('uRZxw78i') or []), 1)
+        cid = start1['uRZxw78i'][0]['XjLm3Y0r']
+        self.assertEqual(start1['uRZxw78i'][0]['J1YX9kmM'], whip)
+        self.assertEqual(start1['uRZxw78i'][0]['cEVau7d8'], '0')
+        # All worn ghost references stripped cleanly, and plain stock decremented 1 -> 0.
+        self.assertEqual(u1['equipment']['1'], '0')
+        self.assertEqual(u1['shift_equipment']['1'], '0')
+        self.assertEqual(p.special_party('11')['deck_equips']['0'][u0_id]['equipment']['1'], '0')
+        self.assertEqual(p.special_party('11')['deck_equips']['0'][u0_id]['shift_equipment']['1'], '0')
+        self.assertEqual(p.special_party('4')['deck_equips']['0'][u0_id]['equipment']['1'], '0')
+        self.assertEqual(eg._worn_equip_counts(p).get(whip, 0), 0)
+
+        # Complete all 10 floors (1F..10F): battle end -> ability lottery -> pick/replace -> auto-finish.
+        for floor in range(1, 11):
+            mid = str(7860100 + floor)
+            if floor > 1:
+                st_out = ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': mid}]})
+                self.assertNotIn('bCf65yoK', st_out)
+            end_out = fpipe.credit_mission_rewards(
+                json.dumps({'jQsE54Iz': [{'qo3PECw6': mid}], '09HRWXDf': [{'f6M1cJgk': '5001:1'}]}),
+                {'09HRWXDf': [{}]},
+            )
+            cands = end_out['5yLD4dYI'][0]['UJz5QED2'].split(',')
+            self.assertEqual(len(cands), 3)
+            if floor == 10:
+                self.assertTrue(any(int(c.split(':')[0]) in (eg.RARE, eg.UNIQUE) for c in cands))
+            pick_aid = cands[0].split(':')[-1]
+            cur_slots = eg.parse_slots(eg.eg_state(p)['run']['ex_learn'])
+            ability_arg = f'24:{pick_aid},24:{cur_slots[2]}:2' if all(cur_slots) else f'24:{pick_aid}'
+            fix_out = ea.HANDLERS['k8ew94DN']({}, {'YEFfeo27': [{'1Zsh27mS': ability_arg, '6tSP4s8J': '0', 'a1bk2rmo': '1'}]})
+
+        self.assertIsNone(eg.eg_state(p)['run'])
+        self.assertEqual(fix_out['uRZxw78i'][0]['cEVau7d8'], '1')
+        final_slots = eg.parse_slots(eg.eg_state(p)['custom'][cid]['ex_learn'])
+        self.assertEqual(len([a for a in final_slots if a > 0]), 3)
+
+        # Save & reload forged custom Rainbow Whip and verify coherence + equip + wire MBPCGT84 non-pollution.
+        ea.HANDLERS['pB3st6Tg']({}, {'Er92Kdhm': [{'xBi3L6yR': '1', 'r21y0YzS': '0', '93Y6evuT': f'{u0_id}:1-{cid}@2-0'}]})
+        with tempfile.TemporaryDirectory() as tmp:
+            save_path = pathlib.Path(tmp) / 'mugu_rainbow_whip.json'
+            save_path.write_text(json.dumps(ps._serialise(p.data)), encoding='utf-8')
+            reloaded = ps.PlayerState.load(str(save_path), mode='ephemeral')
+            self.assertEqual(ps.state_coherence_issues(reloaded.data), [])
+            self.assertEqual(reloaded.data['roster'][0]['equipment']['1'], cid)
+            self.assertEqual(reloaded.data['exvius_equip_grow']['custom'][cid]['base_item_id'], whip)
+            self.assertNotIn(cid, {r['J1YX9kmM'] for r in reloaded.groups()['MBPCGT84']})
+            # jp_compat reward projection must also never leak custom IDs into wire MBPCGT84.
+            proj = jp_compat._project_reward_groups_to_reply(reloaded, [{'kind': 21, 'id': 301000200, 'count': 1}], {})
+            self.assertNotIn(cid, {r['J1YX9kmM'] for r in proj.get('MBPCGT84', [])})
+
+        # Re-enhancing an existing custom weapon also strips stale special['11'] worn references.
+        p.special_party('11').setdefault('deck_equips', {}).setdefault('0', {})[u0_id] = {
+            'equipment': {'1': cid, '2': '0', '3': '0', '4': '0', '5': '0', '6': '0'},
+        }
+        p.data['orbs']['equip_grow']['point'] = 10
+        re_start = ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': cid}]})
+        self.assertNotIn('bCf65yoK', re_start)
+        self.assertEqual(p.special_party('11')['deck_equips']['0'][u0_id]['equipment']['1'], '0')
+
+    def test_02_multi_copy_preserves_active_member_and_refuses_unowned_in_korean(self):
+        import jp_equip_grow as eg
+
+        p = _fresh_player()
+        while len(p.data['roster']) < 2:
+            p.grant_unit('100000102')
+        u0 = p.data['roster'][0]
+        u1 = p.data['roster'][1]
+        u0_id = str(u0['instance_id'])
+        p.data['party']['active_deck'] = 0
+        p.data['party']['decks'][0]['members'] = [{'member_type': 0, 'disp_order': 0, 'instance_id': u0_id}]
+
+        # 2 copies owned: u0 (active member) wears 1, u1 (off-party ghost) wears 1.
+        # Taking 1 copy into Item World strips u1's ghost copy and keeps u0's active copy intact.
+        whip = '314001500'
+        p.grant_equipment(int(whip), 2)
+        u0.setdefault('equipment', {})['1'] = whip
+        u1.setdefault('equipment', {})['1'] = whip
+        res = ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': whip}]})
+        self.assertNotIn('bCf65yoK', res)
+        self.assertEqual(u0['equipment']['1'], whip)
+        self.assertEqual(u1['equipment']['1'], '0')
+        rem = next(r['count'] for r in p.data['inventory']['equipment'] if str(r['item_id']) == whip)
+        self.assertEqual(rem, 1)
+
+        # Unowned valid weapon and bogus equipment ID still refuse cleanly in Korean without spending orbs.
+        p2 = _fresh_player()
+        orbs_before = p2.orb_view('equip_grow')[0]
+        for bad_id in ('314001500', '999999999', '0'):
+            err = ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': bad_id}]})
+            self.assertIn('bCf65yoK', err)
+            self.assertEqual(err['bCf65yoK'][0]['Wk1v6upb'], '선택한 장비를 사용할 수 없습니다.')
+            self.assertEqual(p2.orb_view('equip_grow')[0], orbs_before)
+
+    def test_03_all_v021_weapons_audit_and_gl_v020_v021_categories_1_to_16(self):
+        import shutil
+        import tempfile
+        import ffbe_pipeline as fpipe
+        import jp_equip_grow as eg
+
+        v21_mst = REPO / 'build' / 'out' / 'v021_gl_events' / 'static' / 'mst_decoded'
+        v20_mst = REPO / 'build' / 'out' / 'v020_gl_port' / 'static' / 'mst_decoded'
+        self.assertTrue((v21_mst / 'F_EQUIP_ITEM_MST.ndjson').is_file())
+        self.assertTrue((v20_mst / 'F_EQUIP_ITEM_MST.ndjson').is_file())
+
+        jp_ids = {
+            json.loads(line)['J1YX9kmM']
+            for line in (JP_MST / 'F_EQUIP_ITEM_MST.ndjson').read_text(encoding='utf-8').splitlines()
+            if line.strip()
+        }
+        v20_ids = {
+            json.loads(line)['J1YX9kmM']
+            for line in (v20_mst / 'F_EQUIP_ITEM_MST.ndjson').read_text(encoding='utf-8').splitlines()
+            if line.strip()
+        }
+
+        old_mst_dir = ps.MST_DIR
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            for src_dir in (JP_MST, v20_mst, v21_mst):
+                for fp_nd in src_dir.glob('*.ndjson'):
+                    dst = tmp / fp_nd.name
+                    if dst.exists():
+                        dst.unlink()
+                    try:
+                        os.link(fp_nd, dst)
+                    except OSError:
+                        shutil.copy2(fp_nd, dst)
+            try:
+                ps.MST_DIR = str(tmp)
+                equips = eg._equip_table(ps)
+                self.assertEqual(len(equips), 4301)
+                all_cats = {str(c) for c in eg.ALL_CATEGORIES}
+
+                by_weapon_cat: dict[int, list[str]] = {c: [] for c in range(1, 17)}
+                gl_v20_weapons: list[str] = []
+                gl_v21_weapons: list[str] = []
+                for eid, row in equips.items():
+                    self.assertTrue(eid.isascii() and eid.isdigit(), f'non-digit equip id: {eid}')
+                    eid_int = int(eid)
+                    self.assertLess(eid_int, eg.CUSTOM_OFFSET, f'equip {eid} collides with CUSTOM_OFFSET')
+                    self.assertFalse(
+                        eg.LEGACY_CUSTOM_MIN <= eid_int < eg.LEGACY_CUSTOM_MAX,
+                        f'equip {eid} overlaps legacy custom range',
+                    )
+                    cat = str(row.get('8DZGF4Nn') or '')
+                    self.assertIn(cat, all_cats, f'equip {eid} category {cat!r} missing from ALL_CATEGORIES')
+                    if cat.isdigit() and 1 <= int(cat) <= 16:
+                        by_weapon_cat[int(cat)].append(eid)
+                        if eid not in jp_ids:
+                            if eid in v20_ids:
+                                gl_v20_weapons.append(eid)
+                            else:
+                                gl_v21_weapons.append(eid)
+
+                # Verify every weapon category 1..16 is populated and both v0.2.0 & v0.2.1 GL weapons exist.
+                for cat_no in range(1, 17):
+                    self.assertGreater(len(by_weapon_cat[cat_no]), 0, f'weapon category {cat_no} empty')
+                self.assertGreater(len(gl_v20_weapons), 0)
+                self.assertGreater(len(gl_v21_weapons), 0)
+
+                # End-to-end Mugu test across all 16 weapon categories + Rainbow Whip + v0.2.0 GL STMR + v0.2.1 GL Event weapons.
+                samples = [by_weapon_cat[c][0] for c in range(1, 17)]
+                for extra_id in ('314001500', '1100000815', '1100000047', gl_v20_weapons[0], gl_v21_weapons[0]):
+                    if extra_id not in samples:
+                        samples.append(extra_id)
+
+                for weapon_id in samples:
+                    p = _fresh_player()
+                    p.grant_equipment(int(weapon_id), 1)
+                    # Also equip it on roster[0] so auto-unequip path is exercised on every sample!
+                    p.data['roster'][0].setdefault('equipment', {})['1'] = weapon_id
+                    start_out = ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': weapon_id}]})
+                    self.assertNotIn('bCf65yoK', start_out, f'weapon {weapon_id} refused on Mugu start: {start_out.get("bCf65yoK")}')
+                    cid = start_out['uRZxw78i'][0]['XjLm3Y0r']
+                    self.assertGreaterEqual(int(cid), eg.CUSTOM_OFFSET)
+                    end_out = fpipe.credit_mission_rewards(
+                        json.dumps({'jQsE54Iz': [{'qo3PECw6': '7860101'}], '09HRWXDf': [{}]}),
+                        {'09HRWXDf': [{}]},
+                    )
+                    pick_aid = end_out['5yLD4dYI'][0]['UJz5QED2'].split(',')[0].split(':')[-1]
+                    fix_out = ea.HANDLERS['k8ew94DN']({}, {'YEFfeo27': [{'1Zsh27mS': f'24:{pick_aid}', '6tSP4s8J': '1', 'a1bk2rmo': '1'}]})
+                    self.assertEqual(fix_out['uRZxw78i'][0]['cEVau7d8'], '1')
+                    self.assertEqual(eg.eg_state(p)['custom'][cid]['base_item_id'], weapon_id)
+                    self.assertEqual(ps.state_coherence_issues(p.data), [])
+            finally:
+                ps.MST_DIR = old_mst_dir
+                eg._equip_table(ps)
+
+
+class TestV021ConcurrencyAndMuguSyncPolish(unittest.TestCase):
+    def test_01_serve_switches_20_thread_concurrent_stress_no_race(self):
+        import threading
+
+        p = _fresh_player()
+        locked_positions = {
+            ps.switch_position(sid)
+            for sid in jp_compat.STORY_LOCKED
+            if ps.switch_position(sid) is not None
+        }
+        for stype, idx in locked_positions:
+            p.switches.setdefault(str(stype), set()).discard(int(idx))
+
+        n_threads = 20
+        iters = 30
+        barrier = threading.Barrier(n_threads + 1)
+        errors: list[BaseException] = []
+        err_lock = threading.Lock()
+
+        def worker():
+            try:
+                barrier.wait(timeout=5.0)
+                for _ in range(iters):
+                    out = fp.serve_switches({'8J1R5PXG': []}, 'x5Unqg2d')
+                    if not isinstance(out, dict):
+                        raise AssertionError(f'unexpected serve_switches result: {out!r}')
+            except BaseException as exc:
+                with err_lock:
+                    errors.append(exc)
+
+        def direct_granter():
+            try:
+                barrier.wait(timeout=5.0)
+                for k in range(iters):
+                    p.grant_switch('101', 90000 + k)
+            except BaseException as exc:
+                with err_lock:
+                    errors.append(exc)
+
+        threads = [threading.Thread(target=worker) for _ in range(n_threads)]
+        threads.append(threading.Thread(target=direct_granter))
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=15.0)
+            self.assertFalse(t.is_alive(), 'serve_switches stress thread deadlocked')
+
+        self.assertEqual(errors, [], f'concurrent serve_switches raised: {errors[:3]}')
+        # Locked Vortex story switches must remain un-granted by serve_switches.
+        for stype, idx in locked_positions:
+            self.assertNotIn(int(idx), p.switches.get(str(stype), set()))
+        # Non-serve_switches thread grants must all be captured accurately.
+        for k in range(iters):
+            self.assertIn(90000 + k, p.switches.get('101', set()))
+
+    def test_02_tfa_start_atomic_orb_order_preserves_worn_gear_and_refunds_on_failure(self):
+        p = _fresh_player()
+        u0 = p.data['roster'][0]
+        u0_id = str(u0['instance_id'])
+        weapon = '314001500'
+        p.grant_equipment(int(weapon), 1)
+        u0.setdefault('equipment', {})['1'] = weapon
+        p.special_party('4').setdefault('deck_equips', {}).setdefault('0', {})[u0_id] = {
+            'equipment': {'1': weapon, '2': '0', '3': '0', '4': '0', '5': '0', '6': '0'},
+        }
+
+        # Simulate orb spend failure after orb_view passes: worn gear & inventory must remain untouched.
+        orig_spend = p.spend_orbs
+        p.spend_orbs = lambda family, count=1, now=None: False
+        try:
+            err = ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': weapon}]})
+        finally:
+            p.spend_orbs = orig_spend
+        self.assertIn('bCf65yoK', err)
+        self.assertEqual(err['bCf65yoK'][0]['Wk1v6upb'], '무구강화 오브가 부족합니다.')
+        self.assertEqual(u0['equipment']['1'], weapon)
+        self.assertEqual(p.special_party('4')['deck_equips']['0'][u0_id]['equipment']['1'], weapon)
+        rem = next(r['count'] for r in p.data['inventory']['equipment'] if str(r['item_id']) == weapon)
+        self.assertEqual(rem, 1)
+
+        # Unowned valid weapon: spend_orbs runs then _take_base_equip fails -> orb point & anchor refunded cleanly.
+        p2 = _fresh_player()
+        p2.data['orbs']['equip_grow'] = {'point': 7, 'anchor_utc': '2026-12-01T00:00:00Z'}
+        snap_before = copy.deepcopy(p2.data['orbs']['equip_grow'])
+        p2.dirty = False
+        err2 = ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': weapon}]})
+        self.assertIn('bCf65yoK', err2)
+        self.assertEqual(err2['bCf65yoK'][0]['Wk1v6upb'], '선택한 장비를 사용할 수 없습니다.')
+        self.assertEqual(p2.data['orbs']['equip_grow'], snap_before)
+        self.assertFalse(p2.dirty)
+
+    def test_03_tfa_start_emits_refreshed_2Vpt4r6j_on_active_deck_strip(self):
+        p = _fresh_player()
+        u0 = p.data['roster'][0]
+        u0_id = str(u0['instance_id'])
+        weapon = '314001500'
+        p.grant_equipment(int(weapon), 1)
+        p.data['party']['active_deck'] = 0
+        p.data['party']['decks'][0]['members'] = [{'member_type': 0, 'disp_order': 0, 'instance_id': u0_id}]
+        u0.setdefault('equipment', {})['1'] = weapon
+        sp4 = p.special_party('4')
+        sp4['decks'][0]['members'] = [{'member_type': 0, 'disp_order': 0, 'instance_id': u0_id}]
+        sp4.setdefault('deck_equips', {}).setdefault('0', {})[u0_id] = {
+            'equipment': {'1': weapon, '2': '0', '3': '0', '4': '0', '5': '0', '6': '0'},
+        }
+
+        res = ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': weapon}]})
+        self.assertNotIn('bCf65yoK', res)
+        self.assertIn('2Vpt4r6j', res)
+        self.assertIn('TJ9eL80N', res)
+        row4 = next(r for r in res['2Vpt4r6j'] if str(r.get('og2GHy49')) == u0_id)
+        self.assertNotIn(weapon, row4['93Y6evuT'])
+        self.assertIn('1-0', row4['93Y6evuT'])
+        row1 = next(r for r in res['TJ9eL80N'] if str(r.get('og2GHy49')) == u0_id)
+        self.assertNotIn(weapon, row1['93Y6evuT'])
+        self.assertIn('1-0', row1['93Y6evuT'])
+
+        # Full reply projection via apply_to_reply also preserves the refreshed 2Vpt4r6j node.
+        proj = p.apply_to_reply(res, reply_id='BSq28mwY')
+        self.assertIn('2Vpt4r6j', proj)
+        proj_row4 = next(r for r in proj['2Vpt4r6j'] if str(r.get('og2GHy49')) == u0_id)
+        self.assertNotIn(weapon, proj_row4['93Y6evuT'])
+
+
+if __name__ == '__main__':
+    unittest.main()

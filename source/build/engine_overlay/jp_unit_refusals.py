@@ -34,12 +34,30 @@ is left exactly as it was and only the missing result tag is added.
 CLASS_UP_REQUEST = 'zf49XKg8'        # UnitClassUpRequest (m_handlers.txt:93)
 NV_CLASS_UP_REQUEST = 'Pf5C8xjJ'     # UnitNvClassUpRequest (m_handlers.txt:96)
 NVP_CLASS_UP_REQUEST = 'V8GtMQ2q'    # UnitNvpClassUpRequest (m_handlers.txt:97)
+VC_MIX_REQUEST = '5J14x3Qz'          # VisionCardMixRequest (exvius_actions_shops.py:1425)
 
 CLASS_UP_TAG = 'sWc7EH69'            # request AND result tag of the ★ awakening (class_up_keys REQ_TAG)
 NV_CLASS_UP_TAG = '6U5w20zk'         # request AND result tag of both NV awakenings (class_up_keys NV_REQ_TAG)
 MIX_GROUP = 'f08du6EW'               # UnitMixRequest / UnitMixResponse (unit_mix_keys REQ_TAG == MIX_TAG)
+VC_MIX_TAG = 'oh5yce1m'              # VisionCardMixRequest / VisionCardMixResponse
 
 UNIT_ADD_TAG = '8gSkPD6b'            # UserUnitInfoList updateObject: incremental unit records
+USER_INFO_TAG = 'LhVz6aD2'           # UserInfoResponse
+
+# MessageResponse (bCf65yoK) — triggers GameScene::checkResponseMessage() -> VisionCardMixConnectScene::
+# noticeOK(-4000) -> onErrorBack() (returns cleanly to VisionCardMixMainScene instead of entering
+# VisionCardMixDirectionScene with an empty UserVisionCardMixResult -> NULL SIGSEGV).
+MESSAGE_TAG = 'bCf65yoK'
+MSG_TYPE_FIELD = 'D8aznm56'
+MSG_CMD_FIELD = '5oHZM9zK'
+MSG_TEXT_FIELD = 'Wk1v6upb'
+MSG_URL_FIELD = '8o6GLMTw'
+MSG_TYPE_ERROR = '1'
+MSG_CMD_BACK = '2'
+
+# VisionCardMixRequest fields
+VC_BASE = 'gXb32xzQ'
+VC_MATERIALS = 'iUeA3z71'
 
 # UserUnitClassUpResult / UnitClassUpResponse fields (class_up_keys.py, mirrored by M's success rows:
 # exvius_actions.py:120, exvius_actions_shops.py:778)
@@ -133,6 +151,209 @@ def _mix_refusal(out, plaintext):
     return answer
 
 
+def _vc_uid(value):
+    text = str(value or '').strip()
+    if not text:
+        return ''
+    uid = text.split('-')[-1].strip()
+    return '' if uid in ('', '0') else uid
+
+
+def _vc_ref_tokens(value):
+    text = str(value or '').strip()
+    if not text:
+        return set()
+    toks = set()
+    for part in text.split('@'):
+        part = part.strip()
+        if not part:
+            continue
+        segs = [s.strip() for s in part.split('-')]
+        if len(segs) == 1:
+            if segs[0] not in ('', '0'):
+                toks.add(segs[0])
+        elif len(segs) == 2:
+            if segs[1] in ('', '0'):
+                continue
+            if segs[0] in ('', '0', '1'):
+                toks.add(segs[1])
+            else:
+                toks.add(segs[0])
+                toks.add(segs[1])
+        else:
+            for s in segs[1:]:
+                if s not in ('', '0'):
+                    toks.add(s)
+    return toks
+
+
+def _active_deployed_uses_vc(player, mat_set):
+    import exvius_actions_shops as sh
+    if player is None or not mat_set:
+        return False
+    deployed = sh.deployed_unit_ids(player)
+    for u in (player.data.get('roster') or []):
+        if not isinstance(u, dict) or str(u.get('instance_id')) not in deployed:
+            continue
+        if _vc_ref_tokens(u.get('vision_card')).intersection(mat_set) or _vc_ref_tokens(
+            u.get('shift_vision_card')
+        ).intersection(mat_set):
+            return True
+    return False
+
+
+def _clear_offparty_ghost_vcs(player, mat_ids):
+    """Clear stale VC equip references ONLY on off-party roster units before 5J14x3Qz.
+
+    Just like Mugu weapons in jp_equip_grow.py, off-party roster entries hidden by per-deck
+    projection can keep stale `vision_card` values even though the client shows the card as
+    unequipped and never sends a UnitEquipRequest. Never strip any unit deployed in a party/
+    special party/arena/expedition/companion/DV deck or the Home display VC.
+    """
+    import exvius_actions_shops as sh
+    if player is None or player.mode == 'frozen' or not mat_ids:
+        return []
+    mat_set = {str(m).strip() for m in mat_ids if str(m).strip()}
+    if not mat_set:
+        return []
+    if _vc_ref_tokens((player.data.get('profile') or {}).get('decorate_home_vc_id')).intersection(mat_set):
+        return []
+    deployed = sh.deployed_unit_ids(player)
+    roster = player.data.get('roster') or []
+    for u in roster:
+        if not isinstance(u, dict) or str(u.get('instance_id')) not in deployed:
+            continue
+        if _vc_ref_tokens(u.get('vision_card')).intersection(mat_set) or _vc_ref_tokens(
+            u.get('shift_vision_card')
+        ).intersection(mat_set):
+            return []
+    saved = []
+    for u in roster:
+        if not isinstance(u, dict) or str(u.get('instance_id')) in deployed:
+            continue
+        iid = str(u.get('instance_id'))
+        for field in ('vision_card', 'shift_vision_card'):
+            old_val = u.get(field)
+            if _vc_ref_tokens(old_val).intersection(mat_set):
+                saved.append((iid, field, old_val))
+                u[field] = ''
+    return saved
+
+
+def _restore_ghost_vcs(player, saved, prev_dirty):
+    if player is None or not saved:
+        return
+    by_id = {str(u.get('instance_id')): u for u in (player.data.get('roster') or []) if isinstance(u, dict)}
+    for iid, field, old_val in saved:
+        u = by_id.get(iid)
+        if u is not None:
+            u[field] = old_val
+    player.dirty = prev_dirty
+
+
+def _vc_mix_refusal_message(player, base_id, mat_ids):
+    if player is None or player.mode == 'frozen':
+        return '현재 계정 상태에서는 비전 카드를 합성할 수 없습니다.'
+    mat_set = {str(m).strip() for m in mat_ids if str(m).strip()}
+    if _vc_ref_tokens((player.data.get('profile') or {}).get('decorate_home_vc_id')).intersection(mat_set):
+        return '홈 화면에 표시 중인 비전 카드는 합성 재료로 사용할 수 없습니다.'
+    equipped = set()
+    for u in (player.data.get('roster') or []):
+        if isinstance(u, dict):
+            for field in ('vision_card', 'shift_vision_card'):
+                equipped.update(_vc_ref_tokens(u.get(field)))
+    if equipped.intersection(mat_set):
+        return '장착 중인 비전 카드는 합성 재료로 사용할 수 없습니다.'
+    cards = {str(c.get('user_vc_id')): c for c in (player.data.get('vision_cards') or []) if isinstance(c, dict)}
+    if base_id in cards and mat_ids and base_id not in mat_set and all(m in cards for m in mat_ids):
+        try:
+            import exvius_actions_shops as sh
+            master = sh._table('F_VISION_CARD_MST', '5giCMUd2')
+            base = cards[base_id]
+            b = master.get(str(base.get('vc_id')))
+            if b is not None:
+                cap = int(b['aU3o2D4t'])
+                base_lv = int(base.get('level', 1))
+                gil = sum(30 * (base_lv + int(cards[m].get('level', 1))) for m in mat_ids)
+                if base_lv == cap:
+                    gil = (gil + 2) // 4
+                if int(player.currencies.get('gil', 0)) < gil:
+                    return '길이 부족하여 비전 카드를 합성할 수 없습니다.'
+        except Exception:  # noqa: BLE001
+            pass
+    return '비전 카드 합성을 진행할 수 없습니다. 다시 시도해 주세요.'
+
+
+def _vc_mix_wrap(original_vc_mix, spec, req):
+    """Wrap 5J14x3Qz (VisionCardMixRequest) so refusals never enter VisionCardMixDirectionScene.
+
+    Upstream `_action` pops `oh5yce1m` on `Refused` and returns HTTP 200 without `bCf65yoK`,
+    causing `VisionCardMixConnectScene::checkConnectResult` to advance into
+    `VisionCardMixDirectionScene` with an empty `UserVisionCardMixResult` -> NULL SIGSEGV
+    in `UserVisionCardInfo::getMst()+0x14`. Returning `bCf65yoK` (`D8aznm56=1`, `5oHZM9zK=2`)
+    makes `GameScene::checkResponseMessage()` display the Korean notice popup (-4000) and
+    return cleanly to `VisionCardMixMainScene` via `VisionCardMixConnectScene::onErrorBack()`.
+    """
+    import exvius_actions as ea
+    from ffbe_state import State
+
+    node = ea._node(req, VC_MIX_TAG) or {}
+    base_id = str(node.get(VC_BASE, '') or '')
+    mat_ids = [part.strip() for part in str(node.get(VC_MATERIALS, '') or '').split(',') if part.strip()]
+    mat_set = set(mat_ids)
+
+    player = State.player
+    prev_dirty = player.dirty if player is not None else False
+    if player is not None and player.mode != 'frozen' and _active_deployed_uses_vc(player, mat_set):
+        out = {}
+        cleared = []
+    else:
+        cleared = _clear_offparty_ghost_vcs(player, mat_ids)
+        try:
+            out = original_vc_mix(spec, req)
+        except Exception:
+            _restore_ghost_vcs(State.player, cleared, prev_dirty)
+            raise
+
+    if isinstance(out, dict) and out.get(VC_MIX_TAG):
+        cur_player = State.player
+        scrubbed = 0
+        if cur_player is not None and isinstance(getattr(cur_player, 'data', None), dict):
+            import jp_equip_grow as jeg
+            scrubbed = jeg.scrub_unowned_vision_cards(cur_player.data)
+            if scrubbed:
+                cur_player.dirty = True
+                if 'TJ9eL80N' in out:
+                    out['TJ9eL80N'] = cur_player._equip_rows()
+                for tag, kind in (
+                    ('DW7uH6Mn', '7'),
+                    ('VE7KZ8CY', '8'),
+                    ('wc8vSHPS', '11'),
+                    ('2Vpt4r6j', '4'),
+                    ('IqkX0gV1', '2'),
+                ):
+                    if tag in out:
+                        out[tag] = cur_player._equip_rows(cur_player.special_party(kind))
+        if (cleared or scrubbed) and cur_player is not None:
+            cur_player.dirty = True
+            _note('vision-card-mix: cleared %d off-party ghost VC equip(s), scrubbed %d dangling ref(s) for base %s'
+                  % (len(cleared), scrubbed, base_id or '?'))
+        return out
+
+    reason = _vc_mix_refusal_message(State.player, base_id, mat_ids)
+    _restore_ghost_vcs(State.player, cleared, prev_dirty)
+    answer = dict(out) if isinstance(out, dict) else {}
+    answer.setdefault(USER_INFO_TAG, [{}])
+    answer[MESSAGE_TAG] = [{
+        MSG_TYPE_FIELD: MSG_TYPE_ERROR,
+        MSG_CMD_FIELD: MSG_CMD_BACK,
+        MSG_TEXT_FIELD: reason,
+        MSG_URL_FIELD: '',
+    }]
+    _note('vision-card-mix refusal: returned bCf65yoK popup for base %s (%s)' % (base_id or '?', reason))
+    return answer
+
+
 PARTY_DECK_GROUP = '5Eb0Rig6'  # ffbe_config.PARTY_DECK_GROUP (UserPartyDeckInfoResponse deck rows)
 
 
@@ -211,6 +432,16 @@ def install(server):
 
     fp.serve_unit_mix = unit_mix
     pl.serve_unit_mix = unit_mix
+
+    # --- 2b. VisionCardMixRequest (5J14x3Qz) ------------------------------------------------------
+    original_vc_mix = sh.HANDLERS[VC_MIX_REQUEST]
+
+    def vc_mix(spec, req):
+        return _vc_mix_wrap(original_vc_mix, spec, req)
+
+    ea.HANDLERS[VC_MIX_REQUEST] = vc_mix
+    sh.HANDLERS[VC_MIX_REQUEST] = vc_mix
+    sh.vision_card_mix = vc_mix
 
     # --- 3. PartyDeckEditRequest diagnostics (2026-11-17) ---------------------------------------
     # Tablet report: a saved party came back unchanged. The engine prints only the ACTIVE deck, and a

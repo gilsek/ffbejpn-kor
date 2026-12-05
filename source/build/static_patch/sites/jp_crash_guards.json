@@ -80,5 +80,59 @@
     "offset": "0x136bc84",
     "kind": "attach",
     "expect": "0x79c2dc08"
+  },
+  {
+    "handler": "crash_guard_vc_mix_dir_init",
+    "symbol": "_ZN27VisionCardMixDirectionScene10initializeEv",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_vc_mix_dir_base",
+    "symbol": "_ZN27VisionCardMixDirectionScene17setLayoutBaseCardEv",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_vc_mix_dir_update",
+    "symbol": "_ZN27VisionCardMixDirectionScene11updateEventEv",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_unit_detail_push_item",
+    "symbol": "_ZN15UnitDetailScene19pushItemDetailSceneEP8BaseItemP17UserEquipItemInfoP12UnitInfoBase",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_map_update_player_chip",
+    "offset": "0x1564154",
+    "kind": "attach",
+    "expect": "0xb4000d28"
+  },
+  {
+    "handler": "crash_guard_rule_broken_piece",
+    "offset": "0x14fadac",
+    "kind": "attach",
+    "expect": "0x9101e001",
+    "note": "MissionUtil::isBrokenPieceMission add x1, x0, #0x78 right after bl RuleMstList::getObject"
+  },
+  {
+    "handler": "crash_guard_rule_static_party",
+    "offset": "0x14faaa0",
+    "kind": "attach",
+    "expect": "0x2a1f03e1",
+    "note": "MissionUtil::isStaticPartyMission mov w1, wzr right after bl RuleMstList::getObject"
+  },
+  {
+    "handler": "crash_guard_rule_type_mission",
+    "offset": "0x14f9470",
+    "kind": "attach",
+    "expect": "0xa940aa68",
+    "note": "MissionUtil::getRuleTypeByMission ldp x8, x10, [x19, #8] right after bl RuleMstList::getObject"
+  },
+  {
+    "handler": "crash_guard_rule_type_cond",
+    "offset": "0x14fa548",
+    "kind": "attach",
+    "expect": "0xa940aa68",
+    "note": "MissionUtil::getRuleTypeCondList ldp x8, x10, [x19, #8] right after bl RuleMstList::getObject"
   }
 ]

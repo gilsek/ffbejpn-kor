@@ -72,8 +72,9 @@ class SpChallenge5572Tests(unittest.TestCase):
         row = schedules[GID]
         self.assertEqual(row[fp.SP_SCHEDULE_ID], '55721')
         self.assertEqual(row.get('G4L0YIB2'), '레인&라스웰 육성 미션')
-        # JP persistent=1 -> EVENT tab (category 2); resetType 0 and not a regular group, so it never resets.
-        self.assertEqual(row.get('BbnAH74Z'), '1')
+        # v0.2.1 5-tab Home Quest: 5572 sits in Character tab (dispType='5', resetType='0', persistent='0'), never resets.
+        self.assertEqual(row.get('8s9wNSpd'), '5')
+        self.assertEqual(row.get('BbnAH74Z'), '0')
         self.assertEqual(row.get('sa1IipR6'), '0')
         self.assertNotIn(GID, jp_compat.REGULAR)
         # All 23 rows are listed, including the six 蒼珠 rewards.
@@ -124,10 +125,14 @@ class SpChallenge5572Tests(unittest.TestCase):
         permanent = {'1501': '시련 미션', '1503': '어빌리티 미션', '6002': '레인 육성',
                      '6003': '라스웰 육성', '6004': '피나 육성', '6005': '기본 미션',
                      '9001': '추억의 방 미션', '20003': '퀘스트 미션'}
+        expected_disp = {
+            '6002': '5', '6003': '5', '6004': '5',  # v0.2.1 Character tab
+            '6005': '3', '9001': '3',               # v0.2.1 Beginner tab
+        }
         for gid, name in permanent.items():
             self.assertIn(gid, schedules)
             self.assertEqual(schedules[gid].get(jp_compat.NAME), name)
-            self.assertEqual(schedules[gid].get(jp_compat.DISP_TYPE), '0')
+            self.assertEqual(schedules[gid].get(jp_compat.DISP_TYPE), expected_disp.get(gid, '0'))
             self.assertEqual(schedules[gid].get(jp_compat.RESET_TYPE), '0')
             self.assertEqual(schedules[gid].get(jp_compat.PERSISTENT), '0')
             self.assertNotIn(gid, jp_compat.REGULAR)
@@ -351,10 +356,11 @@ class SpChallengePermanentAndConditionCodeTests(unittest.TestCase):
             '6009': '제이크 육성',
             '6010': '사쿠라 육성',
         }
+        char_gids = {'5289', '6007', '6008', '6009', '6010'}
         for gid, name in new_perm.items():
             self.assertIn(gid, schedules)
             self.assertEqual(schedules[gid].get(jp_compat.NAME), name)
-            self.assertEqual(schedules[gid].get(jp_compat.DISP_TYPE), '0')
+            self.assertEqual(schedules[gid].get(jp_compat.DISP_TYPE), '5' if gid in char_gids else '0')
             self.assertEqual(schedules[gid].get(jp_compat.RESET_TYPE), '0')
             self.assertEqual(schedules[gid].get(jp_compat.PERSISTENT), '0')
             self.assertNotIn(gid, ROTATION_GROUPS)

@@ -168,18 +168,27 @@ class MapEventLoopTest(unittest.TestCase):
     def test_cutscene_explorations_1910800_and_11315101(self):
         rows_191, is_story = jp_compat._mission_multi_scene_resources('1910800')
         self.assertFalse(is_story)
+        all_191_files = [r['pJ56sAEo'] for r in rows_191]
+        self.assertNotIn('182010700.cpk', all_191_files)
         g_191 = _by_progress(rows_191)
+        self.assertEqual(sorted(g_191.keys()), ['0', '1', '2', '3', '4', '5'])
         expected_191 = [
-            ('182010700.cpk', '182010801.cpk'),
-            ('182010800.cpk', '182010802.cpk'),
-            ('182010810.cpk', '182010803.cpk'),
-            ('182010820.cpk', '182010804.cpk'),
-            ('182010830.cpk', '182010805.cpk'),
+            ('182010800.cpk', '182010801.cpk'),
+            ('182010810.cpk', '182010802.cpk'),
+            ('182010820.cpk', '182010803.cpk'),
+            ('182010830.cpk', '182010804.cpk'),
+            ('182010800.cpk', '182010805.cpk'),
         ]
         for idx, (mp, sc) in enumerate(expected_191):
             files = [r['pJ56sAEo'] for r in g_191[str(idx)]]
+            self.assertEqual([r['pJ56sAEo'] for r in g_191[str(idx)] if r['dX0SkK3j'] == '200'], [mp])
+            self.assertEqual([r['pJ56sAEo'] for r in g_191[str(idx)] if r['dX0SkK3j'] == '300'], [sc])
             self.assertIn(mp, files)
             self.assertIn(sc, files)
+        self.assertEqual(
+            [r['pJ56sAEo'] for r in g_191['5']],
+            [r['pJ56sAEo'] for r in g_191['0']],
+        )
 
         rows_113, _ = jp_compat._mission_multi_scene_resources('11315101')
         g_113 = _by_progress(rows_113)
@@ -192,6 +201,68 @@ class MapEventLoopTest(unittest.TestCase):
             [r['pJ56sAEo'] for r in g_113['2']],
             [r['pJ56sAEo'] for r in g_113['0']],
         )
+
+    def test_story_event_multi_map_overrides_all_5_sets(self):
+        cases = [
+            (
+                ('4030458', '7330808', '52900808'),
+                [
+                    ('111010200.cpk', '733080801.cpk'),
+                    ('151010300.cpk', '733080802.cpk'),
+                    ('131010900.cpk', '733080803.cpk'),
+                    ('121020200.cpk', '733080804.cpk'),
+                    ('122010100.cpk', '733080805.cpk'),
+                ],
+            ),
+            (
+                ('4030470', '7331006', '52901006'),
+                [
+                    ('111010200.cpk', '733100101.cpk'),
+                    ('111010100.cpk', '733100102.cpk'),
+                ],
+            ),
+            (
+                ('7250101', '51550101'),
+                [
+                    ('142010300.cpk', '725010101.cpk'),
+                    ('112010600.cpk', '725010102.cpk'),
+                    ('121020200.cpk', '725010103.cpk'),
+                    ('131020100.cpk', '725010104.cpk'),
+                    ('142020200.cpk', '725010105.cpk'),
+                ],
+            ),
+            (
+                ('7460808', '52400808'),
+                [
+                    ('112010600.cpk', '746080801.cpk'),
+                    ('111020200.cpk', '746080802.cpk'),
+                ],
+            ),
+            (
+                ('7600201', '52600201'),
+                [
+                    ('760010100.cpk', '760020101.cpk'),
+                    ('151010500.cpk', '760020102.cpk'),
+                ],
+            ),
+        ]
+        for mids, expected in cases:
+            for mid in mids:
+                rows, is_story = jp_compat._mission_multi_scene_resources(mid)
+                self.assertTrue(is_story, mid)
+                g = _by_progress(rows)
+                self.assertEqual(len(g), len(expected) + 1, mid)
+                for idx, (mp, sc) in enumerate(expected):
+                    self.assertEqual(
+                        [r['pJ56sAEo'] for r in g[str(idx)] if r['dX0SkK3j'] == '200'],
+                        [mp],
+                        f'{mid} progress {idx} map',
+                    )
+                    self.assertEqual(
+                        [r['pJ56sAEo'] for r in g[str(idx)] if r['dX0SkK3j'] == '300'],
+                        [sc],
+                        f'{mid} progress {idx} scene',
+                    )
 
     def test_combat_ext_missions_and_free_roam_untouched(self):
         for mid, m0, s0, m1, s1 in [

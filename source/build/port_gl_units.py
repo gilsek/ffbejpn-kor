@@ -175,6 +175,7 @@ PORT_TABLES = {
     "F_PROCESS_TYPE_MST": "apws18uk",
     "F_PROCESS_PASSIVE_TYPE_MST": "NEG80AtH",
     "F_OVER_DRIVE_MST": "woghJa61",
+    "F_RULE_MST": "Nd1B6ioG",
 }
 # Note: F_EFFECT_GROUP_MST is intentionally NOT ported. The 1,286 GL-only rows
 # reference 981 F_EFFECT_MST rows of which 228 .bmb VFX files are absent from
@@ -189,6 +190,7 @@ LEAF_DEP_TABLES = {
     "F_ITEM_MST", "F_ITEM_EXPLAIN_MST",
     "F_VISION_CARD_EXP_PATTERN_MST", "F_VISION_CARD_GROW_MST",
     "F_FIELD_EFFECT_MST", "F_PROCESS_TYPE_MST", "F_PROCESS_PASSIVE_TYPE_MST",
+    "F_RULE_MST",
 }
 # tables where any of the 155 target prefixes seeds a GL row
 FULL_PREFIX_SEED = {
@@ -412,6 +414,71 @@ def remap_row_prefixes(row, table=None, jp_vc_ids=None):
 
 def remap_title_value(value):
     return GAME_TITLE_REMAP.get(str(value), value)
+
+
+# Clean Korean text (G4L0YIB2, 6uvHX2JG, rmhN3X5F) for GL-exclusive Vision Card F_RULE_MST rows
+GL_RULE_KO_TEXT = {
+    "9501": (
+        "【시리즈】FFBE·FFBE 환영전쟁",
+        "【시리즈】FFBE·FFBE 환영전쟁이라면 유효",
+        "【시리즈】FFBE·FFBE 환영전쟁으로 설정한다",
+    ),
+    "9502": (
+        "시리즈 「툼 레이더」",
+        "【시리즈】툼 레이더 유닛이라면 유효",
+        "【시리즈】툼 레이더로 설정한다",
+    ),
+    "9503": (
+        "카테고리 「이계의 결전」",
+        "【카테고리】이계의 결전이라면 유효",
+        "【카테고리】이계의 결전으로 설정한다",
+    ),
+    "9505": (
+        "시리즈 「애디슨 레이」",
+        "【시리즈】애디슨 레이 유닛이라면 유효",
+        "【시리즈】애디슨 레이로 설정한다",
+    ),
+    "9516": (
+        "명계의 수호자 챠우 전용",
+        "명계의 수호자 챠우 전용",
+        "명계의 수호자 챠우 전용",
+    ),
+    "9517": (
+        "효우&판테라 울티무스·고독한 전사 빙인의 베리어스 전용",
+        "효우&판테라 울티무스·고독한 전사 빙인의 베리어스 전용",
+        "효우&판테라 울티무스·고독한 전사 빙인의 베리어스 전용",
+    ),
+    "9518": (
+        "카테고리 「빛」",
+        "【카테고리】빛이라면 유효",
+        "【카테고리】빛으로 설정한다",
+    ),
+    "9519": (
+        "에이스네·리히트 전용",
+        "에이스네·리히트 전용",
+        "에이스네·리히트 전용",
+    ),
+    "9520": (
+        "제국의 방패 빌헬름 전용",
+        "제국의 방패 빌헬름 전용",
+        "제국의 방패 빌헬름 전용",
+    ),
+}
+
+
+def remap_rule_condition(value):
+    """Rewrite series/unit IDs inside F_RULE_MST.Pzn5h0Ga (e.g. 1003:0:90008 -> 1003:0:20023)."""
+    if not isinstance(value, str) or not value:
+        return value
+    clauses = []
+    for clause in value.split("@"):
+        parts = clause.split(":")
+        if parts and parts[0] == "1003" and len(parts) >= 3:
+            parts = parts[:2] + [remap_title_value(p) for p in parts[2:]]
+        elif parts and parts[0] == "1001" and len(parts) >= 3:
+            parts = parts[:2] + [remap_prefix_value(p) for p in parts[2:]]
+        clauses.append(":".join(parts))
+    return "@".join(clauses)
 
 
 def make_token_replacer(mapping):
@@ -1279,6 +1346,11 @@ def compute_closure(gl_by_table, target_prefixes, target_unit_ids, collision_pre
                 for row2 in leaf_pk_index["F_VISION_CARD_GROW_MST"].get(grow_a, ()):
                     if str(row2.get("uk6Wh8mw", "")).strip() == grow_u:
                         add("F_VISION_CARD_GROW_MST", row2)
+        elif table == "F_VISION_CARD_ABILITY_ACT_COND_MST":
+            for rid in (t.strip() for t in str(row.get("9qQg2zjH", "")).split(",")):
+                if rid and rid != "0":
+                    for row2 in leaf_pk_index["F_RULE_MST"].get(rid, ()):
+                        add("F_RULE_MST", row2)
         elif table == "F_EQUIP_ITEM_MST":
             eid = str(row.get("J1YX9kmM", "")).strip()
             if eid:
@@ -1330,6 +1402,8 @@ def merge_table(table, gl_by_table, reached, jp_rows, ability_map, text_gl=True,
                 out = {col: out.get(col, "") for col in jp_cols}
         if "taQ69cIx" in out:
             out["taQ69cIx"] = remap_title_value(out["taQ69cIx"])
+        if table == "F_RULE_MST" and "Pzn5h0Ga" in out:
+            out["Pzn5h0Ga"] = remap_rule_condition(out["Pzn5h0Ga"])
         if table == "F_UNIT_MST":
             name = out.get("G4L0YIB2", "")
             if not name.endswith(" (GL)"):
@@ -1961,7 +2035,17 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
                 val = safe_master_text(ko_c)
                 stats["ko_fields_applied"] += 1
                 stats["by_table_ko"]["F_VISION_CARD_ABILITY_ACT_COND_MST"] += 1
+        if ko_enabled and isinstance(val, str):
+            val = val.replace("의지의 격돌", "이계의 결전")
         row["6uvHX2JG"] = val
+
+    for row, _ in gl_rows_of("F_RULE_MST"):
+        rid = str(row.get("Nd1B6ioG", ""))
+        if ko_enabled and rid in GL_RULE_KO_TEXT:
+            n_ko, e_ko, s_ko = GL_RULE_KO_TEXT[rid]
+            row["G4L0YIB2"] = safe_master_text(n_ko)
+            row["6uvHX2JG"] = safe_master_text(e_ko)
+            row["rmhN3X5F"] = safe_master_text(s_ko)
 
     # 11. F_SUBLIMATION_RECIPE_MST
     for row, final_rk in gl_rows_of("F_SUBLIMATION_RECIPE_MST"):
@@ -2407,8 +2491,8 @@ def main():
     needed_item_ids = set()
     for tbl, cols in (
         ("F_SACRIFICE_MST", ("tL6G9egd", "1swM3H4T", "q1PJQ3eE")),
-        ("F_NV_EX_CLASS_UP_MST", ("KCk8u0am",)),
-        ("F_UNIT_CLASS_UP_MST", ("KCk8u0am",)),
+        ("F_NV_EX_CLASS_UP_MST", ("KCk8u0am", "dX6cor8j")),
+        ("F_UNIT_CLASS_UP_MST", ("KCk8u0am", "dX6cor8j")),
         ("F_SUBLIMATION_RECIPE_MST", ("HS7V6Ww1",)),
         ("F_UNIT_MST", ("Ew8e6BAc", "9mu4boy7", "C74EmZ1I")),
     ):

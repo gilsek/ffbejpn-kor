@@ -1,5 +1,5 @@
 // QoL hooks:
-//   1. Login Bonus scenes auto-dismiss after ~2.0s (TotalLoginBonusScene uses stage state machine).
+//   1. Login Bonus scenes auto-dismiss after ~0.65s (TotalLoginBonusScene uses stage state machine).
 //   2. Battle dialogue auto-advances after ~1.5s at 1x/2x (paused/disabled at 4x).
 //   3. LibraryUnitBraveShiftCutinScene instant skip on tap / Android Back (restores zoomed GameLayer + BishamonData).
 #include <stdint.h>
@@ -9,7 +9,7 @@
 
 #include "exvkr.h"
 
-#define QOL_LB_WAIT_NS      2000000000LL
+#define QOL_LB_WAIT_NS       650000000LL
 #define QOL_LB_RETRY_NS      400000000LL
 #define QOL_LB_MAX_TRIES             6
 #define QOL_LB_TOTAL_RETRY_NS 500000000LL

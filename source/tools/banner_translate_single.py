@@ -28,6 +28,7 @@ import banner_translate_batch as btb  # noqa: E402
 
 INV_PATH = ROOT / "translations/banners-ko/dungeon_inventory.json"
 GLOSSARY_JSON_PATH = ROOT / "translations/banners-ko/banner_glossary.json"
+UNIFIED_GLOSSARY_PATH = ROOT / "translations/banners-ko/v021_unified_banner_glossary.json"
 SINGLE_ALL_DIR = ROOT / "build/out/banners_ko/single_all"
 WAVES_SINGLE_DIR = ROOT / "build/out/banners_ko/waves_single"
 VORTEX_KO_DIR = ROOT / "translations/banners-ko/vortex_banner_ko"
@@ -43,8 +44,52 @@ JRPG_TONE_GUIDE = """Korean Localization Tone Guide (STRICT):
 - Use official Japanese mobile RPG (FFBE) Korean localization style: preserve Sino-Korean game terms instead of paraphrasing into casual everyday Korean (e.g., 最終日 -> 최종일, NOT 마지막 날; 高難易度 -> 고난이도; 降臨 -> 강림; 探索 -> 탐색; 期間限定 -> 기간 한정; 限定 -> 한정).
 - Whenever `area_ko` is provided, use it verbatim for the main dungeon/character title without altering a single syllable."""
 
+EN_GLOSSARY_TEXT = """FFBE GL -> Korean Fixed Banner Glossary (MUST follow):
+- Event (small ribbon/badge) -> 이벤트
+- Elemental Battle -> 속성 배틀
+- Story Event / Story Battle Event -> 스토리 이벤트
+- Raid Event -> 레이드 이벤트
+- Wave Battle Event -> 웨이브 배틀
+- Trial Marathon -> 강적 연전
+- Equipment Enhancement Event -> 장비 강화 이벤트
+- Unit Intro Quest -> 유닛 체험 퀘스트
+- Chronicle Battle -> 크로니클 배틀
+- Clash of Wills -> 이계의 결전
+- Chamber of the Vengeful -> 복수의 방
+- Fundamental Forces -> 펀더멘털 포스
+- Bonus Stage: Companion Battle -> 보너스 스테이지: 동행 배틀
+- Turn Challenge -> 턴 챌린지
+- Get awesome rewards! -> 호화 보상 획득!
+- Challenge the almighty <X>! -> 강적 <X>에 도전하라!
+- Play the event and get event-limited equipment! -> 이벤트를 플레이하고 한정 장비를 획득하자!
+- Challenge familiar foes once again! -> 익숙한 강적들에게 다시 한번 도전하라!
+- Clear missions and obtain fabulous rewards! -> 미션을 클리어하고 호화 보상을 획득하자!
+- Clear daily for event equipment crafting materials and more! -> 매일 클리어하여 이벤트 장비 제작 소재를 획득하자!
+- Defeat the boss for awesome rewards! -> 보스를 쓰러뜨리고 호화 보상을 획득하자!
+- Take on the ultimate challenge! -> 최강의 시련에 도전하라!
+- Charlotte -> 샤를로트 / Kyros -> 카이로스 / Crown Prince Noctis -> 창궁의 검 녹티스
+- PRESERVE UNTOUCHED official franchise/IP logos & acronyms (do NOT list them in `texts` to translate):
+  FINAL FANTASY, FFBE, NieR:Automata, Xenogears, TOMB RAIDER, DEUS EX, JUST CAUSE 3, KINGDOM HEARTS, DRAGON QUEST, VALKYRIE PROFILE, STAR OCEAN: ANAMNESIS, BRAVE FRONTIER, EX, NV, CG, © SQUARE ENIX / © SQEX."""
 
-def _sanitize_layout_maps(layout_maps: list[dict], model: str = "gemini-flash") -> None:
+EN_TONE_GUIDE = """Korean Localization Tone Guide for GL Banners (STRICT):
+- Use concise, punchy official Korean mobile RPG banner phrasing (natural game Korean, NO awkward literal translationese).
+- Whenever `area_ko` or `override_hint` is provided AND matches the visual title on the banner, use that exact Korean title verbatim.
+- If a banner has a visual title that differs from `area_ko` (for example a dungeon sub-banner or Unit Intro Quest banner), ALWAYS translate the ACTUAL English text visible on the image (honoring `override_hint` whenever given).
+- Do NOT translate official franchise/IP logos (FINAL FANTASY, FFBE, NieR:Automata, Xenogears, TOMB RAIDER, DEUS EX, JUST CAUSE 3, KINGDOM HEARTS, DRAGON QUEST, VALKYRIE PROFILE, STAR OCEAN: ANAMNESIS, BRAVE FRONTIER, EX, NV)."""
+
+
+def _src_text(t: dict, src_lang: str = "ja") -> str:
+    if src_lang == "en":
+        return str(t.get("en") or t.get("ja") or t.get("src") or "").strip()
+    return str(t.get("ja") or t.get("en") or t.get("src") or "").strip()
+
+
+def _resolve_src_path(src_path: str) -> Path:
+    p = Path(src_path)
+    return p if p.is_absolute() else (ROOT / p)
+
+
+def _sanitize_layout_maps(layout_maps: list[dict], model: str = "gemini-flash", src_lang: str = "ja") -> None:
     dirty = set()
     for lm in layout_maps:
         cw = float(lm.get("canvas", {}).get("width", 640) or 640)
@@ -85,26 +130,64 @@ def _sanitize_layout_maps(layout_maps: list[dict], model: str = "gemini-flash") 
                 if t["ko"] in rep:
                     t["ko"] = rep[t["ko"]]
 
-    gloss = json.loads(GLOSSARY_JSON_PATH.read_text(encoding="utf-8")) if GLOSSARY_JSON_PATH.is_file() else {}
+    gloss_ja: dict[str, str] = json.loads(GLOSSARY_JSON_PATH.read_text(encoding="utf-8")) if GLOSSARY_JSON_PATH.is_file() else {}
+    gloss_en: dict[str, str] = {}
+    if UNIFIED_GLOSSARY_PATH.is_file():
+        ug = json.loads(UNIFIED_GLOSSARY_PATH.read_text(encoding="utf-8"))
+        gloss_ja.update(ug.get("jp_banner_fixed", {}))
+        gloss_en = {k.lower(): v for k, v in ug.get("en_banner_fixed", {}).items()}
+
     for lm in layout_maps:
         for t in lm.get("texts", []):
-            ja = str(t.get("ja", "")).strip()
-            if ja in gloss:
-                t["ko"] = gloss[ja]
+            if src_lang == "en":
+                en_s = _src_text(t, "en")
+                if en_s.lower() in gloss_en:
+                    t["ko"] = gloss_en[en_s.lower()]
+            else:
+                ja = _src_text(t, "ja")
+                if ja in gloss_ja:
+                    t["ko"] = gloss_ja[ja]
             assert not JP_RE.search(t["ko"]), f"Japanese leak remained in ko: {t['ko']}"
 
 
-def analyze_banners_batch(infos: list[dict], model: str = "gemini-flash") -> dict[str, dict]:
+def analyze_banners_batch(infos: list[dict], model: str = "gemini-flash", src_lang: str = "ja") -> dict[str, dict]:
     parts: list[dict] = []
     meta_lines = []
     for idx, info in enumerate(infos, 1):
         ow, oh = info["size"]
-        parts.append(bap._b64_part(ROOT / info["src_path"]))
-        meta_lines.append(
-            f'{idx}. file="{info["name"]}" | size={ow}x{oh} | area_ja="{info.get("area_ja", "")}" | area_ko="{info.get("area_ko", "")}"'
-        )
+        parts.append(bap._b64_part(_resolve_src_path(info["src_path"])))
+        hint = info.get("override_hint", "")
+        hint_part = f' | override_hint="{hint}"' if hint else ""
+        if src_lang == "en":
+            meta_lines.append(
+                f'{idx}. file="{info["name"]}" | size={ow}x{oh} | area_en="{info.get("area_en", "")}" | area_ko="{info.get("area_ko", "")}"{hint_part}'
+            )
+        else:
+            meta_lines.append(
+                f'{idx}. file="{info["name"]}" | size={ow}x{oh} | area_ja="{info.get("area_ja", "")}" | area_ko="{info.get("area_ko", "")}"{hint_part}'
+            )
 
-    prompt = f"""Analyze these {len(infos)} FFBE JP game banners (images 1..{len(infos)}) according to the banner-translate skill.
+    if src_lang == "en":
+        prompt = f"""Analyze these {len(infos)} FFBE Global (English) game banners (images 1..{len(infos)}) according to the banner-translate skill.
+Metadata:
+{chr(10).join(meta_lines)}
+
+{EN_GLOSSARY_TEXT}
+
+{EN_TONE_GUIDE}
+
+For EACH banner 1..{len(infos)}, return `name`, `style`, and `layout_map`:
+1. `style` (7 EXM layers; exclude character subjects and copy text itself; no vague words like "modern/clean/aesthetic"; use null if absent):
+   `01_medium`, `02_palette`, `03_lighting`, `04_composition`, `05_materials`, `06_typography`, `07_reproduction_guardrails` (`must_keep` 5 items, `must_not` 5 items, `style_seed_40w`).
+2. `layout_map` (percentage bbox relative to that single banner, origin top-left, left-to-right top-to-bottom):
+   `canvas: {{"width": 640, "height": 240}}`, `texts`: [{{id, en, ko, bbox: {{x, y, w, h}}, font_size_rel, weight, color, stroke, align, z_order, bg_behind}}], `keep_logos`: [...].
+   - List EVERY English text element that must be translated into Korean (red `Event` badge, category subtitle like `Elemental Battle`/`Story Event`/`Wave Battle Event`/`Raid Event`/`Trial Marathon`/`Unit Intro Quest`, main event/boss title, top/bottom reward/challenge taglines, `IT'S BACK!` / `OBTAIN! SELECT TICKET` if present).
+   - `ko` must be natural Korean (keep official acronyms like EX, NV, CG, LV, VS, FFIV/FFX/FFXV intact; ZERO Japanese characters; replace ・ with ·).
+   - Do NOT include preserved official franchise/IP logos (`FINAL FANTASY`, `FFBE`, `NieR:Automata`, `Xenogears`, `TOMB RAIDER`, `DEUS EX`, `JUST CAUSE 3`, `KINGDOM HEARTS`, `DRAGON QUEST`, `VALKYRIE PROFILE`, `STAR OCEAN: ANAMNESIS`, `BRAVE FRONTIER`, `EX`, `NV`, `© SQUARE ENIX`, `© SQEX`) in `texts`; list them in `keep_logos` instead.
+
+Return JSON: {{"banners": [{{"name": "<file>", "style": {{...}}, "layout_map": {{...}}}}]}}"""
+    else:
+        prompt = f"""Analyze these {len(infos)} FFBE JP game banners (images 1..{len(infos)}) according to the banner-translate skill.
 Metadata:
 {chr(10).join(meta_lines)}
 
@@ -126,12 +209,12 @@ Return JSON: {{"banners": [{{"name": "<file>", "style": {{...}}, "layout_map": {
     parts.append({"type": "text", "text": prompt})
     res = bap._keyrouter_call(parts, model=model)
     by_name = {b["name"]: b for b in res.get("banners", [])}
-    _sanitize_layout_maps([b["layout_map"] for b in by_name.values() if "layout_map" in b], model=model)
+    _sanitize_layout_maps([b["layout_map"] for b in by_name.values() if "layout_map" in b], model=model, src_lang=src_lang)
     return by_name
 
 
-def analyze_banner(info: dict, model: str = "gemini-flash") -> tuple[dict, dict]:
-    b = analyze_banners_batch([info], model=model)[info["name"]]
+def analyze_banner(info: dict, model: str = "gemini-flash", src_lang: str = "ja") -> tuple[dict, dict]:
+    b = analyze_banners_batch([info], model=model, src_lang=src_lang)[info["name"]]
     return b["style"], b["layout_map"]
 
 
@@ -150,15 +233,22 @@ def _to_canvas_pct_bbox(bbox: dict, ow: int = 640, oh: int = 240) -> dict[str, f
 
 
 def build_single_prompt(
-    style: dict, layout_map: dict, remove_bboxes: list[dict] | None = None, ow: int = 640, oh: int = 240
+    style: dict,
+    layout_map: dict,
+    remove_bboxes: list[dict] | None = None,
+    ow: int = 640,
+    oh: int = 240,
+    src_lang: str = "ja",
+    extra_rule: str = "",
 ) -> str:
     lock_lines = []
     for t in layout_map.get("texts", []):
         cb = _to_canvas_pct_bbox(t["bbox"], ow=ow, oh=oh)
+        src_val = _src_text(t, src_lang)
         lock_lines.append(
             f'- "{t["id"]}" at bbox x={cb["x"]}% y={cb["y"]}% w={cb["w"]}% h={cb["h"]}% '
             f'(color {t.get("color", "#FFFFFF")}, stroke {t.get("stroke", "none")}): '
-            f'replace "{t["ja"]}" with "{t["ko"]}"'
+            f'replace "{src_val}" with "{t["ko"]}"'
         )
     cleanup_section = ""
     if remove_bboxes:
@@ -180,14 +270,29 @@ def build_single_prompt(
                     "and cleanly inpaint the underlying banner background and border frame."
                 )
         cleanup_section = "\n\nAdditional cleanup:\n" + "\n".join(cleanup_lines)
-        intro_line = (
-            "Replace ONLY the Japanese text inside the banner with the Korean text below, "
-            "and erase ONLY the small text listed in Additional cleanup.\n"
-        )
+        if src_lang == "en":
+            intro_line = (
+                "Replace ONLY the English text listed below inside the banner with the Korean text below, "
+                "and erase ONLY the small text listed in Additional cleanup.\n"
+            )
+        else:
+            intro_line = (
+                "Replace ONLY the Japanese text inside the banner with the Korean text below, "
+                "and erase ONLY the small text listed in Additional cleanup.\n"
+            )
         final_rule = "- Do not add, move, or remove any other text not listed above. Do not translate anything not listed above."
     else:
-        intro_line = "Replace ONLY the Japanese text inside the banner with the Korean text below.\n"
+        if src_lang == "en":
+            intro_line = "Replace ONLY the English text listed below inside the banner with the Korean text below.\n"
+        else:
+            intro_line = "Replace ONLY the Japanese text inside the banner with the Korean text below.\n"
         final_rule = "- Do not add, remove, or move any text. Do not translate anything not listed above."
+
+    erase_rule = (
+        "- Completely erase all original targeted English characters before rendering Korean so zero English strokes bleed through (keep preserved franchise logos untouched).\n"
+        if src_lang == "en"
+        else "- Completely erase all original Japanese characters before rendering Korean so zero katakana/kanji strokes bleed through.\n"
+    )
 
     prompt_style = style
     if remove_bboxes and isinstance(style, dict):
@@ -205,6 +310,7 @@ def build_single_prompt(
             prompt_style["07_reproduction_guardrails"] = gr_copy
 
     style_json = json.dumps(prompt_style, ensure_ascii=False)
+    extra_line = f"\n- {extra_rule.strip()}" if extra_rule and extra_rule.strip() else ""
     return (
         "Edit this 16:9 image containing a single centered game banner on a solid #22262E slate background. "
         + intro_line
@@ -217,8 +323,9 @@ def build_single_prompt(
         "- Korean text must fit inside its original bbox. Keep the original font weight, color, stroke, and glow from style.json 06_typography.\n"
         "- Keep natural Korean character proportions (do not horizontally squish or condense Hangul).\n"
         "- Do not change line breaks unless the Korean text overflows; if it overflows, shrink the font slightly instead of widening or moving the box.\n"
-        "- Completely erase all original Japanese characters before rendering Korean so zero katakana/kanji strokes bleed through.\n"
+        + erase_rule
         + final_rule
+        + extra_line
     )
 
 
@@ -393,6 +500,8 @@ class ProfileBlockedError(RuntimeError):
 
 def _classify_gflow_error(text: str) -> str | None:
     low = text.lower()
+    if "project-not-found" in low or "/404" in low:
+        return None  # Flow migrated-host occasionally glitches 404 on a valid project; allow transient retry
     if any(
         tok in low
         for tok in ("auth", "credit", "configurationerror", "insufficient", "login", "session expired", "not logged in")
@@ -424,13 +533,16 @@ def _generate_one_single(
     extra_rule: str = "",
     remove_bboxes: list[dict] | None = None,
     profile: str | None = None,
+    src_lang: str = "ja",
+    project_id: str | None = None,
 ) -> dict:
     import numpy as np
     import time
 
+    t0 = time.monotonic()
     stem = Path(banner_name).stem
     work_dir.mkdir(parents=True, exist_ok=True)
-    orig_rgba = Image.open(ROOT / info["src_path"]).convert("RGBA")
+    orig_rgba = Image.open(_resolve_src_path(info["src_path"])).convert("RGBA")
     ow, oh = orig_rgba.size
     paste_h = int(round(PASTE_W * oh / ow))
     paste_y = (CANVAS_H - paste_h) // 2
@@ -438,28 +550,36 @@ def _generate_one_single(
     canvas = Image.new("RGBA", (CANVAS_W, CANVAS_H), (*btb.BG_RGB, 255))
     up_im = orig_rgba.resize((PASTE_W, paste_h), Image.Resampling.LANCZOS)
     canvas.alpha_composite(up_im, (PASTE_X, paste_y))
-    jp_16x9 = work_dir / f"{stem}_16x9_jp.png"
-    canvas.convert("RGB").save(jp_16x9)
+    src_16x9 = work_dir / f"{stem}_16x9_{src_lang}.png"
+    canvas.convert("RGB").save(src_16x9)
 
-    prompt = build_single_prompt(spec["style"], spec["layout_map"], remove_bboxes=remove_bboxes, ow=ow, oh=oh)
-    if extra_rule:
-        prompt += "\n- " + extra_rule
+    prompt = build_single_prompt(
+        spec["style"],
+        spec["layout_map"],
+        remove_bboxes=remove_bboxes,
+        ow=ow,
+        oh=oh,
+        src_lang=src_lang,
+        extra_rule=extra_rule,
+    )
 
-    r_dir = "/tmp/banner_single"
-    r_in = f"{r_dir}/{stem}_16x9_jp.png"
+    prof_safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", profile or "default")
+    r_dir = f"/tmp/banner_single/{prof_safe}"
+    r_in = f"{r_dir}/{stem}_16x9_{src_lang}.png"
     r_out = f"{r_dir}/{stem}_16x9_out.png"
     local_ai: Path | None = None
     profile_args = f", '--profile', {profile!r}" if profile else ""
+    project_args = f", '--project', {project_id!r}" if project_id else ""
 
     for attempt in range(3):
         try:
             subprocess.run(["ssh", "macmini", f"mkdir -p {r_dir}"], check=True)
-            subprocess.run(["scp", str(jp_16x9), f"macmini:{r_in}"], check=True)
+            subprocess.run(["scp", str(src_16x9), f"macmini:{r_in}"], check=True)
             py_remote = (
                 "import subprocess, sys\n"
                 f"cmd = ['gflow', 'image', 'generate', {prompt!r}, '--ref', {r_in!r}, "
                 "'--model', 'nano2.1', '--aspect', '16:9', '--out-file', "
-                f"{r_out!r}{profile_args}, '--json']\n"
+                f"{r_out!r}{profile_args}{project_args}, '--json']\n"
                 "res = subprocess.run(cmd, capture_output=True, text=True)\n"
                 "if res.returncode != 0:\n"
                 "    print(res.stdout, file=sys.stderr)\n"
@@ -508,8 +628,8 @@ def _generate_one_single(
         int(round((PASTE_X + PASTE_W) / CANVAS_W * aw)),
         int(round((paste_y + paste_h) / CANVAS_H * ah)),
     )
-    jp_rgb = Image.open(jp_16x9).convert("RGB")
-    crop_box = btb._find_best_crop_shift(jp_rgb, ai_im, crop_box, max_shift=16)
+    src_rgb = Image.open(src_16x9).convert("RGB")
+    crop_box = btb._find_best_crop_shift(src_rgb, ai_im, crop_box, max_shift=16)
     ko_raw = ai_im.crop(crop_box).resize((ow, oh), Image.Resampling.LANCZOS).convert("RGBA")
     ko_im = btb._preserve_outer_border(orig_rgba, ko_raw)
     bap._atomic_save_png(ko_im, out_png_path)
@@ -530,7 +650,7 @@ def _generate_one_single(
             mads.append(round(mad, 2))
             if mad < 8.0:
                 untranslated = True
-    res_meta = {"band_mads": mads, "untranslated_band": untranslated}
+    res_meta = {"band_mads": mads, "untranslated_band": untranslated, "elapsed_sec": round(time.monotonic() - t0, 1)}
     if profile:
         res_meta["profile"] = profile
     return res_meta
@@ -569,7 +689,10 @@ def cmd_generate_wave(wave: str, force: bool = False) -> None:
 
 
 def _qa_ko_sheet_group(
-    chunk: list[tuple[str, dict, Path]], model: str = "gemini-flash", check_corner_clean: bool = False
+    chunk: list[tuple[str, dict, Path]],
+    model: str = "gemini-flash",
+    check_corner_clean: bool = False,
+    src_lang: str = "ja",
 ) -> dict[str, dict]:
     import io, base64
 
@@ -578,10 +701,25 @@ def _qa_ko_sheet_group(
     expected_lines = []
     for i, (name, spec, ko_p) in enumerate(chunk):
         y0 = 24 + i * 266
+        ko_im = Image.open(ko_p).convert("RGBA")
+        if ko_im.size != (640, 240):
+            ko_im = ko_im.resize((640, 240), Image.Resampling.LANCZOS)
         sd.text((20, y0 - 16), f"{i + 1}. {name}", fill=(255, 240, 160, 255))
-        sheet.alpha_composite(Image.open(ko_p).convert("RGBA"), (20, y0))
-        ko_txt = " | ".join(t["ko"] for t in spec["layout_map"].get("texts", []))
-        expected_lines.append(f"{i + 1}. {name} | expected_ko=[{ko_txt}]")
+        sheet.alpha_composite(ko_im, (20, y0))
+        texts = spec["layout_map"].get("texts", [])
+        ko_txt = " | ".join(t["ko"] for t in texts)
+        if src_lang == "en":
+            en_txt = " | ".join(_src_text(t, "en") for t in texts)
+            kl = spec["layout_map"].get("keep_logos") or []
+            logos = ", ".join(
+                str(x.get("logo_text") or x.get("text") or x.get("name") or x) if isinstance(x, dict) else str(x)
+                for x in kl
+            ) or "none"
+            expected_lines.append(
+                f"{i + 1}. {name} | replaced_en=[{en_txt}] -> expected_ko=[{ko_txt}] | keep_logos=[{logos}]"
+            )
+        else:
+            expected_lines.append(f"{i + 1}. {name} | expected_ko=[{ko_txt}]")
 
     buf = io.BytesIO()
     sheet.convert("RGB").save(buf, format="PNG")
@@ -591,7 +729,22 @@ def _qa_ko_sheet_group(
         if check_corner_clean
         else ""
     )
-    prompt = f"""Inspect these {len(chunk)} KO-translated game banners stacked top-to-bottom.
+    if src_lang == "en":
+        prompt = f"""Inspect these {len(chunk)} EN->KO translated game banners stacked top-to-bottom.
+Expected replacements:
+{chr(10).join(expected_lines)}
+
+For EVERY banner 1..{len(chunk)}:
+1. First transcribe the Korean text (and any remaining non-logo English words) you ACTUALLY SEE into `observed_ko`.
+2. Mark `verdict: "fail"` ONLY if:
+   - Any targeted English phrase from `replaced_en` remains untranslated or bleeds through (preserved `keep_logos` like FINAL FANTASY, FFBE, NieR:Automata, Xenogears, TOMB RAIDER, DEUS EX, JUST CAUSE 3, EX, NV, © SQUARE ENIX are ALLOWED).
+   - Korean text has broken/garbled jamo, severe clipping, or missing lines vs expected_ko.
+   - Text shifted badly out of its banner/badge/ribbon or characters/icons are badly corrupted.{extra_fail}
+Minor spacing or slight wording nuances are PASS.
+
+Return JSON: {{"results": [{{"name": "<file>", "observed_ko": "...", "verdict": "pass|fail", "reason": "short reason if fail else ok"}}]}}"""
+    else:
+        prompt = f"""Inspect these {len(chunk)} KO-translated game banners stacked top-to-bottom.
 Expected Korean:
 {chr(10).join(expected_lines)}
 
@@ -606,7 +759,23 @@ Minor spacing or slight wording nuances are PASS.
 Return JSON: {{"results": [{{"name": "<file>", "observed_ko": "...", "verdict": "pass|fail", "reason": "short reason if fail else ok"}}]}}"""
 
     res = bap._keyrouter_call([{"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}}, {"type": "text", "text": prompt}], model=model)
-    return {r["name"]: r for r in res.get("results", [])}
+    raw_rows = res.get("results")
+    if not isinstance(raw_rows, list):
+        raw_rows = [res] if isinstance(res, dict) and "verdict" in res else []
+    out: dict[str, dict] = {}
+    chunk_names = [n for n, _, _ in chunk]
+    stem_to_name = {Path(n).stem.lower(): n for n in chunk_names}
+    for idx, r in enumerate(raw_rows):
+        if not isinstance(r, dict):
+            continue
+        rname = re.sub(r"^\s*\d+\.\s*", "", str(r.get("name", "")).strip())
+        if rname in chunk_names:
+            out[rname] = r
+        elif Path(rname).stem.lower() in stem_to_name:
+            out[stem_to_name[Path(rname).stem.lower()]] = r
+        elif len(raw_rows) == len(chunk_names):
+            out[chunk_names[idx]] = r
+    return out
 
 
 def cmd_qa_wave(wave: str, max_repairs: int = 2, model: str = "gemini-flash") -> dict:
@@ -1267,6 +1436,294 @@ def cmd_native520(
                 break
 
 
+def _prepare_spec_for_gen(spec: dict, src_lang: str = "ja") -> tuple[dict, list[dict]]:
+    if src_lang == "ja":
+        return _prepare_native_spec_and_cleanup(spec)
+    clean_spec = dict(spec)
+    lm = dict(spec.get("layout_map", {}))
+    keep_texts = []
+    for t in lm.get("texts", []):
+        en_s = _src_text(t, "en")
+        ko_s = str(t.get("ko", "")).strip()
+        if not ko_s or (en_s and en_s.lower() == ko_s.lower()):
+            continue
+        keep_texts.append(t)
+    lm["texts"] = keep_texts
+    clean_spec["layout_map"] = lm
+    return clean_spec, []
+
+
+def cmd_manifest_pipeline(
+    manifest_path: Path,
+    stage: str,
+    src_lang: str | None = None,
+    out_dir_override: Path | None = None,
+    work_dir_override: Path | None = None,
+    specs_override: Path | None = None,
+    batch_size: int = 4,
+    model: str = "gemini-flash",
+    force: bool = False,
+    profiles: list[str] | None = None,
+    cooldown_sec: float = 3600.0,
+    jitter: tuple[float, float] | None = None,
+    only: list[str] | None = None,
+    limit: int | None = None,
+    max_repairs: int = 2,
+    workers: int = 4,
+    project_id: str | None = None,
+    extra_rule: str = "",
+) -> dict:
+    import concurrent.futures
+    import random
+    import threading
+    import time
+
+    mpath = manifest_path if manifest_path.is_absolute() else (ROOT / manifest_path)
+    mdoc = json.loads(mpath.read_text(encoding="utf-8"))
+    group = str(mdoc.get("group", mpath.stem))
+    lang = src_lang or str(mdoc.get("src_lang", "ja"))
+    items: dict[str, dict] = mdoc["items"]
+    files: list[str] = list(mdoc.get("files") or sorted(items.keys()))
+    if only:
+        only_set = set(only)
+        missing = [f for f in only if f not in items]
+        if missing:
+            raise KeyError(f"Requested --only files not in manifest {mpath.name}: {missing}")
+        files = [f for f in files if f in only_set]
+    if limit is not None:
+        files = files[:limit]
+
+    out_dir = out_dir_override or _resolve_src_path(mdoc["out_dir"])
+    work_dir = work_dir_override or _resolve_src_path(mdoc["work_dir"])
+    specs_path = specs_override or _resolve_src_path(mdoc["specs_path"])
+    state_path = work_dir / "run_state.json"
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    specs_path.parent.mkdir(parents=True, exist_ok=True)
+
+    state: dict = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {
+        "group": group,
+        "src_lang": lang,
+        "generated": {},
+        "qa": {},
+    }
+
+    if stage in ("analyze", "all"):
+        specs: dict[str, dict] = json.loads(specs_path.read_text(encoding="utf-8")) if specs_path.is_file() else {}
+        pending = [
+            n
+            for n in files
+            if force or n not in specs or "style" not in specs[n] or "layout_map" not in specs[n]
+        ]
+        eff_workers = max(1, min(workers, (len(pending) + batch_size - 1) // batch_size if pending else 1))
+        print(
+            f"[{group} ANALYZE src={lang}] total={len(files)}, cached={len(files) - len(pending)}, pending={len(pending)} (batch_size={batch_size}, workers={eff_workers}, model={model})",
+            flush=True,
+        )
+        chunks = [pending[i : i + batch_size] for i in range(0, len(pending), batch_size)]
+        spec_lock = threading.Lock()
+        done_pending = 0
+
+        def _process_chunk(chunk: list[str]) -> dict[str, dict]:
+            batch_infos = [items[n] for n in chunk]
+            try:
+                res = analyze_banners_batch(batch_infos, model=model, src_lang=lang)
+            except Exception as exc:
+                print(f"[{group} ANALYZE fallback 2x] {chunk}: {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+                res = {}
+                for sub_i in range(0, len(batch_infos), 2):
+                    try:
+                        res.update(analyze_banners_batch(batch_infos[sub_i : sub_i + 2], model=model, src_lang=lang))
+                    except Exception as exc2:
+                        print(f"[{group} ANALYZE fallback 1x] {type(exc2).__name__}: {str(exc2)[:160]}", flush=True)
+            for n in chunk:
+                if n not in res or "style" not in res[n] or "layout_map" not in res[n]:
+                    res.update(analyze_banners_batch([items[n]], model=model, src_lang=lang))
+            return {n: res[n] for n in chunk}
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=eff_workers) as ex:
+            futs = [ex.submit(_process_chunk, ch) for ch in chunks]
+            for fut in concurrent.futures.as_completed(futs):
+                chunk_res = fut.result()
+                with spec_lock:
+                    specs.update(chunk_res)
+                    done_pending += len(chunk_res)
+                    bap._atomic_write_json(specs_path, specs)
+                    print(
+                        f"[{group} ANALYZE] {done_pending}/{len(pending)} done (total cached={len(specs)}/{len(items)})",
+                        flush=True,
+                    )
+
+    pool = ProfilePool(profiles or [], cooldown_sec=cooldown_sec, max_consecutive_errors=2)
+
+    def _gen_with_pool(name: str, per_call_extra_rule: str = "") -> dict:
+        specs_local = json.loads(specs_path.read_text(encoding="utf-8"))
+        clean_spec, remove_bboxes = _prepare_spec_for_gen(specs_local[name], src_lang=lang)
+        tried_profiles: set[str] = set()
+        out_p = out_dir / name
+        eff_extra = per_call_extra_rule or extra_rule
+        while True:
+            active_profile = pool.current()
+            try:
+                metrics = _generate_one_single(
+                    name,
+                    items[name],
+                    clean_spec,
+                    work_dir / "gen_work",
+                    out_p,
+                    extra_rule=eff_extra,
+                    remove_bboxes=remove_bboxes or None,
+                    profile=active_profile,
+                    src_lang=lang,
+                    project_id=project_id,
+                )
+                pool.record_success(active_profile)
+                return metrics
+            except ProfileBlockedError as exc:
+                msg = str(exc)
+                if profiles:
+                    pool.mark_blocked(active_profile, msg[:220], permanent=exc.permanent)
+                    if active_profile:
+                        tried_profiles.add(active_profile)
+                    nxt = pool.pick_next(exclude=tried_profiles)
+                    if nxt is not None:
+                        continue
+                raise
+            except Exception as exc:
+                msg = str(exc)
+                if "FATAL gflow error" in msg or any(tok in msg.lower() for tok in ("auth", "credit", "insufficient", "login")):
+                    raise
+                if profiles and pool.record_transient_error(active_profile, msg[:180]):
+                    if active_profile:
+                        tried_profiles.add(active_profile)
+                    nxt = pool.pick_next(exclude=tried_profiles)
+                    if nxt is not None:
+                        continue
+                raise
+
+    if stage in ("generate", "all"):
+        if profiles:
+            j_txt = f", jitter={jitter[0]:.1f}-{jitter[1]:.1f}s" if jitter else ""
+            print(
+                f"[{group} GEN src={lang}] targets={len(files)}, profiles={profiles} (start={pool.current()}{j_txt})",
+                flush=True,
+            )
+        consecutive_errors = 0
+        for idx, name in enumerate(files, 1):
+            out_p = out_dir / name
+            if not force and state["generated"].get(name, {}).get("status") == "done" and out_p.is_file():
+                continue
+            try:
+                metrics = _gen_with_pool(name)
+                consecutive_errors = 0
+                state["generated"][name] = {
+                    "status": "done",
+                    "attempts": state["generated"].get(name, {}).get("attempts", 0) + 1,
+                    **metrics,
+                }
+                bap._atomic_write_json(state_path, state)
+                print(
+                    f"[{group} GEN] {idx}/{len(files)} (profile={metrics.get('profile', 'default')}, {metrics['elapsed_sec']}s) "
+                    f"{name}: mad={metrics['band_mads']} untrans={metrics['untranslated_band']}",
+                    flush=True,
+                )
+                if jitter and idx < len(files):
+                    time.sleep(random.uniform(jitter[0], jitter[1]))
+            except Exception as exc:
+                msg = str(exc)
+                state["generated"][name] = {
+                    "status": "error",
+                    "attempts": state["generated"].get(name, {}).get("attempts", 0) + 1,
+                    "error": msg[:260],
+                }
+                bap._atomic_write_json(state_path, state)
+                print(f"[{group} GEN ERROR] {idx}/{len(files)} {name}: {msg[:200]}", flush=True)
+                if isinstance(exc, ProfileBlockedError) or "FATAL gflow error" in msg:
+                    raise
+                consecutive_errors += 1
+                if consecutive_errors >= 3:
+                    raise RuntimeError(f"3 consecutive generation errors at {name}: {msg[:200]}") from exc
+
+    report: dict = {"group": group, "src_lang": lang, "targets": len(files)}
+    if stage in ("qa", "all"):
+        specs = json.loads(specs_path.read_text(encoding="utf-8"))
+
+        def _run_qa_subset(target_names: list[str]) -> list[tuple[str, str]]:
+            fails_local: list[tuple[str, str]] = []
+            for i in range(0, len(target_names), 6):
+                sub = target_names[i : i + 6]
+                chunk = [(n, specs[n], out_dir / n) for n in sub if (out_dir / n).is_file()]
+                qa_map = _qa_ko_sheet_group(chunk, model=model, src_lang=lang) if chunk else {}
+                for n in sub:
+                    g = state["generated"].get(n, {})
+                    out_p = out_dir / n
+                    reasons = []
+                    observed = ""
+                    if not out_p.is_file() or g.get("status") == "error":
+                        reasons.append(f"missing_or_error: {g.get('error', 'no_file')[:120]}")
+                    else:
+                        vlm = qa_map.get(n, {"verdict": "fail", "reason": "missing_qa_row"})
+                        observed = str(vlm.get("observed_ko", ""))
+                        if g.get("untranslated_band"):
+                            reasons.append("deterministic_untranslated_band")
+                        if vlm.get("verdict") != "pass":
+                            reasons.append(vlm.get("reason", "vlm_fail"))
+                    verdict = "fail" if reasons else "pass"
+                    state["qa"][n] = {
+                        "verdict": verdict,
+                        "observed_ko": observed,
+                        "reason": "; ".join(reasons) if reasons else "ok",
+                    }
+                    if verdict == "fail":
+                        fails_local.append((n, state["qa"][n]["reason"]))
+                bap._atomic_write_json(state_path, state)
+                print(
+                    f"[{group} QA] checked {min(i + 6, len(target_names))}/{len(target_names)}, fails={len(fails_local)}",
+                    flush=True,
+                )
+            return fails_local
+
+        fails = _run_qa_subset(files)
+        repaired_ok = 0
+        for r_round in range(1, max_repairs + 1):
+            if not fails:
+                break
+            print(f"[{group} REPAIR round {r_round}/{max_repairs}] {len(fails)} banners...", flush=True)
+            round_targets = []
+            for n, reason in fails:
+                extra = f"CRITICAL: bbox coordinates are exact, do not shift by even 1%. Previous issue: {reason}"
+                if extra_rule:
+                    extra = f"{extra_rule} {extra}"
+                metrics = _gen_with_pool(n, per_call_extra_rule=extra)
+                state["generated"][n] = {
+                    "status": "done",
+                    "attempts": state["generated"].get(n, {}).get("attempts", 0) + 1,
+                    **metrics,
+                }
+                round_targets.append(n)
+            bap._atomic_write_json(state_path, state)
+            prev_fail_set = {n for n, _ in fails}
+            fails = _run_qa_subset(round_targets)
+            repaired_ok += len(prev_fail_set - {n for n, _ in fails})
+
+        rem_fails = {n: state["qa"][n]["reason"] for n in files if state["qa"].get(n, {}).get("verdict") != "pass"}
+        report = {
+            "group": group,
+            "src_lang": lang,
+            "checked": len(files),
+            "passed": len(files) - len(rem_fails),
+            "repaired_ok": repaired_ok,
+            "remaining_fails": rem_fails,
+        }
+        bap._atomic_write_json(work_dir / f"{group}_qa_report.json", report)
+        print(
+            f"[{group} REPORT] {report['passed']}/{report['checked']} passed, repaired_ok={repaired_ok}, {len(rem_fails)} remaining fails",
+            flush=True,
+        )
+    return report
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     group = ap.add_mutually_exclusive_group(required=True)
@@ -1279,21 +1736,59 @@ def main() -> int:
     group.add_argument("--vortex-cp205", choices=["analyze", "generate", "qa", "all"], default=None)
     group.add_argument("--vortex-rest79", choices=["generate"], default=None)
     group.add_argument("--native520", choices=["generate"], default=None)
+    group.add_argument("--manifest", type=Path, default=None, help="Generic manifest JSON for 1-by-1 banner pipeline")
+    ap.add_argument("--stage", choices=["analyze", "generate", "qa", "all"], default="all")
+    ap.add_argument("--src-lang", choices=["ja", "en"], default=None, help="Source language (default: ja or manifest.src_lang)")
     ap.add_argument("--batch-size", type=int, default=4)
     ap.add_argument("--model", default="gemini-flash")
     ap.add_argument("--force", action="store_true")
-    ap.add_argument("--profiles", default=None, help="Comma-separated gflow profile fallback order (e.g. gilsek.alt7,gilsek.alt8,gilsek4358)")
+    ap.add_argument("--profiles", default=None, help="Comma-separated gflow profile fallback order (e.g. gilsek.alt6,gilsek4358)")
     ap.add_argument("--profile-cooldown", type=float, default=3600.0, help="Cooldown seconds before retrying a rate-limited profile")
     ap.add_argument("--jitter", default=None, help="Random sleep seconds between banners, e.g. '4-9' or '5'")
-    ap.add_argument("--out-dir", type=Path, default=ROOT / "build/out/banners_ko/single_pilot")
+    ap.add_argument("--out-dir", type=Path, default=None)
+    ap.add_argument("--work-dir", type=Path, default=None)
+    ap.add_argument("--specs", type=Path, default=None)
+    ap.add_argument("--only", default=None, help="Comma-separated subset of filenames from --manifest")
+    ap.add_argument("--limit", type=int, default=None, help="Max banners to process from --manifest")
+    ap.add_argument("--max-repairs", type=int, default=2, help="Max VLM QA repair rounds (default: 2)")
+    ap.add_argument("--workers", type=int, default=4, help="Parallel Stage-1 analysis workers (default: 4)")
+    ap.add_argument("--project", default=None, help="Existing gflow project ID to reuse")
+    ap.add_argument("--extra-rule", default="", help="Optional concise 1-line extra rule appended to build_single_prompt()")
     args = ap.parse_args()
     profile_list = [p.strip() for p in args.profiles.split(",") if p.strip()] if args.profiles else None
     jitter_range: tuple[float, float] | None = None
     if args.jitter:
         parts = [float(x) for x in args.jitter.split("-", 1)]
         jitter_range = (parts[0], parts[1]) if len(parts) == 2 else (0.0, parts[0])
-    if args.banner:
-        run_single(args.banner, args.out_dir if args.out_dir.is_absolute() else (ROOT / args.out_dir))
+    only_list = [x.strip() for x in args.only.split(",") if x.strip()] if args.only else None
+
+    if args.manifest is not None:
+        out_ov = (args.out_dir if args.out_dir.is_absolute() else (ROOT / args.out_dir)) if args.out_dir else None
+        work_ov = (args.work_dir if args.work_dir.is_absolute() else (ROOT / args.work_dir)) if args.work_dir else None
+        specs_ov = (args.specs if args.specs.is_absolute() else (ROOT / args.specs)) if args.specs else None
+        cmd_manifest_pipeline(
+            manifest_path=args.manifest,
+            stage=args.stage,
+            src_lang=args.src_lang,
+            out_dir_override=out_ov,
+            work_dir_override=work_ov,
+            specs_override=specs_ov,
+            batch_size=args.batch_size,
+            model=args.model,
+            force=args.force,
+            profiles=profile_list,
+            cooldown_sec=args.profile_cooldown,
+            jitter=jitter_range,
+            only=only_list,
+            limit=args.limit,
+            max_repairs=args.max_repairs,
+            workers=args.workers,
+            project_id=args.project,
+            extra_rule=args.extra_rule,
+        )
+    elif args.banner:
+        od = args.out_dir or (ROOT / "build/out/banners_ko/single_pilot")
+        run_single(args.banner, od if od.is_absolute() else (ROOT / od))
     elif args.analyze_wave:
         cmd_analyze_wave(args.analyze_wave, batch_size=args.batch_size, model=args.model)
     elif args.generate_wave:

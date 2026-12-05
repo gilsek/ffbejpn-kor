@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "jp_morale_logic.h"
+#include "morale_mst_data.h"
 
 static int g_fail;
 
@@ -74,18 +75,20 @@ int main(void) {
   check_int("scale enemy neg delta mode2", morale_scale(0, 20000, 0, 1, 100, 2), 0);
   check_int("scale enemy negative val", morale_scale(-5000, 20000, 0, 1, 100, 1), 100);
 
-  // ---- active opcode set: exactly the 26 GL-only active opcodes -----------------------------------------
+  // ---- active opcode set: exactly the 25 GL-only active opcodes (op 140 is JP-native!) -------------------
   for (op = 0; op <= 30000; op++)
     if (morale_is_gl_active_op(op)) active++;
-  check_int("active GL opcode count", active, 26);
+  check_int("active GL opcode count", active, 25);
 
   passive = 0;
   for (op = 0; op <= 30000; op++)
     if (morale_is_gl_passive_op(op)) passive++;
   check_int("passive GL opcode count", passive, 6);
-  check_int("combined GL opcode count", active + passive, 32);
+  check_int("combined GL opcode count", active + passive, 31);
 
-  // JP-shared / standard opcodes must NOT be classified GL-only
+  // JP-shared / standard opcodes (including op 140!) must NOT be classified GL-only
+  check_int("140 is JP-native (Phase 0 fix)", morale_is_gl_op(140), 0);
+  check_int("140 -> fallthrough", morale_op_action(140), MORALE_ACT_FALLTHROUGH);
   check_int("1004 is JP-shared", morale_is_gl_op(1004), 0);
   check_int("1008 is JP-shared", morale_is_gl_op(1008), 0);
   check_int("1009 is JP-shared", morale_is_gl_op(1009), 0);
@@ -104,15 +107,16 @@ int main(void) {
   check_int("1024 -> damage", morale_op_action(1024), MORALE_ACT_DAMAGE);
   check_int("1018 -> barrier", morale_op_action(1018), MORALE_ACT_BARRIER);
   check_int("1003 -> lb charge", morale_op_action(1003), MORALE_ACT_LB_CHARGE);
+  check_int("1017 -> elem absorb", morale_op_action(1017), MORALE_ACT_ELEM_ABSORB);
+  check_int("1019 -> heal reduce", morale_op_action(1019), MORALE_ACT_HEAL_REDUCE);
+  check_int("1021 -> turn mod", morale_op_action(1021), MORALE_ACT_TURN_MOD);
+  check_int("1027 -> cond unlock", morale_op_action(1027), MORALE_ACT_COND_UNLOCK);
   check_int("1022 -> resonance A", morale_op_action(1022), MORALE_ACT_RESONANCE_A);
   check_int("1023 -> resonance B", morale_op_action(1023), MORALE_ACT_RESONANCE_B);
   check_int("1028 -> tier buff", morale_op_action(1028), MORALE_ACT_TIER_BUFF);
   check_int("1029 -> tier buff", morale_op_action(1029), MORALE_ACT_TIER_BUFF);
   check_int("1030 -> tier buff", morale_op_action(1030), MORALE_ACT_TIER_BUFF);
-  check_int("140 -> consume", morale_op_action(140), MORALE_ACT_CONSUME);
   check_int("1002 -> consume", morale_op_action(1002), MORALE_ACT_CONSUME);
-  check_int("1017 -> consume", morale_op_action(1017), MORALE_ACT_CONSUME);
-  check_int("1027 -> consume", morale_op_action(1027), MORALE_ACT_CONSUME);
 
   // every GL-only active opcode must map to a non-fallthrough action
   for (op = 0; op <= 30000; op++) {
@@ -279,15 +283,274 @@ int main(void) {
 
   // ---- passive dispatch table ----------------------------------------------------------------------------
   check_int("passive standard -> fallthrough", morale_passive_action(50), MORALE_PASS_FALLTHROUGH);
-  check_int("10002 -> consume", morale_passive_action(10002), MORALE_PASS_CONSUME);
+  check_int("10002 -> ally auto", morale_passive_action(10002), MORALE_PASS_ALLY_AUTO);
   check_int("10003 -> TDH", morale_passive_action(10003), MORALE_PASS_TDH);
   check_int("10004 -> attr", morale_passive_action(10004), MORALE_PASS_ATTR);
-  check_int("10006 -> consume", morale_passive_action(10006), MORALE_PASS_CONSUME);
-  check_int("10007 -> consume", morale_passive_action(10007), MORALE_PASS_CONSUME);
+  check_int("10006 -> hp buff", morale_passive_action(10006), MORALE_PASS_HP_BUFF);
+  check_int("10007 -> morale unlock", morale_passive_action(10007), MORALE_PASS_MORALE_UNLOCK);
   check_int("20001 -> leader", morale_passive_action(20001), MORALE_PASS_LEADER);
 
+  // ---- Phase 0: op 1015 player vs enemy sign inversion + conditional params ------------------------------
+  {
+    // Player caster +600 base -> pending increases
+    check_int("1015 player +600", morale_apply_delta(10000, 20000, 1, 600, 0, 0), 10600);
+    // Player caster Dance of Revival (0, +200, 6 matching allies) -> +1200
+    check_int("1015 player 0+200*6", morale_apply_delta(10000, 20000, 1, 0, 200, 6), 11200);
+    // Enemy boss Osta's willpower (+500, +100, 3 matching roles) -> enemy gains 800 => player pending -800!
+    check_int("1015 enemy +500+100*3", morale_apply_delta(10000, 20000, 0, 500, 100, 3), 9200);
+    // Enemy boss Allies' willpower (-250, -50, 2 matching roles) -> -(-350) => player pending +350!
+    check_int("1015 enemy neg -250-50*2", morale_apply_delta(10000, 20000, 0, -250, -50, 2), 10350);
+    // Clamping at 0 and max
+    check_int("1015 enemy clamp 0", morale_apply_delta(300, 20000, 0, 500, 0, 0), 0);
+    check_int("1015 player clamp max", morale_apply_delta(19800, 20000, 1, 600, 0, 0), 20000);
+
+    // Bracketed Python list "[2, 4, 7]" vs normalized "2&4&7" must NOT shift CSV indices!
+    {
+      const char *raw_py = "500,100,[2, 4, 7],0,0,1,0";
+      const char *norm_s = "500,100,2&4&7,0,0,1,0";
+      const char *f2 = NULL;
+      size_t l2 = 0;
+      int p0 = 0, p1 = 0, p5 = -1, p6 = -1;
+      check_int("1015 py csv_count", morale_csv_count(raw_py, strlen(raw_py)), 7);
+      check_int("1015 py p0", morale_csv_int(raw_py, strlen(raw_py), 0, &p0) ? p0 : -1, 500);
+      check_int("1015 py p1", morale_csv_int(raw_py, strlen(raw_py), 1, &p1) ? p1 : -1, 100);
+      check_int("1015 py p5 scope", morale_csv_int(raw_py, strlen(raw_py), 5, &p5) ? p5 : -1, 1);
+      check_int("1015 py p6 logic", morale_csv_int(raw_py, strlen(raw_py), 6, &p6) ? p6 : -1, 0);
+      check_int("1015 py f2 ok", morale_csv_field(raw_py, strlen(raw_py), 2, &f2, &l2), 1);
+      check_int("1015 py f2 has 4", morale_amp_contains(f2, l2, 4), 1);
+      check_int("1015 py f2 has 7", morale_amp_contains(f2, l2, 7), 1);
+      check_int("1015 py f2 no 3", morale_amp_contains(f2, l2, 3), 0);
+
+      check_int("1015 norm csv_count", morale_csv_count(norm_s, strlen(norm_s)), 7);
+      check_int("1015 norm f2 ok", morale_csv_field(norm_s, strlen(norm_s), 2, &f2, &l2), 1);
+      check_int("1015 norm f2 count", morale_amp_count(f2, l2), 3);
+      check_int("1015 norm f2 has 2", morale_amp_contains(f2, l2, 2), 1);
+    }
+  }
+
+  // ---- Phase 3: F_MORALE_MISSION_MST lookup, JP 7100 guard, EX bonus, Morale Actions ---------------------
+  {
+    const morale_mission_entry *m;
+    const morale_action_skill *sk;
+    size_t i;
+
+    // Verify table strictly sorted
+    for (i = 1; i < sizeof(kMoraleMissions) / sizeof(kMoraleMissions[0]); i++) {
+      if (kMoraleMissions[i - 1].mission_id >= kMoraleMissions[i].mission_id) {
+        printf("FAIL kMoraleMissions unsorted at idx=%zu\n", i);
+        g_fail++;
+      }
+    }
+    check_int("mission table count", (int)(sizeof(kMoraleMissions) / sizeof(kMoraleMissions[0])), 190);
+
+    // Remapped CoW S1 Morgana (71000101..05 -> 98000018..22)
+    m = morale_mission_lookup(98000018, 9530);
+    check_int("morgana T1 found", m != NULL, 1);
+    check_int("morgana T1 max=4000", m ? (int)m->max_morale : 0, 4000);
+    check_int("morgana T1 ko=100", m ? (int)m->ko_delta : 0, 100);
+    check_int("morgana T1 EX0", morale_calc_before_battle_bonus(m, 0), 0);
+    check_int("morgana T1 EX18", morale_calc_before_battle_bonus(m, 18), 700);
+
+    m = morale_mission_lookup(98000022, 9530);
+    check_int("morgana T5 found", m != NULL, 1);
+    check_int("morgana T5 max=20000", m ? (int)m->max_morale : 0, 20000);
+    check_int("morgana T5 init_off=-9000", m ? (int)m->init_offset : 0, -9000);
+    check_int("morgana T5 EX0=-9000", morale_calc_before_battle_bonus(m, 0), -9000);
+    check_int("morgana T5 EX18=+1500", morale_calc_before_battle_bonus(m, 18), 1500);
+
+    // JP Chronicle Battle 7100 regression guard: raw 71000101 with area_id=7100 MUST return NULL!
+    check_int("JP 7100 guard blocks 71000101", morale_mission_lookup(71000101, 7100) == NULL, 1);
+    // Raw 71000101 with CoW area 9530 (or area 0) still resolves cleanly
+    m = morale_mission_lookup(71000101, 9530);
+    check_int("CoW 71000101 area 9530 ok", m != NULL && m->max_morale == 4000, 1);
+    // Fallback for any 980000xx in remapped Morgana area 9530
+    m = morale_mission_lookup(98000099, 9530);
+    check_int("CoW area 9530 fallback ok", m != NULL && m->max_morale > 0, 1);
+
+    // CoW S35 Evil Deity (95290105): max_morale=60000, ko=1000, 5 Will, 4 Despair
+    m = morale_mission_lookup(95290105, 9529);
+    check_int("95290105 found", m != NULL, 1);
+    check_int("95290105 max=60000", m ? (int)m->max_morale : 0, 60000);
+    check_int("95290105 ko=1000", m ? (int)m->ko_delta : 0, 1000);
+    check_int("95290105 will_cnt=5", m ? (int)m->will_cnt : 0, 5);
+    check_int("95290105 despair_cnt=4", m ? (int)m->despair_cnt : 0, 4);
+
+    // Area 963 (Chamber of the Vengeful) & Area 9942 & Non-CoW
+    m = morale_mission_lookup(9630601, 963);
+    check_int("9630601 max=20000", m ? (int)m->max_morale : 0, 20000);
+    m = morale_mission_lookup(99420102, 9942);
+    check_int("99420102 max=30000", m ? (int)m->max_morale : 0, 30000);
+    check_int("non-CoW 1010101 -> NULL", morale_mission_lookup(1010101, 101) == NULL, 1);
+
+    // Morale Action skill step lookup (Enemy Despair 915968 has 3 steps: 59@140@10; 916116 has op 1019)
+    sk = morale_action_skill_lookup(915968);
+    check_int("despair 915968 found", sk != NULL && sk->is_despair == 1, 1);
+    check_int("despair 915968 3 steps", sk ? (int)sk->step_cnt : 0, 3);
+    check_int("despair 915968 step1 op 140", sk ? (int)kMoraleSkillSteps[sk->step_off + 1].op : 0, 140);
+
+    sk = morale_action_skill_lookup(916116);
+    check_int("despair 916116 op 1019", sk ? (int)kMoraleSkillSteps[sk->step_off].op : 0, 1019);
+
+    // Single tug-of-war readiness: max=20000, cur=6000 -> enemy_morale=14000
+    check_int("despair 14000 ready @cur=6000", morale_despair_ready(6000, 20000, 14000, 0), 1);
+    check_int("despair 14000 on cd", morale_despair_ready(6000, 20000, 14000, 1), 0);
+    check_int("despair 19000 not ready @cur=6000", morale_despair_ready(6000, 20000, 19000, 0), 0);
+    check_int("will 17000 ready @cur=17000", morale_will_ready(17000, 20000, 17000, 0), 1);
+    check_int("will 17000 not ready @cur=16999", morale_will_ready(16999, 20000, 17000, 0), 0);
+  }
+
+  // ---- Phase 3: op 1017 (element absorb) -----------------------------------------------------------------
+  {
+    const char *fire = "1,0,0,0,0,0,0,0,1,1";
+    const char *tri = "1,0,1,0,0,0,1,0,3,1";
+    const char *bad_cucumber = "1,500";
+    uint8_t mask = 0;
+    int turns = 0;
+    check_int("1017 fire ok", morale_parse_1017(fire, strlen(fire), &mask, &turns), 1);
+    check_int("1017 fire mask=0x01", (int)mask, 0x01);
+    check_int("1017 fire turns=1", turns, 1);
+
+    check_int("1017 tri ok", morale_parse_1017(tri, strlen(tri), &mask, &turns), 1);
+    check_int("1017 tri mask=0x45", (int)mask, 0x45);  // bits 0 (Fire), 2 (Ltg), 6 (Light)
+    check_int("1017 tri turns=3", turns, 3);
+
+    // Malformed 2-param Fresh Cucumber 901592 MUST be rejected cleanly
+    check_int("1017 malformed rejected", morale_parse_1017(bad_cucumber, strlen(bad_cucumber), &mask, &turns), 0);
+  }
+
+  // ---- Phase 3: op 1019 (healing reduction) --------------------------------------------------------------
+  {
+    const char *scar = "90,0,3,1";
+    const char *disp50 = "50,1,2,1";
+    int pct = 0, disp = -1, turns = 0, stack = 0;
+    check_int("1019 scar ok", morale_parse_1019(scar, strlen(scar), &pct, &disp, &turns, &stack), 1);
+    check_int("1019 scar pct=90", pct, 90);
+    check_int("1019 scar undispellable", disp, 0);
+    check_int("1019 scar turns=3", turns, 3);
+    check_int("1019 heal 10000 @90%->1000", (int)morale_apply_heal_reduce(10000, 90), 1000);
+
+    check_int("1019 disp50 ok", morale_parse_1019(disp50, strlen(disp50), &pct, &disp, &turns, &stack), 1);
+    check_int("1019 disp50 dispellable", disp, 1);
+    check_int("1019 heal 5000 @50%->2500", (int)morale_apply_heal_reduce(5000, 50), 2500);
+    check_int("1019 heal 5000 @100%->0", (int)morale_apply_heal_reduce(5000, 100), 0);
+    check_int("1019 bad <4 params", morale_parse_1019("50,0", 4, &pct, &disp, &turns, &stack), 0);
+  }
+
+  // ---- Phase 3: op 1021 (buff / cooldown turn mod) -------------------------------------------------------
+  {
+    const char *dec_buff = "1,3,1,1&2&3&4,0,0,0,0";
+    const char *inc_scale = "0,2,1,[5, 6, 5009],1,25,100,1";
+    int dir = -1, turns = -1, kind = -1;
+    const char *f3 = NULL;
+    size_t l3 = 0;
+    check_int("1021 dec_buff ok", morale_parse_1021(dec_buff, strlen(dec_buff), 10000, 20000, 1, &dir, &turns, &kind), 1);
+    check_int("1021 dec_buff dir=1", dir, 1);
+    check_int("1021 dec_buff turns=3", turns, 3);
+    check_int("1021 dec_buff kind=1", kind, 1);
+
+    // At 150% player morale: scale(div=25, cap=100, mode=1) = 50/25 = 2 -> turns = 2 + 2*1 = 4
+    check_int("1021 scaled ok", morale_parse_1021(inc_scale, strlen(inc_scale), 15000, 20000, 1, &dir, &turns, &kind), 1);
+    check_int("1021 scaled dir=0", dir, 0);
+    check_int("1021 scaled turns=4", turns, 4);
+    check_int("1021 py list f3", morale_csv_field(inc_scale, strlen(inc_scale), 3, &f3, &l3), 1);
+    check_int("1021 py list has 5009", morale_amp_contains(f3, l3, 5009), 1);
+  }
+
+  // ---- Phase 3: op 1027 (conditional skill unlock -> setBuff(203, ...)) ----------------------------------
+  {
+    const char *p1027 = "2&2,918284&918285,3,1,0,0,0,401014807&401014907,0,1,918589";
+    const char *f0 = NULL, *f1 = NULL, *f7 = NULL;
+    size_t l0 = 0, l1 = 0, l7 = 0;
+    int cmd0 = 0, sid1 = 0;
+    char buf[48];
+    check_int("1027 csv_count=11", morale_csv_count(p1027, strlen(p1027)), 11);
+    check_int("1027 f0 ok", morale_csv_field(p1027, strlen(p1027), 0, &f0, &l0), 1);
+    check_int("1027 f1 ok", morale_csv_field(p1027, strlen(p1027), 1, &f1, &l1), 1);
+    check_int("1027 f7 ok", morale_csv_field(p1027, strlen(p1027), 7, &f7, &l7), 1);
+    check_int("1027 pair count=2", morale_amp_count(f1, l1), 2);
+    check_int("1027 cmd0=2", morale_amp_int(f0, l0, 0, &cmd0) ? cmd0 : -1, 2);
+    check_int("1027 sid1=918285", morale_amp_int(f1, l1, 1, &sid1) ? sid1 : -1, 918285);
+    check_int("1027 unit filter hit", morale_amp_contains(f7, l7, 401014807), 1);
+    check_int("1027 format ok", morale_format_1027_unlock(buf, sizeof buf, 1, 2, 918285, 3), 1);
+    check_int("1027 format str", strcmp(buf, "1,2,918285,3") == 0, 1);
+  }
+
+  // ---- Phase 3: passive 10007 (morale % threshold unlock) ------------------------------------------------
+  {
+    // School of the Phoenix: 915165,50,0,1 (mode=0: <= 50%)
+    check_int("10007 <=50% @40%", morale_check_10007(4000, 20000, 1, 50, 0), 1);
+    check_int("10007 <=50% @50%", morale_check_10007(5000, 20000, 1, 50, 0), 1);
+    check_int("10007 <=50% @60%", morale_check_10007(6000, 20000, 1, 50, 0), 0);
+    // School of the Dragon: 915167,150,1,1 (mode=1: >= 150%)
+    check_int("10007 >=150% @140%", morale_check_10007(14000, 20000, 1, 150, 1), 0);
+    check_int("10007 >=150% @150%", morale_check_10007(15000, 20000, 1, 150, 1), 1);
+    check_int("10007 >=150% @200%", morale_check_10007(20000, 20000, 1, 150, 1), 1);
+    // Enemy view (200 - player_pct): at player 40%, enemy is 160% >= 150%
+    check_int("10007 enemy >=150% @p40%", morale_check_10007(4000, 20000, 0, 150, 1), 1);
+
+    // Per-turn dedup guard: 1,000 consecutive checkPassiveBuff ticks within the same turn and
+    // across 3 turns must trigger setBuff at most ONCE per turn per 10007 slot (fixes 60->0.7 FPS collapse).
+    {
+      int dummy_u1 = 1, dummy_u2 = 2;
+      morale_pass_10007_slot slots[2];
+      int turn, tick, set_buff_u1 = 0, set_buff_u2 = 0;
+
+      slots[0].unit = &dummy_u1;
+      slots[0].skill_id = 915167;
+      slots[0].thresh_pct = 100;  // >= 100% (met on all 3 turns)
+      slots[0].cmp_mode = 1;
+      slots[0].applied_turn = -1;
+      slots[0].checked_turn = -1;
+      slots[0].checked_morale = -1;
+
+      slots[1].unit = &dummy_u2;
+      slots[1].skill_id = 915165;
+      slots[1].thresh_pct = 150;  // >= 150% (met only on turns 2 and 3)
+      slots[1].cmp_mode = 1;
+      slots[1].applied_turn = -1;
+      slots[1].checked_turn = -1;
+      slots[1].checked_morale = -1;
+
+      for (turn = 1; turn <= 3; turn++) {
+        int morale_val = (turn == 1) ? 10000 : 16000;  // T1=100%, T2=160%, T3=160%
+        int t_u1 = 0, t_u2 = 0;
+        for (tick = 0; tick < 1000; tick++) {
+          if (morale_pass_10007_try_trigger(&slots[0], turn, morale_val, 20000, 1)) {
+            t_u1++;
+            set_buff_u1++;
+          }
+          if (morale_pass_10007_try_trigger(&slots[1], turn, morale_val, 20000, 1)) {
+            t_u2++;
+            set_buff_u2++;
+          }
+        }
+        check_int("10007 u1 once per turn", t_u1, 1);
+        check_int("10007 u2 threshold gated", t_u2, (turn == 1) ? 0 : 1);
+      }
+      check_int("10007 u1 total across 3 turns", set_buff_u1, 3);
+      check_int("10007 u2 total across 3 turns", set_buff_u2, 2);
+
+      // Dead-unit settlement: an unchecked slot whose owner died mid-battle counts as settled
+      // so the per-turn dirty cache (g_p10007_done_*) settles in O(1) instead of rescanning forever.
+      {
+        int dead_u = 3;
+        morale_pass_10007_slot dead_slot;
+        dead_slot.unit = &dead_u;
+        dead_slot.skill_id = 915167;
+        dead_slot.thresh_pct = 150;
+        dead_slot.cmp_mode = 1;
+        dead_slot.applied_turn = -1;
+        dead_slot.checked_turn = -1;
+        dead_slot.checked_morale = -1;
+        check_int("10007 alive unchecked not settled", morale_pass_10007_slot_settled(&dead_slot, 4, 16000, 0), 0);
+        check_int("10007 dead unchecked settled", morale_pass_10007_slot_settled(&dead_slot, 4, 16000, 1), 1);
+      }
+    }
+  }
+
   if (g_fail == 0)
-    printf("PASS: all morale logic / dispatch checks (%d active + %d passive = 32 GL opcodes)\n", active, passive);
+    printf("PASS: all morale logic / dispatch / CoW Phase 0+3 checks (%d active + %d passive = %d GL opcodes)\n",
+           active, passive, active + passive);
   else
     printf("FAILED: %d check(s)\n", g_fail);
   return g_fail ? 1 : 0;

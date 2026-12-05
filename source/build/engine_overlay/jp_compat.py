@@ -24,34 +24,68 @@ SCHEDULE_TAG, TICKER_TAG = 'NI12Hvxy', 'cT7S0ikb'
 GROUP, NAME = 'zF6QIY2r', 'G4L0YIB2'
 DISP_TYPE, RESET_TYPE, PERSISTENT = '8s9wNSpd', 'sa1IipR6', 'BbnAH74Z'
 START, END, REWARD_LIMIT = 'VjJQ51uG', 'm8ivD4NX', '9yEe4dt6'
-# (dispType, resetType, persistent) per tab
+# (dispType, resetType, persistent) per tab (5-tab SpChallengeTopScene: 정기/이벤트/초보자/상시/캐릭터)
 TAB_FLAGS = {'beginner': ('3', '0', '0'), 'permanent': ('0', '0', '0'), 'regular': ('0', '1', '0'),
-             'event': ('0', '0', '1')}
-GROUPS = ([('1001', 'beginner', '초심자 퀘스트')]
-          + [('1101', 'permanent', '상급 퀘스트'), ('1201', 'permanent', '전문가 퀘스트'),
-             ('4001', 'permanent', '파라미터 퀘스트')]
-          # Permanent 2026-11-20: JP day-independent mission sets (all conditions scoreable, no reset).
-          # 6002/6003/6004 are the 레인/라스웰/피나 growth sets; 6005 the basic-actions set; 9001 the main-story
-          # guide (100 rows); 20003 the plain quest ladder. 3011-3031 are deliberately NOT here: they are the
-          # other daily-task set of 3001-3007's family, so serving both would duplicate a daily quest.
-          + [('1501', 'permanent', '시련 미션'), ('1502', 'permanent', '전투 미션'),
-             ('1503', 'permanent', '어빌리티 미션'),
-             ('5247', 'permanent', '시즌4 스토리 미션 1-1'), ('5269', 'permanent', '시즌4 스토리 미션 1-2'),
-             ('5289', 'permanent', '시즌4 영웅 퀘스트'), ('5382', 'permanent', '시즌4 스토리 미션 2'),
-             ('5412', 'permanent', '시즌4 스토리 미션 3'), ('5479', 'permanent', '시즌5 스토리 미션'),
-             ('6001', 'permanent', '스토리 미션'),
-             ('6002', 'permanent', '레인 육성'), ('6003', 'permanent', '라스웰 육성'),
-             ('6004', 'permanent', '피나 육성'), ('6005', 'permanent', '기본 미션'),
-             ('6007', 'permanent', '리드 육성'), ('6008', 'permanent', '니콜 육성'),
-             ('6009', 'permanent', '제이크 육성'), ('6010', 'permanent', '사쿠라 육성'),
-             ('9001', 'permanent', '추억의 방 미션'), ('20003', 'permanent', '퀘스트 미션')]
-          + [(str(3000 + i), 'regular', '정기 퀘스트 %d' % i) for i in range(1, 8)]
-          # レイン&ラスウェル育成ミッション: the six 蒼珠 (창주) rewards 100047707 -> 100047727 (NV+) awakening costs.
-          # JP persistent=1 puts it on the EVENT tab; it is NOT a regular group, so it never resets.
-          + [('5572', 'event', '레인&라스웰 육성 미션')]
-          # Chronicle battle missions (7001-7019): every row is a code-15 mission clear and every target area
-          # is served, so they are permanent event-tab schedules (persistent=1, like 5572, never reset).
-          + [(str(7000 + i), 'event', '크로니클 배틀 미션 %d' % i) for i in range(1, 20)])
+             'event': ('0', '0', '1'), 'character': ('5', '0', '0')}
+GROUPS = (
+    # Beginner tab (dispType=3, category 4): 8 staged beginner cards
+    [('1001', 'beginner', '초심자 퀘스트'),
+     ('6005', 'beginner', '기본 미션'),
+     ('9001', 'beginner', '추억의 방 미션'),
+     ('91001', 'beginner', '초보자 패널 I [GL]'),
+     ('91002', 'beginner', '초보자 패널 II [GL]'),
+     ('91003', 'beginner', '초보자 패널 III [GL]'),
+     ('91004', 'beginner', '초보자 패널 IV [GL]'),
+     ('92001', 'beginner', '글로벌 콘텐츠 입문 가이드 [GL]')]
+    # Permanent tab (dispType=0, resetType=0, persistent=0, category 3)
+    + [('1101', 'permanent', '상급 퀘스트'), ('1201', 'permanent', '전문가 퀘스트'),
+       ('4001', 'permanent', '파라미터 퀘스트'),
+       ('1501', 'permanent', '시련 미션'), ('1502', 'permanent', '전투 미션'),
+       ('1503', 'permanent', '어빌리티 미션'),
+       ('5247', 'permanent', '시즌4 스토리 미션 1-1'), ('5269', 'permanent', '시즌4 스토리 미션 1-2'),
+       ('5382', 'permanent', '시즌4 스토리 미션 2'), ('5412', 'permanent', '시즌4 스토리 미션 3'),
+       ('5479', 'permanent', '시즌5 스토리 미션'), ('6001', 'permanent', '스토리 미션'),
+       ('20003', 'permanent', '퀘스트 미션'),
+       # GL core permanent groups
+       ('99074', 'permanent', '신뢰의 창조물 I [GL]'),
+       ('99075', 'permanent', '신뢰의 창조물 II [GL]'),
+       ('99013', 'permanent', '강림의 틈 재도전 [GL]'),
+       # GL World Revisit Parts 1-12
+       ('99011', 'permanent', '월드 재탐방 1부 [GL]'),
+       ('99012', 'permanent', '월드 재탐방 2부 [GL]'),
+       ('99014', 'permanent', '월드 재탐방 3부 [GL]'),
+       ('99016', 'permanent', '월드 재탐방 4부 [GL]'),
+       ('99017', 'permanent', '월드 재탐방 5부 [GL]'),
+       ('99018', 'permanent', '월드 재탐방 6부 [GL]'),
+       ('99023', 'permanent', '월드 재탐방 7부 [GL]'),
+       ('99064', 'permanent', '월드 재탐방 8부 [GL]'),
+       ('99065', 'permanent', '월드 재탐방 9부 [GL]'),
+       ('99066', 'permanent', '월드 재탐방 10부 [GL]'),
+       ('99067', 'permanent', '월드 재탐방 11부 [GL]'),
+       ('99068', 'permanent', '월드 재탐방 12부 [GL]')]
+    # Regular tab (dispType=0, resetType=1, persistent=0, category 1): 12h reset
+    + [(str(3000 + i), 'regular', '정기 퀘스트 %d' % i) for i in range(1, 8)]
+    # Event tab (dispType=0, resetType=0, persistent=1, category 2)
+    + [(str(7000 + i), 'event', '크로니클 배틀 미션 %d' % i) for i in range(1, 20)]
+    + [('91005', 'event', '5주년 패널 I [GL]'),
+       ('91006', 'event', '5주년 패널 II [GL]'),
+       ('99089', 'event', '8주년 스페셜 [GL]'),
+       ('92002', 'event', '이계의 결전 정복 [GL]')]
+    # Character tab (dispType=5, resetType=0, persistent=0, category 5): 9 JP + 7 GL = 16 groups
+    + [('5289', 'character', '시즌4 영웅 퀘스트'),
+       ('5572', 'character', '레인&라스웰 육성 미션'),
+       ('6002', 'character', '레인 육성'), ('6003', 'character', '라스웰 육성'),
+       ('6004', 'character', '피나 육성'), ('6007', 'character', '리드 육성'),
+       ('6008', 'character', '니콜 육성'), ('6009', 'character', '제이크 육성'),
+       ('6010', 'character', '사쿠라 육성'),
+       ('99003', 'character', '케이티 [GL]'),
+       ('99070', 'character', '샤를로트&파이사리스 I [GL]'),
+       ('99071', 'character', '샤를로트&파이사리스 II [GL]'),
+       ('99072', 'character', '마담 에델 I [GL]'),
+       ('99073', 'character', '마담 에델 II [GL]'),
+       ('99083', 'character', '액트레이저 [GL]'),
+       ('99088', 'character', '로카 마스터 크라운 [GL]')]
+)
 REGULAR = [g for g, tab, _ in GROUPS if tab == 'regular']
 RESET_HOURS = 12
 RESET_KEY = 'jp_sp_regular_window'
@@ -184,11 +218,117 @@ def reset_regular(player):
     return True
 
 
+_V021_SP_OVERLAY_CACHE = None
+
+
+def _v021_sp_challenge_overlay():
+    """Load embedded v0.2.1 SP challenge groups/rows from jp_sp_detail_text.json (standalone + merged master)."""
+    global _V021_SP_OVERLAY_CACHE
+    if _V021_SP_OVERLAY_CACHE is None:
+        import json as _json
+        from pathlib import Path
+        path = Path(__file__).resolve().parent / 'jp_sp_detail_text.json'
+        try:
+            doc = _json.loads(path.read_text(encoding='utf-8'))
+            raw = doc.get('v021_sp_challenges') if isinstance(doc, dict) else None
+            if isinstance(raw, dict):
+                groups_meta = {str(g.get('group_id') or ''): g for g in (raw.get('groups') or ()) if isinstance(g, dict)}
+                rows = [r for r in (raw.get('rows') or ()) if isinstance(r, dict) and r.get('V36ygRYs')]
+                by_qid = {str(r['V36ygRYs']): r for r in rows}
+                by_gid = {}
+                for r in rows:
+                    by_gid.setdefault(str(r.get('zF6QIY2r') or ''), []).append(r)
+                full_clear = {
+                    gid: str(meta['full_clear_reward']).strip()
+                    for gid, meta in groups_meta.items()
+                    if meta.get('full_clear_reward')
+                }
+                _V021_SP_OVERLAY_CACHE = {
+                    'groups_meta': groups_meta,
+                    'rows': rows,
+                    'by_qid': by_qid,
+                    'by_gid': by_gid,
+                    'full_clear': full_clear,
+                }
+            else:
+                _V021_SP_OVERLAY_CACHE = {'groups_meta': {}, 'rows': [], 'by_qid': {}, 'by_gid': {}, 'full_clear': {}}
+        except Exception as exc:  # noqa: BLE001
+            print('JP compat: v0.2.1 sp challenge overlay unavailable (%r)' % (exc,), flush=True)
+            _V021_SP_OVERLAY_CACHE = {'groups_meta': {}, 'rows': [], 'by_qid': {}, 'by_gid': {}, 'full_clear': {}}
+    return _V021_SP_OVERLAY_CACHE
+
+
+def _parse_sp_reward_string(raw_str: str) -> list:
+    """Parse an F_SP_CHALLENGE_MST dX6cor8j or full_clear_reward string into player._grant_items dicts."""
+    from exvius_rewards import parse
+    import ffbe_player as fp
+    rewards = []
+    for entry in str(raw_str or '').split(','):
+        entry = entry.strip()
+        if not entry:
+            continue
+        if len(entry.split(':')) == 2:
+            rewards.extend({'kind': k, 'id': i, 'count': c} for k, i, c in fp._parse_reward(entry))
+        else:
+            rewards.extend(parse(entry))
+    return rewards
+
+
+def _wire_equip_item_rows(player) -> list:
+    rows = player.equip_item_rows()
+    try:
+        import jp_equip_grow as _jeg
+        return [r for r in rows if not _jeg._is_custom_id((r or {}).get('J1YX9kmM'))]
+    except Exception:  # noqa: BLE001
+        return rows
+
+
+def _project_reward_groups_to_reply(player, granted_rows, out: dict) -> dict:
+    """Project inventory/currency/emblem/unit groups for `granted_rows` onto reply dict `out`."""
+    if not granted_rows or not isinstance(out, dict):
+        return out
+    kinds = {int(r['kind']) for r in granted_rows if isinstance(r, dict) and r.get('kind') is not None}
+    if 10 in kinds:
+        out['B71MekS8'] = player._unit_rows()
+    if 20 in kinds:
+        out['0dNXQa3R'] = player.item_rows()
+    if 21 in kinds:
+        out['MBPCGT84'] = _wire_equip_item_rows(player)
+    if 22 in kinds:
+        out['rL81fVUI'] = player.materia_rows()
+    if 23 in kinds:
+        out['Md0N5abE'] = player.important_item_rows()
+    if 26 in kinds:
+        out['3Ys8WPS6'] = player.emblem_rows()
+    if 27 in kinds:
+        out['4hPYneL3'] = player.vision_card_rows()
+    if kinds.intersection((30, 50, 51)):
+        out['J3pAG0I5'] = [{'T7sah9rc': str(player.currencies['lapis_free']),
+                            'cb3WmiD0': str(player.currencies['lapis_paid'])}]
+        out['3oU9Ktb7'] = [player._team_row()]
+    if 60 in kinds:
+        out['ZrDPm3j5'] = player.recipe_book_rows()
+    if 28 in kinds:
+        try:
+            from exvius_actions_shops import _point_rows
+            out['z36FApms'] = _point_rows()
+        except Exception:  # noqa: BLE001
+            pass
+    if kinds.intersection((90, 91)):
+        try:
+            from exvius_actions_shops import _switches
+            out = _switches(out)
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
+
 def install(server):
     import ffbe_player as fp
     import ffbe_pipeline as pl
     flags = {g: TAB_FLAGS[tab] for g, tab, _ in GROUPS}
     names = {g: n for g, _, n in GROUPS}
+    v021_overlay = _v021_sp_challenge_overlay()
 
     _sp_tables_cache = {}
     _orig_sp_challenge_tables = fp.sp_challenge_tables
@@ -197,12 +337,89 @@ def install(server):
         key = getattr(fp, 'MST_DIR', '')
         cached = _sp_tables_cache.get(key)
         if cached is None:
-            cached = _orig_sp_challenge_tables()
+            raw_tables = _orig_sp_challenge_tables()
+            groups_copy = {gid: list(rows) for gid, rows in (raw_tables.get('groups') or {}).items()}
+            for gid, extra_rows in (v021_overlay.get('by_gid') or {}).items():
+                existing = groups_copy.setdefault(gid, [])
+                have_qids = {str(r.get(fp.SP_CHALLENGE_ID, '')) for r in existing}
+                for row in extra_rows:
+                    qid = str(row.get(fp.SP_CHALLENGE_ID, ''))
+                    if qid and qid not in have_qids:
+                        existing.append(dict(row))
+                        have_qids.add(qid)
+            cached = dict(raw_tables, groups=groups_copy)
             _sp_tables_cache[key] = cached
         return cached
 
     fp.sp_challenge_tables = _cached_sp_challenge_tables
     pl.sp_challenge_tables = _cached_sp_challenge_tables
+
+    # Enhance _quest_index with v0.2.1 overlay rows + Korean '1턴' single-turn chain matcher.
+    _orig_quest_index = fp._quest_index
+    _v021_index_applied = [False]
+
+    def _v021_quest_index():
+        idx = _orig_quest_index()
+        if not _v021_index_applied[0]:
+            # Inject any v0.2.1 rows not yet present in F_SP_CHALLENGE_MST.ndjson
+            for row in v021_overlay.get('rows') or ():
+                qid = str(row.get('V36ygRYs', ''))
+                if not qid:
+                    continue
+                if qid not in idx:
+                    spec_str = str(row.get('Pzn5h0Ga', ''))
+                    cond, _, param = spec_str.partition(':')
+                    try:
+                        mx = int(row.get('oz5Vt6AR', 0) or 0)
+                    except (TypeError, ValueError):
+                        mx = 0
+                    idx[qid] = {
+                        'family': 'spchallenge',
+                        'schedule': str(row.get('zF6QIY2r', '')),
+                        'cond': cond,
+                        'param': param.strip(),
+                        'max': mx,
+                    }
+                meta = idx[qid]
+                if meta.get('cond') in ('24', '25'):
+                    title = str(row.get('G4L0YIB2') or '').lower()
+                    is_elem = meta.get('cond') == '25' or 'element chain' in title or '엘리먼트 체인' in title
+                    scope = (
+                        'turn' if any(s in title for s in ('1 turn', 'one turn', '1ターン', '１ターン', '1턴')) else
+                        'battle' if 'in a quest' in title else 'total'
+                    )
+                    meta['chain'] = ('element' if is_elem else 'all', scope)
+            # Also upgrade any already-loaded F_SP_CHALLENGE_MST rows whose Korean title says '1턴'
+            tables_groups = _cached_sp_challenge_tables().get('groups') or {}
+            for rows in tables_groups.values():
+                for row in rows:
+                    qid = str(row.get('V36ygRYs', ''))
+                    meta = idx.get(qid)
+                    if meta and meta.get('cond') in ('24', '25'):
+                        title = str(row.get('G4L0YIB2') or '').lower()
+                        if '1턴' in title:
+                            cur_chain = meta.get('chain')
+                            kind_c = cur_chain[0] if isinstance(cur_chain, tuple) and cur_chain else ('element' if meta['cond'] == '25' else 'all')
+                            meta['chain'] = (kind_c, 'turn')
+            _v021_index_applied[0] = True
+        return idx
+
+    fp._quest_index = _v021_quest_index
+    if hasattr(pl, '_quest_index'):
+        pl._quest_index = _v021_quest_index
+
+    _orig_quest_reward = fp._quest_reward
+
+    def _v021_quest_reward(quest_id: str) -> list:
+        rew = _orig_quest_reward(quest_id)
+        if rew:
+            return rew
+        row = (v021_overlay.get('by_qid') or {}).get(str(quest_id))
+        if row and row.get('dX6cor8j'):
+            return _parse_sp_reward_string(row['dX6cor8j'])
+        return []
+
+    fp._quest_reward = _v021_quest_reward
 
     def sp_challenge_picked():
         if fp.State.player is None:
@@ -331,7 +548,44 @@ def install(server):
     def claim_sp_challenge(spec, reply_id, plaintext=None):
         if reply_id == fp.SP_CHALLENGE_CLAIM_REQUEST:
             reset_regular(fp.State.player)
-        return original_claim(spec, reply_id, plaintext)
+        out = original_claim(spec, reply_id, plaintext)
+        player = fp.State.player
+        if reply_id != fp.SP_CHALLENGE_CLAIM_REQUEST or player is None or getattr(player, 'mode', '') == 'frozen':
+            return out
+        # Award panel full-clear bonus (9/9 claimed) for converted Rookie & 5th Anniversary panels (91001..91006).
+        full_clear_map = v021_overlay.get('full_clear') or {}
+        if full_clear_map:
+            tables_groups = fp.sp_challenge_tables().get('groups') or {}
+            extra_granted = []
+            for gid, reward_str in full_clear_map.items():
+                bonus_key = fp._progress_key('claimed_full', gid, 'all')
+                if player.progress_value(bonus_key):
+                    continue
+                g_rows = tables_groups.get(gid) or ()
+                if not g_rows:
+                    continue
+                qids = [str(r.get(fp.SP_CHALLENGE_ID, '')) for r in g_rows if r.get(fp.SP_CHALLENGE_ID)]
+                if qids and all(player.progress_value(fp._progress_key('claimed', gid, qid)) for qid in qids):
+                    rewards = _parse_sp_reward_string(reward_str)
+                    creditable = [r for r in rewards if player._can_credit(r)]
+                    if creditable:
+                        credited = player._grant_items(creditable)
+                        if credited:
+                            player.bump_progress(bonus_key, 1, cap=1, what=f'panel full clear {gid}')
+                            extra_granted.extend(credited)
+                            title = names.get(gid) or ('패널 ' + gid)
+                            try:
+                                player.deliver_mail(
+                                    title + ' 전체 달성 보상', [],
+                                    message=f'{title} {len(qids)}/{len(qids)} 전체 달성 보상이 인벤토리에 지급되었습니다.',
+                                )
+                            except Exception:  # noqa: BLE001
+                                pass
+            if extra_granted and isinstance(out, dict):
+                player.dirty = True
+                out = dict(out)
+                out = _project_reward_groups_to_reply(player, extra_granted, out)
+        return out
 
     def apply_progress(spec, reply_id, plaintext=None):
         reset_regular(fp.State.player)      # before scoring, so a new window's first clears are kept
@@ -395,7 +649,21 @@ def install(server):
                     queue.append((nxt, depth + 1))
         return 0
 
+    def _mission_aliases(mid_str: str) -> set:
+        out_set = {str(mid_str)}
+        try:
+            import jp_battle_source as _jbs
+            rm = _jbs._load_gl_remap()
+            if mid_str in rm['mission_orig_to_new']:
+                out_set.add(rm['mission_orig_to_new'][mid_str])
+            if mid_str in rm['mission_new_to_orig']:
+                out_set.add(rm['mission_new_to_orig'][mid_str])
+        except Exception:  # noqa: BLE001
+            pass
+        return out_set
+
     orig_player_progress = fp.player_progress
+    _in_cond65 = set()
 
     def player_progress(quest_id, meta):
         stored = orig_player_progress(quest_id, meta)
@@ -404,8 +672,50 @@ def install(server):
             return stored
         code = str(meta.get('cond') or '')
         param = str(meta.get('param') or '').strip()
-        if code == '79' and param.isdigit():
-            if param in ((player.data.get('progress') or {}).get('cleared_missions') or ()):
+        cleared_set = {str(m) for m in ((player.data.get('progress') or {}).get('cleared_missions') or ())}
+
+        if code in ('15', '42') and param and param != '*':
+            targets = [p.strip() for p in param.split('@') if p.strip()]
+            if targets:
+                matched = sum(1 for t in targets if _mission_aliases(t) & cleared_set)
+                if matched > 0:
+                    mx_val = int(meta.get('max') or 0)
+                    stored = max(stored, 1 if mx_val == 1 else matched)
+        elif code == '65' and param:
+            if ':' in param:
+                # Group-clear count: 65:<sched_id>:<target_gid> (e.g. 65:55720:5572, 65:15010:1501)
+                target_gid = param.rsplit(':', 1)[-1].strip()
+                if target_gid and target_gid not in _in_cond65:
+                    _in_cond65.add(target_gid)
+                    try:
+                        g_rows = (fp.sp_challenge_tables().get('groups') or {}).get(target_gid) or ()
+                        idx = fp._quest_index()
+                        done_cnt = 0
+                        for q in g_rows:
+                            sub_qid = str(q.get(fp.SP_CHALLENGE_ID, ''))
+                            if not sub_qid or sub_qid == str(quest_id):
+                                continue
+                            sub_meta = idx.get(sub_qid) or {}
+                            if str(sub_meta.get('cond') or '') == '65':
+                                continue
+                            if player.progress_value(fp._progress_key('claimed', target_gid, sub_qid)):
+                                done_cnt += 1
+                            else:
+                                sub_mx = int(sub_meta.get('max') or 0)
+                                if sub_mx and player_progress(sub_qid, sub_meta) >= sub_mx:
+                                    done_cnt += 1
+                        stored = max(stored, done_cnt)
+                    finally:
+                        _in_cond65.discard(target_gid)
+            else:
+                # GL mission-clear targets: 65:<mid> or 65:<mid1>@<mid2> (honoring gl_remap served/orig IDs)
+                targets = [p.strip() for p in param.split('@') if p.strip()]
+                if targets:
+                    matched = sum(1 for t in targets if _mission_aliases(t) & cleared_set)
+                    if matched > 0:
+                        stored = max(stored, matched)
+        elif code == '79' and param.isdigit():
+            if _mission_aliases(param) & cleared_set:
                 stored = max(stored, 1)
         elif code == '54' and param.isdigit():
             fam = _unit_class_up_family(param)
@@ -445,8 +755,8 @@ def install(server):
         mod.serve_sp_challenge = serve_sp_challenge
         mod.claim_sp_challenge = claim_sp_challenge
         mod.apply_progress = apply_progress
-    print('JP compat: sp challenge groups %s, JP tabs, names, ticker cleared, regular reset every %dh (utc offset %ds, window %s)'
-          % (','.join(g for g, _, _ in GROUPS), RESET_HOURS, _utc_offset(), _window()), flush=True)
+    print('JP compat: sp challenge groups %d (5 tabs: regular/event/beginner/permanent/character), names, ticker cleared, regular reset every %dh (utc offset %ds, window %s)'
+          % (len(GROUPS), RESET_HOURS, _utc_offset(), _window()), flush=True)
     install_unit_mix_batch(server)
     install_story_switches(server)
     install_scene_waves(server)
@@ -477,6 +787,7 @@ def install(server):
     install_dungeon_key_drops(server)
     install_steal_rewards(server)
     install_challenge_item_sync(server)
+    install_v021_gl_events(server)
     install_esper_switch_fix(server)
     import jp_login_bonus
     jp_login_bonus.install(server)
@@ -553,6 +864,45 @@ def install(server):
         jp_home_features.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP home features NOT installed (%r)' % (exc,), flush=True)
+    # Reconcile late-appended Vortex 0xkoNP8U rows (e.g. jp_equip_grow area 786 with legacy qnUhs32P='11')
+    # to the authoritative v0.2.1 5x5 wire & contiguous order.
+    try:
+        import jp_event_archive as _jea_post
+        if not getattr(fp.serve_event_gate, '_jp_v021_wire_reconciled', False):
+            _prev_gate = fp.serve_event_gate
+            _active_areas = _jea_post.selected_area_ids()
+
+            def _reconcile_v021_gate_wires(spec, reply_id=None, _inner=_prev_gate):
+                out = _inner(spec, reply_id=reply_id)
+                if not isinstance(out, dict):
+                    return out
+                rows = out.get('0xkoNP8U')
+                if not isinstance(rows, list) or not rows:
+                    return out
+                changed = False
+                new_rows = []
+                for r in rows:
+                    if isinstance(r, dict):
+                        aid = str(r.get('uv60hgDW') or '')
+                        if aid in _active_areas and str(r.get('qnUhs32P') or '') != '5':
+                            want_wire = _jea_post.wire_for(aid)
+                            want_ord = str(_jea_post.order_for(aid))
+                            if want_wire and (r.get('qnUhs32P') != want_wire or str(r.get('3sv5cRfH') or '') != want_ord):
+                                r = dict(r)
+                                r['qnUhs32P'] = want_wire
+                                r['3sv5cRfH'] = want_ord
+                                changed = True
+                    new_rows.append(r)
+                if changed:
+                    out = dict(out)
+                    out['0xkoNP8U'] = new_rows
+                return out
+
+            _reconcile_v021_gate_wires._jp_v021_wire_reconciled = True
+            fp.serve_event_gate = _reconcile_v021_gate_wires
+            pl.serve_event_gate = _reconcile_v021_gate_wires
+    except Exception as exc:  # noqa: BLE001
+        print('JP compat: v0.2.1 gate wire reconcile skipped (%r)' % (exc,), flush=True)
     try:
         import jp_parade_rewards
         jp_parade_rewards.install(server)
@@ -605,6 +955,7 @@ def install(server):
     jp_arena.install()
     import jp_unit_fixes
     jp_unit_fixes.install_brave_shift_persistence()
+    _install_groups_fastpath_and_cache()
     install_esper_ore_sell_price()
     install_item_stack_autosell()
     # Keep HOME mail (t8TPs6o2 / QB47tpMF.Ei5Kx2Bb) and mission (NI12Hvxy / WS1g0ECn) badges current on every reply.
@@ -617,7 +968,10 @@ def install(server):
         if reply_id is None and args:
             reply_id = args[0]
         if (not isinstance(out, dict) or not out or fp.State.player is None
-                or str(reply_id) in ('f8kXGWy0', '5g0vWZFq', 'P6pTz4WA', '75fYdNxq')):
+                or str(reply_id) in (
+                    'f8kXGWy0', '5g0vWZFq', 'P6pTz4WA', '75fYdNxq',
+                    'X07iYtp5', '2eK5Vkr8', '4rjw5pnv', 'AJhnI37s',
+                )):
             return out
         out = dict(out)
         counters = fp.State.player.mail_counters()
@@ -637,6 +991,7 @@ def install(server):
 
     cs.reply_pipeline = _sync_home_badges
     pl.reply_pipeline = _sync_home_badges
+    install_vision_card_live_sync(server)
     import os as _os
     if _os.environ.get('EXVIUS_DEV_HOT_RELOAD') != '1':
         try:
@@ -1587,11 +1942,33 @@ def install_story_units(server):
 
 
 def install_story_switches(server):
+    import threading
     import ffbe_player as fp
     import ffbe_pipeline as pl
     from player_state import switch_position
     locked = {sid: switch_position(sid) for sid in STORY_LOCKED}
+    locked_positions = frozenset(pos for pos in locked.values() if pos)
     original = fp.serve_switches
+    tls = threading.local()
+    install_lock = threading.Lock()
+
+    def _ensure_switch_guard(p):
+        if getattr(p, '_jp_story_switch_guarded', False):
+            return
+        with install_lock:
+            if getattr(p, '_jp_story_switch_guarded', False):
+                return
+            orig_grant = p.grant_switch
+
+            def guarded_grant(stype, index):
+                if getattr(tls, 'in_serve_switches', 0) > 0:
+                    pos = (str(stype), int(index))
+                    if pos in locked_positions and int(index) not in p.switches.get(str(stype), set()):
+                        return  # the forced Vortex grant; the story sets this flag itself
+                return orig_grant(stype, index)
+
+            p.grant_switch = guarded_grant
+            p._jp_story_switch_guarded = True
 
     def serve_switches(spec, reply_id=None):
         p = fp.State.player
@@ -1599,17 +1976,12 @@ def install_story_switches(server):
             return original(spec, reply_id)
         if sync_story_recipes(p):
             fp.State.state_dirty = True
-        real = p.grant_switch
-        def grant(stype, index):
-            pos = (str(stype), int(index))
-            if pos in locked.values() and int(index) not in p.switches.get(str(stype), set()):
-                return              # the forced Vortex grant; the story sets this flag itself
-            return real(stype, index)
-        p.grant_switch = grant
+        _ensure_switch_guard(p)
+        tls.in_serve_switches = getattr(tls, 'in_serve_switches', 0) + 1
         try:
             return original(spec, reply_id)
         finally:
-            del p.grant_switch
+            tls.in_serve_switches -= 1
 
     fp.serve_switches = serve_switches
     pl.serve_switches = serve_switches
@@ -2153,6 +2525,39 @@ _MAP_EVENT_RES_CACHE = None
 _MISSION_MULTI_RES_CACHE = None
 _CUTSCENE_EXPLORATION_MIDS = frozenset(('1910800', '11315101'))
 
+# Binary-verified (event.bin 0x77 progress transitions <-> map.bin submap signatures)
+# scene CPK -> map CPK pairings for 1910800 (excludes dungeon 19107 battle map 182010700.cpk)
+# and 5 reversed multi-map story-event sets (12 missions) scrambled by numeric maps.sort().
+_SCENE_MAP_OVERRIDES = {
+    # 1910800 (Season 1 Finale: 암흑 공간 · 동료와 함께)
+    '182010801.cpk': '182010800.cpk',
+    '182010802.cpk': '182010810.cpk',
+    '182010803.cpk': '182010820.cpk',
+    '182010804.cpk': '182010830.cpk',
+    '182010805.cpk': '182010800.cpk',
+    # Story Event set 1 (4030458 / 7330808 / 52900808)
+    '733080801.cpk': '111010200.cpk',
+    '733080802.cpk': '151010300.cpk',
+    '733080803.cpk': '131010900.cpk',
+    '733080804.cpk': '121020200.cpk',
+    '733080805.cpk': '122010100.cpk',
+    # Story Event set 2 (4030470 / 7331006 / 52901006)
+    '733100101.cpk': '111010200.cpk',
+    '733100102.cpk': '111010100.cpk',
+    # Story Event set 3 (7250101 / 51550101)
+    '725010101.cpk': '142010300.cpk',
+    '725010102.cpk': '112010600.cpk',
+    '725010103.cpk': '121020200.cpk',
+    '725010104.cpk': '131020100.cpk',
+    '725010105.cpk': '142020200.cpk',
+    # Story Event set 4 (7460808 / 52400808)
+    '746080801.cpk': '112010600.cpk',
+    '746080802.cpk': '111020200.cpk',
+    # Story Event set 5 (7600201 / 52600201)
+    '760020101.cpk': '760010100.cpk',
+    '760020102.cpk': '151010500.cpk',
+}
+
 
 def _cpk_stem(row: dict) -> str:
     from pathlib import PurePosixPath
@@ -2192,27 +2597,32 @@ def _build_progress_resources(
         ):
             maps.reverse()
 
+    maps_by_name = {m.get('pJ56sAEo'): m for m in maps if m.get('pJ56sAEo')}
     unique_map_prefixes = len({_cpk_stem(m)[:-2] for m in maps if len(_cpk_stem(m)) >= 3}) == len(maps)
     groups = []
     for idx, scene in enumerate(scenes):
-        stem = _cpk_stem(scene)
-        exact = [
-            m for m in maps
-            if len(stem) >= 3 and len(_cpk_stem(m)) >= 3
-            and stem.isdecimal() and _cpk_stem(m).isdecimal()
-            and _cpk_stem(m)[:-2] == stem[:-2]
-        ] if unique_map_prefixes else []
-        if exact:
-            base = exact[0]
-        elif len(maps) == len(scenes):
-            base = maps[idx]
+        override_map = _SCENE_MAP_OVERRIDES.get(scene.get('pJ56sAEo') or '')
+        if override_map and override_map in maps_by_name:
+            base = maps_by_name[override_map]
         else:
-            preceding = [
+            stem = _cpk_stem(scene)
+            exact = [
                 m for m in maps
-                if stem.isdecimal() and _cpk_stem(m).isdecimal()
-                and int(_cpk_stem(m)) <= int(stem)
-            ]
-            base = max(preceding, key=lambda m: int(_cpk_stem(m))) if preceding else (maps[0] if maps else None)
+                if len(stem) >= 3 and len(_cpk_stem(m)) >= 3
+                and stem.isdecimal() and _cpk_stem(m).isdecimal()
+                and _cpk_stem(m)[:-2] == stem[:-2]
+            ] if unique_map_prefixes else []
+            if exact:
+                base = exact[0]
+            elif len(maps) == len(scenes):
+                base = maps[idx]
+            else:
+                preceding = [
+                    m for m in maps
+                    if stem.isdecimal() and _cpk_stem(m).isdecimal()
+                    and int(_cpk_stem(m)) <= int(stem)
+                ]
+                base = max(preceding, key=lambda m: int(_cpk_stem(m))) if preceding else (maps[0] if maps else None)
         groups.append(([base] if base else []) + [scene] + common)
     if roundtrip:
         groups.append(groups[0])
@@ -2927,7 +3337,16 @@ def install_shop(server):
         data = _json.load(fh)
     with open(os.path.join(here, 'jp_shops.json'), encoding='utf-8') as fh:
         jp_shops = _json.load(fh)
-    names = jp_shops['names']
+    gl_perm_path = os.path.join(here, 'gl_permanent_shops.json')
+    try:
+        with open(gl_perm_path, encoding='utf-8') as fh:
+            gl_perm_shops = _json.load(fh)
+    except (OSError, ValueError):
+        gl_perm_shops = {'shops': [], 'names': {}}
+    names = dict(jp_shops['names'])
+    for k_name, v_name in (gl_perm_shops.get('names') or {}).items():
+        if v_name:
+            names.setdefault(str(k_name), str(v_name))
     valid = {int(k): set(v) for k, v in data['kinds'].items()}
     conflict = set(data['conflict_units'])
     original = sc.catalogue
@@ -2941,14 +3360,20 @@ def install_shop(server):
         ids = valid.get(kind)
         return ids is None or iid in ids     # kinds without a JP table (lapis 50, gil 30, ...) are kept
 
-    shop_meta = {'owned_did': '851000100', 'event_dids': set(), 'did_to_bid': {}}
+    shop_meta = {'owned_did': '851000100', 'event_dids': set(), 'did_to_bid': {}, 'gl_perm_dids': set()}
 
     @lru_cache(maxsize=1)
     def catalogue():
         details, products, offers = original()
+        # Upstream permanent_shops.json generates 850001003..850001016 (Obnixus/Xenostone); we serve them
+        # cleanly via gl_permanent_shops.json (with Korean titles, non-colliding IDs & GL-1074 fallback),
+        # while merging GL EX Coin (850001001) and Daily Coin (850001002) with existing v0.2.0 lineups.
+        upstream_gl_cow_dids = {str(850001003 + i) for i in range(14)}
         dropped = {}
         kept_offers = {}
         for pid, offer in offers.items():
+            if str(offer.get('detail') or '') in upstream_gl_cow_dids:
+                continue
             bad = [(r['kind'], r['id']) for r in offer['rewards'] if not known(r['kind'], r['id'])]
             kind, currency = offer['cost']
             if not known(kind, currency):
@@ -2971,7 +3396,7 @@ def install_shop(server):
         if vip_unlimited:
             print('JP compat: VIP shop limits removed on %d product(s)' % vip_unlimited, flush=True)
         live = {str(p['3X1gLufw']) for p in kept_products}
-        kept_details = [d for d in details if str(d['3X1gLufw']) in live]
+        kept_details = [dict(d) for d in details if str(d['3X1gLufw']) in live]
         titles = {'VIP Shop': 'VIP 상점', 'EX Coin Shop': 'EX 코인 상점', 'Daily Coin Shop': '데일리 코인 상점'}
         cost_of = {o['detail']: o['cost'] for o in kept_offers.values()}
         for d in kept_details:
@@ -2984,6 +3409,64 @@ def install_shop(server):
         print('JP compat: exchange shops %d/%d, offers %d/%d kept (dropped %d: %s)'
               % (len(kept_details), len(details), len(kept_offers), len(offers), len(dropped),
                  ', '.join('%s=%s' % (pid, bad) for pid, bad in list(dropped.items())[:12])), flush=True)
+
+        # --- v0.2.1 GL 16 Permanent Shops (EX Coin, Daily Coin, 13 Obnixus incl. Volt, Xenostone) ---
+        # Merge EX Coin (850001001) & Daily Coin (850001002) preserving all existing v0.2.0 products,
+        # and add the 14 CoW/Obnixus/Xenostone permanent shops under non-colliding 852000001..852000014.
+        gl_perm_d, gl_perm_p = [], []
+        kept_details_by_did = {str(d['3X1gLufw']): d for d in kept_details}
+        gl_perm_count = 0
+        for s_idx, gshop in enumerate(gl_perm_shops.get('shops') or ()):
+            did = str(gshop.get('detail_id') or '')
+            cur = gshop.get('currency') or [20, '0']
+            cur_kind, cur_id = int(cur[0]), str(cur[1])
+            cat_str = str(gshop.get('category') or 4)
+            monthly = gshop.get('reset_months') or False
+            if gshop.get('merge_with_existing') and did in kept_details_by_did:
+                # Merge cleanly into existing 850001001 / 850001002 while keeping all v0.2.0 items.
+                d_row = kept_details_by_did[did]
+                d_row['6uvHX2JG'] = str(gshop.get('name') or d_row.get('6uvHX2JG') or '')
+                d_row['JV8AIH3n'] = cat_str
+                d_row['0GgK6ytT'] = '%d:%s' % (cur_kind, cur_id)
+                existing_rewards = set()
+                for p in kept_products:
+                    if str(p.get('3X1gLufw')) == did:
+                        existing_rewards.add(str(p.get('P4puB2ch') or ''))
+                for pid, offer in list(kept_offers.items()):
+                    if str(offer.get('detail')) == did:
+                        kept_offers[pid] = dict(offer, cost=(cur_kind, cur_id), monthly=monthly)
+                for pos, row in enumerate(gshop.get('products') or ()):
+                    rew_str = str(row['reward'])
+                    if rew_str in existing_rewards:
+                        continue
+                    pid = str(960000000 + s_idx * 1000 + pos)
+                    limit = int(row['limit'])
+                    gl_perm_p.append({'jPV7Xc4N': pid, '3X1gLufw': did, 'P4puB2ch': rew_str,
+                                      'e4mG8jTc': str(row['price']), 'uYcL8IQ1': str(-1 if limit == 2147483647 else limit),
+                                      'Z0EN6jSh': '0', '6uvHX2JG': '', 'VjJQ51uG': sc.START, 'm8ivD4NX': sc.END,
+                                      'fbcj5Aq9': '', 'JasF1S3u': ''})
+                    kept_offers[pid] = {'detail': did, 'rewards': sc.parse(rew_str), 'cost': (cur_kind, cur_id),
+                                        'price': int(row['price']), 'limit': limit, 'monthly': monthly}
+                    existing_rewards.add(rew_str)
+                gl_perm_count += 1
+            elif did:
+                gl_perm_d.append({'3X1gLufw': did, 'X1IuZnj2': '0', 'JV8AIH3n': cat_str,
+                                  'Z0EN6jSh': '0', 'fSxqkF10': '0', 'uYcL8IQ1': '-1',
+                                  '6uvHX2JG': str(gshop.get('name') or ''),
+                                  'VjJQ51uG': sc.START, 'm8ivD4NX': sc.END,
+                                  '0GgK6ytT': '%d:%s' % (cur_kind, cur_id)})
+                for pos, row in enumerate(gshop.get('products') or ()):
+                    pid = str(960000000 + s_idx * 1000 + pos)
+                    rew_str = str(row['reward'])
+                    limit = int(row['limit'])
+                    gl_perm_p.append({'jPV7Xc4N': pid, '3X1gLufw': did, 'P4puB2ch': rew_str,
+                                      'e4mG8jTc': str(row['price']), 'uYcL8IQ1': str(-1 if limit == 2147483647 else limit),
+                                      'Z0EN6jSh': '0', '6uvHX2JG': '', 'VjJQ51uG': sc.START, 'm8ivD4NX': sc.END,
+                                      'fbcj5Aq9': '', 'JasF1S3u': ''})
+                    kept_offers[pid] = {'detail': did, 'rewards': sc.parse(rew_str), 'cost': (cur_kind, cur_id),
+                                        'price': int(row['price']), 'limit': limit, 'monthly': monthly}
+                gl_perm_count += 1
+
         # JP permanent shops (jp_shops.json, made by build/make_jp_shops.py from saved guide pages) go first.
         add_d, add_p = [], []
         for index, shop in enumerate(jp_shops['shops']):
@@ -3002,8 +3485,8 @@ def install_shop(server):
                 kept_offers[pid] = {'detail': did, 'rewards': sc.parse(row['reward']), 'cost': (kind, str(currency)),
                                     'price': int(row['price']), 'limit': limit,
                                     'monthly': shop['reset_months'] or False}
-        all_d = add_d + kept_details
-        all_p = add_p + kept_products
+        all_d = add_d + kept_details + gl_perm_d
+        all_p = add_p + kept_products + gl_perm_p
 
         # --- Fragment Select Ticket Exchange (20:106213510, smart grouping in category 5) -----------
         # 507 JP unit fragments (250*), 1 ticket = 5 fragments, unlimited.
@@ -3108,6 +3591,7 @@ def install_shop(server):
         e_idx = 0
         owned_did = '851000100'
         event_dids = set()
+        gl_perm_dids = set()
         for d in all_d:
             old_did = str(d.get('3X1gLufw') or '')
             if old_did in fixed_map:
@@ -3118,10 +3602,28 @@ def install_shop(server):
                 used_urls.add(new_did)
                 if old_did == '851000100':
                     owned_did = new_did
+            elif old_did.startswith('852000'):
+                # v0.2.1 GL CoW/Obnixus/Xenostone shops: non-colliding BannerMst type-18
+                # URL+bid from event_pool, never touching fixed_map (851000004/850001001/850001002);
+                # tracked in gl_perm_dids so entry() smart-filters them by currency balance (> 0).
+                while e_idx < len(event_pool) and event_pool[e_idx][0] in used_urls:
+                    e_idx += 1
+                if e_idx < len(event_pool):
+                    new_did, bid = event_pool[e_idx]
+                    e_idx += 1
+                    used_urls.add(new_did)
+                else:
+                    new_did, bid = old_did, str(d.get('fSxqkF10') or '0')
+                gl_perm_dids.add(new_did)
             elif old_did.startswith('850000') and str(d.get('JV8AIH3n')) == '5' and e_idx < len(event_pool):
-                new_did, bid = event_pool[e_idx]
-                e_idx += 1
-                used_urls.add(new_did)
+                while e_idx < len(event_pool) and event_pool[e_idx][0] in used_urls:
+                    e_idx += 1
+                if e_idx < len(event_pool):
+                    new_did, bid = event_pool[e_idx]
+                    e_idx += 1
+                    used_urls.add(new_did)
+                else:
+                    new_did, bid = old_did, str(d.get('fSxqkF10') or '0')
                 event_dids.add(new_did)
             else:
                 new_did, bid = old_did, str(d.get('fSxqkF10') or '0')
@@ -3145,6 +3647,7 @@ def install_shop(server):
         shop_meta['owned_did'] = owned_did
         shop_meta['event_dids'] = event_dids
         shop_meta['did_to_bid'] = did_to_bid
+        shop_meta['gl_perm_dids'] = gl_perm_dids
 
         # Normalize unit(10) and Vision Card(27) shop reward tuples so GachaSelectProductMst::
         # setAnalyzeTargetInfo always populates targetLv (+0xe8) >= 1 instead of 0 (which crashes
@@ -3277,6 +3780,7 @@ def install_shop(server):
 
         owned_did = shop_meta['owned_did']
         event_dids = shop_meta['event_dids']
+        gl_perm_dids = shop_meta['gl_perm_dids']
         did_to_bid = shop_meta['did_to_bid']
 
         owned_frags = _owned_fragment_ids(player) if (not req_cat or req_cat == '5') else set()
@@ -3302,8 +3806,9 @@ def install_shop(server):
                 owned_pids = set(matched)
                 d = dict(d)
                 d['6uvHX2JG'] = '보유 유닛 (%d종)' % len(owned_pids)
-            elif did in event_dids:
-                # Hide past-event fragment shops when the player holds 0 of that event's currency.
+            elif did in event_dids or did in gl_perm_dids:
+                # Hide past-event fragment shops and GL CoW/Obnixus/Xenostone shops when the player
+                # holds 0 of that shop's currency.
                 cur = str(d.get('0GgK6ytT') or '').split(':')
                 if len(cur) == 2 and cur[0].isdigit():
                     if player.item_count(int(cur[0]), cur[1]) <= 0:
@@ -3380,10 +3885,38 @@ def install_shop(server):
         gil = int(gil) + sum(int(r['count']) for r in materials if int(r['kind']) == 30)
         return pay(rest, gil)
 
+    # Allow v0.2.1 GL permanent-shop & GL-exclusive Gil-shop reward IDs to pass purchase validation
+    # even before Track 3 merges the GL master tables into mst_decoded/, while keeping unknown IDs refused.
+    gl_shop_reward_keys = set()
+    for gshop in list(gl_perm_shops.get('shops') or ()) + list(jp_shops.get('shops') or ()):
+        for gprod in (gshop.get('products') or ()):
+            for part in str(gprod.get('reward') or '').split(','):
+                bits = part.strip().split(':')
+                if len(bits) >= 2 and bits[0].isdigit():
+                    rk, rid = int(bits[0]), bits[1]
+                    if rk == 10 and rid in conflict:
+                        continue
+                    if known(rk, rid):
+                        gl_shop_reward_keys.add((rk, rid))
+
+    import exvius_actions_shops as _eas_ref
+    orig_sc_rewards = sc._rewards
+
+    def _v021_sc_rewards(rows):
+        for row in rows:
+            try:
+                orig_sc_rewards([row])
+            except _eas_ref.Refused:
+                rk, rid = int(row.get('kind', 0) or 0), str(row.get('id', '') or '')
+                if (rk, rid) in gl_shop_reward_keys and rk in (20, 21, 22, 23, 26, 27, 30, 50, 51):
+                    continue
+                raise
+
     sc.catalogue = catalogue
     sc.entry = entry
     sc.labels = labels
     sc._pay = _pay
+    sc._rewards = _v021_sc_rewards
     try:
         install_jp_gl_reward_guards(valid=valid, conflict=conflict)
     except Exception as exc:  # noqa: BLE001
@@ -3776,27 +4309,15 @@ JP_GATE_SAFE_ART = frozenset((
 # therefore takes its by_area banner like every other row; the raid screens keep the raid background below.
 JP_RAID_RANKING_BG = {'734': 'raid_king_mog.png'}
 
-# GateScene 4 main tabs. The id is the value the client compares in `GateScene::setLayoutList` (`libgame.so`
-# 0x1bdd904: `cmp w9,[cond+0x28]`), i.e. `SpDungeonCondMst.qnUhs32P`. In the 4-tab layout (이벤트/육성/강적/스페셜)
-# GATE_TAB_INFO 0x257e9dc is patched to (0,1),(1,5),(2,3),(3,4) and main tab 2 (복각) is retired. All three
-# always-open tabs use sub-tab bars with patched wire formula `10 * m_selectedMainTabIndex + 1 + m_selectedSubTabIndex`:
-#
-#   main index 0 (이벤트):  qnUhs32P == GATE_TAB_INFO[0] -> 1
-#   main index 1 (육성):    11..12 (0=육성, 1=브레이브)
-#   main index 2 (강적):    21..23 (0=강림·보스, 1=무기, 2=강화)
-#   main index 3 (스페셜):  31..33 (0=다크 비전즈, 1=크로니클, 2=캐릭터·기타)
-#
-# `setLayoutSubTab` 0x1be0ecc builds 2 sub-tabs on index 1 and 3 sub-tabs on indices 2/3; `touchEnded` zeroes
-# `m_selectedSubTabIndex` on main-tab switch, so each tab opens on its FIRST sub-tab (11 / 21 / 31).
-# Per-area ids are authored in jp_event_groups.json (`tab`, `sub`) by build/make_jp_event_groups.py; the rules
-# below are only the fallback for an unknown/missing data file. `_jp_gate_tab` consults the archive first.
+# GateScene native 5x5 tabs (v0.2.1): 5 main tabs (FFBE | FF 시리즈 | 콜라보 | 육성 | 강적)
+# x 5 sub-tabs each = 25 sub-tabs. Wire formula: wire = 11 + 10*main + sub (11..55).
 JP_EVENT_TAB_RULES = {
-    'exact': {'734': '1'},                   # the live raid -> 이벤트 (kept exactly as it ships today)
-    'name_contains': (),                     # no name heuristic here: the archive owns tab-special/strong/train
-    'default': '1',                          # unknown area -> 이벤트
+    'exact': {'734': '1'},
+    'name_contains': (),
+    'default': '1',
 }
-# Semantic main tab (jp_event_groups `tab`) -> the first qnUhs32P value the client compares (`10*main+1`).
-JP_GATE_WIRE_TAB = {'1': '1', '5': '11', '3': '21', '4': '31'}
+# 1-based semantic main tab ('1'..'5') -> first wire code for sub=0 (`11 + 10*(tab-1)`).
+JP_GATE_WIRE_TAB = {'1': '11', '2': '21', '3': '31', '4': '41', '5': '51'}
 
 # Reward kinds that must resolve in a shipped master before the JP client can draw the mail row. 10/20/22/26/27
 # go through the engine's own lookups (player_state.unit_mst/item_mst/emblem_mst/vision_card_mst, _can_credit
@@ -5067,24 +5588,18 @@ def _jp_gate_tab(area_row):
     return rules['default']
 
 
-JP_GATE_SUB_TABS = {'5': 2, '3': 3, '4': 3}  # sub-tab counts: 육성(2), 강적(3), 스페셜(3)
+JP_GATE_SUB_TABS = {'1': 5, '2': 5, '3': 5, '4': 5, '5': 5}  # native 5x5 sub-tabs on all 5 main tabs
 
 
 def _jp_gate_wire_tab(tab, sub=0):
-    """Semantic main tab id (1/3/4/5) (+ sub-tab index) -> the qnUhs32P value `GateScene::setLayoutList` compares.
-
-    육성(5 -> 11+sub), 강적(3 -> 21+sub), 스페셜(4 -> 31+sub) all have sub-tab bars (`10*main+1+sub`).
-    See JP_GATE_WIRE_TAB.
-    """
-    tab = str(tab or '')
-    wire = JP_GATE_WIRE_TAB.get(tab, tab or JP_EVENT_TAB)
+    """Semantic main tab id ('1'..'5') + sub-tab index (0..4) -> wire qnUhs32P (`11 + 10*(tab-1) + sub`, in '11'..'55')."""
+    tab = str(tab or '1')
+    base = JP_GATE_WIRE_TAB.get(tab, '11')
     try:
-        sub = int(sub or 0)
+        sub = max(0, min(4, int(sub or 0)))
     except (TypeError, ValueError):
         sub = 0
-    if tab in JP_GATE_SUB_TABS and 0 < sub < JP_GATE_SUB_TABS[tab]:
-        wire = str(int(wire) + sub)
-    return wire
+    return str(int(base) + sub)
 
 
 def _jp_gate_sub(area_row):
@@ -5291,8 +5806,10 @@ def _jp_gate_tab_rows(inner, selected):
             print('JP compat: gate tab override has no F_AREA_MST (%r); tabs left as served' % (exc,), flush=True)
         try:
             import jp_event_archive as archive
+            excluded_areas = archive.excluded_area_ids()
         except Exception:
             archive = None
+            excluded_areas = frozenset()
         changed = False
         rows = []
         seen_rm_areas = set()
@@ -5300,6 +5817,9 @@ def _jp_gate_tab_rows(inner, selected):
             area = str(row.get(area_tag)) if isinstance(row, dict) else ''
             if not isinstance(row, dict):
                 rows.append(row)
+                continue
+            if area in excluded_areas:
+                changed = True
                 continue
             if str(row.get('qo3PECw6') or '') in drop_to_keep:
                 changed = True
@@ -5311,17 +5831,18 @@ def _jp_gate_tab_rows(inner, selected):
                     changed = True
                     continue
                 seen_rm_areas.add(area)
-            # Outside the season selection only a GL-only name is rewritten, so the seal room's spd_* art
+            # Outside the active 960 selection only a GL-only name is rewritten, so the seal room's spd_* art
             # survives while a GL name can never reach the client anywhere.
             row, art_changed = _jp_gate_fix_art(row, full=area in served)
-            # `served` (this request's season selection), not the install-time tuple: with the archive on,
-            # `selected` is only ('734',) and every season area would keep the engine's single tab.
-            area_row = master.get(area) if area in served else None
-            if area_row is not None:
-                tab = _jp_gate_wire_tab(_jp_gate_tab(area_row), _jp_gate_sub(area_row))
-                if row.get(tab_tag) != tab:
+            if area in served:
+                wire = archive.wire_for(area) if archive is not None else None
+                if not wire:
+                    area_row = master.get(area)
+                    if area_row is not None:
+                        wire = _jp_gate_wire_tab(_jp_gate_tab(area_row), _jp_gate_sub(area_row))
+                if wire and row.get(tab_tag) != wire:
                     row = dict(row)
-                    row[tab_tag] = tab
+                    row[tab_tag] = wire
                     changed = True
             # PossibleCnt (oY0vAuE9, SpDungeonCondMst+0x174): a broken-piece mission is refused with
             # "挑戦回数が0になりました" when this is not above the challenged count (GateScene::touchEnded
@@ -5331,7 +5852,7 @@ def _jp_gate_tab_rows(inner, selected):
                 row = dict(row)
                 row['oY0vAuE9'] = '99'
                 changed = True
-            # Tile order inside a tab: release order from the archive (jp_event_archive.order_for).
+            # Tile order inside a sub-tab: contiguous 1..N cluster order (jp_event_archive.order_for).
             if area in served and archive is not None:
                 order = str(archive.order_for(area) or '')
                 if order and str(row.get('3sv5cRfH') or '') != order:
@@ -5529,14 +6050,16 @@ def install_events(server):
         if fp.State.player is None or reply_id not in fp.EVENT_GATE_CARRIERS:
             return _inner_gate(spec, reply_id)
         player = fp.State.player
-        season_id = str((getattr(player, 'data', None) or {}).get('event_archive') or '')
         rm_area = str(((getattr(player, 'data', None) or {}).get('exvius_rm') or {}).get('area') or '')
         in_len = len(spec.get('0xkoNP8U') or ()) if isinstance(spec, dict) else 0
-        ckey = (str(reply_id), season_id, rm_area, in_len, JP_EVENT_MISSION_LIMIT, len(fp.EVENT_GATE_CARRIERS))
+        # 5x5 native Vortex serves all 960 active areas regardless of legacy event_archive selection,
+        # so cache key omits season_id for instant 0ms HomeScene / SpDungeonTopScene reuse.
+        ckey = (str(reply_id), rm_area, in_len, JP_EVENT_MISSION_LIMIT, len(fp.EVENT_GATE_CARRIERS))
         cached = _GATE_BUNDLE_CACHE.get(ckey)
         if cached is not None:
             out = dict(spec) if isinstance(spec, dict) else {}
-            out.update(cached)
+            for k, v in cached.items():
+                out[k] = list(v) if isinstance(v, list) else v
             return out
         out = _inner_gate(spec, reply_id)
         if isinstance(out, dict):
@@ -5547,7 +6070,7 @@ def install_events(server):
                     seen.add(bid)
                     scheds.append({'fSxqkF10': bid, 'VjJQ51uG': '2020-01-01 00:00:00', 'm8ivD4NX': '2099-12-31 23:59:59'})
             out['jBL5XNf6'] = scheds
-            _GATE_BUNDLE_CACHE[ckey] = {k: out[k] for k in _GATE_TAGS if k in out}
+            _GATE_BUNDLE_CACHE[ckey] = {k: list(out[k]) if isinstance(out[k], list) else out[k] for k in _GATE_TAGS if k in out}
         return out
 
     fp.serve_event_gate = _cached_serve_event_gate
@@ -6706,7 +7229,7 @@ def _credit_mission_clear_1x4(player, mid, spec):
     if 20 in kinds:
         out['0dNXQa3R'] = player.item_rows()
     if 21 in kinds:
-        out['MBPCGT84'] = player.equip_item_rows()
+        out['MBPCGT84'] = _wire_equip_item_rows(player)
     if 22 in kinds:
         out['rL81fVUI'] = player.materia_rows()
     if 23 in kinds:
@@ -6909,6 +7432,9 @@ def install_esper_switch_fix(server):
             if converted > 0:
                 print('JP compat: load converted %d legacy raid coin(s) -> 20:%d'
                       % (converted, COMMON_RAID_COIN_ID), flush=True)
+            bf = backfill_cleared_mission_switches(loaded)
+            if bf > 0:
+                print('JP compat: load backfilled %d cleared mission switch(es)' % bf, flush=True)
             return loaded
 
         load_with_esper_repair._jp_esper_load_wrapped = True
@@ -7072,14 +7598,20 @@ def _exchange_currency_master_ids(ps) -> frozenset[str]:
     p_item = mst_root / 'F_ITEM_MST.ndjson'
     here = Path(__file__).resolve().parent
     p_shops = here / 'jp_shops.json'
+    p_gl_shops = here / 'gl_permanent_shops.json'
     p_gacha = here / 'gacha_authored.json'
 
-    key = (_file_sig(p_medal), _file_sig(p_ticket), _file_sig(p_item), _file_sig(p_shops), _file_sig(p_gacha))
+    key = (_file_sig(p_medal), _file_sig(p_ticket), _file_sig(p_item), _file_sig(p_shops), _file_sig(p_gl_shops), _file_sig(p_gacha))
     cached = _EXCHANGE_CURRENCY_IDS_CACHE
     if cached is not None and cached[0] == key:
         return cached[1]
 
-    ids: set[str] = {str(COMMON_RAID_COIN_ID), _FRAGMENT_SELECT_TICKET_ID}
+    ids: set[str] = {
+        str(COMMON_RAID_COIN_ID), _FRAGMENT_SELECT_TICKET_ID,
+        # v0.2.1 GL CoW / crafting orbs / Corundum Helm materials — never auto-sell
+        '1209001426', '1209001428', '1209002019', '1209001380', '1209001163',
+        '1209001433', '1209001434', '1209001435', '1209001436',
+    }
     ids.update(str(x) for x in LEGACY_RAID_COIN_IDS)
     _, mst_raids = _mst_item_meta_and_legacy_raids(ps)
     ids.update(mst_raids)
@@ -7105,16 +7637,17 @@ def _exchange_currency_master_ids(ps) -> frozenset[str]:
             if tid.isascii() and tid.isdigit():
                 ids.add(tid)
 
-    try:
-        shops_doc = _json.loads(p_shops.read_text(encoding='utf-8'))
-        for shop in (shops_doc.get('shops') or ()) if isinstance(shops_doc, dict) else ():
-            cur = shop.get('currency') if isinstance(shop, dict) else None
-            if isinstance(cur, (list, tuple)) and len(cur) == 2 and str(cur[0]) == '20':
-                cid = str(cur[1]).strip()
-                if cid.isascii() and cid.isdigit():
-                    ids.add(cid)
-    except Exception:  # noqa: BLE001
-        pass
+    for shop_path in (p_shops, p_gl_shops):
+        try:
+            shops_doc = _json.loads(shop_path.read_text(encoding='utf-8'))
+            for shop in (shops_doc.get('shops') or ()) if isinstance(shops_doc, dict) else ():
+                cur = shop.get('currency') if isinstance(shop, dict) else None
+                if isinstance(cur, (list, tuple)) and len(cur) == 2 and str(cur[0]) == '20':
+                    cid = str(cur[1]).strip()
+                    if cid.isascii() and cid.isdigit():
+                        ids.add(cid)
+        except Exception:  # noqa: BLE001
+            pass
 
     try:
         gacha_doc = _json.loads(p_gacha.read_text(encoding='utf-8'))
@@ -7290,6 +7823,311 @@ def _enforce_bag_total_slot_budget(ps, items: list, budget: int = _BAG_TOTAL_SLO
     return clamped
 
 
+_LOGIN_READONLY_BURST_IDS = frozenset(('X07iYtp5', '2eK5Vkr8', '4rjw5pnv', 'AJhnI37s'))
+
+
+def _install_groups_fastpath_and_cache():
+    """Cache PlayerState.groups() across the consecutive read-only login burst (X07iYtp5..AJhnI37s).
+
+    Every state mutation (_mutate()) or non-readonly request increments player._mut_seq and clears
+    the cache, guaranteeing stale groups can never be served after any mutation.
+    """
+    import player_state as ps
+
+    if not getattr(ps.PlayerState._mutate, '_jp_mut_seq_wrapped', False):
+        orig_mutate = ps.PlayerState._mutate
+
+        def _mutate(self):
+            self._mut_seq = getattr(self, '_mut_seq', 0) + 1
+            self._jp_groups_cache = None
+            return orig_mutate(self)
+
+        _mutate._jp_mut_seq_wrapped = True
+        ps.PlayerState._mutate = _mutate
+
+    if not getattr(ps.PlayerState.groups, '_jp_groups_cache_wrapped', False):
+        orig_groups = ps.PlayerState.groups
+
+        def _freeze(val):
+            if isinstance(val, dict):
+                return tuple((str(k), _freeze(v)) for k, v in sorted(val.items(), key=lambda kv: str(kv[0])))
+            if isinstance(val, list):
+                return tuple(_freeze(x) for x in val)
+            if isinstance(val, (set, frozenset)):
+                return tuple(sorted((_freeze(x) for x in val), key=repr))
+            return val
+
+        def _decks_fp(decks):
+            if not isinstance(decks, list):
+                return None
+            return (
+                len(decks),
+                tuple(
+                    (
+                        d.get('id'),
+                        d.get('name'),
+                        tuple(
+                            (m.get('member_type'), m.get('disp_order'), m.get('instance_id'))
+                            if isinstance(m, dict) else repr(m)
+                            for m in (d.get('members') or ())
+                        ),
+                    ) if isinstance(d, dict) else repr(d)
+                    for d in decks
+                ),
+            )
+
+        def _clone_groups(res):
+            return {
+                k: [dict(r) if isinstance(r, dict) else r for r in v] if isinstance(v, list) else v
+                for k, v in res.items()
+            }
+
+        def _state_cache_key(player):
+            data = player.data
+            mut_seq = getattr(player, '_mut_seq', 0)
+            if not isinstance(data, dict):
+                return (id(data), mut_seq)
+            cur = data.get('currencies')
+            cur_fp = (
+                cur.get('gil'),
+                cur.get('lapis_free'),
+                cur.get('lapis_paid'),
+                cur.get('friend_point'),
+            ) if isinstance(cur, dict) else None
+            rank = data.get('rank')
+            rank_fp = (
+                rank.get('level'),
+                rank.get('exp'),
+                rank.get('nrg'),
+                rank.get('nrg_regen_anchor_utc'),
+            ) if isinstance(rank, dict) else None
+            prof = data.get('profile')
+            prof_fp = (
+                prof.get('serial_login_count'),
+                prof.get('player_emblem_id'),
+                prof.get('message'),
+                prof.get('decorate_home_vc_id'),
+                prof.get('gift_id'),
+            ) if isinstance(prof, dict) else None
+            counts = data.get('counts')
+            counts_fp = _freeze(counts) if isinstance(counts, dict) else None
+            orbs = data.get('orbs')
+            orbs_fp = _freeze(orbs) if isinstance(orbs, dict) else None
+            ident = data.get('identity')
+            ident_fp = (ident.get('user_id'), ident.get('handle_name')) if isinstance(ident, dict) else None
+
+            roster = data.get('roster')
+            roster_fp = (
+                len(roster),
+                tuple(
+                    (
+                        u.get('instance_id'), u.get('master_id'), u.get('level'),
+                        u.get('exp'), u.get('total_exp'), u.get('lb_level'), u.get('lb_exp'),
+                        u.get('nv_ex_level'), u.get('limit_ex_lv'), u.get('unique_ex_lv'),
+                        u.get('storage_state'), u.get('brave_shift'),
+                        u.get('vision_card'), u.get('shift_vision_card'), u.get('skin_id'),
+                        u.get('first_get_unit_id'),
+                        _freeze(u.get('equipment')),
+                        _freeze(u.get('shift_equipment')),
+                        _freeze(u.get('materia')),
+                        _freeze(u.get('shift_materia')),
+                        _freeze(u.get('stat_pots')),
+                        _freeze(u.get('stat_doors')),
+                        _freeze(u.get('exbonus_stats')),
+                        _freeze(u.get('affinity_points')),
+                        _freeze(u.get('affinity_info')),
+                    ) if isinstance(u, dict) else repr(u)
+                    for u in roster
+                ),
+            ) if isinstance(roster, list) else None
+
+            inv = data.get('inventory')
+            if isinstance(inv, dict):
+                raw_items = inv.get('items')
+                if isinstance(raw_items, list):
+                    # Covers type-20 bag items, type-22 materia, type-23 important items, and type-60 recipes.
+                    items_all_fp = (
+                        len(raw_items),
+                        tuple(
+                            (str(it.get('item_type')), str(it.get('item_id')), it.get('count'))
+                            if isinstance(it, dict) else repr(it)
+                            for it in raw_items
+                        ),
+                    )
+                else:
+                    items_all_fp = None
+                equip = inv.get('equipment')
+                equip_fp = (
+                    len(equip),
+                    tuple(
+                        (str(e.get('item_id')), e.get('count')) if isinstance(e, dict) else repr(e)
+                        for e in equip
+                    ),
+                ) if isinstance(equip, list) else None
+                carry = inv.get('carry_items')
+                carry_fp = (
+                    len(carry),
+                    tuple(
+                        (c.get('disp_order'), c.get('item_id'), c.get('count'))
+                        if isinstance(c, dict) else repr(c)
+                        for c in carry
+                    ),
+                ) if isinstance(carry, list) else None
+            else:
+                items_all_fp = equip_fp = carry_fp = None
+
+            party = data.get('party')
+            if isinstance(party, dict):
+                special = party.get('special')
+                special_fp = (
+                    tuple(
+                        (
+                            str(kind),
+                            sp.get('active_deck'),
+                            _decks_fp(sp.get('decks')),
+                            _freeze(sp.get('beast_decks')),
+                        ) if isinstance(sp, dict) else (str(kind), repr(sp))
+                        for kind, sp in sorted(special.items(), key=lambda kv: str(kv[0]))
+                    )
+                    if isinstance(special, dict) else None
+                )
+                party_fp = (party.get('active_deck'), _decks_fp(party.get('decks')), special_fp)
+            else:
+                party_fp = None
+
+            vcs = data.get('vision_cards')
+            vc_fp = (
+                len(vcs),
+                tuple(
+                    (
+                        c.get('user_vc_id'), c.get('vc_id'), c.get('level'),
+                        c.get('exp'), c.get('total_exp'), c.get('favourite'),
+                    ) if isinstance(c, dict) else repr(c)
+                    for c in vcs
+                ),
+            ) if isinstance(vcs, list) else None
+
+            emap = data.get('exvius_map')
+            quests = emap.get('quests') if isinstance(emap, dict) else None
+            quests_fp = (len(quests), _freeze(quests)) if isinstance(quests, dict) else None
+
+            beasts = data.get('beasts')
+            beasts_fp = (
+                len(beasts),
+                tuple(
+                    (
+                        b.get('esper_id'), b.get('rarity'), b.get('level'),
+                        b.get('exp'), b.get('cp'), b.get('reset_count'),
+                        b.get('board'), b.get('board_unlocked'),
+                    ) if isinstance(b, dict) else repr(b)
+                    for b in beasts
+                ),
+            ) if isinstance(beasts, list) else None
+
+            extra_fp = (
+                _freeze(data.get('beast_decks')),
+                _freeze((data.get('exvius_medal_exchange') or {}).get('counts'))
+                if isinstance(data.get('exvius_medal_exchange'), dict) else None,
+                _freeze((data.get('exvius_party_register') or {}).get('slots'))
+                if isinstance(data.get('exvius_party_register'), dict) else None,
+                _freeze((data.get('exvius_exbonus') or {}).get('units'))
+                if isinstance(data.get('exvius_exbonus'), dict) else None,
+                _freeze(data.get('exvius_sublimation'))
+                if isinstance(data.get('exvius_sublimation'), dict) else None,
+                _freeze((data.get('exvius_craft') or {}).get('books'))
+                if isinstance(data.get('exvius_craft'), dict) else None,
+                _freeze(data.get('exvius_equip_grow'))
+                if isinstance(data.get('exvius_equip_grow'), dict) else None,
+                _freeze(data.get('jp_explore'))
+                if isinstance(data.get('jp_explore'), dict) else None,
+            )
+
+            return (
+                id(data),
+                mut_seq,
+                ident_fp,
+                cur_fp,
+                rank_fp,
+                prof_fp,
+                counts_fp,
+                orbs_fp,
+                roster_fp,
+                items_all_fp,
+                equip_fp,
+                carry_fp,
+                party_fp,
+                vc_fp,
+                quests_fp,
+                beasts_fp,
+                extra_fp,
+            )
+
+        def groups(self):
+            if not getattr(self, '_jp_in_readonly_burst', False):
+                return orig_groups(self)
+            if getattr(self, 'dirty', False):
+                self._jp_groups_cache = None
+                return orig_groups(self)
+            key = _state_cache_key(self)
+            cached = getattr(self, '_jp_groups_cache', None)
+            if cached is not None and cached[0] == key:
+                return _clone_groups(cached[1])
+            res = orig_groups(self)
+            if getattr(self, 'dirty', False):
+                self._jp_groups_cache = None
+                return res
+            post_key = _state_cache_key(self)
+            self._jp_groups_cache = (post_key, res)
+            return _clone_groups(res)
+
+        groups._jp_groups_cache_wrapped = True
+        ps.PlayerState.groups = groups
+
+    if not getattr(ps.PlayerState.apply_to_reply, '_jp_groups_cache_wrapped', False):
+        orig_apply = ps.PlayerState.apply_to_reply
+
+        def apply_to_reply(self, spec, reply_id=None):
+            rid_s = str(reply_id) if reply_id is not None else ''
+            if rid_s not in _LOGIN_READONLY_BURST_IDS:
+                self._mut_seq = getattr(self, '_mut_seq', 0) + 1
+                self._jp_groups_cache = None
+                return orig_apply(self, spec, reply_id)
+            prev_flag = getattr(self, '_jp_in_readonly_burst', False)
+            self._jp_in_readonly_burst = True
+            try:
+                return orig_apply(self, spec, reply_id)
+            finally:
+                self._jp_in_readonly_burst = prev_flag
+
+        apply_to_reply._jp_groups_cache_wrapped = True
+        ps.PlayerState.apply_to_reply = apply_to_reply
+
+
+def _items_need_overflow_scan(items) -> bool:
+    """Fast O(N) pre-check (<0.2ms) before loading F_ITEM_MST / F_MEDAL_EXCHANGE_MST / jp_shops.
+
+    Every item in F_ITEM_MST has effective cap >= 9999 (9999 or 99999). When no type-20 item
+    exceeds 9999, no duplicate item_ids exist, and unique count <= bag budget, no trim is possible.
+    """
+    if not isinstance(items, list) or not items:
+        return False
+    seen_ids: set[str] = set()
+    for it in items:
+        if not isinstance(it, dict) or str(it.get('item_type')) != '20':
+            continue
+        iid_str = str(it.get('item_id') or '').strip()
+        if iid_str:
+            if iid_str in seen_ids:
+                return True
+            seen_ids.add(iid_str)
+        try:
+            if int(it.get('count', 0) or 0) > 9999:
+                return True
+        except (TypeError, ValueError):
+            return True
+    return len(seen_ids) > _BAG_TOTAL_SLOT_SAFE_BUDGET
+
+
 def _trim_overflow_item_stacks(ps, data: dict) -> tuple[int, int]:
     """Consolidate duplicate type-20 rows, clamp sellable stacks to 1 slot (crediting gil),
     clamp exchange/summon currencies to 100 slots (0 gil), and enforce the 6,000-slot total bag budget.
@@ -7302,6 +8140,8 @@ def _trim_overflow_item_stacks(ps, data: dict) -> tuple[int, int]:
     inv = data.get('inventory')
     items = inv.get('items') if isinstance(inv, dict) else None
     if not isinstance(items, list):
+        return 0, 0
+    if not _items_need_overflow_scan(items):
         return 0, 0
     _dedupe_type20_items(items)
     trimmed = 0
@@ -7475,3 +8315,842 @@ def install_item_stack_autosell():
             print('JP compat: item stack autosell on active save skipped (%r)' % (exc,), flush=True)
 
     print('JP compat: item stack overflow auto-sell enabled (single-slot cap 9999/99999, active exchange currencies exempt up to 100 slots / 9,999,900, bag budget 6,000 slots)', flush=True)
+
+
+# ============================================================================================================
+# v0.2.1 GL Events, CoW Offline Economy, Vengeful 963/991, EP Milestones, GL-906/1074 & GL Challenge Evaluator
+# ============================================================================================================
+_GL_COW_REWARDS_CACHE = None
+_GL_MILESTONES_CACHE = None
+_GL_USC_MST_CACHE = None
+
+
+def _load_gl_cow_rewards() -> dict:
+    global _GL_COW_REWARDS_CACHE
+    if _GL_COW_REWARDS_CACHE is None:
+        import json as _json
+        from pathlib import Path
+        path = Path(__file__).resolve().parent / 'gl_cow_rewards.json'
+        try:
+            _GL_COW_REWARDS_CACHE = _json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            _GL_COW_REWARDS_CACHE = {}
+    return _GL_COW_REWARDS_CACHE
+
+
+def _load_gl_event_milestones() -> dict:
+    global _GL_MILESTONES_CACHE
+    if _GL_MILESTONES_CACHE is None:
+        import json as _json
+        from pathlib import Path
+        path = Path(__file__).resolve().parent / 'gl_event_milestones.json'
+        try:
+            _GL_MILESTONES_CACHE = _json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            _GL_MILESTONES_CACHE = {}
+    return _GL_MILESTONES_CACHE
+
+
+def _usc_tiers_for_mission(mid_str: str) -> list:
+    """Return sorted Unit Series Challenge tiers for `mid_str` (Area 963 & 991)."""
+    global _GL_USC_MST_CACHE
+    mid_s = str(mid_str)
+    # Prefer live F_UNIT_SERIES_CHALLENGE_MST.ndjson when available, falling back to gl_event_milestones.json.
+    try:
+        import player_state as ps
+        mst_dir = str(getattr(ps, 'MST_DIR', '') or '')
+        if _GL_USC_MST_CACHE is None or _GL_USC_MST_CACHE[0] != mst_dir:
+            rows = ps._load_ndjson('F_UNIT_SERIES_CHALLENGE_MST.ndjson', None).get('__rows__') or []
+            by_mid = {}
+            for r in rows:
+                if not isinstance(r, dict):
+                    continue
+                m = str(r.get('qo3PECw6') or '')
+                if not m or m == '0':
+                    continue
+                try:
+                    thresh = int(r.get('Pzn5h0Ga') or 0)
+                except (TypeError, ValueError):
+                    continue
+                rew = str(r.get('dX6cor8j') or '').strip()
+                cid = str(r.get('V36ygRYs') or '')
+                if thresh > 0 and rew and cid:
+                    by_mid.setdefault(m, []).append({
+                        'id': cid, 'threshold': thresh, 'reward': rew,
+                        'label': str(r.get('G4L0YIB2') or ''),
+                    })
+            for m in by_mid:
+                by_mid[m].sort(key=lambda x: (x['threshold'], int(x['id']) if x['id'].isdigit() else 0))
+            _GL_USC_MST_CACHE = (mst_dir, by_mid)
+        tiers = _GL_USC_MST_CACHE[1].get(mid_s)
+        if tiers:
+            return tiers
+    except Exception:  # noqa: BLE001
+        pass
+    return list((_load_gl_event_milestones().get('unit_series_challenges') or {}).get(mid_s) or ())
+
+
+def _grant_v021_reward_list(player, reward_dicts: list, force_known_materias: frozenset = frozenset()) -> list:
+    """Credit creditable reward dicts into `player`, returning the list of actually granted rows."""
+    if not reward_dicts or player is None or getattr(player, 'mode', '') == 'frozen':
+        return []
+    granted = []
+    for row in reward_dicts:
+        if not isinstance(row, dict) or 'kind' not in row:
+            continue
+        kind = int(row['kind'])
+        iid = int(row.get('id', 0) or 0)
+        count = int(row.get('count', 0) or 0)
+        if count <= 0:
+            continue
+        if player._can_credit(row):
+            res = player._grant_items([row])
+            if res:
+                granted.extend(res)
+        elif kind == 22 and str(iid) in force_known_materias:
+            # Explicit fallback for transferred materia (e.g. GL-906 1500000005) on unmerged test MSTs.
+            player.grant_item(22, iid, count)
+            granted.append({'kind': 22, 'id': iid, 'count': count})
+    return granted
+
+
+def _coalesce_item_rewards(rows: list) -> list:
+    """Merge adjacent/duplicate simple kind-20 item rewards so bag writes and REB5tAL9 tokens stay compact."""
+    by_item = {}
+    out = []
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        if int(r.get('kind', 0)) == 20 and set(r.keys()) <= {'kind', 'id', 'count'}:
+            key = int(r['id'])
+            if key in by_item:
+                by_item[key]['count'] += int(r.get('count', 0) or 0)
+            else:
+                entry = {'kind': 20, 'id': key, 'count': int(r.get('count', 0) or 0)}
+                by_item[key] = entry
+                out.append(entry)
+        else:
+            out.append(dict(r))
+    return out
+
+
+def award_cow_clear_rewards(player, mid: str) -> list:
+    """Grant CoW Tier 1~5 milestone rewards (x5 Xenostone, x6 Obnixus, Tier 4/5 bonuses) + repeatable drops."""
+    if player is None or getattr(player, 'mode', '') == 'frozen':
+        return []
+    doc = _load_gl_cow_rewards()
+    m_map = doc.get('mission_to_cow') or {}
+    mid_s = str(mid)
+    info = m_map.get(mid_s)
+    if not isinstance(info, dict):
+        return []
+
+    served_aid = str(info['served_area_id'])
+    # Defensive area guard: never grant CoW rewards for a JP mission (e.g. JP Behemoth area 7100)
+    # or any mission whose F_MISSION_MST area disagrees with served_area_id.
+    try:
+        from player_state import mission_row
+        mrow = mission_row(mid_s)
+        if isinstance(mrow, dict):
+            m_area = str(mrow.get('uv60hgDW') or '')
+            if m_area and (m_area == '7100' or m_area != served_aid):
+                return []
+    except Exception:  # noqa: BLE001
+        pass
+    tier = max(1, min(5, int(info['tier'])))
+    target_level = int(info.get('target_level') or {1: 15, 2: 35, 3: 60, 4: 80, 5: 99}[tier])
+    obnixus_id = str(info.get('obnixus_id') or '')
+    season = (doc.get('seasons') or {}).get(served_aid) or {}
+    levels = season.get('levels') or {}
+
+    rules = doc.get('offline_balance_rule') or {}
+    rule_a = rules.get('rule_a_one_time_milestones') or {}
+    rule_b = rules.get('rule_b_repeatable_clear_drops') or {}
+    cur_cfg = doc.get('currencies') or {}
+
+    xeno_id = str(cur_cfg.get('xenostone_shard') or '1209001426')
+    volt_id = str(cur_cfg.get('obnixus_volt') or '1209002133')
+    fractal_id = str(cur_cfg.get('fractal_orb') or '1209001428')
+    celestite_id = str(cur_cfg.get('high_celestite_orb') or '1209002019')
+    ex_coin_id = str(cur_cfg.get('ex_coin') or '1209001380')
+    daily_coin_id = str(cur_cfg.get('daily_coin') or '1209001163')
+    active_ob_set = set(str(x) for x in (cur_cfg.get('obnixus_active_variants') or ()))
+
+    xeno_mult = int(rule_a.get('xenostone_multiplier') or 5)
+    ob_mult = int(rule_a.get('obnixus_multiplier_12_active_variants') or 6)
+    t4_fractal_bonus = int(rule_a.get('fractal_orb_tier4_lv80_first_clear_bonus') or 1)
+    t5_volt_bonus = int(rule_a.get('obnixus_volt_tier5_lv99_first_clear_bonus') or 2000)
+    t5_celestite_bonus = int(rule_a.get('high_celestite_orb_tier5_lv99_first_clear_bonus') or 2)
+
+    cow_state = player.data.setdefault('v021_cow', {})
+    s_state = cow_state.setdefault(served_aid, {'rewarded_level': 0, 'first_clear_tiers': []})
+    prev_level = int(s_state.get('rewarded_level') or 0)
+    first_tiers = list(s_state.get('first_clear_tiers') or [])
+
+    to_grant = []
+    emblems_to_grant = []
+
+    # 1. Rule A: One-time level milestone rewards from prev_level+1 .. target_level
+    if target_level > prev_level:
+        for lv in range(prev_level + 1, target_level + 1):
+            ldata = levels.get(str(lv))
+            if not isinstance(ldata, dict):
+                continue
+            for rew in ldata.get('rewards') or ():
+                if not isinstance(rew, dict) or 'kind' not in rew:
+                    continue
+                r = dict(rew)
+                k = int(r['kind'])
+                iid_s = str(r.get('id', ''))
+                cnt = int(r.get('count', 1) or 1)
+                if k == 20 and iid_s == xeno_id:
+                    r['count'] = cnt * xeno_mult
+                elif k == 20 and iid_s in active_ob_set:
+                    r['count'] = cnt * ob_mult
+                to_grant.append(r)
+            for emb in ldata.get('emblems') or ():
+                emblems_to_grant.append(emb)
+        s_state['rewarded_level'] = target_level
+
+    # 2. Rule A: Tier 4 & Tier 5 one-time first-clear bonuses
+    if tier not in first_tiers:
+        if tier == 4 and t4_fractal_bonus > 0:
+            to_grant.append({'kind': 20, 'id': int(fractal_id), 'count': t4_fractal_bonus})
+        if tier == 5:
+            if t5_volt_bonus > 0:
+                to_grant.append({'kind': 20, 'id': int(volt_id), 'count': t5_volt_bonus})
+            if t5_celestite_bonus > 0:
+                to_grant.append({'kind': 20, 'id': int(celestite_id), 'count': t5_celestite_bonus})
+        first_tiers.append(tier)
+        s_state['first_clear_tiers'] = sorted(set(first_tiers))
+
+    # 3. Rule B: Repeatable clear drops (Tier 1..5)
+    rep_xeno = (rule_b.get('cow_tier_1_to_5_xenostone') or [100, 200, 400, 700, 1000])[tier - 1]
+    rep_ob = (rule_b.get('cow_tier_1_to_5_season_obnixus') or [200, 400, 800, 1400, 2000])[tier - 1]
+    rep_volt = int(rule_b.get('cow_tier_5_bonus_volt_obnixus') or 500)
+    rep_ex = (rule_b.get('cow_tier_1_to_5_ex_coins') or [300, 500, 750, 1000, 1500])[tier - 1]
+    rep_daily = int(rule_b.get('cow_or_vengeful_clear_daily_coins') or 5)
+
+    if rep_xeno > 0:
+        to_grant.append({'kind': 20, 'id': int(xeno_id), 'count': int(rep_xeno)})
+    if rep_ob > 0 and obnixus_id.isdigit():
+        to_grant.append({'kind': 20, 'id': int(obnixus_id), 'count': int(rep_ob)})
+    if tier == 5 and rep_volt > 0:
+        to_grant.append({'kind': 20, 'id': int(volt_id), 'count': rep_volt})
+    if rep_ex > 0:
+        to_grant.append({'kind': 20, 'id': int(ex_coin_id), 'count': int(rep_ex)})
+    if rep_daily > 0:
+        to_grant.append({'kind': 20, 'id': int(daily_coin_id), 'count': rep_daily})
+
+    granted = _grant_v021_reward_list(player, _coalesce_item_rewards(to_grant))
+    for emb in emblems_to_grant:
+        try:
+            if player.grant_emblem(emb):
+                granted.append({'kind': 26, 'id': int(emb), 'count': 1})
+        except Exception:  # noqa: BLE001
+            pass
+    if granted:
+        player.dirty = True
+    return granted
+
+
+def award_special_first_clears(player, mid: str) -> list:
+    """Grant one-time special GL fallback rewards (GL-906 9000405 -> 1500000005, GL-1074 GL-1066 -> Corundum)."""
+    if player is None or getattr(player, 'mode', '') == 'frozen':
+        return []
+    doc = _load_gl_event_milestones()
+    spec_map = doc.get('special_first_clears') or {}
+    entry = spec_map.get(str(mid))
+    if not isinstance(entry, dict):
+        return []
+    claim_id = str(entry.get('id') or f'special_{mid}')
+    claims = player.data.setdefault('v021_special_claims', [])
+    if claim_id in claims:
+        return []
+    rewards = [dict(r) for r in (entry.get('rewards') or ()) if isinstance(r, dict)]
+    granted = _grant_v021_reward_list(player, rewards, force_known_materias=frozenset(('1500000005',)))
+    if granted:
+        claims.append(claim_id)
+        player.dirty = True
+    return granted
+
+
+def award_unit_series_challenges(player, mid: str, party_unit_ids=None) -> list:
+    """Track distinct party units clearing Area 963 (Vengeful) / 991 missions and grant cumulative tiers."""
+    if player is None or getattr(player, 'mode', '') == 'frozen':
+        return []
+    mid_s = str(mid)
+    tiers = _usc_tiers_for_mission(mid_s)
+    if not tiers:
+        return []
+
+    from player_state import unit_mst
+    unit_ids = []
+    if party_unit_ids is not None:
+        raw_mids = [str(u) for u in party_unit_ids if str(u)]
+    else:
+        roster_by_id = {
+            str(u.get('instance_id')): u
+            for u in (player.data.get('roster') or ())
+            if isinstance(u, dict) and u.get('instance_id') is not None
+        }
+        raw_mids = []
+        try:
+            iids = player.party_instance_ids(mid_s) or ()
+        except Exception:  # noqa: BLE001
+            iids = ()
+        for iid in iids:
+            u = roster_by_id.get(str(iid))
+            if u and u.get('master_id'):
+                raw_mids.append(str(u['master_id']))
+    for uid in raw_mids:
+        m = unit_mst(uid) or {}
+        root = str(m.get('woghJa61') or uid)
+        if root:
+            unit_ids.append(root)
+
+    v_map = player.data.setdefault('vengeful_clears', {})
+    state = v_map.setdefault(mid_s, {'units': [], 'claimed': []})
+    seen_units = set(str(x) for x in (state.get('units') or ()))
+    seen_units.update(unit_ids)
+    state['units'] = sorted(seen_units)
+    claimed = set(str(x) for x in (state.get('claimed') or ()))
+
+    unique_count = len(seen_units)
+    to_grant = []
+    newly_claimed = []
+    for tier in tiers:
+        tid = str(tier.get('id') or '')
+        thresh = int(tier.get('threshold') or 0)
+        if not tid or tid in claimed or unique_count < thresh:
+            continue
+        parsed = _parse_sp_reward_string(str(tier.get('reward') or ''))
+        if parsed:
+            to_grant.extend(parsed)
+        newly_claimed.append(tid)
+
+    # Rule B: Area 963 (Vengeful) clears also grant +5 Daily Coins
+    if mid_s.startswith('963'):
+        cow_doc = _load_gl_cow_rewards()
+        daily_id = int(((cow_doc.get('currencies') or {}).get('daily_coin')) or '1209001163')
+        daily_amt = int(((cow_doc.get('offline_balance_rule') or {}).get('rule_b_repeatable_clear_drops') or {}).get('cow_or_vengeful_clear_daily_coins') or 5)
+        if daily_amt > 0:
+            to_grant.append({'kind': 20, 'id': daily_id, 'count': daily_amt})
+
+    granted = _grant_v021_reward_list(player, _coalesce_item_rewards(to_grant))
+    if newly_claimed:
+        claimed.update(newly_claimed)
+        state['claimed'] = sorted(claimed)
+    if granted or unit_ids:
+        player.dirty = True
+    return granted
+
+
+def _resolve_served_area_for_mission(mid_str: str) -> str:
+    """Resolve served area ID for `mid_str` using F_MISSION_MST, gl_remap, or numeric prefix."""
+    mid_s = str(mid_str)
+    area = ''
+    try:
+        from player_state import mission_row
+        row = mission_row(mid_s)
+        if isinstance(row, dict) and row.get('uv60hgDW'):
+            area = str(row['uv60hgDW'])
+    except Exception:  # noqa: BLE001
+        pass
+    if not area:
+        try:
+            import jp_battle_source as _jbs
+            rm = _jbs._load_gl_remap()
+            orig_mid = rm['mission_new_to_orig'].get(mid_s, mid_s)
+            if len(orig_mid) >= 7 and orig_mid.isdigit():
+                cand_raw = orig_mid[:-4]
+                area = rm['area_orig_to_new'].get(cand_raw, cand_raw)
+        except Exception:  # noqa: BLE001
+            pass
+    if area:
+        try:
+            import jp_event_archive as _jea
+            raw_to_served, _ = _jea.gl_area_remap()
+            if area in raw_to_served and area not in _jea.gl_area_ids():
+                area = raw_to_served[area]
+        except Exception:  # noqa: BLE001
+            pass
+    return area
+
+
+def award_gl_ep_milestones(player, mid: str, area_override: str | None = None) -> list:
+    """Accumulate EP on non-CoW GL event clear and grant reached milestone tiers automatically."""
+    if player is None or getattr(player, 'mode', '') == 'frozen':
+        return []
+    doc = _load_gl_event_milestones()
+    area_to_scheds = doc.get('area_to_schedules') or {}
+    schedules = doc.get('schedules') or {}
+
+    served_aid = str(area_override) if area_override else _resolve_served_area_for_mission(str(mid))
+    sids = area_to_scheds.get(served_aid) or ()
+    if not sids:
+        return []
+
+    ep_state = player.data.setdefault('v021_ep_progress', {})
+    to_grant = []
+    touched = False
+    for sid in sids:
+        sched = schedules.get(str(sid))
+        if not isinstance(sched, dict):
+            continue
+        st = ep_state.setdefault(str(sid), {'points': 0, 'claimed': []})
+        pts = int(st.get('points') or 0) + int(sched.get('points_per_clear') or 10000)
+        st['points'] = pts
+        claimed = set(str(x) for x in (st.get('claimed') or ()))
+        touched = True
+        for tier in sched.get('tiers') or ():
+            tid = str(tier.get('id') or '')
+            req_pts = int(tier.get('points') or 0)
+            if not tid or tid in claimed or pts < req_pts:
+                continue
+            parsed = _parse_sp_reward_string(str(tier.get('reward') or ''))
+            if parsed:
+                to_grant.extend(parsed)
+            claimed.add(tid)
+        st['claimed'] = sorted(claimed)
+
+    granted = _grant_v021_reward_list(player, _coalesce_item_rewards(to_grant))
+    if granted or touched:
+        player.dirty = True
+    return granted
+
+
+def award_daily_vortex_coins(player, mid: str) -> list:
+    """Grant +10 Daily Coins on the first Vortex mission clear each device-local day."""
+    if player is None or getattr(player, 'mode', '') == 'frozen':
+        return []
+    today = time.strftime('%Y-%m-%d', _local(time.time()))
+    if player.data.get('v021_daily_vortex_date') == today:
+        return []
+    is_vortex = False
+    row = None
+    try:
+        from player_state import mission_row
+        row = mission_row(str(mid))
+        if isinstance(row, dict) and str(row.get('9Pb24aSy') or '') == '2':
+            is_vortex = True
+    except Exception:  # noqa: BLE001
+        pass
+    if not is_vortex:
+        cow_doc = _load_gl_cow_rewards()
+        cow_info = (cow_doc.get('mission_to_cow') or {}).get(str(mid))
+        if isinstance(cow_info, dict):
+            m_area = str(row.get('uv60hgDW') or '') if isinstance(row, dict) else ''
+            expected_aid = str(cow_info.get('served_area_id') or '')
+            if not m_area or (m_area != '7100' and m_area == expected_aid):
+                is_vortex = True
+        elif str(mid).startswith(('963', '991', '980000')):
+            is_vortex = True
+    if not is_vortex:
+        return []
+    cow_doc = _load_gl_cow_rewards()
+    daily_id = int(((cow_doc.get('currencies') or {}).get('daily_coin')) or '1209001163')
+    daily_amt = int(((cow_doc.get('offline_balance_rule') or {}).get('rule_b_repeatable_clear_drops') or {}).get('first_daily_vortex_clear_daily_coins') or 10)
+    if daily_amt <= 0:
+        return []
+    granted = _grant_v021_reward_list(player, [{'kind': 20, 'id': daily_id, 'count': daily_amt}])
+    if granted:
+        player.data['v021_daily_vortex_date'] = today
+        player.dirty = True
+    return granted
+
+
+def process_v021_mission_clear(player, mid: str, spec: dict, party_unit_ids=None) -> dict:
+    """Run all v0.2.1 GL mission-clear rewards (CoW, GL-906/1074, Vengeful 963/991, EP, Daily Vortex) and project."""
+    import copy as _copy
+    from ffbe_config import RESULT_TAG
+    from ffbe_state import State
+
+    if player is None or getattr(player, 'mode', '') == 'frozen' or not mid:
+        return spec
+
+    granted = []
+    granted.extend(award_cow_clear_rewards(player, str(mid)))
+    granted.extend(award_special_first_clears(player, str(mid)))
+    granted.extend(award_unit_series_challenges(player, str(mid), party_unit_ids=party_unit_ids))
+    granted.extend(award_gl_ep_milestones(player, str(mid)))
+    granted.extend(award_daily_vortex_coins(player, str(mid)))
+
+    if not granted:
+        return spec
+
+    player.dirty = True
+    State.state_dirty = True
+    out = _copy.deepcopy(spec) if isinstance(spec, dict) else {}
+    tokens = [
+        '0@%d:%d:%d@0' % (int(r['kind']), 1 if int(r['kind']) == 50 else int(r['id']), int(r['count']))
+        for r in granted
+    ]
+    suffix = ','.join(tokens)
+    for row in out.get(RESULT_TAG) or ():
+        if isinstance(row, dict):
+            cur = str(row.get('REB5tAL9') or '').strip()
+            row['REB5tAL9'] = (cur + ',' + suffix) if cur else suffix
+    out = _project_reward_groups_to_reply(player, granted, out)
+    return out
+
+
+def install_gl_challenge_evaluator():
+    """Ensure all GL mission challenge condition codes (incl. multi-clause code 21) are installed on ffbe_battle."""
+    try:
+        import ffbe_battle as fb
+        import exvius_challenges as ec
+        if getattr(fb.CONDITION_CHECKS.get('21'), '_jp_gl_eval_wrapped', False):
+            return
+        # Ensure all exvius_challenges predicates are registered
+        ec.install(fb.CONDITION_CHECKS)
+        # Also support multi-clause comma parameters on code '21' (special skill used), which
+        # upstream exvius_challenges._evaluate handles but omitted from its `codes` tuple.
+        orig_21 = fb.CONDITION_CHECKS.get('21')
+
+        def _check_21_gl(ctx, param):
+            clauses = str(param).split(',')
+            if len(clauses) == 1:
+                res = ec._evaluate('21', ctx, clauses[0])
+                if res is not None:
+                    return res
+                return orig_21(ctx, param) if callable(orig_21) else None
+            results = []
+            for idx, clause in enumerate(clauses):
+                other, sep, val = clause.partition(':')
+                if idx and sep and other in fb.CONDITION_CHECKS:
+                    results.append(fb.CONDITION_CHECKS[other](ctx, val))
+                else:
+                    results.append(ec._evaluate('21', ctx, clause))
+            return None if any(r is None for r in results) else all(results)
+
+        _check_21_gl._jp_gl_eval_wrapped = True
+        fb.CONDITION_CHECKS['21'] = _check_21_gl
+        # Support gl_remap unit aliases on code '36' (bring named unit in party)
+        orig_36 = fb.CONDITION_CHECKS.get('36')
+
+        def _check_36_gl(ctx, param):
+            res = orig_36(ctx, param) if callable(orig_36) else None
+            if res is True:
+                return True
+            try:
+                import jp_battle_source as _jbs
+                u_map = (_jbs._load_gl_remap().get('reward_by_kind') or {}).get(10) or {}
+                alt = u_map.get(str(param))
+                if alt and callable(orig_36):
+                    alt_res = orig_36(ctx, alt)
+                    if alt_res is True:
+                        return True
+            except Exception:  # noqa: BLE001
+                pass
+            return res
+
+        _check_36_gl._jp_gl_eval_wrapped = True
+        fb.CONDITION_CHECKS['36'] = _check_36_gl
+    except Exception as exc:  # noqa: BLE001
+        print('JP compat: GL challenge evaluator hook skipped (%r)' % (exc,), flush=True)
+
+
+def backfill_cleared_mission_switches(player) -> int:
+    """Retroactively turn ON type-101 clear switches for already-cleared missions (e.g. CoW / GL Story)."""
+    if player is None or getattr(player, 'mode', '') == 'frozen':
+        return 0
+    import player_state as ps
+    cleared = (player.data.get('progress') or {}).get('cleared_missions') or ()
+    if not cleared:
+        return 0
+    mst_dir = getattr(ps, 'MST_DIR', '')
+    existing = player.switches.get('101') or set()
+    sig = (len(cleared), str(cleared[-1]), len(existing), mst_dir)
+    if getattr(player, '_v021_clear_sw_sig', None) == sig:
+        return 0
+    added = 0
+    for mid in cleared:
+        sw = ps.mission_open_switch(str(mid))
+        if not sw:
+            continue
+        for raw in str(sw).split(','):
+            sid = raw.strip()
+            if not sid:
+                continue
+            pos = ps.switch_position(sid)
+            if pos and str(pos[0]) == '101' and int(pos[1]) not in existing:
+                player.grant_switch('101', int(pos[1]))
+                existing = player.switches.get('101') or set()
+                added += 1
+    player._v021_clear_sw_sig = (len(cleared), str(cleared[-1]), len(existing), mst_dir)
+    if added:
+        player.dirty = True
+    return added
+
+
+def install_v021_gl_events(server):
+    """Install v0.2.1 GL challenge evaluator + CoW/Vengeful/EP/GL-906/GL-1074 mission-end reward settlement."""
+    import exvius_repeat as er
+    import ffbe_player as fp
+    import ffbe_pipeline as pl
+    from ffbe_config import RESULT_TAG
+    from ffbe_state import State
+
+    install_gl_challenge_evaluator()
+
+    # Retroactively grant type-101 clear switches for previously cleared missions before serving switches.
+    for _mod in (fp, pl):
+        _orig_sw = getattr(_mod, 'serve_switches', None)
+        if callable(_orig_sw) and not getattr(_orig_sw, '_jp_v021_clear_sw_wrapped', False):
+            def _make_sw_wrapper(_fn):
+                def _serve_switches_v021(spec, reply_id=None):
+                    p = fp.State.player
+                    if p is not None and backfill_cleared_mission_switches(p) > 0:
+                        fp.State.state_dirty = True
+                    return _fn(spec, reply_id)
+                _serve_switches_v021._jp_v021_clear_sw_wrapped = True
+                return _serve_switches_v021
+            _mod.serve_switches = _make_sw_wrapper(_orig_sw)
+    if State.player is not None:
+        if backfill_cleared_mission_switches(State.player) > 0:
+            State.state_dirty = True
+
+    if getattr(er.repeat_challenge_rewards, '_jp_v021_gl_wrapped', False):
+        return
+    orig_repeat = er.repeat_challenge_rewards
+
+    def repeat_challenge_rewards_v021(spec, mid, plaintext):
+        player = State.player
+        attempt_before = (
+            dict((player.data.get('exvius_repeat') or {}).get('attempt') or {})
+            if player is not None else {}
+        )
+        out = orig_repeat(spec, mid, plaintext)
+        if player is not None and isinstance(out, dict):
+            attempt_after = (player.data.get('exvius_repeat') or {}).get('attempt') or {}
+            if (getattr(player, 'mode', '') != 'frozen'
+                    and RESULT_TAG in out
+                    and mid
+                    and attempt_before.get('mid') == str(mid)
+                    and attempt_before.get('status') == 'pending'
+                    and attempt_after.get('mid') == str(mid)
+                    and attempt_after.get('status') == 'completed'
+                    and attempt_after.get('cleared') is True
+                    and not attempt_after.get('v021_gl_paid')):
+                attempt_after['v021_gl_paid'] = True
+                out = process_v021_mission_clear(player, str(mid), out)
+        return out
+
+    repeat_challenge_rewards_v021._jp_v021_gl_wrapped = True
+    er.repeat_challenge_rewards = repeat_challenge_rewards_v021
+    pl.repeat_challenge_rewards = repeat_challenge_rewards_v021
+    print('JP compat: v0.2.1 GL events (CoW Tier 1-5 economy, Vengeful 963/991, EP milestones, GL-906/1074, GL challenges) enabled', flush=True)
+
+
+def _vc_safe_int(val, default=None):
+    if val in (None, ''):
+        return default
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def _vc_snapshot(player) -> tuple:
+    if player is None or not isinstance(getattr(player, 'data', None), dict):
+        return ()
+    snap = []
+    for c in (player.data.get('vision_cards') or ()):
+        if not isinstance(c, dict):
+            continue
+        vc_id = str(c.get('vc_id') or '').strip()
+        if not vc_id:
+            continue
+        uid = str(c.get('user_vc_id') or vc_id)
+        snap.append((
+            uid,
+            vc_id,
+            max(1, _vc_safe_int(c.get('level'), 1)),
+            _vc_safe_int(c.get('exp')),
+            _vc_safe_int(c.get('total_exp')),
+            bool(c['favourite']) if 'favourite' in c else None,
+        ))
+    return tuple(snap)
+
+
+def _next_unique_vc_id(occupied) -> str:
+    import time as _t
+    nums = [int(k) for k in occupied if str(k).isdigit()]
+    cand = max(nums + [int(_t.time() * 1000)]) + 1
+    while str(cand) in occupied:
+        cand += 1
+    return str(cand)
+
+
+def install_vision_card_live_sync(server=None):
+    """Guarantee live client sync (`4hPYneL3` + `ap9do2GX`) and unique `user_vc_id`s for all Vision Card grants."""
+    import sys
+    import capture_server as cs
+    import exvius_actions_shops as sh
+    import ffbe_pipeline as pl
+    import ffbe_player as fp
+    import player_state as ps
+
+    # 1. Harden exvius_actions_shops._grant (and exvius_shop_catalogue._grant): handle non-numeric
+    #    existing user_vc_id values without crashing and preserve reward `level` (e.g. EX/shop 5-field tuples).
+    if not getattr(sh._grant, '_jp_vc_sync_wrapped', False):
+        orig_shop_grant = sh._grant
+
+        def _safe_shop_grant(rows):
+            vc_rows = [r for r in (rows or ()) if isinstance(r, dict) and _vc_safe_int(r.get('kind'), 0) == 27]
+            if not vc_rows:
+                return orig_shop_grant(rows)
+            other_rows = [r for r in rows if not (isinstance(r, dict) and _vc_safe_int(r.get('kind'), 0) == 27)]
+            if other_rows:
+                orig_shop_grant(other_rows)
+            player = sh.State.player
+            cards = player.data.setdefault('vision_cards', [])
+            occupied = {
+                str(c.get('user_vc_id'))
+                for c in cards
+                if isinstance(c, dict) and c.get('user_vc_id') is not None
+            }
+            for row in vc_rows:
+                lv = max(1, _vc_safe_int(row.get('level'), 1))
+                cnt = max(0, _vc_safe_int(row.get('count'), 0))
+                for _ in range(cnt):
+                    key = _next_unique_vc_id(occupied)
+                    occupied.add(key)
+                    entry = {'user_vc_id': key, 'vc_id': str(row['id']), 'level': lv}
+                    if lv == 1:
+                        entry['exp'] = 0
+                        entry['total_exp'] = 0
+                    cards.append(entry)
+            player.dirty = True
+
+        _safe_shop_grant._jp_vc_sync_wrapped = True
+        sh._grant = _safe_shop_grant
+        cat_mod = sys.modules.get('exvius_shop_catalogue')
+        if cat_mod is None:
+            try:
+                import exvius_shop_catalogue as cat_mod
+            except Exception:  # noqa: BLE001
+                cat_mod = None
+        if cat_mod is not None and hasattr(cat_mod, '_grant'):
+            cat_mod._grant = _safe_shop_grant
+
+    # 2. Prevent user_vc_id collisions in PlayerState.roll_gacha (grant_unit only checks roster IDs,
+    #    so sacrificed NV IDs or batch EX/shop grants ahead of epoch-ms can collide with vision_cards).
+    if not getattr(ps.PlayerState.roll_gacha, '_jp_vc_sync_wrapped', False):
+        orig_roll_gacha = ps.PlayerState.roll_gacha
+
+        def _roll_gacha_unique_vc(self, *args, **kwargs):
+            vcs_before = self.data.get('vision_cards') if isinstance(getattr(self, 'data', None), dict) else None
+            before_len = len(vcs_before) if isinstance(vcs_before, list) else 0
+            occupied = {
+                str(c.get('user_vc_id'))
+                for c in (vcs_before or ())
+                if isinstance(c, dict) and c.get('user_vc_id') is not None
+            }
+            res = orig_roll_gacha(self, *args, **kwargs)
+            if not isinstance(res, dict):
+                return res
+            vcs = self.data.get('vision_cards') if isinstance(getattr(self, 'data', None), dict) else None
+            if isinstance(vcs, list) and len(vcs) > before_len:
+                nv_cards = res.get('nv_cards') if isinstance(res.get('nv_cards'), list) else []
+                nv_used = set()
+                all_known = occupied | {
+                    str(c.get('user_vc_id'))
+                    for c in vcs[before_len:]
+                    if isinstance(c, dict) and c.get('user_vc_id') is not None
+                }
+                for card in vcs[before_len:]:
+                    if not isinstance(card, dict):
+                        continue
+                    old_key = str(card.get('user_vc_id') or '').strip()
+                    vc_id = str(card.get('vc_id') or '').strip()
+                    if not old_key or old_key in occupied:
+                        new_key = _next_unique_vc_id(all_known)
+                        card['user_vc_id'] = new_key
+                        for idx, nc in enumerate(nv_cards):
+                            if idx in nv_used or not isinstance(nc, dict):
+                                continue
+                            if str(nc.get('user_vc_id') or '') == old_key and str(nc.get('vc_id') or '') == vc_id:
+                                nc['user_vc_id'] = new_key
+                                nv_used.add(idx)
+                                break
+                        occupied.add(new_key)
+                        all_known.add(new_key)
+                        self.dirty = True
+                    else:
+                        occupied.add(old_key)
+            return res
+
+        _roll_gacha_unique_vc._jp_vc_sync_wrapped = True
+        ps.PlayerState.roll_gacha = _roll_gacha_unique_vc
+
+    # 3. Outermost reply_pipeline delta-sync: if ANY endpoint adds or modifies player.data['vision_cards']
+    #    without projecting matching 4hPYneL3 rows (e.g. daily quest, battle drop, CoW/Fortuna, field
+    #    treasure, arena, or early-return apply_to_reply paths), inject non-destructive 4hPYneL3 + ap9do2GX.
+    #    Preserves intentional partial 4hPYneL3 replies (e.g. vision_card_mix) when changed cards already match.
+    if not getattr(cs.reply_pipeline, '_jp_vc_live_sync_wrapped', False):
+        inner_pipeline = cs.reply_pipeline
+
+        def _sync_vision_cards_live(spec, *args, **kwargs):
+            before_player = fp.State.player
+            before_vcs = _vc_snapshot(before_player)
+            out = inner_pipeline(spec, *args, **kwargs)
+            after_player = fp.State.player
+            if (not isinstance(out, dict)
+                    or after_player is None
+                    or after_player is not before_player):
+                return out
+            after_vcs = _vc_snapshot(after_player)
+            if after_vcs == before_vcs:
+                return out
+            before_set = set(before_vcs)
+            changed = [e for e in after_vcs if e not in before_set]
+            removed = {e[0] for e in before_vcs} - {e[0] for e in after_vcs}
+            if not changed and not removed:
+                return out
+            need_replace_tag = bool(removed) and 'oh5yce1m' not in out and '2Xi0wuGA' not in out
+            need_vc_tag = False
+            if changed and not need_replace_tag and '2Xi0wuGA' not in out:
+                existing_rows = out.get('4hPYneL3')
+                already_synced = False
+                if isinstance(existing_rows, list) and existing_rows:
+                    by_uid = {}
+                    for r in existing_rows:
+                        if isinstance(r, dict) and r.get('gXb32xzQ'):
+                            fav_raw = r.get('8zE6w9RP')
+                            fav_val = bool(_vc_safe_int(fav_raw, 0)) if fav_raw not in (None, '') else None
+                            by_uid[str(r['gXb32xzQ'])] = (
+                                str(r.get('5giCMUd2') or ''),
+                                _vc_safe_int(r.get('7wV3QZ80'), 0),
+                                _vc_safe_int(r.get('B6H34Mea')),
+                                _vc_safe_int(r.get('X9ABM7En')),
+                                fav_val,
+                            )
+                    already_synced = all(by_uid.get(e[0]) == e[1:] for e in changed)
+                need_vc_tag = not already_synced
+            new_vc_ids = {e[1] for e in after_vcs} - {e[1] for e in before_vcs}
+            need_dict_tag = bool(new_vc_ids) and 'ap9do2GX' not in out
+            if not need_replace_tag and not need_vc_tag and not need_dict_tag:
+                return out
+            out = dict(out)
+            if need_replace_tag:
+                out['2Xi0wuGA'] = after_player.vision_card_rows()
+            elif need_vc_tag:
+                out['4hPYneL3'] = after_player.vision_card_rows()
+            if need_dict_tag:
+                try:
+                    was_dirty = after_player.dirty
+                    dgroups = dictionary_groups(after_player)
+                    if 'ap9do2GX' in dgroups:
+                        out['ap9do2GX'] = dgroups['ap9do2GX']
+                    if not was_dirty and after_player.dirty:
+                        cs.st.save_state()
+                except Exception:  # noqa: BLE001
+                    pass
+            return out
+
+        _sync_vision_cards_live._jp_vc_live_sync_wrapped = True
+        cs.reply_pipeline = _sync_vision_cards_live
+        pl.reply_pipeline = _sync_vision_cards_live
+        print('JP compat: Vision Card live-sync (4hPYneL3/ap9do2GX + unique user_vc_id) enabled', flush=True)

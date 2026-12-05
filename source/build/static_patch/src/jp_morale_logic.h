@@ -6,16 +6,22 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
 
 // Action codes for the active-skill opcode dispatcher (BattleUnit::procCommand).
 enum {
   MORALE_ACT_FALLTHROUGH = 0,  // standard JP opcode: handler returns 0 so the original stub runs (p9 intact)
   MORALE_ACT_CONSUME,          // GL-only opcode with no JP equivalent: consume safely (return 1, no effect)
-  MORALE_ACT_DELTA,            // 1015 morale gauge change
-  MORALE_ACT_USE_COUNT,        // 1014 per-battle use counter
+  MORALE_ACT_DELTA,            // 1015 morale gauge change (player +delta, enemy -delta, conditional p1..p6)
+  MORALE_ACT_USE_COUNT,        // 1014 per-battle use counter & enforcement
   MORALE_ACT_DAMAGE,           // 1016 / 1024 morale-scaled damage -> JP 1 (phys) / 15 (magic) / 40 (hybrid)
   MORALE_ACT_BARRIER,          // 1018 morale-scaled barrier -> JP 127 (HP barrier)
   MORALE_ACT_LB_CHARGE,        // 1003 -> JP 125 (LB gauge recovery)
+  MORALE_ACT_ELEM_ABSORB,      // 1017 10-param elemental damage -> HP absorb (buffId 5001..5008)
+  MORALE_ACT_HEAL_REDUCE,      // 1019 4-param healing reduction (buffId 5009)
+  MORALE_ACT_TURN_MOD,         // 1021 8-param active buff / skill cooldown turn modification
+  MORALE_ACT_COND_UNLOCK,      // 1027 11-param conditional skill unlock -> JP setBuff(203, ...)
   MORALE_ACT_RESONANCE_A,      // 1022 GL resonance (consumed safely; JP 84 is Runic)
   MORALE_ACT_RESONANCE_B,      // 1023 GL resonance (consumed safely; JP 68 is Berserk)
   MORALE_ACT_TIER_BUFF         // 1028..1030 GL tiered buff (consumed safely; JP 73 is skill-ID mod)
@@ -27,7 +33,10 @@ enum {
   MORALE_PASS_CONSUME,          // GL-only passive with no JP equivalent: consume safely
   MORALE_PASS_TDH,              // 10003 -> JP 13 (two-hand stat)
   MORALE_PASS_ATTR,             // 10004 -> JP 40 (attribute/weapon stat)
-  MORALE_PASS_LEADER            // 20001 -> JP 1001 (GL leader skill f0..f5)
+  MORALE_PASS_LEADER,           // 20001 -> JP 1001 (GL leader skill f0..f5)
+  MORALE_PASS_ALLY_AUTO,        // 10002 partner unit present -> auto-skill
+  MORALE_PASS_HP_BUFF,          // 10006 HP-threshold passive buff
+  MORALE_PASS_MORALE_UNLOCK     // 10007 morale % threshold skill unlock -> JP setBuff(203, ...)
 };
 
 static inline int morale_clampi(int v, int lo, int hi) {
@@ -73,11 +82,10 @@ static inline int morale_coeff_bonus(int active, int delegating, int val, int ma
   return morale_scale(val, max, is_player, 1, 100, 1);
 }
 
-// Exactly the 26 GL-only ACTIVE opcodes (|GL \\ JP| minus the 6 passive ones). 1004/1008/1009/1010 are
-// JP-shared and therefore NOT here.
+// Exactly the 25 GL-only ACTIVE opcodes (|GL \ JP| minus the 6 passive ones).
+// 140 (ValidateCmdBNegateUnitBadStateResist) and 1004/1008/1009/1010 are JP-shared and MUST NOT be here.
 static inline int morale_is_gl_active_op(int op) {
   switch (op) {
-    case 140:
     case 1002:
     case 1003:
     case 1005:
@@ -121,6 +129,14 @@ static inline int morale_op_action(int op) {
       return MORALE_ACT_BARRIER;
     case 1003:
       return MORALE_ACT_LB_CHARGE;
+    case 1017:
+      return MORALE_ACT_ELEM_ABSORB;
+    case 1019:
+      return MORALE_ACT_HEAL_REDUCE;
+    case 1021:
+      return MORALE_ACT_TURN_MOD;
+    case 1027:
+      return MORALE_ACT_COND_UNLOCK;
     case 1022:
       return MORALE_ACT_RESONANCE_A;
     case 1023:
@@ -207,19 +223,54 @@ static inline void morale_bar_compute(int cur, int pending, int max, int win_hei
 }
 
 // Parse the leading signed base-10 integer of the `field_idx`-th comma-separated field in `s[0..len)`.
-// Handles compound GL tokens like "800:0" (1024 evocation step) by stopping at ':' or any non-digit.
-static inline int morale_csv_int(const char *s, size_t len, int field_idx, int *out) {
-  size_t i = 0;
-  int cur = 0, neg = 0, have = 0;
-  long long acc = 0;
+// Handles compound GL tokens like "800:0" (1024 evocation step) by stopping at ':' or any non-digit,
+// and respects bracketed list tokens "[2, 4, 7]" so commas inside brackets never shift field indices.
+static inline int morale_csv_field(const char *s, size_t len, int field_idx, const char **out_ptr, size_t *out_len) {
+  size_t i = 0, start;
+  int cur = 0, brk = 0;
   if (!s || len == 0 || len > 4096 || field_idx < 0) return 0;
   while (cur < field_idx) {
-    while (i < len && s[i] != ',') i++;
+    while (i < len) {
+      if (s[i] == '[') brk++;
+      else if (s[i] == ']' && brk > 0) brk--;
+      else if (s[i] == ',' && brk == 0) break;
+      i++;
+    }
     if (i >= len) return 0;
     i++;  // skip ','
     cur++;
   }
-  while (i < len && (s[i] == ' ' || s[i] == '\t')) i++;
+  start = i;
+  brk = 0;
+  while (i < len) {
+    if (s[i] == '[') brk++;
+    else if (s[i] == ']' && brk > 0) brk--;
+    else if (s[i] == ',' && brk == 0) break;
+    i++;
+  }
+  if (out_ptr) *out_ptr = s + start;
+  if (out_len) *out_len = i - start;
+  return 1;
+}
+
+static inline int morale_csv_count(const char *s, size_t len) {
+  size_t i = 0;
+  int cnt = 1, brk = 0;
+  if (!s || len == 0 || len > 4096) return 0;
+  for (i = 0; i < len; i++) {
+    if (s[i] == '[') brk++;
+    else if (s[i] == ']' && brk > 0) brk--;
+    else if (s[i] == ',' && brk == 0) cnt++;
+  }
+  return cnt;
+}
+
+static inline int morale_parse_int_prefix(const char *s, size_t len, int *out) {
+  size_t i = 0;
+  int neg = 0, have = 0;
+  long long acc = 0;
+  if (!s || len == 0) return 0;
+  while (i < len && (s[i] == ' ' || s[i] == '\t' || s[i] == '[')) i++;
   if (i < len && s[i] == '-') {
     neg = 1;
     i++;
@@ -228,7 +279,7 @@ static inline int morale_csv_int(const char *s, size_t len, int field_idx, int *
   }
   while (i < len && s[i] >= '0' && s[i] <= '9') {
     have = 1;
-    if (acc < 100000000LL) acc = acc * 10 + (s[i] - '0');
+    if (acc < 10000000000LL) acc = acc * 10 + (s[i] - '0');
     i++;
   }
   if (!have) return 0;
@@ -237,6 +288,53 @@ static inline int morale_csv_int(const char *s, size_t len, int field_idx, int *
   if (acc < -2147483647LL) acc = -2147483647LL;
   *out = (int)acc;
   return 1;
+}
+
+static inline int morale_csv_int(const char *s, size_t len, int field_idx, int *out) {
+  const char *f = NULL;
+  size_t flen = 0;
+  if (!morale_csv_field(s, len, field_idx, &f, &flen)) return 0;
+  return morale_parse_int_prefix(f, flen, out);
+}
+
+// Parse `&`-separated (or `,`-separated inside `[...]`) integer lists, e.g. "2&4&7" or "[2, 4, 7]".
+static inline int morale_amp_int(const char *f, size_t len, int item_idx, int *out) {
+  size_t i = 0, start;
+  int cur = 0;
+  if (!f || len == 0 || item_idx < 0) return 0;
+  while (i < len && (f[i] == ' ' || f[i] == '\t' || f[i] == '[')) i++;
+  while (cur < item_idx) {
+    while (i < len && f[i] != '&' && f[i] != ',') i++;
+    if (i >= len) return 0;
+    i++;
+    cur++;
+  }
+  start = i;
+  while (i < len && f[i] != '&' && f[i] != ',' && f[i] != ']') i++;
+  return morale_parse_int_prefix(f + start, i - start, out);
+}
+
+static inline int morale_amp_count(const char *f, size_t len) {
+  int cnt = 0, dummy = 0;
+  while (cnt < 64 && morale_amp_int(f, len, cnt, &dummy)) cnt++;
+  return cnt;
+}
+
+static inline int morale_amp_has_nonzero(const char *f, size_t len) {
+  int i, v = 0, n = morale_amp_count(f, len);
+  for (i = 0; i < n; i++) {
+    if (morale_amp_int(f, len, i, &v) && v != 0) return 1;
+  }
+  return 0;
+}
+
+static inline int morale_amp_contains(const char *f, size_t len, int needle) {
+  int i, v = 0, n = morale_amp_count(f, len);
+  if (needle == 0) return 0;
+  for (i = 0; i < n; i++) {
+    if (morale_amp_int(f, len, i, &v) && v == needle) return 1;
+  }
+  return 0;
 }
 
 // Compute base + morale_scale(...) * step with safe clamping (used for 1016/1024 power and 1018 barrier HP).
@@ -258,18 +356,158 @@ static inline int morale_lb_fill_value(int p0, int p1) {
   return morale_clampi(pct * 40, 100, 99999);
 }
 
+// Phase 0 fix: op 1015 sign inversion for enemy casters (GL 9.0.0 DamageData::update 0x1b2d2bc).
+// Player caster: pending += (p0 + count * p1). Enemy caster: pending -= (p0 + count * p1).
+static inline int morale_apply_delta(int cur_pending, int max, int is_player_caster, int base_p0, int bonus_p1,
+                                     int match_count) {
+  long long total = (long long)base_p0 + (long long)match_count * (long long)bonus_p1;
+  long long signed_d = is_player_caster ? total : -total;
+  long long next = (long long)cur_pending + signed_d;
+  if (next < 0) next = 0;
+  if (next > (long long)max) next = max;
+  return (int)next;
+}
+
+// Phase 3: op 1017 (GL 0x1ba064c) 10-param elemental damage -> HP absorb.
+// Requires params.size() >= 10 so malformed 2-param data (e.g. 901592 "1,500") is rejected cleanly.
+static inline int morale_parse_1017(const char *s, size_t len, uint8_t *out_mask, int *out_turns) {
+  int i, v = 0, turns = 1;
+  uint8_t mask = 0;
+  if (morale_csv_count(s, len) < 10) return 0;
+  for (i = 0; i < 8; i++) {
+    if (morale_csv_int(s, len, i, &v) && v != 0) mask |= (uint8_t)(1u << i);
+  }
+  if (mask == 0) return 0;
+  morale_csv_int(s, len, 8, &turns);
+  turns = morale_clampi(turns, 1, 99);
+  if (out_mask) *out_mask = mask;
+  if (out_turns) *out_turns = turns;
+  return 1;
+}
+
+// Phase 3: op 1019 (GL 0x1ba0984) 4-param healing reduction ("pct,dispellable,turns,stack").
+static inline int morale_parse_1019(const char *s, size_t len, int *out_pct, int *out_dispellable, int *out_turns,
+                                    int *out_stack) {
+  int pct = 0, disp = 0, turns = 1, stack = 1;
+  if (morale_csv_count(s, len) < 4) return 0;
+  if (!morale_csv_int(s, len, 0, &pct)) return 0;
+  morale_csv_int(s, len, 1, &disp);
+  morale_csv_int(s, len, 2, &turns);
+  morale_csv_int(s, len, 3, &stack);
+  if (out_pct) *out_pct = morale_clampi(pct, 0, 100);
+  if (out_dispellable) *out_dispellable = disp ? 1 : 0;
+  if (out_turns) *out_turns = morale_clampi(turns, 1, 99);
+  if (out_stack) *out_stack = stack;
+  return 1;
+}
+
+static inline int64_t morale_apply_heal_reduce(int64_t amount, int reduce_pct) {
+  if (amount <= 0 || reduce_pct <= 0) return amount;
+  if (reduce_pct >= 100) return 0;
+  return (amount * (int64_t)(100 - reduce_pct)) / 100;
+}
+
+// Phase 3: op 1021 (GL 0x1ba144c) 8-param buff/cooldown turn modification.
+// p0=dir (0: increase, 1: decrease), p1=base_turns, p2=kind (0: skill CD, 1: active buffs), p3=IDs,
+// p4..p7 = morale scaling (step, div, cap, mode).
+static inline int morale_parse_1021(const char *s, size_t len, int val, int max, int is_player, int *out_dir,
+                                    int *out_turns, int *out_kind) {
+  int dir = 0, base_t = 0, kind = 0, step = 0, div = 0, cap = 0, mode = 0, turns;
+  if (morale_csv_count(s, len) < 8) return 0;
+  if (!morale_csv_int(s, len, 0, &dir)) return 0;
+  morale_csv_int(s, len, 1, &base_t);
+  morale_csv_int(s, len, 2, &kind);
+  morale_csv_int(s, len, 4, &step);
+  morale_csv_int(s, len, 5, &div);
+  morale_csv_int(s, len, 6, &cap);
+  morale_csv_int(s, len, 7, &mode);
+  turns = base_t;
+  if (step != 0 && div > 0) turns += morale_scale(val, max, is_player, div, cap, mode) * step;
+  turns = morale_clampi(turns, 0, 99);
+  if (out_dir) *out_dir = dir ? 1 : 0;
+  if (out_turns) *out_turns = turns;
+  if (out_kind) *out_kind = kind ? 1 : 0;
+  return 1;
+}
+
+// Phase 3: op 1027 (GL 0x1ba3ba0) 11-param conditional skill unlock payload for JP setBuff(203, ...).
+static inline int morale_format_1027_unlock(char *out, size_t cap, int mode_p3, int cmd_type, int skill_id, int turns) {
+  int n;
+  if (!out || cap < 16 || skill_id <= 0) return 0;
+  n = snprintf(out, cap, "%d,%d,%d,%d", mode_p3, cmd_type, skill_id, turns);
+  return n > 0 && (size_t)n < cap;
+}
+
+// Phase 3: passive 10007 morale % threshold check (p2==0: pct <= thresh, p2==1: pct >= thresh).
+static inline int morale_check_10007(int cur_morale, int max_morale, int is_player, int threshold_pct, int cmp_mode) {
+  int pct;
+  if (max_morale <= 0) return 0;
+  pct = is_player ? morale_pct(cur_morale, max_morale) : (200 - morale_pct(cur_morale, max_morale));
+  return (cmp_mode == 0) ? (pct <= threshold_pct) : (pct >= threshold_pct);
+}
+
+// Per-slot passive 10007 state with per-turn deduplication guard.
+// BattleUnit::checkPassiveBuff() runs at 60~120Hz inside BattleUnit::update(bool), while
+// BattleUnitBuffList::set() appends without deduplicating. Tracking `applied_turn` ensures
+// BattleUnit::setBuff(203, ...) fires at most ONCE per turn per slot.
+typedef struct {
+  void *unit;
+  int skill_id;
+  int thresh_pct;
+  int cmp_mode;
+  int applied_turn;
+  int checked_turn;
+  int checked_morale;
+} morale_pass_10007_slot;
+
+static inline int morale_pass_10007_try_trigger(morale_pass_10007_slot *p, int turn_seq, int cur_morale,
+                                                int max_morale, int is_player) {
+  if (!p || p->applied_turn == turn_seq) return 0;
+  p->checked_turn = turn_seq;
+  p->checked_morale = cur_morale;
+  if (!morale_check_10007(cur_morale, max_morale, is_player, p->thresh_pct, p->cmp_mode)) return 0;
+  p->applied_turn = turn_seq;
+  return 1;
+}
+
+static inline int morale_pass_10007_slot_settled(const morale_pass_10007_slot *p, int slot_turn, int cur_morale,
+                                                 int is_dead) {
+  if (!p || is_dead) return 1;
+  return (p->applied_turn == slot_turn) || (p->checked_turn == slot_turn && p->checked_morale == cur_morale);
+}
+
+// Phase 3: Single tug-of-war gauge Morale Actions threshold checks.
+// enemy_morale = max_morale - cur_morale; Enemy Despair fires when cd==0 && enemy_morale >= threshold.
+static inline int morale_despair_ready(int cur_morale, int max_morale, int threshold, int cur_cd) {
+  int c, enemy_m;
+  if (max_morale <= 0 || cur_cd > 0) return 0;
+  c = morale_clampi(cur_morale, 0, max_morale);
+  enemy_m = max_morale - c;
+  return enemy_m >= threshold;
+}
+
+// Player Will is ready when cd==0 && cur_morale >= threshold.
+static inline int morale_will_ready(int cur_morale, int max_morale, int threshold, int cur_cd) {
+  int c;
+  if (max_morale <= 0 || cur_cd > 0) return 0;
+  c = morale_clampi(cur_morale, 0, max_morale);
+  return c >= threshold;
+}
+
 static inline int morale_passive_action(int op) {
   switch (op) {
+    case 10002:
+      return MORALE_PASS_ALLY_AUTO;
     case 10003:
       return MORALE_PASS_TDH;
     case 10004:
       return MORALE_PASS_ATTR;
+    case 10006:
+      return MORALE_PASS_HP_BUFF;
+    case 10007:
+      return MORALE_PASS_MORALE_UNLOCK;
     case 20001:
       return MORALE_PASS_LEADER;
-    case 10002:
-    case 10006:
-    case 10007:
-      return MORALE_PASS_CONSUME;
     default:
       return MORALE_PASS_FALLTHROUGH;
   }

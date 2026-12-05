@@ -1,3 +1,0 @@
-[console_scripts]
-cricodecs = cricodecs:_main
-

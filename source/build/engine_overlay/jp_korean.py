@@ -4,12 +4,15 @@ import hashlib
 import json
 import os
 import re
+import threading
 import time
 from pathlib import Path
 
 _HANGUL_RE = re.compile(r'[\uac00-\ud7a3]')
 
 GROUPS = ('bV34YIJQ', 'wbet57nF')
+_INITIALIZE_REQUEST_ID = '75fYdNxq'
+_MST_INDEX_LOCK = threading.Lock()
 
 _DAT_IV = b'dZMjkk8gFDzKHlsx'
 _DAT_KEYS = {
@@ -236,26 +239,321 @@ def _patch_one_dat(target, spec):
     return 'patched'
 
 
-def _unlink_index_files(native_files: Path, token: str, bname: str = ''):
-    """Remove stale client .i index files for one master table across Android/iOS mst directories."""
-    candidates = [token + '.i']
+_MST_INDEX_DIRS = (
+    (),
+    ('res', 'mst'),
+    ('ffbe', 'mst'),
+    ('ffbe', 'mst_ko'),
+    ('ffbe', 'flat'),
+)
+
+_MST_DAT_SCAN_DIRS = (
+    ('', ()),
+    ('res/mst', ('res', 'mst')),
+    ('ffbe/mst', ('ffbe', 'mst')),
+    ('ffbe/mst_ko', ('ffbe', 'mst_ko')),
+)
+
+# Full union of all .dat tokens shipped/modified across jp_mst_ko_patch.json (25),
+# v020_gl_port (41, including 0EvyjKh8 = F_LIMITBURST_LV_MST), v021_gl_events (31),
+# plus defensive tokens RU2MH9o5 (raid734) and P3raZX89 (login bonus) = 75 tokens.
+# Used on first_run (no .mst_dat_stamps.json yet) so untouched base JP tables (~110 of ~185)
+# keep their existing .i cache unless dat_mtime_ns > idx_mtime_ns; subsequent boots use the
+# .mst_dat_stamps.json 0-hash fast-path.
+_KNOWN_MODIFIED_MST_TOKENS = frozenset((
+    '0EvyjKh8', '0vf1STU2', '1Bj4oy5Q', '1CUX0Qwr', '1jVfJ6CB', '1ks9q4Pj', '1r6jb9wB',
+    '24Eka6wL', '27pGMZDm', '2p79TmkL', '2qDEnLF9', '35SAR4Ui', '4b6NcpLo', '4vVe2hpL',
+    '60FtuAhp', '65fHqgnT', '6J8jwSDW', '6ucn8IZ4', '7FGj2bCh', '7s4egUBN', '7zEc85n1',
+    '8i9R2qUY', '8qbVQUx5', '91D3CfxA', '9uqRjwS6', 'Af46DrVW', 'B7LnP2TH', 'B9K8ULHc',
+    'DQ71KBSd', 'Da62x85q', 'E7YMdK3P', 'Eb5ewi87', 'F2mQ87Wt', 'F4iU3HVM', 'Fvix6V0n',
+    'G9K8kLXz', 'GL9t6cMF', 'HfRPdg65', 'LM1APs6u', 'M9K0SJgR', 'Nny6xD90', 'P3raZX89',
+    'PCm9K3no', 'QH70YTbz', 'RU2MH9o5', 'S67QEJsz', 'Snj41EiQ', 'SsidX62G', 'SuM2XA05',
+    'Svq1K0rh', 'T46RpNZH', 'TK61DudV', 'WbK40XqE', 'Y3H1q2XS', 'Y9yix20c', 'ZQqB38Ns',
+    'b2VdS9Pv', 'bqR4p8SN', 'c5T4PIyL', 'gd74jWQn', 'hJRV5oB0', 'i7STtbw8', 'jTGeKc87',
+    'jqv20D3o', 'kMnY10ry', 'psuJ5VE2', 'qRb73JSY', 'sT9k7wLE', 'sd1a2bPL', 'utBeD01i',
+    'v5aCt9ne', 'vdeSoq61', 'w5JFGPh3', 'y8G2PKDk', 'yu5rvEI3',
+))
+
+# Process-level dedup cache: resolved native_files str -> quick stat signature of watched dirs & Ver*.dat files.
+_LAST_MST_SCAN_SIG: dict[str, tuple] = {}
+
+
+def _index_candidate_names(token: str, bname: str = '') -> list:
+    candidates = []
+    if token:
+        candidates.append(token + '.i')
     if bname:
         stem = bname.rsplit('.', 1)[0]
         for extra in (stem + '.i', bname + '.i'):
-            if extra not in candidates:
+            if extra and extra not in candidates:
                 candidates.append(extra)
-    for folder in (
-        native_files,
-        native_files / 'ffbe' / 'mst',
-        native_files / 'ffbe' / 'mst_ko',
-    ):
+    return candidates
+
+
+def _unlink_index_files(native_files: Path, token: str, bname: str = '') -> tuple[int, int]:
+    """Remove stale client .i index files for one master table across Android/iOS mst directories.
+
+    Returns (removed_count, failed_count).
+    """
+    candidates = _index_candidate_names(token, bname)
+    if not candidates:
+        return (0, 0)
+    removed = 0
+    failed = 0
+    for parts in _MST_INDEX_DIRS:
+        folder = native_files.joinpath(*parts) if parts else native_files
+        if not folder.is_dir():
+            continue
         for cname in candidates:
             idx_file = folder / cname
-            if idx_file.is_file():
-                try:
+            try:
+                if idx_file.is_file():
                     idx_file.unlink()
-                except OSError:
-                    pass
+                    removed += 1
+            except FileNotFoundError:
+                pass
+            except OSError:
+                failed += 1
+    return (removed, failed)
+
+
+def _dat_sha16(path: Path) -> str:
+    """Chunked 64KB SHA-1 prefix (16 hex chars) for a master .dat file."""
+    digest = hashlib.sha1()
+    with path.open('rb') as fh:
+        for chunk in iter(lambda: fh.read(65536), b''):
+            digest.update(chunk)
+    return digest.hexdigest()[:16]
+
+
+def _dat_fingerprint(path: Path, st=None) -> str:
+    """Full-file content fingerprint for a master .dat file (size + chunked sha1)."""
+    if st is None:
+        st = path.stat()
+    return f'{st.st_size}:{_dat_sha16(path)}'
+
+
+def _parse_prev_stamp(val):
+    """Parse either {'size','mtime_ns','sha16'} or legacy 'size:sha16' stamp -> (size, mtime_ns|None, sha16)|None."""
+    if isinstance(val, dict):
+        try:
+            size = int(val['size'])
+            mtime_ns = int(val['mtime_ns']) if val.get('mtime_ns') is not None else None
+            sha16 = str(val['sha16'])
+            if sha16:
+                return (size, mtime_ns, sha16)
+        except (KeyError, TypeError, ValueError):
+            return None
+    elif isinstance(val, str) and ':' in val:
+        size_s, sha16 = val.split(':', 1)
+        if size_s.isascii() and size_s.isdigit() and sha16:
+            return (int(size_s), None, sha16)
+    return None
+
+
+def _mst_dirs_quick_sig(native_files: Path) -> tuple:
+    """Metadata-only snapshot of watched mst/index directories and Ver*_*.dat (size, mtime_ns)."""
+    dir_sigs = []
+    for parts in _MST_INDEX_DIRS:
+        folder = native_files.joinpath(*parts) if parts else native_files
+        try:
+            st = folder.stat()
+            dir_sigs.append((parts, st.st_mtime_ns))
+        except OSError:
+            dir_sigs.append((parts, None))
+    dat_sigs = []
+    for rel_prefix, parts in _MST_DAT_SCAN_DIRS:
+        folder = native_files.joinpath(*parts) if parts else native_files
+        if not folder.is_dir():
+            continue
+        try:
+            entries = list(os.scandir(folder))
+        except OSError:
+            continue
+        for entry in entries:
+            bname = entry.name
+            if not (bname.startswith('Ver') and bname.endswith('.dat')):
+                continue
+            try:
+                if not entry.is_file():
+                    continue
+                st = entry.stat()
+                rel_key = f'{rel_prefix}/{bname}' if rel_prefix else bname
+                dat_sigs.append((rel_key, st.st_size, st.st_mtime_ns))
+            except OSError:
+                continue
+    dat_sigs.sort()
+    return (tuple(dir_sigs), tuple(dat_sigs))
+
+
+def _has_older_index_file(native_files: Path, token: str, bname: str, dat_mtime_ns: int) -> bool:
+    """Return True if any existing .i index file for this master is older than the .dat file."""
+    candidates = _index_candidate_names(token, bname)
+    if not candidates:
+        return False
+    for parts in _MST_INDEX_DIRS:
+        folder = native_files.joinpath(*parts) if parts else native_files
+        if not folder.is_dir():
+            continue
+        for cname in candidates:
+            idx_file = folder / cname
+            try:
+                if idx_file.is_file() and dat_mtime_ns > idx_file.stat().st_mtime_ns:
+                    return True
+            except OSError:
+                continue
+    return False
+
+
+def invalidate_stale_mst_indexes(native_files: Path, *, force_hash: bool = False) -> dict:
+    """Deterministically unlink stale client .i index caches whenever any Ver*_*.dat changes.
+
+    Uses an atomic stamp map (native_files/.mst_dat_stamps.json) storing
+    {size, mtime_ns, sha16}. On subsequent boots, files whose (size, mtime_ns) match the
+    stored stamp and have no older .i file reuse sha16 without re-reading the .dat file.
+    On first_run (missing stamp file), only tokens in _KNOWN_MODIFIED_MST_TOKENS or with
+    dat_mtime_ns > idx_mtime_ns are unlinked, preserving untouched base JP .i caches.
+    """
+    with _MST_INDEX_LOCK:
+        return _invalidate_stale_mst_indexes_locked(Path(native_files), force_hash=force_hash)
+
+
+def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool = False) -> dict:
+    stamp_path = native_files / '.mst_dat_stamps.json'
+    nf_key = str(native_files.resolve())
+    if not force_hash and stamp_path.is_file() and nf_key in _LAST_MST_SCAN_SIG:
+        if _mst_dirs_quick_sig(native_files) == _LAST_MST_SCAN_SIG[nf_key]:
+            return {
+                'scanned': 0,
+                'invalidated': 0,
+                'unlinked': 0,
+                'first_run': False,
+                'cached': True,
+            }
+
+    first_run = False
+    prev_stamps = {}
+    if stamp_path.is_file():
+        try:
+            loaded = json.loads(stamp_path.read_text(encoding='utf-8'))
+            if isinstance(loaded, dict):
+                prev_stamps = loaded
+            else:
+                first_run = True
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            first_run = True
+    else:
+        first_run = True
+
+    cur_stamps = {}
+    to_invalidate = {}  # token -> bname
+    scanned = 0
+
+    for rel_prefix, parts in _MST_DAT_SCAN_DIRS:
+        folder = native_files.joinpath(*parts) if parts else native_files
+        if not folder.is_dir():
+            continue
+        try:
+            entries = list(os.scandir(folder))
+        except OSError:
+            continue
+        for entry in entries:
+            bname = entry.name
+            if not (bname.startswith('Ver') and bname.endswith('.dat')):
+                continue
+            token = _extract_token(bname)
+            if not token:
+                continue
+            try:
+                if not entry.is_file():
+                    continue
+                st = entry.stat()
+                size = st.st_size
+                mtime_ns = st.st_mtime_ns
+                older_idx = _has_older_index_file(native_files, token, bname, mtime_ns)
+                rel_key = f'{rel_prefix}/{bname}' if rel_prefix else bname
+                prev = _parse_prev_stamp(prev_stamps.get(rel_key))
+                if (
+                    not first_run
+                    and not force_hash
+                    and prev is not None
+                    and prev[0] == size
+                    and prev[1] == mtime_ns
+                    and not older_idx
+                ):
+                    sha16 = prev[2]
+                    content_changed = False
+                else:
+                    sha16 = _dat_sha16(Path(entry.path))
+                    content_changed = (prev is None) or (prev[0] != size) or (prev[2] != sha16)
+            except OSError:
+                continue
+            scanned += 1
+            cur_stamps[rel_key] = {'size': size, 'mtime_ns': mtime_ns, 'sha16': sha16}
+            if first_run:
+                if older_idx or token in _KNOWN_MODIFIED_MST_TOKENS:
+                    to_invalidate[token] = bname
+            elif content_changed or older_idx:
+                to_invalidate[token] = bname
+
+    # Also invalidate tokens whose .dat file disappeared (e.g. version-bumped replacement).
+    for old_key in set(prev_stamps) - set(cur_stamps):
+        old_bname = old_key.rsplit('/', 1)[-1]
+        old_token = _extract_token(old_bname)
+        if old_token and old_token not in to_invalidate:
+            to_invalidate[old_token] = old_bname
+
+    unlinked = 0
+    failed_tokens = set()
+    for token, bname in to_invalidate.items():
+        rem, fail = _unlink_index_files(native_files, token, bname)
+        unlinked += rem
+        if fail:
+            failed_tokens.add(token)
+
+    next_stamps = dict(cur_stamps)
+    if failed_tokens:
+        for rel_key in list(next_stamps):
+            if _extract_token(rel_key.rsplit('/', 1)[-1]) in failed_tokens:
+                if rel_key in prev_stamps:
+                    next_stamps[rel_key] = prev_stamps[rel_key]
+                else:
+                    next_stamps.pop(rel_key, None)
+        for old_key in set(prev_stamps) - set(cur_stamps):
+            if _extract_token(old_key.rsplit('/', 1)[-1]) in failed_tokens:
+                next_stamps[old_key] = prev_stamps[old_key]
+
+    if first_run or next_stamps != prev_stamps:
+        try:
+            native_files.mkdir(parents=True, exist_ok=True)
+            tmp_path = stamp_path.with_suffix('.json.tmp')
+            tmp_path.write_text(
+                json.dumps(next_stamps, sort_keys=True, separators=(',', ':')),
+                encoding='utf-8',
+            )
+            os.replace(tmp_path, stamp_path)
+        except OSError as exc:
+            print('JP_KOREAN mst_index_check stamp write failed err=' + repr(exc), flush=True)
+
+    if failed_tokens:
+        _LAST_MST_SCAN_SIG.pop(nf_key, None)
+    else:
+        _LAST_MST_SCAN_SIG[nf_key] = _mst_dirs_quick_sig(native_files)
+
+    if first_run or unlinked or to_invalidate:
+        print(
+            'JP_KOREAN mst_index_check scanned=' + str(scanned)
+            + ' invalidated=' + str(len(to_invalidate))
+            + ' unlinked=' + str(unlinked)
+            + ' first_run=' + str(first_run),
+            flush=True,
+        )
+    return {
+        'scanned': scanned,
+        'invalidated': len(to_invalidate),
+        'unlinked': unlinked,
+        'first_run': first_run,
+    }
 
 
 def _files_sig(native_files: Path, files: dict) -> str:
@@ -440,11 +738,22 @@ def apply_mst_ko_patch(server):
 _INSTALLED = False
 
 
+def _resolve_native_files(server):
+    st = getattr(server, 'st', None)
+    state_file = getattr(st, 'STATE_FILE', None)
+    if not state_file:
+        return None
+    return Path(state_file).resolve().parent.parent.parent
+
+
 def install(server):
     global _INSTALLED
     if _INSTALLED:
         return
     apply_mst_ko_patch(server)
+    native_files = _resolve_native_files(server)
+    if native_files is not None:
+        invalidate_stale_mst_indexes(native_files)
     try:
         import jp_story_patch
     except ImportError:
@@ -455,7 +764,17 @@ def install(server):
     # capture_server는 함수를 직접 import하므로 실제 호출자의 바인딩을 감싼다.
     original = server.reply_pipeline
     def reply(*args, **kwargs):
-        return localize_skills(localize_monsters(original(*args, **kwargs), names),skills)
+        reply_id = kwargs.get('reply_id')
+        if reply_id is None and len(args) > 1:
+            reply_id = args[1]
+        if reply_id == _INITIALIZE_REQUEST_ID:
+            nf = native_files or _resolve_native_files(server)
+            if nf is not None:
+                try:
+                    invalidate_stale_mst_indexes(nf)
+                except Exception as exc:
+                    print('JP_KOREAN mst_index_check init failed err=' + repr(exc), flush=True)
+        return localize_skills(localize_monsters(original(*args, **kwargs), names), skills)
     server.reply_pipeline = reply
     _INSTALLED = True
     print('JP_KOREAN monster-name pairs=' + str(len(names)), flush=True)

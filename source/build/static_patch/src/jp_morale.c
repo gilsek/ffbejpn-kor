@@ -23,6 +23,7 @@
 #include "exvkr.h"
 #include "exvkr_sites.h"
 #include "jp_morale_logic.h"
+#include "morale_mst_data.h"
 
 #define MORALE_MAX_DEFAULT   20000
 #define MORALE_KO_DELTA      200      // default F_MORALE_IN_BATTLE_RULE_MST type 5 fallback
@@ -69,6 +70,72 @@ static int g_use_count_1014;
 static int g_morale_delegating;
 
 static void *g_scene;
+static void *g_battle_mgr;
+static const morale_mission_entry *g_mission;
+static int g_mission_id;
+static int g_ex_bonus_applied;
+static int g_morale_action_busy;
+static uint32_t g_in_rule_turn_mask;
+static uint8_t g_despair_cd[8];
+static uint8_t g_will_cd[8];
+
+// Per-battle CoW mechanic state tables (fixed-size static arrays; zero heap alloc, reset on battle_init).
+#define MORALE_MAX_UNIT_SLOTS 32
+#define MORALE_MAX_USE_SLOTS  64
+#define MORALE_MAX_PASS_SLOTS 64
+
+typedef struct {
+  void *unit;
+  uint8_t mask;  // bit 0..7 = Fire..Dark
+  int turns;
+} morale_elem_abs_slot;
+
+typedef struct {
+  void *unit;
+  int pct;
+  int turns;
+  int dispellable;
+} morale_heal_red_slot;
+
+typedef struct {
+  void *unit;
+  int skill_id;
+  int used;
+  int limit;
+} morale_use_slot;
+
+typedef struct {
+  void *unit;
+  int partner_id;
+  int skill_id;
+  int fired;
+} morale_pass_10002_slot;
+
+typedef struct {
+  void *unit;
+  int value;
+  int turns;
+  int hp_pct;
+  int fired;
+  char buffs_csv[64];
+} morale_pass_10006_slot;
+
+static morale_elem_abs_slot g_elem_abs[MORALE_MAX_UNIT_SLOTS];
+static morale_heal_red_slot g_heal_red[MORALE_MAX_UNIT_SLOTS];
+static morale_use_slot g_use_1014[MORALE_MAX_USE_SLOTS];
+static morale_pass_10007_slot g_pass_10007[MORALE_MAX_PASS_SLOTS];
+static int g_npass_10007;
+static morale_pass_10002_slot g_pass_10002[MORALE_MAX_UNIT_SLOTS];
+static int g_npass_10002;
+static int g_pass_10002_pending;
+static morale_pass_10006_slot g_pass_10006[MORALE_MAX_UNIT_SLOTS];
+static int g_npass_10006;
+static int g_pass_10006_pending;
+static int g_morale_turn_seq;
+static int g_morale_enemy_turn_seq;
+static int g_p10007_done_tp = -1;
+static int g_p10007_done_te = -1;
+static int g_p10007_done_m = -1;
 
 // ---- logging (one line per unique opcode per battle to avoid log spam) ------------------------------------
 static int g_logged_ops[64];
@@ -82,11 +149,116 @@ static int morale_mark_op(int op) {
   return 1;
 }
 
-// ---- BattleUnit helpers -----------------------------------------------------------------------------------
+// ---- BattleUnit & Battle Engine helpers -------------------------------------------------------------------
 // GL/JP store the friendly flag at BattleUnit+0x37c; isPlayerUnit() is preferred when its export resolves.
 typedef int (*morale_bool_fn)(void *);
+typedef void *(*morale_void0_fn)(void);
+typedef void *(*morale_ptr1_fn)(void *);
+typedef void *(*morale_ptr_i_fn)(void *, int);
+typedef int (*morale_int_p_fn)(void *);
+typedef int (*morale_int_pi_fn)(void *, int);
+typedef void (*morale_void_pi_fn)(void *, int);
+typedef int64_t (*morale_i64_p_fn)(void *);
+typedef void (*morale_void_pi64_fn)(void *, int64_t);
+typedef void (*morale_void_pp_fn)(void *, void *);
+typedef void *(*morale_dict_obj_fn)(void *, long);
+typedef void (*morale_set_buff_fn)(void *, int, int, const void *, int, int, int, void *);
+typedef void *(*morale_add_interval_fn)(void *, int, int, int, int, int);
+typedef void (*morale_sys_msg_fn)(void *, const void *, int, int, int);
+typedef void (*morale_proc_cmd_fn)(int, int, const void *, void *, void *, int, int, int, const void *);
+
 static morale_bool_fn p_is_player;
 static int g_is_player_tried;
+
+static morale_void0_fn p_user_state_shared;
+static morale_int_p_fn p_last_mission_id;
+static morale_void0_fn p_last_mission_mst;
+static morale_int_p_fn p_mission_area_id;
+
+static morale_set_buff_fn p_set_buff;
+static morale_ptr1_fn p_get_buff_list;
+static morale_int_p_fn p_buff_count;
+static morale_ptr_i_fn p_buff_get;
+static morale_int_p_fn p_buff_id;
+static morale_int_p_fn p_buff_get_turn;
+static morale_void_pi_fn p_buff_set_turn;
+
+static morale_ptr_i_fn p_get_interval;
+static morale_add_interval_fn p_add_interval;
+static morale_void_pi_fn p_dec_interval_cmd;
+
+static morale_int_pi_fn p_dd_is_elem;
+static morale_i64_p_fn p_dd_get_dmg;
+static morale_void_pi64_fn p_dd_set_dmg;
+static morale_ptr1_fn p_dd_get_act_unit;
+static morale_void_pi64_fn p_unit_inc_hp;
+
+static morale_int_pi_fn p_unit_elem_resist;
+static morale_int_p_fn p_unit_ex_lv;
+static morale_bool_fn p_unit_is_dead;
+static morale_ptr1_fn p_bmgr_player_party;
+static morale_ptr1_fn p_bmgr_enemy_party;
+static morale_ptr_i_fn p_party_get_unit;
+
+static morale_int_p_fn p_char_unit_id;
+static morale_ptr1_fn p_char_unit_mst;
+static morale_int_p_fn p_unit_series;
+static morale_ptr1_fn p_unit_tribe;
+
+static morale_sys_msg_fn p_scene_sys_msg;
+static morale_void0_fn p_ab_mst_shared;
+static morale_dict_obj_fn p_dict_obj_key;
+static morale_void_pp_fn p_unit_auto_skill;
+static morale_proc_cmd_fn p_proc_command;
+static int g_battle_sym_tried;
+
+static void morale_battle_resolve(void) {
+  if (g_battle_sym_tried) return;
+  g_battle_sym_tried = 1;
+  p_user_state_shared = (morale_void0_fn)exvkr_sym("_ZN9UserState6sharedEv");
+  p_last_mission_id = (morale_int_p_fn)exvkr_sym("_ZNK9UserState16getLastMissionIdEv");
+  p_last_mission_mst = (morale_void0_fn)exvkr_sym("_ZN11MissionUtil17getLastMissionMstEv");
+  p_mission_area_id = (morale_int_p_fn)exvkr_sym("_ZNK10MissionMst9getAreaIdEv");
+
+  p_set_buff = (morale_set_buff_fn)exvkr_sym(
+      "_ZN10BattleUnit7setBuffEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiiiPS_");
+  p_get_buff_list = (morale_ptr1_fn)exvkr_sym("_ZN10BattleUnit15getUnitBuffListEv");
+  p_buff_count = (morale_int_p_fn)exvkr_sym("_ZN18BattleUnitBuffList8getCountEv");
+  p_buff_get = (morale_ptr_i_fn)exvkr_sym("_ZN18BattleUnitBuffList9getObjectEi");
+  p_buff_id = (morale_int_p_fn)exvkr_sym("_ZN14BattleUnitBuff9getBuffIDEv");
+  p_buff_get_turn = (morale_int_p_fn)exvkr_sym("_ZN14BattleUnitBuff11getRestTurnEv");
+  p_buff_set_turn = (morale_void_pi_fn)exvkr_sym("_ZN14BattleUnitBuff11setRestTurnEi");
+
+  p_get_interval = (morale_ptr_i_fn)exvkr_sym("_ZN10BattleUnit20getSkillIntervalDataEi");
+  p_add_interval = (morale_add_interval_fn)exvkr_sym("_ZN10BattleUnit20addSkillIntervalDataEiiibb");
+  p_dec_interval_cmd = (morale_void_pi_fn)exvkr_sym("_ZN10BattleUnit34decSkillIntervalTurnByCommnadSkillEi");
+
+  p_dd_is_elem = (morale_int_pi_fn)exvkr_sym("_ZN10DamageData9isElementEi");
+  p_dd_get_dmg = (morale_i64_p_fn)exvkr_sym("_ZN10DamageData9getDamageEv");
+  p_dd_set_dmg = (morale_void_pi64_fn)exvkr_sym("_ZN10DamageData9setDamageEx");
+  p_dd_get_act_unit = (morale_ptr1_fn)exvkr_sym("_ZN10DamageData13getActionUnitEv");
+  p_unit_inc_hp = (morale_void_pi64_fn)exvkr_sym("_ZN10BattleUnit5incHpEx");
+
+  p_unit_elem_resist = (morale_int_pi_fn)exvkr_sym("_ZN10BattleUnit21getTotalElementResistEi");
+  p_unit_ex_lv = (morale_int_p_fn)exvkr_sym("_ZN10BattleUnit16getUnitLimitExLvEv");
+  p_unit_is_dead = (morale_bool_fn)exvkr_sym("_ZN10BattleUnit11isDeadStateEv");
+  p_bmgr_player_party = (morale_ptr1_fn)exvkr_sym("_ZN13BattleManager14getPlayerPartyEv");
+  p_bmgr_enemy_party = (morale_ptr1_fn)exvkr_sym("_ZN13BattleManager13getEnemyPartyEv");
+  p_party_get_unit = (morale_ptr_i_fn)exvkr_sym("_ZN11BattleParty13getBattleUnitEi");
+
+  p_char_unit_id = (morale_int_p_fn)exvkr_sym("_ZN15BattleCharacter9getUnitIDEv");
+  p_char_unit_mst = (morale_ptr1_fn)exvkr_sym("_ZN15BattleCharacter10getUnitMstEv");
+  p_unit_series = (morale_int_p_fn)exvkr_sym("_ZNK7UnitMst13getUnitSeriesEv");
+  p_unit_tribe = (morale_ptr1_fn)exvkr_sym("_ZNK7UnitMst8getTribeEv");
+
+  p_scene_sys_msg = (morale_sys_msg_fn)exvkr_sym(
+      "_ZN11BattleScene12setSystemMsgENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiii");
+  p_ab_mst_shared = (morale_void0_fn)exvkr_sym("_ZN14AbilityMstList6sharedEv");
+  p_dict_obj_key = (morale_dict_obj_fn)exvkr_sym("_ZN7cocos2d12__Dictionary12objectForKeyEl");
+  p_unit_auto_skill = (morale_void_pp_fn)exvkr_sym("_ZN10BattleUnit9autoSkillEP12SkillMstBase");
+  p_proc_command = (morale_proc_cmd_fn)exvkr_sym(
+      "_ZN10BattleUnit11procCommandEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPS_S7_bbiS6_");
+}
 
 static int morale_unit_is_player(void *unit) {
   if (!unit) return 1;
@@ -96,6 +268,63 @@ static int morale_unit_is_player(void *unit) {
   }
   if (p_is_player) return p_is_player(unit) ? 1 : 0;
   return *(const uint8_t *)((const char *)unit + EXVKR_NODE_OFF(0x37c)) ? 1 : 0;
+}
+
+static int morale_unit_is_dead(void *unit) {
+  if (!unit) return 1;
+  if (p_unit_is_dead) return p_unit_is_dead(unit) ? 1 : 0;
+  return *(const int *)((const char *)unit + EXVKR_NODE_OFF(0x310)) == MORALE_STATE_DEAD;
+}
+
+static void *morale_get_party(int is_player_party) {
+  if (!g_battle_mgr) return NULL;
+  morale_battle_resolve();
+  if (is_player_party) {
+    if (p_bmgr_player_party) return p_bmgr_player_party(g_battle_mgr);
+    return *(void *const *)((const char *)g_battle_mgr + EXVKR_BMGR_OFF(0x310));
+  }
+  if (p_bmgr_enemy_party) return p_bmgr_enemy_party(g_battle_mgr);
+  return *(void *const *)((const char *)g_battle_mgr + EXVKR_BMGR_OFF(0x318));
+}
+
+static void *morale_party_unit(void *party, int idx) {
+  if (!party || idx < 0 || idx >= 16) return NULL;
+  if (p_party_get_unit) return p_party_get_unit(party, idx);
+  return NULL;
+}
+
+// Check whether a UnitMst std::vector<int> at byte offset `vec_off` (+0x1f0 role, +0x228 subcategory;
+// verified identical on both Android and iOS) contains any value present in `&`-list `amp_f[0..amp_len)`.
+static int morale_unit_mst_vec_matches(const void *mst, size_t vec_off, const char *amp_f, size_t amp_len) {
+  const int *beg, *end;
+  size_t n, i;
+  if (!mst || !amp_f || amp_len == 0) return 0;
+  beg = *(const int *const *)((const char *)mst + vec_off);
+  end = *(const int *const *)((const char *)mst + vec_off + sizeof(void *));
+  if (!beg || !end || end < beg) return 0;
+  n = (size_t)(end - beg);
+  if (n > 64) n = 64;
+  for (i = 0; i < n; i++) {
+    if (beg[i] != 0 && morale_amp_contains(amp_f, amp_len, beg[i])) return 1;
+  }
+  return 0;
+}
+
+static int morale_unit_mst_tribe_matches(const void *mst, const char *amp_f, size_t amp_len) {
+  const void *tstr;
+  const char *td;
+  size_t tlen = 0;
+  int i, n, v = 0;
+  if (!mst || !amp_f || amp_len == 0 || !p_unit_tribe) return 0;
+  tstr = p_unit_tribe((void *)mst);
+  if (!tstr) return 0;
+  td = exvkr_str_data(tstr, &tlen);
+  if (!td || tlen == 0 || tlen > 128) return 0;
+  n = morale_amp_count(td, tlen);
+  for (i = 0; i < n; i++) {
+    if (morale_amp_int(td, tlen, i, &v) && v != 0 && morale_amp_contains(amp_f, amp_len, v)) return 1;
+  }
+  return 0;
 }
 
 // ---- libc++ std::string CSV field extraction --------------------------------------------------------------
@@ -723,21 +952,526 @@ static int morale_delegate_proc_str(exvkr_ctx *c, uint64_t p9, int jp_op, const 
   return 1;
 }
 
-// 1015: GL MoraleBarManager::addPlayerMorale / addCurrentTurnMorale (0x2397d48 / 0x2397e0c) only mutates
-// `pending` (clamped 0..max) and refreshes the HUD so the yellow preview bar (`moralebar_yellow.png`) is shown
-// during the turn; `cur` (bar divider + numeric labels, per MoraleBarUIObj::updateMoraleLabel 0x23a1888) is
-// finalized on the next turn transition in exvkr_h_morale_init_turn (BattleParty::initTurn).
+// ---- CoW per-unit tracking helpers (1017 absorb, 1019 heal reduction, 1014 use limits) --------------------
+static void morale_elem_abs_set(void *unit, uint8_t mask, int turns) {
+  int i, free_idx = -1;
+  if (!unit || mask == 0 || turns <= 0) return;
+  for (i = 0; i < MORALE_MAX_UNIT_SLOTS; i++) {
+    if (g_elem_abs[i].unit == unit) {
+      g_elem_abs[i].mask |= mask;
+      if (turns > g_elem_abs[i].turns) g_elem_abs[i].turns = turns;
+      return;
+    }
+    if (free_idx < 0 && (!g_elem_abs[i].unit || g_elem_abs[i].turns <= 0)) free_idx = i;
+  }
+  if (free_idx >= 0) {
+    g_elem_abs[free_idx].unit = unit;
+    g_elem_abs[free_idx].mask = mask;
+    g_elem_abs[free_idx].turns = turns;
+  }
+}
+
+static uint8_t morale_elem_abs_get(void *unit) {
+  int i;
+  if (!unit) return 0;
+  for (i = 0; i < MORALE_MAX_UNIT_SLOTS; i++) {
+    if (g_elem_abs[i].unit == unit && g_elem_abs[i].turns > 0) return g_elem_abs[i].mask;
+  }
+  return 0;
+}
+
+static void morale_heal_red_set(void *unit, int pct, int turns, int dispellable) {
+  int i, free_idx = -1;
+  if (!unit || pct <= 0 || turns <= 0) return;
+  for (i = 0; i < MORALE_MAX_UNIT_SLOTS; i++) {
+    if (g_heal_red[i].unit == unit) {
+      g_heal_red[i].pct = pct;
+      g_heal_red[i].turns = turns;
+      g_heal_red[i].dispellable = dispellable;
+      return;
+    }
+    if (free_idx < 0 && (!g_heal_red[i].unit || g_heal_red[i].turns <= 0)) free_idx = i;
+  }
+  if (free_idx >= 0) {
+    g_heal_red[free_idx].unit = unit;
+    g_heal_red[free_idx].pct = pct;
+    g_heal_red[free_idx].turns = turns;
+    g_heal_red[free_idx].dispellable = dispellable;
+  }
+}
+
+static int morale_heal_red_get(void *unit) {
+  int i;
+  if (!unit) return 0;
+  for (i = 0; i < MORALE_MAX_UNIT_SLOTS; i++) {
+    if (g_heal_red[i].unit == unit && g_heal_red[i].turns > 0) return g_heal_red[i].pct;
+  }
+  return 0;
+}
+
+static void morale_heal_red_dispel(void *unit) {
+  int i;
+  if (!unit) return;
+  for (i = 0; i < MORALE_MAX_UNIT_SLOTS; i++) {
+    if (g_heal_red[i].unit == unit && g_heal_red[i].turns > 0 && g_heal_red[i].dispellable) {
+      g_heal_red[i].turns = 0;
+      g_heal_red[i].pct = 0;
+    }
+  }
+}
+
+static void morale_tick_unit_effects(int is_player_turn) {
+  int i;
+  for (i = 0; i < MORALE_MAX_UNIT_SLOTS; i++) {
+    if (g_elem_abs[i].unit && g_elem_abs[i].turns > 0 &&
+        morale_unit_is_player(g_elem_abs[i].unit) == is_player_turn) {
+      g_elem_abs[i].turns--;
+      if (g_elem_abs[i].turns <= 0) g_elem_abs[i].mask = 0;
+    }
+    if (g_heal_red[i].unit && g_heal_red[i].turns > 0 &&
+        morale_unit_is_player(g_heal_red[i].unit) == is_player_turn) {
+      g_heal_red[i].turns--;
+      if (g_heal_red[i].turns <= 0) g_heal_red[i].pct = 0;
+    }
+  }
+}
+
+static void morale_show_banner(const char *utf8_msg) {
+  morale_str ms;
+  if (!g_scene || !utf8_msg || !utf8_msg[0]) return;
+  morale_battle_resolve();
+  if (!p_scene_sys_msg) return;
+  morale_str_make(&ms, utf8_msg);
+  p_scene_sys_msg(g_scene, ms.raw, 0, 90, 60);
+  morale_str_free(&ms);
+}
+
+// Execute a Morale Action skill (Enemy Despair or Player Will) via native BattleUnit::procCommand.
+static int morale_exec_action_skill(int32_t skill_id, void *caster, int caster_is_player) {
+  const morale_action_skill *sk;
+  morale_str empty_p9, par_s;
+  uint8_t si;
+  int i;
+  if (!caster || g_morale_action_busy) return 0;
+  morale_battle_resolve();
+  if (!p_proc_command) return 0;
+  sk = morale_action_skill_lookup(skill_id);
+  if (!sk || sk->step_cnt == 0) return 0;
+
+  g_morale_action_busy = 1;
+  morale_str_make(&empty_p9, "0");
+  for (si = 0; si < sk->step_cnt; si++) {
+    const morale_skill_step *st = &kMoraleSkillSteps[sk->step_off + si];
+    void *tparty = NULL;
+    morale_str_make(&par_s, st->params);
+    if (st->target_type == 3) {
+      p_proc_command(3, (int)st->op, par_s.raw, caster, caster, 0, 0, 0, empty_p9.raw);
+    } else {
+      // target_type==1: opposing party; target_type==2 (or other): caster's own party.
+      int target_player = (st->target_type == 1) ? !caster_is_player : caster_is_player;
+      tparty = morale_get_party(target_player);
+      for (i = 0; i < 10; i++) {
+        void *tu = morale_party_unit(tparty, i);
+        if (!tu) break;
+        if (morale_unit_is_dead(tu)) continue;
+        p_proc_command((int)st->target_type, (int)st->op, par_s.raw, caster, tu, 0, 0, 0, empty_p9.raw);
+      }
+    }
+    morale_str_free(&par_s);
+  }
+  morale_str_free(&empty_p9);
+  g_morale_action_busy = 0;
+  return 1;
+}
+
+static void morale_apply_party_ex_bonus(void) {
+  void *pparty;
+  int i, total_ex = 0, ex_only, delta;
+  if (!g_mission || g_ex_bonus_applied) return;
+  morale_battle_resolve();
+  pparty = morale_get_party(1);
+  if (!pparty || !morale_party_unit(pparty, 0)) return;  // wait until party units are spawned
+  if (p_unit_ex_lv) {
+    for (i = 0; i < 6; i++) {
+      void *u = morale_party_unit(pparty, i);
+      int ex;
+      if (!u) break;
+      ex = p_unit_ex_lv(u);
+      if (ex > 0 && ex <= 3) total_ex += ex;
+    }
+  }
+  ex_only = morale_calc_before_battle_bonus(g_mission, total_ex) - (int)g_mission->init_offset;
+  delta = ex_only;
+  g_morale_ex_bonus = ex_only;
+  g_ex_bonus_applied = 1;
+  if (delta != 0) {
+    g_morale = morale_clampi(g_morale + delta, 0, g_morale_max);
+    g_morale_pending = morale_clampi(g_morale_pending + delta, 0, g_morale_max);
+    g_hud_morale = -1;
+    g_hud_pending = -1;
+  }
+  EXVKR_LOG("JP_MORALE ex-bonus mission=%d total_ex=%d ex_bonus=%d init_off=%d cur=%d/%d", g_mission_id, total_ex,
+            ex_only, (int)g_mission->init_offset, g_morale, g_morale_max);
+}
+
+// Evaluate F_MORALE_IN_BATTLE_RULE_MST (types 1, 2, 3, 4) with per-turn dedup bitmask.
+static void morale_eval_in_battle_rules(uint8_t rtype, int cond_val, int caster_is_player) {
+  uint8_t i;
+  if (!g_mission || !g_morale_active || g_morale_action_busy) return;
+  for (i = 0; i < g_mission->in_rule_cnt && i < 32; i++) {
+    const morale_in_rule *r = &kMoraleInRules[kMoraleMissionRuleIdx[g_mission->in_rule_off + i]];
+    uint32_t bit = 1u << i;
+    int delta;
+    if (r->type != rtype) continue;
+    if (g_in_rule_turn_mask & bit) continue;
+    if (r->side == 2 && !caster_is_player) continue;
+    if (r->side == 1 && rtype != 5 && !caster_is_player) continue;
+    if (!morale_rule_matches_cond(r, cond_val)) continue;
+    delta = caster_is_player ? (int)r->value : -(int)r->value;
+    g_morale_pending = morale_clampi(g_morale_pending + delta, 0, g_morale_max);
+    g_hud_pending = -1;
+    g_in_rule_turn_mask |= bit;
+  }
+}
+
+// Map standard JP procCommand opcodes to representative buffId for F_MORALE_IN_BATTLE_RULE_MST type 2.
+static int morale_jp_op_to_rule_buff_id(int op) {
+  switch (op) {
+    case 3:
+      return 1;  // ATK/DEF/MAG/SPR buff (1..4)
+    case 24:
+      return 5;  // ATK/DEF/MAG/SPR break (5..8)
+    case 18:
+    case 101:
+      return 11;  // damage mitigation
+    case 7:
+      return 12;  // ailment resist (12..19)
+    case 33:
+      return 23;  // elemental resist (23..30)
+    case 34:
+    case 35:
+      return 32;  // elemental imperil (31..38)
+    case 89:
+      return 95;  // stat break resist (95..98)
+    default:
+      return 0;
+  }
+}
+
+// Check if a unit matches op 1015 conditional filters (p2=roles, p3=series, p4=tribes, p6=is_or).
+static int morale_unit_matches_1015(void *unit, const char *p2, size_t l2, const char *p3, size_t l3, const char *p4,
+                                    size_t l4, int is_or) {
+  int need_r = morale_amp_has_nonzero(p2, l2);
+  int need_s = morale_amp_has_nonzero(p3, l3);
+  int need_t = morale_amp_has_nonzero(p4, l4);
+  int match_r = 0, match_s = 0, match_t = 0;
+  void *mst = NULL;
+  if (!unit || morale_unit_is_dead(unit)) return 0;
+  if (!need_r && !need_s && !need_t) return 1;
+  if (morale_unit_is_player(unit) && p_char_unit_mst) mst = p_char_unit_mst(unit);
+  if (!mst) return 0;
+  if (need_r) match_r = morale_unit_mst_vec_matches(mst, 0x1f0, p2, l2);
+  if (need_s && p_unit_series) match_s = morale_amp_contains(p3, l3, p_unit_series(mst));
+  if (need_t) match_t = morale_unit_mst_tribe_matches(mst, p4, l4);
+  if (is_or) return (need_r && match_r) || (need_s && match_s) || (need_t && match_t);
+  return (!need_r || match_r) && (!need_s || match_s) && (!need_t || match_t);
+}
+
+// 1015 (Phase 0 fix + conditional p1..p6):
+// Verified GL 9.0.0 (0x1b9f13c..0x1ba13e0, DamageData::update 0x1b2d2bc):
+//   * target == caster guard prevents multi-target AoE skills from applying morale delta N times.
+//   * total_delta = p0 + match_count * p1 (scoped by p5: 0=both, 1=player, 2=enemy; p6: 0=AND, 1=OR).
+//   * Player caster: pending += total_delta; Enemy caster: pending -= total_delta (clamped 0..g_morale_max).
 static int morale_do_delta(exvkr_ctx *c, uint64_t p9) {
-  int delta = 0;
-  if (!morale_str_csv_int((const void *)(uintptr_t)c->x[2], 0, &delta) &&
-      !morale_str_csv_int((const void *)(uintptr_t)p9, 0, &delta))
-    delta = MORALE_DEFAULT_DELTA;
-  g_morale_pending = morale_clampi(g_morale_pending + delta, 0, g_morale_max);
+  const void *params = (const void *)(uintptr_t)c->x[2];
+  void *caster = (void *)(uintptr_t)c->x[3];
+  void *target = (void *)(uintptr_t)c->x[4];
+  size_t len = 0;
+  const char *s = params ? exvkr_str_data(params, &len) : NULL;
+  int p0 = 0, p1 = 0, p5 = 0, p6 = 0, is_player, match_cnt = 0;
+
+  if (caster && target && target != caster) return 1;  // GL target == caster guard
+  if (!s || len == 0 || len > 4096) {
+    s = p9 ? exvkr_str_data((const void *)(uintptr_t)p9, &len) : NULL;
+  }
+  if (!s || len == 0 || !morale_csv_int(s, len, 0, &p0)) {
+    p0 = MORALE_DEFAULT_DELTA;
+  } else {
+    morale_csv_int(s, len, 1, &p1);
+    morale_csv_int(s, len, 5, &p5);
+    morale_csv_int(s, len, 6, &p6);
+  }
+
+  morale_battle_resolve();
+  if (p1 != 0 && s && len > 0) {
+    const char *f2 = NULL, *f3 = NULL, *f4 = NULL;
+    size_t l2 = 0, l3 = 0, l4 = 0;
+    int side, i;
+    morale_csv_field(s, len, 2, &f2, &l2);
+    morale_csv_field(s, len, 3, &f3, &l3);
+    morale_csv_field(s, len, 4, &f4, &l4);
+    for (side = 0; side < 2; side++) {
+      int check_player = (side == 0);
+      void *party;
+      if (p5 == 1 && !check_player) continue;
+      if (p5 == 2 && check_player) continue;
+      party = morale_get_party(check_player);
+      for (i = 0; i < 10; i++) {
+        void *u = morale_party_unit(party, i);
+        if (!u) break;
+        if (morale_unit_matches_1015(u, f2, l2, f3, l3, f4, l4, p6 != 0)) match_cnt++;
+      }
+    }
+  }
+
+  is_player = morale_unit_is_player(caster);
+  g_morale_pending = morale_apply_delta(g_morale_pending, g_morale_max, is_player, p0, p1, match_cnt);
   g_hud_pending = -1;
   morale_note_active();
-  EXVKR_LOG("JP_MORALE 1015 delta=%d cur=%d pending=%d/%d (%d%%->%d%%)", delta, g_morale, g_morale_pending,
-            g_morale_max, morale_pct(g_morale, g_morale_max), morale_pct(g_morale_pending, g_morale_max));
+  EXVKR_LOG("JP_MORALE 1015 player=%d p0=%d p1=%d cnt=%d cur=%d pending=%d/%d (%d%%->%d%%)", is_player, p0, p1,
+            match_cnt, g_morale, g_morale_pending, g_morale_max, morale_pct(g_morale, g_morale_max),
+            morale_pct(g_morale_pending, g_morale_max));
   if (g_scene && g_hud_mode != MORALE_HUD_NONE) morale_hud_draw(g_scene, 0);
+  return 1;
+}
+
+// 1014: per-battle use limit enforcement ("skill_id,cmd_type,max_uses,alt_uses,...").
+// Tracks uses per (caster, skill_id); once used >= limit, locks the skill via BattleUnit::addSkillIntervalData.
+static int morale_do_use_count(exvkr_ctx *c) {
+  const void *params = (const void *)(uintptr_t)c->x[2];
+  void *caster = (void *)(uintptr_t)c->x[3];
+  void *target = (void *)(uintptr_t)c->x[4];
+  size_t len = 0;
+  const char *s = params ? exvkr_str_data(params, &len) : NULL;
+  int skill_id = 0, p2 = 0, p3 = 0, limit, i, slot = -1;
+
+  if (caster && target && target != caster) return 1;
+  g_use_count_1014++;
+  morale_note_active();
+  if (!s || len == 0 || !morale_csv_int(s, len, 0, &skill_id) || skill_id <= 0) return 1;
+  morale_csv_int(s, len, 2, &p2);
+  morale_csv_int(s, len, 3, &p3);
+  limit = (p2 > 0) ? p2 : (p3 > 0 ? p3 : 1);
+
+  for (i = 0; i < MORALE_MAX_USE_SLOTS; i++) {
+    if (g_use_1014[i].unit == caster && g_use_1014[i].skill_id == skill_id) {
+      slot = i;
+      break;
+    }
+    if (slot < 0 && !g_use_1014[i].unit) slot = i;
+  }
+  if (slot >= 0) {
+    if (!g_use_1014[slot].unit) {
+      g_use_1014[slot].unit = caster;
+      g_use_1014[slot].skill_id = skill_id;
+      g_use_1014[slot].used = 0;
+      g_use_1014[slot].limit = limit;
+    }
+    g_use_1014[slot].used++;
+    if (g_use_1014[slot].used >= g_use_1014[slot].limit) {
+      morale_battle_resolve();
+      if (caster && p_add_interval) p_add_interval(caster, skill_id, 999, 999, 1, 0);
+      EXVKR_LOG("JP_MORALE 1014 locked skill=%d unit=%p (%d/%d)", skill_id, caster, g_use_1014[slot].used,
+                g_use_1014[slot].limit);
+    }
+  }
+  return 1;
+}
+
+// 1017: 10-param elemental damage -> HP absorb ("fire,ice,ltg,wat,wnd,ear,lgt,drk,turns,stack").
+static int morale_do_elem_absorb(exvkr_ctx *c) {
+  const void *params = (const void *)(uintptr_t)c->x[2];
+  void *target = (void *)(uintptr_t)c->x[4];
+  size_t len = 0;
+  const char *s = params ? exvkr_str_data(params, &len) : NULL;
+  uint8_t mask = 0;
+  int turns = 1;
+  if (!target || !s || !morale_parse_1017(s, len, &mask, &turns)) return 1;
+  morale_elem_abs_set(target, mask, turns);
+  morale_note_active();
+  if (morale_mark_op(1017))
+    EXVKR_LOG("JP_MORALE 1017 absorb unit=%p mask=0x%02x turns=%d", target, (unsigned)mask, turns);
+  return 1;
+}
+
+// 1019: 4-param healing reduction ("pct,dispellable,turns,stack").
+static int morale_do_heal_reduce(exvkr_ctx *c) {
+  const void *params = (const void *)(uintptr_t)c->x[2];
+  void *target = (void *)(uintptr_t)c->x[4];
+  size_t len = 0;
+  const char *s = params ? exvkr_str_data(params, &len) : NULL;
+  int pct = 0, disp = 0, turns = 1, stack = 1;
+  if (!target || !s || !morale_parse_1019(s, len, &pct, &disp, &turns, &stack)) return 1;
+  morale_heal_red_set(target, pct, turns, disp);
+  morale_note_active();
+  if (morale_mark_op(1019))
+    EXVKR_LOG("JP_MORALE 1019 heal-reduce unit=%p pct=%d%% disp=%d turns=%d", target, pct, disp, turns);
+  return 1;
+}
+
+// 1021: 8-param active buff / skill cooldown turn modification ("dir,base_turns,kind,ids,step,div,cap,mode").
+static int morale_do_turn_mod(exvkr_ctx *c) {
+  const void *params = (const void *)(uintptr_t)c->x[2];
+  void *caster = (void *)(uintptr_t)c->x[3];
+  void *target = (void *)(uintptr_t)c->x[4];
+  size_t len = 0, l3 = 0;
+  const char *s = params ? exvkr_str_data(params, &len) : NULL;
+  const char *f3 = NULL;
+  int dir = 0, turns = 0, kind = 0, is_player, has_ids, i;
+
+  if (!target || !s || len == 0) return 1;
+  is_player = morale_unit_is_player(caster);
+  if (!morale_parse_1021(s, len, g_morale, g_morale_max, is_player, &dir, &turns, &kind)) return 1;
+  morale_note_active();
+  if (turns <= 0) return 1;
+
+  morale_csv_field(s, len, 3, &f3, &l3);
+  has_ids = morale_amp_has_nonzero(f3, l3);
+  morale_battle_resolve();
+
+  if (kind == 1) {
+    // Active buff/debuff remaining turn adjustment
+    if (p_get_buff_list && p_buff_count && p_buff_get && p_buff_id && p_buff_get_turn && p_buff_set_turn) {
+      void *bl = p_get_buff_list(target);
+      if (bl) {
+        int cnt = p_buff_count(bl);
+        if (cnt > 256) cnt = 256;
+        for (i = 0; i < cnt; i++) {
+          void *b = p_buff_get(bl, i);
+          int bid, cur, nxt;
+          if (!b) continue;
+          bid = p_buff_id(b);
+          if (has_ids && !morale_amp_contains(f3, l3, bid)) continue;
+          cur = p_buff_get_turn(b);
+          if (cur <= 0 || cur >= 9000) continue;
+          nxt = dir ? (cur - turns) : (cur + turns);
+          if (nxt < 0) nxt = 0;
+          if (nxt > 99) nxt = 99;
+          p_buff_set_turn(b, nxt);
+        }
+      }
+    }
+    // Sync our tracked 1019 (buffId 5009) and 1017 (buffId 5001..5008) entries when referenced.
+    if (!has_ids || morale_amp_contains(f3, l3, 5009)) {
+      for (i = 0; i < MORALE_MAX_UNIT_SLOTS; i++) {
+        if (g_heal_red[i].unit == target && g_heal_red[i].turns > 0) {
+          int nxt = dir ? (g_heal_red[i].turns - turns) : (g_heal_red[i].turns + turns);
+          g_heal_red[i].turns = morale_clampi(nxt, 0, 99);
+          if (g_heal_red[i].turns == 0) g_heal_red[i].pct = 0;
+        }
+      }
+    }
+    for (i = 5001; i <= 5008; i++) {
+      if (!has_ids || morale_amp_contains(f3, l3, i)) {
+        int j;
+        for (j = 0; j < MORALE_MAX_UNIT_SLOTS; j++) {
+          if (g_elem_abs[j].unit == target && g_elem_abs[j].turns > 0) {
+            int nxt = dir ? (g_elem_abs[j].turns - turns) : (g_elem_abs[j].turns + turns);
+            g_elem_abs[j].turns = morale_clampi(nxt, 0, 99);
+            if (g_elem_abs[j].turns == 0) g_elem_abs[j].mask = 0;
+          }
+        }
+        break;
+      }
+    }
+  } else {
+    // Skill cooldown (interval) adjustment
+    if (!has_ids) {
+      if (dir == 1 && p_dec_interval_cmd) p_dec_interval_cmd(target, turns);
+    } else if (p_get_interval) {
+      int nids = morale_amp_count(f3, l3);
+      for (i = 0; i < nids; i++) {
+        int sid = 0;
+        void *iv;
+        if (!morale_amp_int(f3, l3, i, &sid) || sid <= 0) continue;
+        iv = p_get_interval(target, sid);
+        if (iv) {
+          // Verified on both Android (0x136322c/0x13631f8) & iOS (0x10057b970/0x10057b988):
+          // SkillIntervalData::getRestTurn = vtable+0x20, setRestTurn = vtable+0x28.
+          void **vt = *(void ***)iv;
+          if (vt && vt[4] && vt[5]) {
+            int cur = ((morale_int_p_fn)vt[4])(iv);
+            int nxt = dir ? (cur - turns) : (cur + turns);
+            if (nxt < 0) nxt = 0;
+            if (nxt > 99) nxt = 99;
+            ((morale_void_pi_fn)vt[5])(iv, nxt);
+          }
+        }
+      }
+    }
+  }
+  if (morale_mark_op(1021))
+    EXVKR_LOG("JP_MORALE 1021 unit=%p dir=%d turns=%d kind=%d", target, dir, turns, kind);
+  return 1;
+}
+
+// 1027: 11-param conditional skill unlock (GL 0x1ba3ba0 -> JP native setBuff(203, 1, str, p2, p9, p10+i, nullptr)).
+static int morale_do_cond_unlock(exvkr_ctx *c) {
+  const void *params = (const void *)(uintptr_t)c->x[2];
+  void *target = (void *)(uintptr_t)c->x[4];
+  size_t len = 0;
+  const char *s = params ? exvkr_str_data(params, &len) : NULL;
+  const char *f0 = NULL, *f1 = NULL, *f4 = NULL, *f5 = NULL, *f6 = NULL, *f7 = NULL, *f8 = NULL;
+  size_t l0 = 0, l1 = 0, l4 = 0, l5 = 0, l6 = 0, l7 = 0, l8 = 0;
+  int turns = 1, mode_p3 = 0, stack_p9 = 1, src_p10 = 0;
+  int n0, n1, n, i;
+
+  if (!target || morale_unit_is_dead(target) || !s || morale_csv_count(s, len) < 11) return 1;
+  morale_note_active();
+  morale_battle_resolve();
+  if (!p_set_buff) return 1;
+
+  morale_csv_field(s, len, 0, &f0, &l0);
+  morale_csv_field(s, len, 1, &f1, &l1);
+  morale_csv_int(s, len, 2, &turns);
+  morale_csv_int(s, len, 3, &mode_p3);
+  morale_csv_field(s, len, 4, &f4, &l4);
+  morale_csv_field(s, len, 5, &f5, &l5);
+  morale_csv_field(s, len, 6, &f6, &l6);
+  morale_csv_field(s, len, 7, &f7, &l7);
+  morale_csv_field(s, len, 8, &f8, &l8);
+  morale_csv_int(s, len, 9, &stack_p9);
+  morale_csv_int(s, len, 10, &src_p10);
+  turns = morale_clampi(turns, 1, 99);
+
+  // Target filter (p4 inc roles, p5 inc subcats, p6 exc subcats, p7 inc unit/series, p8 exc unit/series).
+  {
+    int need_f4 = morale_amp_has_nonzero(f4, l4);
+    int need_f5 = morale_amp_has_nonzero(f5, l5);
+    int need_f6 = morale_amp_has_nonzero(f6, l6);
+    int need_f7 = morale_amp_has_nonzero(f7, l7);
+    int need_f8 = morale_amp_has_nonzero(f8, l8);
+    if (need_f4 || need_f5 || need_f6 || need_f7 || need_f8) {
+      void *mst = NULL;
+      int uid = 0, ser = 0;
+      if (!morale_unit_is_player(target)) return 1;
+      if (p_char_unit_mst) mst = p_char_unit_mst(target);
+      if (!mst) return 1;
+      if (p_char_unit_id) uid = p_char_unit_id(target);
+      if (p_unit_series) ser = p_unit_series(mst);
+      if (need_f4 && !morale_unit_mst_vec_matches(mst, 0x1f0, f4, l4)) return 1;
+      if (need_f5 && !morale_unit_mst_vec_matches(mst, 0x228, f5, l5)) return 1;
+      if (need_f6 && morale_unit_mst_vec_matches(mst, 0x228, f6, l6)) return 1;
+      if (need_f7 && !morale_amp_contains(f7, l7, uid) && !morale_amp_contains(f7, l7, ser)) return 1;
+      if (need_f8 && (morale_amp_contains(f8, l8, uid) || morale_amp_contains(f8, l8, ser))) return 1;
+    }
+  }
+
+  n0 = morale_amp_count(f0, l0);
+  n1 = morale_amp_count(f1, l1);
+  n = (n0 < n1) ? n0 : n1;
+  for (i = 0; i < n; i++) {
+    int cmd_t = 2, sid = 0;
+    char buf[48];
+    morale_str ms;
+    if (!morale_amp_int(f0, l0, i, &cmd_t) || !morale_amp_int(f1, l1, i, &sid) || sid <= 0) continue;
+    if (!morale_format_1027_unlock(buf, sizeof buf, mode_p3, cmd_t, sid, turns)) continue;
+    morale_str_make(&ms, buf);
+    p_set_buff(target, 203, 1, ms.raw, turns, stack_p9, src_p10 + i, NULL);
+    morale_str_free(&ms);
+  }
+  if (morale_mark_op(1027))
+    EXVKR_LOG("JP_MORALE 1027 unlock unit=%p count=%d turns=%d src=%d", target, n, turns, src_p10);
   return 1;
 }
 
@@ -822,16 +1556,156 @@ static int morale_do_lb_charge(exvkr_ctx *c, uint64_t p9, int op) {
   return morale_delegate_proc_str(c, p9, MORALE_JP_LB_OP, buf);
 }
 
+// ---- passive 10007 / 10002 / 10006 evaluation -------------------------------------------------------------
+static void morale_eval_unit_passives(void *unit) {
+  int i, is_player, turn_seq;
+  if (!unit || morale_unit_is_dead(unit)) return;
+  morale_battle_resolve();
+  is_player = morale_unit_is_player(unit);
+  turn_seq = is_player ? g_morale_turn_seq : g_morale_enemy_turn_seq;
+
+  // 10007: morale % threshold skill unlock -> JP native setBuff(203, 1, "0,2,<skill>,1", 1, 1, src, nullptr)
+  // Guarded per-slot by applied_turn == turn_seq so 60~120Hz BattleUnit::checkPassiveBuff never spams setBuff.
+  if (g_morale_active && p_set_buff && g_npass_10007 > 0 &&
+      (g_p10007_done_tp != g_morale_turn_seq || g_p10007_done_te != g_morale_enemy_turn_seq ||
+       g_p10007_done_m != g_morale)) {
+    int all_done = 1;
+    for (i = 0; i < g_npass_10007; i++) {
+      morale_pass_10007_slot *p = &g_pass_10007[i];
+      int slot_turn;
+      if (p->unit == unit) {
+        if (morale_pass_10007_try_trigger(p, turn_seq, g_morale, g_morale_max, is_player)) {
+          char buf[48];
+          morale_str ms;
+          if (morale_format_1027_unlock(buf, sizeof buf, 0, 2, p->skill_id, 1)) {
+            morale_str_make(&ms, buf);
+            p_set_buff(unit, 203, 1, ms.raw, 1, 1, 10007000 + i, NULL);
+            morale_str_free(&ms);
+          }
+        }
+      }
+      if (morale_unit_is_dead(p->unit)) continue;
+      slot_turn = morale_unit_is_player(p->unit) ? g_morale_turn_seq : g_morale_enemy_turn_seq;
+      if (!morale_pass_10007_slot_settled(p, slot_turn, g_morale, 0)) {
+        all_done = 0;
+      }
+    }
+    if (all_done) {
+      g_p10007_done_tp = g_morale_turn_seq;
+      g_p10007_done_te = g_morale_enemy_turn_seq;
+      g_p10007_done_m = g_morale;
+    }
+  }
+
+  // 10002: partner unit present -> auto-cast self skill once per battle
+  if (g_pass_10002_pending > 0 && !g_morale_action_busy && p_ab_mst_shared && p_dict_obj_key && p_unit_auto_skill) {
+    for (i = 0; i < g_npass_10002; i++) {
+      morale_pass_10002_slot *p = &g_pass_10002[i];
+      int ok = 0;
+      if (p->unit != unit || p->fired) continue;
+      if (p->partner_id <= 0) {
+        ok = 1;
+      } else if (is_player && p_char_unit_id) {
+        void *pparty = morale_get_party(1);
+        int j;
+        for (j = 0; j < 6; j++) {
+          void *ally = morale_party_unit(pparty, j);
+          int aid;
+          if (!ally) break;
+          if (morale_unit_is_dead(ally)) continue;
+          aid = p_char_unit_id(ally);
+          if (aid == p->partner_id || (aid > 10 && aid / 10 == p->partner_id / 10)) {
+            ok = 1;
+            break;
+          }
+        }
+      }
+      if (ok) {
+        void *ab_list = p_ab_mst_shared();
+        void *ab = ab_list ? p_dict_obj_key(ab_list, (long)p->skill_id) : NULL;
+        p->fired = 1;
+        if (g_pass_10002_pending > 0) g_pass_10002_pending--;
+        if (ab) {
+          g_morale_action_busy = 1;
+          p_unit_auto_skill(unit, ab);
+          g_morale_action_busy = 0;
+        }
+      }
+    }
+  }
+
+  // 10006: passive buff grant ("buff1&buff2,value,turns,hp_pct,mode,cond")
+  if (g_pass_10006_pending > 0 && p_set_buff) {
+    for (i = 0; i < g_npass_10006; i++) {
+      morale_pass_10006_slot *p = &g_pass_10006[i];
+      int n, j;
+      size_t blen;
+      char vbuf[24];
+      if (p->unit != unit || p->fired) continue;
+      p->fired = 1;
+      if (g_pass_10006_pending > 0) g_pass_10006_pending--;
+      blen = strlen(p->buffs_csv);
+      n = morale_amp_count(p->buffs_csv, blen);
+      snprintf(vbuf, sizeof vbuf, "%d", p->value);
+      for (j = 0; j < n; j++) {
+        int bid = 0;
+        morale_str ms;
+        if (!morale_amp_int(p->buffs_csv, blen, j, &bid) || bid <= 0) continue;
+        morale_str_make(&ms, vbuf);
+        p_set_buff(unit, bid, 1, ms.raw, p->turns, 1, 10006000 + i * 16 + j, NULL);
+        morale_str_free(&ms);
+      }
+    }
+  }
+}
+
 // ---- hooks ------------------------------------------------------------------------------------------------
 int exvkr_h_morale_battle_init(exvkr_ctx *c) {
+  void *bmgr = (void *)(uintptr_t)c->x[0];
   void *scene = (void *)(uintptr_t)c->x[1];
-  int start;
-  g_morale_max = MORALE_MAX_DEFAULT;
+  int start, mid = 0, aid = 0;
+
+  morale_battle_resolve();
+  g_battle_mgr = bmgr;
+  g_mission = NULL;
+  g_mission_id = 0;
+  g_ex_bonus_applied = 0;
+  g_morale_action_busy = 0;
+  g_in_rule_turn_mask = 0;
+  memset(g_despair_cd, 0, sizeof g_despair_cd);
+  memset(g_will_cd, 0, sizeof g_will_cd);
+  memset(g_elem_abs, 0, sizeof g_elem_abs);
+  memset(g_heal_red, 0, sizeof g_heal_red);
+  memset(g_use_1014, 0, sizeof g_use_1014);
+  memset(g_pass_10007, 0, sizeof g_pass_10007);
+  g_npass_10007 = 0;
+  g_npass_10002 = 0;
+  g_pass_10002_pending = 0;
+  g_npass_10006 = 0;
+  g_pass_10006_pending = 0;
+  g_morale_turn_seq = 1;
+  g_morale_enemy_turn_seq = 1;
+  g_p10007_done_tp = -1;
+  g_p10007_done_te = -1;
+  g_p10007_done_m = -1;
+
+  if (p_user_state_shared && p_last_mission_id) {
+    void *us = p_user_state_shared();
+    if (us) mid = p_last_mission_id(us);
+  }
+  if (p_last_mission_mst && p_mission_area_id) {
+    void *mmst = p_last_mission_mst();
+    if (mmst) aid = p_mission_area_id(mmst);
+  }
+  g_mission_id = mid;
+  g_mission = (mid > 0) ? morale_mission_lookup(mid, aid) : NULL;
+
+  g_morale_max = g_mission ? (int)g_mission->max_morale : MORALE_MAX_DEFAULT;
   g_morale_ex_bonus = 0;
-  start = morale_clampi(g_morale_max / 2 + g_morale_ex_bonus, 0, g_morale_max);
+  start = morale_clampi(g_morale_max / 2 + (g_mission ? (int)g_mission->init_offset : 0), 0, g_morale_max);
   g_morale_pending = start;
   g_morale = start;
-  g_morale_active = 0;
+  g_morale_active = g_mission ? 1 : 0;
   g_use_count_1014 = 0;
   g_morale_delegating = 0;
   g_nlogged = 0;
@@ -840,7 +1714,9 @@ int exvkr_h_morale_battle_init(exvkr_ctx *c) {
   // Detach (if still parented to MORALE_LAYER) and release any retained HUD nodes from a previous battle.
   morale_hud_clear();
   g_scene = scene;
-  EXVKR_LOG("JP_MORALE init scene=%p start=%d max=%d", scene, start, g_morale_max);
+  if (g_mission) morale_apply_party_ex_bonus();
+  EXVKR_LOG("JP_MORALE init scene=%p mid=%d aid=%d cow=%d start=%d max=%d", scene, mid, aid, g_mission ? 1 : 0,
+            g_morale, g_morale_max);
   return 0;
 }
 
@@ -858,8 +1734,21 @@ int exvkr_h_morale_scene_dtor(exvkr_ctx *c) {
   if (scene && scene == g_scene) {
     morale_hud_clear();
     g_scene = NULL;
+    g_battle_mgr = NULL;
+    g_mission = NULL;
     g_morale_active = 0;
     g_morale_delegating = 0;
+    g_morale_action_busy = 0;
+    g_npass_10007 = 0;
+    g_npass_10002 = 0;
+    g_pass_10002_pending = 0;
+    g_npass_10006 = 0;
+    g_pass_10006_pending = 0;
+    g_morale_turn_seq = 0;
+    g_morale_enemy_turn_seq = 0;
+    g_p10007_done_tp = -1;
+    g_p10007_done_te = -1;
+    g_p10007_done_m = -1;
     EXVKR_LOG("JP_MORALE dtor scene=%p", scene);
   }
   return 0;
@@ -868,24 +1757,103 @@ int exvkr_h_morale_scene_dtor(exvkr_ctx *c) {
 // Verified in JP 11.0.0 libgame.so: BattleParty::initTurn (0x13de850) is called at battle start
 // (BattleScene::initBattle 0x161cf9c) and on every turn transition (BattleManager::changeNextTurn 0x1423d2c).
 int exvkr_h_morale_init_turn(exvkr_ctx *c) {
-  (void)c;
-  g_morale = g_morale_pending;  // finalize pending -> displayed (clears yellow preview bar)
+  void *party = (void *)(uintptr_t)c->x[0];
+  int is_enemy_party = 0;
+  uint8_t i;
+
+  morale_battle_resolve();
+  if (g_mission && !g_ex_bonus_applied) morale_apply_party_ex_bonus();
+
+  // Finalize pending -> displayed (clears yellow preview bar)
+  g_morale = g_morale_pending;
   g_hud_morale = -1;
+  g_in_rule_turn_mask = 0;
+
+  if (party) {
+    void *ep = morale_get_party(0);
+    if (ep && party == ep) {
+      is_enemy_party = 1;
+    } else {
+      void *u0 = morale_party_unit(party, 0);
+      if (u0 && !morale_unit_is_player(u0)) is_enemy_party = 1;
+    }
+  }
+
+  if (is_enemy_party) {
+    g_morale_enemy_turn_seq++;
+  } else {
+    g_morale_turn_seq++;
+  }
+
+  // Tick down 1017/1019 turn counters for units on the party beginning its turn.
+  morale_tick_unit_effects(!is_enemy_party);
+
+  if (g_mission && g_morale_active) {
+    if (is_enemy_party) {
+      int best_idx = -1;
+      int best_th = -1;
+      for (i = 0; i < g_mission->despair_cnt && i < 8; i++) {
+        const morale_action_def *act = &kMoraleActions[g_mission->despair_off + i];
+        if (g_despair_cd[i] > 0) g_despair_cd[i]--;
+        if (morale_despair_ready(g_morale, g_morale_max, (int)act->threshold, (int)g_despair_cd[i])) {
+          if ((int)act->threshold > best_th) {
+            best_th = (int)act->threshold;
+            best_idx = (int)i;
+          }
+        }
+      }
+      if (best_idx >= 0 && !g_morale_action_busy) {
+        const morale_action_def *act = &kMoraleActions[g_mission->despair_off + best_idx];
+        void *boss = NULL;
+        int k;
+        for (k = 0; k < 10; k++) {
+          void *u = morale_party_unit(party, k);
+          if (!u) break;
+          if (!morale_unit_is_dead(u)) {
+            boss = u;
+            break;
+          }
+        }
+        if (boss && morale_exec_action_skill(act->skill_id, boss, 0)) {
+          g_despair_cd[best_idx] = act->cooldown;
+          morale_show_banner("\xEC\xA0\x81\xEC\x9D\x98 \xEC\xA0\x88\xEB\xA7\x9D \xEB\xB0\x9C\xEB\x8F\x99!");
+          EXVKR_LOG("JP_MORALE despair fired skill=%d cd=%d enemy_m=%d/%d", act->skill_id, (int)act->cooldown,
+                    g_morale_max - g_morale, g_morale_max);
+        }
+      }
+    } else {
+      for (i = 0; i < g_mission->will_cnt && i < 8; i++) {
+        if (g_will_cd[i] > 0) g_will_cd[i]--;
+      }
+      // Refresh morale-threshold 10007 unlocks for living player units on player turn start.
+      if (g_npass_10007 > 0) {
+        int k;
+        for (k = 0; k < 6; k++) {
+          void *u = morale_party_unit(party, k);
+          if (!u) break;
+          morale_eval_unit_passives(u);
+        }
+      }
+    }
+  }
+
   if (g_scene && g_morale_active && g_hud_mode != MORALE_HUD_NONE) morale_hud_draw(g_scene, 0);
   return 0;
 }
 
 int exvkr_h_morale_init_dead(exvkr_ctx *c) {
   void *unit = (void *)(uintptr_t)c->x[0];
-  if (unit) {
+  if (unit && g_morale_active) {
     int state = *(const int *)((const char *)unit + EXVKR_NODE_OFF(0x310));
     if (state == MORALE_STATE_DEAD && !morale_dead_seen(unit)) {
       int is_player = morale_unit_is_player(unit);
-      int delta = is_player ? -MORALE_KO_DELTA : MORALE_KO_DELTA;
+      int ko_mag = g_mission ? (int)g_mission->ko_delta : MORALE_KO_DELTA;
+      int delta = is_player ? -ko_mag : ko_mag;
       g_morale_pending = morale_clampi(g_morale_pending + delta, 0, g_morale_max);
+      g_hud_pending = -1;
       morale_dead_mark(unit);
-      g_morale_active = 1;
-      EXVKR_LOG("JP_MORALE ko unit=%p player=%d pending=%d", unit, is_player, g_morale_pending);
+      EXVKR_LOG("JP_MORALE ko unit=%p player=%d delta=%d pending=%d", unit, is_player, delta, g_morale_pending);
+      if (g_scene && g_hud_mode != MORALE_HUD_NONE) morale_hud_draw(g_scene, 0);
     }
   }
   return 0;
@@ -896,12 +1864,25 @@ int exvkr_h_morale_init_dead(exvkr_ctx *c) {
 //   x2 = params std::string* (CSV Ha9G5sCS), x3 = caster BattleUnit*, x4 = target BattleUnit*,
 //   w5 = is_check bool, w6 = bool, w7 = int,
 //   [sp] = p9 std::string* (hit-frame/timing string, single 8-byte stack slot).
-// Standard JP opcodes fall through (return 0) so the stub restores [sp] and the original runs with p9 intact.
+// Standard JP opcodes (including op 140 ValidateCmdBNegateUnitBadStateResist) fall through (return 0)
+// so the stub restores [sp] and the original runs with p9 intact.
 int exvkr_h_morale_proc_command(exvkr_ctx *c) {
   int op = (int)c->x[1];
   int act = morale_op_action(op);
   uint64_t p9;
   if (act == MORALE_ACT_FALLTHROUGH) {
+    // Dispel (JP op 59) clears dispellable op 1019 healing reduction on target.
+    if (op == 59) {
+      morale_heal_red_dispel((void *)(uintptr_t)c->x[4]);
+    }
+    // Evaluate F_MORALE_IN_BATTLE_RULE_MST (type 1 heal/MP, type 2 buff/debuff, type 3 ailment).
+    if (g_mission && g_morale_active && !g_morale_action_busy) {
+      int is_player = morale_unit_is_player((void *)(uintptr_t)c->x[3]);
+      int rule_bid = morale_jp_op_to_rule_buff_id(op);
+      morale_eval_in_battle_rules(1, op, is_player);
+      if (rule_bid > 0) morale_eval_in_battle_rules(2, rule_bid, is_player);
+      if (op == 6) morale_eval_in_battle_rules(3, 0, is_player);
+    }
     if (morale_mark_op(op)) {
       size_t plen = 0;
       const char *pstr = exvkr_str_data((const void *)(uintptr_t)c->x[2], &plen);
@@ -915,16 +1896,21 @@ int exvkr_h_morale_proc_command(exvkr_ctx *c) {
     case MORALE_ACT_DELTA:
       return morale_do_delta(c, p9);
     case MORALE_ACT_USE_COUNT:
-      g_use_count_1014++;
-      if (g_use_count_1014 == 1) EXVKR_LOG("JP_MORALE 1014 use-tracking active");
-      morale_note_active();
-      return 1;
+      return morale_do_use_count(c);
     case MORALE_ACT_DAMAGE:
       return morale_do_damage(c, p9, op);
     case MORALE_ACT_BARRIER:
       return morale_do_barrier(c, p9, op);
     case MORALE_ACT_LB_CHARGE:
       return morale_do_lb_charge(c, p9, op);
+    case MORALE_ACT_ELEM_ABSORB:
+      return morale_do_elem_absorb(c);
+    case MORALE_ACT_HEAL_REDUCE:
+      return morale_do_heal_reduce(c);
+    case MORALE_ACT_TURN_MOD:
+      return morale_do_turn_mod(c);
+    case MORALE_ACT_COND_UNLOCK:
+      return morale_do_cond_unlock(c);
     case MORALE_ACT_RESONANCE_A:
     case MORALE_ACT_RESONANCE_B:
     case MORALE_ACT_TIER_BUFF:
@@ -940,7 +1926,9 @@ int exvkr_h_morale_proc_command(exvkr_ctx *c) {
 }
 
 int exvkr_h_morale_set_passive(exvkr_ctx *c) {
+  void *unit = (void *)(uintptr_t)c->x[0];
   int op = (int)c->x[2];
+  const void *params = (const void *)(uintptr_t)c->x[3];
   int act = morale_passive_action(op);
   if (act == MORALE_PASS_FALLTHROUGH) return 0;  // standard JP passive: run the original
   // A GL passive on any party unit activates the native Morale HUD for this battle.
@@ -955,6 +1943,81 @@ int exvkr_h_morale_set_passive(exvkr_ctx *c) {
     case MORALE_PASS_LEADER:
       c->x[2] = 1001;
       break;
+    case MORALE_PASS_MORALE_UNLOCK: {
+      size_t len = 0;
+      const char *s = params ? exvkr_str_data(params, &len) : NULL;
+      int sid = 0, thresh = 100, mode = 1, i, dup = 0;
+      if (unit && s && morale_csv_int(s, len, 0, &sid) && sid > 0) {
+        morale_csv_int(s, len, 1, &thresh);
+        morale_csv_int(s, len, 2, &mode);
+        for (i = 0; i < g_npass_10007; i++) {
+          if (g_pass_10007[i].unit == unit && g_pass_10007[i].skill_id == sid) {
+            dup = 1;
+            break;
+          }
+        }
+        if (!dup && g_npass_10007 < MORALE_MAX_PASS_SLOTS) {
+          g_pass_10007[g_npass_10007].unit = unit;
+          g_pass_10007[g_npass_10007].skill_id = sid;
+          g_pass_10007[g_npass_10007].thresh_pct = morale_clampi(thresh, 0, 200);
+          g_pass_10007[g_npass_10007].cmp_mode = mode ? 1 : 0;
+          g_pass_10007[g_npass_10007].applied_turn = -1;
+          g_pass_10007[g_npass_10007].checked_turn = -1;
+          g_pass_10007[g_npass_10007].checked_morale = -1;
+          g_npass_10007++;
+          g_p10007_done_tp = -1;
+        }
+      }
+      if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE passive 10007 registered unit=%p skill=%d", unit, sid);
+      return 1;
+    }
+    case MORALE_PASS_ALLY_AUTO: {
+      size_t len = 0;
+      const char *s = params ? exvkr_str_data(params, &len) : NULL;
+      int partner = 0, sid = 0, i, dup = 0;
+      if (unit && s && morale_csv_int(s, len, 2, &sid) && sid > 0) {
+        morale_csv_int(s, len, 0, &partner);
+        for (i = 0; i < g_npass_10002; i++) {
+          if (g_pass_10002[i].unit == unit && g_pass_10002[i].skill_id == sid) {
+            dup = 1;
+            break;
+          }
+        }
+        if (!dup && g_npass_10002 < MORALE_MAX_UNIT_SLOTS) {
+          g_pass_10002[g_npass_10002].unit = unit;
+          g_pass_10002[g_npass_10002].partner_id = partner;
+          g_pass_10002[g_npass_10002].skill_id = sid;
+          g_pass_10002[g_npass_10002].fired = 0;
+          g_npass_10002++;
+          g_pass_10002_pending++;
+        }
+      }
+      if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE passive 10002 registered unit=%p partner=%d skill=%d", unit, partner, sid);
+      return 1;
+    }
+    case MORALE_PASS_HP_BUFF: {
+      size_t len = 0, blen = 0;
+      const char *s = params ? exvkr_str_data(params, &len) : NULL;
+      const char *bf = NULL;
+      int val = 0, turns = 9999, hp = 50;
+      if (unit && s && morale_csv_field(s, len, 0, &bf, &blen) && blen > 0 && blen < 63 &&
+          g_npass_10006 < MORALE_MAX_UNIT_SLOTS) {
+        morale_csv_int(s, len, 1, &val);
+        morale_csv_int(s, len, 2, &turns);
+        morale_csv_int(s, len, 3, &hp);
+        g_pass_10006[g_npass_10006].unit = unit;
+        g_pass_10006[g_npass_10006].value = val;
+        g_pass_10006[g_npass_10006].turns = morale_clampi(turns, 1, 9999);
+        g_pass_10006[g_npass_10006].hp_pct = morale_clampi(hp, 0, 100);
+        g_pass_10006[g_npass_10006].fired = 0;
+        memcpy(g_pass_10006[g_npass_10006].buffs_csv, bf, blen);
+        g_pass_10006[g_npass_10006].buffs_csv[blen] = '\0';
+        g_npass_10006++;
+        g_pass_10006_pending++;
+      }
+      if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE passive 10006 registered unit=%p val=%d", unit, val);
+      return 1;
+    }
     default:
       if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE passive op=%d consumed", op);
       return 1;
@@ -965,7 +2028,13 @@ int exvkr_h_morale_set_passive(exvkr_ctx *c) {
 }
 
 int exvkr_h_morale_check_passive(exvkr_ctx *c) {
-  (void)c;
+  void *unit = (void *)(uintptr_t)c->x[0];
+  int need_10007 = g_morale_active && g_npass_10007 > 0 &&
+                   (g_p10007_done_tp != g_morale_turn_seq || g_p10007_done_te != g_morale_enemy_turn_seq ||
+                    g_p10007_done_m != g_morale);
+  if (unit && (need_10007 || g_pass_10002_pending > 0 || g_pass_10006_pending > 0)) {
+    morale_eval_unit_passives(unit);
+  }
   return 0;  // run the original passive buff/check pass
 }
 
@@ -984,4 +2053,111 @@ int exvkr_h_morale_coeff_up(exvkr_ctx *c) {
     if (bonus > 0) c->x[0] = (uint64_t)(uint32_t)((int)(uint32_t)c->x[0] + bonus);
   }
   return 1;
+}
+
+// Phase 3: BattleUnit::incHp(int64_t amount) attach hook — enforces op 1019 healing reduction.
+int exvkr_h_morale_inc_hp(exvkr_ctx *c) {
+  void *unit = (void *)(uintptr_t)c->x[0];
+  int64_t amt = (int64_t)c->x[1];
+  int pct;
+  if (!unit || amt <= 0) return 0;
+  pct = morale_heal_red_get(unit);
+  if (pct > 0) {
+    c->x[1] = (uint64_t)morale_apply_heal_reduce(amt, pct);
+  }
+  return 0;
+}
+
+// Phase 3: BattleUnit::decHp(DamageData*) replace hook — enforces op 1017 elemental damage -> HP absorb
+// and evaluates F_MORALE_IN_BATTLE_RULE_MST type 4 (attacking enemy elemental weakness).
+int exvkr_h_morale_dec_hp(exvkr_ctx *c) {
+  void *target = (void *)(uintptr_t)c->x[0];
+  void *dd = (void *)(uintptr_t)c->x[1];
+  uint8_t mask;
+  int elem;
+
+  if (!target || !dd) return 0;
+  morale_battle_resolve();
+
+  // Check op 1017 element absorb first.
+  mask = morale_elem_abs_get(target);
+  if (mask != 0 && p_dd_is_elem && p_dd_get_dmg) {
+    for (elem = 1; elem <= 8; elem++) {
+      if ((mask & (uint8_t)(1u << (elem - 1))) && p_dd_is_elem(dd, elem)) {
+        int64_t dmg = p_dd_get_dmg(dd);
+        if (dmg > 0) {
+          if (p_dd_set_dmg) p_dd_set_dmg(dd, 0);
+          if (p_unit_inc_hp) p_unit_inc_hp(target, dmg);
+          return 1;  // absorbed as HP recovery; skip decHp completely
+        }
+        break;
+      }
+    }
+  }
+
+  // Evaluate F_MORALE_IN_BATTLE_RULE_MST type 4 (player hits enemy's elemental weakness).
+  if (g_mission && g_morale_active && !g_morale_action_busy && !morale_unit_is_player(target) && p_dd_is_elem &&
+      p_unit_elem_resist) {
+    void *attacker = p_dd_get_act_unit ? p_dd_get_act_unit(dd) : NULL;
+    if (!attacker || morale_unit_is_player(attacker)) {
+      for (elem = 1; elem <= 8; elem++) {
+        if (p_dd_is_elem(dd, elem) && p_unit_elem_resist(target, elem) < 0) {
+          morale_eval_in_battle_rules(4, 0, 1);
+          break;
+        }
+      }
+    }
+  }
+
+  return 0;  // run original BattleUnit::decHp
+}
+
+// Phase 3: BattleScene::touchEnded attach hook — tapping the Morale Bar HUD triggers the highest ready
+// Player Will morale action (545813a0) when player_morale >= threshold and cooldown == 0.
+int exvkr_h_morale_battle_touch(exvkr_ctx *c) {
+  void *scene = (void *)(uintptr_t)c->x[0];
+  void *touch = (void *)(uintptr_t)c->x[1];
+  float px, py, oy;
+  int wh, best_idx = -1, best_th = -1;
+  uint8_t i;
+
+  if (!scene || scene != g_scene || !touch || (uintptr_t)touch <= 0x10000) return 0;
+  if (!g_morale_active || !g_mission || g_mission->will_cnt == 0 || g_morale_action_busy) return 0;
+  morale_resolve_common();
+  wh = p_wh ? p_wh() : 1136;
+  oy = morale_bar_offset_y(wh);
+  px = *(const float *)((const char *)touch + 0x34);
+  py = *(const float *)((const char *)touch + 0x38);
+  if (px < 16.0f || px > 624.0f || py < oy - 24.0f || py > oy + 52.0f) return 0;
+
+  for (i = 0; i < g_mission->will_cnt && i < 8; i++) {
+    const morale_action_def *act = &kMoraleActions[g_mission->will_off + i];
+    if (morale_will_ready(g_morale, g_morale_max, (int)act->threshold, (int)g_will_cd[i])) {
+      if ((int)act->threshold > best_th) {
+        best_th = (int)act->threshold;
+        best_idx = (int)i;
+      }
+    }
+  }
+  if (best_idx >= 0) {
+    const morale_action_def *act = &kMoraleActions[g_mission->will_off + best_idx];
+    void *pparty = morale_get_party(1);
+    void *caster = NULL;
+    int k;
+    for (k = 0; k < 6; k++) {
+      void *u = morale_party_unit(pparty, k);
+      if (!u) break;
+      if (!morale_unit_is_dead(u)) {
+        caster = u;
+        break;
+      }
+    }
+    if (caster && morale_exec_action_skill(act->skill_id, caster, 1)) {
+      g_will_cd[best_idx] = act->cooldown;
+      morale_show_banner("\xEC\x95\x84\xEA\xB5\xB0\xEC\x9D\x98 \xEC\x9D\x98\xEC\xA7\x80 \xEB\xB0\x9C\xEB\x8F\x99!");
+      EXVKR_LOG("JP_MORALE player will fired skill=%d cd=%d player_m=%d/%d", act->skill_id, (int)act->cooldown,
+                g_morale, g_morale_max);
+    }
+  }
+  return 0;
 }

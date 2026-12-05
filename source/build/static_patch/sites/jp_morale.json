@@ -43,5 +43,20 @@
     "handler": "morale_coeff_up",
     "symbol": "_ZN10BattleUnit16getCoefficientUpEbb",
     "kind": "replace"
+  },
+  {
+    "handler": "morale_inc_hp",
+    "symbol": "_ZN10BattleUnit5incHpEx",
+    "kind": "attach"
+  },
+  {
+    "handler": "morale_dec_hp",
+    "symbol": "_ZN10BattleUnit5decHpEP10DamageData",
+    "kind": "replace"
+  },
+  {
+    "handler": "morale_battle_touch",
+    "symbol": "_ZN11BattleScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE",
+    "kind": "attach"
   }
 ]

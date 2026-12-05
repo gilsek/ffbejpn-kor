@@ -1,51 +1,80 @@
-"""JP 次元の狭間 (Vortex / GateScene) event seasons: the JP counterpart of the Global `event_archive`.
+"""JP + GL 次元の狭間 (Vortex / GateScene) 5x5 native sub-tab archive (v0.2.1).
 
-The Global engine serves one archive module (`event_archive.py` in app.imy) whose `menu()` lists campaigns by
-season. JP 11.0.0 ships the same module and `LocalGameBridge.eventArchive` -> `android_game.event_archive` ->
-`from event_archive import menu`, so this file is NOT a replacement pyc: `jp_compat.install()` monkey-patches the
-already imported `event_archive` module's attributes (see build/out/vortex_season/jp_compat_patch.md). That keeps
-the `.py`/`.pyc` precedence question out of the build.
+Replaces the legacy 4-tab + custom season dropdown with the native 5 main tabs
+(FFBE | FF 시리즈 | 콜라보 | 육성 | 강적) x 5 sub-tabs = 25 sub-tabs, serving all
+960 active areas (847 JP + 113 GL standalone) in a single cached pass.
 
-Data: `jp_event_groups.json` beside this file (build/make_jp_event_groups.py). It maps every served area to one
-of the groups below and records the rule that assigned it.
+Wire code formula (matches Track 2 native jp_event_menu.c):
+  wire = 11 + 10 * main + sub   (main in 0..4, sub in 0..4 -> wire in 11..55)
 
-Interface kept identical to the Global module that android_game and the Frida menu already parse:
-  menu(player, selection='') -> {'groups':[{'id','label','ids','count','tab'}], 'selected', 'area_ids',
-                                 'native_modes', 'native_dungeons', 'dungeon_names', 'mode_dungeon_ids',
-                                 'area_aliases'}
-  selected_area_ids(player)  -> the area ids of the player's chosen group (jp_compat's gate policy reads this)
+Data: `jp_event_groups.json` beside this file (generated from
+`build/out/v021_gl_events/vortex_5x5_manifest.json`). Each area entry carries:
+  - main (0..4), sub (0..4), wire (11..55), tab ('1'..'5')
+  - order (1..N contiguous cluster sort order for SpDungeonCondMst.3sv5cRfH)
+  - source ('JP' or 'GL'), raw_area_id, remapped, name (Korean title)
+
+Public interface kept backward-compatible with `event_archive` callers:
+  menu(player, selection='') -> {'groups', 'selected', 'area_ids', ...}
+  selected_area_ids(player)  -> all 960 active served area IDs
+  wire_for(area), order_for(area), tab_for(area), sub_for(area)
 """
 import json
 from pathlib import Path
 
-GROUP_ORDER = ('season1', 'season2', 'season3', 'season4', 'season5', 'collaborations')
-DEFAULT_GROUP = 'season1'
-DEFAULT_LABELS = {'season1': '시즌 1', 'season2': '시즌 2', 'season3': '시즌 3',
-                  'season4': '시즌 4', 'season5': '시즌 5', 'collaborations': '콜라보'}
-# GateScene 4 main tab ids (`qnUhs32P`) -> label. Display order is (1, 5, 3, 4) via GATE_TAB_INFO
-# (이벤트, 육성, 강적, 스페셜); tab 2 (복각) was retired.
-DEFAULT_TAB_LABELS = {'1': '이벤트', '3': '강적', '4': '스페셜', '5': '육성'}
+GROUP_ORDER = ('all',)
+LEGACY_GROUPS = frozenset(('season1', 'season2', 'season3', 'season4', 'season5', 'collaborations'))
+DEFAULT_GROUP = 'all'
+DEFAULT_LABELS = {
+    'all': '전체',
+    'season1': '시즌 1', 'season2': '시즌 2', 'season3': '시즌 3',
+    'season4': '시즌 4', 'season5': '시즌 5', 'collaborations': '콜라보',
+}
+DEFAULT_TAB_LABELS = {
+    '1': 'FFBE',
+    '2': 'FF 시리즈',
+    '3': '콜라보',
+    '4': '육성',
+    '5': '강적',
+}
+DEFAULT_SHARED_GL_DUNGEONS = frozenset((
+    '90013', '90016', '90035',       # Area 899
+    '90002', '90003', '90004', '90005',  # Areas 902..905
+    '90009',                         # Area 909
+    '900001', '900101', '900102',    # Area 1199
+))
+
 _DOCUMENT = None
 _EVENTS_CACHE = None
-_ALWAYS_OPEN_CACHE = None
+_ALL_IDS_CACHE = None
+_GL_IDS_CACHE = None
+_EXCLUDED_IDS_CACHE = None
+_ORDER_CACHE = None
 _MENU_GROUPS_CACHE = None
 
 
+def _reset_caches():
+    global _EVENTS_CACHE, _ALL_IDS_CACHE, _GL_IDS_CACHE, _EXCLUDED_IDS_CACHE, _ORDER_CACHE, _MENU_GROUPS_CACHE
+    _EVENTS_CACHE = None
+    _ALL_IDS_CACHE = None
+    _GL_IDS_CACHE = None
+    _EXCLUDED_IDS_CACHE = None
+    _ORDER_CACHE = None
+    _MENU_GROUPS_CACHE = None
+
+
 def document():
-    global _DOCUMENT, _EVENTS_CACHE, _ALWAYS_OPEN_CACHE, _MENU_GROUPS_CACHE
+    global _DOCUMENT
     if _DOCUMENT is None:
         path = Path(__file__).with_name('jp_event_groups.json')
         _DOCUMENT = json.loads(path.read_text(encoding='utf-8'))
-        _EVENTS_CACHE = None
-        _ALWAYS_OPEN_CACHE = None
-        _MENU_GROUPS_CACHE = None
+        _reset_caches()
     return _DOCUMENT
 
 
 def GROUPS():
-    """(id, label) in menu order; labels live in the JSON so one generator owns them."""
+    """(id, label) in menu order; labels live in the JSON."""
     labels = document().get('groups') or DEFAULT_LABELS
-    return tuple((key, str(labels.get(key) or DEFAULT_LABELS[key])) for key in GROUP_ORDER)
+    return tuple((key, str(labels.get(key) or DEFAULT_LABELS.get(key, key))) for key in GROUP_ORDER)
 
 
 def events():
@@ -54,73 +83,167 @@ def events():
     if _EVENTS_CACHE is None:
         rows = doc.get('areas') or {}
         _EVENTS_CACHE = [
-            {'area': area, 'group': row['group'], 'rule': row.get('rule', ''),
-             'tab': row.get('tab', ''), 'name': row.get('name', '')}
+            {
+                'area': area,
+                'group': str(row.get('group') or 'all'),
+                'rule': row.get('rule', ''),
+                'tab': str(row.get('tab') or (int(row.get('main', 0)) + 1)),
+                'main': int(row.get('main', 0)),
+                'sub': int(row.get('sub', 0)),
+                'wire': int(row.get('wire') or (11 + 10 * int(row.get('main', 0)) + int(row.get('sub', 0)))),
+                'order': int(row.get('order') or 0),
+                'source': str(row.get('source') or 'JP'),
+                'raw_area_id': str(row.get('raw_area_id') or area),
+                'remapped': bool(row.get('remapped')),
+                'name': str(row.get('name') or ''),
+            }
             for area, row in sorted(rows.items(), key=lambda kv: int(kv[0]))
         ]
     return _EVENTS_CACHE
 
 
 def tab_labels():
-    """{tab id: label} for the 4 main GateScene tabs (이벤트, 강적, 스페셜, 육성)."""
+    """{tab id ('1'..'5'): label} for the 5 native GateScene main tabs."""
     labels = document().get('tabs') or DEFAULT_TAB_LABELS
     return {key: str(labels.get(key) or DEFAULT_TAB_LABELS[key]) for key in DEFAULT_TAB_LABELS}
 
 
-def tab_for(area, default=None):
-    """GateScene tab id assigned to `area` in jp_event_groups.json, or `default` when the area is unknown.
-
-    jp_compat's gate wrapper reads this per row; an unknown area (a seal-room chamber, the shipped 226/899
-    template rows when their master row is missing) keeps whatever the engine served.
-    """
+def main_for(area, default=None):
+    """0-based main tab index (0..4) for `area`, or `default` when unknown."""
     row = (document().get('areas') or {}).get(str(area))
     if not row:
         return default
-    return str(row.get('tab') or default or '1')
+    try:
+        return max(0, min(4, int(row.get('main', 0))))
+    except (TypeError, ValueError):
+        return default
 
 
-_ORDER = None
-
-
-def order_for(area):
-    """1-based release order of `area` over the whole archive (date, then area id), 0 when unknown.
-
-    Served as SpDungeonCondMst.3sv5cRfH (BannerDispOrder, +0x98): GateUtil::getInSessionAreaList sorts the tiles
-    with SortUtil::compAreaMst (libgame 0x14cac14), which compares that value ascending when it is > 0 and falls
-    back to AreaMst.DispOrder (+0xa8) otherwise -- the engine never sent it, so every season drew in master
-    order with the events mixed (tablet, 2026-11-15). Oldest event first; the tabs filter the same sequence.
-    """
-    global _ORDER
-    if _ORDER is None:
-        rows = document().get('areas') or {}
-        ranked = sorted(rows, key=lambda a: (str(rows[a].get('date') or '9999-99-99'), int(a)))
-        _ORDER = {a: n + 1 for n, a in enumerate(ranked)}
-    return _ORDER.get(str(area), 0)
+def tab_for(area, default=None):
+    """1-based semantic GateScene main tab id ('1'..'5') for `area`, or `default` when unknown."""
+    row = (document().get('areas') or {}).get(str(area))
+    if not row:
+        return default
+    if row.get('tab') is not None:
+        return str(row['tab'])
+    m = main_for(area)
+    return str(m + 1) if m is not None else (default or '1')
 
 
 def sub_for(area):
-    """Sub-tab index (0-based) inside a main tab that has a sub-tab bar (육성: 0..1, 강적: 0..2, 스페셜: 0..2)."""
+    """0-based sub-tab index (0..4) inside a main tab."""
     row = (document().get('areas') or {}).get(str(area)) or {}
     try:
-        return max(0, int(row.get('sub') or 0))
+        return max(0, min(4, int(row.get('sub') or 0)))
     except (TypeError, ValueError):
         return 0
 
 
+def wire_for(area, default=None):
+    """Native 5x5 wire tab code (`11 + 10*main + sub`, in '11'..'55') for `area`, or `default`."""
+    row = (document().get('areas') or {}).get(str(area))
+    if not row:
+        return default
+    if row.get('wire') is not None:
+        try:
+            w = int(row['wire'])
+            if 11 <= w <= 55:
+                return str(w)
+        except (TypeError, ValueError):
+            pass
+    m = main_for(area, 0)
+    s = sub_for(area)
+    return str(11 + 10 * m + s)
+
+
+def order_for(area):
+    """1-based contiguous cluster sort order (SpDungeonCondMst.3sv5cRfH = 1..N) inside its sub-tab."""
+    global _ORDER_CACHE
+    doc = document()
+    if _ORDER_CACHE is None:
+        rows = doc.get('areas') or {}
+        if any(isinstance(r, dict) and r.get('order') for r in rows.values()):
+            _ORDER_CACHE = {str(a): int(r.get('order') or 0) for a, r in rows.items()}
+        else:
+            ranked = sorted(rows, key=lambda a: (str(rows[a].get('date') or '9999-99-99'), int(a)))
+            _ORDER_CACHE = {a: n + 1 for n, a in enumerate(ranked)}
+    return _ORDER_CACHE.get(str(area), 0)
+
+
+def gl_area_ids():
+    """Frozenset of all 113 GL standalone served area IDs."""
+    global _GL_IDS_CACHE
+    doc = document()
+    if _GL_IDS_CACHE is None:
+        rows = doc.get('areas') or {}
+        _GL_IDS_CACHE = frozenset(str(a) for a, r in rows.items() if str(r.get('source') or '') == 'GL')
+    return _GL_IDS_CACHE
+
+
+def is_gl_area(area):
+    return str(area) in gl_area_ids()
+
+
+def gl_area_remap():
+    """Return (raw_to_served, served_to_raw) dicts for the 14 colliding GL areas."""
+    rm = (document().get('gl_area_remap') or {})
+    return dict(rm.get('raw_to_served') or {}), dict(rm.get('served_to_raw') or {})
+
+
+def raw_area_id(area):
+    """Original raw area ID (e.g. '9530' -> '7100'), or `str(area)` if not remapped."""
+    row = (document().get('areas') or {}).get(str(area))
+    if row and row.get('raw_area_id'):
+        return str(row['raw_area_id'])
+    _, served_to_raw = gl_area_remap()
+    return served_to_raw.get(str(area), str(area))
+
+
+def shared_gl_dungeons():
+    """Frozenset of the 11 GL dungeon IDs hosted inside the 7 shared JP areas."""
+    entries = document().get('shared_jp_areas_with_gl_dungeons') or ()
+    out = set()
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        for key in ('gl_dungeons', 'dungeons'):
+            for d in item.get(key) or ():
+                if isinstance(d, dict) and d.get('dungeon_id'):
+                    out.add(str(d['dungeon_id']))
+                elif isinstance(d, (str, int)):
+                    out.add(str(d))
+    return frozenset(out) if out else DEFAULT_SHARED_GL_DUNGEONS
+
+
+def excluded_area_ids():
+    """Frozenset of excluded area IDs (58 JP generic DV + non-colliding GL noise/unbundled),
+    guaranteed disjoint from the 960 active served areas."""
+    global _EXCLUDED_IDS_CACHE
+    doc = document()
+    if _EXCLUDED_IDS_CACHE is None:
+        active = set((doc.get('areas') or {}).keys())
+        excl = doc.get('excluded') or {}
+        ids = set()
+        for key in ('jp_generic_dv', 'gl_noise_noncolliding', 'gl_unbundled'):
+            for x in excl.get(key) or ():
+                sid = str(x)
+                if sid and sid not in active:
+                    ids.add(sid)
+        _EXCLUDED_IDS_CACHE = frozenset(ids)
+    return _EXCLUDED_IDS_CACHE
+
+
 def area_ids():
-    return [row['area'] for row in events()]
+    global _ALL_IDS_CACHE
+    doc = document()
+    if _ALL_IDS_CACHE is None:
+        _ALL_IDS_CACHE = sorted((doc.get('areas') or {}).keys(), key=int)
+    return list(_ALL_IDS_CACHE)
 
 
 def listings():
-    """One tile per archive row (the Global module groups repeated campaigns; JP has one row per area)."""
+    """One tile per archive row."""
     return [(row, []) for row in events()]
-
-
-def _members():
-    members = {key: [] for key in GROUP_ORDER}
-    for row in events():
-        members.setdefault(row['group'], []).append(row['area'])
-    return members
 
 
 def _ordered(ids):
@@ -128,81 +251,72 @@ def _ordered(ids):
 
 
 def group_area_ids(group):
-    return _ordered(_members().get(str(group), []))
+    if str(group) == 'all' or str(group) in LEGACY_GROUPS:
+        return area_ids()
+    return []
 
 
 def always_open_area_ids():
-    """All non-event-tab areas (육성/강적/스페셜); stay open across every season selection."""
-    global _ALWAYS_OPEN_CACHE
-    document()
-    if _ALWAYS_OPEN_CACHE is None:
-        _ALWAYS_OPEN_CACHE = _ordered(row['area'] for row in events() if str(row.get('tab') or '1') != '1')
-    return _ALWAYS_OPEN_CACHE
+    """In v0.2.1 5x5 Vortex, all 960 active areas are always open (no season dropdown)."""
+    return area_ids()
 
 
 def season_event_area_ids(group):
-    """Only 이벤트 (tab 1) areas belonging to `group`."""
-    target = str(group)
-    return _ordered(row['area'] for row in events()
-                    if row['group'] == target and str(row.get('tab') or '1') == '1')
+    return group_area_ids(group)
 
 
 def _menu_groups():
     global _MENU_GROUPS_CACHE
     document()
     if _MENU_GROUPS_CACHE is None:
-        always_open = always_open_area_ids()
-        groups = []
-        for key, label in GROUPS():
-            ev_ids = season_event_area_ids(key)
-            ids = _ordered(list(dict.fromkeys(always_open + ev_ids)))
-            groups.append({'id': key, 'label': label, 'ids': ids,
-                           'count': len(ev_ids), 'tab': 0})
-        _MENU_GROUPS_CACHE = groups
+        ids = area_ids()
+        _MENU_GROUPS_CACHE = [
+            {'id': 'all', 'label': str((document().get('groups') or {}).get('all') or '전체'),
+             'ids': ids, 'count': len(ids), 'tab': 0}
+        ]
     return _MENU_GROUPS_CACHE
-
-
-def _selected_group(player, groups=None):
-    groups = _menu_groups() if groups is None else groups
-    known = {group['id'] for group in groups}
-    chosen = ''
-    if player is not None:
-        data = getattr(player, 'data', None) or {}
-        chosen = str(data.get('event_archive') or '')
-    if chosen not in known:
-        chosen = DEFAULT_GROUP
-    return next(group for group in groups if group['id'] == chosen)
 
 
 def menu(player, selection=''):
     if ':' in str(selection):
-        # The Global module uses 'mode:dungeon' for TFA/Parade; JP ships no native-mode archive.
         raise ValueError('Unknown event season')
-    groups = _menu_groups()
-    known = {group['id'] for group in groups}
+    groups = [dict(g, ids=list(g['ids'])) for g in _menu_groups()]
+    sel_str = str(selection or '')
     selected = None
-    if selection:
-        if str(selection) not in known:
+    if sel_str:
+        if sel_str != 'all' and sel_str not in LEGACY_GROUPS:
             raise ValueError('Unknown event season')
         pdata = getattr(player, 'data', None) if player is not None else None
         if isinstance(pdata, dict):
-            if pdata.get('event_archive') != str(selection):
-                pdata['event_archive'] = str(selection)
+            if pdata.get('event_archive') != sel_str:
+                pdata['event_archive'] = sel_str
                 player.dirty = True
-        else:
-            selected = next(group for group in groups if group['id'] == str(selection))
+        if sel_str in LEGACY_GROUPS:
+            selected = {
+                'id': sel_str,
+                'label': DEFAULT_LABELS.get(sel_str, sel_str),
+                'ids': area_ids(),
+                'count': len(area_ids()),
+                'tab': 0,
+            }
     if selected is None:
-        selected = _selected_group(player, groups)
-    return {'groups': list(groups), 'selected': dict(selected), 'area_ids': area_ids(),
-            'native_modes': {}, 'native_dungeons': {}, 'dungeon_names': {},
-            'mode_dungeon_ids': [], 'area_aliases': {}}
+        selected = dict(groups[0])
+    return {
+        'groups': groups,
+        'selected': selected,
+        'area_ids': area_ids(),
+        'native_modes': {},
+        'native_dungeons': {},
+        'dungeon_names': {},
+        'mode_dungeon_ids': [],
+        'area_aliases': {},
+    }
 
 
 def selected_area_ids(player=None):
-    """Area ids for the player's chosen season (always-open 육성/강적/스페셜 tabs included)."""
-    return list(_selected_group(player)['ids'])
+    """All 960 active served area IDs (5x5 native sub-tabs, no season gating)."""
+    return area_ids()
 
 
 def activate_mode(player, selection):
-    """The Global archive opens TFA/Parade with 'mode:dungeon'; JP has no such archive entry."""
     raise ValueError('Unknown event season')

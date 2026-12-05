@@ -442,3 +442,279 @@ int exvkr_h_crash_guard_bu_resist_death_total(exvkr_ctx *c) {
 int exvkr_h_crash_guard_bu_resist_death_equip(exvkr_ctx *c) {
   return crash_guard_resist_death_ptr(c, "bu_resist_death_equip");
 }
+
+// ---- 10. VisionCardMixDirectionScene NULL baseCard / baseCardUI guard (Android + iOS) -------------------
+// Captured on Android v0.2.0 (fp=4f00f07c65d26611, PC=UserVisionCardInfo::getMst+0x14, x19==NULL):
+// VisionCardMixMainScene::requestConnect clears UserVisionCardMixResult before sending 5J14x3Qz. If a
+// refusal or empty result ever lets the client enter VisionCardMixDirectionScene, initialize() looks up
+// UserVisionCardInfoList::objectForKey("") -> NULL -> [this+0x550] = NULL, and setLayoutBaseCard() crashes
+// in UserVisionCardInfo::getMst(). Skipping setLayoutBaseCard alone would still leave [this+0x558]
+// (m_baseCardUI) NULL and crash 10 frames later in updateEvent()/setResult(). Guard initialize() +
+// setLayoutBaseCard() to abort layout cleanly and redirect to HomeScene (0x64) from updateEvent().
+#define VCMD_BASE_CARD_OFF    EXVKR_SCENE_OFF(0x550)
+#define VCMD_BASE_UI_OFF      EXVKR_SCENE_OFF(0x558)
+#define VCMD_PLAY_END_OFF     EXVKR_SCENE_OFF(0x570)
+#define VCMD_CHANGED_NEXT_OFF EXVKR_SCENE_OFF(0x571)
+#define VCMD_STATE_OFF        EXVKR_SCENE_OFF(0x574)
+#define VCMD_RESULT_UID_OFF   0x28u
+#define VCMD_SCENE_HOME       0x64
+
+static void *(*g_vcmd_mix_res_shared)(void);
+static void *(*g_vcmd_vc_list_shared)(void);
+static void *(*g_vcmd_obj_for_key)(void *, const void *);
+static void *(*g_vcmd_get_mst)(void *);
+static void (*g_vcmd_change_scene)(void *, int);
+static int g_vcmd_resolved;
+
+static void vcmd_resolve_syms(void) {
+  if (__atomic_load_n(&g_vcmd_resolved, __ATOMIC_ACQUIRE)) return;
+  __atomic_store_n(&g_vcmd_mix_res_shared,
+                   (void *(*)(void))exvkr_sym("_ZN23UserVisionCardMixResult6sharedEv"),
+                   __ATOMIC_RELAXED);
+  __atomic_store_n(&g_vcmd_vc_list_shared,
+                   (void *(*)(void))exvkr_sym("_ZN22UserVisionCardInfoList6sharedEv"),
+                   __ATOMIC_RELAXED);
+  __atomic_store_n(
+      &g_vcmd_obj_for_key,
+      (void *(*)(void *, const void *))exvkr_sym(
+          "_ZN7cocos2d12__Dictionary12objectForKeyERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"),
+      __ATOMIC_RELAXED);
+  __atomic_store_n(&g_vcmd_get_mst,
+                   (void *(*)(void *))exvkr_sym("_ZN18UserVisionCardInfo6getMstEv"),
+                   __ATOMIC_RELAXED);
+  __atomic_store_n(&g_vcmd_change_scene,
+                   (void (*)(void *, int))exvkr_sym("_ZN9GameScene22changeSceneWithSceneIDEi"),
+                   __ATOMIC_RELAXED);
+  __atomic_store_n(&g_vcmd_resolved, 1, __ATOMIC_RELEASE);
+}
+
+static void vcmd_mark_aborted(uint8_t *self) {
+  *(void **)(self + VCMD_BASE_CARD_OFF) = NULL;
+  *(void **)(self + VCMD_BASE_UI_OFF) = NULL;
+  *(uint8_t *)(self + VCMD_PLAY_END_OFF) = 0;
+  *(uint8_t *)(self + VCMD_CHANGED_NEXT_OFF) = 1;
+  *(int32_t *)(self + VCMD_STATE_OFF) = 2;
+}
+
+int exvkr_h_crash_guard_vc_mix_dir_init(exvkr_ctx *c) {
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
+  if ((uintptr_t)self < 0x10000u) {
+    c->x[0] = 0;
+    return 1;
+  }
+  vcmd_resolve_syms();
+  void *(*mix_shared)(void) = __atomic_load_n(&g_vcmd_mix_res_shared, __ATOMIC_RELAXED);
+  void *(*list_shared)(void) = __atomic_load_n(&g_vcmd_vc_list_shared, __ATOMIC_RELAXED);
+  void *(*obj_for_key)(void *, const void *) = __atomic_load_n(&g_vcmd_obj_for_key, __ATOMIC_RELAXED);
+  void *(*get_mst)(void *) = __atomic_load_n(&g_vcmd_get_mst, __ATOMIC_RELAXED);
+  if (!mix_shared || !list_shared || !obj_for_key) return 0;
+
+  void *res = mix_shared();
+  void *list = list_shared();
+  void *base = ((uintptr_t)res >= 0x10000u && (uintptr_t)list >= 0x10000u)
+                   ? obj_for_key(list, (const uint8_t *)res + VCMD_RESULT_UID_OFF)
+                   : NULL;
+  void *mst = ((uintptr_t)base >= 0x10000u && get_mst) ? get_mst(base) : NULL;
+  if ((uintptr_t)res < 0x10000u || (uintptr_t)base < 0x10000u || (get_mst && (uintptr_t)mst < 0x10000u)) {
+    EXVKR_LOG("CRASH_GUARD vc_mix_dir_init aborted NULL baseCard (res=%p base=%p mst=%p)", res, base, mst);
+    vcmd_mark_aborted(self);
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}
+
+int exvkr_h_crash_guard_vc_mix_dir_base(exvkr_ctx *c) {
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
+  if ((uintptr_t)self < 0x10000u) {
+    c->x[0] = 0;
+    return 1;
+  }
+  vcmd_resolve_syms();
+  void *base = *(void *const *)(self + VCMD_BASE_CARD_OFF);
+  void *(*get_mst)(void *) = __atomic_load_n(&g_vcmd_get_mst, __ATOMIC_RELAXED);
+  void *mst = ((uintptr_t)base >= 0x10000u && get_mst) ? get_mst(base) : NULL;
+  if ((uintptr_t)base < 0x10000u || (get_mst && (uintptr_t)mst < 0x10000u)) {
+    EXVKR_LOG("CRASH_GUARD vc_mix_dir_base skipped NULL baseCard (base=%p mst=%p)", base, mst);
+    vcmd_mark_aborted(self);
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}
+
+int exvkr_h_crash_guard_vc_mix_dir_update(exvkr_ctx *c) {
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
+  if ((uintptr_t)self < 0x10000u) {
+    c->x[0] = 0;
+    return 1;
+  }
+  void *base = *(void *const *)(self + VCMD_BASE_CARD_OFF);
+  void *base_ui = *(void *const *)(self + VCMD_BASE_UI_OFF);
+  if ((uintptr_t)base < 0x10000u || (uintptr_t)base_ui < 0x10000u) {
+    int32_t *state = (int32_t *)(self + VCMD_STATE_OFF);
+    if (*state != 3) {
+      *state = 3;
+      *(uint8_t *)(self + VCMD_PLAY_END_OFF) = 0;
+      *(uint8_t *)(self + VCMD_CHANGED_NEXT_OFF) = 1;
+      vcmd_resolve_syms();
+      void (*change_scene)(void *, int) = __atomic_load_n(&g_vcmd_change_scene, __ATOMIC_RELAXED);
+      EXVKR_LOG("CRASH_GUARD vc_mix_dir_update redirecting to HomeScene (base=%p base_ui=%p fn=%p)",
+                base, base_ui, (void *)change_scene);
+      if (change_scene) change_scene(self, VCMD_SCENE_HOME);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}
+
+// ---- 11. UnitDetailScene::pushItemDetailScene NULL BaseItem* guard (Android + iOS) ----------------------
+// Captured on Android v0.1.19-hf3 (2x, fp=6cf03712e9b2c5da, PC=0x1703208 `ldr x8, [x22]` where x22=x1=NULL):
+// Tapping an unresolved/empty equipment slot can pass a NULL BaseItem* (x1). Return cleanly before deref.
+int exvkr_h_crash_guard_unit_detail_push_item(exvkr_ctx *c) {
+  static unsigned hits;
+  if ((uintptr_t)c->x[0] < 0x10000u || (uintptr_t)c->x[1] < 0x10000u) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD unit_detail_push_item skipped NULL/bad ptr (self=%p baseItem=%p)",
+                (void *)(uintptr_t)c->x[0], (void *)(uintptr_t)c->x[1]);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}
+
+// ---- 12. MapManager::updatePlayer NULL / OOB MapChipData* guard (Android + iOS) -------------------------
+// Captured on Android v0.1.19-hf2 (fp=83da5963f292f1d2, PC=0x15641c8 `ldr x8, [x20]` where x20==NULL):
+// MapManager::updatePlayer indexes m_mapData->getMapChipList()->data->arr[mapW * py + px] with no bounds
+// or NULL check on the resulting MapChipData*. Attached at `cbz x8, after_move_check` (Android 0x1564154,
+// iOS 0x100376de4) where x19 = MapManager*, x8 = m_mapData, and [x19+0x2738] = m_player on both platforms.
+// Clearing c->x[8] = 0 takes the function's own native skip branch to the safe tail update cleanly.
+#define MAPMGR_PLAYER_OFF 0x2738u
+#define CCARRAY_DATA_OFF  0x30u
+
+int exvkr_h_crash_guard_map_update_player_chip(exvkr_ctx *c) {
+  static unsigned hits;
+  uint8_t *map_data = (uint8_t *)(uintptr_t)c->x[8];
+  if (!map_data) return 0;  // native cbz x8 already skips
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[19];
+  if ((uintptr_t)self < 0x10000u || (uintptr_t)map_data < 0x10000u) {
+    c->x[8] = 0;
+    return 0;
+  }
+  uint8_t *player = *(uint8_t *const *)(self + MAPMGR_PLAYER_OFF);
+  if ((uintptr_t)player < 0x10000u) {
+    c->x[8] = 0;
+    return 0;
+  }
+
+  typedef const float *(*get_pos_fn_t)(void *);
+  typedef int32_t (*get_w_fn_t)(void *);
+  typedef void *(*get_list_fn_t)(void *);
+
+  void *const *p_vtbl = *(void *const *const *)player;
+  void *const *m_vtbl = *(void *const *const *)map_data;
+  if ((uintptr_t)p_vtbl < 0x10000u || (uintptr_t)m_vtbl < 0x10000u) {
+    c->x[8] = 0;
+    return 0;
+  }
+
+  get_pos_fn_t get_pos = (get_pos_fn_t)(*(void *const *)((const uint8_t *)p_vtbl + 0x138u));
+  get_w_fn_t get_w = (get_w_fn_t)(*(void *const *)((const uint8_t *)m_vtbl + 0x30u));
+  get_list_fn_t get_list = (get_list_fn_t)(*(void *const *)((const uint8_t *)m_vtbl + 0x60u));
+  if ((uintptr_t)get_pos < 0x10000u || (uintptr_t)get_w < 0x10000u || (uintptr_t)get_list < 0x10000u) {
+    c->x[8] = 0;
+    return 0;
+  }
+
+  const float *pos = get_pos(player);
+  int32_t map_w = get_w(map_data);
+  void *arr_obj = get_list(map_data);
+  if ((uintptr_t)pos < 0x10000u || map_w <= 0 || (uintptr_t)arr_obj < 0x10000u) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD map_update_player_chip skipped bad header (pos=%p w=%d arr=%p)",
+                (const void *)pos, (int)map_w, arr_obj);
+    }
+    c->x[8] = 0;
+    return 0;
+  }
+
+  const uint8_t *cc = *(const uint8_t *const *)((const uint8_t *)arr_obj + CCARRAY_DATA_OFF);
+  if ((uintptr_t)cc < 0x10000u) {
+    c->x[8] = 0;
+    return 0;
+  }
+  int64_t num = *(const int64_t *)cc;
+  void *const *buf = *(void *const *const *)(cc + 0x10u);
+
+  float fx = pos[0];
+  float fy = pos[1];
+  int bad = 0;
+  int32_t px = -1, py = -1;
+  int64_t idx = -1;
+  void *chip = NULL;
+  if (!(fx > -100000.0f && fx < 100000.0f) || !(fy > -100000.0f && fy < 100000.0f) ||
+      num <= 0 || (uintptr_t)buf < 0x10000u) {
+    bad = 1;
+  } else {
+    px = (int32_t)fx;
+    py = (int32_t)fy;
+    if (px < 0 || py < 0 || px >= map_w) {
+      bad = 1;
+    } else {
+      idx = (int64_t)map_w * (int64_t)py + (int64_t)px;
+      if (idx < 0 || idx >= num) {
+        bad = 1;
+      } else {
+        chip = buf[idx];
+        if ((uintptr_t)chip < 0x10000u) bad = 1;
+      }
+    }
+  }
+  if (bad) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD map_update_player_chip skipped NULL/OOB chip (px=%d py=%d w=%d idx=%lld num=%lld chip=%p)",
+                (int)px, (int)py, (int)map_w, (long long)idx, (long long)num, chip);
+    }
+    c->x[8] = 0;
+  }
+  return 0;
+}
+
+// ---- 13. MissionUtil NULL RuleMst* guard (Android + iOS) ------------------------------------------------
+// Captured on Android v0.2.1 QA returning from Mugu (Area 786 -> Back -> GateScene::setLayoutList+2072):
+// MissionUtil::isBrokenPieceMission (and sibling helpers isStaticPartyMission, getRuleTypeByMission,
+// getRuleTypeCondList) call RuleMstList::shared()->getObject(&rule_id) and dereference RuleMst*+0x78
+// (m_condInfo std::string) or RuleMst*+0x28 (m_ruleType) without a NULL check. When a rule ID is missing
+// from F_RULE_MST or the client's 7s4egUBN.i index is stale, getObject() returns NULL and std::string
+// copy-ctor faults at 0x78. Substitute a zero-filled fake RuleMst (0xc0 bytes: ruleType=0, valid empty SSO
+// std::string at +0x78 on both Android __ndk1 and iOS __1; none of these callers touches vtbl or refcount).
+static _Alignas(16) const unsigned char g_zero_rule_mst[0xc0];
+static unsigned g_rule_mst_null_hits = 0;
+
+static int crash_guard_rule_mst_ptr(exvkr_ctx *c, const char *site) {
+  if ((uintptr_t)c->x[0] < 0x10000u) {
+    c->x[0] = (uint64_t)(uintptr_t)g_zero_rule_mst;
+    if (exvkr_should_log(++g_rule_mst_null_hits)) {
+      EXVKR_LOG("CRASH_GUARD %s NULL RuleMst* -> empty", site);
+    }
+  }
+  return 0;
+}
+
+int exvkr_h_crash_guard_rule_broken_piece(exvkr_ctx *c) {
+  return crash_guard_rule_mst_ptr(c, "rule_broken_piece");
+}
+
+int exvkr_h_crash_guard_rule_static_party(exvkr_ctx *c) {
+  return crash_guard_rule_mst_ptr(c, "rule_static_party");
+}
+
+int exvkr_h_crash_guard_rule_type_mission(exvkr_ctx *c) {
+  return crash_guard_rule_mst_ptr(c, "rule_type_mission");
+}
+
+int exvkr_h_crash_guard_rule_type_cond(exvkr_ctx *c) {
+  return crash_guard_rule_mst_ptr(c, "rule_type_cond");
+}

@@ -1,11 +1,11 @@
 {
   "summary": {
     "android_only": 5,
-    "verified": 93,
-    "high": 93,
+    "verified": 178,
+    "high": 94,
     "low": 2,
     "medium": 3,
-    "skip_ios": 11
+    "skip_ios": 13
   },
   "struct_shifts": {
     "node": -72,
@@ -22,6 +22,223 @@
         ]
       ],
       "src": []
+    },
+    "_ZN10BattleUnit11isDeadStateEv": {
+      "status": "verified",
+      "reason": "verified ldr w8,[x0,#0x2c8]=EXVKR_NODE_OFF(0x310); cmp w8,#0xe; cset w0,eq; ret",
+      "android_elf": "0x1344078",
+      "ios_va": "0x100564418",
+      "ios_off": "0x564418",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10BattleUnit11procCommandEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPS_S7_bbiS6_": {
+      "status": "verified",
+      "ios_va": "0x100554310",
+      "ios_off": "0x554310",
+      "ios_expect": "0x6db733ed",
+      "reason": "verified BattleUnit::procCommand static ABI with [x29,#0x10] p9 stack slot"
+    },
+    "_ZN10BattleUnit12isPlayerUnitEv": {
+      "status": "verified",
+      "ios_va": "0x100562d78",
+      "ios_off": "0x562d78",
+      "ios_expect": "0xa9bf7bfd",
+      "reason": "verified BattleUnit::isPlayerUnit()"
+    },
+    "_ZN10BattleUnit15getUnitBuffListEv": {
+      "status": "verified",
+      "reason": "verified ldr x0,[x0,#0x5a8] = EXVKR_NODE_OFF(0x5f0) right before BattleUnit::setBuff",
+      "android_elf": "0x134f7b8",
+      "ios_va": "0x10056cf44",
+      "ios_off": "0x56cf44",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10BattleUnit15setPassiveParamEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE": {
+      "status": "verified",
+      "ios_va": "0x100584fd0",
+      "ios_off": "0x584fd0",
+      "ios_expect": "0xd10683ff",
+      "reason": "verified BattleUnit::setPassiveParam"
+    },
+    "_ZN10BattleUnit16checkPassiveBuffEv": {
+      "status": "verified",
+      "ios_va": "0x10056bbc4",
+      "ios_off": "0x56bbc4",
+      "ios_expect": "0xd10603ff",
+      "reason": "verified BattleUnit::checkPassiveBuff calling isDead(0x1005669f4)"
+    },
+    "_ZN10BattleUnit16getCoefficientUpEbb": {
+      "status": "verified",
+      "ios_va": "0x100597974",
+      "ios_off": "0x597974",
+      "ios_expect": "0xd10343ff",
+      "reason": "verified BattleUnit::getCoefficientUp(bool, bool)"
+    },
+    "_ZN10BattleUnit16getUnitLimitExLvEv": {
+      "status": "verified",
+      "reason": "verified ldr w0,[x0,#0x330]=EXVKR_NODE_OFF(0x378) in BattleUnit.o",
+      "android_elf": "0x1381eb8",
+      "ios_va": "0x10058e9f4",
+      "ios_off": "0x58e9f4",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10BattleUnit20addSkillIntervalDataEiiibb": {
+      "status": "verified",
+      "reason": "verified 236B SkillIntervalData creator/updater on [x0,#0xf58]",
+      "android_elf": "0x1360658",
+      "ios_va": "0x100579918",
+      "ios_off": "0x579918",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10BattleUnit20getSkillIntervalDataEi": {
+      "status": "verified",
+      "reason": "verified 128B loop over [x0,#0xf58] = EXVKR_NODE_OFF(0xfa0)",
+      "android_elf": "0x1358d64",
+      "ios_va": "0x100573be4",
+      "ios_off": "0x573be4",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10BattleUnit21getTotalElementResistEi": {
+      "status": "verified",
+      "reason": "verified 240B calling vtable #0xa58 and #0x610 in BattleUnit.o",
+      "android_elf": "0x136b658",
+      "ios_va": "0x1005815d4",
+      "ios_off": "0x5815d4",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10BattleUnit34decSkillIntervalTurnByCommnadSkillEi": {
+      "status": "verified",
+      "reason": "verified 208B loop calling SkillIntervalData vtable+0x20/+0x28 on [x0,#0xf58]",
+      "android_elf": "0x13631bc",
+      "ios_va": "0x10057b930",
+      "ios_off": "0x57b930",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10BattleUnit5decHpEP10DamageData": {
+      "status": "verified",
+      "reason": "verified vtable BattleUnit[181] / BattleCharacter[181]",
+      "android_elf": "0x13659c8",
+      "ios_va": "0x10057d07c",
+      "ios_off": "0x57d07c",
+      "sites": [
+        [
+          "jp_morale.json",
+          "morale_dec_hp",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN10BattleUnit5incHpEx": {
+      "status": "verified",
+      "reason": "verified ldrb w8,[x0,#0xeb9]=EXVKR_NODE_OFF(0xf01) called by DamageData::update 0x10087f450",
+      "android_elf": "0x1361764",
+      "ios_va": "0x10057a51c",
+      "ios_off": "0x57a51c",
+      "sites": [
+        [
+          "jp_morale.json",
+          "morale_inc_hp",
+          "attach"
+        ]
+      ],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10BattleUnit7setBuffEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiiiPS_": {
+      "status": "verified",
+      "reason": "verified callee of BattleUnit::procCommand #0xcb (buffId=203) at 0x10055c9e8",
+      "android_elf": "0x134fd64",
+      "ios_va": "0x10056d268",
+      "ios_off": "0x56d268",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10BattleUnit8initDeadEv": {
+      "status": "verified",
+      "ios_va": "0x100570628",
+      "ios_off": "0x570628",
+      "ios_expect": "0xd10183ff",
+      "reason": "verified BattleUnit::initDead()"
+    },
+    "_ZN10BattleUnit9autoSkillEP12SkillMstBase": {
+      "status": "verified",
+      "reason": "verified immediately before BattleUnit::procCommand(0x100554310), alloc 0x270 BattleUnitSkill + bl procCommand",
+      "android_elf": "0x1330624",
+      "ios_va": "0x100554120",
+      "ios_off": "0x554120",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10DamageData13getActionUnitEv": {
+      "status": "verified",
+      "reason": "verified ldr x0,[x0,#0x2b0]=EXVKR_NODE_OFF(0x2f8) called by BattleUnit::decHp 0x10057d1f8",
+      "android_elf": "0x1466d34",
+      "ios_va": "0x10087f99c",
+      "ios_off": "0x87f99c",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10DamageData9getDamageEv": {
+      "status": "verified",
+      "reason": "verified ldr x0,[x0,#0x2d0]=EXVKR_NODE_OFF(0x318) called by BattleUnit::decHp 0x10057d100",
+      "android_elf": "0x1466cd4",
+      "ios_va": "0x10087f944",
+      "ios_off": "0x87f944",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10DamageData9isElementEi": {
+      "status": "verified",
+      "reason": "verified 228B reading [x0,#0x328]=EXVKR_NODE_OFF(0x370) right before DamageData::update 0x10087efc4",
+      "android_elf": "0x1466080",
+      "ios_va": "0x10087eee0",
+      "ios_off": "0x87eee0",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10DamageData9setDamageEx": {
+      "status": "verified",
+      "reason": "verified str x1,[x0,#0x2d0]=EXVKR_NODE_OFF(0x318) immediately after DamageData::getDamage",
+      "android_elf": "0x1466cdc",
+      "ios_va": "0x10087f94c",
+      "ios_off": "0x87f94c",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
     },
     "_ZN10GameSprite7setSizeEff": {
       "status": "verified",
@@ -233,6 +450,46 @@
         "jp_title_menu.c"
       ]
     },
+    "_ZN11BattleParty13getBattleUnitEi": {
+      "status": "verified",
+      "reason": "verified bounds-checked [x0,#0x28]->[0x30]->[0x10][w1] right before BattleParty::initTurn",
+      "android_elf": "0x13de36c",
+      "ios_va": "0x10022c438",
+      "ios_off": "0x22c438",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN11BattleParty8initTurnEv": {
+      "status": "verified",
+      "ios_va": "0x10022c908",
+      "ios_off": "0x22c908",
+      "ios_expect": "0xa9bd57f6",
+      "reason": "verified BattleParty::initTurn()"
+    },
+    "_ZN11BattleScene10loopBattleEv": {
+      "status": "verified",
+      "ios_va": "0x1001af7a8",
+      "ios_off": "0x1af7a8",
+      "ios_expect": "0xa9bc5ff8",
+      "reason": "verified BattleScene::loopBattle()"
+    },
+    "_ZN11BattleScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified vtable BattleScene[227]",
+      "android_elf": "0x161f818",
+      "ios_va": "0x1001b283c",
+      "ios_off": "0x1b283c",
+      "sites": [
+        [
+          "jp_morale.json",
+          "morale_battle_touch",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
     "_ZN11BattleScene11clearBattleEb": {
       "status": "high",
       "reason": "direct_anchor",
@@ -254,6 +511,17 @@
         ]
       ],
       "src": []
+    },
+    "_ZN11BattleScene12setSystemMsgENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiii": {
+      "status": "verified",
+      "reason": "verified 292B allocating 0x60 SystemMsgDispData with dispFrame #0x1e",
+      "android_elf": "0x161d524",
+      "ios_va": "0x1001b14c0",
+      "ios_off": "0x1b14c0",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
     },
     "_ZN11BattleScene16loopBattleScriptEv": {
       "status": "high",
@@ -438,6 +706,17 @@
       ],
       "src": []
     },
+    "_ZN11MissionUtil17getLastMissionMstEv": {
+      "status": "verified",
+      "reason": "verified calls UserState::shared(0x1007993cc) + getLastMissionId(0x1000340c4) + MissionMstList::getObject",
+      "android_elf": "0x14fb564",
+      "ios_va": "0x10086fb94",
+      "ios_off": "0x86fb94",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
     "_ZN11StringLabel4initEiPKcffffRKN7cocos2d7Color3BEiS1_i": {
       "status": "high",
       "reason": "direct_anchor",
@@ -509,6 +788,17 @@
           "hide_lump_set_btn",
           "replace"
         ]
+      ],
+      "src": []
+    },
+    "_ZN12MonsterParty17entryMonsterGroupEib": {
+      "status": "verified",
+      "reason": "verified MonsterParty::entryMonsterGroup(int, bool) via group_id: log string 0x10d2548",
+      "android_elf": "0x13e6054",
+      "ios_va": "0x100443670",
+      "ios_off": "0x443670",
+      "sites": [
+        "jp_crash_guards.json:crash_guard_monster_entry_group"
       ],
       "src": []
     },
@@ -600,6 +890,28 @@
         ]
       ],
       "src": []
+    },
+    "_ZN13BattleManager13getEnemyPartyEv": {
+      "status": "verified",
+      "reason": "verified ldr x0,[x0,#0x2d0]=EXVKR_BMGR_OFF(0x318); ret in BattleManager.o",
+      "android_elf": "0x1423e18",
+      "ios_va": "0x100997850",
+      "ios_off": "0x997850",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN13BattleManager14getPlayerPartyEv": {
+      "status": "verified",
+      "reason": "verified ldr x0,[x0,#0x2c8]=EXVKR_BMGR_OFF(0x310); ret in BattleManager.o",
+      "android_elf": "0x1423e08",
+      "ios_va": "0x100997848",
+      "ios_off": "0x997848",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
     },
     "_ZN13GachaTopScene13initSubHeaderEv": {
       "status": "verified",
@@ -747,6 +1059,17 @@
       ],
       "src": []
     },
+    "_ZN14AbilityMstList6sharedEv": {
+      "status": "verified",
+      "reason": "verified 144B singleton calling AbilityMstList ctor 0x1006448dc (vtable 0x101361dc8)",
+      "android_elf": "0x1c63648",
+      "ios_va": "0x100644a68",
+      "ios_off": "0x644a68",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
     "_ZN14AreaMapManager16setLayoutAreaMapEP9GameScene": {
       "status": "high",
       "reason": "direct_anchor",
@@ -809,6 +1132,39 @@
       "sites": [],
       "src": [
         "jp_parade_res.c"
+      ]
+    },
+    "_ZN14BattleUnitBuff11getRestTurnEv": {
+      "status": "verified",
+      "reason": "verified ldr w0,[x0,#0x50]; ret called by BattleUnit::setBuff 0x10056d948",
+      "android_elf": "0x13bb2c8",
+      "ios_va": "0x1004ea4f8",
+      "ios_off": "0x4ea4f8",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN14BattleUnitBuff11setRestTurnEi": {
+      "status": "verified",
+      "reason": "verified str w1,[x0,#0x50]; ret immediately after BattleUnitBuff::getCopyRestTurn",
+      "android_elf": "0x13bb2e4",
+      "ios_va": "0x1004ea514",
+      "ios_off": "0x4ea514",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN14BattleUnitBuff9getBuffIDEv": {
+      "status": "verified",
+      "reason": "verified ldr w0,[x0,#0x4c]; ret called by BattleUnit::setBuff 0x10056d884",
+      "android_elf": "0x13bb2b8",
+      "ios_va": "0x1004ea4e8",
+      "ios_off": "0x4ea4e8",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
       ]
     },
     "_ZN14CustomLabelTTF6createEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPKcfRKN7cocos2d4RectEi": {
@@ -931,6 +1287,81 @@
         "jp_auto_wait.c"
       ]
     },
+    "_ZN15BattleCharacter10getUnitMstEv": {
+      "status": "verified",
+      "reason": "verified vtable BattleCharacter[737] ldr x0,[x0,#0x1070]=EXVKR_NODE_OFF(0x10b8); ret",
+      "android_elf": "0x13d2b00",
+      "ios_va": "0x1008fca34",
+      "ios_off": "0x8fca34",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN15BattleCharacter15setLimitBurstIDEii": {
+      "status": "verified",
+      "reason": "verified BattleCharacter::setLimitBurstID(int, int) via not found LimitBurstMst Id log 0x10fd4cd ([x19,#0x1110/#0x1118])",
+      "android_elf": "0x13cd558",
+      "ios_va": "0x1008f8580",
+      "ios_off": "0x8f8580",
+      "sites": [
+        "jp_crash_guards.json:crash_guard_bc_set_lb_id"
+      ],
+      "src": []
+    },
+    "_ZN15BattleCharacter18isPermitBraveShiftEv": {
+      "status": "verified",
+      "reason": "verified BattleCharacter::isPermitBraveShift() from v0.1.18-hotfix4 iOS crash game+0x900768 ([x19,#0x1140] -> vtable+0x548)",
+      "android_elf": "0x13d72d8",
+      "ios_va": "0x100900738",
+      "ios_off": "0x900738",
+      "sites": [
+        "jp_crash_guards.json:crash_guard_bc_permit_bs"
+      ],
+      "src": []
+    },
+    "_ZN15BattleCharacter23reserveLimitBurstActionEib": {
+      "status": "verified",
+      "reason": "verified BattleCharacter::reserveLimitBurstAction(int, bool) from v0.1.18-hotfix4 iOS crash game+0x8fee9c ([x19,#0x1110/#0x1118])",
+      "android_elf": "0x13d567c",
+      "ios_va": "0x1008fee18",
+      "ios_off": "0x8fee18",
+      "sites": [
+        "jp_crash_guards.json:crash_guard_bc_reserve_lb"
+      ],
+      "src": []
+    },
+    "_ZN15BattleCharacter9getUnitIDEv": {
+      "status": "verified",
+      "reason": "verified vtable BattleCharacter[286]",
+      "android_elf": "0x13d0128",
+      "ios_va": "0x1008faa2c",
+      "ios_off": "0x8faa2c",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN15ItemMstResponse9readParamEiiPKcS1_b": {
+      "status": "verified",
+      "reason": "verified via 15ItemMstResponse RTTI vtable +3; identical prologue & this+0x28 ItemMst*",
+      "android_elf": "0x1df0038",
+      "ios_va": "0x10025d984",
+      "ios_off": "0x25d984",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "rtti_vtable_slot+3"
+      ],
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_item_mst_read_param",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
     "_ZN15LayoutCacheList9getObjectERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE": {
       "status": "verified",
       "reason": "verified LayoutCacheList::getObject",
@@ -1005,6 +1436,36 @@
         "jp_talk_wrap.c"
       ]
     },
+    "_ZN15SupportInfoList20deleteUseSupportInfoERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE": {
+      "status": "verified",
+      "reason": "verified SupportInfoList::deleteUseSupportInfo (36B) -> ReinforcementInfoList::shared(0x10009e528) + removeObject(0x10009e8c4), sole callee of MissionUtil::deleteReinforcementInfo(0x10086f9e4)",
+      "android_elf": "0x1d86df0",
+      "ios_va": "0x10099048c",
+      "ios_off": "0x99048c",
+      "sites": [
+        [
+          "jp_friend_menu.json",
+          "frd_delete_use_support",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN15UnitDetailScene19pushItemDetailSceneEP8BaseItemP17UserEquipItemInfoP12UnitInfoBase": {
+      "status": "verified",
+      "reason": "verified UnitDetailScene::pushItemDetailScene(BaseItem*, UserEquipItemInfo*, UnitInfoBase*) between touchEnded and onFlick",
+      "android_elf": "0x17031cc",
+      "ios_va": "0x100960384",
+      "ios_off": "0x960384",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_unit_detail_push_item",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
     "_ZN15WaveBattleScene24switchWaveBattleProgressEv": {
       "status": "verified",
       "reason": "verified WaveBattleScene::switchWaveBattleProgress calling playSystemSe(0x46) and BattleScene::clearBattle(1) at 0x1001b223c",
@@ -1021,6 +1482,34 @@
         ]
       ],
       "src": []
+    },
+    "_ZN16BishamonDataList15getBishamonDataEi": {
+      "status": "verified",
+      "ios_va": "0x100086770",
+      "ios_off": "0x86770",
+      "ios_expect": "0xf9401408",
+      "reason": "verified BishamonDataList::getBishamonData(int)"
+    },
+    "_ZN16BishamonDataList15updateOffsetPosEv": {
+      "status": "verified",
+      "ios_va": "0x1000866ec",
+      "ios_off": "0x866ec",
+      "ios_expect": "0xa9bd57f6",
+      "reason": "verified BishamonDataList::updateOffsetPos()"
+    },
+    "_ZN16BishamonDataList6sharedEv": {
+      "status": "verified",
+      "ios_va": "0x1000855b0",
+      "ios_off": "0x855b0",
+      "ios_expect": "0xa9be4ff4",
+      "reason": "verified BishamonDataList::shared singleton"
+    },
+    "_ZN16BishamonDataList8getCountEb": {
+      "status": "verified",
+      "ios_va": "0x100086334",
+      "ios_off": "0x86334",
+      "ios_expect": "0xa9bc5ff8",
+      "reason": "verified BishamonDataList::getCount(bool)"
     },
     "_ZN16CriFileInstaller11addLoadFileERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_S8_iii": {
       "status": "high",
@@ -1161,6 +1650,50 @@
         [
           "jp_summon_menu.json",
           "sum_subheader_confirm",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN17MissionRepeatUtil12getLoopLimitEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x147f630",
+      "ios_va": "0x100677f08",
+      "ios_off": "0x677f08",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 32,
+      "ios_size": 32,
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_mission_loop_limit",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN17MissionRepeatUtil16getLoopLimitRaidEv": {
+      "status": "high",
+      "reason": "direct_anchor",
+      "android_elf": "0x147f8ac",
+      "ios_va": "0x100677f28",
+      "ios_off": "0x677f28",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_anchor"
+      ],
+      "a_size": 32,
+      "ios_size": 32,
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_mission_loop_limit_raid",
           "replace"
         ]
       ],
@@ -1333,6 +1866,50 @@
         "jp_parade_res.c"
       ]
     },
+    "_ZN17VisionCardGrowMst13getGrowthRateEiii": {
+      "status": "verified",
+      "reason": "verified VisionCardGrowMst::getGrowthRate(maxlv, grow_type, lv) via ERROR log string 0x10cba6a",
+      "android_elf": "0x1c983f0",
+      "ios_va": "0x1003879b8",
+      "ios_off": "0x3879b8",
+      "sites": [
+        "jp_crash_guards.json:crash_guard_vc_growth_rate"
+      ],
+      "src": []
+    },
+    "_ZN18BattleGroupMstList6sharedEv": {
+      "status": "verified",
+      "reason": "verified BattleGroupMstList::shared() called at MonsterParty::entryMonsterGroup+0x24",
+      "android_elf": "0x1c61db8",
+      "ios_va": "0x1005199f4",
+      "ios_off": "0x5199f4",
+      "sites": [],
+      "src": [
+        "jp_crash_guards.c"
+      ]
+    },
+    "_ZN18BattleUnitBuffList8getCountEv": {
+      "status": "verified",
+      "reason": "verified ldr x8,[x0,#0x30]; ldr x8,[x8,#0x30]; ldr w0,[x8]; ret",
+      "android_elf": "0x13aedf4",
+      "ios_va": "0x10061328c",
+      "ios_off": "0x61328c",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN18BattleUnitBuffList9getObjectEi": {
+      "status": "verified",
+      "reason": "verified ldr x8,[x0,#0x30]; ldr x8,[x8,#0x30]; ldr x8,[x8,#0x10]; ldr x0,[x8,w1,sxtw #3]; ret",
+      "android_elf": "0x13afa74",
+      "ios_va": "0x1006137fc",
+      "ios_off": "0x6137fc",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
     "_ZN18FriendSuggestScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE": {
       "status": "verified",
       "reason": "verified FriendSuggestScene::touchBegan",
@@ -1434,6 +2011,21 @@
           "jp_friend_menu.json",
           "frd_scene_dtor",
           "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN18FriendUnitInfoList8isFriendERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE": {
+      "status": "verified",
+      "reason": "verified FriendUnitInfoList::isFriend (44B) -> getObjectByFriendID(0x1004457c4) + vtable+0x730 == 1",
+      "android_elf": "0x1d206c0",
+      "ios_va": "0x100446164",
+      "ios_off": "0x446164",
+      "sites": [
+        [
+          "jp_friend_menu.json",
+          "frd_is_friend",
+          "replace"
         ]
       ],
       "src": []
@@ -1613,6 +2205,17 @@
       ],
       "src": []
     },
+    "_ZN18UserVisionCardInfo6getMstEv": {
+      "status": "verified",
+      "reason": "verified UserVisionCardInfo::getMst() called at VisionCardMixDirectionScene::setLayoutBaseCard+0x50",
+      "android_elf": "0x1d30e90",
+      "ios_va": "0x10030ba68",
+      "ios_off": "0x30ba68",
+      "sites": [],
+      "src": [
+        "jp_crash_guards.c"
+      ]
+    },
     "_ZN19GachaBoxDetailScene13initSubHeaderEv": {
       "status": "verified",
       "reason": "verified GachaBoxDetailScene::initSubHeader reading [x0,#0x4f0]=EXVKR_SCENE_OFF(0x558)",
@@ -1733,6 +2336,15 @@
       "src": [
         "jp_parade_res.c"
       ]
+    },
+    "_ZN19SpChallengeTopScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified vtable SpChallengeTopScene[227]; contains 5th-tab cmp w8,#4 at 0x1002ee534",
+      "android_elf": "0x19005d8",
+      "ios_va": "0x1002ee0d0",
+      "ios_off": "0x2ee0d0",
+      "sites": [],
+      "src": []
     },
     "_ZN20DownloadConfirmScene11updateEventEv": {
       "status": "high",
@@ -2022,6 +2634,17 @@
       ],
       "src": []
     },
+    "_ZN23UserVisionCardMixResult6sharedEv": {
+      "status": "verified",
+      "reason": "verified UserVisionCardMixResult::shared() called at VisionCardMixDirectionScene::initialize+0x18",
+      "android_elf": "0x1d2454c",
+      "ios_va": "0x1000650d4",
+      "ios_off": "0x650d4",
+      "sites": [],
+      "src": [
+        "jp_crash_guards.c"
+      ]
+    },
     "_ZN25RoutineWorldUpdateRequestC1Ev": {
       "status": "verified",
       "reason": "verified RoutineWorldUpdateRequest ctor vtable 0x101256910",
@@ -2070,6 +2693,65 @@
       ],
       "src": []
     },
+    "_ZN27VisionCardMixDirectionScene10initializeEv": {
+      "status": "verified",
+      "reason": "verified VisionCardMixDirectionScene::initialize() via vtable 0x1012042e8 slot[171]",
+      "android_elf": "0x1974f20",
+      "ios_va": "0x10002e4e4",
+      "ios_off": "0x2e4e4",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_vc_mix_dir_init",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN27VisionCardMixDirectionScene11updateEventEv": {
+      "status": "verified",
+      "reason": "verified VisionCardMixDirectionScene::updateEvent() via vtable 0x1012042e8 slot[236]",
+      "android_elf": "0x197546c",
+      "ios_va": "0x10002e87c",
+      "ios_off": "0x2e87c",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_vc_mix_dir_update",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN27VisionCardMixDirectionScene17setLayoutBaseCardEv": {
+      "status": "verified",
+      "reason": "verified VisionCardMixDirectionScene::setLayoutBaseCard() called at setLayout+0x90 (0x10002e688)",
+      "android_elf": "0x1975b68",
+      "ios_va": "0x10002eed8",
+      "ios_off": "0x2eed8",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_vc_mix_dir_base",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN31LibraryUnitBraveShiftCutinScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "ios_va": "0x100402f6c",
+      "ios_off": "0x402f6c",
+      "ios_expect": "0x52800000",
+      "reason": "verified LibraryUnitBraveShiftCutinScene::touchEnded (mov w0,#0; ret) via vtable"
+    },
+    "_ZN31LibraryUnitBraveShiftCutinScene9backSceneEv": {
+      "status": "verified",
+      "ios_va": "0x10040364c",
+      "ios_off": "0x40364c",
+      "ios_expect": "0xd65f03c0",
+      "reason": "verified LibraryUnitBraveShiftCutinScene::backScene (ret) via vtable"
+    },
     "_ZN7cocos2d11PoolManager11getInstanceEv": {
       "status": "high",
       "reason": "direct_anchor",
@@ -2108,6 +2790,17 @@
       "sites": [],
       "src": [
         "jp_vc_guard.c"
+      ]
+    },
+    "_ZN7cocos2d12__Dictionary12objectForKeyEl": {
+      "status": "verified",
+      "reason": "verified cocos2d::__Dictionary::objectForKey(long) called at MonsterParty::entryMonsterGroup+0x2c",
+      "android_elf": "0x21d4290",
+      "ios_va": "0x100cb874c",
+      "ios_off": "0xcb874c",
+      "sites": [],
+      "src": [
+        "jp_crash_guards.c"
       ]
     },
     "_ZN7cocos2d12__Dictionary15setObjectUnSafeEPNS_3RefERKNSt6__ndk112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE": {
@@ -2168,6 +2861,27 @@
         "jp_vc_guard.c"
       ]
     },
+    "_ZN7cocos2d3Ref7releaseEv": {
+      "status": "verified",
+      "ios_va": "0x100d5376c",
+      "ios_off": "0xd5376c",
+      "ios_expect": "0xa9be4ff4",
+      "reason": "verified cocos2d::Ref::release()"
+    },
+    "_ZN7cocos2d4Node10setVisibleEb": {
+      "status": "verified",
+      "ios_va": "0x100ce9db0",
+      "ios_off": "0xce9db0",
+      "ios_expect": "0x3947e408",
+      "reason": "verified cocos2d::Node::setVisible(bool)"
+    },
+    "_ZN7cocos2d4Node11setPositionEff": {
+      "status": "verified",
+      "ios_va": "0x100ce9be0",
+      "ios_off": "0xce9be0",
+      "ios_expect": "0xbd405002",
+      "reason": "verified cocos2d::Node::setPosition(float, float)"
+    },
     "_ZN7cocos2d4Node12setPositionXEf": {
       "status": "verified",
       "reason": "verified vtable slot[29]",
@@ -2190,6 +2904,13 @@
         "jp_offline_gacha.c"
       ]
     },
+    "_ZN7cocos2d4Node14setAnchorPointERKNS_4Vec2E": {
+      "status": "verified",
+      "ios_va": "0x100ce9de8",
+      "ios_off": "0xce9de8",
+      "ios_expect": "0xa9be4ff4",
+      "reason": "verified cocos2d::Node::setAnchorPoint"
+    },
     "_ZN7cocos2d4Node14stopAllActionsEv": {
       "status": "high",
       "reason": "direct_anchor",
@@ -2207,6 +2928,20 @@
       "src": [
         "jp_ui_override_art.c"
       ]
+    },
+    "_ZN7cocos2d4Node9getParentEv": {
+      "status": "verified",
+      "ios_va": "0x100cb0a0c",
+      "ios_off": "0xcb0a0c",
+      "ios_expect": "0xf940c800",
+      "reason": "verified cocos2d::Node::getParent()"
+    },
+    "_ZN7cocos2d4Node9setScaleXEf": {
+      "status": "verified",
+      "ios_va": "0x100ce9b14",
+      "ios_off": "0xce9b14",
+      "ios_expect": "0xbd404401",
+      "reason": "verified cocos2d::Node::setScaleX(float)"
     },
     "_ZN7cocos2d5Image17initWithImageDataEPKhl": {
       "status": "high",
@@ -2256,6 +2991,32 @@
         "jp_talk_wrap.c"
       ]
     },
+    "_ZN7cocos2d5Label16createWithBMFontERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEES9_RKNS_14TextHAlignmentEiRKNS_4Vec2E": {
+      "status": "skip_ios",
+      "reason": "dead-stripped on iOS; jp_morale.c falls back to Label::create() + setBMFontFilePath() + setString()",
+      "ios_va": null
+    },
+    "_ZN7cocos2d5Label17setBMFontFilePathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEERKNS_4Vec2Ef": {
+      "status": "verified",
+      "ios_va": "0x100d0ca14",
+      "ios_off": "0xd0ca14",
+      "ios_expect": "0x6dbc23e9",
+      "reason": "verified cocos2d::Label::setBMFontFilePath for iOS BMFont morale HUD"
+    },
+    "_ZN7cocos2d5Label6createEv": {
+      "status": "verified",
+      "ios_va": "0x100d0b874",
+      "ios_off": "0xd0b874",
+      "ios_expect": "0xa9be4ff4",
+      "reason": "verified cocos2d::Label::create() for iOS BMFont morale HUD"
+    },
+    "_ZN7cocos2d5Label9setStringERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE": {
+      "status": "verified",
+      "ios_va": "0x100d0cadc",
+      "ios_off": "0xd0cadc",
+      "ios_expect": "0xd10183ff",
+      "reason": "verified cocos2d::Label::setString(const string&)"
+    },
     "_ZN7cocos2d6GLView12setFrameSizeEff": {
       "status": "skip_ios",
       "android_elf": "0x215a61c",
@@ -2273,6 +3034,41 @@
       "src": [
         "jp_orientation.c"
       ]
+    },
+    "_ZN7cocos2d6Sprite10setVisibleEb": {
+      "status": "verified",
+      "ios_va": "0x100d2d5c8",
+      "ios_off": "0xd2d5c8",
+      "ios_expect": "0xa9be4ff4",
+      "reason": "verified cocos2d::Sprite::setVisible(bool)"
+    },
+    "_ZN7cocos2d6Sprite11setPositionEff": {
+      "status": "verified",
+      "ios_va": "0x100d2d0b4",
+      "ios_off": "0xd2d0b4",
+      "ios_expect": "0xa9be4ff4",
+      "reason": "verified cocos2d::Sprite::setPosition(float, float)"
+    },
+    "_ZN7cocos2d6Sprite14setAnchorPointERKNS_4Vec2E": {
+      "status": "verified",
+      "ios_va": "0x100d2d558",
+      "ios_off": "0xd2d558",
+      "ios_expect": "0xa9be4ff4",
+      "reason": "verified cocos2d::Sprite::setAnchorPoint"
+    },
+    "_ZN7cocos2d6Sprite6createERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE": {
+      "status": "verified",
+      "ios_va": "0x100d2af48",
+      "ios_off": "0xd2af48",
+      "ios_expect": "0xa9be4ff4",
+      "reason": "verified cocos2d::Sprite::create(const string&)"
+    },
+    "_ZN7cocos2d6Sprite9setScaleXEf": {
+      "status": "verified",
+      "ios_va": "0x100d2d33c",
+      "ios_off": "0xd2d33c",
+      "ios_expect": "0xa9be4ff4",
+      "reason": "verified cocos2d::Sprite::setScaleX(float)"
     },
     "_ZN7cocos2d7__Array9addObjectEPNS_3RefE": {
       "status": "high",
@@ -2448,6 +3244,18 @@
         ]
       ],
       "src": []
+    },
+    "_ZN7cocos2d9FileUtils11getInstanceEv": {
+      "status": "verified",
+      "ios_va": "0x100d5f72c",
+      "ios_off": "0xd5f72c",
+      "ios_expect": "0xa9be4ff4",
+      "reason": "verified cocos2d::FileUtils::getInstance()"
+    },
+    "_ZN7cocos2d9FileUtils13addSearchPathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEEb": {
+      "status": "skip_ios",
+      "reason": "optional on iOS; FileUtils::isAbsolutePath (0x100cfb0cc) resolves absolute .fnt + relative page image directly",
+      "ios_va": null
     },
     "_ZN7cocos2d9JniHelper19getStaticMethodInfoERNS_14JniMethodInfo_EPKcS4_S4_": {
       "status": "android_only",
@@ -2773,6 +3581,13 @@
       ],
       "src": []
     },
+    "_ZN9EdgeAnime10pauseAnimeEv": {
+      "status": "verified",
+      "ios_va": "0x1001185dc",
+      "ios_off": "0x1185dc",
+      "ios_expect": "0x52800028",
+      "reason": "verified EdgeAnime::pauseAnime() called from loopZoomOut/loopReleaseShift"
+    },
     "_ZN9GameLayer11removeChildEiPN7cocos2d4NodeE": {
       "status": "high",
       "reason": "direct_anchor",
@@ -2885,6 +3700,13 @@
         "jp_event_menu.c",
         "jp_summon_menu.c"
       ]
+    },
+    "_ZN9GameLayer8getLayerEi": {
+      "status": "verified",
+      "ios_va": "0x1006dbcf0",
+      "ios_off": "0x6dbcf0",
+      "ios_expect": "0xf9401408",
+      "reason": "verified GameLayer::getLayer(int)"
     },
     "_ZN9GameScene10onNoticeOkEi": {
       "status": "high",
@@ -3254,6 +4076,26 @@
         "jp_friend_menu.c"
       ]
     },
+    "_ZN9GameUtils16getLimitFrameCntEii": {
+      "status": "verified",
+      "reason": "verified via ShopExtensionSelectScene::initialize bl & identical switch(10,20,21,22,27)",
+      "android_elf": "0x1484ef0",
+      "ios_va": "0x1000ea230",
+      "ios_off": "0xea230",
+      "top_score": 999.0,
+      "alternatives": [],
+      "evidence": [
+        "direct_bl_ShopExtensionSelectScene"
+      ],
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_bag_limit_frame",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
     "_ZN9GateScene10initializeEv": {
       "status": "verified",
       "reason": "verified UserState::shared + str wzr,[x0,#0xb8]",
@@ -3597,6 +4439,13 @@
         "jp_summon_menu.c"
       ]
     },
+    "_ZN9ScrlLayer16setLayerPositionEN7cocos2d4Vec2E": {
+      "status": "verified",
+      "ios_va": "0x100396470",
+      "ios_off": "0x396470",
+      "ios_expect": "0xd10083ff",
+      "reason": "verified ScrlLayer::setLayerPosition(Vec2) indirect x1 pointer ABI"
+    },
     "_ZN9TagString5parseEv": {
       "status": "verified",
       "reason": "verified TagString::parse prologue sub sp,sp,#0x130",
@@ -3624,6 +4473,17 @@
       "sites": [],
       "src": [
         "jp_rm_noscene.c"
+      ]
+    },
+    "_ZNK10MissionMst9getAreaIdEv": {
+      "status": "verified",
+      "reason": "verified vtable MissionMst[12] ldr w0,[x8,#0x4c]",
+      "android_elf": "0x1cc6188",
+      "ios_va": "0x100006c50",
+      "ios_off": "0x6c50",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
       ]
     },
     "_ZNK13GachaTopScene13getSceneStateEv": {
@@ -3707,6 +4567,28 @@
         "jp_offline_gacha.c"
       ]
     },
+    "_ZNK7UnitMst13getUnitSeriesEv": {
+      "status": "verified",
+      "reason": "verified vtable UnitMst[80] ldr w0,[x8,#0x120]",
+      "android_elf": "0x1c754dc",
+      "ios_va": "0x10003fe78",
+      "ios_off": "0x3fe78",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZNK7UnitMst8getTribeEv": {
+      "status": "verified",
+      "reason": "verified vtable UnitMst[62] add x0,x8,#0xf0",
+      "android_elf": "0x1c7541c",
+      "ios_va": "0x1000664a0",
+      "ios_off": "0x664a0",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
     "_ZNK7cocos2d4Node12getPositionXEv": {
       "status": "verified",
       "reason": "verified vtable slot[30] ldr s0,[x0,#0x50]",
@@ -3740,6 +4622,13 @@
         "jp_offline_gacha.c"
       ]
     },
+    "_ZNK7cocos2d4Node9getParentEv": {
+      "status": "verified",
+      "ios_va": "0x100cb0a14",
+      "ios_off": "0xcb0a14",
+      "ios_expect": "0xf940c800",
+      "reason": "verified cocos2d::Node::getParent() const"
+    },
     "_ZNK8GachaMst10getGachaIdEv": {
       "status": "skip_ios",
       "android_elf": "0x1cd2b20",
@@ -3747,6 +4636,17 @@
       "sites": [],
       "src": [
         "jp_summon_menu.c"
+      ]
+    },
+    "_ZNK9UserState16getLastMissionIdEv": {
+      "status": "verified",
+      "reason": "verified vtable UserState[50] ldr w0,[x8,#0x118]; called by MissionUtil::getLastMissionMst 0x10086fb94",
+      "android_elf": "0x1da63fc",
+      "ios_va": "0x1000340c4",
+      "ios_off": "0x340c4",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
       ]
     },
     "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKc": {
@@ -3938,438 +4838,6 @@
         ]
       ],
       "src": []
-    },
-    "_ZN17MissionRepeatUtil12getLoopLimitEv": {
-      "status": "high",
-      "reason": "direct_anchor",
-      "android_elf": "0x147f630",
-      "ios_va": "0x100677f08",
-      "ios_off": "0x677f08",
-      "top_score": 999.0,
-      "alternatives": [],
-      "evidence": [
-        "direct_anchor"
-      ],
-      "a_size": 32,
-      "ios_size": 32,
-      "sites": [
-        [
-          "jp_qol.json",
-          "qol_mission_loop_limit",
-          "replace"
-        ]
-      ],
-      "src": []
-    },
-    "_ZN17MissionRepeatUtil16getLoopLimitRaidEv": {
-      "status": "high",
-      "reason": "direct_anchor",
-      "android_elf": "0x147f8ac",
-      "ios_va": "0x100677f28",
-      "ios_off": "0x677f28",
-      "top_score": 999.0,
-      "alternatives": [],
-      "evidence": [
-        "direct_anchor"
-      ],
-      "a_size": 32,
-      "ios_size": 32,
-      "sites": [
-        [
-          "jp_qol.json",
-          "qol_mission_loop_limit_raid",
-          "replace"
-        ]
-      ],
-      "src": []
-    },
-    "_ZN15ItemMstResponse9readParamEiiPKcS1_b": {
-      "status": "verified",
-      "reason": "verified via 15ItemMstResponse RTTI vtable +3; identical prologue & this+0x28 ItemMst*",
-      "android_elf": "0x1df0038",
-      "ios_va": "0x10025d984",
-      "ios_off": "0x25d984",
-      "top_score": 999.0,
-      "alternatives": [],
-      "evidence": [
-        "rtti_vtable_slot+3"
-      ],
-      "sites": [
-        [
-          "jp_qol.json",
-          "qol_item_mst_read_param",
-          "attach"
-        ]
-      ],
-      "src": []
-    },
-    "_ZN9GameUtils16getLimitFrameCntEii": {
-      "status": "verified",
-      "reason": "verified via ShopExtensionSelectScene::initialize bl & identical switch(10,20,21,22,27)",
-      "android_elf": "0x1484ef0",
-      "ios_va": "0x1000ea230",
-      "ios_off": "0xea230",
-      "top_score": 999.0,
-      "alternatives": [],
-      "evidence": [
-        "direct_bl_ShopExtensionSelectScene"
-      ],
-      "sites": [
-        [
-          "jp_qol.json",
-          "qol_bag_limit_frame",
-          "replace"
-        ]
-      ],
-      "src": []
-    },
-    "_ZN17VisionCardGrowMst13getGrowthRateEiii": {
-      "status": "verified",
-      "reason": "verified VisionCardGrowMst::getGrowthRate(maxlv, grow_type, lv) via ERROR log string 0x10cba6a",
-      "android_elf": "0x1c983f0",
-      "ios_va": "0x1003879b8",
-      "ios_off": "0x3879b8",
-      "sites": [
-        "jp_crash_guards.json:crash_guard_vc_growth_rate"
-      ],
-      "src": []
-    },
-    "_ZN15BattleCharacter15setLimitBurstIDEii": {
-      "status": "verified",
-      "reason": "verified BattleCharacter::setLimitBurstID(int, int) via not found LimitBurstMst Id log 0x10fd4cd ([x19,#0x1110/#0x1118])",
-      "android_elf": "0x13cd558",
-      "ios_va": "0x1008f8580",
-      "ios_off": "0x8f8580",
-      "sites": [
-        "jp_crash_guards.json:crash_guard_bc_set_lb_id"
-      ],
-      "src": []
-    },
-    "_ZN15BattleCharacter23reserveLimitBurstActionEib": {
-      "status": "verified",
-      "reason": "verified BattleCharacter::reserveLimitBurstAction(int, bool) from v0.1.18-hotfix4 iOS crash game+0x8fee9c ([x19,#0x1110/#0x1118])",
-      "android_elf": "0x13d567c",
-      "ios_va": "0x1008fee18",
-      "ios_off": "0x8fee18",
-      "sites": [
-        "jp_crash_guards.json:crash_guard_bc_reserve_lb"
-      ],
-      "src": []
-    },
-    "_ZN12MonsterParty17entryMonsterGroupEib": {
-      "status": "verified",
-      "reason": "verified MonsterParty::entryMonsterGroup(int, bool) via group_id: log string 0x10d2548",
-      "android_elf": "0x13e6054",
-      "ios_va": "0x100443670",
-      "ios_off": "0x443670",
-      "sites": [
-        "jp_crash_guards.json:crash_guard_monster_entry_group"
-      ],
-      "src": []
-    },
-    "_ZN18BattleGroupMstList6sharedEv": {
-      "status": "verified",
-      "reason": "verified BattleGroupMstList::shared() called at MonsterParty::entryMonsterGroup+0x24",
-      "android_elf": "0x1c61db8",
-      "ios_va": "0x1005199f4",
-      "ios_off": "0x5199f4",
-      "sites": [],
-      "src": [
-        "jp_crash_guards.c"
-      ]
-    },
-    "_ZN7cocos2d12__Dictionary12objectForKeyEl": {
-      "status": "verified",
-      "reason": "verified cocos2d::__Dictionary::objectForKey(long) called at MonsterParty::entryMonsterGroup+0x2c",
-      "android_elf": "0x21d4290",
-      "ios_va": "0x100cb874c",
-      "ios_off": "0xcb874c",
-      "sites": [],
-      "src": [
-        "jp_crash_guards.c"
-      ]
-    },
-    "_ZN15BattleCharacter18isPermitBraveShiftEv": {
-      "status": "verified",
-      "reason": "verified BattleCharacter::isPermitBraveShift() from v0.1.18-hotfix4 iOS crash game+0x900768 ([x19,#0x1140] -> vtable+0x548)",
-      "android_elf": "0x13d72d8",
-      "ios_va": "0x100900738",
-      "ios_off": "0x900738",
-      "sites": [
-        "jp_crash_guards.json:crash_guard_bc_permit_bs"
-      ],
-      "src": []
-    },
-    "_ZN31LibraryUnitBraveShiftCutinScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE": {
-      "status": "verified",
-      "ios_va": "0x100402f6c",
-      "ios_off": "0x402f6c",
-      "ios_expect": "0x52800000",
-      "reason": "verified LibraryUnitBraveShiftCutinScene::touchEnded (mov w0,#0; ret) via vtable"
-    },
-    "_ZN31LibraryUnitBraveShiftCutinScene9backSceneEv": {
-      "status": "verified",
-      "ios_va": "0x10040364c",
-      "ios_off": "0x40364c",
-      "ios_expect": "0xd65f03c0",
-      "reason": "verified LibraryUnitBraveShiftCutinScene::backScene (ret) via vtable"
-    },
-    "_ZN15SupportInfoList20deleteUseSupportInfoERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE": {
-      "status": "verified",
-      "reason": "verified SupportInfoList::deleteUseSupportInfo (36B) -> ReinforcementInfoList::shared(0x10009e528) + removeObject(0x10009e8c4), sole callee of MissionUtil::deleteReinforcementInfo(0x10086f9e4)",
-      "android_elf": "0x1d86df0",
-      "ios_va": "0x10099048c",
-      "ios_off": "0x99048c",
-      "sites": [
-        [
-          "jp_friend_menu.json",
-          "frd_delete_use_support",
-          "replace"
-        ]
-      ],
-      "src": []
-    },
-    "_ZN18FriendUnitInfoList8isFriendERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE": {
-      "status": "verified",
-      "reason": "verified FriendUnitInfoList::isFriend (44B) -> getObjectByFriendID(0x1004457c4) + vtable+0x730 == 1",
-      "android_elf": "0x1d206c0",
-      "ios_va": "0x100446164",
-      "ios_off": "0x446164",
-      "sites": [
-        [
-          "jp_friend_menu.json",
-          "frd_is_friend",
-          "replace"
-        ]
-      ],
-      "src": []
-    },
-    "_ZN9ScrlLayer16setLayerPositionEN7cocos2d4Vec2E": {
-      "status": "verified",
-      "ios_va": "0x100396470",
-      "ios_off": "0x396470",
-      "ios_expect": "0xd10083ff",
-      "reason": "verified ScrlLayer::setLayerPosition(Vec2) indirect x1 pointer ABI"
-    },
-    "_ZN16BishamonDataList6sharedEv": {
-      "status": "verified",
-      "ios_va": "0x1000855b0",
-      "ios_off": "0x855b0",
-      "ios_expect": "0xa9be4ff4",
-      "reason": "verified BishamonDataList::shared singleton"
-    },
-    "_ZN16BishamonDataList8getCountEb": {
-      "status": "verified",
-      "ios_va": "0x100086334",
-      "ios_off": "0x86334",
-      "ios_expect": "0xa9bc5ff8",
-      "reason": "verified BishamonDataList::getCount(bool)"
-    },
-    "_ZN16BishamonDataList15getBishamonDataEi": {
-      "status": "verified",
-      "ios_va": "0x100086770",
-      "ios_off": "0x86770",
-      "ios_expect": "0xf9401408",
-      "reason": "verified BishamonDataList::getBishamonData(int)"
-    },
-    "_ZN16BishamonDataList15updateOffsetPosEv": {
-      "status": "verified",
-      "ios_va": "0x1000866ec",
-      "ios_off": "0x866ec",
-      "ios_expect": "0xa9bd57f6",
-      "reason": "verified BishamonDataList::updateOffsetPos()"
-    },
-    "_ZN9EdgeAnime10pauseAnimeEv": {
-      "status": "verified",
-      "ios_va": "0x1001185dc",
-      "ios_off": "0x1185dc",
-      "ios_expect": "0x52800028",
-      "reason": "verified EdgeAnime::pauseAnime() called from loopZoomOut/loopReleaseShift"
-    },
-    "_ZN11BattleScene10loopBattleEv": {
-      "status": "verified",
-      "ios_va": "0x1001af7a8",
-      "ios_off": "0x1af7a8",
-      "ios_expect": "0xa9bc5ff8",
-      "reason": "verified BattleScene::loopBattle()"
-    },
-    "_ZN11BattleParty8initTurnEv": {
-      "status": "verified",
-      "ios_va": "0x10022c908",
-      "ios_off": "0x22c908",
-      "ios_expect": "0xa9bd57f6",
-      "reason": "verified BattleParty::initTurn()"
-    },
-    "_ZN10BattleUnit8initDeadEv": {
-      "status": "verified",
-      "ios_va": "0x100570628",
-      "ios_off": "0x570628",
-      "ios_expect": "0xd10183ff",
-      "reason": "verified BattleUnit::initDead()"
-    },
-    "_ZN10BattleUnit11procCommandEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPS_S7_bbiS6_": {
-      "status": "verified",
-      "ios_va": "0x100554310",
-      "ios_off": "0x554310",
-      "ios_expect": "0x6db733ed",
-      "reason": "verified BattleUnit::procCommand static ABI with [x29,#0x10] p9 stack slot"
-    },
-    "_ZN10BattleUnit15setPassiveParamEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE": {
-      "status": "verified",
-      "ios_va": "0x100584fd0",
-      "ios_off": "0x584fd0",
-      "ios_expect": "0xd10683ff",
-      "reason": "verified BattleUnit::setPassiveParam"
-    },
-    "_ZN10BattleUnit16checkPassiveBuffEv": {
-      "status": "verified",
-      "ios_va": "0x10056bbc4",
-      "ios_off": "0x56bbc4",
-      "ios_expect": "0xd10603ff",
-      "reason": "verified BattleUnit::checkPassiveBuff calling isDead(0x1005669f4)"
-    },
-    "_ZN10BattleUnit16getCoefficientUpEbb": {
-      "status": "verified",
-      "ios_va": "0x100597974",
-      "ios_off": "0x597974",
-      "ios_expect": "0xd10343ff",
-      "reason": "verified BattleUnit::getCoefficientUp(bool, bool)"
-    },
-    "_ZN10BattleUnit12isPlayerUnitEv": {
-      "status": "verified",
-      "ios_va": "0x100562d78",
-      "ios_off": "0x562d78",
-      "ios_expect": "0xa9bf7bfd",
-      "reason": "verified BattleUnit::isPlayerUnit()"
-    },
-    "_ZN9GameLayer8getLayerEi": {
-      "status": "verified",
-      "ios_va": "0x1006dbcf0",
-      "ios_off": "0x6dbcf0",
-      "ios_expect": "0xf9401408",
-      "reason": "verified GameLayer::getLayer(int)"
-    },
-    "_ZN7cocos2d3Ref7releaseEv": {
-      "status": "verified",
-      "ios_va": "0x100d5376c",
-      "ios_off": "0xd5376c",
-      "ios_expect": "0xa9be4ff4",
-      "reason": "verified cocos2d::Ref::release()"
-    },
-    "_ZN7cocos2d4Node9getParentEv": {
-      "status": "verified",
-      "ios_va": "0x100cb0a0c",
-      "ios_off": "0xcb0a0c",
-      "ios_expect": "0xf940c800",
-      "reason": "verified cocos2d::Node::getParent()"
-    },
-    "_ZNK7cocos2d4Node9getParentEv": {
-      "status": "verified",
-      "ios_va": "0x100cb0a14",
-      "ios_off": "0xcb0a14",
-      "ios_expect": "0xf940c800",
-      "reason": "verified cocos2d::Node::getParent() const"
-    },
-    "_ZN7cocos2d4Node14setAnchorPointERKNS_4Vec2E": {
-      "status": "verified",
-      "ios_va": "0x100ce9de8",
-      "ios_off": "0xce9de8",
-      "ios_expect": "0xa9be4ff4",
-      "reason": "verified cocos2d::Node::setAnchorPoint"
-    },
-    "_ZN7cocos2d4Node11setPositionEff": {
-      "status": "verified",
-      "ios_va": "0x100ce9be0",
-      "ios_off": "0xce9be0",
-      "ios_expect": "0xbd405002",
-      "reason": "verified cocos2d::Node::setPosition(float, float)"
-    },
-    "_ZN7cocos2d4Node9setScaleXEf": {
-      "status": "verified",
-      "ios_va": "0x100ce9b14",
-      "ios_off": "0xce9b14",
-      "ios_expect": "0xbd404401",
-      "reason": "verified cocos2d::Node::setScaleX(float)"
-    },
-    "_ZN7cocos2d4Node10setVisibleEb": {
-      "status": "verified",
-      "ios_va": "0x100ce9db0",
-      "ios_off": "0xce9db0",
-      "ios_expect": "0x3947e408",
-      "reason": "verified cocos2d::Node::setVisible(bool)"
-    },
-    "_ZN7cocos2d6Sprite6createERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE": {
-      "status": "verified",
-      "ios_va": "0x100d2af48",
-      "ios_off": "0xd2af48",
-      "ios_expect": "0xa9be4ff4",
-      "reason": "verified cocos2d::Sprite::create(const string&)"
-    },
-    "_ZN7cocos2d6Sprite14setAnchorPointERKNS_4Vec2E": {
-      "status": "verified",
-      "ios_va": "0x100d2d558",
-      "ios_off": "0xd2d558",
-      "ios_expect": "0xa9be4ff4",
-      "reason": "verified cocos2d::Sprite::setAnchorPoint"
-    },
-    "_ZN7cocos2d6Sprite11setPositionEff": {
-      "status": "verified",
-      "ios_va": "0x100d2d0b4",
-      "ios_off": "0xd2d0b4",
-      "ios_expect": "0xa9be4ff4",
-      "reason": "verified cocos2d::Sprite::setPosition(float, float)"
-    },
-    "_ZN7cocos2d6Sprite9setScaleXEf": {
-      "status": "verified",
-      "ios_va": "0x100d2d33c",
-      "ios_off": "0xd2d33c",
-      "ios_expect": "0xa9be4ff4",
-      "reason": "verified cocos2d::Sprite::setScaleX(float)"
-    },
-    "_ZN7cocos2d6Sprite10setVisibleEb": {
-      "status": "verified",
-      "ios_va": "0x100d2d5c8",
-      "ios_off": "0xd2d5c8",
-      "ios_expect": "0xa9be4ff4",
-      "reason": "verified cocos2d::Sprite::setVisible(bool)"
-    },
-    "_ZN7cocos2d5Label16createWithBMFontERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEES9_RKNS_14TextHAlignmentEiRKNS_4Vec2E": {
-      "status": "skip_ios",
-      "reason": "dead-stripped on iOS; jp_morale.c falls back to Label::create() + setBMFontFilePath() + setString()",
-      "ios_va": null
-    },
-    "_ZN7cocos2d5Label6createEv": {
-      "status": "verified",
-      "ios_va": "0x100d0b874",
-      "ios_off": "0xd0b874",
-      "ios_expect": "0xa9be4ff4",
-      "reason": "verified cocos2d::Label::create() for iOS BMFont morale HUD"
-    },
-    "_ZN7cocos2d5Label17setBMFontFilePathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEERKNS_4Vec2Ef": {
-      "status": "verified",
-      "ios_va": "0x100d0ca14",
-      "ios_off": "0xd0ca14",
-      "ios_expect": "0x6dbc23e9",
-      "reason": "verified cocos2d::Label::setBMFontFilePath for iOS BMFont morale HUD"
-    },
-    "_ZN7cocos2d5Label9setStringERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE": {
-      "status": "verified",
-      "ios_va": "0x100d0cadc",
-      "ios_off": "0xd0cadc",
-      "ios_expect": "0xd10183ff",
-      "reason": "verified cocos2d::Label::setString(const string&)"
-    },
-    "_ZN7cocos2d9FileUtils11getInstanceEv": {
-      "status": "verified",
-      "ios_va": "0x100d5f72c",
-      "ios_off": "0xd5f72c",
-      "ios_expect": "0xa9be4ff4",
-      "reason": "verified cocos2d::FileUtils::getInstance()"
-    },
-    "_ZN7cocos2d9FileUtils13addSearchPathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEEb": {
-      "status": "skip_ios",
-      "reason": "optional on iOS; FileUtils::isAbsolutePath (0x100cfb0cc) resolves absolute .fnt + relative page image directly",
-      "ios_va": null
     }
   },
   "c_helpers": {
@@ -4431,12 +4899,12 @@
       "label": "site:jp_event_menu.json:evt_broken_piece",
       "status": "verified",
       "android_elf": "0x1bddcc4",
-      "ios_va": "0x1002c3c6c",
-      "ios_off": "0x2c3c6c",
-      "ios_expect": "0x37000940",
+      "ios_va": "0x1002c3810",
+      "ios_off": "0x2c3810",
+      "ios_expect": "0x34000a00",
       "ios_word": null,
-      "insn": "tbnz w0, #0, #0x1002c3d94",
-      "note": "tbnz w0, #0, #0x1002c3d94 right after bl SpDungeonCondMst::isBrokenPiece in GateScene::setLayoutList"
+      "insn": "cbz w0, #0x1002c3950",
+      "note": "cbz w0, #0x1002c3950 right after bl MissionUtil::isBrokenPieceMission (0x10086f4b0) in GateScene::setLayoutList"
     },
     {
       "label": "site:jp_event_menu.json:evt_subtab_lbl0",
@@ -4470,6 +4938,28 @@
       "ios_word": null,
       "insn": "add x0, sp, #0xd0",
       "note": "add x0, sp, #0xd0 right after loading GATE_TAB_NAME_2_SUB_TAB_3 into x1 in GateScene::setLayoutSubTab"
+    },
+    {
+      "label": "site:jp_event_menu.json:evt_subtab_lbl3",
+      "status": "verified",
+      "android_elf": "0x1be1680",
+      "ios_va": "0x1002c6a8c",
+      "ios_off": "0x2c6a8c",
+      "ios_expect": "0x910283e0",
+      "ios_word": null,
+      "insn": "add x0, sp, #0xa0",
+      "note": "add x0, sp, #0xa0 right after loading GATE_TAB_NAME_2_SUB_TAB_4 into x1 in GateScene::setLayoutSubTab"
+    },
+    {
+      "label": "site:jp_event_menu.json:evt_subtab_lbl4",
+      "status": "verified",
+      "android_elf": "0x1be16ac",
+      "ios_va": "0x1002c6ad8",
+      "ios_off": "0x2c6ad8",
+      "ios_expect": "0x9101c3e0",
+      "ios_word": null,
+      "insn": "add x0, sp, #0x70",
+      "note": "add x0, sp, #0x70 right after loading GATE_TAB_NAME_2_SUB_TAB_5 into x1 in GateScene::setLayoutSubTab"
     },
     {
       "label": "site:jp_offline.json:offline_builtin_acb",
@@ -4727,50 +5217,6 @@
       ]
     },
     {
-      "label": "patch:jp_event_menu.json:gate_tab_info_4tab",
-      "status": "verified",
-      "android_elf": "0x257e9dc",
-      "ios_va": "0x1010492a8",
-      "ios_off": "0x10492a8",
-      "ios_expect": [
-        "0x0",
-        "0x1",
-        "0x1",
-        "0x2",
-        "0x2",
-        "0x5",
-        "0x3",
-        "0x3",
-        "0x4",
-        "0x4"
-      ],
-      "ios_word": [
-        "0x0",
-        "0x1",
-        "0x1",
-        "0x5",
-        "0x2",
-        "0x3",
-        "0x3",
-        "0x4",
-        "0x4",
-        "0x4"
-      ],
-      "insn": "udf #0; udf #1; udf #1; udf #2; udf #2; udf #5; udf #3; udf #3; udf #4; udf #4",
-      "note": "GATE_TAB_INFO 4-tab order: (0,1),(1,5),(2,3),(3,4)"
-    },
-    {
-      "label": "patch:jp_event_menu.json:gate_tab_map_limit",
-      "status": "verified",
-      "android_elf": "0x1525d7c",
-      "ios_va": "0x100669dd8",
-      "ios_off": "0x669dd8",
-      "ios_expect": "0xf100a2bf",
-      "ios_word": "0xf10082bf",
-      "insn": "cmp x21, #0x28",
-      "note": "GateUtil::getTabMap cmp x21,#0x28 -> cmp x21,#0x20 (4 entries * 8B)"
-    },
-    {
       "label": "patch:jp_event_menu.json:gate_set_event_type_subtabs",
       "status": "verified",
       "android_elf": "0x1bdc184",
@@ -4783,85 +5229,38 @@
         "0x5280002a",
         "0x14000005",
         "0x51002e69",
-        "0x7100053f"
+        "0x7100053f",
+        "0x540000a8",
+        "0x5280004a"
       ],
       "ios_word": [
-        "0x71002e7f",
-        "0x5400016b",
-        "0x51000669",
+        "0x51002e69",
+        "0x7100b13f",
+        "0x54000148",
         "0x5280014b",
         "0x1acb092a",
         "0x1b0ba549",
-        "0x14000003"
+        "0x7100113f",
+        "0x540000a8",
+        "0xd503201f"
       ],
-      "insn": "sub w9, w19, #6; cmp w9, #5; b.hs #0x1002c2168; mov w10, #1; b #0x1002c2178; sub w9, w19, #0xb; cmp w9, #1",
-      "note": "GateScene::setEventType wire>=11 -> main=(wire-1)/10, sub=(wire-1)%10, branch to store at 0x1002c2178"
+      "insn": "sub w9, w19, #6; cmp w9, #5; b.hs #0x1002c2168; mov w10, #1; b #0x1002c2178; sub w9, w19, #0xb; cmp w9, #1; b.hi #0x1002c2184; mov w10, #2",
+      "note": "GateScene::setEventType wire in 11..55 & (wire-11)%10<=4 -> main=(wire-11)/10, sub=(wire-11)%10"
     },
     {
-      "label": "patch:jp_event_menu.json:gate_tab_label_1",
+      "label": "patch:jp_event_menu.json:gate_list_all_subtabs",
       "status": "verified",
-      "android_elf": "0x1bdcd10",
-      "ios_va": "0x1002c2b00",
-      "ios_off": "0x2c2b00",
-      "ios_expect": "0x91058821",
-      "ios_word": "0x9105c821",
-      "insn": "add x1, x1, #0x162",
-      "note": "GateScene::setLayoutTab slot 1 GATE_TAB_NAME_2 -> GATE_TAB_NAME_3"
-    },
-    {
-      "label": "patch:jp_event_menu.json:gate_tab_label_2",
-      "status": "verified",
-      "android_elf": "0x1bdcd24",
-      "ios_va": "0x1002c2b4c",
-      "ios_off": "0x2c2b4c",
-      "ios_expect": "0x9105c821",
-      "ios_word": "0x91060821",
-      "insn": "add x1, x1, #0x172",
-      "note": "GateScene::setLayoutTab slot 2 GATE_TAB_NAME_3 -> GATE_TAB_NAME_4"
-    },
-    {
-      "label": "patch:jp_event_menu.json:gate_tab_label_3",
-      "status": "verified",
-      "android_elf": "0x1bdcd34",
-      "ios_va": "0x1002c2b98",
-      "ios_off": "0x2c2b98",
-      "ios_expect": "0x91060821",
-      "ios_word": "0x91064821",
-      "insn": "add x1, x1, #0x182",
-      "note": "GateScene::setLayoutTab slot 3 GATE_TAB_NAME_4 -> GATE_TAB_NAME_5"
-    },
-    {
-      "label": "patch:jp_event_menu.json:gate_tab_label_4_nop",
-      "status": "verified",
-      "android_elf": "0x1bdcd54",
-      "ios_va": "0x1002c2c34",
-      "ios_off": "0x2c2c34",
-      "ios_expect": "0x52800f00",
-      "ios_word": "0x52800f00",
-      "insn": "mov w0, #0x78",
-      "note": "no-op on iOS (all 5 stack strings constructed/destroyed safely; vector copy truncated to 4 by gate_tab_label_end)"
-    },
-    {
-      "label": "patch:jp_event_menu.json:gate_tab_label_end",
-      "status": "verified",
-      "android_elf": "0x1bdcd5c",
-      "ios_va": "0x1002c2c54",
-      "ios_off": "0x2c2c54",
-      "ios_expect": "0x9101e2c2",
-      "ios_word": "0x910182c2",
-      "insn": "add x2, x22, #0x78",
-      "note": "GateScene::setLayoutTab copy end add x2,x22,#0x78 -> #0x60 (4 tab labels)"
-    },
-    {
-      "label": "patch:jp_event_menu.json:gate_list_subtab_guard",
-      "status": "verified",
-      "android_elf": "0x1bdd4f8",
-      "ios_va": "0x1002c3128",
-      "ios_off": "0x2c3128",
-      "ios_expect": "0x7100051f",
-      "ios_word": "0x7100091f",
-      "insn": "cmp w8, #1",
-      "note": "GateScene::setLayoutList cmp w8,#1 -> cmp w8,#2 (main in {1,2,3} has subtabs)"
+      "android_elf": "0x1bdd4fc",
+      "ios_va": "0x1002c312c",
+      "ios_off": "0x2c312c",
+      "ios_expect": [
+        "0x540000c8"
+      ],
+      "ios_word": [
+        "0xd503201f"
+      ],
+      "insn": "b.hi #0x1002c3144",
+      "note": "GateScene::setLayoutList b.hi #0x1002c3144 -> nop so all 5 main tabs render the sub-tab bar and reserve 70px"
     },
     {
       "label": "patch:jp_event_menu.json:gate_list_wire_formula",
@@ -4878,15 +5277,15 @@
         "0x14000008"
       ],
       "ios_word": [
-        "0x34000188",
-        "0xb9493aa9",
-        "0x11000529",
-        "0xb080529",
-        "0xb080d28",
+        "0xd0009949",
+        "0xb9493929",
+        "0x11002d29",
+        "0x0b080529",
+        "0x0b080d28",
         "0x14000008"
       ],
       "insn": "cmp w8, #1; b.ne #0x1002c3298; adrp x8, #0x1015ed000; ldr w8, [x8, #0x938]; add w8, w8, #6; b #0x1002c32b4",
-      "note": "GateScene::setLayoutList cbz w8 -> tabMap[0], else wire = 10*main + 1 + sub"
+      "note": "GateScene::setLayoutList wire = 11 + 10*main + sub (11..55)"
     },
     {
       "label": "patch:jp_event_menu.json:gate_subtab_dispatch",
@@ -4895,61 +5294,13 @@
       "ios_va": "0x1002c6434",
       "ios_off": "0x2c6434",
       "ios_expect": [
-        "0x7100091f",
-        "0x54001b40",
-        "0x7100051f",
-        "0x54003b01"
+        "0x7100091f"
       ],
       "ios_word": [
-        "0x7100051f",
-        "0x54001b40",
-        "0x7100011f",
-        "0x54003b00"
+        "0x14000004"
       ],
-      "insn": "cmp w8, #2; b.eq #0x1002c67a0; cmp w8, #1; b.ne #0x1002c6ba0",
-      "note": "GateScene::setLayoutSubTab main=1 -> 2-tab branch, main=0 -> skip, main=2/3 -> 3-tab branch"
-    },
-    {
-      "label": "patch:jp_event_menu.json:gate_subtab_3tex",
-      "status": "verified",
-      "android_elf": "0x1be116c",
-      "ios_va": "0x1002c6668",
-      "ios_off": "0x2c6668",
-      "ios_expect": [
-        "0x9101e2c2",
-        "0x910123e0",
-        "0xd10303a1",
-        "0x528000a3"
-      ],
-      "ios_word": [
-        "0x910122c2",
-        "0x910123e0",
-        "0xd10303a1",
-        "0x52800063"
-      ],
-      "insn": "add x2, x22, #0x78; add x0, sp, #0x48; sub x1, x29, #0xc0; mov w3, #5",
-      "note": "GateScene::setLayoutSubTab 5-tab texture vector end +0x78->+0x48 and count #5->#3"
-    },
-    {
-      "label": "patch:jp_event_menu.json:gate_subtab_3lbl",
-      "status": "verified",
-      "android_elf": "0x1be16d4",
-      "ios_va": "0x1002c6b18",
-      "ios_off": "0x2c6b18",
-      "ios_expect": [
-        "0x9101e2a2",
-        "0x9100c3e0",
-        "0xd10303a1",
-        "0x528000a3"
-      ],
-      "ios_word": [
-        "0x910122a2",
-        "0x9100c3e0",
-        "0xd10303a1",
-        "0x52800063"
-      ],
-      "insn": "add x2, x21, #0x78; add x0, sp, #0x30; sub x1, x29, #0xc0; mov w3, #5",
-      "note": "GateScene::setLayoutSubTab 5-tab label vector end +0x78->+0x48 and count #5->#3"
+      "insn": "cmp w8, #2",
+      "note": "GateScene::setLayoutSubTab cmp w8,#2 -> b #0x1002c6444 (native 5-subtab branch)"
     },
     {
       "label": "patch:jp_home_hide_news_icon.json:home_hide_news_icon",
@@ -5400,6 +5751,72 @@
       "ios_expect": "0x36001240",
       "ios_word": "0xd503201f",
       "note": "GachaPayDetailScene::changeUnitAnimation tbz w0,#0,#0x100855488 -> nop (skip auto-demo BS return push)"
+    },
+    {
+      "label": "patch:jp_event_menu.json:sp_challenge_5th_tab_list",
+      "status": "verified",
+      "android_elf": "0x1900b88",
+      "ios_va": "0x1002ee534",
+      "ios_off": "0x2ee534",
+      "ios_expect": "0x7100111f",
+      "ios_word": "0x7100151f",
+      "insn": "cmp w8, #4",
+      "note": "SpChallengeTopScene::touchEnded cmp w8,#4 -> cmp w8,#5 so 5th tab (캐릭터) opens SpChallengeListScene without empty Moogle banner (matches Android 0x1900b88 cmp w20,#4 -> #5)"
+    },
+    {
+      "label": "site:jp_crash_guards.json:crash_guard_map_update_player_chip",
+      "status": "verified",
+      "android_elf": "0x1564154",
+      "ios_va": "0x100376de4",
+      "ios_off": "0x376de4",
+      "ios_expect": "0xb40008c8",
+      "ios_word": null,
+      "insn": "cbz x8, #0x100376efc",
+      "note": "MapManager::updatePlayer cbz x8, #0x100376efc (x19=this, x8=m_mapData); clear x8 when MapChipData* is NULL or OOB"
+    },
+    {
+      "label": "site:jp_crash_guards.json:crash_guard_rule_broken_piece",
+      "status": "verified",
+      "android_elf": "0x14fadac",
+      "ios_va": "0x10086f590",
+      "ios_off": "0x86f590",
+      "ios_expect": "0x910143e8",
+      "ios_word": null,
+      "insn": "add x8, sp, #0x50",
+      "note": "MissionUtil::isBrokenPieceMission add x8, sp, #0x50 right after bl RuleMstList::getObject (0x10003fe90); guard NULL RuleMst* before RuleMst::getCondInfo"
+    },
+    {
+      "label": "site:jp_crash_guards.json:crash_guard_rule_static_party",
+      "status": "verified",
+      "android_elf": "0x14faaa0",
+      "ios_va": "0x10086f394",
+      "ios_off": "0x86f394",
+      "ios_expect": "0x52800001",
+      "ios_word": null,
+      "insn": "mov w1, #0",
+      "note": "MissionUtil::isStaticPartyMission mov w1, #0 right after bl RuleMstList::getObject (0x10003fe90); guard NULL RuleMst* before RuleMst::getCondInfoParam"
+    },
+    {
+      "label": "site:jp_crash_guards.json:crash_guard_rule_type_mission",
+      "status": "verified",
+      "android_elf": "0x14f9470",
+      "ios_va": "0x10086de48",
+      "ios_off": "0x86de48",
+      "ios_expect": "0x97de6241",
+      "ios_word": null,
+      "insn": "bl #0x10000674c",
+      "note": "MissionUtil::getRuleTypeByMission bl RuleMst::getRuleType (0x10000674c) right after bl RuleMstList::getObject (0x10003fe90); guard NULL RuleMst*"
+    },
+    {
+      "label": "site:jp_crash_guards.json:crash_guard_rule_type_cond",
+      "status": "verified",
+      "android_elf": "0x14fa548",
+      "ios_va": "0x10086ef58",
+      "ios_off": "0x86ef58",
+      "ios_expect": "0x97de5dfd",
+      "ios_word": null,
+      "insn": "bl #0x10000674c",
+      "note": "MissionUtil::getRuleTypeCondList bl RuleMst::getRuleType (0x10000674c) right after bl RuleMstList::getObject (0x10003fe90); guard NULL RuleMst*"
     }
   ]
 }

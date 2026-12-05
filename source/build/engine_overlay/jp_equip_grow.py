@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import random
 import re
+import threading
 import time
 import urllib.parse
 from collections import Counter
@@ -466,7 +468,30 @@ def _mission_table(ps) -> dict:
     return ps._load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6')
 
 
+_EQUIP_TABLE_SIG: tuple[str, int, int] | None = None
+
+
+def _equip_mst_sig(ps) -> tuple[str, int, int] | None:
+    mst_dir = str(getattr(ps, 'MST_DIR', '') or '')
+    if not mst_dir:
+        return None
+    path = os.path.join(mst_dir, 'F_EQUIP_ITEM_MST.ndjson')
+    try:
+        st = os.stat(path)
+        return (os.path.abspath(path), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
 def _equip_table(ps) -> dict:
+    global _EQUIP_TABLE_SIG
+    sig = _equip_mst_sig(ps)
+    if sig is not None:
+        if _EQUIP_TABLE_SIG is not None and sig != _EQUIP_TABLE_SIG:
+            tables = getattr(ps, '_TABLES', None)
+            if isinstance(tables, dict):
+                tables.pop(('F_EQUIP_ITEM_MST.ndjson', 'J1YX9kmM'), None)
+        _EQUIP_TABLE_SIG = sig
     return ps._load_ndjson('F_EQUIP_ITEM_MST.ndjson', 'J1YX9kmM')
 
 
@@ -826,22 +851,132 @@ def _worn_equip_counts(player) -> Counter:
     return worn
 
 
-def _take_base_equip(player, item_id: str) -> bool:
+def _loadout_item_count(loadout, item_id: str) -> int:
+    if not isinstance(loadout, dict):
+        return 0
+    normal = sum(1 for v in (loadout.get('equipment') or {}).values() if str(v) == item_id)
+    shifted = sum(1 for v in (loadout.get('shift_equipment') or {}).values() if str(v) == item_id)
+    return max(normal, shifted)
+
+
+def _clear_item_from_loadout(loadout, item_id: str, need_reduce: int) -> int:
+    if need_reduce <= 0 or not isinstance(loadout, dict):
+        return 0
+    cur = _loadout_item_count(loadout, item_id)
+    if cur <= 0:
+        return 0
+    new_cap = max(0, cur - need_reduce)
+    for field in ('equipment', 'shift_equipment'):
+        eq = loadout.get(field)
+        if not isinstance(eq, dict):
+            continue
+        matched = [s for s in sorted(eq, key=lambda k: (0, int(str(k))) if str(k).isdigit() else (1, str(k)))
+                   if str(eq.get(s)) == item_id]
+        while len(matched) > new_cap:
+            eq[matched.pop()] = '0'
+    return cur - new_cap
+
+
+def _strip_excess_equip(player, item_id: str, max_keep: int) -> bool:
+    """Strip excess worn references of ``item_id`` across decks and roster so worn <= ``max_keep``.
+
+    Why: the client's ``UnitEquipUtil::removeUnitEquipFromAllPartyTypeWithRequest`` loops party types
+    0..10 (skipping 3 and never reaching party type 11), and off-party ``roster`` entries hidden as
+    empty by per-deck projection can still retain stale references even when the client displays the
+    weapon as unequipped. Auto-unequipping excess references (non-members first) keeps server/client
+    coherence intact instead of spuriously refusing Item World entry.
+    """
+    target = str(item_id)
+    cap = max(0, int(max_keep))
+    changed = False
+    party_root = player.data.get('party') or {}
+    parties = [party_root] + [
+        sp for sp in (party_root.get('special') or {}).values() if isinstance(sp, dict)
+    ]
+    for p_obj in parties:
+        members_by_deck: dict[str, set[str]] = {}
+        for deck in (p_obj.get('decks') or []):
+            if not isinstance(deck, dict) or deck.get('id') is None:
+                continue
+            members_by_deck[str(deck['id'])] = {
+                str(m['instance_id'])
+                for m in (deck.get('members') or [])
+                if isinstance(m, dict) and m.get('instance_id') is not None
+            }
+        for did, d_map in (p_obj.get('deck_equips') or {}).items():
+            if not isinstance(d_map, dict):
+                continue
+            deck_total = sum(_loadout_item_count(l, target) for l in d_map.values())
+            if deck_total <= cap:
+                continue
+            excess = deck_total - cap
+            mset = members_by_deck.get(str(did), set())
+            ordered_uids = sorted(d_map.keys(), key=lambda u: (1 if str(u) in mset else 0, str(u)))
+            for uid in ordered_uids:
+                if excess <= 0:
+                    break
+                freed = _clear_item_from_loadout(d_map.get(uid), target, excess)
+                if freed > 0:
+                    excess -= freed
+                    changed = True
+
+    roster = [u for u in (player.data.get('roster') or []) if isinstance(u, dict)]
+    roster_total = sum(_loadout_item_count(u, target) for u in roster)
+    if roster_total > cap:
+        active_did = str(party_root.get('active_deck', '0'))
+        active_members = {
+            str(m['instance_id'])
+            for d in (party_root.get('decks') or [])
+            if isinstance(d, dict) and str(d.get('id')) == active_did
+            for m in (d.get('members') or [])
+            if isinstance(m, dict) and m.get('instance_id') is not None
+        }
+        excess = roster_total - cap
+        ordered_units = sorted(
+            roster,
+            key=lambda u: (1 if str(u.get('instance_id')) in active_members else 0, str(u.get('instance_id') or '')),
+        )
+        for unit in ordered_units:
+            if excess <= 0:
+                break
+            freed = _clear_item_from_loadout(unit, target, excess)
+            if freed > 0:
+                excess -= freed
+                changed = True
+    if changed:
+        player.dirty = True
+    return changed
+
+
+def _take_base_equip(player, item_id: str, stripped_out: list[bool] | None = None) -> bool:
     if player.mode == 'frozen':
         return False
     import exvius_actions_expedition as eae
     eae._retain_owned_equipment()
+    target = str(item_id)
     equipment = player.data.setdefault('inventory', {}).setdefault('equipment', [])
-    row = next((r for r in equipment if str(r.get('item_id')) == str(item_id)), None)
-    if row is None:
+    matches = [r for r in equipment if isinstance(r, dict) and str(r.get('item_id')) == target]
+    if not matches:
         return False
-    worn = _worn_equip_counts(player)
-    available = int(row.get('count', 0) or 0) - worn.get(str(item_id), 0)
-    if available < 1:
+    total_count = sum(max(0, int(r.get('count', 0) or 0)) for r in matches)
+    if total_count < 1:
         return False
-    row['count'] = int(row.get('count', 0) or 0) - 1
-    if row['count'] <= 0:
-        equipment[:] = [r for r in equipment if str(r.get('item_id')) != str(item_id)]
+    remaining = total_count - 1
+    stripped = False
+    if _worn_equip_counts(player).get(target, 0) > remaining:
+        stripped = _strip_excess_equip(player, target, remaining)
+    if stripped_out is not None and stripped:
+        stripped_out.append(True)
+    if remaining <= 0:
+        equipment[:] = [r for r in equipment if not (isinstance(r, dict) and str(r.get('item_id')) == target)]
+    else:
+        primary = matches[0]
+        primary['count'] = remaining
+        if len(matches) > 1:
+            equipment[:] = [
+                r for r in equipment
+                if r is primary or not (isinstance(r, dict) and str(r.get('item_id')) == target)
+            ]
     player.dirty = True
     return True
 
@@ -1354,10 +1489,162 @@ def _inspect_custom_state(ps, data) -> tuple[set[str], list[str], list[str]]:
     return valid_cids, bad_cids, issues
 
 
+_TLS = threading.local()
+
+
+def _vc_part_tokens(part: str) -> set[str]:
+    segs = [s.strip() for s in part.split('-')]
+    if len(segs) == 1:
+        return {segs[0]} if segs[0] not in ('', '0') else set()
+    if len(segs) == 2:
+        if segs[1] in ('', '0'):
+            return set()
+        if segs[0] in ('', '0', '1'):
+            return {segs[1]}
+        return {segs[0], segs[1]}
+    return {s for s in segs[1:] if s not in ('', '0')}
+
+
+def _scrub_vc_value(val, owned_vc_uids: set[str]) -> tuple[str, bool]:
+    """Return ``(cleaned_value, changed)`` by removing only unowned VC parts.
+
+    Preserves owned parts in ``@``-joined or ``|``-joined multi-VC strings while keeping
+    simple single-value behavior identical (unowned single value -> ``''``).
+    """
+    text = str(val or '').strip()
+    if not text:
+        return '', False
+
+    forms = text.split('|')
+    cleaned_forms: list[str] = []
+    any_unowned = False
+    any_owned = False
+
+    for form in forms:
+        form_s = form.strip()
+        if not form_s:
+            cleaned_forms.append('')
+            continue
+        kept_parts: list[str] = []
+        form_had_unowned = False
+        form_has_owned = False
+        for part in form_s.split('@'):
+            part_s = part.strip()
+            if not part_s:
+                continue
+            toks = _vc_part_tokens(part_s)
+            if not toks:
+                kept_parts.append(part_s)
+            elif toks.intersection(owned_vc_uids):
+                kept_parts.append(part_s)
+                form_has_owned = True
+                any_owned = True
+            else:
+                form_had_unowned = True
+                any_unowned = True
+        if not form_had_unowned:
+            cleaned_forms.append(form_s)
+        elif form_has_owned:
+            cleaned_forms.append('@'.join(kept_parts))
+        else:
+            cleaned_forms.append('0-0' if len(forms) > 1 else '')
+
+    if not any_unowned:
+        return text, False
+    if not any_owned:
+        return '', True
+    return '|'.join(cleaned_forms), True
+
+
+def _vc_value_is_unowned(val, owned_vc_uids: set[str]) -> bool:
+    return _scrub_vc_value(val, owned_vc_uids)[1]
+
+
+def scrub_unowned_vision_cards(data: dict, *, allow_empty: bool = False) -> int:
+    """Scrub unowned vision_card/shift_vision_card refs across roster, decks, and party register.
+
+    Runs only when `vision_cards` is present as a non-corrupt list of dicts (and non-empty
+    unless `allow_empty=True` so uninitialized/missing `vision_cards` saves never wipe slots).
+    """
+    if not isinstance(data, dict) or 'vision_cards' not in data:
+        return 0
+    raw_vcs = data.get('vision_cards')
+    if not isinstance(raw_vcs, list) or (len(raw_vcs) == 0 and not allow_empty):
+        return 0
+    if any(not isinstance(c, dict) for c in raw_vcs):
+        return 0
+    owned_vc_uids = {
+        uid
+        for c in raw_vcs
+        for uid in (str(c.get('user_vc_id') or c.get('vc_id') or '').strip(),)
+        if uid and uid != '0'
+    }
+    cleared = 0
+    for unit in data.get('roster') or []:
+        if not isinstance(unit, dict):
+            continue
+        iid = str(unit.get('instance_id') or '')
+        for field in ('vision_card', 'shift_vision_card'):
+            old_val = unit.get(field)
+            new_val, changed = _scrub_vc_value(old_val, owned_vc_uids)
+            if changed:
+                unit[field] = new_val
+                cleared += 1
+                print(f'state: stripped unowned {field} {old_val!r} -> {new_val!r} from roster instance {iid}', flush=True)
+
+    party_reg = data.get('exvius_party_register') or {}
+    if isinstance(party_reg, dict):
+        slots = party_reg.get('slots')
+        if isinstance(slots, dict):
+            for slot_key, slot_rec in slots.items():
+                loadouts = slot_rec.get('loadouts') if isinstance(slot_rec, dict) else None
+                if not isinstance(loadouts, dict):
+                    continue
+                for uid, loadout in loadouts.items():
+                    if not isinstance(loadout, dict):
+                        continue
+                    for field in ('vision_card', 'shift_vision_card'):
+                        old_val = loadout.get(field)
+                        new_val, changed = _scrub_vc_value(old_val, owned_vc_uids)
+                        if changed:
+                            loadout[field] = new_val
+                            cleared += 1
+                            print(f'state: stripped unowned saved {field} {old_val!r} -> {new_val!r} from slot {slot_key} unit {uid}', flush=True)
+
+    party_root = data.get('party') or {}
+    if isinstance(party_root, dict):
+        special_map = party_root.get('special')
+        parties = [party_root] + (
+            [sp for sp in special_map.values() if isinstance(sp, dict)]
+            if isinstance(special_map, dict) else []
+        )
+        for p_obj in parties:
+            deck_equips = p_obj.get('deck_equips')
+            if not isinstance(deck_equips, dict):
+                continue
+            for did_k, d_map in deck_equips.items():
+                if not isinstance(d_map, dict):
+                    continue
+                for uid, loadout in d_map.items():
+                    if not isinstance(loadout, dict):
+                        continue
+                    for field in ('vision_card', 'shift_vision_card'):
+                        old_val = loadout.get(field)
+                        new_val, changed = _scrub_vc_value(old_val, owned_vc_uids)
+                        if changed:
+                            loadout[field] = new_val
+                            cleared += 1
+                            print(f'state: stripped unowned deck {did_k} {field} {old_val!r} -> {new_val!r} for unit {uid}', flush=True)
+    return cleared
+
+
 def install_preload() -> None:
     """Install save-load normalisation, custom-equip coherence, and orb rate BEFORE LocalGame loads state."""
+    global _EQUIP_TABLE_SIG
     import player_state as ps
 
+    if _EQUIP_TABLE_SIG is None:
+        _EQUIP_TABLE_SIG = _equip_mst_sig(ps)
     if getattr(install_preload, '_installed', False):
         return
     install_preload._installed = True
@@ -1407,6 +1694,18 @@ def install_preload() -> None:
         return out
 
     ps.PlayerState.equip_item_rows = equip_item_rows
+
+    orig_upgrade = ps._upgrade
+
+    def _upgrade(raw: dict) -> dict:
+        prev = getattr(_TLS, 'raw_missing_vcs', False)
+        _TLS.raw_missing_vcs = isinstance(raw, dict) and 'vision_cards' not in raw
+        try:
+            return orig_upgrade(raw)
+        finally:
+            _TLS.raw_missing_vcs = prev
+
+    ps._upgrade = _upgrade
 
     orig_normalise = ps._normalise
 
@@ -1479,6 +1778,8 @@ def install_preload() -> None:
                                 if sval not in ('', '0') and equips.get(sval) is None and sval not in valid_cids:
                                     eq[slot] = '0'
                                     print(f'state: stripped unknown deck {did_k} equipment {sval} for unit {uid} {field}[{slot}]', flush=True)
+        if not getattr(_TLS, 'raw_missing_vcs', False):
+            scrub_unowned_vision_cards(out)
         return out
 
     ps._normalise = _normalise
@@ -2053,47 +2354,71 @@ def install(server=None) -> None:  # noqa: ARG001
             return orig_tfa_start(spec, req)
         player = fp.State.player
         if player is None or player.mode == 'frozen':
-            return _refuse_reply(eae, eam, ea, ps, spec, 'This event is not available.')
+            return _refuse_reply(eae, eam, ea, ps, spec, '현재 이용할 수 없는 이벤트입니다.')
         loc = _locate_floor(ps, mid)
         if loc is None:
-            return _refuse_reply(eae, eam, ea, ps, spec, 'This event is not available.')
+            return _refuse_reply(eae, eam, ea, ps, spec, '현재 이용할 수 없는 이벤트입니다.')
         dungeon_id, floor_no, max_floor, _row = loc
         st = eg_state(player)
         run = st.get('run')
         charge = True
         if isinstance(run, dict):
             if str(run.get('dungeon_id')) != dungeon_id or int(run.get('next_floor', 0)) != floor_no:
-                return _refuse_reply(eae, eam, ea, ps, spec, 'Please continue from the floor you left.')
+                return _refuse_reply(eae, eam, ea, ps, spec, '진행 중인 층부터 이어서 도전해 주세요.')
             if run.get('phase') == 'pick':
-                return _refuse_reply(eae, eam, ea, ps, spec, 'Choose an ability first.')
+                return _refuse_reply(eae, eam, ea, ps, spec, '먼저 어빌리티를 선택해 주세요.')
             charge = run.get('phase') == 'floor'
         elif floor_no != 1:
-            return _refuse_reply(eae, eam, ea, ps, spec, 'Please continue from the floor you left.')
+            return _refuse_reply(eae, eam, ea, ps, spec, '진행 중인 층부터 이어서 도전해 주세요.')
 
         if charge:
             point, _, _ = player.orb_view('equip_grow')
             if point < 1:
-                return _refuse_reply(eae, eam, ea, ps, spec, 'Not enough orbs.')
+                return _refuse_reply(eae, eam, ea, ps, spec, '무구강화 오브가 부족합니다.')
 
-        created_new_run = False
-        created_new_custom = False
-        new_cid = ''
-        new_base_id = ''
+        raw_weapon = ''
+        weapon_int = 0
+        custom_rec = None
         if run is None:
-            raw_weapon = str(op.get('J1YX9kmM') or '') or str(st.get('selected') or '')
-            if not raw_weapon.isdigit() or int(raw_weapon) < 1:
-                return _refuse_reply(eae, eam, ea, ps, spec, 'That equipment is not available.')
+            op_weapon = str(op.get('J1YX9kmM') or '').strip()
+            if not (op_weapon.isascii() and op_weapon.isdigit() and int(op_weapon) >= 1):
+                op_weapon = ''
+            raw_weapon = op_weapon or str(st.get('selected') or '').strip()
+            if not (raw_weapon.isascii() and raw_weapon.isdigit() and int(raw_weapon) >= 1):
+                return _refuse_reply(eae, eam, ea, ps, spec, '선택한 장비를 사용할 수 없습니다.')
             weapon_int = int(raw_weapon)
             if weapon_int >= CUSTOM_OFFSET:
-                rec = st.get('custom', {}).get(raw_weapon)
-                if not isinstance(rec, dict):
-                    return _refuse_reply(eae, eam, ea, ps, spec, 'That equipment is not available.')
+                custom_rec = st.get('custom', {}).get(raw_weapon)
+                if not isinstance(custom_rec, dict):
+                    return _refuse_reply(eae, eam, ea, ps, spec, '선택한 장비를 사용할 수 없습니다.')
+            elif _equip_table(ps).get(raw_weapon) is None:
+                return _refuse_reply(eae, eam, ea, ps, spec, '선택한 장비를 사용할 수 없습니다.')
+
+        # Deduct orbs BEFORE stripping/taking equipment so orb failure cannot leave worn gear stripped.
+        prev_orb = copy.deepcopy((player.data.get('orbs') or {}).get('equip_grow')) if charge else None
+        prev_dirty = player.dirty
+        if charge and not player.spend_orbs('equip_grow', 1):
+            return _refuse_reply(eae, eam, ea, ps, spec, '무구강화 오브가 부족합니다.')
+
+        stripped = False
+        if run is None:
+            if weapon_int >= CUSTOM_OFFSET:
+                stripped = _strip_excess_equip(player, raw_weapon, 0)
                 cid = raw_weapon
-                base_id = str(rec['base_item_id'])
-                ex = str(rec.get('ex_learn') or '')
+                base_id = str(custom_rec['base_item_id'])
+                ex = str(custom_rec.get('ex_learn') or '')
             else:
-                if _equip_table(ps).get(raw_weapon) is None or not _take_base_equip(player, raw_weapon):
-                    return _refuse_reply(eae, eam, ea, ps, spec, 'That equipment is not available.')
+                stripped_flags: list[bool] = []
+                if not _take_base_equip(player, raw_weapon, stripped_out=stripped_flags):
+                    if charge:
+                        orbs = player.data.setdefault('orbs', {})
+                        if prev_orb is None:
+                            orbs.pop('equip_grow', None)
+                        else:
+                            orbs['equip_grow'] = prev_orb
+                        player.dirty = prev_dirty
+                    return _refuse_reply(eae, eam, ea, ps, spec, '선택한 장비를 사용할 수 없습니다.')
+                stripped = bool(stripped_flags)
                 st['custom_seq'] = int(st.get('custom_seq', 0)) + 1
                 cid = str(CUSTOM_OFFSET + st['custom_seq'])
                 base_id = raw_weapon
@@ -2103,9 +2428,6 @@ def install(server=None) -> None:  # noqa: ARG001
                     'ex_learn': '',
                     'before_ex_learn': '',
                 }
-                created_new_custom = True
-                new_cid = cid
-                new_base_id = base_id
             run = {
                 'dungeon_id': dungeon_id,
                 'next_floor': 1,
@@ -2120,15 +2442,6 @@ def install(server=None) -> None:  # noqa: ARG001
                 'started_at': time.time(),
             }
             st['run'] = run
-            created_new_run = True
-
-        if charge and not player.spend_orbs('equip_grow', 1):
-            if created_new_run:
-                st['run'] = None
-                if created_new_custom:
-                    st.get('custom', {}).pop(new_cid, None)
-                    _give_base_equip(player, new_base_id)
-            return _refuse_reply(eae, eam, ea, ps, spec, 'Not enough orbs.')
 
         run['phase'] = 'fighting'
         st.setdefault('custom', {}).setdefault(str(run['custom_id']), {}).update({
@@ -2138,7 +2451,11 @@ def install(server=None) -> None:  # noqa: ARG001
         })
         er.begin_attempt(player, mid)
         player.dirty = True
-        return _refresh_reply(ea, ps, spec, run_tags(ps, player))
+        extra = run_tags(ps, player)
+        if stripped:
+            extra['2Vpt4r6j'] = player.special_party_groups('4')['2Vpt4r6j']
+            extra['TJ9eL80N'] = player._equip_rows()
+        return _refresh_reply(ea, ps, spec, extra)
 
     eam.tfa_start = tfa_start
     eam.HANDLERS['BSq28mwY'] = tfa_start
