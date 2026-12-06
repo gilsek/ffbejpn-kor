@@ -124,7 +124,7 @@ static int art_load(void) {
     if (!key || exvkr_json_type(a) != EXVKR_JOBJ) continue;
     size = exvkr_json_num(exvkr_json_get(a, "size"), 0);
     rel = exvkr_json_str(exvkr_json_get(a, "path"), NULL);
-    if (size <= 0) continue;
+    if (size <= 0 || !rel || !*rel) continue;
     g_by_size[g_by_n].size = (int64_t)size;
     g_by_size[g_by_n].key = key;
     g_by_size[g_by_n].path = rel;
@@ -253,11 +253,142 @@ static char g_find_name[192];
 static int g_find_tid;
 static int64_t g_find_at;
 
+#define ART_FOUND_MAX 32
+typedef struct { int64_t size; char name[192]; } art_found_ent;
+static art_found_ent g_art_found[ART_FOUND_MAX];
+static int g_art_found_n;
+
+// Two or more different basenames resolved to the same extract_size before the decodes (the game batches Find
+// calls and decodes later, so the "last Find" says nothing about which file is decoding): refuse banner swaps for
+// ALL pending decodes of that length (`rem` starts at 2 on collision, +1 per additional Find while pending, -1 per
+// decode until drained or TTL expires so an undecoded size probe cannot permanently poison the length).
+#define ART_AMB_MAX 16
+#define ART_AMB_TTL_MS 5000
+typedef struct { int64_t size; int rem; int64_t at_ms; } art_amb_ent;
+static art_amb_ent g_art_amb[ART_AMB_MAX];
+static int g_art_amb_n;
+
+// Helpers below are called with g_art_lock held.
+static void art_amb_remove_at(int i) {
+  memmove(&g_art_amb[i], &g_art_amb[i + 1], (size_t)(g_art_amb_n - i - 1) * sizeof g_art_amb[0]);
+  g_art_amb_n--;
+}
+
+static void art_amb_add(int64_t size, int rem, int64_t now) {
+  for (int i = 0; i < g_art_amb_n; i++) {
+    if (g_art_amb[i].size != size) continue;
+    art_amb_remove_at(i);
+    break;
+  }
+  if (g_art_amb_n >= ART_AMB_MAX) {
+    art_amb_remove_at(0);
+  }
+  g_art_amb[g_art_amb_n].size = size;
+  g_art_amb[g_art_amb_n].rem = rem;
+  g_art_amb[g_art_amb_n].at_ms = now;
+  g_art_amb_n++;
+}
+
+static int art_amb_bump_if_active(int64_t size, int64_t now) {
+  for (int i = 0; i < g_art_amb_n; i++) {
+    if (g_art_amb[i].size != size) continue;
+    if (now && g_art_amb[i].at_ms && now - g_art_amb[i].at_ms > ART_AMB_TTL_MS) {
+      art_amb_remove_at(i);
+      return 0;
+    }
+    {
+      int rem = g_art_amb[i].rem < 64 ? g_art_amb[i].rem + 1 : 64;
+      art_amb_remove_at(i);
+      g_art_amb[g_art_amb_n].size = size;
+      g_art_amb[g_art_amb_n].rem = rem;
+      g_art_amb[g_art_amb_n].at_ms = now;
+      g_art_amb_n++;
+    }
+    return 1;
+  }
+  return 0;
+}
+
+static int art_amb_take(int64_t size) {
+  int64_t now = now_ms();
+  for (int i = 0; i < g_art_amb_n; i++) {
+    if (g_art_amb[i].size != size) continue;
+    if (now && g_art_amb[i].at_ms && now - g_art_amb[i].at_ms > ART_AMB_TTL_MS) {
+      art_amb_remove_at(i);
+      return 0;
+    }
+    g_art_amb[i].rem--;
+    if (g_art_amb[i].rem <= 0) art_amb_remove_at(i);
+    return 1;
+  }
+  return 0;
+}
+
 void uiovr_art_note_find(const char *base) {
-  if (!base) { g_find_name[0] = 0; return; }
+  pthread_mutex_lock(&g_art_lock);
+  if (!base) {
+    g_find_name[0] = 0;
+    g_find_at = 0;
+    pthread_mutex_unlock(&g_art_lock);
+    return;
+  }
   snprintf(g_find_name, sizeof g_find_name, "%s", base);
   g_find_tid = cur_tid();
   g_find_at = now_ms();
+  pthread_mutex_unlock(&g_art_lock);
+}
+
+void uiovr_art_note_found(int64_t size, const char *base) {
+  int64_t now;
+  if (size <= 0 || !base || !base[0]) return;
+  now = now_ms();
+  pthread_mutex_lock(&g_art_lock);
+  if (art_amb_bump_if_active(size, now)) {
+    // Another Find of an already-ambiguous length before pending decodes drain: extend the guard.
+    pthread_mutex_unlock(&g_art_lock);
+    return;
+  }
+  for (int i = 0; i < g_art_found_n; i++) {
+    if (g_art_found[i].size != size) continue;
+    if (strcmp(g_art_found[i].name, base) == 0) {  // the same file Find-ed twice: keep the license
+      pthread_mutex_unlock(&g_art_lock);
+      return;
+    }
+    // A different file with the same length: neither pending decode of this length is attributable.
+    memmove(&g_art_found[i], &g_art_found[i + 1], (size_t)(g_art_found_n - i - 1) * sizeof g_art_found[0]);
+    g_art_found_n--;
+    art_amb_add(size, 2, now);
+    pthread_mutex_unlock(&g_art_lock);
+    return;
+  }
+  if (g_art_found_n >= ART_FOUND_MAX) {
+    memmove(&g_art_found[0], &g_art_found[1], (ART_FOUND_MAX - 1) * sizeof g_art_found[0]);
+    g_art_found_n = ART_FOUND_MAX - 1;
+  }
+  g_art_found[g_art_found_n].size = size;
+  snprintf(g_art_found[g_art_found_n].name, sizeof g_art_found[g_art_found_n].name, "%s", base);
+  g_art_found_n++;
+  pthread_mutex_unlock(&g_art_lock);
+}
+
+// 1 = the single Find for this size (out filled), 0 = nothing known, -1 = two names shared the size.
+static int art_found_take(int n, char *out, size_t cap) {
+  int hit = 0;
+  pthread_mutex_lock(&g_art_lock);
+  if (art_amb_take(n)) {
+    pthread_mutex_unlock(&g_art_lock);
+    return -1;
+  }
+  for (int i = 0; i < g_art_found_n; i++) {
+    if (g_art_found[i].size != n) continue;
+    snprintf(out, cap, "%s", g_art_found[i].name);
+    memmove(&g_art_found[i], &g_art_found[i + 1], (size_t)(g_art_found_n - i - 1) * sizeof g_art_found[0]);
+    g_art_found_n--;
+    hit = 1;
+    break;
+  }
+  pthread_mutex_unlock(&g_art_lock);
+  return hit;
 }
 
 // ---- texture bookkeeping -----------------------------------------------------------------------------------
@@ -364,33 +495,46 @@ int uiovr_art_decode(exvkr_ctx *c, int n) {
   const art_file *f;
   const void *src = (const void *)(uintptr_t)c->x[1];
   const char *dir;
+  char found_name[192] = "";
   char named[192] = "";
   char sz[24];
   char path[512];
   int pxw = 0, pxh = 0, fw = 0, fh = 0;
-  int have_px, dims_ok, name_ok;
+  int have_px, dims_ok, name_ok, name_mismatch, found;
   static unsigned skipped, fed;
 
   if (!art_load()) return 0;
   hit = art_by_size(n);
   if (!hit || !hit->path) return 0;
+  found = art_found_take(n, found_name, sizeof found_name);
   have_px = n >= 24 && mem_ok(src, 24) && art_png_size(src, n, &pxw, &pxh);
   art_load_dims();
   want = art_dim(hit->key);
   if (!want) { snprintf(sz, sizeof sz, "%d", n); want = art_dim(sz); }
+  pthread_mutex_lock(&g_art_lock);
   if (g_find_at && g_find_tid == cur_tid() && now_ms() - g_find_at < 500 && g_find_name[0])
     snprintf(named, sizeof named, "%s", g_find_name);
   g_find_at = 0;  // one Find authorizes one decode; never let it license a later same-size load
+  pthread_mutex_unlock(&g_art_lock);
+  if (found < 0) {  // two different files were Find-ed with this length before this decode
+    if (skipped++ < 10) EXVKR_LOG("BANNER_ART skip n=%d ambiguous same-size Find", n);
+    return 0;
+  }
+  // An exact CRI (extract_size, name) pair that contradicts hit->key is a same-size different banner (e.g. GL CoW).
+  name_mismatch = found_name[0] && strcmp(found_name, hit->key) != 0;
   dims_ok = want && have_px && pxw == want->w && pxh == want->h;
   // exact name match plus banner-sized width (some JP banners are 637 wide; unit sheets are 1000+)
-  name_ok = named[0] && strcmp(named, hit->key) == 0 && have_px && pxw >= 400 && pxw < 1000;
-  if (!(dims_ok || name_ok)) {  // size alone never swaps (a same-length sprite sheet is not the stand-in)
+  {
+    const char *eff = found_name[0] ? found_name : named;
+    name_ok = eff[0] && strcmp(eff, hit->key) == 0 && have_px && pxw >= 400 && pxw < 1000;
+  }
+  if (name_mismatch || !(dims_ok || name_ok)) {  // never swap a contradicted CRI filename or unrelated sprite sheet
     if (skipped++ < 10) {
+      const char *log_name = found_name[0] ? found_name : (named[0] ? named : "-");
       char pxs[24] = "?", wants[24] = "?";
       if (have_px) snprintf(pxs, sizeof pxs, "%dx%d", pxw, pxh);
       if (want) snprintf(wants, sizeof wants, "%dx%d", want->w, want->h);
-      EXVKR_LOG("BANNER_ART skip n=%d px=%s want=%s name=%s key=%s", n, pxs, wants,
-                named[0] ? named : "-", hit->key);
+      EXVKR_LOG("BANNER_ART skip n=%d px=%s want=%s name=%s key=%s", n, pxs, wants, log_name, hit->key);
     }
     return 0;
   }
@@ -447,6 +591,10 @@ void uiovr_art_reset(void) {
   // decode reloads from the freshly installed files.
   g_acache = NULL;
   g_acache_n = g_acache_cap = 0;
+  g_art_found_n = 0;
+  g_art_amb_n = 0;
+  g_find_at = 0;
+  g_find_name[0] = 0;
   pthread_mutex_unlock(&g_art_lock);
   EXVKR_LOG("BANNER_ART reset on data install");
 }

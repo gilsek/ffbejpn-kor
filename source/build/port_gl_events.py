@@ -91,6 +91,21 @@ STALE_COW_S1_CHALLENGES = frozenset(
 )
 COW_S1_RAW_MISSIONS = frozenset({f"7100010{tier}" for tier in range(1, 6)})
 
+# CoW echelon/level mission name suffixes and progressive battle BG helper
+COW_TIER_LABEL_KO: dict[int, str] = {
+    1: "(1단계 · Lv.15)",
+    2: "(2단계 · Lv.35)",
+    3: "(3단계 · Lv.60)",
+    4: "(4단계 · Lv.80)",
+    5: "(5단계 · Lv.99)",
+}
+
+
+def cow_progressive_bg_id(raw_area_id: str, tier: int) -> str:
+    """Return CoW 5-tier progressive battle BG ID (S06 9500: 1000060..64, others: 1000052..56)."""
+    t = max(1, min(5, int(tier)))
+    return str(1000059 + t) if str(raw_area_id) == "9500" else str(1000051 + t)
+
 # Deterministic fallback rewards (spec §1.2 & §6.2)
 MISSION_9000405_FALLBACK_REWARD = "22:1500000005:1:100"
 MISSION_10660804_FALLBACK_REWARDS = (
@@ -1442,6 +1457,7 @@ def build_v021(args: argparse.Namespace) -> dict:
         ported_areas.append(row)
 
     # 5b. Ported F_DUNGEON_MST (335 dungeons: 324 standalone + 11 shared)
+    cow_blue_pearl_dungeons = frozenset({"952701", "952801", "952901"})
     ported_dungeons: list[dict] = []
     for orig_did in sorted(target_duns, key=int):
         row = dict(gl_dun_by_id[orig_did])
@@ -1457,6 +1473,11 @@ def build_v021(args: argparse.Namespace) -> dict:
         bg = str(row.get("DYTx1Is3", "")).strip()
         if bg in orphan_bg_fb:
             row["DYTx1Is3"] = orphan_bg_fb[bg]
+        if orig_did in cow_blue_pearl_dungeons:
+            existing_obtain = [x.strip() for x in str(row.get("4TMf2Kjy", "")).split(",") if x.strip()]
+            if "20:1209002041" not in existing_obtain:
+                existing_obtain.append("20:1209002041")
+            row["4TMf2Kjy"] = ",".join(existing_obtain)
         row["G4L0YIB2"] = lookup_ko("F_DUNGEON_MST", orig_did, "G4L0YIB2", row.get("G4L0YIB2", ""))
         ported_dungeons.append(row)
 
@@ -1471,14 +1492,18 @@ def build_v021(args: argparse.Namespace) -> dict:
         row["qo3PECw6"] = mission_remap.get(orig_mid, orig_mid)
         row["uv60hgDW"] = area_remap.get(orig_aid, orig_aid)
         row["U9iHsau3"] = dungeon_remap.get(orig_did, orig_did)
-        if str(row.get("gQR24kST")) == "50" or str(row.get("CQN15Hgr")) == "50":
+        is_cow_mission = str(row.get("gQR24kST")) == "50" or str(row.get("CQN15Hgr")) == "50"
+        if is_cow_mission:
             row["gQR24kST"] = "0"
             row["CQN15Hgr"] = "0"
             cow_normalized_cnt += 1
-        bg = str(row.get("DYTx1Is3", "")).strip()
-        if bg in orphan_bg_fb:
-            row["DYTx1Is3"] = orphan_bg_fb[bg]
-            orphan_bg_replaced += 1
+            cow_tier = int(row.get("Z0EN6jSh") or 1)
+            row["DYTx1Is3"] = cow_progressive_bg_id(orig_aid, cow_tier)
+        else:
+            bg = str(row.get("DYTx1Is3", "")).strip()
+            if bg in orphan_bg_fb:
+                row["DYTx1Is3"] = orphan_bg_fb[bg]
+                orphan_bg_replaced += 1
         if orig_mid == "9000405":
             row["1x4bG2J8"] = append_reward_csv(
                 str(row.get("1x4bG2J8", "")), (MISSION_9000405_FALLBACK_REWARD,)
@@ -1487,7 +1512,12 @@ def build_v021(args: argparse.Namespace) -> dict:
             row["1x4bG2J8"] = append_reward_csv(
                 str(row.get("1x4bG2J8", "")), MISSION_10660804_FALLBACK_REWARDS
             )
-        row["G4L0YIB2"] = lookup_ko("F_MISSION_MST", orig_mid, "G4L0YIB2", row.get("G4L0YIB2", ""))
+        mis_name = lookup_ko("F_MISSION_MST", orig_mid, "G4L0YIB2", row.get("G4L0YIB2", ""))
+        if is_cow_mission:
+            tier_suffix = COW_TIER_LABEL_KO.get(int(row.get("Z0EN6jSh") or 1), "")
+            if tier_suffix and not mis_name.endswith(tier_suffix):
+                mis_name = P.safe_master_text(f"{mis_name} {tier_suffix}")
+        row["G4L0YIB2"] = mis_name
         ported_missions.append(row)
 
     # 5d. Ported F_SWITCH_MST synthesis & reachability gate (pinned to v0.2.1 IDs & bit positions)
@@ -1935,7 +1965,27 @@ def build_v021(args: argparse.Namespace) -> dict:
         res_pks.add(pk)
         res_files.add(fn)
 
-    base_rmap = loader.base("F_RESOURCE_MAP_MST")
+    # Repoint 12 unshipped JP SP4 preview rows (127034..127045: 700010304..700010405.cpk) to existing
+    # res/flat/ stubs so LumpDownloadCheckScene::checkResourceVersionEv ("일괄 다운로드") resolves
+    # 5,739 / 5,739 F_RESOURCE_MAP_MST entries without LocalLoad:cri_missing (-3997).
+    unshipped_sp4_stubs = {
+        **{str(rid): ("300", "999000101.cpk") for rid in (*range(127034, 127040), *range(127041, 127046))},
+        "127040": ("200", "151010100.cpk"),
+    }
+    base_rmap: list[dict] = []
+    repointed_sp4 = 0
+    for r in loader.base("F_RESOURCE_MAP_MST"):
+        row = dict(r)
+        pk = str(row.get("Nnb20keZ") or "")
+        if pk in unshipped_sp4_stubs:
+            exp_kind, stub_cpk = unshipped_sp4_stubs[pk]
+            assert str(row.get("dX0SkK3j")) == exp_kind, (
+                f"F_RESOURCE_MAP_MST {pk} unexpected kind {row.get('dX0SkK3j')} != {exp_kind}"
+            )
+            row["pJ56sAEo"] = stub_cpk
+            repointed_sp4 += 1
+        base_rmap.append(row)
+    assert repointed_sp4 == 12, f"expected 12 SP4 repointed rows, got {repointed_sp4}"
     rmap_pks = {str(r["Nnb20keZ"]) for r in base_rmap}
     new_rmap: list[dict] = []
     for r in res_entries["F_RESOURCE_MAP_MST"]:
@@ -2073,6 +2123,14 @@ def build_v021(args: argparse.Namespace) -> dict:
 
     # Normalize GL F_NV_EX_CLASS_UP_MST dX6cor8j rewards for JP UnitExClassUpStatusScene
     normalized_nv_ex_rows, nv_ex_fix_stats = normalize_nv_ex_class_up_rewards(v20_nv_ex_rows)
+
+    # DCInside #118161: raise Blue Pearl (푸른 구슬, 1209002041) stack limit 999 -> 99999 so CoW S33~35 (1,800) fit in one stack.
+    blue_pearl_updated = False
+    for it_row in base_items + new_items:
+        if str(it_row.get("tL6G9egd")) == "1209002041":
+            it_row["9J6uRe8f"] = "99999"
+            blue_pearl_updated = True
+    assert blue_pearl_updated, "1209002041 (푸른 구슬) not found in F_ITEM_MST!"
 
     # Assemble all final merged tables
     merged: dict[str, list[dict]] = {
@@ -2489,6 +2547,72 @@ def build_v021(args: argparse.Namespace) -> dict:
                 by_dungeon[served_did] = fn
         event_art_path.write_text(
             json.dumps(art_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+
+    # Sync progressive battle_bg_id & (form1_sprite, form2_sprite) pairs into overlay gl_cow_rewards.json
+    cow_rewards_path = overlay_dir / "gl_cow_rewards.json"
+    if cow_rewards_path.is_file():
+        cow_doc = json.loads(cow_rewards_path.read_text(encoding="utf-8"))
+        cap_by_raw_mid: dict[str, list[str]] = defaultdict(list)
+        for cap_r in gl_cap_rows:
+            c_mid = str(cap_r.get("qo3PECw6", ""))
+            c_mon = str(cap_r.get("v7aU2jer", "")).split(":")[0].strip()
+            if c_mid and c_mon and c_mon != "0":
+                cap_by_raw_mid[c_mid].append(c_mon)
+
+        m2c = cow_doc.get("mission_to_cow") or {}
+        form_pairs_recorded = 0
+        for sa, s_obj in (cow_doc.get("seasons") or {}).items():
+            raw_aid = str(s_obj["raw_area_id"])
+            tiers_sorted = sorted(s_obj.get("tiers") or [], key=lambda t: int(t["tier"]))
+            assert len(tiers_sorted) == 5, f"CoW season {sa} expected 5 tiers, got {len(tiers_sorted)}"
+            t1_rm = str(tiers_sorted[0]["raw_mission_id"])
+            t5_rm = str(tiers_sorted[-1]["raw_mission_id"])
+            t1_wbet = (ev_enc["missions"].get(t1_rm) or {}).get("bundle", {}).get("wbet57nF") or []
+            t5_wbet = (ev_enc["missions"].get(t5_rm) or {}).get("bundle", {}).get("wbet57nF") or []
+
+            f1_sp = f2_sp = None
+            if len(t1_wbet) == 1 and len(t5_wbet) == 1:
+                enc_sp = str(t1_wbet[0].get("V9j8wJcC") or "").strip()
+                cap_f1 = (cap_by_raw_mid.get(t1_rm) or [""])[0]
+                cap_f2 = (cap_by_raw_mid.get(t5_rm) or [""])[0]
+                if enc_sp and enc_sp != cap_f1 and enc_sp != cap_f2:
+                    # S09 Aldhibah: event_encounters uses 900000058 (Base), F_CAPTURE_MST uses variant 900000060/061
+                    f1_sp = enc_sp
+                    f2_sp = str(int(enc_sp) + 1)
+                else:
+                    f1_sp, f2_sp = cap_f1, cap_f2
+                assert f1_sp and f2_sp and f1_sp != f2_sp, (
+                    f"invalid CoW form pair for season {sa} ({raw_aid}): {(f1_sp, f2_sp)}"
+                )
+                assert f1_sp in merged_mon_ids and f2_sp in merged_mon_ids, (
+                    f"CoW sprite missing from F_MONSTER_DICTIONARY_MST for {sa}: {(f1_sp, f2_sp)}"
+                )
+                s_obj["form1_sprite"] = f1_sp
+                s_obj["form2_sprite"] = f2_sp
+                form_pairs_recorded += 1
+            else:
+                s_obj.pop("form1_sprite", None)
+                s_obj.pop("form2_sprite", None)
+
+            for t_obj in tiers_sorted:
+                t_num = int(t_obj["tier"])
+                bg_id = cow_progressive_bg_id(raw_aid, t_num)
+                assert bg_id in merged_bg_ids, f"CoW progressive BG {bg_id} missing from F_BATTLE_BG_MST"
+                t_obj["battle_bg_id"] = bg_id
+                sm = str(t_obj["served_mission_id"])
+                if sm in m2c:
+                    m2c[sm]["battle_bg_id"] = bg_id
+                    if f1_sp and f2_sp:
+                        m2c[sm]["form1_sprite"] = f1_sp
+                        m2c[sm]["form2_sprite"] = f2_sp
+                    else:
+                        m2c[sm].pop("form1_sprite", None)
+                        m2c[sm].pop("form2_sprite", None)
+
+        assert form_pairs_recorded == 34, f"expected 34 single-boss CoW form pairs, got {form_pairs_recorded}"
+        cow_rewards_path.write_text(
+            json.dumps(cow_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
 
     static_out = out_dir / "static" / "mst_decoded"

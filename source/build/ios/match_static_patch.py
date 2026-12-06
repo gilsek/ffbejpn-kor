@@ -235,6 +235,26 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN7cocos2d5Label9setStringERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE': {'ios_va': 0x100d0cadc, 'reason': 'verified cocos2d::Label::setString(const string&)'},
     '_ZN7cocos2d9FileUtils11getInstanceEv': {'ios_va': 0x100d5f72c, 'reason': 'verified cocos2d::FileUtils::getInstance()'},
     '_ZN7cocos2d9FileUtils13addSearchPathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEEb': {'skip_ios': True, 'reason': 'optional on iOS; FileUtils::isAbsolutePath (0x100cfb0cc) resolves absolute .fnt + relative page image directly'},
+    # CoW Fix #4: Morale Will interactive popup, touch ownership, icon refresh, passive stat bonus (Android + iOS)
+    '_ZN11BattleScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1001b271c, 'reason': 'verified BattleScene vtable slot[225] touchBegan'},
+    '_ZN11BattleScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1001b2820, 'reason': 'verified BattleScene vtable slot[226] touchMoved'},
+    '_ZN11BattleScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1001b283c, 'reason': 'verified BattleScene vtable slot[227] touchEnded'},
+    '_ZN11BattleScene16onSceneInvisibleEv': {'ios_va': 0x1001aed60, 'reason': 'verified BattleScene vtable slot[175] onSceneInvisible'},
+    '_ZN11BattleScene13isTouchEnableEv': {'ios_va': 0x1001b48f4, 'reason': 'verified BattleScene::isTouchEnable (ldrb [x0,#0x73c] -> GameScene::isTouchEnable)'},
+    '_ZN13BattleManager10getNowTurnEv': {'ios_va': 0x10099772c, 'reason': 'verified BattleManager::getNowTurn -> BattleState::shared(0x1004c9158) + getNowTurn(0x1001d59f8)'},
+    '_ZN13BattleManager19updateStateIconOnlyEv': {'ios_va': 0x100997bc8, 'reason': 'verified BattleManager::updateStateIconOnly (playerParty +0x2c8 & enemyParty +0x2d0)'},
+    '_ZN11BattleState6sharedEv': {'ios_va': 0x1004c9158, 'reason': 'verified BattleState::shared singleton called at procCommand+0x50'},
+    '_ZN11BattleState23getMissionBattleManagerEv': {'ios_va': 0x1004c93d0, 'reason': 'verified BattleState::getMissionBattleManager (ldr x0,[x0,#0x38]; ret)'},
+    '_ZN20MissionBattleManager16updateStatusIconEb': {'ios_va': 0x1001c2984, 'reason': 'verified MissionBattleManager::updateStatusIcon(bool) ([x19,#0x638] + vtable+0x940)'},
+    '_ZN10BattleUnit15getTotalUnitAtkEbbb': {'ios_va': 0x100580808, 'reason': 'verified BattleUnit::getTotalUnitAtk(bbb) ([x0,#0x580] vtable+0xb0, base vtable+0x910)'},
+    '_ZN10BattleUnit15getTotalUnitDefEbbb': {'ios_va': 0x100580a44, 'reason': 'verified BattleUnit::getTotalUnitDef(bbb) ([x0,#0x580] vtable+0xc0, base vtable+0x918)'},
+    '_ZN10BattleUnit16getTotalUnitIntlEbbbb': {'ios_va': 0x100580c04, 'reason': 'verified BattleUnit::getTotalUnitIntl(bbbb) ([x0,#0x580] vtable+0xe0, base vtable+0x920)'},
+    '_ZN10BattleUnit15getTotalUnitMndEbbb': {'ios_va': 0x100580de0, 'reason': 'verified BattleUnit::getTotalUnitMnd(bbb) ([x0,#0x580] vtable+0x100, base vtable+0x928)'},
+    '_ZN11CommonUtils13isTouchObjectEPN7cocos2d4NodeEffffff': {'ios_va': 0x10067f654, 'reason': 'verified CommonUtils::isTouchObject(Node*, 6f)'},
+    '_ZN11CommonUtils13isTouchObjectEiPN7cocos2d4NodeEPNS0_5TouchE': {'ios_va': 0x10067f78c, 'reason': 'verified CommonUtils::isTouchObject(int, Node*, Touch*)'},
+    # CoW Fix #3A: loopBattle Enemy Despair DamageList idle check (BishamonDataList already verified above)
+    '_ZN10DamageList6sharedEv': {'ios_va': 0x10092b270, 'reason': 'verified DamageList::shared() called at BattleScene::loopBattle+0x58 (0x1001af800)'},
+    '_ZN10DamageList8getCountEv': {'ios_va': 0x10092b548, 'reason': 'verified DamageList::getCount() (ldr x8,[x0,#0x28]; ldr x8,[x8,#0x30]; ldr w0,[x8]; ret) called at BattleScene::loopBattle+0x5c'},
 }
 
 KNOWN_IOS_OFFSETS = {

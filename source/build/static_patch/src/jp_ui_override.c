@@ -28,8 +28,9 @@
 #include "exvkr_sites.h"
 
 // jp_ui_override_art.c
-void uiovr_art_note_find(const char *base);   // criFsBinder_Find onEnter: remember the requested name
-int uiovr_art_decode(exvkr_ctx *c, int n);    // Image::initWithImageData onEnter: swap in a Global banner PNG
+void uiovr_art_note_find(const char *base);                     // criFsBinder_Find onEnter: remember the requested name
+void uiovr_art_note_found(int64_t size, const char *base);      // criFsBinder_Find onLeave: remember resolved (size, name)
+int uiovr_art_decode(exvkr_ctx *c, int n);                      // Image::initWithImageData onEnter: swap in a Global banner PNG
 
 // ---- safe game-memory access -------------------------------------------------------------------------------
 static size_t page_size(void) {
@@ -98,16 +99,52 @@ typedef struct { int64_t size; char name[UK_NAME_MAX]; } uiko_pend;
 static uiko_pend g_pend[UK_PEND_MAX];
 static int g_pend_n;
 
+// Ambiguous-size guard (2026-12-06): the pending map is keyed by extract_size only, so a non-ui_ko
+// criFsBinder_Find that resolves to size S followed by a ui_ko Find of the same size S is unfixable by looking at
+// the last Find — the decode may be either file. Remember recent non-ui_ko Find sizes and refuse the ui_ko swap
+// while the collision is unconsumed. An entry clears when size S is decoded (that ends the Find -> decode cycle)
+// or when 32 newer non-ui_ko finds evict it.
+#define UK_AMB_MAX 32
+static int64_t g_amb_sizes[UK_AMB_MAX];
+static int g_amb_n;
+
 typedef struct { char name[UK_NAME_MAX]; char *buf; size_t len; } uiko_file;
 static uiko_file *g_ucache;
 static int g_ucache_n, g_ucache_cap;
 static size_t g_ucache_bytes;
 
-// Last criFsBinder_Find name captured for the 500 ms decode window (set by uiovr_binder_find).
-static char g_uiko_pend_name[UK_NAME_MAX];
-
 static int uiko_name_cmp(const void *a, const void *b) {
   return strcmp((const char *)a, (const char *)b);
+}
+
+// Helpers below are called with g_uiko_lock held.
+static int uiko_amb_has(int64_t size) {
+  for (int i = 0; i < g_amb_n; i++)
+    if (g_amb_sizes[i] == size) return 1;
+  return 0;
+}
+
+static void uiko_amb_add(int64_t size) {
+  for (int i = 0; i < g_amb_n; i++) {
+    if (g_amb_sizes[i] != size) continue;
+    memmove(&g_amb_sizes[i], &g_amb_sizes[i + 1], (size_t)(g_amb_n - i - 1) * sizeof g_amb_sizes[0]);
+    g_amb_n--;
+    break;
+  }
+  if (g_amb_n >= UK_AMB_MAX) {
+    memmove(&g_amb_sizes[0], &g_amb_sizes[1], (UK_AMB_MAX - 1) * sizeof g_amb_sizes[0]);
+    g_amb_n = UK_AMB_MAX - 1;
+  }
+  g_amb_sizes[g_amb_n++] = size;
+}
+
+static void uiko_amb_clear(int64_t size) {
+  for (int i = 0; i < g_amb_n; i++) {
+    if (g_amb_sizes[i] != size) continue;
+    memmove(&g_amb_sizes[i], &g_amb_sizes[i + 1], (size_t)(g_amb_n - i - 1) * sizeof g_amb_sizes[0]);
+    g_amb_n--;
+    return;
+  }
 }
 
 static int uiko_ready(void) {
@@ -172,8 +209,21 @@ static int uiko_has(const char *name) {
 }
 
 // pending: extract size -> name, as the Frida Map (one Find licenses one decode of that exact length).
+// A size that also showed up as a non-ui_ko Find before this one is refused: the following decode of that length
+// may belong to the other file (non-ui_ko B(S) -> ui_ko A(S) -> decode B(S) must not be fed A's Korean image).
 static void uiko_pending_add(int64_t size, const char *name) {
   pthread_mutex_lock(&g_uiko_lock);
+  if (uiko_amb_has(size)) {
+    for (int i = 0; i < g_pend_n; i++) {
+      if (g_pend[i].size != size) continue;
+      memmove(&g_pend[i], &g_pend[i + 1], (size_t)(g_pend_n - i - 1) * sizeof g_pend[0]);
+      g_pend_n--;
+      break;
+    }
+    pthread_mutex_unlock(&g_uiko_lock);
+    EXVKR_LOG("UIKO ambiguous size %lld, skip %s", (long long)size, name);
+    return;
+  }
   for (int i = 0; i < g_pend_n; i++) {
     if (g_pend[i].size != size) continue;
     snprintf(g_pend[i].name, sizeof g_pend[i].name, "%s", name);
@@ -203,6 +253,27 @@ static int uiko_pending_take(int n, char *out, size_t cap) {
   }
   pthread_mutex_unlock(&g_uiko_lock);
   return hit;
+}
+
+// Non-ui_ko Find of this exact extract_size: drop any stale ui_ko entry for it and remember the length as
+// non-ui_ko-owned until the decode of that size runs (see the ambiguous-size guard above).
+static void uiko_pending_nonuiko(int64_t size) {
+  pthread_mutex_lock(&g_uiko_lock);
+  for (int i = 0; i < g_pend_n; i++) {
+    if (g_pend[i].size != size) continue;
+    memmove(&g_pend[i], &g_pend[i + 1], (size_t)(g_pend_n - i - 1) * sizeof g_pend[0]);
+    g_pend_n--;
+    break;
+  }
+  uiko_amb_add(size);  // a non-ui_ko file owns this length until it is decoded
+  pthread_mutex_unlock(&g_uiko_lock);
+}
+
+// A decode of exactly this many bytes ends the Find -> decode cycle for that extract size.
+static void uiko_decode_done(int64_t size) {
+  pthread_mutex_lock(&g_uiko_lock);
+  uiko_amb_clear(size);
+  pthread_mutex_unlock(&g_uiko_lock);
 }
 
 static const uiko_file *uiko_file_get(const char *name) {
@@ -258,7 +329,7 @@ void uiovr_uiko_reset(void) {
   g_uiko_n = 0;
   g_uiko_state = 0;
   g_pend_n = 0;
-  g_uiko_pend_name[0] = 0;
+  g_amb_n = 0;
   pthread_mutex_unlock(&g_uiko_lock);
   EXVKR_LOG("UIKO reset on data install");
 }
@@ -322,6 +393,7 @@ static char *icon_buf(const char *np) {
 // reads CriFsBinderFileInfo.extract_size (+32).
 int exvkr_h_uiovr_binder_find(exvkr_ctx *c) {
   char path[UK_ICON_LEN];
+  char found_base[UK_NAME_MAX] = "";
   const char *base = NULL;
   const void *info = (const void *)(uintptr_t)c->x[2];
   int uiko = 0;
@@ -329,11 +401,9 @@ int exvkr_h_uiovr_binder_find(exvkr_ctx *c) {
   static unsigned redirected;
 
   if (have) {
-    static char orig[UK_ICON_LEN];
     char *slash = strrchr(path, '/');
     const char *sub;
     int prefix;
-    snprintf(orig, sizeof orig, "%s", path);
     base = slash ? slash + 1 : path;
     sub = exvkr_icon_fallback(base);
     if (sub) {
@@ -347,23 +417,25 @@ int exvkr_h_uiovr_binder_find(exvkr_ctx *c) {
         c->x[1] = (uint64_t)(uintptr_t)buf;
         base = buf + prefix;
         if (exvkr_should_log(++redirected))
-          EXVKR_LOG("ICON_REDIRECT %s -> %s n=%u", orig, np, redirected);
+          EXVKR_LOG("ICON_REDIRECT %s -> %s n=%u", path, np, redirected);
       }
     }
-    uiovr_art_note_find(base);  // jp_offline.js: findName/findTid/findAt for the size+name check
-    if (uiko_ready() && uiko_has(base)) {  // jp_ui_override.js: onEnter remembers this name + info pointer
-      snprintf(g_uiko_pend_name, sizeof g_uiko_pend_name, "%s", base);
-      uiko = 1;
-    }
+    snprintf(found_base, sizeof found_base, "%s", base);
+    uiovr_art_note_find(found_base);  // jp_offline.js: findName/findTid/findAt for the size+name check
+    if (uiko_ready() && uiko_has(found_base)) uiko = 1;
   }
 
   exvkr_call_orig(c, uiovr_binder_find);  // clobbers x0/x1/q0~q3
 
-  // jp_ui_override.js onLeave: remember the extract size of a resolved name for the next matching decode.
-  if (uiko && info && (int32_t)c->x[0] == 0 && mem_ok((const char *)info + 32, 8)) {
+  // Record exact (extract_size, name) for banner-art mismatch guard and ui_ko pending map.
+  if (have && info && (int32_t)c->x[0] == 0 && mem_ok((const char *)info + 32, 8)) {
     int64_t ext;
     memcpy(&ext, (const char *)info + 32, 8);
-    if (ext > 0) uiko_pending_add(ext, g_uiko_pend_name);
+    if (ext > 0) {
+      if (ext >= 4096 && found_base[0]) uiovr_art_note_found(ext, found_base);
+      if (uiko) uiko_pending_add(ext, found_base);
+      else uiko_pending_nonuiko(ext);
+    }
   }
   return 1;
 }
@@ -430,6 +502,7 @@ int exvkr_h_uiovr_image_data(exvkr_ctx *c) {
   static unsigned fed;
 
   if (n >= 4096) uiovr_art_decode(c, n);  // jp_offline.js: n < 4096 never reaches loadArtMap
+  uiko_decode_done(n);                    // the Find -> decode cycle for this extract size is over
   if (!g_pend_n) return 0;
   {
     char name[UK_NAME_MAX], want[UK_NAME_MAX];

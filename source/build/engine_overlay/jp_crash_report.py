@@ -39,7 +39,7 @@ def _resolve_app_version() -> str:
                 return m.group(1).strip()[:32]
     except OSError:
         pass
-    return '0.2.1-hotfix'
+    return '0.2.1-hotfix2'
 
 
 APP_VERSION = _resolve_app_version()
@@ -278,6 +278,8 @@ def _send_payload(server_url: str, payload: dict, timeout: int = 10) -> bool:
 
 
 def _is_enabled(state_dir: Path | None) -> tuple[bool, str]:
+    if sys.platform == 'win32' and os.environ.get('EXVKR_ALLOW_WIN_CRASH_REPORT') != '1':
+        return False, ''
     if state_dir is None:
         return True, jp_account_sync.DEFAULT_SERVER_URL
     cfg = jp_account_sync.load_config(state_dir)

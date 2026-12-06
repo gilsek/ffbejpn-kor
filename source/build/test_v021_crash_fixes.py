@@ -1012,7 +1012,7 @@ class TestV021RewardParseAndClaimFixes(unittest.TestCase):
         build_txt = (REPO / 'build' / 'jp_offline_build.py').read_text(encoding='utf-8')
         m = re.search(r"RELEASE_VERSION_CODE\s*,\s*RELEASE_VERSION_NAME\s*=\s*\d+\s*,\s*'([^']+)'", build_txt)
         self.assertIsNotNone(m)
-        self.assertEqual(m.group(1), '0.2.1-hotfix')
+        self.assertEqual(m.group(1), '0.2.1-hotfix2')
         self.assertNotEqual(jp_crash_report.APP_VERSION, '0.2.0')
         self.assertEqual(jp_crash_report.APP_VERSION, m.group(1))
 
@@ -1133,6 +1133,16 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
                 )
                 self.assertEqual(sent, [])
 
+            # 2b) Win32 guard blocks crash reports unless EXVKR_ALLOW_WIN_CRASH_REPORT=1 is set
+            jp_account_sync.set_crash_report(state_dir, True)
+            with mock.patch.object(jp_crash_report.sys, 'platform', 'win32'), \
+                 mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop('EXVKR_ALLOW_WIN_CRASH_REPORT', None)
+                self.assertEqual(jp_crash_report._is_enabled(state_dir), (False, ''))
+                self.assertEqual(jp_crash_report._is_enabled(None), (False, ''))
+                self.assertFalse(jp_crash_report.report_local_load_error(srv, 'asset_404', target='flat/win.cpk'))
+                self.assertFalse(jp_crash_report.report_python_exception(srv, RuntimeError('win test'), req_id='Test'))
+
             # 3) Opt-in: cooldown + separate MAX_SESSION_LOAD_REPORTS=4 budget + non-blocking handle_action
             jp_account_sync.set_crash_report(state_dir, True)
             orig_thread = jp_crash_report.threading.Thread
@@ -1156,7 +1166,8 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
                     STATE_LOCK=_PoisonLock(),
                 )
             )
-            with mock.patch.object(jp_crash_report.threading, 'Thread', _SyncThread), \
+            with mock.patch.dict(os.environ, {'EXVKR_ALLOW_WIN_CRASH_REPORT': '1'}), \
+                 mock.patch.object(jp_crash_report.threading, 'Thread', _SyncThread), \
                  mock.patch.object(jp_crash_report, '_send_payload', side_effect=lambda u, p, timeout=8: sent.append(p) or True):
                 res_json = jp_accounts.handle_action(
                     game,

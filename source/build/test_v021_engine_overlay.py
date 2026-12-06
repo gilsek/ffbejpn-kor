@@ -317,6 +317,252 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
         self.assertEqual(rw['Wp39QX52'][0]['6E5u1xrs'], '999888')
         self.assertEqual(rw['Wp39QX52'][0]['Ha9G5sCS'], '1&3&5')
 
+    def test_03_cow_all_175_progressive_bgs_form2_sprites_and_s02_osta_scaling(self):
+        cow_doc = jp_compat._load_gl_cow_rewards()
+        self.assertEqual(len(cow_doc['seasons']), 35)
+        self.assertEqual(len(cow_doc['mission_to_cow']), 175)
+
+        bgs_mst = {
+            str(r['DYTx1Is3'])
+            for r in (
+                json.loads(line)
+                for line in (
+                    REPO / 'build' / 'out' / 'v021_gl_events' / 'static' / 'mst_decoded' / 'F_BATTLE_BG_MST.ndjson'
+                ).read_text(encoding='utf-8').splitlines()
+                if line.strip()
+            )
+        }
+
+        checked = 0
+        for sa, s_obj in sorted(cow_doc['seasons'].items(), key=lambda kv: int(kv[1]['cow_season'])):
+            raw_aid = str(s_obj['raw_area_id'])
+            season_no = int(s_obj['cow_season'])
+            f1 = s_obj.get('form1_sprite')
+            f2 = s_obj.get('form2_sprite')
+            for t_obj in sorted(s_obj['tiers'], key=lambda x: int(x['tier'])):
+                tier = int(t_obj['tier'])
+                sm = str(t_obj['served_mission_id'])
+                exp_bg = str(1000059 + tier) if raw_aid == '9500' else str(1000051 + tier)
+                bundle = bc.assemble(sm)
+                self.assertIsNotNone(bundle, f'CoW bundle missing for S{season_no:02d} T{tier} ({sm})')
+                # Progressive CoW battle BG (never Earth Shrine 100022)
+                self.assertTrue(bundle.get('an6TB4WS'))
+                for phase in bundle['an6TB4WS']:
+                    self.assertEqual(phase.get('DYTx1Is3'), exp_bg, f'bad BG on {sm}: {phase.get("DYTx1Is3")}')
+                    self.assertNotEqual(phase.get('DYTx1Is3'), '100022')
+                    self.assertIn(exp_bg, bgs_mst)
+                for mrow in bundle.get('1IfDqR4n') or ():
+                    self.assertEqual(mrow.get('DYTx1Is3'), exp_bg)
+
+                # Lv < 51 (T1..T2) -> form1_sprite; Lv >= 51 (T3..T5) -> form2_sprite (S01..S34)
+                if season_no < 35:
+                    self.assertTrue(f1 and f2 and f1 != f2)
+                    exp_sp = f2 if int(t_obj['target_level']) >= 51 else f1
+                    self.assertTrue(bundle.get('wbet57nF'))
+                    for mon in bundle['wbet57nF']:
+                        self.assertEqual(
+                            str(mon.get('V9j8wJcC')),
+                            exp_sp,
+                            f'S{season_no:02d} T{tier} ({sm}) sprite mismatch',
+                        )
+                checked += 1
+        self.assertEqual(checked, 175)
+
+        # Spot-check S03 Kyros (T1~T2 restored to Form 1 900000031, T3~T5 Form 2 900000032)
+        self.assertEqual(bc.assemble('71020101')['wbet57nF'][0]['V9j8wJcC'], '900000031')
+        self.assertEqual(bc.assemble('71020102')['wbet57nF'][0]['V9j8wJcC'], '900000031')
+        self.assertEqual(bc.assemble('71020103')['wbet57nF'][0]['V9j8wJcC'], '900000032')
+        # Spot-check S09 Aldhibah (T1~T2 900000058, T3~T5 Evo 900000059)
+        self.assertEqual(bc.assemble('95030102')['wbet57nF'][0]['V9j8wJcC'], '900000058')
+        self.assertEqual(bc.assemble('95030103')['wbet57nF'][0]['V9j8wJcC'], '900000059')
+        # Spot-check S35 Deity preserves native multi-boss sprites
+        self.assertEqual([m['V9j8wJcC'] for m in bc.assemble('95290105')['wbet57nF']], ['900000133', '900000134', '900000135'])
+
+        # Explicit player boss_level override boundary: 50 -> Form 1, 51 -> Form 2
+        p = _fresh_player()
+        p.data.setdefault('exvius_tfa', {}).setdefault('active', {})['boss_level'] = 50
+        self.assertEqual(bc.assemble('98000022')['wbet57nF'][0]['V9j8wJcC'], '900000017')
+        p.data['exvius_tfa']['active']['boss_level'] = 51
+        self.assertEqual(bc.assemble('98000018')['wbet57nF'][0]['V9j8wJcC'], '900000018')
+        _fresh_player()
+
+        # S02 Osta (71010101..71010105) reference==1 stat scaling fix: strictly ascending T1..T5 up to Lv.99
+        osta_stats = []
+        for idx, sm in enumerate(('71010101', '71010102', '71010103', '71010104', '71010105')):
+            b = bc.assemble(sm)
+            part = b['bV34YIJQ'][0]
+            self.assertEqual(int(part['7wV3QZ80']), (15, 35, 60, 80, 99)[idx])
+            osta_stats.append(tuple(int(part[tok]) for tok in ('fh31sk7B', 'PC97pWQj', '9NBV1XCS', 'Pn5w9dfh', '84FJM3PD', 'T8xMDAZ4')))
+        for stat_i, stat_name in enumerate(('HP', 'MP', 'ATK', 'DEF', 'MAG', 'SPR')):
+            vals = [row[stat_i] for row in osta_stats]
+            self.assertTrue(all(vals[i] < vals[i + 1] for i in range(4)), f'S02 Osta {stat_name} not strictly increasing: {vals}')
+        self.assertEqual(osta_stats[-1], (100000000, 100000, 200, 1000, 200, 1000))
+
+    def test_04_gl_and_cow_battle_text_korean_localization(self):
+        import re
+
+        hangul_re = re.compile(r'[\uac00-\ud7a3]')
+        jp_re = re.compile(r'[\u3041-\u3096\u30a1-\u30fa\u4e00-\u9fff]')
+        mst_re = re.compile(r'MST_MONSTER[A-Z0-9_]*')
+
+        cow_doc = jp_compat._load_gl_cow_rewards()
+        remap = jbs._load_gl_remap()
+        gl_areas = set(jea.gl_area_ids())
+        shared_dungs = set(jea.shared_gl_dungeons())
+        v021_mis_path = REPO / 'build' / 'out' / 'v021_gl_events' / 'static' / 'mst_decoded' / 'F_MISSION_MST.ndjson'
+
+        ported_mids = (
+            set(cow_doc['mission_to_cow'].keys())
+            | set((remap.get('mission_new_to_orig') or {}).keys())
+            | set(remap.get('ported_gl_missions') or ())
+        )
+        for line in v021_mis_path.read_text(encoding='utf-8').splitlines():
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            if str(r.get('uv60hgDW') or '') in gl_areas or str(r.get('U9iHsau3') or '') in shared_dungs:
+                ported_mids.add(str(r['qo3PECw6']))
+
+        self.assertGreaterEqual(len(ported_mids), 690)
+
+        # Spot-check user-reported CoW battles (S01 Morgana, S15 Giorgione, S16 Crumblier, S17 ARach-2, S19 Hei'er, S35 Deity)
+        b_s01 = bc.assemble('98000022')
+        self.assertEqual(b_s01['wbet57nF'][0]['G4L0YIB2'], '모르가나의 잔영')
+        self.assertEqual(b_s01['bV34YIJQ'][0]['G4L0YIB2'], '모르가나의 잔영')
+        s01_sk = {str(s['6E5u1xrs']): s['G4L0YIB2'] for s in b_s01['Wp39QX52']}
+        self.assertEqual(s01_sk['901026'], '진 전지 V')
+        self.assertEqual(s01_sk['900974'], '모르가나의 잔영, 파멸의 일격 준비!')
+
+        b_s15 = bc.assemble('95090105')
+        s15_901594 = next(s for s in b_s15['Wp39QX52'] if str(s['6E5u1xrs']) == '901594')
+        self.assertEqual(s15_901594['G4L0YIB2'], '카파의 섹시 포즈')
+        self.assertNotIn('MST_MONSTER_SKILL_NAME_901594', str(s15_901594.get('Ha9G5sCS') or ''))
+        self.assertIn('카파의 섹시 포즈', str(s15_901594.get('Ha9G5sCS') or ''))
+
+        b_s16 = bc.assemble('95100105')
+        s16_901623 = next(s for s in b_s16['Wp39QX52'] if str(s['6E5u1xrs']) == '901623')
+        self.assertEqual(s16_901623['G4L0YIB2'], '다크 예속')
+        self.assertEqual(s16_901623.get('Ha9G5sCS'), '3,100,다크 예속')
+
+        b_s17 = bc.assemble('95110105')
+        self.assertEqual(b_s17['wbet57nF'][0]['G4L0YIB2'], '아라크-2')
+        self.assertEqual(b_s17['bV34YIJQ'][0]['G4L0YIB2'], '아라크-2')
+
+        b_s19 = bc.assemble('95130105')
+        self.assertEqual(b_s19['wbet57nF'][0]['G4L0YIB2'], '헤이얼')
+        self.assertEqual(b_s19['bV34YIJQ'][0]['G4L0YIB2'], '헤이얼')
+        s19_sk = {str(s['6E5u1xrs']): s['G4L0YIB2'] for s in b_s19['Wp39QX52']}
+        self.assertEqual(s19_sk['901744'], '작열 폭발')
+
+        b_s35 = bc.assemble('95290105')
+        self.assertEqual(
+            [m['G4L0YIB2'] for m in b_s35['wbet57nF']],
+            ['격노한 카그-드레카스', '오만한 칼-이그니시스', '해방된 코르-티라니스'],
+        )
+
+        # Exhaustive sweep across ALL 35 CoW seasons (175) & ALL ported GL missions (692):
+        # 0 raw MST_MONSTER_* tokens, 0 non-Korean monster names, 0 non-Korean skill names (excluding bare digits '1'..'3')
+        bad_mons = []
+        bad_skills = []
+        raw_mst_hits = []
+        for mid in sorted(ported_mids):
+            origin: dict = {}
+            bundle = bc.assemble(mid, origin=origin)
+            self.assertIsNotNone(bundle, f'bundle missing for ported GL mission {mid}')
+            # When running against base JP_MST (without v021 F_MISSION_MST), JP-derived bundles get
+            # jp_monster_names_ko/jp_monster_skills_ko via cs.reply_pipeline on live replies.
+            served = (
+                cs.reply_pipeline(bundle, 'jnw49dUq', None, mid, f'jnw49dUq@{mid}')
+                if origin.get('where') == 'index-jp'
+                else bundle
+            )
+            for grp in ('wbet57nF', 'bV34YIJQ'):
+                for row in served.get(grp) or ():
+                    if not isinstance(row, dict):
+                        continue
+                    nm = str(row.get('G4L0YIB2') or '')
+                    if not nm:
+                        continue
+                    if mst_re.search(nm):
+                        raw_mst_hits.append((mid, grp, row.get('xqartN26'), nm))
+                    if not hangul_re.search(nm) or jp_re.search(nm):
+                        bad_mons.append((mid, grp, row.get('xqartN26'), nm))
+            for sk in served.get('Wp39QX52') or ():
+                if not isinstance(sk, dict):
+                    continue
+                sid = str(sk.get('6E5u1xrs') or '')
+                nm = str(sk.get('G4L0YIB2') or '')
+                ha9 = str(sk.get('Ha9G5sCS') or '')
+                if mst_re.search(nm) or mst_re.search(ha9):
+                    raw_mst_hits.append((mid, 'Wp39QX52', sid, nm, ha9))
+                if nm and not nm.isdigit() and (not hangul_re.search(nm) or jp_re.search(nm)):
+                    bad_skills.append((mid, sid, nm))
+
+        # Verify full cs.reply_pipeline preserves Korean CoW boss/skill names without overwriting
+        for cow_mid, exp_boss in (('98000022', '모르가나의 잔영'), ('95110105', '아라크-2'), ('95130105', '헤이얼')):
+            piped = cs.reply_pipeline(bc.assemble(cow_mid), 'jnw49dUq', None, cow_mid, f'jnw49dUq@{cow_mid}')
+            self.assertEqual(piped['wbet57nF'][0]['G4L0YIB2'], exp_boss)
+            self.assertEqual(piped['bV34YIJQ'][0]['G4L0YIB2'], exp_boss)
+
+        self.assertEqual(raw_mst_hits, [], f'raw MST_MONSTER_* tokens remained: {raw_mst_hits[:10]}')
+        self.assertEqual(bad_mons, [], f'non-Korean monster names remained: {bad_mons[:10]}')
+        self.assertEqual(bad_skills, [], f'non-Korean skill names remained: {bad_skills[:10]}')
+
+    def test_05_ha9g5scs_mst_token_delimiter_guard_keeps_parser_structure(self):
+        """Korean text substituted into `Wp39QX52.Ha9G5sCS` must never change its parser shape.
+
+        The native `BattleUnit::procCommand` / `callSkillFromSkill` split a Ha9G5sCS blob on
+        '@' (one segment per entry of `2kq0BpnD`), ',' (fields) and '&' (killer pairs), so a
+        monster skill name containing those characters (e.g. 163480 `어서 와, 쿠포! 같이 놀자,
+        쿠포!`) could shift field counts and walk the parameter vector out of bounds.
+        """
+
+        def counts(value: str) -> tuple[int, int, int, int]:
+            return tuple(value.count(ch) for ch in (',', '@', '&', ':'))
+
+        token = 'MST_MONSTER_SKILL_NAME_163480'
+        ko = '어서 와, 쿠포! 같이 놀자, 쿠포!'
+        self.assertEqual(jbs._load_gl_battle_text_ko()['skills_by_id']['163480'], ko)
+
+        # 1. The sanitizer folds every parser delimiter while keeping the text readable.
+        self.assertEqual(jbs.sanitize_ha9_text(ko), '어서 와· 쿠포! 같이 놀자· 쿠포!')
+        self.assertEqual(counts(jbs.sanitize_ha9_text(ko)), counts(''))
+
+        bundle = {
+            'wbet57nF': [],
+            'bV34YIJQ': [],
+            'Wp39QX52': [{'6E5u1xrs': '999999', 'G4L0YIB2': 'x', 'Ha9G5sCS': ''}],
+        }
+        skill = bundle['Wp39QX52'][0]
+
+        # 2. Single '@' segment: exactly 3 comma fields before and after substitution.
+        single = f'3,50,{token}'
+        skill['Ha9G5sCS'] = single
+        ha9 = jbs.localize_gl_battle_bundle(bundle)['Wp39QX52'][0]['Ha9G5sCS']
+        self.assertNotIn('MST_', ha9)
+        self.assertEqual(counts(ha9), counts(single))
+        self.assertEqual(len(ha9.split('@')), len(single.split('@')))
+        self.assertEqual(len(ha9.split(',')), 3)
+        self.assertEqual(ha9.split(',')[:2], ['3', '50'])
+        self.assertEqual(ha9.split(',')[2], '어서 와· 쿠포! 같이 놀자· 쿠포!')
+
+        # 3. Multi-parameter blob: '@' segment count and per-segment field counts stay identical.
+        multi = f'0@{token}@{token},1,2'
+        skill['Ha9G5sCS'] = multi
+        ha9_multi = jbs.localize_gl_battle_bundle(bundle)['Wp39QX52'][0]['Ha9G5sCS']
+        self.assertNotIn('MST_', ha9_multi)
+        self.assertEqual(counts(ha9_multi), counts(multi))
+        self.assertEqual(len(ha9_multi.split('@')), len(multi.split('@')))
+        self.assertEqual(
+            [len(seg.split(',')) for seg in ha9_multi.split('@')],
+            [len(seg.split(',')) for seg in multi.split('@')],
+        )
+
+        # 4. Plain display fields (G4L0YIB2) keep the original punctuation.
+        skill['G4L0YIB2'] = token
+        out = jbs.localize_gl_battle_bundle(bundle)['Wp39QX52'][0]
+        self.assertEqual(out['G4L0YIB2'], ko)
+
 
 class TestCoWEconomyVengefulMilestonesAndShops(unittest.TestCase):
     def test_01_cow_tier_1_to_5_multipliers_bonuses_and_repeatable_drops(self):
@@ -1587,6 +1833,175 @@ class TestDragonKingRealmAndBahamut(unittest.TestCase):
         })
         self.assertEqual(p.item_count(20, 106000100), 2)
         self.assertNotIn('nE7pV2wr', out_par)
+
+    def test_09_cow_fix3c_ha9g5scs_killer_format_and_at_padding(self):
+        # 1. Bracket killer syntax -> JP `&` syntax (matching native JP F_ABILITY_MST: '4&125,...')
+        self.assertEqual(
+            jbs.align_ha9g5scs_to_ops('[5, 50],-1,-1,-1,-1,-1,-1,-1,3,1', '92'),
+            '5&50,-1,-1,-1,-1,-1,-1,-1,3,1',
+        )
+        # 2. Colon killer syntax on op 92/93/153/154 -> JP `&` syntax (without touching non-killer ops like 1024)
+        self.assertEqual(
+            jbs.align_ha9g5scs_to_ops('1:50,5:100,-1,-1,-1,-1,-1,-1,2,1', '93'),
+            '1&50,5&100,-1,-1,-1,-1,-1,-1,2,1',
+        )
+        self.assertEqual(
+            jbs.align_ha9g5scs_to_ops('3:30,-1,-1,-1,-1,-1,1,4,1@20000,0,100:0,800:0,5,100,1', '153@1024'),
+            '3&30,-1,-1,-1,-1,-1,1,4,1@20000,0,100:0,800:0,5,100,1',
+        )
+        # 3. S28 901977/901978 (`2kq0BpnD='0'`, `Ha9G5sCS=''`) padded so C++ split(Ha9G5sCS,'@').size() >= len(ops)
+        self.assertEqual(jbs.align_ha9g5scs_to_ops('', '0'), '0')
+        self.assertEqual(jbs.align_ha9g5scs_to_ops('100', '1@2@3'), '100@0@0')
+        self.assertEqual(jbs.align_ha9g5scs_to_ops('100@@200', '1@2@3'), '100@0@200')
+
+        # 4. rewrite_gl_bundle fixes S28 901977/901978 & killer rows end-to-end
+        sample_bundle = {
+            'an6TB4WS': [{'qo3PECw6': '95220105', 'gou39JeI': '2'}],
+            'Wp39QX52': [
+                {'6E5u1xrs': '901977', '2kq0BpnD': '0', 'Ha9G5sCS': ''},
+                {'6E5u1xrs': '901978', '2kq0BpnD': '0', 'Ha9G5sCS': ''},
+                {'6E5u1xrs': '901200', '2kq0BpnD': '92@93', 'Ha9G5sCS': '[5, 50],-1,-1,-1,-1,-1,-1,-1,3,1@1:50,-1,-1,-1,-1,-1,-1,-1,3,1'},
+            ],
+        }
+        rewritten = jbs.rewrite_gl_bundle(sample_bundle, '95220105')
+        by_id = {r['6E5u1xrs']: r for r in rewritten['Wp39QX52']}
+        self.assertEqual(by_id['901977']['Ha9G5sCS'], '0')
+        self.assertEqual(by_id['901978']['Ha9G5sCS'], '0')
+        self.assertEqual(
+            by_id['901200']['Ha9G5sCS'],
+            '5&50,-1,-1,-1,-1,-1,-1,-1,3,1@1&50,-1,-1,-1,-1,-1,-1,-1,3,1',
+        )
+
+    def test_10_multi_scene_surgical_overrides_no_unintended_mission_changes(self):
+        # Verify DCInside #118162 fix: 1214001 (114215), 1940115 (6034012), 6056018, ALL 1,984 F_MAP_EVENT_MST rows,
+        # AND ALL multi-scene F_MISSION_MST rows (0 unintended changes vs 1b8176f8 baseline).
+        old_mst = ps.MST_DIR
+        old_cache = (jp_compat._MAP_EVENT_RES_CACHE, jp_compat._MISSION_MULTI_RES_CACHE)
+        new_override_keys = ('550411006.cpk', '554141108.cpk', '555070801.cpk')
+        try:
+            ps.MST_DIR = str(JP_MST)
+            jp_compat._MAP_EVENT_RES_CACHE = None
+            jp_compat._MISSION_MULTI_RES_CACHE = None
+
+            def _pair_by_progress(rows):
+                out = {}
+                for r in rows:
+                    if r.get('dX0SkK3j') in ('200', '300'):
+                        out.setdefault(str(r['0G7J2vfD']), []).append((r['dX0SkK3j'], r['pJ56sAEo']))
+                return out
+
+            # 1214001 (Season 2 에너지 추출 시설): progress 1 must pair 550411006.cpk with 550411100.cpk (not drop it!)
+            p1214 = _pair_by_progress(jp_compat._map_event_resources('1214001'))
+            self.assertEqual(p1214['0'], [('200', '550420500.cpk'), ('300', '550420501.cpk')])
+            self.assertEqual(p1214['1'], [('200', '550411100.cpk'), ('300', '550411006.cpk')])
+
+            # 1940115 & mission 6034012 (Season 4 격랑의 해안): progress 0 must pair 554141108.cpk with 554140200.cpk
+            for rows in (jp_compat._map_event_resources('1940115'), jp_compat._mission_multi_scene_resources('6034012')[0]):
+                p1940 = _pair_by_progress(rows)
+                self.assertEqual(p1940['0'], [('200', '554140200.cpk'), ('300', '554141108.cpk')])
+                self.assertEqual(p1940['1'], [('200', '554140100.cpk'), ('300', '554140109.cpk')])
+
+            # 6056018 (Season 5 라스트배틀2): progress 2 must pair 555070801.cpk with explicit override 555070500.cpk
+            p6056 = _pair_by_progress(jp_compat._mission_multi_scene_resources('6056018')[0])
+            self.assertEqual(p6056['0'], [('200', '555070600.cpk'), ('300', '555070601.cpk')])
+            self.assertEqual(p6056['1'], [('200', '555070700.cpk'), ('300', '555070701.cpk')])
+            self.assertEqual(p6056['2'], [('200', '555070500.cpk'), ('300', '555070801.cpk')])
+
+            # Full scan of all 1,984 F_MAP_EVENT_MST rows + all multi-scene F_MISSION_MST rows vs 1b8176f8 baseline
+            def _snapshot_all(missions_dict):
+                jp_compat._MAP_EVENT_RES_CACHE = None
+                jp_compat._MISSION_MULTI_RES_CACHE = None
+                map_events, resources = jp_compat._load_resource_lookup()
+                me_snap = {}
+                multi_events = 0
+                for eid, row in map_events.items():
+                    if eid == '__rows__' or not isinstance(row, dict):
+                        continue
+                    rows = jp_compat._map_event_resources(eid)
+                    me_snap[eid] = rows
+                    maps, scenes, _ = jp_compat._resolve_assets(str(row.get('q4f9IdMs') or '').split(','), resources)
+                    if len(scenes) >= 2:
+                        multi_events += 1
+                mi_snap = {}
+                for mid, row in missions_dict.items():
+                    if mid == '__rows__' or not isinstance(row, dict):
+                        continue
+                    rows, is_story = jp_compat._mission_multi_scene_resources(mid)
+                    if rows:
+                        mi_snap[mid] = (rows, is_story)
+                return me_snap, multi_events, mi_snap
+
+            missions_jp = ps._load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6')
+            cur_me, multi_cnt, cur_mi = _snapshot_all(missions_jp)
+            self.assertEqual(len(cur_me), 1984)
+            self.assertEqual(multi_cnt, 40)
+            self.assertGreaterEqual(len(cur_mi), 114)
+
+            # Verify 0 dropped maps across all 40 multi-scene F_MAP_EVENT_MST rows
+            map_events, resources = jp_compat._load_resource_lookup()
+            for eid, row in map_events.items():
+                if eid == '__rows__' or not isinstance(row, dict):
+                    continue
+                maps, scenes, _ = jp_compat._resolve_assets(str(row.get('q4f9IdMs') or '').split(','), resources)
+                if len(scenes) < 2:
+                    continue
+                used = {r['pJ56sAEo'] for r in cur_me[eid] if r.get('dX0SkK3j') == '200'}
+                for m in maps:
+                    self.assertIn(m['pJ56sAEo'], used, f'F_MAP_EVENT_MST {eid} dropped map {m["pJ56sAEo"]}')
+
+            # Compare against 1b8176f8 baseline (without the 3 surgical overrides)
+            saved = {k: jp_compat._SCENE_MAP_OVERRIDES.pop(k) for k in new_override_keys}
+            try:
+                base_me, _, base_mi = _snapshot_all(missions_jp)
+            finally:
+                jp_compat._SCENE_MAP_OVERRIDES.update(saved)
+
+            changed_me = {eid for eid in cur_me if cur_me[eid] != base_me[eid]}
+            changed_mi = {mid for mid in cur_mi if cur_mi[mid] != base_mi.get(mid)}
+            self.assertEqual(changed_me, {'1214001', '1940115'})
+            self.assertEqual(changed_mi, {'6034012', '6056018'})
+        finally:
+            ps.MST_DIR = old_mst
+            jp_compat._MAP_EVENT_RES_CACHE, jp_compat._MISSION_MULTI_RES_CACHE = old_cache
+
+    def test_11_rb_matching_dgg4cy0f_never_returns_none_and_clears_stale_active(self):
+        import jp_arena
+        import exvius_actions_arena as eaa
+        import exvius_arena as ar
+
+        p = _fresh_player()
+        jp_arena.install()
+
+        # 1. Invalid target with spec=None (as capture_server sends for DgG4Cy0F / mn5cHaJ0) must NOT return None or bare {}
+        res_bad = ea.HANDLERS['DgG4Cy0F'](None, {'N7Bd3IuL': [{'fP8Nv0KZ': 'bad'}]})
+        self.assertIsInstance(res_bad, dict)
+        self.assertTrue(res_bad, 'DgG4Cy0F refusal must not return bare {}')
+        self.assertIn('DW0rgk3C', res_bad)
+
+        # 1b. Empty plaintext ("") with spec=None through reply_pipeline must NEVER return None or bare {}
+        res_empty_pt = cs.reply_pipeline(None, reply_id='DgG4Cy0F', plaintext='', mid=None, spec_key='DgG4Cy0F')
+        self.assertIsInstance(res_empty_pt, dict)
+        self.assertTrue(res_empty_pt, 'DgG4Cy0F with empty plaintext must not return bare {}')
+        self.assertIn('DW0rgk3C', res_empty_pt)
+
+        # 2. Stale active Arena battle with a different target must be cleared so matching a new rival succeeds cleanly
+        entry_out = ea.HANDLERS['f8kXGWy0']({}, {})
+        self.assertIn('Tr9m32i1', entry_out)
+        model = ar._model()
+        cands = list((model.get('candidates') or {}).keys())
+        self.assertGreaterEqual(len(cands), 2)
+        model['active'] = {'target': cands[0], 'rival': '1:100000102:100000102:1:100-0:10-0:10-0:10-0:10-0:10-0:1:::::0:0:1', 'summary': {'fP8Nv0KZ': cands[0]}, 'initiative': '1'}
+        ar._save(model)
+
+        req_match = {
+            'yT12twnc': [{'S3rek7hC': model['season_id'], 'o8RDmSI9': model['season_id']}],
+            'N7Bd3IuL': [{'fP8Nv0KZ': cands[1]}],
+        }
+        res_ok = ea.HANDLERS['DgG4Cy0F'](None, req_match)
+        self.assertIsInstance(res_ok, dict)
+        self.assertIn('DW0rgk3C', res_ok)
+        self.assertEqual(res_ok['DW0rgk3C'][0]['uC8E0opI'], '1')
+        self.assertEqual(res_ok['N7Bd3IuL'][0]['fP8Nv0KZ'], cands[1])
 
 
 if __name__ == '__main__':

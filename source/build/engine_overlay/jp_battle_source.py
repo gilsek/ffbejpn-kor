@@ -30,7 +30,8 @@ _authored_cache: dict | None = None
 _jp_break_cache: dict[str, dict] | None = None
 _jp_ai_fixes_cache: dict[str, dict] | None = None
 _gl_remap_cache: tuple[tuple[str, int | None, int | None], dict] | None = None
-_gl_cow_meta_cache: dict | None = None
+_gl_cow_meta_cache: tuple[tuple[str, int | None, int | None], dict] | None = None
+_gl_battle_text_ko_cache: tuple[tuple[str, int | None, int | None], dict] | None = None
 _gl_encounters_raw_cache: dict | None = None
 
 _RAID_INCREASE_NORMALIZE_AREAS = frozenset({'6380', '6390', '6410', '6530'})
@@ -74,6 +75,38 @@ _DEFAULT_AI_ORIG_TO_NEW = {
 }
 
 _BRACKET_RE = re.compile(r'\[([^\[\]]+)\]')
+_KILLER_COLON_RE = re.compile(r'^(\d+):(\d+)$')
+_KILLER_PAIR_OPS = frozenset({'92', '93', '153', '154'})
+_MST_TOKEN_RE = re.compile(r'MST_[A-Z0-9_]+')
+_MST_SKILL_NAME_RE = re.compile(r'^MST_MONSTER_SKILL_NAME_(\d+)$')
+
+# `Wp39QX52.Ha9G5sCS` is parsed natively by BattleUnit::procCommand / callSkillFromSkill:
+#   '@' separates one parameter blob per entry in `2kq0BpnD`,
+#   ',' separates the fields inside a blob,
+#   '&' joins the two halves of a killer `race&pct` pair,
+#   ':' separates `race:pct` before align_ha9g5scs_to_ops rewrites it.
+# Korean display text substituted into Ha9G5sCS must never smuggle any of these characters,
+# otherwise split() counts drift and the engine indexes past the vector (OOB read/crash).
+# Keep the structure 100% invariant by folding every delimiter to a middle dot (U+00B7),
+# a character already used throughout jp_monster_skills_ko.json / gl_battle_text_ko.json.
+_HA9_DELIMITERS = (',', '@', '&', ':')
+_HA9_DELIMITER_SAFE = str.maketrans({ch: '\u00b7' for ch in _HA9_DELIMITERS})
+
+
+def _same_delimiter_counts(original: str, replaced: str) -> bool:
+    """True when `replaced` keeps every Ha9G5sCS delimiter count of `original`."""
+    return all(original.count(ch) == replaced.count(ch) for ch in _HA9_DELIMITERS)
+
+
+def sanitize_ha9_text(text: str) -> str:
+    """Fold Ha9G5sCS parser delimiters (`,` `@` `&` `:`) to a middle dot.
+
+    Display text injected into `Ha9G5sCS` must not change `split(',')` / `split('@')` /
+    `split('&')` counts, so every delimiter becomes U+00B7 instead of being parsed as syntax.
+    """
+    if not isinstance(text, str) or not text:
+        return text
+    return text.translate(_HA9_DELIMITER_SAFE)
 
 # Complete F_MISSION_PHASE_MST defaults (matches JP F_MISSION_PHASE_MST.tsv & complete event_encounters rows).
 # MissionPhaseMst::MissionPhaseMst() only zeroes up to +0xd8, leaving +0xdc (m_turnLimit <- k6Y8ysMA)
@@ -203,15 +236,177 @@ def _load_gl_remap() -> dict:
 
 def _load_cow_meta() -> dict:
     global _gl_cow_meta_cache
-    if _gl_cow_meta_cache is None:
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gl_cow_rewards.json')
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gl_cow_rewards.json')
+    sig = _file_sig(path)
+    if _gl_cow_meta_cache is not None and _gl_cow_meta_cache[0] == sig:
+        return _gl_cow_meta_cache[1]
+    meta: dict = {}
+    if sig[1] is not None:
         try:
             with open(path, encoding='utf-8') as fh:
                 doc = json.load(fh)
-            _gl_cow_meta_cache = doc.get('mission_to_cow') if isinstance(doc, dict) else {}
+            if isinstance(doc, dict) and isinstance(doc.get('mission_to_cow'), dict):
+                meta = doc['mission_to_cow']
         except (OSError, ValueError, TypeError):
-            _gl_cow_meta_cache = {}
-    return _gl_cow_meta_cache
+            meta = {}
+    _gl_cow_meta_cache = (sig, meta)
+    return meta
+
+
+def _load_gl_battle_text_ko() -> dict:
+    """Load `gl_battle_text_ko.json` beside this module with mtime/size caching."""
+    global _gl_battle_text_ko_cache
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gl_battle_text_ko.json')
+    sig = _file_sig(path)
+    if _gl_battle_text_ko_cache is not None and _gl_battle_text_ko_cache[0] == sig:
+        return _gl_battle_text_ko_cache[1]
+    empty = {
+        'monsters_by_id': {},
+        'monsters_by_name': {},
+        'skills_by_id': {},
+        'skills_by_name': {},
+        'param_tokens': {},
+    }
+    parsed = empty
+    if sig[1] is not None:
+        try:
+            with open(path, encoding='utf-8') as fh:
+                doc = json.load(fh)
+            if isinstance(doc, dict):
+                parsed = {
+                    k: (doc.get(k) if isinstance(doc.get(k), dict) else {})
+                    for k in empty
+                }
+        except (OSError, ValueError, TypeError):
+            parsed = empty
+    _gl_battle_text_ko_cache = (sig, parsed)
+    return parsed
+
+
+def localize_gl_battle_bundle(
+    bundle: dict,
+    *,
+    orig_part_mon_ids: dict[int, str] | None = None,
+    orig_skill_ids: dict[int, str] | None = None,
+) -> dict:
+    """Localize GL/CoW monster names (wbet57nF, bV34YIJQ), skill cast names (Wp39QX52.G4L0YIB2),
+    and raw MST_* placeholder tokens in Wp39QX52.Ha9G5sCS to Korean in place."""
+    if not isinstance(bundle, dict):
+        return bundle
+    text_ko = _load_gl_battle_text_ko()
+    mon_by_id = text_ko['monsters_by_id']
+    mon_by_name = text_ko['monsters_by_name']
+    sk_by_id = text_ko['skills_by_id']
+    sk_by_name = text_ko['skills_by_name']
+    param_tokens = text_ko['param_tokens']
+    if not (mon_by_id or mon_by_name or sk_by_id or sk_by_name or param_tokens):
+        return bundle
+
+    def _replace_mst_tokens(val: str, *, ha9: bool = False) -> str:
+        """Swap raw `MST_*` placeholder tokens for Korean display text.
+
+        `ha9=True` marks a `Wp39QX52.Ha9G5sCS` parameter blob, where the native parser splits on
+        `@`/`,`/`&`/`:`. In that context only delimiter-free text may be substituted, so every
+        delimiter is folded to a middle dot and the delimiter counts are re-verified against the
+        original string; on any mismatch the raw token is kept rather than corrupting the blob.
+        """
+        if 'MST_' not in val:
+            return val
+
+        def _safe(text: str) -> str:
+            return sanitize_ha9_text(text) if ha9 else text
+
+        def _repl(match):
+            tok = match.group(0)
+            hit = param_tokens.get(tok)
+            if hit:
+                return _safe(hit)
+            m_sk = _MST_SKILL_NAME_RE.match(tok)
+            if m_sk:
+                sk_hit = sk_by_id.get(m_sk.group(1))
+                if sk_hit:
+                    return _safe(sk_hit)
+            return tok
+
+        out = _MST_TOKEN_RE.sub(_repl, val)
+        if ha9 and not _same_delimiter_counts(val, out):
+            return val
+        return out
+
+    for grp in ('wbet57nF', 'bV34YIJQ'):
+        rows = bundle.get(grp)
+        if not isinstance(rows, list):
+            continue
+        for idx, row in enumerate(rows):
+            if not isinstance(row, dict):
+                continue
+            raw_name = row.get('G4L0YIB2')
+            if not isinstance(raw_name, str) or not raw_name:
+                continue
+            orig_id = orig_part_mon_ids.get(idx) if (grp == 'bV34YIJQ' and orig_part_mon_ids) else None
+            cur_id = str(row.get('xqartN26') or '')
+            ko = (
+                (mon_by_id.get(orig_id) if orig_id else None)
+                or (mon_by_id.get(cur_id) if cur_id else None)
+                or mon_by_name.get(raw_name)
+            )
+            if ko:
+                row['G4L0YIB2'] = ko
+            elif 'MST_' in raw_name:
+                row['G4L0YIB2'] = _replace_mst_tokens(raw_name)
+
+    sk_rows = bundle.get('Wp39QX52')
+    if isinstance(sk_rows, list):
+        for idx, sk in enumerate(sk_rows):
+            if not isinstance(sk, dict):
+                continue
+            orig_sid = orig_skill_ids.get(idx) if orig_skill_ids else None
+            cur_sid = str(sk.get('6E5u1xrs') or '')
+            raw_name = sk.get('G4L0YIB2')
+            if isinstance(raw_name, str) and raw_name:
+                ko = (
+                    (sk_by_id.get(orig_sid) if orig_sid else None)
+                    or (sk_by_id.get(cur_sid) if cur_sid else None)
+                    or sk_by_name.get(raw_name)
+                )
+                if ko:
+                    sk['G4L0YIB2'] = ko
+                elif 'MST_' in raw_name:
+                    sk['G4L0YIB2'] = _replace_mst_tokens(raw_name)
+            ha9 = sk.get('Ha9G5sCS')
+            if isinstance(ha9, str) and 'MST_' in ha9:
+                sk['Ha9G5sCS'] = _replace_mst_tokens(ha9, ha9=True)
+
+    return bundle
+
+
+def cow_progressive_bg_id(raw_area_id: str, tier: int) -> str:
+    """Return CoW 5-tier progressive battle BG ID (S06 9500: 1000060..64, others: 1000052..56)."""
+    t = max(1, min(5, int(tier)))
+    return str(1000059 + t) if str(raw_area_id) == '9500' else str(1000051 + t)
+
+
+def _cow_mission_info(
+    new_mid: str | None = None,
+    orig_mid: str | None = None,
+    remap: dict | None = None,
+) -> dict | None:
+    cow_meta = _load_cow_meta()
+    if not cow_meta:
+        return None
+    for cand in (new_mid, orig_mid):
+        if cand is not None:
+            info = cow_meta.get(str(cand))
+            if isinstance(info, dict):
+                return info
+    if orig_mid is not None:
+        rm = _load_gl_remap() if remap is None else remap
+        mapped = (rm.get('mission_orig_to_new') or {}).get(str(orig_mid))
+        if mapped:
+            info = cow_meta.get(str(mapped))
+            if isinstance(info, dict):
+                return info
+    return None
 
 
 def normalize_ha9g5scs(val):
@@ -239,6 +434,54 @@ def normalize_ha9g5scs(val):
             break
         out = nxt
     return out
+
+
+def align_ha9g5scs_to_ops(ha9_val, ops_val):
+    """Normalize Wp39QX52.Ha9G5sCS for JP BattleUnit::callSkillFromSkill & procCommand:
+      1. Convert Python list syntax (`[5, 50]`) into JP `&`-separated syntax (`5&50`).
+      2. For killer ops (92/93/153/154), convert any `race:pct` colon token in killer slots to `race&pct`
+         matching native JP F_ABILITY_MST (`4&125,5&125,-1,...`).
+      3. Pad `@`-delimited parameter segments with `'0'` whenever C++ split count < `len(2kq0BpnD.split('@'))`
+         (fixes S28 901977/901978 `2kq0BpnD="0", Ha9G5sCS=""` OOB read in callSkillFromSkill 0x1357df8).
+    """
+    norm = normalize_ha9g5scs(ha9_val)
+    if norm is None:
+        norm = ''
+    elif not isinstance(norm, str):
+        norm = str(norm)
+
+    ops_s = '' if ops_val is None else str(ops_val).strip()
+    if not ops_s:
+        return norm
+    ops_list = [tok.strip() for tok in ops_s.split('@')]
+    # Match C++ CommonUtils::split("", '@') -> empty vector (size 0), not Python [""] (size 1).
+    par_list = norm.split('@') if norm != '' else []
+    changed = False
+
+    if len(par_list) < len(ops_list):
+        par_list.extend(['0'] * (len(ops_list) - len(par_list)))
+        changed = True
+
+    for idx, op in enumerate(ops_list):
+        seg = par_list[idx]
+        if seg == '':
+            par_list[idx] = '0'
+            changed = True
+            continue
+        if op in _KILLER_PAIR_OPS and ':' in seg:
+            fields = seg.split(',')
+            slot_limit = 8 if op in ('92', '93') else 6
+            seg_changed = False
+            for fi in range(min(slot_limit, len(fields))):
+                m = _KILLER_COLON_RE.match(fields[fi].strip())
+                if m:
+                    fields[fi] = f'{m.group(1)}&{m.group(2)}'
+                    seg_changed = True
+            if seg_changed:
+                par_list[idx] = ','.join(fields)
+                changed = True
+
+    return '@'.join(par_list) if changed else norm
 
 
 def _rewrite_reward_csv(raw_csv, reward_by_kind: dict[int, dict[str, str]]):
@@ -281,6 +524,23 @@ def rewrite_gl_bundle(bundle: dict, new_mid: str, remap: dict | None = None) -> 
                     row['qo3PECw6'] = mid_s
     ensure_mission_phase_defaults(out)
 
+    # 1b. Replace hardcoded Earth Shrine BG ('100022') on CoW missions with 5-tier progressive CoW BG
+    cow_info = _cow_mission_info(new_mid=mid_s, remap=rm)
+    if isinstance(cow_info, dict):
+        cow_bg = str(cow_info.get('battle_bg_id') or '').strip()
+        if not cow_bg and cow_info.get('raw_area_id') and cow_info.get('tier') is not None:
+            try:
+                cow_bg = cow_progressive_bg_id(str(cow_info['raw_area_id']), int(cow_info['tier']))
+            except (TypeError, ValueError):
+                cow_bg = ''
+        if cow_bg:
+            for arr_key in ('an6TB4WS', '1IfDqR4n'):
+                rows = out.get(arr_key)
+                if isinstance(rows, list):
+                    for row in rows:
+                        if isinstance(row, dict):
+                            row['DYTx1Is3'] = cow_bg
+
     area_map = rm.get('area_orig_to_new') or {}
     dungeon_map = rm.get('dungeon_orig_to_new') or {}
     reward_by_kind = rm.get('reward_by_kind') or {}
@@ -315,14 +575,17 @@ def rewrite_gl_bundle(bundle: dict, new_mid: str, remap: dict | None = None) -> 
     mon_map = rm.get('monster_orig_to_new') or {}
     part_map = rm.get('monster_part_orig_to_new') or {}
     ss_map = rm.get('skill_set_orig_to_new') or {}
+    orig_part_mon_ids: dict[int, str] = {}
     if isinstance(out.get('bV34YIJQ'), list):
-        for part in out['bV34YIJQ']:
+        for idx, part in enumerate(out['bV34YIJQ']):
             if not isinstance(part, dict):
                 continue
             ai = str(part.get('8a6gAwN9') or '')
             if ai in ai_map:
                 part['8a6gAwN9'] = ai_map[ai]
             mid_mon = str(part.get('xqartN26') or '')
+            if mid_mon:
+                orig_part_mon_ids[idx] = mid_mon
             if mid_mon in mon_map:
                 part['xqartN26'] = mon_map[mid_mon]
             pid_mon = str(part.get('6Yc4RkdM') or '')
@@ -343,17 +606,28 @@ def rewrite_gl_bundle(bundle: dict, new_mid: str, remap: dict | None = None) -> 
     # 6. Rewrite skill/ability IDs and normalize Ha9G5sCS in Wp39QX52
     sk_map = rm.get('skill_orig_to_new') or {}
     ab_map = rm.get('ability_orig_to_new') or {}
+    orig_skill_ids: dict[int, str] = {}
     if isinstance(out.get('Wp39QX52'), list):
-        for sk in out['Wp39QX52']:
+        for idx, sk in enumerate(out['Wp39QX52']):
             if not isinstance(sk, dict):
                 continue
             sid = str(sk.get('6E5u1xrs') or '')
+            if sid:
+                orig_skill_ids[idx] = sid
             if sid in sk_map:
                 sk['6E5u1xrs'] = sk_map[sid]
             elif sid in ab_map:
                 sk['6E5u1xrs'] = ab_map[sid]
-            if 'Ha9G5sCS' in sk:
-                sk['Ha9G5sCS'] = normalize_ha9g5scs(sk['Ha9G5sCS'])
+            if 'Ha9G5sCS' in sk or '2kq0BpnD' in sk:
+                sk['Ha9G5sCS'] = align_ha9g5scs_to_ops(sk.get('Ha9G5sCS', ''), sk.get('2kq0BpnD', ''))
+
+    # 7. Localize GL/CoW monster names (wbet57nF/bV34YIJQ), enemy skill cast banners (Wp39QX52.G4L0YIB2),
+    # and embedded MST_* placeholder tokens in Wp39QX52.Ha9G5sCS to Korean.
+    localize_gl_battle_bundle(
+        out,
+        orig_part_mon_ids=orig_part_mon_ids,
+        orig_skill_ids=orig_skill_ids,
+    )
 
     return out
 
@@ -368,8 +642,7 @@ def resolve_cow_target_level(clash_scale: dict | None, orig_mid: str | None = No
         except (TypeError, ValueError):
             tier = None
     if tier is None:
-        cow_meta = _load_cow_meta()
-        info = cow_meta.get(str(new_mid or '')) or cow_meta.get(str(orig_mid or ''))
+        info = _cow_mission_info(new_mid=new_mid, orig_mid=orig_mid)
         if isinstance(info, dict) and info.get('tier') is not None:
             try:
                 tier = int(info['tier'])
@@ -393,7 +666,7 @@ def resolve_cow_target_level(clash_scale: dict | None, orig_mid: str | None = No
 
 def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
                            orig_mid: str | None = None, new_mid: str | None = None) -> dict:
-    """Apply CoW Tier 1~5 dynamic scaling (Lv.15/35/60/80/99) to enemy HP/MP/ATK/DEF/MAG/SPR."""
+    """Apply CoW Tier 1~5 dynamic scaling (Lv.15/35/60/80/99) and Lv.51+ Form-2 sprite swap."""
     if not isinstance(bundle, dict) or not isinstance(bundle.get('bV34YIJQ'), list):
         return bundle
     level = resolve_cow_target_level(clash_scale, orig_mid=orig_mid, new_mid=new_mid)
@@ -404,10 +677,14 @@ def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
         if not isinstance(row, dict):
             continue
         try:
-            reference = max(1, int(row.get('7wV3QZ80') or 99))
+            reference = int(row.get('7wV3QZ80') or 99)
         except (TypeError, ValueError):
             reference = 99
-        if reference > 1 and level != reference:
+        if reference <= 1:
+            # S02 Osta (7101) stores reference level 1 with Lv.99 baseline stats (HP 100M / ATK 200);
+            # normalize to Lv.99 so T1..T5 scale monotonically without skipping or int32 overflow.
+            reference = 99
+        if level != reference:
             try:
                 hp = int(row.get('fh31sk7B') or 0)
             except (TypeError, ValueError):
@@ -423,6 +700,17 @@ def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
                     if val > 0:
                         row[token] = str(max(1, val * level // reference))
         row['7wV3QZ80'] = str(level)
+
+    # Swap single-boss Form-1 (< Lv.51) / Form-2 (>= Lv.51) sprite on wbet57nF
+    cow_info = _cow_mission_info(new_mid=new_mid, orig_mid=orig_mid)
+    if isinstance(cow_info, dict) and isinstance(out.get('wbet57nF'), list):
+        f1 = str(cow_info.get('form1_sprite') or '').strip()
+        f2 = str(cow_info.get('form2_sprite') or '').strip()
+        if f1 and f2:
+            target_sprite = f2 if level >= 51 else f1
+            for mon in out['wbet57nF']:
+                if isinstance(mon, dict):
+                    mon['V9j8wJcC'] = target_sprite
     return out
 
 
@@ -449,6 +737,8 @@ def _is_ported_gl_mission(mid: str, remap: dict) -> bool:
     if mid_s in (remap.get('mission_new_to_orig') or {}):
         return True
     if mid_s in (remap.get('ported_gl_missions') or ()):
+        return True
+    if mid_s in _load_cow_meta():
         return True
     try:
         from player_state import mission_row
@@ -641,8 +931,8 @@ def _assemble_gl_bundle(bc, inner_assemble, mid: str, lookup_mid: str, authored:
     entry = _raw_event_encounter_entry(bc, lookup_mid)
     if entry is not None and isinstance(entry.get('bundle'), dict):
         cand_bundle = copy.deepcopy(entry['bundle'])
-        if entry.get('clash_scale'):
-            cand_bundle = apply_cow_tier_scaling(cand_bundle, entry['clash_scale'],
+        if entry.get('clash_scale') or _cow_mission_info(new_mid=mid, orig_mid=lookup_mid, remap=remap):
+            cand_bundle = apply_cow_tier_scaling(cand_bundle, entry.get('clash_scale'),
                                                  orig_mid=lookup_mid, new_mid=mid)
         cand_bundle = bc.wire_bundle(cand_bundle, authored)
         cand_bundle = rewrite_gl_bundle(cand_bundle, mid, remap)

@@ -486,12 +486,206 @@ static inline int morale_despair_ready(int cur_morale, int max_morale, int thres
   return enemy_m >= threshold;
 }
 
+// CoW Fix #3A: Pick the FIRST unused, ready Enemy Despair slot for this enemy turn (at most 1 per loopBattle tick,
+// matching GL 9.0.0 MoraleBarManager::useNextEnemySkill @ 0x239a768). Returns slot index 0..7 or -1 if none ready.
+static inline int morale_despair_pick_next(int cur_morale, int max_morale, const int32_t *thresholds,
+                                           const uint8_t *cds, uint8_t used_mask, int count) {
+  int i;
+  if (!thresholds || !cds || count <= 0 || max_morale <= 0) return -1;
+  if (count > 8) count = 8;
+  for (i = 0; i < count; i++) {
+    if (used_mask & (uint8_t)(1u << i)) continue;
+    if (morale_despair_ready(cur_morale, max_morale, (int)thresholds[i], (int)cds[i])) return i;
+  }
+  return -1;
+}
+
+// CoW Fix #3A: Gate Enemy Despair execution inside BattleScene::loopBattle (matching GL states 0x60->0x61->0x08).
+// Returns:
+//   -1 = abort/clear pending turn (not active, not pending, or no longer Enemy Turn == 2),
+//    0 = wait (busy, DamageList active, or Bishamon VFX active within safety timeout),
+//    1 = ready to execute at most ONE Enemy Despair skill on this loopBattle tick.
+static inline int morale_despair_can_tick(int active, int pending_turn, int action_busy, int now_turn, int dmg_cnt,
+                                          int bish_cnt, int wait_ticks, int max_wait_ticks) {
+  if (!active || !pending_turn || now_turn != 2) return -1;
+  if (action_busy || dmg_cnt > 0) return 0;
+  if (bish_cnt > 0 && (max_wait_ticks <= 0 || wait_ticks < max_wait_ticks)) return 0;
+  return 1;
+}
+
+// CoW Fix #3B: JP BattleUnit::procCommand handles opcodes <= 0xb0 (176) across its 4 switch tables; any op >= 1000
+// cleanly falls into the harmless default branch (0x133208c -> 0x1332888 BattleUnit::checkReserveState()) without
+// executing any unintended JP opcode. Non-delegated GL-only active opcodes MUST fall through so the epilogue runs.
+static inline int morale_op_should_run_orig_epilogue(int op) {
+  return (op >= 1000 && morale_is_gl_active_op(op)) ? 1 : 0;
+}
+
 // Player Will is ready when cd==0 && cur_morale >= threshold.
 static inline int morale_will_ready(int cur_morale, int max_morale, int threshold, int cur_cd) {
   int c;
   if (max_morale <= 0 || cur_cd > 0) return 0;
   c = morale_clampi(cur_morale, 0, max_morale);
   return c >= threshold;
+}
+
+// F_MORALE_BONUS_RULE_MST ("5:1,5:1,5:1,5:1" player, "0,0,0,0" enemy; GL MoraleBonusRuleMst::getBuffPer @ 0x1c843d0):
+// Player units gain +(morale_pct - 100) / 5 % ATK/DEF/MAG/SPR when morale > 100% (up to +20% at 200%).
+static inline int morale_passive_stat_bonus(int cur_morale, int max_morale, int is_player) {
+  int pct;
+  if (!is_player || max_morale <= 0) return 0;
+  pct = morale_pct(cur_morale, max_morale);
+  if (pct <= 100) return 0;
+  return (pct - 100) / 5;
+}
+
+static inline int64_t morale_apply_passive_stat_bonus(int64_t total_stat, int64_t base_stat, int bonus_pct) {
+  if (total_stat <= 0 || base_stat <= 0 || bonus_pct <= 0) return total_stat;
+  return total_stat + (base_stat * (int64_t)bonus_pct) / 100;
+}
+
+// Sort Will skill indices [0..count-1] by threshold ascending (stable insertion sort; count <= 8).
+static inline int morale_will_sort_indices(const int32_t *thresholds, int count, int *out_order) {
+  int i, j;
+  if (!thresholds || !out_order || count <= 0) return 0;
+  if (count > 8) count = 8;
+  for (i = 0; i < count; i++) out_order[i] = i;
+  for (i = 1; i < count; i++) {
+    int key = out_order[i];
+    int32_t kt = thresholds[key];
+    j = i - 1;
+    while (j >= 0 && thresholds[out_order[j]] > kt) {
+      out_order[j + 1] = out_order[j];
+      j--;
+    }
+    out_order[j + 1] = key;
+  }
+  return count;
+}
+
+static inline int morale_will_ready_count(int cur_morale, int max_morale, const int32_t *thresholds,
+                                          const uint8_t *cds, int count) {
+  int i, ready = 0;
+  if (!thresholds || !cds || count <= 0 || max_morale <= 0) return 0;
+  if (count > 8) count = 8;
+  for (i = 0; i < count; i++) {
+    if (morale_will_ready(cur_morale, max_morale, (int)thresholds[i], (int)cds[i])) ready++;
+  }
+  return ready;
+}
+
+// Compact HUD "[사기스킬 N]" pill badge placed right below the right side of the Morale Bar (640px design width).
+static inline void morale_badge_rect(int win_height, float *out_x, float *out_y, float *out_w, float *out_h) {
+  float oy = morale_bar_offset_y(win_height);
+  if (out_x) *out_x = 468.0f;
+  if (out_y) *out_y = oy + 46.0f;
+  if (out_w) *out_w = 152.0f;
+  if (out_h) *out_h = 28.0f;
+}
+
+// Pure layout & hit-testing for the native Korean Morale Will selection modal popup (640px design width).
+enum {
+  MORALE_HIT_CLOSE = -1,       // Close button or outside panel -> close popup
+  MORALE_HIT_PANEL_IDLE = -2,  // Inside panel header/padding -> ignore (do not close or pass through)
+};
+
+typedef struct {
+  int nrows;
+  float panel_x, panel_y, panel_w, panel_h;
+  float header_h;
+  float row_x, row_w, row_h, row_gap;
+  float row_y[8];
+  float close_x, close_y, close_w, close_h;
+} morale_popup_layout;
+
+static inline void morale_popup_compute_layout(int win_width, int win_height, int nrows, morale_popup_layout *lay) {
+  float ww = (win_width > 0) ? (float)win_width : 640.0f;
+  float wh = (win_height > 0) ? (float)win_height : 1136.0f;
+  float header_h = 78.0f;
+  float row_h = 74.0f;
+  float row_gap = 6.0f;
+  float pad_top = 8.0f;
+  float pad_bot = 8.0f;
+  float footer_h = 54.0f;
+  float rows_h;
+  int i;
+
+  if (!lay) return;
+  if (nrows < 0) nrows = 0;
+  if (nrows > 8) nrows = 8;
+  lay->nrows = nrows;
+  lay->panel_w = (ww >= 600.0f) ? 580.0f : (ww - 24.0f);
+  lay->panel_x = (ww - lay->panel_w) * 0.5f;
+  lay->header_h = header_h;
+  lay->row_x = lay->panel_x + 12.0f;
+  lay->row_w = lay->panel_w - 24.0f;
+  lay->row_h = row_h;
+  lay->row_gap = row_gap;
+  rows_h = (nrows > 0) ? ((float)nrows * row_h + (float)(nrows - 1) * row_gap) : 0.0f;
+  lay->panel_h = header_h + pad_top + rows_h + pad_bot + footer_h;
+  lay->panel_y = (wh - lay->panel_h) * 0.5f;
+  if (lay->panel_y < 80.0f) lay->panel_y = 80.0f;
+  for (i = 0; i < nrows; i++) {
+    lay->row_y[i] = lay->panel_y + header_h + pad_top + (float)i * (row_h + row_gap);
+  }
+  lay->close_w = 180.0f;
+  lay->close_h = 38.0f;
+  lay->close_x = lay->panel_x + (lay->panel_w - lay->close_w) * 0.5f;
+  lay->close_y = lay->panel_y + lay->panel_h - footer_h + (footer_h - lay->close_h) * 0.5f;
+}
+
+static inline int morale_rect_contains(float rx, float ry, float rw, float rh, float px, float py) {
+  return px >= rx && px <= rx + rw && py >= ry && py <= ry + rh;
+}
+
+static inline int morale_popup_hit_test(const morale_popup_layout *lay, float px, float py) {
+  int i;
+  if (!lay) return MORALE_HIT_CLOSE;
+  if (!morale_rect_contains(lay->panel_x, lay->panel_y, lay->panel_w, lay->panel_h, px, py)) {
+    return MORALE_HIT_CLOSE;
+  }
+  if (morale_rect_contains(lay->close_x, lay->close_y, lay->close_w, lay->close_h, px, py)) {
+    return MORALE_HIT_CLOSE;
+  }
+  for (i = 0; i < lay->nrows; i++) {
+    if (morale_rect_contains(lay->row_x, lay->row_y[i], lay->row_w, lay->row_h, px, py)) {
+      return i;
+    }
+  }
+  return MORALE_HIT_PANEL_IDLE;
+}
+
+// Safe 4-field single-hit frame string ("frame:weight_pct:v2:v3") for BattleUnit::procCommand p9 (a9DvZ70c).
+// BattleUnit::getDamageList (JP 0x1365134) splits p9 by '-' then ':' and reads v[0..3] with no bounds check;
+// passing "0" caused OOB SIGSEGV (D1 76538a56bd) when Enemy Despair 915969 (op 40) ran getDamageList.
+#define MORALE_SAFE_P9_STR "0:100:0:0"
+
+// Validate that a procCommand p9 hit-frame string is safe for BattleUnit::getDamageList:
+// either empty "" (early-out at 0x13651c8) or every '-'-delimited entry has >= 4 ':'-delimited integers.
+static inline int morale_validate_hit_frame_p9(const char *s) {
+  size_t i = 0;
+  if (!s) return 0;
+  if (s[0] == '\0') return 1;
+  while (s[i] != '\0') {
+    int fields = 0;
+    while (1) {
+      int dummy = 0;
+      size_t start = i;
+      while (s[i] != '\0' && s[i] != ':' && s[i] != '-') i++;
+      if (i == start || !morale_parse_int_prefix(s + start, i - start, &dummy)) return 0;
+      fields++;
+      if (s[i] == ':') {
+        i++;
+        continue;
+      }
+      break;
+    }
+    if (fields < 4) return 0;
+    if (s[i] == '-') {
+      i++;
+      if (s[i] == '\0') return 0;
+    }
+  }
+  return 1;
 }
 
 static inline int morale_passive_action(int op) {

@@ -548,8 +548,195 @@ int main(void) {
     }
   }
 
+  // ---- CoW Fix #4: Passive stat bonus, popup layout/hit-test, Will gating, 40 KO descs, safe p9 ----------
+  {
+    // 1. F_MORALE_BONUS_RULE_MST passive stat bonus (+1% per +5% morale above 100%, up to +20%, player-only)
+    check_int("passive bonus 0% player", morale_passive_stat_bonus(0, 20000, 1), 0);
+    check_int("passive bonus 50% player", morale_passive_stat_bonus(5000, 20000, 1), 0);
+    check_int("passive bonus 100% player", morale_passive_stat_bonus(10000, 20000, 1), 0);
+    check_int("passive bonus 104% player", morale_passive_stat_bonus(10400, 20000, 1), 0);
+    check_int("passive bonus 105% player", morale_passive_stat_bonus(10500, 20000, 1), 1);
+    check_int("passive bonus 150% player", morale_passive_stat_bonus(15000, 20000, 1), 10);
+    check_int("passive bonus 199% player", morale_passive_stat_bonus(19900, 20000, 1), 19);
+    check_int("passive bonus 200% player", morale_passive_stat_bonus(20000, 20000, 1), 20);
+    check_int("passive bonus enemy 0%->0", morale_passive_stat_bonus(0, 20000, 0), 0);
+    check_int("passive bonus enemy 200%->0", morale_passive_stat_bonus(20000, 20000, 0), 0);
+    check_int("passive bonus max=0->0", morale_passive_stat_bonus(20000, 0, 1), 0);
+
+    // Apply passive stat bonus onto total stat using base stat (base=1000, total=3000, +20% -> 3200)
+    check_int("apply passive +20%", (int)morale_apply_passive_stat_bonus(3000, 1000, 20), 3200);
+    check_int("apply passive +10%", (int)morale_apply_passive_stat_bonus(3000, 850, 10), 3085);
+    check_int("apply passive +0%", (int)morale_apply_passive_stat_bonus(3000, 1000, 0), 3000);
+    check_int("apply passive total<=0", (int)morale_apply_passive_stat_bonus(0, 1000, 20), 0);
+
+    // 2. Will ascending threshold sort + ready count + cooldown gating
+    {
+      int32_t th[5] = {18000, 5000, 15000, 2000, 8000};
+      uint8_t cds[5] = {0, 2, 0, 0, 0};
+      int order[8];
+      int n = morale_will_sort_indices(th, 5, order);
+      check_int("will sort count", n, 5);
+      check_int("will sort[0]=idx3(2000)", order[0], 3);
+      check_int("will sort[1]=idx1(5000)", order[1], 1);
+      check_int("will sort[2]=idx4(8000)", order[2], 4);
+      check_int("will sort[3]=idx2(15000)", order[3], 2);
+      check_int("will sort[4]=idx0(18000)", order[4], 0);
+
+      // At cur=10000 (100%): idx3(2000,cd=0) and idx4(8000,cd=0) are ready; idx1(5000,cd=2) is on cooldown -> 2 ready
+      check_int("will ready @100% w/ cd", morale_will_ready_count(10000, 20000, th, cds, 5), 2);
+      // Clear cooldown on idx1 -> 3 ready
+      cds[1] = 0;
+      check_int("will ready @100% no cd", morale_will_ready_count(10000, 20000, th, cds, 5), 3);
+      // At cur=18000 (180%) -> all 5 ready
+      check_int("will ready @180%", morale_will_ready_count(18000, 20000, th, cds, 5), 5);
+      // At cur=1000 (10%) -> 0 ready
+      check_int("will ready @10%", morale_will_ready_count(1000, 20000, th, cds, 5), 0);
+
+      // Non-CoW default Will 5-skill set validity
+      check_int("default wills count=5", MORALE_DEFAULT_WILL_COUNT, 5);
+      for (int di = 0; di < MORALE_DEFAULT_WILL_COUNT; di++) {
+        const morale_action_skill *dsk = morale_action_skill_lookup(kMoraleDefaultWills[di].skill_id);
+        const morale_will_text *dwt = morale_will_text_lookup(kMoraleDefaultWills[di].skill_id);
+        check_int("default will has steps", dsk != NULL && dsk->is_despair == 0 && dsk->step_cnt > 0, 1);
+        check_int("default will has ko text", dwt != NULL && dwt->name_ko[0] != '\0' && dwt->desc_ko[0] != '\0', 1);
+      }
+    }
+
+    // 3. Popup layout & row hit-testing (16:9 640x1136 and tall 640x1386)
+    {
+      morale_popup_layout lay;
+      float bx = 0.0f, by = 0.0f, bw = 0.0f, bh = 0.0f;
+      int r;
+
+      morale_badge_rect(1136, &bx, &by, &bw, &bh);
+      check_float("badge x", bx, 468.0f);
+      check_float("badge y wh=1136", by, 153.0f);
+      check_float("badge w", bw, 152.0f);
+      check_float("badge h", bh, 28.0f);
+
+      morale_popup_compute_layout(640, 1136, 5, &lay);
+      check_int("popup nrows=5", lay.nrows, 5);
+      check_float("popup panel_w", lay.panel_w, 580.0f);
+      check_float("popup panel_x", lay.panel_x, 30.0f);
+      // Outside panel (top/bottom/left/right) -> MORALE_HIT_CLOSE
+      check_int("popup hit outside top", morale_popup_hit_test(&lay, 320.0f, lay.panel_y - 10.0f), MORALE_HIT_CLOSE);
+      check_int("popup hit outside left", morale_popup_hit_test(&lay, lay.panel_x - 5.0f, lay.panel_y + 100.0f),
+                MORALE_HIT_CLOSE);
+      check_int("popup hit outside bot", morale_popup_hit_test(&lay, 320.0f, lay.panel_y + lay.panel_h + 10.0f),
+                MORALE_HIT_CLOSE);
+      // Header inside panel -> MORALE_HIT_PANEL_IDLE
+      check_int("popup hit header idle", morale_popup_hit_test(&lay, 320.0f, lay.panel_y + 20.0f),
+                MORALE_HIT_PANEL_IDLE);
+      // Each row center -> exact row index 0..4
+      for (r = 0; r < 5; r++) {
+        check_int("popup hit row", morale_popup_hit_test(&lay, lay.row_x + 40.0f, lay.row_y[r] + lay.row_h * 0.5f), r);
+      }
+      // Close button center -> MORALE_HIT_CLOSE
+      check_int("popup hit close btn",
+                morale_popup_hit_test(&lay, lay.close_x + lay.close_w * 0.5f, lay.close_y + lay.close_h * 0.5f),
+                MORALE_HIT_CLOSE);
+
+      // Tall screen (640x1386) with 6 rows stays inside viewport
+      morale_popup_compute_layout(640, 1386, 6, &lay);
+      check_int("tall popup fits vertically", lay.panel_y >= 80.0f && lay.panel_y + lay.panel_h < 1386.0f, 1);
+      check_int("tall popup row 5 hit",
+                morale_popup_hit_test(&lay, lay.row_x + 10.0f, lay.row_y[5] + lay.row_h * 0.5f), 5);
+    }
+
+    // 4. All 40 Player Will skills have non-empty, accurate Korean names & descriptions (no placeholder text)
+    {
+      size_t i;
+      int will_cnt = 0;
+      check_int("kMoraleWillTexts count=40", (int)(sizeof(kMoraleWillTexts) / sizeof(kMoraleWillTexts[0])), 40);
+      for (i = 1; i < sizeof(kMoraleWillTexts) / sizeof(kMoraleWillTexts[0]); i++) {
+        if (kMoraleWillTexts[i - 1].skill_id >= kMoraleWillTexts[i].skill_id) {
+          printf("FAIL kMoraleWillTexts unsorted at idx=%zu\n", i);
+          g_fail++;
+        }
+      }
+      for (i = 0; i < sizeof(kMoraleActionSkills) / sizeof(kMoraleActionSkills[0]); i++) {
+        const morale_action_skill *sk = &kMoraleActionSkills[i];
+        if (sk->is_despair == 0) {
+          const morale_will_text *wt = morale_will_text_lookup(sk->skill_id);
+          will_cnt++;
+          if (!wt || !wt->name_ko || wt->name_ko[0] == '\0' || !wt->desc_ko || wt->desc_ko[0] == '\0') {
+            printf("FAIL missing Korean Will metadata for skill_id=%d\n", sk->skill_id);
+            g_fail++;
+          } else if (strstr(wt->desc_ko, "\xEC\x83\x81\xEC\x84\xB8 \xEC\x84\xA4\xEB\xAA\x85 \xEC\xB0\xB8\xEC\xA1\xB0") !=
+                     NULL) {
+            printf("FAIL placeholder description left for skill_id=%d\n", sk->skill_id);
+            g_fail++;
+          }
+        }
+      }
+      check_int("Player Will skills covered=40", will_cnt, 40);
+    }
+
+    // 5. Safe procCommand p9 hit-frame validation (D1 76538a56bd OOB SIGSEGV regression guard)
+    check_int("p9 MORALE_SAFE_P9_STR valid", morale_validate_hit_frame_p9(MORALE_SAFE_P9_STR), 1);
+    check_int("p9 empty valid", morale_validate_hit_frame_p9(""), 1);
+    check_int("p9 multi-hit valid", morale_validate_hit_frame_p9("42:50:2:2-50:50:2:2"), 1);
+    check_int("p9 legacy '0' REJECTED", morale_validate_hit_frame_p9("0"), 0);
+    check_int("p9 3-field REJECTED", morale_validate_hit_frame_p9("0:100:0"), 0);
+    check_int("p9 NULL REJECTED", morale_validate_hit_frame_p9(NULL), 0);
+  }
+
+  // ---- CoW Fix #3A & #3B: loopBattle Despair queue & 1000+ procCommand epilogue fallthrough --------------
+  {
+    int32_t d_th[3] = {11000, 14000, 19000};
+    uint8_t d_cd[3] = {0, 0, 2};
+    uint8_t used = 0;
+
+    // 3A-1: morale_despair_pick_next picks FIRST unused ready slot one-by-one (enemy_m = 20000 - 4000 = 16000)
+    int p0 = morale_despair_pick_next(4000, 20000, d_th, d_cd, used, 3);
+    check_int("despair pick #1 = slot 0 (11000)", p0, 0);
+    used |= (uint8_t)(1u << p0);
+    int p1 = morale_despair_pick_next(4000, 20000, d_th, d_cd, used, 3);
+    check_int("despair pick #2 = slot 1 (14000)", p1, 1);
+    used |= (uint8_t)(1u << p1);
+    // slot 2 has threshold 19000 > 16000 AND cd=2 -> no more ready
+    check_int("despair pick #3 = -1 (done)", morale_despair_pick_next(4000, 20000, d_th, d_cd, used, 3), -1);
+    // even at cur=0 (enemy_m=20000 >= 19000), cd=2 blocks slot 2; cd=0 unlocks it
+    check_int("despair slot 2 blocked by cd=2", morale_despair_pick_next(0, 20000, d_th, d_cd, used, 3), -1);
+    d_cd[2] = 0;
+    check_int("despair slot 2 ready when cd=0", morale_despair_pick_next(0, 20000, d_th, d_cd, used, 3), 2);
+
+    // 3A-2: morale_despair_can_tick gating (Enemy Turn==2, DamageList==0, Bishamon==0 + safety timeout)
+    check_int("can_tick inactive -> -1", morale_despair_can_tick(0, 1, 0, 2, 0, 0, 0, 180), -1);
+    check_int("can_tick not pending -> -1", morale_despair_can_tick(1, 0, 0, 2, 0, 0, 0, 180), -1);
+    check_int("can_tick player turn(1) -> -1", morale_despair_can_tick(1, 1, 0, 1, 0, 0, 0, 180), -1);
+    check_int("can_tick busy -> 0", morale_despair_can_tick(1, 1, 1, 2, 0, 0, 0, 180), 0);
+    check_int("can_tick dmg>0 -> 0", morale_despair_can_tick(1, 1, 0, 2, 3, 0, 0, 180), 0);
+    check_int("can_tick bish>0 waiting -> 0", morale_despair_can_tick(1, 1, 0, 2, 0, 2, 50, 180), 0);
+    check_int("can_tick bish>0 timeout -> 1", morale_despair_can_tick(1, 1, 0, 2, 0, 2, 180, 180), 1);
+    check_int("can_tick dmg>0 ignores timeout -> 0", morale_despair_can_tick(1, 1, 0, 2, 1, 2, 180, 180), 0);
+    check_int("can_tick enemy turn & idle -> 1", morale_despair_can_tick(1, 1, 0, 2, 0, 0, 0, 180), 1);
+
+    // 3B: EVERY GL active opcode is >= 1000 (safely above JP's max procCommand case 0xb0=176) and falls through
+    int ep_cnt = 0;
+    for (op = 0; op <= 30000; op++) {
+      if (morale_is_gl_active_op(op)) {
+        if (op < 1000 || !morale_op_should_run_orig_epilogue(op)) {
+          printf("FAIL GL active op=%d failed >=1000 epilogue safety check\n", op);
+          g_fail++;
+        }
+        ep_cnt++;
+      } else {
+        if (morale_op_should_run_orig_epilogue(op)) {
+          printf("FAIL non-GL op=%d unexpectedly flagged for GL epilogue\n", op);
+          g_fail++;
+        }
+      }
+    }
+    check_int("3B all 25 GL active ops >= 1000", ep_cnt, 25);
+    check_int("3B 1015 runs orig epilogue", morale_op_should_run_orig_epilogue(1015), 1);
+    check_int("3B 1019 runs orig epilogue", morale_op_should_run_orig_epilogue(1019), 1);
+    check_int("3B JP op 35 not GL epilogue", morale_op_should_run_orig_epilogue(35), 0);
+    check_int("3B JP shared 1004 not GL epilogue", morale_op_should_run_orig_epilogue(1004), 0);
+  }
+
   if (g_fail == 0)
-    printf("PASS: all morale logic / dispatch / CoW Phase 0+3 checks (%d active + %d passive = %d GL opcodes)\n",
+    printf("PASS: all morale logic / dispatch / CoW Phase 0+3+4+Fix3 checks (%d active + %d passive = %d GL opcodes)\n",
            active, passive, active + passive);
   else
     printf("FAILED: %d check(s)\n", g_fail);

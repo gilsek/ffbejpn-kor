@@ -1,7 +1,7 @@
 {
   "summary": {
     "android_only": 5,
-    "verified": 178,
+    "verified": 196,
     "high": 94,
     "low": 2,
     "medium": 3,
@@ -48,6 +48,51 @@
       "ios_expect": "0xa9bf7bfd",
       "reason": "verified BattleUnit::isPlayerUnit()"
     },
+    "_ZN10BattleUnit15getTotalUnitAtkEbbb": {
+      "status": "verified",
+      "reason": "verified BattleUnit::getTotalUnitAtk(bbb) ([x0,#0x580] vtable+0xb0, base vtable+0x910)",
+      "android_elf": "0x136a408",
+      "ios_va": "0x100580808",
+      "ios_off": "0x580808",
+      "sites": [
+        [
+          "jp_morale.json",
+          "morale_total_atk",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN10BattleUnit15getTotalUnitDefEbbb": {
+      "status": "verified",
+      "reason": "verified BattleUnit::getTotalUnitDef(bbb) ([x0,#0x580] vtable+0xc0, base vtable+0x918)",
+      "android_elf": "0x136a750",
+      "ios_va": "0x100580a44",
+      "ios_off": "0x580a44",
+      "sites": [
+        [
+          "jp_morale.json",
+          "morale_total_def",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN10BattleUnit15getTotalUnitMndEbbb": {
+      "status": "verified",
+      "reason": "verified BattleUnit::getTotalUnitMnd(bbb) ([x0,#0x580] vtable+0x100, base vtable+0x928)",
+      "android_elf": "0x136ace8",
+      "ios_va": "0x100580de0",
+      "ios_off": "0x580de0",
+      "sites": [
+        [
+          "jp_morale.json",
+          "morale_total_mnd",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
     "_ZN10BattleUnit15getUnitBuffListEv": {
       "status": "verified",
       "reason": "verified ldr x0,[x0,#0x5a8] = EXVKR_NODE_OFF(0x5f0) right before BattleUnit::setBuff",
@@ -79,6 +124,21 @@
       "ios_off": "0x597974",
       "ios_expect": "0xd10343ff",
       "reason": "verified BattleUnit::getCoefficientUp(bool, bool)"
+    },
+    "_ZN10BattleUnit16getTotalUnitIntlEbbbb": {
+      "status": "verified",
+      "reason": "verified BattleUnit::getTotalUnitIntl(bbbb) ([x0,#0x580] vtable+0xe0, base vtable+0x920)",
+      "android_elf": "0x136aa18",
+      "ios_va": "0x100580c04",
+      "ios_off": "0x580c04",
+      "sites": [
+        [
+          "jp_morale.json",
+          "morale_total_intl",
+          "replace"
+        ]
+      ],
+      "src": []
     },
     "_ZN10BattleUnit16getUnitLimitExLvEv": {
       "status": "verified",
@@ -261,6 +321,28 @@
       "android_elf": "0x1466cdc",
       "ios_va": "0x10087f94c",
       "ios_off": "0x87f94c",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10DamageList6sharedEv": {
+      "status": "verified",
+      "reason": "verified DamageList::shared() called at BattleScene::loopBattle+0x58 (0x1001af800)",
+      "android_elf": "0x1462b80",
+      "ios_va": "0x10092b270",
+      "ios_off": "0x92b270",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN10DamageList8getCountEv": {
+      "status": "verified",
+      "reason": "verified DamageList::getCount() (ldr x8,[x0,#0x28]; ldr x8,[x8,#0x30]; ldr w0,[x8]; ret) called at BattleScene::loopBattle+0x5c",
+      "android_elf": "0x1462f44",
+      "ios_va": "0x10092b548",
+      "ios_off": "0x92b548",
       "sites": [],
       "src": [
         "jp_morale.c"
@@ -501,6 +583,21 @@
       "ios_expect": "0xa9bc5ff8",
       "reason": "verified BattleScene::loopBattle()"
     },
+    "_ZN11BattleScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified BattleScene vtable slot[225] touchBegan",
+      "android_elf": "0x161f6d8",
+      "ios_va": "0x1001b271c",
+      "ios_off": "0x1b271c",
+      "sites": [
+        [
+          "jp_morale.json",
+          "morale_battle_touch_began",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
     "_ZN11BattleScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE": {
       "status": "verified",
       "reason": "verified vtable BattleScene[227]",
@@ -512,6 +609,21 @@
           "jp_morale.json",
           "morale_battle_touch",
           "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN11BattleScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE": {
+      "status": "verified",
+      "reason": "verified BattleScene vtable slot[226] touchMoved",
+      "android_elf": "0x161f7fc",
+      "ios_va": "0x1001b2820",
+      "ios_off": "0x1b2820",
+      "sites": [
+        [
+          "jp_morale.json",
+          "morale_battle_touch_moved",
+          "replace"
         ]
       ],
       "src": []
@@ -549,6 +661,17 @@
         "jp_morale.c"
       ]
     },
+    "_ZN11BattleScene13isTouchEnableEv": {
+      "status": "verified",
+      "reason": "verified BattleScene::isTouchEnable (ldrb [x0,#0x73c] -> GameScene::isTouchEnable)",
+      "android_elf": "0x16220f8",
+      "ios_va": "0x1001b48f4",
+      "ios_off": "0x1b48f4",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
     "_ZN11BattleScene16loopBattleScriptEv": {
       "status": "high",
       "reason": "direct_anchor",
@@ -566,6 +689,21 @@
         [
           "jp_qol.json",
           "qol_btalk_loop",
+          "attach"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN11BattleScene16onSceneInvisibleEv": {
+      "status": "verified",
+      "reason": "verified BattleScene vtable slot[175] onSceneInvisible",
+      "android_elf": "0x161a85c",
+      "ios_va": "0x1001aed60",
+      "ios_off": "0x1aed60",
+      "sites": [
+        [
+          "jp_morale.json",
+          "morale_scene_invisible",
           "attach"
         ]
       ],
@@ -615,6 +753,28 @@
       ],
       "src": []
     },
+    "_ZN11BattleState23getMissionBattleManagerEv": {
+      "status": "verified",
+      "reason": "verified BattleState::getMissionBattleManager (ldr x0,[x0,#0x38]; ret)",
+      "android_elf": "0x1457694",
+      "ios_va": "0x1004c93d0",
+      "ios_off": "0x4c93d0",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN11BattleState6sharedEv": {
+      "status": "verified",
+      "reason": "verified BattleState::shared singleton called at procCommand+0x50",
+      "android_elf": "0x14573c8",
+      "ios_va": "0x1004c9158",
+      "ios_off": "0x4c9158",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
     "_ZN11CommonUtils11getWinWidthEv": {
       "status": "verified",
       "reason": "verified ldr s0,[x0]; fcvtzs w0,s0",
@@ -639,6 +799,17 @@
         "jp_event_menu.c",
         "jp_friend_menu.c",
         "jp_summon_menu.c"
+      ]
+    },
+    "_ZN11CommonUtils13isTouchObjectEPN7cocos2d4NodeEffffff": {
+      "status": "verified",
+      "reason": "verified CommonUtils::isTouchObject(Node*, 6f)",
+      "android_elf": "0x15994fc",
+      "ios_va": "0x10067f654",
+      "ios_off": "0x67f654",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
       ]
     },
     "_ZN11CommonUtils14isRefundPeriodEv": {
@@ -895,6 +1066,17 @@
       ],
       "src": []
     },
+    "_ZN13BattleManager10getNowTurnEv": {
+      "status": "verified",
+      "reason": "verified BattleManager::getNowTurn -> BattleState::shared(0x1004c9158) + getNowTurn(0x1001d59f8)",
+      "android_elf": "0x1423ca4",
+      "ios_va": "0x10099772c",
+      "ios_off": "0x99772c",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
     "_ZN13BattleManager10initializeEP11BattleScene": {
       "status": "high",
       "reason": "direct_anchor",
@@ -934,6 +1116,17 @@
       "android_elf": "0x1423e08",
       "ios_va": "0x100997848",
       "ios_off": "0x997848",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
+      ]
+    },
+    "_ZN13BattleManager19updateStateIconOnlyEv": {
+      "status": "verified",
+      "reason": "verified BattleManager::updateStateIconOnly (playerParty +0x2c8 & enemyParty +0x2d0)",
+      "android_elf": "0x14241cc",
+      "ios_va": "0x100997bc8",
+      "ios_off": "0x997bc8",
       "sites": [],
       "src": [
         "jp_morale.c"
@@ -2421,6 +2614,17 @@
       "sites": [],
       "src": [
         "jp_friend_menu.c"
+      ]
+    },
+    "_ZN20MissionBattleManager16updateStatusIconEb": {
+      "status": "verified",
+      "reason": "verified MissionBattleManager::updateStatusIcon(bool) ([x19,#0x638] + vtable+0x940)",
+      "android_elf": "0x143c010",
+      "ios_va": "0x1001c2984",
+      "ios_off": "0x1c2984",
+      "sites": [],
+      "src": [
+        "jp_morale.c"
       ]
     },
     "_ZN20SpDungeonCondMstList6sharedEv": {

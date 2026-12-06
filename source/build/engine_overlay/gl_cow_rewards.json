@@ -193,1225 +193,1740 @@
       "raw_area_id": "7100",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000017",
+      "form2_sprite": "900000018"
     },
     "98000019": {
       "served_area_id": "9530",
       "raw_area_id": "7100",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000017",
+      "form2_sprite": "900000018"
     },
     "98000020": {
       "served_area_id": "9530",
       "raw_area_id": "7100",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000017",
+      "form2_sprite": "900000018"
     },
     "98000021": {
       "served_area_id": "9530",
       "raw_area_id": "7100",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000017",
+      "form2_sprite": "900000018"
     },
     "98000022": {
       "served_area_id": "9530",
       "raw_area_id": "7100",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000017",
+      "form2_sprite": "900000018"
     },
     "71010101": {
       "served_area_id": "9531",
       "raw_area_id": "7101",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000025",
+      "form2_sprite": "900000026"
     },
     "71010102": {
       "served_area_id": "9531",
       "raw_area_id": "7101",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000025",
+      "form2_sprite": "900000026"
     },
     "71010103": {
       "served_area_id": "9531",
       "raw_area_id": "7101",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000025",
+      "form2_sprite": "900000026"
     },
     "71010104": {
       "served_area_id": "9531",
       "raw_area_id": "7101",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000025",
+      "form2_sprite": "900000026"
     },
     "71010105": {
       "served_area_id": "9531",
       "raw_area_id": "7101",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000025",
+      "form2_sprite": "900000026"
     },
     "71020101": {
       "served_area_id": "7102",
       "raw_area_id": "7102",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000031",
+      "form2_sprite": "900000032"
     },
     "71020102": {
       "served_area_id": "7102",
       "raw_area_id": "7102",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000031",
+      "form2_sprite": "900000032"
     },
     "71020103": {
       "served_area_id": "7102",
       "raw_area_id": "7102",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000031",
+      "form2_sprite": "900000032"
     },
     "71020104": {
       "served_area_id": "7102",
       "raw_area_id": "7102",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000031",
+      "form2_sprite": "900000032"
     },
     "71020105": {
       "served_area_id": "7102",
       "raw_area_id": "7102",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001427"
+      "obnixus_id": "1209001427",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000031",
+      "form2_sprite": "900000032"
     },
     "71030101": {
       "served_area_id": "7103",
       "raw_area_id": "7103",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000035",
+      "form2_sprite": "900000036"
     },
     "71030102": {
       "served_area_id": "7103",
       "raw_area_id": "7103",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000035",
+      "form2_sprite": "900000036"
     },
     "71030103": {
       "served_area_id": "7103",
       "raw_area_id": "7103",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000035",
+      "form2_sprite": "900000036"
     },
     "71030104": {
       "served_area_id": "7103",
       "raw_area_id": "7103",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000035",
+      "form2_sprite": "900000036"
     },
     "71030105": {
       "served_area_id": "7103",
       "raw_area_id": "7103",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000035",
+      "form2_sprite": "900000036"
     },
     "71040101": {
       "served_area_id": "7104",
       "raw_area_id": "7104",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000038",
+      "form2_sprite": "900000039"
     },
     "71040102": {
       "served_area_id": "7104",
       "raw_area_id": "7104",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000038",
+      "form2_sprite": "900000039"
     },
     "71040103": {
       "served_area_id": "7104",
       "raw_area_id": "7104",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000038",
+      "form2_sprite": "900000039"
     },
     "71040104": {
       "served_area_id": "7104",
       "raw_area_id": "7104",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000038",
+      "form2_sprite": "900000039"
     },
     "71040105": {
       "served_area_id": "7104",
       "raw_area_id": "7104",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000038",
+      "form2_sprite": "900000039"
     },
     "95000101": {
       "served_area_id": "9500",
       "raw_area_id": "9500",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000060",
+      "form1_sprite": "900000046",
+      "form2_sprite": "900000047"
     },
     "95000102": {
       "served_area_id": "9500",
       "raw_area_id": "9500",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000061",
+      "form1_sprite": "900000046",
+      "form2_sprite": "900000047"
     },
     "95000103": {
       "served_area_id": "9500",
       "raw_area_id": "9500",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000062",
+      "form1_sprite": "900000046",
+      "form2_sprite": "900000047"
     },
     "95000104": {
       "served_area_id": "9500",
       "raw_area_id": "9500",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000063",
+      "form1_sprite": "900000046",
+      "form2_sprite": "900000047"
     },
     "95000105": {
       "served_area_id": "9500",
       "raw_area_id": "9500",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001493"
+      "obnixus_id": "1209001493",
+      "battle_bg_id": "1000064",
+      "form1_sprite": "900000046",
+      "form2_sprite": "900000047"
     },
     "95010101": {
       "served_area_id": "9501",
       "raw_area_id": "9501",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000056",
+      "form2_sprite": "900000057"
     },
     "95010102": {
       "served_area_id": "9501",
       "raw_area_id": "9501",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000056",
+      "form2_sprite": "900000057"
     },
     "95010103": {
       "served_area_id": "9501",
       "raw_area_id": "9501",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000056",
+      "form2_sprite": "900000057"
     },
     "95010104": {
       "served_area_id": "9501",
       "raw_area_id": "9501",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000056",
+      "form2_sprite": "900000057"
     },
     "95010105": {
       "served_area_id": "9501",
       "raw_area_id": "9501",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000056",
+      "form2_sprite": "900000057"
     },
     "95020101": {
       "served_area_id": "9502",
       "raw_area_id": "9502",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000054",
+      "form2_sprite": "900000055"
     },
     "95020102": {
       "served_area_id": "9502",
       "raw_area_id": "9502",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000054",
+      "form2_sprite": "900000055"
     },
     "95020103": {
       "served_area_id": "9502",
       "raw_area_id": "9502",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000054",
+      "form2_sprite": "900000055"
     },
     "95020104": {
       "served_area_id": "9502",
       "raw_area_id": "9502",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000054",
+      "form2_sprite": "900000055"
     },
     "95020105": {
       "served_area_id": "9502",
       "raw_area_id": "9502",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000054",
+      "form2_sprite": "900000055"
     },
     "95030101": {
       "served_area_id": "9503",
       "raw_area_id": "9503",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000058",
+      "form2_sprite": "900000059"
     },
     "95030102": {
       "served_area_id": "9503",
       "raw_area_id": "9503",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000058",
+      "form2_sprite": "900000059"
     },
     "95030103": {
       "served_area_id": "9503",
       "raw_area_id": "9503",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000058",
+      "form2_sprite": "900000059"
     },
     "95030104": {
       "served_area_id": "9503",
       "raw_area_id": "9503",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000058",
+      "form2_sprite": "900000059"
     },
     "95030105": {
       "served_area_id": "9503",
       "raw_area_id": "9503",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001510"
+      "obnixus_id": "1209001510",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000058",
+      "form2_sprite": "900000059"
     },
     "95040101": {
       "served_area_id": "9504",
       "raw_area_id": "9504",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000062",
+      "form2_sprite": "900000063"
     },
     "95040102": {
       "served_area_id": "9504",
       "raw_area_id": "9504",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000062",
+      "form2_sprite": "900000063"
     },
     "95040103": {
       "served_area_id": "9504",
       "raw_area_id": "9504",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000062",
+      "form2_sprite": "900000063"
     },
     "95040104": {
       "served_area_id": "9504",
       "raw_area_id": "9504",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000062",
+      "form2_sprite": "900000063"
     },
     "95040105": {
       "served_area_id": "9504",
       "raw_area_id": "9504",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000062",
+      "form2_sprite": "900000063"
     },
     "95050101": {
       "served_area_id": "9505",
       "raw_area_id": "9505",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000064",
+      "form2_sprite": "900000065"
     },
     "95050102": {
       "served_area_id": "9505",
       "raw_area_id": "9505",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000064",
+      "form2_sprite": "900000065"
     },
     "95050103": {
       "served_area_id": "9505",
       "raw_area_id": "9505",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000064",
+      "form2_sprite": "900000065"
     },
     "95050104": {
       "served_area_id": "9505",
       "raw_area_id": "9505",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000064",
+      "form2_sprite": "900000065"
     },
     "95050105": {
       "served_area_id": "9505",
       "raw_area_id": "9505",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000064",
+      "form2_sprite": "900000065"
     },
     "95060101": {
       "served_area_id": "9506",
       "raw_area_id": "9506",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000070",
+      "form2_sprite": "900000071"
     },
     "95060102": {
       "served_area_id": "9506",
       "raw_area_id": "9506",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000070",
+      "form2_sprite": "900000071"
     },
     "95060103": {
       "served_area_id": "9506",
       "raw_area_id": "9506",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000070",
+      "form2_sprite": "900000071"
     },
     "95060104": {
       "served_area_id": "9506",
       "raw_area_id": "9506",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000070",
+      "form2_sprite": "900000071"
     },
     "95060105": {
       "served_area_id": "9506",
       "raw_area_id": "9506",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001578"
+      "obnixus_id": "1209001578",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000070",
+      "form2_sprite": "900000071"
     },
     "95070101": {
       "served_area_id": "9507",
       "raw_area_id": "9507",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000072",
+      "form2_sprite": "900000073"
     },
     "95070102": {
       "served_area_id": "9507",
       "raw_area_id": "9507",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000072",
+      "form2_sprite": "900000073"
     },
     "95070103": {
       "served_area_id": "9507",
       "raw_area_id": "9507",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000072",
+      "form2_sprite": "900000073"
     },
     "95070104": {
       "served_area_id": "9507",
       "raw_area_id": "9507",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000072",
+      "form2_sprite": "900000073"
     },
     "95070105": {
       "served_area_id": "9507",
       "raw_area_id": "9507",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000072",
+      "form2_sprite": "900000073"
     },
     "95080101": {
       "served_area_id": "9508",
       "raw_area_id": "9508",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000074",
+      "form2_sprite": "900000075"
     },
     "95080102": {
       "served_area_id": "9508",
       "raw_area_id": "9508",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000074",
+      "form2_sprite": "900000075"
     },
     "95080103": {
       "served_area_id": "9508",
       "raw_area_id": "9508",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000074",
+      "form2_sprite": "900000075"
     },
     "95080104": {
       "served_area_id": "9508",
       "raw_area_id": "9508",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000074",
+      "form2_sprite": "900000075"
     },
     "95080105": {
       "served_area_id": "9508",
       "raw_area_id": "9508",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000074",
+      "form2_sprite": "900000075"
     },
     "95090101": {
       "served_area_id": "9509",
       "raw_area_id": "9509",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000077",
+      "form2_sprite": "900000078"
     },
     "95090102": {
       "served_area_id": "9509",
       "raw_area_id": "9509",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000077",
+      "form2_sprite": "900000078"
     },
     "95090103": {
       "served_area_id": "9509",
       "raw_area_id": "9509",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000077",
+      "form2_sprite": "900000078"
     },
     "95090104": {
       "served_area_id": "9509",
       "raw_area_id": "9509",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000077",
+      "form2_sprite": "900000078"
     },
     "95090105": {
       "served_area_id": "9509",
       "raw_area_id": "9509",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001628"
+      "obnixus_id": "1209001628",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000077",
+      "form2_sprite": "900000078"
     },
     "95100101": {
       "served_area_id": "9510",
       "raw_area_id": "9510",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000079",
+      "form2_sprite": "900000080"
     },
     "95100102": {
       "served_area_id": "9510",
       "raw_area_id": "9510",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000079",
+      "form2_sprite": "900000080"
     },
     "95100103": {
       "served_area_id": "9510",
       "raw_area_id": "9510",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000079",
+      "form2_sprite": "900000080"
     },
     "95100104": {
       "served_area_id": "9510",
       "raw_area_id": "9510",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000079",
+      "form2_sprite": "900000080"
     },
     "95100105": {
       "served_area_id": "9510",
       "raw_area_id": "9510",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000079",
+      "form2_sprite": "900000080"
     },
     "95110101": {
       "served_area_id": "9511",
       "raw_area_id": "9511",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000086",
+      "form2_sprite": "900000087"
     },
     "95110102": {
       "served_area_id": "9511",
       "raw_area_id": "9511",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000086",
+      "form2_sprite": "900000087"
     },
     "95110103": {
       "served_area_id": "9511",
       "raw_area_id": "9511",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000086",
+      "form2_sprite": "900000087"
     },
     "95110104": {
       "served_area_id": "9511",
       "raw_area_id": "9511",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000086",
+      "form2_sprite": "900000087"
     },
     "95110105": {
       "served_area_id": "9511",
       "raw_area_id": "9511",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000086",
+      "form2_sprite": "900000087"
     },
     "95120101": {
       "served_area_id": "9512",
       "raw_area_id": "9512",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000090",
+      "form2_sprite": "900000091"
     },
     "95120102": {
       "served_area_id": "9512",
       "raw_area_id": "9512",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000090",
+      "form2_sprite": "900000091"
     },
     "95120103": {
       "served_area_id": "9512",
       "raw_area_id": "9512",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000090",
+      "form2_sprite": "900000091"
     },
     "95120104": {
       "served_area_id": "9512",
       "raw_area_id": "9512",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000090",
+      "form2_sprite": "900000091"
     },
     "95120105": {
       "served_area_id": "9512",
       "raw_area_id": "9512",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001691"
+      "obnixus_id": "1209001691",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000090",
+      "form2_sprite": "900000091"
     },
     "95130101": {
       "served_area_id": "9513",
       "raw_area_id": "9513",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000094",
+      "form2_sprite": "900000095"
     },
     "95130102": {
       "served_area_id": "9513",
       "raw_area_id": "9513",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000094",
+      "form2_sprite": "900000095"
     },
     "95130103": {
       "served_area_id": "9513",
       "raw_area_id": "9513",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000094",
+      "form2_sprite": "900000095"
     },
     "95130104": {
       "served_area_id": "9513",
       "raw_area_id": "9513",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000094",
+      "form2_sprite": "900000095"
     },
     "95130105": {
       "served_area_id": "9513",
       "raw_area_id": "9513",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000094",
+      "form2_sprite": "900000095"
     },
     "95140101": {
       "served_area_id": "9514",
       "raw_area_id": "9514",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000096",
+      "form2_sprite": "900000097"
     },
     "95140102": {
       "served_area_id": "9514",
       "raw_area_id": "9514",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000096",
+      "form2_sprite": "900000097"
     },
     "95140103": {
       "served_area_id": "9514",
       "raw_area_id": "9514",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000096",
+      "form2_sprite": "900000097"
     },
     "95140104": {
       "served_area_id": "9514",
       "raw_area_id": "9514",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000096",
+      "form2_sprite": "900000097"
     },
     "95140105": {
       "served_area_id": "9514",
       "raw_area_id": "9514",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000096",
+      "form2_sprite": "900000097"
     },
     "95150101": {
       "served_area_id": "9515",
       "raw_area_id": "9515",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000101",
+      "form2_sprite": "900000102"
     },
     "95150102": {
       "served_area_id": "9515",
       "raw_area_id": "9515",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000101",
+      "form2_sprite": "900000102"
     },
     "95150103": {
       "served_area_id": "9515",
       "raw_area_id": "9515",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000101",
+      "form2_sprite": "900000102"
     },
     "95150104": {
       "served_area_id": "9515",
       "raw_area_id": "9515",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000101",
+      "form2_sprite": "900000102"
     },
     "95150105": {
       "served_area_id": "9515",
       "raw_area_id": "9515",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001754"
+      "obnixus_id": "1209001754",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000101",
+      "form2_sprite": "900000102"
     },
     "95160101": {
       "served_area_id": "9516",
       "raw_area_id": "9516",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000103",
+      "form2_sprite": "900000104"
     },
     "95160102": {
       "served_area_id": "9516",
       "raw_area_id": "9516",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000103",
+      "form2_sprite": "900000104"
     },
     "95160103": {
       "served_area_id": "9516",
       "raw_area_id": "9516",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000103",
+      "form2_sprite": "900000104"
     },
     "95160104": {
       "served_area_id": "9516",
       "raw_area_id": "9516",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000103",
+      "form2_sprite": "900000104"
     },
     "95160105": {
       "served_area_id": "9516",
       "raw_area_id": "9516",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000103",
+      "form2_sprite": "900000104"
     },
     "95170101": {
       "served_area_id": "9517",
       "raw_area_id": "9517",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000107",
+      "form2_sprite": "900000108"
     },
     "95170102": {
       "served_area_id": "9517",
       "raw_area_id": "9517",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000107",
+      "form2_sprite": "900000108"
     },
     "95170103": {
       "served_area_id": "9517",
       "raw_area_id": "9517",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000107",
+      "form2_sprite": "900000108"
     },
     "95170104": {
       "served_area_id": "9517",
       "raw_area_id": "9517",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000107",
+      "form2_sprite": "900000108"
     },
     "95170105": {
       "served_area_id": "9517",
       "raw_area_id": "9517",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000107",
+      "form2_sprite": "900000108"
     },
     "95180101": {
       "served_area_id": "9518",
       "raw_area_id": "9518",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000109",
+      "form2_sprite": "900000110"
     },
     "95180102": {
       "served_area_id": "9518",
       "raw_area_id": "9518",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000109",
+      "form2_sprite": "900000110"
     },
     "95180103": {
       "served_area_id": "9518",
       "raw_area_id": "9518",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000109",
+      "form2_sprite": "900000110"
     },
     "95180104": {
       "served_area_id": "9518",
       "raw_area_id": "9518",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000109",
+      "form2_sprite": "900000110"
     },
     "95180105": {
       "served_area_id": "9518",
       "raw_area_id": "9518",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001832"
+      "obnixus_id": "1209001832",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000109",
+      "form2_sprite": "900000110"
     },
     "95190101": {
       "served_area_id": "9519",
       "raw_area_id": "9519",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000111",
+      "form2_sprite": "900000112"
     },
     "95190102": {
       "served_area_id": "9519",
       "raw_area_id": "9519",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000111",
+      "form2_sprite": "900000112"
     },
     "95190103": {
       "served_area_id": "9519",
       "raw_area_id": "9519",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000111",
+      "form2_sprite": "900000112"
     },
     "95190104": {
       "served_area_id": "9519",
       "raw_area_id": "9519",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000111",
+      "form2_sprite": "900000112"
     },
     "95190105": {
       "served_area_id": "9519",
       "raw_area_id": "9519",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000111",
+      "form2_sprite": "900000112"
     },
     "95200101": {
       "served_area_id": "9520",
       "raw_area_id": "9520",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000115",
+      "form2_sprite": "900000116"
     },
     "95200102": {
       "served_area_id": "9520",
       "raw_area_id": "9520",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000115",
+      "form2_sprite": "900000116"
     },
     "95200103": {
       "served_area_id": "9520",
       "raw_area_id": "9520",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000115",
+      "form2_sprite": "900000116"
     },
     "95200104": {
       "served_area_id": "9520",
       "raw_area_id": "9520",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000115",
+      "form2_sprite": "900000116"
     },
     "95200105": {
       "served_area_id": "9520",
       "raw_area_id": "9520",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000115",
+      "form2_sprite": "900000116"
     },
     "95210101": {
       "served_area_id": "9521",
       "raw_area_id": "9521",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000117",
+      "form2_sprite": "900000118"
     },
     "95210102": {
       "served_area_id": "9521",
       "raw_area_id": "9521",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000117",
+      "form2_sprite": "900000118"
     },
     "95210103": {
       "served_area_id": "9521",
       "raw_area_id": "9521",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000117",
+      "form2_sprite": "900000118"
     },
     "95210104": {
       "served_area_id": "9521",
       "raw_area_id": "9521",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000117",
+      "form2_sprite": "900000118"
     },
     "95210105": {
       "served_area_id": "9521",
       "raw_area_id": "9521",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001886"
+      "obnixus_id": "1209001886",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000117",
+      "form2_sprite": "900000118"
     },
     "95220101": {
       "served_area_id": "9522",
       "raw_area_id": "9522",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000119",
+      "form2_sprite": "900000120"
     },
     "95220102": {
       "served_area_id": "9522",
       "raw_area_id": "9522",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000119",
+      "form2_sprite": "900000120"
     },
     "95220103": {
       "served_area_id": "9522",
       "raw_area_id": "9522",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000119",
+      "form2_sprite": "900000120"
     },
     "95220104": {
       "served_area_id": "9522",
       "raw_area_id": "9522",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000119",
+      "form2_sprite": "900000120"
     },
     "95220105": {
       "served_area_id": "9522",
       "raw_area_id": "9522",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000119",
+      "form2_sprite": "900000120"
     },
     "95230101": {
       "served_area_id": "9523",
       "raw_area_id": "9523",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000121",
+      "form2_sprite": "900000122"
     },
     "95230102": {
       "served_area_id": "9523",
       "raw_area_id": "9523",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000121",
+      "form2_sprite": "900000122"
     },
     "95230103": {
       "served_area_id": "9523",
       "raw_area_id": "9523",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000121",
+      "form2_sprite": "900000122"
     },
     "95230104": {
       "served_area_id": "9523",
       "raw_area_id": "9523",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000121",
+      "form2_sprite": "900000122"
     },
     "95230105": {
       "served_area_id": "9523",
       "raw_area_id": "9523",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000121",
+      "form2_sprite": "900000122"
     },
     "95240101": {
       "served_area_id": "9524",
       "raw_area_id": "9524",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000123",
+      "form2_sprite": "900000124"
     },
     "95240102": {
       "served_area_id": "9524",
       "raw_area_id": "9524",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000123",
+      "form2_sprite": "900000124"
     },
     "95240103": {
       "served_area_id": "9524",
       "raw_area_id": "9524",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000123",
+      "form2_sprite": "900000124"
     },
     "95240104": {
       "served_area_id": "9524",
       "raw_area_id": "9524",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000123",
+      "form2_sprite": "900000124"
     },
     "95240105": {
       "served_area_id": "9524",
       "raw_area_id": "9524",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209001954"
+      "obnixus_id": "1209001954",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000123",
+      "form2_sprite": "900000124"
     },
     "95250101": {
       "served_area_id": "9525",
       "raw_area_id": "9525",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000125",
+      "form2_sprite": "900000126"
     },
     "95250102": {
       "served_area_id": "9525",
       "raw_area_id": "9525",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000125",
+      "form2_sprite": "900000126"
     },
     "95250103": {
       "served_area_id": "9525",
       "raw_area_id": "9525",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000125",
+      "form2_sprite": "900000126"
     },
     "95250104": {
       "served_area_id": "9525",
       "raw_area_id": "9525",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000125",
+      "form2_sprite": "900000126"
     },
     "95250105": {
       "served_area_id": "9525",
       "raw_area_id": "9525",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000125",
+      "form2_sprite": "900000126"
     },
     "95260101": {
       "served_area_id": "9526",
       "raw_area_id": "9526",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000127",
+      "form2_sprite": "900000128"
     },
     "95260102": {
       "served_area_id": "9526",
       "raw_area_id": "9526",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000127",
+      "form2_sprite": "900000128"
     },
     "95260103": {
       "served_area_id": "9526",
       "raw_area_id": "9526",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000127",
+      "form2_sprite": "900000128"
     },
     "95260104": {
       "served_area_id": "9526",
       "raw_area_id": "9526",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000127",
+      "form2_sprite": "900000128"
     },
     "95260105": {
       "served_area_id": "9526",
       "raw_area_id": "9526",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000127",
+      "form2_sprite": "900000128"
     },
     "95270101": {
       "served_area_id": "9527",
       "raw_area_id": "9527",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000129",
+      "form2_sprite": "900000130"
     },
     "95270102": {
       "served_area_id": "9527",
       "raw_area_id": "9527",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000129",
+      "form2_sprite": "900000130"
     },
     "95270103": {
       "served_area_id": "9527",
       "raw_area_id": "9527",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000129",
+      "form2_sprite": "900000130"
     },
     "95270104": {
       "served_area_id": "9527",
       "raw_area_id": "9527",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000129",
+      "form2_sprite": "900000130"
     },
     "95270105": {
       "served_area_id": "9527",
       "raw_area_id": "9527",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209002040"
+      "obnixus_id": "1209002040",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000129",
+      "form2_sprite": "900000130"
     },
     "95280101": {
       "served_area_id": "9528",
       "raw_area_id": "9528",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209002072"
+      "obnixus_id": "1209002072",
+      "battle_bg_id": "1000052",
+      "form1_sprite": "900000131",
+      "form2_sprite": "900000132"
     },
     "95280102": {
       "served_area_id": "9528",
       "raw_area_id": "9528",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209002072"
+      "obnixus_id": "1209002072",
+      "battle_bg_id": "1000053",
+      "form1_sprite": "900000131",
+      "form2_sprite": "900000132"
     },
     "95280103": {
       "served_area_id": "9528",
       "raw_area_id": "9528",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209002072"
+      "obnixus_id": "1209002072",
+      "battle_bg_id": "1000054",
+      "form1_sprite": "900000131",
+      "form2_sprite": "900000132"
     },
     "95280104": {
       "served_area_id": "9528",
       "raw_area_id": "9528",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209002072"
+      "obnixus_id": "1209002072",
+      "battle_bg_id": "1000055",
+      "form1_sprite": "900000131",
+      "form2_sprite": "900000132"
     },
     "95280105": {
       "served_area_id": "9528",
       "raw_area_id": "9528",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209002072"
+      "obnixus_id": "1209002072",
+      "battle_bg_id": "1000056",
+      "form1_sprite": "900000131",
+      "form2_sprite": "900000132"
     },
     "95290101": {
       "served_area_id": "9529",
       "raw_area_id": "9529",
       "tier": 1,
       "target_level": 15,
-      "obnixus_id": "1209002072"
+      "obnixus_id": "1209002072",
+      "battle_bg_id": "1000052"
     },
     "95290102": {
       "served_area_id": "9529",
       "raw_area_id": "9529",
       "tier": 2,
       "target_level": 35,
-      "obnixus_id": "1209002072"
+      "obnixus_id": "1209002072",
+      "battle_bg_id": "1000053"
     },
     "95290103": {
       "served_area_id": "9529",
       "raw_area_id": "9529",
       "tier": 3,
       "target_level": 60,
-      "obnixus_id": "1209002072"
+      "obnixus_id": "1209002072",
+      "battle_bg_id": "1000054"
     },
     "95290104": {
       "served_area_id": "9529",
       "raw_area_id": "9529",
       "tier": 4,
       "target_level": 80,
-      "obnixus_id": "1209002072"
+      "obnixus_id": "1209002072",
+      "battle_bg_id": "1000055"
     },
     "95290105": {
       "served_area_id": "9529",
       "raw_area_id": "9529",
       "tier": 5,
       "target_level": 99,
-      "obnixus_id": "1209002072"
+      "obnixus_id": "1209002072",
+      "battle_bg_id": "1000056"
     }
   },
   "seasons": {
@@ -1429,7 +1944,8 @@
           "target_level": 15,
           "raw_mission_id": "71000101",
           "served_mission_id": "98000018",
-          "raw_dungeon_id": "710001"
+          "raw_dungeon_id": "710001",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -1437,7 +1953,8 @@
           "target_level": 35,
           "raw_mission_id": "71000102",
           "served_mission_id": "98000019",
-          "raw_dungeon_id": "710001"
+          "raw_dungeon_id": "710001",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -1445,7 +1962,8 @@
           "target_level": 60,
           "raw_mission_id": "71000103",
           "served_mission_id": "98000020",
-          "raw_dungeon_id": "710001"
+          "raw_dungeon_id": "710001",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -1453,7 +1971,8 @@
           "target_level": 80,
           "raw_mission_id": "71000104",
           "served_mission_id": "98000021",
-          "raw_dungeon_id": "710001"
+          "raw_dungeon_id": "710001",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -1461,7 +1980,8 @@
           "target_level": 99,
           "raw_mission_id": "71000105",
           "served_mission_id": "98000022",
-          "raw_dungeon_id": "710001"
+          "raw_dungeon_id": "710001",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -2515,7 +3035,9 @@
             90045
           ]
         }
-      }
+      },
+      "form1_sprite": "900000017",
+      "form2_sprite": "900000018"
     },
     "9531": {
       "served_area_id": "9531",
@@ -2531,7 +3053,8 @@
           "target_level": 15,
           "raw_mission_id": "71010101",
           "served_mission_id": "71010101",
-          "raw_dungeon_id": "710101"
+          "raw_dungeon_id": "710101",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -2539,7 +3062,8 @@
           "target_level": 35,
           "raw_mission_id": "71010102",
           "served_mission_id": "71010102",
-          "raw_dungeon_id": "710101"
+          "raw_dungeon_id": "710101",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -2547,7 +3071,8 @@
           "target_level": 60,
           "raw_mission_id": "71010103",
           "served_mission_id": "71010103",
-          "raw_dungeon_id": "710101"
+          "raw_dungeon_id": "710101",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -2555,7 +3080,8 @@
           "target_level": 80,
           "raw_mission_id": "71010104",
           "served_mission_id": "71010104",
-          "raw_dungeon_id": "710101"
+          "raw_dungeon_id": "710101",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -2563,7 +3089,8 @@
           "target_level": 99,
           "raw_mission_id": "71010105",
           "served_mission_id": "71010105",
-          "raw_dungeon_id": "710101"
+          "raw_dungeon_id": "710101",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -3617,7 +4144,9 @@
             90050
           ]
         }
-      }
+      },
+      "form1_sprite": "900000025",
+      "form2_sprite": "900000026"
     },
     "7102": {
       "served_area_id": "7102",
@@ -3633,7 +4162,8 @@
           "target_level": 15,
           "raw_mission_id": "71020101",
           "served_mission_id": "71020101",
-          "raw_dungeon_id": "710201"
+          "raw_dungeon_id": "710201",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -3641,7 +4171,8 @@
           "target_level": 35,
           "raw_mission_id": "71020102",
           "served_mission_id": "71020102",
-          "raw_dungeon_id": "710201"
+          "raw_dungeon_id": "710201",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -3649,7 +4180,8 @@
           "target_level": 60,
           "raw_mission_id": "71020103",
           "served_mission_id": "71020103",
-          "raw_dungeon_id": "710201"
+          "raw_dungeon_id": "710201",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -3657,7 +4189,8 @@
           "target_level": 80,
           "raw_mission_id": "71020104",
           "served_mission_id": "71020104",
-          "raw_dungeon_id": "710201"
+          "raw_dungeon_id": "710201",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -3665,7 +4198,8 @@
           "target_level": 99,
           "raw_mission_id": "71020105",
           "served_mission_id": "71020105",
-          "raw_dungeon_id": "710201"
+          "raw_dungeon_id": "710201",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -4719,7 +5253,9 @@
             90054
           ]
         }
-      }
+      },
+      "form1_sprite": "900000031",
+      "form2_sprite": "900000032"
     },
     "7103": {
       "served_area_id": "7103",
@@ -4735,7 +5271,8 @@
           "target_level": 15,
           "raw_mission_id": "71030101",
           "served_mission_id": "71030101",
-          "raw_dungeon_id": "710301"
+          "raw_dungeon_id": "710301",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -4743,7 +5280,8 @@
           "target_level": 35,
           "raw_mission_id": "71030102",
           "served_mission_id": "71030102",
-          "raw_dungeon_id": "710301"
+          "raw_dungeon_id": "710301",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -4751,7 +5289,8 @@
           "target_level": 60,
           "raw_mission_id": "71030103",
           "served_mission_id": "71030103",
-          "raw_dungeon_id": "710301"
+          "raw_dungeon_id": "710301",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -4759,7 +5298,8 @@
           "target_level": 80,
           "raw_mission_id": "71030104",
           "served_mission_id": "71030104",
-          "raw_dungeon_id": "710301"
+          "raw_dungeon_id": "710301",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -4767,7 +5307,8 @@
           "target_level": 99,
           "raw_mission_id": "71030105",
           "served_mission_id": "71030105",
-          "raw_dungeon_id": "710301"
+          "raw_dungeon_id": "710301",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -5821,7 +6362,9 @@
             90058
           ]
         }
-      }
+      },
+      "form1_sprite": "900000035",
+      "form2_sprite": "900000036"
     },
     "7104": {
       "served_area_id": "7104",
@@ -5837,7 +6380,8 @@
           "target_level": 15,
           "raw_mission_id": "71040101",
           "served_mission_id": "71040101",
-          "raw_dungeon_id": "710401"
+          "raw_dungeon_id": "710401",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -5845,7 +6389,8 @@
           "target_level": 35,
           "raw_mission_id": "71040102",
           "served_mission_id": "71040102",
-          "raw_dungeon_id": "710401"
+          "raw_dungeon_id": "710401",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -5853,7 +6398,8 @@
           "target_level": 60,
           "raw_mission_id": "71040103",
           "served_mission_id": "71040103",
-          "raw_dungeon_id": "710401"
+          "raw_dungeon_id": "710401",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -5861,7 +6407,8 @@
           "target_level": 80,
           "raw_mission_id": "71040104",
           "served_mission_id": "71040104",
-          "raw_dungeon_id": "710401"
+          "raw_dungeon_id": "710401",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -5869,7 +6416,8 @@
           "target_level": 99,
           "raw_mission_id": "71040105",
           "served_mission_id": "71040105",
-          "raw_dungeon_id": "710401"
+          "raw_dungeon_id": "710401",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -6923,7 +7471,9 @@
             90062
           ]
         }
-      }
+      },
+      "form1_sprite": "900000038",
+      "form2_sprite": "900000039"
     },
     "9500": {
       "served_area_id": "9500",
@@ -6939,7 +7489,8 @@
           "target_level": 15,
           "raw_mission_id": "95000101",
           "served_mission_id": "95000101",
-          "raw_dungeon_id": "950001"
+          "raw_dungeon_id": "950001",
+          "battle_bg_id": "1000060"
         },
         {
           "tier": 2,
@@ -6947,7 +7498,8 @@
           "target_level": 35,
           "raw_mission_id": "95000102",
           "served_mission_id": "95000102",
-          "raw_dungeon_id": "950001"
+          "raw_dungeon_id": "950001",
+          "battle_bg_id": "1000061"
         },
         {
           "tier": 3,
@@ -6955,7 +7507,8 @@
           "target_level": 60,
           "raw_mission_id": "95000103",
           "served_mission_id": "95000103",
-          "raw_dungeon_id": "950001"
+          "raw_dungeon_id": "950001",
+          "battle_bg_id": "1000062"
         },
         {
           "tier": 4,
@@ -6963,7 +7516,8 @@
           "target_level": 80,
           "raw_mission_id": "95000104",
           "served_mission_id": "95000104",
-          "raw_dungeon_id": "950001"
+          "raw_dungeon_id": "950001",
+          "battle_bg_id": "1000063"
         },
         {
           "tier": 5,
@@ -6971,7 +7525,8 @@
           "target_level": 99,
           "raw_mission_id": "95000105",
           "served_mission_id": "95000105",
-          "raw_dungeon_id": "950001"
+          "raw_dungeon_id": "950001",
+          "battle_bg_id": "1000064"
         }
       ],
       "levels": {
@@ -8025,7 +8580,9 @@
             90066
           ]
         }
-      }
+      },
+      "form1_sprite": "900000046",
+      "form2_sprite": "900000047"
     },
     "9501": {
       "served_area_id": "9501",
@@ -8041,7 +8598,8 @@
           "target_level": 15,
           "raw_mission_id": "95010101",
           "served_mission_id": "95010101",
-          "raw_dungeon_id": "950101"
+          "raw_dungeon_id": "950101",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -8049,7 +8607,8 @@
           "target_level": 35,
           "raw_mission_id": "95010102",
           "served_mission_id": "95010102",
-          "raw_dungeon_id": "950101"
+          "raw_dungeon_id": "950101",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -8057,7 +8616,8 @@
           "target_level": 60,
           "raw_mission_id": "95010103",
           "served_mission_id": "95010103",
-          "raw_dungeon_id": "950101"
+          "raw_dungeon_id": "950101",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -8065,7 +8625,8 @@
           "target_level": 80,
           "raw_mission_id": "95010104",
           "served_mission_id": "95010104",
-          "raw_dungeon_id": "950101"
+          "raw_dungeon_id": "950101",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -8073,7 +8634,8 @@
           "target_level": 99,
           "raw_mission_id": "95010105",
           "served_mission_id": "95010105",
-          "raw_dungeon_id": "950101"
+          "raw_dungeon_id": "950101",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -9127,7 +9689,9 @@
             90070
           ]
         }
-      }
+      },
+      "form1_sprite": "900000056",
+      "form2_sprite": "900000057"
     },
     "9502": {
       "served_area_id": "9502",
@@ -9143,7 +9707,8 @@
           "target_level": 15,
           "raw_mission_id": "95020101",
           "served_mission_id": "95020101",
-          "raw_dungeon_id": "950201"
+          "raw_dungeon_id": "950201",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -9151,7 +9716,8 @@
           "target_level": 35,
           "raw_mission_id": "95020102",
           "served_mission_id": "95020102",
-          "raw_dungeon_id": "950201"
+          "raw_dungeon_id": "950201",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -9159,7 +9725,8 @@
           "target_level": 60,
           "raw_mission_id": "95020103",
           "served_mission_id": "95020103",
-          "raw_dungeon_id": "950201"
+          "raw_dungeon_id": "950201",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -9167,7 +9734,8 @@
           "target_level": 80,
           "raw_mission_id": "95020104",
           "served_mission_id": "95020104",
-          "raw_dungeon_id": "950201"
+          "raw_dungeon_id": "950201",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -9175,7 +9743,8 @@
           "target_level": 99,
           "raw_mission_id": "95020105",
           "served_mission_id": "95020105",
-          "raw_dungeon_id": "950201"
+          "raw_dungeon_id": "950201",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -10229,7 +10798,9 @@
             90074
           ]
         }
-      }
+      },
+      "form1_sprite": "900000054",
+      "form2_sprite": "900000055"
     },
     "9503": {
       "served_area_id": "9503",
@@ -10245,7 +10816,8 @@
           "target_level": 15,
           "raw_mission_id": "95030101",
           "served_mission_id": "95030101",
-          "raw_dungeon_id": "950301"
+          "raw_dungeon_id": "950301",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -10253,7 +10825,8 @@
           "target_level": 35,
           "raw_mission_id": "95030102",
           "served_mission_id": "95030102",
-          "raw_dungeon_id": "950301"
+          "raw_dungeon_id": "950301",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -10261,7 +10834,8 @@
           "target_level": 60,
           "raw_mission_id": "95030103",
           "served_mission_id": "95030103",
-          "raw_dungeon_id": "950301"
+          "raw_dungeon_id": "950301",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -10269,7 +10843,8 @@
           "target_level": 80,
           "raw_mission_id": "95030104",
           "served_mission_id": "95030104",
-          "raw_dungeon_id": "950301"
+          "raw_dungeon_id": "950301",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -10277,7 +10852,8 @@
           "target_level": 99,
           "raw_mission_id": "95030105",
           "served_mission_id": "95030105",
-          "raw_dungeon_id": "950301"
+          "raw_dungeon_id": "950301",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -11331,7 +11907,9 @@
             90078
           ]
         }
-      }
+      },
+      "form1_sprite": "900000058",
+      "form2_sprite": "900000059"
     },
     "9504": {
       "served_area_id": "9504",
@@ -11347,7 +11925,8 @@
           "target_level": 15,
           "raw_mission_id": "95040101",
           "served_mission_id": "95040101",
-          "raw_dungeon_id": "950401"
+          "raw_dungeon_id": "950401",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -11355,7 +11934,8 @@
           "target_level": 35,
           "raw_mission_id": "95040102",
           "served_mission_id": "95040102",
-          "raw_dungeon_id": "950401"
+          "raw_dungeon_id": "950401",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -11363,7 +11943,8 @@
           "target_level": 60,
           "raw_mission_id": "95040103",
           "served_mission_id": "95040103",
-          "raw_dungeon_id": "950401"
+          "raw_dungeon_id": "950401",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -11371,7 +11952,8 @@
           "target_level": 80,
           "raw_mission_id": "95040104",
           "served_mission_id": "95040104",
-          "raw_dungeon_id": "950401"
+          "raw_dungeon_id": "950401",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -11379,7 +11961,8 @@
           "target_level": 99,
           "raw_mission_id": "95040105",
           "served_mission_id": "95040105",
-          "raw_dungeon_id": "950401"
+          "raw_dungeon_id": "950401",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -12433,7 +13016,9 @@
             90082
           ]
         }
-      }
+      },
+      "form1_sprite": "900000062",
+      "form2_sprite": "900000063"
     },
     "9505": {
       "served_area_id": "9505",
@@ -12449,7 +13034,8 @@
           "target_level": 15,
           "raw_mission_id": "95050101",
           "served_mission_id": "95050101",
-          "raw_dungeon_id": "950501"
+          "raw_dungeon_id": "950501",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -12457,7 +13043,8 @@
           "target_level": 35,
           "raw_mission_id": "95050102",
           "served_mission_id": "95050102",
-          "raw_dungeon_id": "950501"
+          "raw_dungeon_id": "950501",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -12465,7 +13052,8 @@
           "target_level": 60,
           "raw_mission_id": "95050103",
           "served_mission_id": "95050103",
-          "raw_dungeon_id": "950501"
+          "raw_dungeon_id": "950501",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -12473,7 +13061,8 @@
           "target_level": 80,
           "raw_mission_id": "95050104",
           "served_mission_id": "95050104",
-          "raw_dungeon_id": "950501"
+          "raw_dungeon_id": "950501",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -12481,7 +13070,8 @@
           "target_level": 99,
           "raw_mission_id": "95050105",
           "served_mission_id": "95050105",
-          "raw_dungeon_id": "950501"
+          "raw_dungeon_id": "950501",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -13535,7 +14125,9 @@
             90086
           ]
         }
-      }
+      },
+      "form1_sprite": "900000064",
+      "form2_sprite": "900000065"
     },
     "9506": {
       "served_area_id": "9506",
@@ -13551,7 +14143,8 @@
           "target_level": 15,
           "raw_mission_id": "95060101",
           "served_mission_id": "95060101",
-          "raw_dungeon_id": "950601"
+          "raw_dungeon_id": "950601",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -13559,7 +14152,8 @@
           "target_level": 35,
           "raw_mission_id": "95060102",
           "served_mission_id": "95060102",
-          "raw_dungeon_id": "950601"
+          "raw_dungeon_id": "950601",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -13567,7 +14161,8 @@
           "target_level": 60,
           "raw_mission_id": "95060103",
           "served_mission_id": "95060103",
-          "raw_dungeon_id": "950601"
+          "raw_dungeon_id": "950601",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -13575,7 +14170,8 @@
           "target_level": 80,
           "raw_mission_id": "95060104",
           "served_mission_id": "95060104",
-          "raw_dungeon_id": "950601"
+          "raw_dungeon_id": "950601",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -13583,7 +14179,8 @@
           "target_level": 99,
           "raw_mission_id": "95060105",
           "served_mission_id": "95060105",
-          "raw_dungeon_id": "950601"
+          "raw_dungeon_id": "950601",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -14637,7 +15234,9 @@
             90090
           ]
         }
-      }
+      },
+      "form1_sprite": "900000070",
+      "form2_sprite": "900000071"
     },
     "9507": {
       "served_area_id": "9507",
@@ -14653,7 +15252,8 @@
           "target_level": 15,
           "raw_mission_id": "95070101",
           "served_mission_id": "95070101",
-          "raw_dungeon_id": "950701"
+          "raw_dungeon_id": "950701",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -14661,7 +15261,8 @@
           "target_level": 35,
           "raw_mission_id": "95070102",
           "served_mission_id": "95070102",
-          "raw_dungeon_id": "950701"
+          "raw_dungeon_id": "950701",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -14669,7 +15270,8 @@
           "target_level": 60,
           "raw_mission_id": "95070103",
           "served_mission_id": "95070103",
-          "raw_dungeon_id": "950701"
+          "raw_dungeon_id": "950701",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -14677,7 +15279,8 @@
           "target_level": 80,
           "raw_mission_id": "95070104",
           "served_mission_id": "95070104",
-          "raw_dungeon_id": "950701"
+          "raw_dungeon_id": "950701",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -14685,7 +15288,8 @@
           "target_level": 99,
           "raw_mission_id": "95070105",
           "served_mission_id": "95070105",
-          "raw_dungeon_id": "950701"
+          "raw_dungeon_id": "950701",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -15739,7 +16343,9 @@
             90095
           ]
         }
-      }
+      },
+      "form1_sprite": "900000072",
+      "form2_sprite": "900000073"
     },
     "9508": {
       "served_area_id": "9508",
@@ -15755,7 +16361,8 @@
           "target_level": 15,
           "raw_mission_id": "95080101",
           "served_mission_id": "95080101",
-          "raw_dungeon_id": "950801"
+          "raw_dungeon_id": "950801",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -15763,7 +16370,8 @@
           "target_level": 35,
           "raw_mission_id": "95080102",
           "served_mission_id": "95080102",
-          "raw_dungeon_id": "950801"
+          "raw_dungeon_id": "950801",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -15771,7 +16379,8 @@
           "target_level": 60,
           "raw_mission_id": "95080103",
           "served_mission_id": "95080103",
-          "raw_dungeon_id": "950801"
+          "raw_dungeon_id": "950801",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -15779,7 +16388,8 @@
           "target_level": 80,
           "raw_mission_id": "95080104",
           "served_mission_id": "95080104",
-          "raw_dungeon_id": "950801"
+          "raw_dungeon_id": "950801",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -15787,7 +16397,8 @@
           "target_level": 99,
           "raw_mission_id": "95080105",
           "served_mission_id": "95080105",
-          "raw_dungeon_id": "950801"
+          "raw_dungeon_id": "950801",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -16841,7 +17452,9 @@
             90099
           ]
         }
-      }
+      },
+      "form1_sprite": "900000074",
+      "form2_sprite": "900000075"
     },
     "9509": {
       "served_area_id": "9509",
@@ -16857,7 +17470,8 @@
           "target_level": 15,
           "raw_mission_id": "95090101",
           "served_mission_id": "95090101",
-          "raw_dungeon_id": "950901"
+          "raw_dungeon_id": "950901",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -16865,7 +17479,8 @@
           "target_level": 35,
           "raw_mission_id": "95090102",
           "served_mission_id": "95090102",
-          "raw_dungeon_id": "950901"
+          "raw_dungeon_id": "950901",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -16873,7 +17488,8 @@
           "target_level": 60,
           "raw_mission_id": "95090103",
           "served_mission_id": "95090103",
-          "raw_dungeon_id": "950901"
+          "raw_dungeon_id": "950901",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -16881,7 +17497,8 @@
           "target_level": 80,
           "raw_mission_id": "95090104",
           "served_mission_id": "95090104",
-          "raw_dungeon_id": "950901"
+          "raw_dungeon_id": "950901",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -16889,7 +17506,8 @@
           "target_level": 99,
           "raw_mission_id": "95090105",
           "served_mission_id": "95090105",
-          "raw_dungeon_id": "950901"
+          "raw_dungeon_id": "950901",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -17943,7 +18561,9 @@
             90103
           ]
         }
-      }
+      },
+      "form1_sprite": "900000077",
+      "form2_sprite": "900000078"
     },
     "9510": {
       "served_area_id": "9510",
@@ -17959,7 +18579,8 @@
           "target_level": 15,
           "raw_mission_id": "95100101",
           "served_mission_id": "95100101",
-          "raw_dungeon_id": "951001"
+          "raw_dungeon_id": "951001",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -17967,7 +18588,8 @@
           "target_level": 35,
           "raw_mission_id": "95100102",
           "served_mission_id": "95100102",
-          "raw_dungeon_id": "951001"
+          "raw_dungeon_id": "951001",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -17975,7 +18597,8 @@
           "target_level": 60,
           "raw_mission_id": "95100103",
           "served_mission_id": "95100103",
-          "raw_dungeon_id": "951001"
+          "raw_dungeon_id": "951001",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -17983,7 +18606,8 @@
           "target_level": 80,
           "raw_mission_id": "95100104",
           "served_mission_id": "95100104",
-          "raw_dungeon_id": "951001"
+          "raw_dungeon_id": "951001",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -17991,7 +18615,8 @@
           "target_level": 99,
           "raw_mission_id": "95100105",
           "served_mission_id": "95100105",
-          "raw_dungeon_id": "951001"
+          "raw_dungeon_id": "951001",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -19045,7 +19670,9 @@
             90107
           ]
         }
-      }
+      },
+      "form1_sprite": "900000079",
+      "form2_sprite": "900000080"
     },
     "9511": {
       "served_area_id": "9511",
@@ -19061,7 +19688,8 @@
           "target_level": 15,
           "raw_mission_id": "95110101",
           "served_mission_id": "95110101",
-          "raw_dungeon_id": "951101"
+          "raw_dungeon_id": "951101",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -19069,7 +19697,8 @@
           "target_level": 35,
           "raw_mission_id": "95110102",
           "served_mission_id": "95110102",
-          "raw_dungeon_id": "951101"
+          "raw_dungeon_id": "951101",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -19077,7 +19706,8 @@
           "target_level": 60,
           "raw_mission_id": "95110103",
           "served_mission_id": "95110103",
-          "raw_dungeon_id": "951101"
+          "raw_dungeon_id": "951101",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -19085,7 +19715,8 @@
           "target_level": 80,
           "raw_mission_id": "95110104",
           "served_mission_id": "95110104",
-          "raw_dungeon_id": "951101"
+          "raw_dungeon_id": "951101",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -19093,7 +19724,8 @@
           "target_level": 99,
           "raw_mission_id": "95110105",
           "served_mission_id": "95110105",
-          "raw_dungeon_id": "951101"
+          "raw_dungeon_id": "951101",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -20147,7 +20779,9 @@
             90111
           ]
         }
-      }
+      },
+      "form1_sprite": "900000086",
+      "form2_sprite": "900000087"
     },
     "9512": {
       "served_area_id": "9512",
@@ -20163,7 +20797,8 @@
           "target_level": 15,
           "raw_mission_id": "95120101",
           "served_mission_id": "95120101",
-          "raw_dungeon_id": "951201"
+          "raw_dungeon_id": "951201",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -20171,7 +20806,8 @@
           "target_level": 35,
           "raw_mission_id": "95120102",
           "served_mission_id": "95120102",
-          "raw_dungeon_id": "951201"
+          "raw_dungeon_id": "951201",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -20179,7 +20815,8 @@
           "target_level": 60,
           "raw_mission_id": "95120103",
           "served_mission_id": "95120103",
-          "raw_dungeon_id": "951201"
+          "raw_dungeon_id": "951201",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -20187,7 +20824,8 @@
           "target_level": 80,
           "raw_mission_id": "95120104",
           "served_mission_id": "95120104",
-          "raw_dungeon_id": "951201"
+          "raw_dungeon_id": "951201",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -20195,7 +20833,8 @@
           "target_level": 99,
           "raw_mission_id": "95120105",
           "served_mission_id": "95120105",
-          "raw_dungeon_id": "951201"
+          "raw_dungeon_id": "951201",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -21249,7 +21888,9 @@
             90116
           ]
         }
-      }
+      },
+      "form1_sprite": "900000090",
+      "form2_sprite": "900000091"
     },
     "9513": {
       "served_area_id": "9513",
@@ -21265,7 +21906,8 @@
           "target_level": 15,
           "raw_mission_id": "95130101",
           "served_mission_id": "95130101",
-          "raw_dungeon_id": "951301"
+          "raw_dungeon_id": "951301",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -21273,7 +21915,8 @@
           "target_level": 35,
           "raw_mission_id": "95130102",
           "served_mission_id": "95130102",
-          "raw_dungeon_id": "951301"
+          "raw_dungeon_id": "951301",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -21281,7 +21924,8 @@
           "target_level": 60,
           "raw_mission_id": "95130103",
           "served_mission_id": "95130103",
-          "raw_dungeon_id": "951301"
+          "raw_dungeon_id": "951301",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -21289,7 +21933,8 @@
           "target_level": 80,
           "raw_mission_id": "95130104",
           "served_mission_id": "95130104",
-          "raw_dungeon_id": "951301"
+          "raw_dungeon_id": "951301",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -21297,7 +21942,8 @@
           "target_level": 99,
           "raw_mission_id": "95130105",
           "served_mission_id": "95130105",
-          "raw_dungeon_id": "951301"
+          "raw_dungeon_id": "951301",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -22351,7 +22997,9 @@
             90120
           ]
         }
-      }
+      },
+      "form1_sprite": "900000094",
+      "form2_sprite": "900000095"
     },
     "9514": {
       "served_area_id": "9514",
@@ -22367,7 +23015,8 @@
           "target_level": 15,
           "raw_mission_id": "95140101",
           "served_mission_id": "95140101",
-          "raw_dungeon_id": "951401"
+          "raw_dungeon_id": "951401",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -22375,7 +23024,8 @@
           "target_level": 35,
           "raw_mission_id": "95140102",
           "served_mission_id": "95140102",
-          "raw_dungeon_id": "951401"
+          "raw_dungeon_id": "951401",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -22383,7 +23033,8 @@
           "target_level": 60,
           "raw_mission_id": "95140103",
           "served_mission_id": "95140103",
-          "raw_dungeon_id": "951401"
+          "raw_dungeon_id": "951401",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -22391,7 +23042,8 @@
           "target_level": 80,
           "raw_mission_id": "95140104",
           "served_mission_id": "95140104",
-          "raw_dungeon_id": "951401"
+          "raw_dungeon_id": "951401",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -22399,7 +23051,8 @@
           "target_level": 99,
           "raw_mission_id": "95140105",
           "served_mission_id": "95140105",
-          "raw_dungeon_id": "951401"
+          "raw_dungeon_id": "951401",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -23453,7 +24106,9 @@
             90124
           ]
         }
-      }
+      },
+      "form1_sprite": "900000096",
+      "form2_sprite": "900000097"
     },
     "9515": {
       "served_area_id": "9515",
@@ -23469,7 +24124,8 @@
           "target_level": 15,
           "raw_mission_id": "95150101",
           "served_mission_id": "95150101",
-          "raw_dungeon_id": "951501"
+          "raw_dungeon_id": "951501",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -23477,7 +24133,8 @@
           "target_level": 35,
           "raw_mission_id": "95150102",
           "served_mission_id": "95150102",
-          "raw_dungeon_id": "951501"
+          "raw_dungeon_id": "951501",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -23485,7 +24142,8 @@
           "target_level": 60,
           "raw_mission_id": "95150103",
           "served_mission_id": "95150103",
-          "raw_dungeon_id": "951501"
+          "raw_dungeon_id": "951501",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -23493,7 +24151,8 @@
           "target_level": 80,
           "raw_mission_id": "95150104",
           "served_mission_id": "95150104",
-          "raw_dungeon_id": "951501"
+          "raw_dungeon_id": "951501",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -23501,7 +24160,8 @@
           "target_level": 99,
           "raw_mission_id": "95150105",
           "served_mission_id": "95150105",
-          "raw_dungeon_id": "951501"
+          "raw_dungeon_id": "951501",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -24555,7 +25215,9 @@
             90128
           ]
         }
-      }
+      },
+      "form1_sprite": "900000101",
+      "form2_sprite": "900000102"
     },
     "9516": {
       "served_area_id": "9516",
@@ -24571,7 +25233,8 @@
           "target_level": 15,
           "raw_mission_id": "95160101",
           "served_mission_id": "95160101",
-          "raw_dungeon_id": "951601"
+          "raw_dungeon_id": "951601",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -24579,7 +25242,8 @@
           "target_level": 35,
           "raw_mission_id": "95160102",
           "served_mission_id": "95160102",
-          "raw_dungeon_id": "951601"
+          "raw_dungeon_id": "951601",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -24587,7 +25251,8 @@
           "target_level": 60,
           "raw_mission_id": "95160103",
           "served_mission_id": "95160103",
-          "raw_dungeon_id": "951601"
+          "raw_dungeon_id": "951601",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -24595,7 +25260,8 @@
           "target_level": 80,
           "raw_mission_id": "95160104",
           "served_mission_id": "95160104",
-          "raw_dungeon_id": "951601"
+          "raw_dungeon_id": "951601",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -24603,7 +25269,8 @@
           "target_level": 99,
           "raw_mission_id": "95160105",
           "served_mission_id": "95160105",
-          "raw_dungeon_id": "951601"
+          "raw_dungeon_id": "951601",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -25657,7 +26324,9 @@
             90132
           ]
         }
-      }
+      },
+      "form1_sprite": "900000103",
+      "form2_sprite": "900000104"
     },
     "9517": {
       "served_area_id": "9517",
@@ -25673,7 +26342,8 @@
           "target_level": 15,
           "raw_mission_id": "95170101",
           "served_mission_id": "95170101",
-          "raw_dungeon_id": "951701"
+          "raw_dungeon_id": "951701",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -25681,7 +26351,8 @@
           "target_level": 35,
           "raw_mission_id": "95170102",
           "served_mission_id": "95170102",
-          "raw_dungeon_id": "951701"
+          "raw_dungeon_id": "951701",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -25689,7 +26360,8 @@
           "target_level": 60,
           "raw_mission_id": "95170103",
           "served_mission_id": "95170103",
-          "raw_dungeon_id": "951701"
+          "raw_dungeon_id": "951701",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -25697,7 +26369,8 @@
           "target_level": 80,
           "raw_mission_id": "95170104",
           "served_mission_id": "95170104",
-          "raw_dungeon_id": "951701"
+          "raw_dungeon_id": "951701",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -25705,7 +26378,8 @@
           "target_level": 99,
           "raw_mission_id": "95170105",
           "served_mission_id": "95170105",
-          "raw_dungeon_id": "951701"
+          "raw_dungeon_id": "951701",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -26759,7 +27433,9 @@
             90136
           ]
         }
-      }
+      },
+      "form1_sprite": "900000107",
+      "form2_sprite": "900000108"
     },
     "9518": {
       "served_area_id": "9518",
@@ -26775,7 +27451,8 @@
           "target_level": 15,
           "raw_mission_id": "95180101",
           "served_mission_id": "95180101",
-          "raw_dungeon_id": "951801"
+          "raw_dungeon_id": "951801",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -26783,7 +27460,8 @@
           "target_level": 35,
           "raw_mission_id": "95180102",
           "served_mission_id": "95180102",
-          "raw_dungeon_id": "951801"
+          "raw_dungeon_id": "951801",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -26791,7 +27469,8 @@
           "target_level": 60,
           "raw_mission_id": "95180103",
           "served_mission_id": "95180103",
-          "raw_dungeon_id": "951801"
+          "raw_dungeon_id": "951801",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -26799,7 +27478,8 @@
           "target_level": 80,
           "raw_mission_id": "95180104",
           "served_mission_id": "95180104",
-          "raw_dungeon_id": "951801"
+          "raw_dungeon_id": "951801",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -26807,7 +27487,8 @@
           "target_level": 99,
           "raw_mission_id": "95180105",
           "served_mission_id": "95180105",
-          "raw_dungeon_id": "951801"
+          "raw_dungeon_id": "951801",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -27861,7 +28542,9 @@
             90140
           ]
         }
-      }
+      },
+      "form1_sprite": "900000109",
+      "form2_sprite": "900000110"
     },
     "9519": {
       "served_area_id": "9519",
@@ -27877,7 +28560,8 @@
           "target_level": 15,
           "raw_mission_id": "95190101",
           "served_mission_id": "95190101",
-          "raw_dungeon_id": "951901"
+          "raw_dungeon_id": "951901",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -27885,7 +28569,8 @@
           "target_level": 35,
           "raw_mission_id": "95190102",
           "served_mission_id": "95190102",
-          "raw_dungeon_id": "951901"
+          "raw_dungeon_id": "951901",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -27893,7 +28578,8 @@
           "target_level": 60,
           "raw_mission_id": "95190103",
           "served_mission_id": "95190103",
-          "raw_dungeon_id": "951901"
+          "raw_dungeon_id": "951901",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -27901,7 +28587,8 @@
           "target_level": 80,
           "raw_mission_id": "95190104",
           "served_mission_id": "95190104",
-          "raw_dungeon_id": "951901"
+          "raw_dungeon_id": "951901",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -27909,7 +28596,8 @@
           "target_level": 99,
           "raw_mission_id": "95190105",
           "served_mission_id": "95190105",
-          "raw_dungeon_id": "951901"
+          "raw_dungeon_id": "951901",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -28963,7 +29651,9 @@
             90146
           ]
         }
-      }
+      },
+      "form1_sprite": "900000111",
+      "form2_sprite": "900000112"
     },
     "9520": {
       "served_area_id": "9520",
@@ -28979,7 +29669,8 @@
           "target_level": 15,
           "raw_mission_id": "95200101",
           "served_mission_id": "95200101",
-          "raw_dungeon_id": "952001"
+          "raw_dungeon_id": "952001",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -28987,7 +29678,8 @@
           "target_level": 35,
           "raw_mission_id": "95200102",
           "served_mission_id": "95200102",
-          "raw_dungeon_id": "952001"
+          "raw_dungeon_id": "952001",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -28995,7 +29687,8 @@
           "target_level": 60,
           "raw_mission_id": "95200103",
           "served_mission_id": "95200103",
-          "raw_dungeon_id": "952001"
+          "raw_dungeon_id": "952001",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -29003,7 +29696,8 @@
           "target_level": 80,
           "raw_mission_id": "95200104",
           "served_mission_id": "95200104",
-          "raw_dungeon_id": "952001"
+          "raw_dungeon_id": "952001",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -29011,7 +29705,8 @@
           "target_level": 99,
           "raw_mission_id": "95200105",
           "served_mission_id": "95200105",
-          "raw_dungeon_id": "952001"
+          "raw_dungeon_id": "952001",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -30065,7 +30760,9 @@
             90150
           ]
         }
-      }
+      },
+      "form1_sprite": "900000115",
+      "form2_sprite": "900000116"
     },
     "9521": {
       "served_area_id": "9521",
@@ -30081,7 +30778,8 @@
           "target_level": 15,
           "raw_mission_id": "95210101",
           "served_mission_id": "95210101",
-          "raw_dungeon_id": "952101"
+          "raw_dungeon_id": "952101",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -30089,7 +30787,8 @@
           "target_level": 35,
           "raw_mission_id": "95210102",
           "served_mission_id": "95210102",
-          "raw_dungeon_id": "952101"
+          "raw_dungeon_id": "952101",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -30097,7 +30796,8 @@
           "target_level": 60,
           "raw_mission_id": "95210103",
           "served_mission_id": "95210103",
-          "raw_dungeon_id": "952101"
+          "raw_dungeon_id": "952101",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -30105,7 +30805,8 @@
           "target_level": 80,
           "raw_mission_id": "95210104",
           "served_mission_id": "95210104",
-          "raw_dungeon_id": "952101"
+          "raw_dungeon_id": "952101",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -30113,7 +30814,8 @@
           "target_level": 99,
           "raw_mission_id": "95210105",
           "served_mission_id": "95210105",
-          "raw_dungeon_id": "952101"
+          "raw_dungeon_id": "952101",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -31167,7 +31869,9 @@
             90154
           ]
         }
-      }
+      },
+      "form1_sprite": "900000117",
+      "form2_sprite": "900000118"
     },
     "9522": {
       "served_area_id": "9522",
@@ -31183,7 +31887,8 @@
           "target_level": 15,
           "raw_mission_id": "95220101",
           "served_mission_id": "95220101",
-          "raw_dungeon_id": "952201"
+          "raw_dungeon_id": "952201",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -31191,7 +31896,8 @@
           "target_level": 35,
           "raw_mission_id": "95220102",
           "served_mission_id": "95220102",
-          "raw_dungeon_id": "952201"
+          "raw_dungeon_id": "952201",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -31199,7 +31905,8 @@
           "target_level": 60,
           "raw_mission_id": "95220103",
           "served_mission_id": "95220103",
-          "raw_dungeon_id": "952201"
+          "raw_dungeon_id": "952201",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -31207,7 +31914,8 @@
           "target_level": 80,
           "raw_mission_id": "95220104",
           "served_mission_id": "95220104",
-          "raw_dungeon_id": "952201"
+          "raw_dungeon_id": "952201",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -31215,7 +31923,8 @@
           "target_level": 99,
           "raw_mission_id": "95220105",
           "served_mission_id": "95220105",
-          "raw_dungeon_id": "952201"
+          "raw_dungeon_id": "952201",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -32269,7 +32978,9 @@
             90158
           ]
         }
-      }
+      },
+      "form1_sprite": "900000119",
+      "form2_sprite": "900000120"
     },
     "9523": {
       "served_area_id": "9523",
@@ -32285,7 +32996,8 @@
           "target_level": 15,
           "raw_mission_id": "95230101",
           "served_mission_id": "95230101",
-          "raw_dungeon_id": "952301"
+          "raw_dungeon_id": "952301",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -32293,7 +33005,8 @@
           "target_level": 35,
           "raw_mission_id": "95230102",
           "served_mission_id": "95230102",
-          "raw_dungeon_id": "952301"
+          "raw_dungeon_id": "952301",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -32301,7 +33014,8 @@
           "target_level": 60,
           "raw_mission_id": "95230103",
           "served_mission_id": "95230103",
-          "raw_dungeon_id": "952301"
+          "raw_dungeon_id": "952301",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -32309,7 +33023,8 @@
           "target_level": 80,
           "raw_mission_id": "95230104",
           "served_mission_id": "95230104",
-          "raw_dungeon_id": "952301"
+          "raw_dungeon_id": "952301",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -32317,7 +33032,8 @@
           "target_level": 99,
           "raw_mission_id": "95230105",
           "served_mission_id": "95230105",
-          "raw_dungeon_id": "952301"
+          "raw_dungeon_id": "952301",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -33371,7 +34087,9 @@
             90162
           ]
         }
-      }
+      },
+      "form1_sprite": "900000121",
+      "form2_sprite": "900000122"
     },
     "9524": {
       "served_area_id": "9524",
@@ -33387,7 +34105,8 @@
           "target_level": 15,
           "raw_mission_id": "95240101",
           "served_mission_id": "95240101",
-          "raw_dungeon_id": "952401"
+          "raw_dungeon_id": "952401",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -33395,7 +34114,8 @@
           "target_level": 35,
           "raw_mission_id": "95240102",
           "served_mission_id": "95240102",
-          "raw_dungeon_id": "952401"
+          "raw_dungeon_id": "952401",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -33403,7 +34123,8 @@
           "target_level": 60,
           "raw_mission_id": "95240103",
           "served_mission_id": "95240103",
-          "raw_dungeon_id": "952401"
+          "raw_dungeon_id": "952401",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -33411,7 +34132,8 @@
           "target_level": 80,
           "raw_mission_id": "95240104",
           "served_mission_id": "95240104",
-          "raw_dungeon_id": "952401"
+          "raw_dungeon_id": "952401",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -33419,7 +34141,8 @@
           "target_level": 99,
           "raw_mission_id": "95240105",
           "served_mission_id": "95240105",
-          "raw_dungeon_id": "952401"
+          "raw_dungeon_id": "952401",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -34473,7 +35196,9 @@
             90166
           ]
         }
-      }
+      },
+      "form1_sprite": "900000123",
+      "form2_sprite": "900000124"
     },
     "9525": {
       "served_area_id": "9525",
@@ -34489,7 +35214,8 @@
           "target_level": 15,
           "raw_mission_id": "95250101",
           "served_mission_id": "95250101",
-          "raw_dungeon_id": "952501"
+          "raw_dungeon_id": "952501",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -34497,7 +35223,8 @@
           "target_level": 35,
           "raw_mission_id": "95250102",
           "served_mission_id": "95250102",
-          "raw_dungeon_id": "952501"
+          "raw_dungeon_id": "952501",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -34505,7 +35232,8 @@
           "target_level": 60,
           "raw_mission_id": "95250103",
           "served_mission_id": "95250103",
-          "raw_dungeon_id": "952501"
+          "raw_dungeon_id": "952501",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -34513,7 +35241,8 @@
           "target_level": 80,
           "raw_mission_id": "95250104",
           "served_mission_id": "95250104",
-          "raw_dungeon_id": "952501"
+          "raw_dungeon_id": "952501",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -34521,7 +35250,8 @@
           "target_level": 99,
           "raw_mission_id": "95250105",
           "served_mission_id": "95250105",
-          "raw_dungeon_id": "952501"
+          "raw_dungeon_id": "952501",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -35575,7 +36305,9 @@
             90170
           ]
         }
-      }
+      },
+      "form1_sprite": "900000125",
+      "form2_sprite": "900000126"
     },
     "9526": {
       "served_area_id": "9526",
@@ -35591,7 +36323,8 @@
           "target_level": 15,
           "raw_mission_id": "95260101",
           "served_mission_id": "95260101",
-          "raw_dungeon_id": "952601"
+          "raw_dungeon_id": "952601",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -35599,7 +36332,8 @@
           "target_level": 35,
           "raw_mission_id": "95260102",
           "served_mission_id": "95260102",
-          "raw_dungeon_id": "952601"
+          "raw_dungeon_id": "952601",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -35607,7 +36341,8 @@
           "target_level": 60,
           "raw_mission_id": "95260103",
           "served_mission_id": "95260103",
-          "raw_dungeon_id": "952601"
+          "raw_dungeon_id": "952601",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -35615,7 +36350,8 @@
           "target_level": 80,
           "raw_mission_id": "95260104",
           "served_mission_id": "95260104",
-          "raw_dungeon_id": "952601"
+          "raw_dungeon_id": "952601",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -35623,7 +36359,8 @@
           "target_level": 99,
           "raw_mission_id": "95260105",
           "served_mission_id": "95260105",
-          "raw_dungeon_id": "952601"
+          "raw_dungeon_id": "952601",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -36669,7 +37406,9 @@
             90174
           ]
         }
-      }
+      },
+      "form1_sprite": "900000127",
+      "form2_sprite": "900000128"
     },
     "9527": {
       "served_area_id": "9527",
@@ -36685,7 +37424,8 @@
           "target_level": 15,
           "raw_mission_id": "95270101",
           "served_mission_id": "95270101",
-          "raw_dungeon_id": "952701"
+          "raw_dungeon_id": "952701",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -36693,7 +37433,8 @@
           "target_level": 35,
           "raw_mission_id": "95270102",
           "served_mission_id": "95270102",
-          "raw_dungeon_id": "952701"
+          "raw_dungeon_id": "952701",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -36701,7 +37442,8 @@
           "target_level": 60,
           "raw_mission_id": "95270103",
           "served_mission_id": "95270103",
-          "raw_dungeon_id": "952701"
+          "raw_dungeon_id": "952701",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -36709,7 +37451,8 @@
           "target_level": 80,
           "raw_mission_id": "95270104",
           "served_mission_id": "95270104",
-          "raw_dungeon_id": "952701"
+          "raw_dungeon_id": "952701",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -36717,7 +37460,8 @@
           "target_level": 99,
           "raw_mission_id": "95270105",
           "served_mission_id": "95270105",
-          "raw_dungeon_id": "952701"
+          "raw_dungeon_id": "952701",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -37763,7 +38507,9 @@
             90178
           ]
         }
-      }
+      },
+      "form1_sprite": "900000129",
+      "form2_sprite": "900000130"
     },
     "9528": {
       "served_area_id": "9528",
@@ -37779,7 +38525,8 @@
           "target_level": 15,
           "raw_mission_id": "95280101",
           "served_mission_id": "95280101",
-          "raw_dungeon_id": "952801"
+          "raw_dungeon_id": "952801",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -37787,7 +38534,8 @@
           "target_level": 35,
           "raw_mission_id": "95280102",
           "served_mission_id": "95280102",
-          "raw_dungeon_id": "952801"
+          "raw_dungeon_id": "952801",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -37795,7 +38543,8 @@
           "target_level": 60,
           "raw_mission_id": "95280103",
           "served_mission_id": "95280103",
-          "raw_dungeon_id": "952801"
+          "raw_dungeon_id": "952801",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -37803,7 +38552,8 @@
           "target_level": 80,
           "raw_mission_id": "95280104",
           "served_mission_id": "95280104",
-          "raw_dungeon_id": "952801"
+          "raw_dungeon_id": "952801",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -37811,7 +38561,8 @@
           "target_level": 99,
           "raw_mission_id": "95280105",
           "served_mission_id": "95280105",
-          "raw_dungeon_id": "952801"
+          "raw_dungeon_id": "952801",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {
@@ -38857,7 +39608,9 @@
             90182
           ]
         }
-      }
+      },
+      "form1_sprite": "900000131",
+      "form2_sprite": "900000132"
     },
     "9529": {
       "served_area_id": "9529",
@@ -38873,7 +39626,8 @@
           "target_level": 15,
           "raw_mission_id": "95290101",
           "served_mission_id": "95290101",
-          "raw_dungeon_id": "952901"
+          "raw_dungeon_id": "952901",
+          "battle_bg_id": "1000052"
         },
         {
           "tier": 2,
@@ -38881,7 +39635,8 @@
           "target_level": 35,
           "raw_mission_id": "95290102",
           "served_mission_id": "95290102",
-          "raw_dungeon_id": "952901"
+          "raw_dungeon_id": "952901",
+          "battle_bg_id": "1000053"
         },
         {
           "tier": 3,
@@ -38889,7 +39644,8 @@
           "target_level": 60,
           "raw_mission_id": "95290103",
           "served_mission_id": "95290103",
-          "raw_dungeon_id": "952901"
+          "raw_dungeon_id": "952901",
+          "battle_bg_id": "1000054"
         },
         {
           "tier": 4,
@@ -38897,7 +39653,8 @@
           "target_level": 80,
           "raw_mission_id": "95290104",
           "served_mission_id": "95290104",
-          "raw_dungeon_id": "952901"
+          "raw_dungeon_id": "952901",
+          "battle_bg_id": "1000055"
         },
         {
           "tier": 5,
@@ -38905,7 +39662,8 @@
           "target_level": 99,
           "raw_mission_id": "95290105",
           "served_mission_id": "95290105",
-          "raw_dungeon_id": "952901"
+          "raw_dungeon_id": "952901",
+          "battle_bg_id": "1000056"
         }
       ],
       "levels": {

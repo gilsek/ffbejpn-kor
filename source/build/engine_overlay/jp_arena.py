@@ -223,7 +223,19 @@ def install():
                                   'QX42tjRY': battle['initiative']}],
                 }
 
+            def _safe_arena_fallback(spec):
+                if isinstance(spec, dict) and spec:
+                    return spec
+                if _fs.State.player is not None:
+                    try:
+                        return ar._reply({}, ar._model(), 0)
+                    except Exception:  # noqa: BLE001
+                        pass
+                return {'DW0rgk3C': [{'uC8E0opI': '0', 'QX42tjRY': '1'}]}
+
             def _matching(spec, req):
+                safe_spec = {} if spec is None else spec
+
                 def run(model):
                     ar._season(req, model)
                     target = str((ar._node(req, 'N7Bd3IuL') or {}).get('fP8Nv0KZ', ''))
@@ -239,9 +251,11 @@ def install():
                         opp['opponent_id'] = target
                         model.setdefault('candidates', {})[target] = opp
                     if model['active']:
-                        if model['active']['target'] != target:
-                            raise ValueError('Finish the pending Arena battle first')
-                        return ar._reply(spec, model, 2)
+                        if model['active']['target'] == target:
+                            return ar._reply(safe_spec, model, 2)
+                        # Client is on the opponent selection list choosing a new rival: clear stale abandoned battle
+                        # instead of refusing into an empty-cipher (-3997) error.
+                        model['active'] = None
                     opp_rank_order = opp.get('rank_order') or _jao.compute_player_rank(
                         opp.get('points') or 250,
                         str(model.get('season_id') or '496'),
@@ -260,8 +274,11 @@ def install():
                         'initiative': ','.join('1' if _secrets.randbelow(100) < 80 else '2' for _ in range(10)),
                     }
                     ar._save(model)
-                    return ar._reply(spec, model, 1)
-                return ar._transaction(spec, run)
+                    return ar._reply(safe_spec, model, 1)
+                out = ar._transaction(safe_spec, run)
+                if not isinstance(out, dict) or not out:
+                    return _safe_arena_fallback(spec)
+                return out
 
             def _end(spec, req):
                 def run(model):
@@ -422,10 +439,19 @@ def install():
                 return out
 
             def _rb_matching(spec, req):
-                return _matching(spec, req)
+                return _matching({} if spec is None else spec, req)
 
             def _rb_end(spec, req):
-                return _end(spec, req)
+                return _end({} if spec is None else spec, req)
+
+            orig_rb_start = eaa.rb_start
+            orig_rb_restart = eaa.rb_restart
+
+            def _rb_start(spec, req):
+                return orig_rb_start({} if spec is None else spec, req)
+
+            def _rb_restart(spec, req):
+                return orig_rb_restart({} if spec is None else spec, req)
 
             def _season_compat(req, model):
                 node = ar._node(req, 'yT12twnc') or {}
@@ -440,8 +466,16 @@ def install():
             ar._jp_arena_opp_wrapped = True
             eaa.rb_entry = _rb_entry
             eaa.rb_matching = _rb_matching
+            eaa.rb_start = _rb_start
             eaa.rb_end = _rb_end
-            for rid, fn in (('f8kXGWy0', _rb_entry), ('DgG4Cy0F', _rb_matching), ('os4k7C0b', _rb_end)):
+            eaa.rb_restart = _rb_restart
+            for rid, fn in (
+                ('f8kXGWy0', _rb_entry),
+                ('DgG4Cy0F', _rb_matching),
+                ('eHY7X8Nn', _rb_start),
+                ('os4k7C0b', _rb_end),
+                ('6ZNY3zAm', _rb_restart),
+            ):
                 eaa.HANDLERS[rid] = fn
                 _ea.HANDLERS[rid] = fn
 
@@ -906,6 +940,27 @@ def install():
 
             eaa.HANDLERS['er5xMIj6'] = _is_need_validate
             _ea.HANDLERS['er5xMIj6'] = _is_need_validate
+
+            try:
+                import capture_server as _cs
+            except Exception:  # noqa: BLE001
+                _cs = None
+            _orig_pl = getattr(_cs, 'reply_pipeline', None) if _cs is not None else getattr(_fpl, 'reply_pipeline', None)
+            if callable(_orig_pl) and not getattr(_orig_pl, '_jp_arena_dgg_wrapped', False):
+                def _arena_reply_pipeline(spec, *args, **kwargs):
+                    res = _orig_pl(spec, *args, **kwargs)
+                    rid = kwargs.get('reply_id')
+                    if rid is None and args:
+                        rid = args[0]
+                    if str(rid or '') == 'DgG4Cy0F' and (not isinstance(res, dict) or not res):
+                        res = _safe_arena_fallback(res)
+                    return res
+
+                _arena_reply_pipeline._jp_arena_dgg_wrapped = True
+                if _cs is not None and hasattr(_cs, 'reply_pipeline'):
+                    _cs.reply_pipeline = _arena_reply_pipeline
+                if hasattr(_fpl, 'reply_pipeline'):
+                    _fpl.reply_pipeline = _arena_reply_pipeline
 
         print('JP compat: arena medal board + 5-unit opponents + ranking table enabled', flush=True)
     except Exception as exc:  # noqa: BLE001

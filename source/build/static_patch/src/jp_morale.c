@@ -56,8 +56,11 @@
 //                   ANY modal/sub-scene closes (which previously deleted & freed the Morale HUD -> UAF on 1015).
 // Placing Morale HUD on layer=3 (z=100..109) renders above battlefield sprites & TURN backdrop, naturally sits
 // behind TURN text, skill banners, MENU, and status popups, and is never wiped by modal close.
-#define MORALE_LAYER         3
-#define MORALE_Z             100
+#define MORALE_LAYER           3
+#define MORALE_Z               100
+#define MORALE_POPUP_LAYER     34
+#define MORALE_POPUP_Z         29000
+#define MORALE_POPUP_MAX_NODES 64
 
 static int g_morale;
 static int g_morale_pending;
@@ -68,6 +71,7 @@ static int g_use_count_1014;
 // Re-entrancy suppression counter (>0 while delegating a pre-scaled morale opcode into JP BattleUnit::procCommand).
 // Prevents exvkr_h_morale_coeff_up (called inside BattleCalc::calcAttack/calcMagic) from double-applying morale.
 static int g_morale_delegating;
+static int g_morale_stat_busy;
 
 static void *g_scene;
 static void *g_battle_mgr;
@@ -75,8 +79,13 @@ static const morale_mission_entry *g_mission;
 static int g_mission_id;
 static int g_ex_bonus_applied;
 static int g_morale_action_busy;
+#define MORALE_DESPAIR_MAX_WAIT_TICKS 180
+
 static uint32_t g_in_rule_turn_mask;
 static uint8_t g_despair_cd[8];
+static uint8_t g_despair_used_mask;
+static int g_despair_pending_turn;
+static int g_despair_wait_ticks;
 static uint8_t g_will_cd[8];
 
 // Per-battle CoW mechanic state tables (fixed-size static arrays; zero heap alloc, reset on battle_init).
@@ -166,6 +175,9 @@ typedef void (*morale_set_buff_fn)(void *, int, int, const void *, int, int, int
 typedef void *(*morale_add_interval_fn)(void *, int, int, int, int, int);
 typedef void (*morale_sys_msg_fn)(void *, const void *, int, int, int);
 typedef void (*morale_proc_cmd_fn)(int, int, const void *, void *, void *, int, int, int, const void *);
+typedef void (*morale_void_p_fn)(void *);
+typedef float (*morale_flt_p_fn)(void *);
+typedef int (*morale_touch_obj_6f_fn)(void *, float, float, float, float, float, float);
 
 static morale_bool_fn p_is_player;
 static int g_is_player_tried;
@@ -199,6 +211,21 @@ static morale_bool_fn p_unit_is_dead;
 static morale_ptr1_fn p_bmgr_player_party;
 static morale_ptr1_fn p_bmgr_enemy_party;
 static morale_ptr_i_fn p_party_get_unit;
+
+static morale_int_p_fn p_bmgr_now_turn;
+static morale_void0_fn p_dmg_list_shared;
+static morale_int_p_fn p_dmg_list_count;
+static morale_void0_fn p_bish_list_shared;
+static morale_int_pi_fn p_bish_list_count;
+static morale_void_p_fn p_bmgr_update_state_icon;
+static morale_void0_fn p_bstate_shared;
+static morale_ptr1_fn p_bstate_get_mbm;
+static morale_void_pi_fn p_mbm_update_status_icon;
+static morale_bool_fn p_scene_touch_enable;
+static morale_void_pi_fn p_play_ok_se;
+static morale_touch_obj_6f_fn p_is_touch_obj_6f;
+static morale_flt_p_fn p_node_get_x;
+static morale_flt_p_fn p_node_get_y;
 
 static morale_int_p_fn p_char_unit_id;
 static morale_ptr1_fn p_char_unit_mst;
@@ -245,6 +272,22 @@ static void morale_battle_resolve(void) {
   p_bmgr_player_party = (morale_ptr1_fn)exvkr_sym("_ZN13BattleManager14getPlayerPartyEv");
   p_bmgr_enemy_party = (morale_ptr1_fn)exvkr_sym("_ZN13BattleManager13getEnemyPartyEv");
   p_party_get_unit = (morale_ptr_i_fn)exvkr_sym("_ZN11BattleParty13getBattleUnitEi");
+
+  p_bmgr_now_turn = (morale_int_p_fn)exvkr_sym("_ZN13BattleManager10getNowTurnEv");
+  p_dmg_list_shared = (morale_void0_fn)exvkr_sym("_ZN10DamageList6sharedEv");
+  p_dmg_list_count = (morale_int_p_fn)exvkr_sym("_ZN10DamageList8getCountEv");
+  p_bish_list_shared = (morale_void0_fn)exvkr_sym("_ZN16BishamonDataList6sharedEv");
+  p_bish_list_count = (morale_int_pi_fn)exvkr_sym("_ZN16BishamonDataList8getCountEb");
+  p_bmgr_update_state_icon = (morale_void_p_fn)exvkr_sym("_ZN13BattleManager19updateStateIconOnlyEv");
+  p_bstate_shared = (morale_void0_fn)exvkr_sym("_ZN11BattleState6sharedEv");
+  p_bstate_get_mbm = (morale_ptr1_fn)exvkr_sym("_ZN11BattleState23getMissionBattleManagerEv");
+  p_mbm_update_status_icon = (morale_void_pi_fn)exvkr_sym("_ZN20MissionBattleManager16updateStatusIconEb");
+  p_scene_touch_enable = (morale_bool_fn)exvkr_sym("_ZN11BattleScene13isTouchEnableEv");
+  if (!p_scene_touch_enable) p_scene_touch_enable = (morale_bool_fn)exvkr_sym("_ZN9GameScene13isTouchEnableEv");
+  p_play_ok_se = (morale_void_pi_fn)exvkr_sym("_ZN9GameScene8playOkSeEb");
+  p_is_touch_obj_6f = (morale_touch_obj_6f_fn)exvkr_sym("_ZN11CommonUtils13isTouchObjectEPN7cocos2d4NodeEffffff");
+  p_node_get_x = (morale_flt_p_fn)exvkr_sym("_ZNK7cocos2d4Node12getPositionXEv");
+  p_node_get_y = (morale_flt_p_fn)exvkr_sym("_ZNK7cocos2d4Node12getPositionYEv");
 
   p_char_unit_id = (morale_int_p_fn)exvkr_sym("_ZN15BattleCharacter9getUnitIDEv");
   p_char_unit_mst = (morale_ptr1_fn)exvkr_sym("_ZN15BattleCharacter10getUnitMstEv");
@@ -409,6 +452,29 @@ static const uint8_t MORALE_FILL_HI[3] = {90, 200, 255};
 static const uint8_t MORALE_FILL_LO[3] = {230, 120, 90};
 static const uint8_t MORALE_TEXT[3] = {255, 255, 255};
 
+// Badge & Korean Will popup palette
+static const uint8_t MORALE_BADGE_RDY_BORDER[3] = {80, 225, 255};
+static const uint8_t MORALE_BADGE_RDY_BG[3] = {12, 62, 92};
+static const uint8_t MORALE_BADGE_RDY_TXT[3] = {220, 250, 255};
+static const uint8_t MORALE_BADGE_OFF_BORDER[3] = {95, 110, 130};
+static const uint8_t MORALE_BADGE_OFF_BG[3] = {18, 24, 34};
+static const uint8_t MORALE_BADGE_OFF_TXT[3] = {175, 185, 200};
+
+static const uint8_t MORALE_POP_BORDER[3] = {90, 185, 235};
+static const uint8_t MORALE_POP_BG[3] = {8, 20, 38};
+static const uint8_t MORALE_POP_HDR_BG[3] = {16, 36, 64};
+static const uint8_t MORALE_POP_CYAN[3] = {120, 240, 255};
+static const uint8_t MORALE_POP_ORANGE[3] = {255, 180, 85};
+static const uint8_t MORALE_POP_MUTED[3] = {160, 170, 185};
+static const uint8_t MORALE_POP_ROW_RDY_BDR[3] = {75, 215, 255};
+static const uint8_t MORALE_POP_ROW_RDY_BG[3] = {18, 54, 88};
+static const uint8_t MORALE_POP_ROW_CD_BDR[3] = {150, 100, 50};
+static const uint8_t MORALE_POP_ROW_CD_BG[3] = {28, 26, 36};
+static const uint8_t MORALE_POP_ROW_LOW_BDR[3] = {70, 80, 95};
+static const uint8_t MORALE_POP_ROW_LOW_BG[3] = {18, 25, 36};
+static const uint8_t MORALE_POP_CLOSE_BDR[3] = {120, 155, 190};
+static const uint8_t MORALE_POP_CLOSE_BG[3] = {24, 42, 68};
+
 enum { MORALE_HUD_NONE = 0, MORALE_HUD_GL = 1, MORALE_HUD_FALLBACK = 2 };
 
 static void *g_hud_scene;
@@ -418,6 +484,8 @@ static int g_hud_pending = -1;
 static int g_hud_wh = -1;
 static int g_hud_player_pct = -1;
 static int g_hud_enemy_pct = -1;
+static int g_hud_ready_cnt = -1;
+static int g_hud_badge_wh = -1;
 
 // Primary GL 9.0.0 MoraleBarUIObj nodes (created once per battle, explicitly Ref::retain()'d, updated in-place).
 enum {
@@ -437,6 +505,22 @@ static void *g_gl_nodes[GL_NODE_COUNT];
 // Fallback simple HUD nodes (used only when assets or cocos2d symbols are missing; also Ref::retain()'d).
 enum { FB_PANEL = 0, FB_BG, FB_FILL, FB_LABEL, FB_NODE_COUNT };
 static void *g_fb_nodes[FB_NODE_COUNT];
+
+// Tap badge nodes on MORALE_LAYER (Ref::retain()'d, updated only when ready count or height changes).
+enum { BADGE_BORDER = 0, BADGE_BG, BADGE_LBL, BADGE_NODE_COUNT };
+static void *g_badge_nodes[BADGE_NODE_COUNT];
+
+// Native Korean Will selection popup state (nodes live on MORALE_POPUP_LAYER, all Ref::retain()'d).
+static int g_popup_open;
+static void *g_popup_nodes[MORALE_POPUP_MAX_NODES];
+static int g_popup_nnodes;
+static void *g_popup_panel_node;
+static void *g_popup_close_node;
+static void *g_popup_row_nodes[8];
+static int g_popup_row_will_idx[8];
+static int g_popup_nrows;
+static morale_popup_layout g_popup_layout;
+static void *g_touch_owned;
 
 typedef union {
   uint64_t u[3];
@@ -632,16 +716,67 @@ static void *morale_make_bmfont(const char *fnt_name, const char *text, int hali
   return lbl;
 }
 
-static void morale_release_node(void *layer, void *expected_parent, void **slot) {
+static void morale_release_node_layer(void *layer, int layer_id, void *expected_parent, void **slot) {
   void *n = *slot;
   void *parent;
   if (!n) return;
   *slot = NULL;
   parent = p_node_parent ? p_node_parent(n) : NULL;
   if (layer && p_rm && parent && (!expected_parent || parent == expected_parent)) {
-    p_rm(layer, MORALE_LAYER, n);
+    p_rm(layer, layer_id, n);
   }
   if (p_ref_release) p_ref_release(n);
+}
+
+static void morale_release_node(void *layer, void *expected_parent, void **slot) {
+  morale_release_node_layer(layer, MORALE_LAYER, expected_parent, slot);
+}
+
+static const morale_action_def *morale_get_wills(int *out_cnt) {
+  if (g_mission && g_mission->will_cnt > 0) {
+    int cnt = (int)g_mission->will_cnt;
+    if (cnt > 8) cnt = 8;
+    if (out_cnt) *out_cnt = cnt;
+    return &kMoraleActions[g_mission->will_off];
+  }
+  if (out_cnt) *out_cnt = MORALE_DEFAULT_WILL_COUNT;
+  return kMoraleDefaultWills;
+}
+
+static int morale_count_ready_wills(void) {
+  int wcnt = 0, i;
+  int32_t th[8];
+  const morale_action_def *wills = morale_get_wills(&wcnt);
+  if (!wills || wcnt <= 0 || g_morale_max <= 0) return 0;
+  for (i = 0; i < wcnt; i++) th[i] = (int32_t)wills[i].threshold;
+  return morale_will_ready_count(g_morale, g_morale_max, th, g_will_cd, wcnt);
+}
+
+static void morale_badge_clear(void) {
+  void *layer = p_layer ? p_layer() : NULL;
+  void *expected_parent = (layer && p_get_layer) ? p_get_layer(layer, MORALE_LAYER) : NULL;
+  int i;
+  for (i = 0; i < BADGE_NODE_COUNT; i++) morale_release_node(layer, expected_parent, &g_badge_nodes[i]);
+  g_hud_ready_cnt = -1;
+  g_hud_badge_wh = -1;
+}
+
+static void morale_popup_close(void) {
+  void *layer = p_layer ? p_layer() : NULL;
+  void *expected_parent = (layer && p_get_layer) ? p_get_layer(layer, MORALE_POPUP_LAYER) : NULL;
+  int i;
+  for (i = 0; i < g_popup_nnodes; i++) {
+    morale_release_node_layer(layer, MORALE_POPUP_LAYER, expected_parent, &g_popup_nodes[i]);
+  }
+  g_popup_nnodes = 0;
+  g_popup_open = 0;
+  g_popup_panel_node = NULL;
+  g_popup_close_node = NULL;
+  g_popup_nrows = 0;
+  for (i = 0; i < 8; i++) {
+    g_popup_row_nodes[i] = NULL;
+    g_popup_row_will_idx[i] = 0;
+  }
 }
 
 // Safely detach (only if still parented to MORALE_LAYER) and release our retained reference to every cached HUD node.
@@ -653,6 +788,8 @@ static void morale_hud_clear(void) {
   void *layer = p_layer ? p_layer() : NULL;
   void *expected_parent = (layer && p_get_layer) ? p_get_layer(layer, MORALE_LAYER) : NULL;
   int i;
+  morale_popup_close();
+  morale_badge_clear();
   for (i = 0; i < GL_NODE_COUNT; i++) morale_release_node(layer, expected_parent, &g_gl_nodes[i]);
   for (i = 0; i < FB_NODE_COUNT; i++) morale_release_node(layer, expected_parent, &g_fb_nodes[i]);
   g_hud_scene = NULL;
@@ -860,8 +997,201 @@ static void morale_fb_draw(void *scene, int wh, int force_redraw) {
   g_hud_player_pct = pct;
 }
 
+static int morale_badge_any_detached(void) {
+  int i;
+  if (!p_node_parent) return 0;
+  for (i = 0; i < BADGE_NODE_COUNT; i++) {
+    if (!g_badge_nodes[i] || p_node_parent(g_badge_nodes[i]) == NULL) return 1;
+  }
+  return 0;
+}
+
+static void morale_badge_draw(void *scene, int wh, int force) {
+  int ready_cnt, detached;
+  float bx, by, bw, bh;
+  const uint8_t *bdr_c, *bg_c, *txt_c;
+  char text[40];
+  morale_str str;
+  int i;
+
+  if (!scene || wh <= 0 || !morale_fb_resolve()) return;
+  ready_cnt = morale_count_ready_wills();
+  detached = morale_badge_any_detached();
+  if (!force && !detached && ready_cnt == g_hud_ready_cnt && wh == g_hud_badge_wh) return;
+
+  morale_badge_clear();
+  morale_badge_rect(wh, &bx, &by, &bw, &bh);
+  if (ready_cnt > 0) {
+    bdr_c = MORALE_BADGE_RDY_BORDER;
+    bg_c = MORALE_BADGE_RDY_BG;
+    txt_c = MORALE_BADGE_RDY_TXT;
+    // "[사기스킬 N]"
+    snprintf(text, sizeof text, "[\xEC\x82\xAC\xEA\xB8\xB0\xEC\x8A\xA4\xED\x82\xAC %d]", ready_cnt);
+  } else {
+    bdr_c = MORALE_BADGE_OFF_BORDER;
+    bg_c = MORALE_BADGE_OFF_BG;
+    txt_c = MORALE_BADGE_OFF_TXT;
+    // "[사기스킬]"
+    snprintf(text, sizeof text, "[\xEC\x82\xAC\xEA\xB8\xB0\xEC\x8A\xA4\xED\x82\xAC]");
+  }
+
+  g_badge_nodes[BADGE_BORDER] =
+      p_rect(MORALE_LAYER, bx - 1.5f, by - 1.5f, bw + 3.0f, bh + 3.0f, bdr_c, MORALE_Z + 12, 240, 0);
+  g_badge_nodes[BADGE_BG] = p_rect(MORALE_LAYER, bx, by, bw, bh, bg_c, MORALE_Z + 13, 230, 0);
+  morale_str_make(&str, text);
+  g_badge_nodes[BADGE_LBL] =
+      p_label(scene, MORALE_LAYER, str.raw, bx + 12.0f, by + 4.0f, txt_c, 1, 16, MORALE_Z + 14);
+  morale_str_free(&str);
+  for (i = 0; i < BADGE_NODE_COUNT; i++) {
+    if (g_badge_nodes[i]) p_ref_retain(g_badge_nodes[i]);
+  }
+
+  g_hud_ready_cnt = ready_cnt;
+  g_hud_badge_wh = wh;
+}
+
+static void *morale_popup_push(void *n) {
+  if (!n) return NULL;
+  if (g_popup_nnodes < MORALE_POPUP_MAX_NODES) {
+    if (p_ref_retain) p_ref_retain(n);
+    g_popup_nodes[g_popup_nnodes++] = n;
+    return n;
+  }
+  if (p_layer && p_rm) {
+    void *layer = p_layer();
+    if (layer) p_rm(layer, MORALE_POPUP_LAYER, n);
+  }
+  return NULL;
+}
+
+static void morale_popup_label(void *scene, const char *text, float x, float y, const uint8_t *col, int size,
+                               int depth) {
+  morale_str str;
+  void *n;
+  if (!scene || !text || !text[0] || !p_label) return;
+  morale_str_make(&str, text);
+  n = p_label(scene, MORALE_POPUP_LAYER, str.raw, x, y, col, 1, size, depth);
+  morale_str_free(&str);
+  morale_popup_push(n);
+}
+
+static void morale_popup_open(void *scene) {
+  int ww, wh, wcnt = 0, nrows, r, cur_pct, passive_pct;
+  int32_t th[8];
+  int order[8];
+  const morale_action_def *wills;
+  morale_popup_layout *lay = &g_popup_layout;
+  char buf[160];
+
+  if (!scene || !morale_fb_resolve()) return;
+  morale_battle_resolve();
+  ww = p_ww ? p_ww() : 640;
+  wh = p_wh ? p_wh() : 1136;
+  if (ww <= 0) ww = 640;
+  if (wh <= 0) wh = 1136;
+
+  wills = morale_get_wills(&wcnt);
+  if (!wills || wcnt <= 0) return;
+  for (r = 0; r < wcnt; r++) th[r] = (int32_t)wills[r].threshold;
+  nrows = morale_will_sort_indices(th, wcnt, order);
+  if (nrows <= 0) return;
+
+  morale_popup_close();
+  morale_popup_compute_layout(ww, wh, nrows, lay);
+  cur_pct = morale_pct(g_morale, g_morale_max);
+  passive_pct = morale_passive_stat_bonus(g_morale, g_morale_max, 1);
+
+  // Fullscreen dim mask
+  morale_popup_push(p_rect(MORALE_POPUP_LAYER, 0.0f, 0.0f, (float)ww, (float)wh, MORALE_BG, MORALE_POPUP_Z, 175, 0));
+  // Outer border + main panel
+  morale_popup_push(p_rect(MORALE_POPUP_LAYER, lay->panel_x - 2.0f, lay->panel_y - 2.0f, lay->panel_w + 4.0f,
+                           lay->panel_h + 4.0f, MORALE_POP_BORDER, MORALE_POPUP_Z + 1, 255, 0));
+  g_popup_panel_node = morale_popup_push(p_rect(MORALE_POPUP_LAYER, lay->panel_x, lay->panel_y, lay->panel_w,
+                                                lay->panel_h, MORALE_POP_BG, MORALE_POPUP_Z + 2, 245, 0));
+  // Header band
+  morale_popup_push(p_rect(MORALE_POPUP_LAYER, lay->panel_x + 2.0f, lay->panel_y + 2.0f, lay->panel_w - 4.0f,
+                           lay->header_h - 4.0f, MORALE_POP_HDR_BG, MORALE_POPUP_Z + 3, 255, 0));
+  // Header title: "사기 스킬 (아군 의지)"
+  morale_popup_label(
+      scene,
+      "\xEC\x82\xAC\xEA\xB8\xB0 \xEC\x8A\xA4\xED\x82\xAC (\xEC\x95\x84\xEA\xB5\xB0 \xEC\x9D\x98\xEC\xA7\x80)",
+      lay->panel_x + 18.0f, lay->panel_y + 12.0f, MORALE_TEXT, 21, MORALE_POPUP_Z + 5);
+  // Header subtitle: "현재 사기: XXX%  |  패시브: 공·방·마·정 +XX%"
+  snprintf(buf, sizeof buf,
+           "\xED\x98\x84\xEC\x9E\xAC \xEC\x82\xAC\xEA\xB8\xB0: %d%%  |  "
+           "\xED\x8C\xA8\xEC\x8B\x9C\xEB\xB8\x8C: "
+           "\xEA\xB3\xB5\xC2\xB7\xEB\xB0\xA9\xC2\xB7\xEB\xA7\x88\xC2\xB7\xEC\xA0\x95 +%d%%",
+           cur_pct, passive_pct);
+  morale_popup_label(scene, buf, lay->panel_x + 18.0f, lay->panel_y + 44.0f,
+                     (passive_pct > 0) ? MORALE_POP_CYAN : MORALE_POP_MUTED, 15, MORALE_POPUP_Z + 5);
+
+  // Skill rows (sorted ascending by threshold)
+  for (r = 0; r < nrows; r++) {
+    int idx = order[r];
+    const morale_action_def *act = &wills[idx];
+    const morale_will_text *wt = morale_will_text_lookup(act->skill_id);
+    const char *name_ko = (wt && wt->name_ko) ? wt->name_ko : "\xEC\x95\x84\xEA\xB5\xB0\xEC\x9D\x98 \xEC\x9D\x98\xEC\xA7\x80";
+    const char *desc_ko = (wt && wt->desc_ko) ? wt->desc_ko : "";
+    int req_pct = morale_pct((int)act->threshold, g_morale_max);
+    int cd = (int)g_will_cd[idx];
+    int ready = morale_will_ready(g_morale, g_morale_max, (int)act->threshold, cd);
+    float ry = lay->row_y[r];
+    const uint8_t *rbdr, *rbg, *title_col, *desc_col;
+    char status_tag[40];
+
+    if (ready) {
+      rbdr = MORALE_POP_ROW_RDY_BDR;
+      rbg = MORALE_POP_ROW_RDY_BG;
+      title_col = MORALE_POP_CYAN;
+      desc_col = MORALE_TEXT;
+      // "[발동가능]"
+      snprintf(status_tag, sizeof status_tag, "[\xEB\xB0\x9C\xEB\x8F\x99\xEA\xB0\x80\xEB\x8A\xA5]");
+    } else if (cd > 0) {
+      rbdr = MORALE_POP_ROW_CD_BDR;
+      rbg = MORALE_POP_ROW_CD_BG;
+      title_col = MORALE_POP_ORANGE;
+      desc_col = MORALE_POP_MUTED;
+      // "[쿨다운 N턴]"
+      snprintf(status_tag, sizeof status_tag, "[\xEC\xBF\xA8\xEB\x8B\xA4\xEC\x9A\xB4 %d\xED\x84\xB4]", cd);
+    } else {
+      rbdr = MORALE_POP_ROW_LOW_BDR;
+      rbg = MORALE_POP_ROW_LOW_BG;
+      title_col = MORALE_POP_MUTED;
+      desc_col = MORALE_POP_MUTED;
+      // "[사기부족 XX%]"
+      snprintf(status_tag, sizeof status_tag, "[\xEC\x82\xAC\xEA\xB8\xB0\xEB\xB6\x80\xEC\xA1\xB1 %d%%]", req_pct);
+    }
+
+    morale_popup_push(p_rect(MORALE_POPUP_LAYER, lay->row_x - 1.0f, ry - 1.0f, lay->row_w + 2.0f, lay->row_h + 2.0f,
+                             rbdr, MORALE_POPUP_Z + 4, 255, 0));
+    g_popup_row_nodes[r] = morale_popup_push(
+        p_rect(MORALE_POPUP_LAYER, lay->row_x, ry, lay->row_w, lay->row_h, rbg, MORALE_POPUP_Z + 5, 255, 0));
+    g_popup_row_will_idx[r] = idx;
+
+    // Line 1: "[status] <name_ko> (필요 XX% · 쿨 N턴)"
+    snprintf(buf, sizeof buf, "%s %s (\xED\x95\x84\xEC\x9A\x94 %d%% \xC2\xB7 \xEC\xBF\xA8 %d\xED\x84\xB4)",
+             status_tag, name_ko, req_pct, (int)act->cooldown);
+    morale_popup_label(scene, buf, lay->row_x + 12.0f, ry + 10.0f, title_col, 16, MORALE_POPUP_Z + 7);
+    // Line 2: 1-line Korean effect description
+    morale_popup_label(scene, desc_ko, lay->row_x + 12.0f, ry + 40.0f, desc_col, 15, MORALE_POPUP_Z + 7);
+  }
+  g_popup_nrows = nrows;
+
+  // Footer "[ 닫기 ]" button
+  morale_popup_push(p_rect(MORALE_POPUP_LAYER, lay->close_x - 1.5f, lay->close_y - 1.5f, lay->close_w + 3.0f,
+                           lay->close_h + 3.0f, MORALE_POP_CLOSE_BDR, MORALE_POPUP_Z + 4, 255, 0));
+  g_popup_close_node = morale_popup_push(p_rect(MORALE_POPUP_LAYER, lay->close_x, lay->close_y, lay->close_w,
+                                                lay->close_h, MORALE_POP_CLOSE_BG, MORALE_POPUP_Z + 5, 255, 0));
+  // "[ 닫기 ]"
+  morale_popup_label(scene, "[ \xEB\x8B\xAB\xEA\xB8\xB0 ]", lay->close_x + 54.0f, lay->close_y + 8.0f, MORALE_TEXT, 18,
+                     MORALE_POPUP_Z + 7);
+
+  g_popup_open = 1;
+  EXVKR_LOG("JP_MORALE popup open rows=%d morale=%d%% passive=+%d%%", nrows, cur_pct, passive_pct);
+}
+
 static void morale_hud_draw(void *scene, int force) {
-  int wh, detached = 0;
+  int wh, detached = 0, bar_dirty;
   morale_bar_geom geom;
 
   if (!scene || g_morale_max <= 0) return;
@@ -876,28 +1206,28 @@ static void morale_hud_draw(void *scene, int force) {
   } else if (g_hud_mode == MORALE_HUD_FALLBACK) {
     detached = morale_fb_any_detached();
   }
-  if (!force && !detached && g_hud_mode != MORALE_HUD_NONE && g_hud_scene == scene && g_hud_morale == g_morale &&
-      g_hud_pending == g_morale_pending && g_hud_wh == wh) {
-    return;
-  }
-
-  morale_bar_compute(g_morale, g_morale_pending, g_morale_max, wh, &geom);
-  if (g_hud_mode == MORALE_HUD_NONE) {
-    if (!morale_gl_create(scene, wh, &geom)) morale_fb_draw(scene, wh, 1);
-  } else if (g_hud_mode == MORALE_HUD_GL) {
-    int ra = morale_gl_ensure_attached();
-    if (ra < 0) {
-      morale_hud_clear();
-      return;
+  bar_dirty = force || detached || g_hud_mode == MORALE_HUD_NONE || g_hud_scene != scene || g_hud_morale != g_morale ||
+              g_hud_pending != g_morale_pending || g_hud_wh != wh;
+  if (bar_dirty) {
+    morale_bar_compute(g_morale, g_morale_pending, g_morale_max, wh, &geom);
+    if (g_hud_mode == MORALE_HUD_NONE) {
+      if (!morale_gl_create(scene, wh, &geom)) morale_fb_draw(scene, wh, 1);
+    } else if (g_hud_mode == MORALE_HUD_GL) {
+      int ra = morale_gl_ensure_attached();
+      if (ra < 0) {
+        morale_hud_clear();
+        return;
+      }
+      morale_gl_apply(wh, &geom, (wh != g_hud_wh) || ra);
+    } else {
+      morale_fb_draw(scene, wh, force || detached);
     }
-    morale_gl_apply(wh, &geom, (wh != g_hud_wh) || ra);
-  } else {
-    morale_fb_draw(scene, wh, force || detached);
+    g_hud_morale = g_morale;
+    g_hud_pending = g_morale_pending;
+    g_hud_wh = wh;
   }
 
-  g_hud_morale = g_morale;
-  g_hud_pending = g_morale_pending;
-  g_hud_wh = wh;
+  morale_badge_draw(scene, wh, force || bar_dirty);
 }
 
 // ---- dead-unit bookkeeping (avoid double counting) --------------------------------------------------------
@@ -1046,10 +1376,42 @@ static void morale_show_banner(const char *utf8_msg) {
   morale_str_free(&ms);
 }
 
-// Execute a Morale Action skill (Enemy Despair or Player Will) via native BattleUnit::procCommand.
+// Execute one Morale Action step against `tu`, matching GL 9.0.0 BattleUnit::procMoraleBarSkill (@ 0x1c15994):
+//   orig_procCommand(1, op, params, tu, tu, 0, 0, party_idx, safe_p9)
+// Passes `tu` as BOTH caster (x3) and target (x4) so same-side checks (e.g. op 35 vfunc 0x8d0) and self-buffs
+// succeed identically to GL, preserves/clears tu->m_pExecSkill (+0x360 Android / +0x318 iOS), supplies a valid
+// 4-field hit-frame p9 ("0:100:0:0"), and routes standard JP opcodes (< 200) directly to the original trampoline
+// while GL-only opcodes (e.g. 1019) execute via our hooked procCommand entry (which runs our handler then falls
+// through to JP's default epilogue).
+static void morale_exec_step_on_unit(const morale_skill_step *st, void *tu, int party_idx, const void *par_raw,
+                                     const void *safe_p9_raw) {
+  morale_proc_cmd_fn fn = p_proc_command;
+  void **exec_slot;
+  void *saved_exec;
+  int op;
+  if (!st || !tu) return;
+  op = (int)st->op;
+  if (!morale_is_gl_active_op(op)) {
+    if (op == 59) morale_heal_red_dispel(tu);
+#if defined(EXVKR_ORIG_morale_proc_command)
+    if (EXVKR_ORIG_morale_proc_command != 0) {
+      fn = (morale_proc_cmd_fn)exvkr_orig_fn(morale_proc_command);
+    }
+#endif
+  }
+  if (!fn) return;
+  exec_slot = (void **)((char *)tu + EXVKR_NODE_OFF(0x360));
+  saved_exec = *exec_slot;
+  *exec_slot = NULL;
+  fn(1, op, par_raw, tu, tu, 0, 0, party_idx, safe_p9_raw);
+  *exec_slot = saved_exec;
+}
+
+// Execute a Morale Action skill (Enemy Despair or Player Will) via native BattleUnit::procCommand,
+// then refresh overhead + bottom unit-card status icons immediately after execution.
 static int morale_exec_action_skill(int32_t skill_id, void *caster, int caster_is_player) {
   const morale_action_skill *sk;
-  morale_str empty_p9, par_s;
+  morale_str safe_p9, par_s;
   uint8_t si;
   int i;
   if (!caster || g_morale_action_busy) return 0;
@@ -1059,13 +1421,13 @@ static int morale_exec_action_skill(int32_t skill_id, void *caster, int caster_i
   if (!sk || sk->step_cnt == 0) return 0;
 
   g_morale_action_busy = 1;
-  morale_str_make(&empty_p9, "0");
+  morale_str_make(&safe_p9, MORALE_SAFE_P9_STR);
   for (si = 0; si < sk->step_cnt; si++) {
     const morale_skill_step *st = &kMoraleSkillSteps[sk->step_off + si];
     void *tparty = NULL;
     morale_str_make(&par_s, st->params);
     if (st->target_type == 3) {
-      p_proc_command(3, (int)st->op, par_s.raw, caster, caster, 0, 0, 0, empty_p9.raw);
+      morale_exec_step_on_unit(st, caster, 0, par_s.raw, safe_p9.raw);
     } else {
       // target_type==1: opposing party; target_type==2 (or other): caster's own party.
       int target_player = (st->target_type == 1) ? !caster_is_player : caster_is_player;
@@ -1074,13 +1436,21 @@ static int morale_exec_action_skill(int32_t skill_id, void *caster, int caster_i
         void *tu = morale_party_unit(tparty, i);
         if (!tu) break;
         if (morale_unit_is_dead(tu)) continue;
-        p_proc_command((int)st->target_type, (int)st->op, par_s.raw, caster, tu, 0, 0, 0, empty_p9.raw);
+        morale_exec_step_on_unit(st, tu, i, par_s.raw, safe_p9.raw);
       }
     }
     morale_str_free(&par_s);
   }
-  morale_str_free(&empty_p9);
+  morale_str_free(&safe_p9);
   g_morale_action_busy = 0;
+
+  // Immediately refresh battlefield state icons & bottom status icons.
+  if (g_battle_mgr && p_bmgr_update_state_icon) p_bmgr_update_state_icon(g_battle_mgr);
+  if (p_bstate_shared && p_bstate_get_mbm && p_mbm_update_status_icon) {
+    void *bs = p_bstate_shared();
+    void *mbm = bs ? p_bstate_get_mbm(bs) : NULL;
+    if (mbm) p_mbm_update_status_icon(mbm, 1);
+  }
   return 1;
 }
 
@@ -1673,6 +2043,9 @@ int exvkr_h_morale_battle_init(exvkr_ctx *c) {
   g_morale_action_busy = 0;
   g_in_rule_turn_mask = 0;
   memset(g_despair_cd, 0, sizeof g_despair_cd);
+  g_despair_used_mask = 0;
+  g_despair_pending_turn = 0;
+  g_despair_wait_ticks = 0;
   memset(g_will_cd, 0, sizeof g_will_cd);
   memset(g_elem_abs, 0, sizeof g_elem_abs);
   memset(g_heal_red, 0, sizeof g_heal_red);
@@ -1708,6 +2081,8 @@ int exvkr_h_morale_battle_init(exvkr_ctx *c) {
   g_morale_active = g_mission ? 1 : 0;
   g_use_count_1014 = 0;
   g_morale_delegating = 0;
+  g_morale_stat_busy = 0;
+  g_touch_owned = NULL;
   g_nlogged = 0;
   memset(g_dead_seen, 0, sizeof g_dead_seen);
   g_dead_idx = 0;
@@ -1720,11 +2095,101 @@ int exvkr_h_morale_battle_init(exvkr_ctx *c) {
   return 0;
 }
 
+// CoW Fix #3A: Execute queued Enemy Despair skills safely inside BattleScene::loopBattle (at most ONE skill
+// per tick once DamageList::getCount()==0 && BishamonDataList::getCount(true)==0, matching GL 9.0.0 states
+// 0x60->0x61->0x08 and MoraleBarManager::useNextEnemySkill @ 0x239a768).
+static void morale_tick_enemy_despair(void) {
+  int now_turn = 2, dmg_cnt = 0, bish_cnt = 0, state, cnt, idx, k;
+  int32_t th[8];
+  const morale_action_def *act;
+  void *eparty, *boss = NULL;
+
+  if (!g_despair_pending_turn) return;
+  if (!g_morale_active || !g_mission || !g_battle_mgr) {
+    g_despair_pending_turn = 0;
+    g_despair_wait_ticks = 0;
+    return;
+  }
+  morale_battle_resolve();
+  if (p_bmgr_now_turn) now_turn = p_bmgr_now_turn(g_battle_mgr);
+  if (p_dmg_list_shared && p_dmg_list_count) {
+    void *dl = p_dmg_list_shared();
+    if (dl) dmg_cnt = p_dmg_list_count(dl);
+  }
+  if (p_bish_list_shared && p_bish_list_count) {
+    void *bl = p_bish_list_shared();
+    if (bl) bish_cnt = p_bish_list_count(bl, 1);
+  }
+
+  state = morale_despair_can_tick(g_morale_active, g_despair_pending_turn, g_morale_action_busy, now_turn, dmg_cnt,
+                                  bish_cnt, g_despair_wait_ticks, MORALE_DESPAIR_MAX_WAIT_TICKS);
+  if (state < 0) {
+    g_despair_pending_turn = 0;
+    g_despair_wait_ticks = 0;
+    return;
+  }
+  if (state == 0) {
+    if (dmg_cnt == 0 && bish_cnt > 0) g_despair_wait_ticks++;
+    return;
+  }
+
+  cnt = (int)g_mission->despair_cnt;
+  if (cnt > 8) cnt = 8;
+  for (k = 0; k < cnt; k++) th[k] = (int32_t)kMoraleActions[g_mission->despair_off + k].threshold;
+  idx = morale_despair_pick_next(g_morale, g_morale_max, th, g_despair_cd, g_despair_used_mask, cnt);
+  if (idx < 0) {
+    g_despair_pending_turn = 0;
+    g_despair_wait_ticks = 0;
+    return;
+  }
+
+  eparty = morale_get_party(0);
+  for (k = 0; k < 10; k++) {
+    void *u = morale_party_unit(eparty, k);
+    if (!u) break;
+    if (!morale_unit_is_dead(u)) {
+      boss = u;
+      break;
+    }
+  }
+  if (!boss) {
+    g_despair_pending_turn = 0;
+    g_despair_wait_ticks = 0;
+    return;
+  }
+
+  act = &kMoraleActions[g_mission->despair_off + idx];
+  g_despair_used_mask |= (uint8_t)(1u << idx);
+  g_despair_wait_ticks = 0;
+  if (morale_exec_action_skill(act->skill_id, boss, 0)) {
+    g_despair_cd[idx] = act->cooldown;
+    morale_show_banner("\xEC\xA0\x81\xEC\x9D\x98 \xEC\xA0\x88\xEB\xA7\x9D \xEB\xB0\x9C\xEB\x8F\x99!");
+    EXVKR_LOG("JP_MORALE despair(loop) fired idx=%d skill=%d cd=%d enemy_m=%d/%d", idx, act->skill_id,
+              (int)act->cooldown, g_morale_max - g_morale, g_morale_max);
+  }
+}
+
 int exvkr_h_morale_loop(exvkr_ctx *c) {
   void *scene = (void *)(uintptr_t)c->x[0];
   if (scene) {
     if (!g_scene) g_scene = scene;
-    if (scene == g_scene && g_morale_active) morale_hud_draw(scene, 0);
+    if (scene == g_scene && g_morale_active) {
+      if (g_popup_open && p_bmgr_now_turn && g_battle_mgr && p_bmgr_now_turn(g_battle_mgr) != 1) {
+        morale_popup_close();
+        g_touch_owned = NULL;
+      }
+      morale_tick_enemy_despair();
+      morale_hud_draw(scene, 0);
+    }
+  }
+  return 0;
+}
+
+int exvkr_h_morale_scene_invisible(exvkr_ctx *c) {
+  void *scene = (void *)(uintptr_t)c->x[0];
+  if (scene && scene == g_scene) {
+    morale_popup_close();
+    g_touch_owned = NULL;
   }
   return 0;
 }
@@ -1733,12 +2198,17 @@ int exvkr_h_morale_scene_dtor(exvkr_ctx *c) {
   void *scene = (void *)(uintptr_t)c->x[0];
   if (scene && scene == g_scene) {
     morale_hud_clear();
+    g_touch_owned = NULL;
     g_scene = NULL;
     g_battle_mgr = NULL;
     g_mission = NULL;
     g_morale_active = 0;
     g_morale_delegating = 0;
+    g_morale_stat_busy = 0;
     g_morale_action_busy = 0;
+    g_despair_used_mask = 0;
+    g_despair_pending_turn = 0;
+    g_despair_wait_ticks = 0;
     g_npass_10007 = 0;
     g_npass_10002 = 0;
     g_pass_10002_pending = 0;
@@ -1767,6 +2237,7 @@ int exvkr_h_morale_init_turn(exvkr_ctx *c) {
   // Finalize pending -> displayed (clears yellow preview bar)
   g_morale = g_morale_pending;
   g_hud_morale = -1;
+  g_hud_ready_cnt = -1;
   g_in_rule_turn_mask = 0;
 
   if (party) {
@@ -1781,60 +2252,47 @@ int exvkr_h_morale_init_turn(exvkr_ctx *c) {
 
   if (is_enemy_party) {
     g_morale_enemy_turn_seq++;
+    g_despair_used_mask = 0;
+    g_despair_wait_ticks = 0;
+    if (g_popup_open) {
+      morale_popup_close();
+      g_touch_owned = NULL;
+    }
   } else {
     g_morale_turn_seq++;
+    g_despair_pending_turn = 0;
+    g_despair_used_mask = 0;
+    g_despair_wait_ticks = 0;
   }
 
   // Tick down 1017/1019 turn counters for units on the party beginning its turn.
   morale_tick_unit_effects(!is_enemy_party);
 
-  if (g_mission && g_morale_active) {
-    if (is_enemy_party) {
-      int best_idx = -1;
-      int best_th = -1;
-      for (i = 0; i < g_mission->despair_cnt && i < 8; i++) {
-        const morale_action_def *act = &kMoraleActions[g_mission->despair_off + i];
-        if (g_despair_cd[i] > 0) g_despair_cd[i]--;
-        if (morale_despair_ready(g_morale, g_morale_max, (int)act->threshold, (int)g_despair_cd[i])) {
-          if ((int)act->threshold > best_th) {
-            best_th = (int)act->threshold;
-            best_idx = (int)i;
-          }
-        }
-      }
-      if (best_idx >= 0 && !g_morale_action_busy) {
-        const morale_action_def *act = &kMoraleActions[g_mission->despair_off + best_idx];
-        void *boss = NULL;
-        int k;
-        for (k = 0; k < 10; k++) {
-          void *u = morale_party_unit(party, k);
-          if (!u) break;
-          if (!morale_unit_is_dead(u)) {
-            boss = u;
-            break;
-          }
-        }
-        if (boss && morale_exec_action_skill(act->skill_id, boss, 0)) {
-          g_despair_cd[best_idx] = act->cooldown;
-          morale_show_banner("\xEC\xA0\x81\xEC\x9D\x98 \xEC\xA0\x88\xEB\xA7\x9D \xEB\xB0\x9C\xEB\x8F\x99!");
-          EXVKR_LOG("JP_MORALE despair fired skill=%d cd=%d enemy_m=%d/%d", act->skill_id, (int)act->cooldown,
-                    g_morale_max - g_morale, g_morale_max);
-        }
-      }
-    } else {
-      for (i = 0; i < g_mission->will_cnt && i < 8; i++) {
-        if (g_will_cd[i] > 0) g_will_cd[i]--;
-      }
-      // Refresh morale-threshold 10007 unlocks for living player units on player turn start.
-      if (g_npass_10007 > 0) {
-        int k;
-        for (k = 0; k < 6; k++) {
-          void *u = morale_party_unit(party, k);
-          if (!u) break;
-          morale_eval_unit_passives(u);
-        }
+  // Tick down Player Will cooldowns on player turn start for BOTH CoW and non-CoW (GL default set).
+  if (!is_enemy_party && g_morale_active) {
+    int wcnt = 0;
+    morale_get_wills(&wcnt);
+    for (i = 0; i < (uint8_t)wcnt && i < 8; i++) {
+      if (g_will_cd[i] > 0) g_will_cd[i]--;
+    }
+    // Refresh morale-threshold 10007 unlocks for living player units on player turn start.
+    if (g_npass_10007 > 0) {
+      int k;
+      for (k = 0; k < 6; k++) {
+        void *u = morale_party_unit(party, k);
+        if (!u) break;
+        morale_eval_unit_passives(u);
       }
     }
+  }
+
+  // CoW Fix #3A: ONLY decrement Enemy Despair cooldowns and arm the per-turn loopBattle queue here
+  // (matching GL 9.0.0 MoraleBarManager::updateSkillTurn; GL NEVER fires Enemy Despair inside initTurn).
+  if (g_mission && g_morale_active && is_enemy_party) {
+    for (i = 0; i < g_mission->despair_cnt && i < 8; i++) {
+      if (g_despair_cd[i] > 0) g_despair_cd[i]--;
+    }
+    g_despair_pending_turn = (g_mission->despair_cnt > 0) ? 1 : 0;
   }
 
   if (g_scene && g_morale_active && g_hud_mode != MORALE_HUD_NONE) morale_hud_draw(g_scene, 0);
@@ -1891,37 +2349,53 @@ int exvkr_h_morale_proc_command(exvkr_ctx *c) {
     }
     return 0;  // standard JP opcode: run the original (p9 stack slot intact)
   }
+  // Dry-run check (w5 is_check == true): apply no side effects and fall through cleanly to original procCommand.
+  if (c->x[5] & 1u) return 0;
+
+  // CoW Fix #3B: For non-delegated GL-only opcodes (>= 1000, verified above JP's max switch case 0xb0=176),
+  // return 0 after executing our handler so the original procCommand runs JP's harmless default case ->
+  // 0x1332888 BattleUnit::checkReserveState() epilogue with p9 intact. Delegated opcodes (1016/1024/1018/1003)
+  // already invoke orig_procCommand via morale_delegate_proc_str and return 1.
   p9 = c->sp ? *(const uint64_t *)(uintptr_t)c->sp : 0;  // p9 std::string* at the site's [sp]
-  switch (act) {
-    case MORALE_ACT_DELTA:
-      return morale_do_delta(c, p9);
-    case MORALE_ACT_USE_COUNT:
-      return morale_do_use_count(c);
-    case MORALE_ACT_DAMAGE:
-      return morale_do_damage(c, p9, op);
-    case MORALE_ACT_BARRIER:
-      return morale_do_barrier(c, p9, op);
-    case MORALE_ACT_LB_CHARGE:
-      return morale_do_lb_charge(c, p9, op);
-    case MORALE_ACT_ELEM_ABSORB:
-      return morale_do_elem_absorb(c);
-    case MORALE_ACT_HEAL_REDUCE:
-      return morale_do_heal_reduce(c);
-    case MORALE_ACT_TURN_MOD:
-      return morale_do_turn_mod(c);
-    case MORALE_ACT_COND_UNLOCK:
-      return morale_do_cond_unlock(c);
-    case MORALE_ACT_RESONANCE_A:
-    case MORALE_ACT_RESONANCE_B:
-    case MORALE_ACT_TIER_BUFF:
-      // JP 84 (Runic), 68 (Berserk), and 73 (skill-ID mod buff) have incompatible param layouts with GL
-      // 1022/1023/1028..1030; consume safely rather than risking OOB vector reads or self-Berserk.
-      morale_note_active();
-      if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE op=%d consumed safely (gl-only buff)", op);
-      return 1;
-    default:
-      if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE op=%d consumed (safe fallback)", op);
-      return 1;
+  {
+    int non_delegated_ret = morale_op_should_run_orig_epilogue(op) ? 0 : 1;
+    switch (act) {
+      case MORALE_ACT_DELTA:
+        morale_do_delta(c, p9);
+        return non_delegated_ret;
+      case MORALE_ACT_USE_COUNT:
+        morale_do_use_count(c);
+        return non_delegated_ret;
+      case MORALE_ACT_DAMAGE:
+        return morale_do_damage(c, p9, op);
+      case MORALE_ACT_BARRIER:
+        return morale_do_barrier(c, p9, op);
+      case MORALE_ACT_LB_CHARGE:
+        return morale_do_lb_charge(c, p9, op);
+      case MORALE_ACT_ELEM_ABSORB:
+        morale_do_elem_absorb(c);
+        return non_delegated_ret;
+      case MORALE_ACT_HEAL_REDUCE:
+        morale_do_heal_reduce(c);
+        return non_delegated_ret;
+      case MORALE_ACT_TURN_MOD:
+        morale_do_turn_mod(c);
+        return non_delegated_ret;
+      case MORALE_ACT_COND_UNLOCK:
+        morale_do_cond_unlock(c);
+        return non_delegated_ret;
+      case MORALE_ACT_RESONANCE_A:
+      case MORALE_ACT_RESONANCE_B:
+      case MORALE_ACT_TIER_BUFF:
+        // JP 84 (Runic), 68 (Berserk), and 73 (skill-ID mod buff) have incompatible param layouts with GL
+        // 1022/1023/1028..1030; fall through with original op >= 1000 so JP's default epilogue runs safely.
+        morale_note_active();
+        if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE op=%d consumed safely (gl-only buff)", op);
+        return non_delegated_ret;
+      default:
+        if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE op=%d consumed (safe fallback)", op);
+        return non_delegated_ret;
+    }
   }
 }
 
@@ -2112,52 +2586,275 @@ int exvkr_h_morale_dec_hp(exvkr_ctx *c) {
   return 0;  // run original BattleUnit::decHp
 }
 
-// Phase 3: BattleScene::touchEnded attach hook — tapping the Morale Bar HUD triggers the highest ready
-// Player Will morale action (545813a0) when player_morale >= threshold and cooldown == 0.
-int exvkr_h_morale_battle_touch(exvkr_ctx *c) {
-  void *scene = (void *)(uintptr_t)c->x[0];
-  void *touch = (void *)(uintptr_t)c->x[1];
-  float px, py, oy;
-  int wh, best_idx = -1, best_th = -1;
-  uint8_t i;
+// ---- touch helpers & BattleScene modal popup / bar tap hooks ----------------------------------------------
+static void morale_stop_touch(void *event) {
+  if (event && (uintptr_t)event > 0x10000) *(uint8_t *)((char *)event + 0x28) = 1;
+}
 
-  if (!scene || scene != g_scene || !touch || (uintptr_t)touch <= 0x10000) return 0;
-  if (!g_morale_active || !g_mission || g_mission->will_cnt == 0 || g_morale_action_busy) return 0;
-  morale_resolve_common();
-  wh = p_wh ? p_wh() : 1136;
-  oy = morale_bar_offset_y(wh);
-  px = *(const float *)((const char *)touch + 0x34);
-  py = *(const float *)((const char *)touch + 0x38);
-  if (px < 16.0f || px > 624.0f || py < oy - 24.0f || py > oy + 52.0f) return 0;
-
-  for (i = 0; i < g_mission->will_cnt && i < 8; i++) {
-    const morale_action_def *act = &kMoraleActions[g_mission->will_off + i];
-    if (morale_will_ready(g_morale, g_morale_max, (int)act->threshold, (int)g_will_cd[i])) {
-      if ((int)act->threshold > best_th) {
-        best_th = (int)act->threshold;
-        best_idx = (int)i;
-      }
-    }
+static void morale_touch_point(void *touch, float *x, float *y) {
+  if (!touch || (uintptr_t)touch <= 0x10000) {
+    *x = 0.0f;
+    *y = 0.0f;
+    return;
   }
-  if (best_idx >= 0) {
-    const morale_action_def *act = &kMoraleActions[g_mission->will_off + best_idx];
-    void *pparty = morale_get_party(1);
-    void *caster = NULL;
-    int k;
-    for (k = 0; k < 6; k++) {
-      void *u = morale_party_unit(pparty, k);
-      if (!u) break;
-      if (!morale_unit_is_dead(u)) {
-        caster = u;
-        break;
-      }
-    }
-    if (caster && morale_exec_action_skill(act->skill_id, caster, 1)) {
-      g_will_cd[best_idx] = act->cooldown;
-      morale_show_banner("\xEC\x95\x84\xEA\xB5\xB0\xEC\x9D\x98 \xEC\x9D\x98\xEC\xA7\x80 \xEB\xB0\x9C\xEB\x8F\x99!");
-      EXVKR_LOG("JP_MORALE player will fired skill=%d cd=%d player_m=%d/%d", act->skill_id, (int)act->cooldown,
-                g_morale, g_morale_max);
-    }
+  *x = *(const float *)((const char *)touch + 0x34);
+  *y = *(const float *)((const char *)touch + 0x38);
+}
+
+// Accurate resolution/notch/ScrlLayer-aware node hit-test using JP/iOS CommonUtils::isTouchObject(Node*, 6f).
+static int morale_node_hit(int layer_id, void *node, void *touch) {
+  float px, py, lx = 0.0f, ly = 0.0f;
+  void *layer, *sl;
+  if (!node || !touch || (uintptr_t)touch <= 0x10000 || !p_is_touch_obj_6f) return 0;
+  if (p_node_parent && p_node_parent(node) == NULL) return 0;
+  morale_touch_point(touch, &px, &py);
+  layer = p_layer ? p_layer() : NULL;
+  sl = (layer && p_get_layer) ? p_get_layer(layer, layer_id) : NULL;
+  if (sl) {
+    if (p_node_get_x) lx = p_node_get_x(sl);
+    if (p_node_get_y) ly = p_node_get_y(sl);
+  }
+  return p_is_touch_obj_6f(node, px, py, lx, ly, 0.0f, 0.0f) ? 1 : 0;
+}
+
+static int morale_bar_hit(void *touch) {
+  if (!touch || (uintptr_t)touch <= 0x10000) return 0;
+  morale_battle_resolve();
+  morale_resolve_common();
+  if (p_is_touch_obj_6f) {
+    if (morale_node_hit(MORALE_LAYER, g_badge_nodes[BADGE_BG], touch)) return 1;
+    if (morale_node_hit(MORALE_LAYER, g_badge_nodes[BADGE_BORDER], touch)) return 1;
+    if (morale_node_hit(MORALE_LAYER, g_gl_nodes[GL_FRAME], touch)) return 1;
+    if (morale_node_hit(MORALE_LAYER, g_fb_nodes[FB_PANEL], touch)) return 1;
+    return 0;
+  }
+  // Fallback bounding box if CommonUtils::isTouchObject symbol is unavailable.
+  {
+    float px, py, oy, bx, by, bw, bh;
+    int wh = p_wh ? p_wh() : 1136;
+    morale_touch_point(touch, &px, &py);
+    oy = morale_bar_offset_y(wh);
+    if (morale_rect_contains(16.0f, oy - 12.0f, 608.0f, 64.0f, px, py)) return 1;
+    morale_badge_rect(wh, &bx, &by, &bw, &bh);
+    if (morale_rect_contains(bx - 6.0f, by - 6.0f, bw + 12.0f, bh + 12.0f, px, py)) return 1;
   }
   return 0;
+}
+
+static int morale_can_interact(void *scene) {
+  if (!scene || scene != g_scene || !g_morale_active || g_morale_action_busy) return 0;
+  morale_battle_resolve();
+  if (p_bmgr_now_turn && g_battle_mgr && p_bmgr_now_turn(g_battle_mgr) != 1) return 0;
+  if (p_scene_touch_enable && !p_scene_touch_enable(scene)) return 0;
+  return 1;
+}
+
+int exvkr_h_morale_battle_touch_began(exvkr_ctx *c) {
+  void *scene = (void *)(uintptr_t)c->x[0];
+  void *touch = (void *)(uintptr_t)c->x[1];
+  void *event = (void *)(uintptr_t)c->x[2];
+
+  if (!scene || scene != g_scene || !touch || (uintptr_t)touch <= 0x10000) return 0;
+  if (g_touch_owned == touch) g_touch_owned = NULL;
+
+  if (g_popup_open) {
+    g_touch_owned = touch;
+    morale_stop_touch(event);
+    c->x[0] = 1;
+    return 1;
+  }
+  if (morale_can_interact(scene) && morale_bar_hit(touch)) {
+    g_touch_owned = touch;
+    morale_stop_touch(event);
+    c->x[0] = 1;
+    return 1;
+  }
+  return 0;
+}
+
+int exvkr_h_morale_battle_touch_moved(exvkr_ctx *c) {
+  void *scene = (void *)(uintptr_t)c->x[0];
+  void *touch = (void *)(uintptr_t)c->x[1];
+  void *event = (void *)(uintptr_t)c->x[2];
+
+  if (!scene || scene != g_scene) return 0;
+  if (g_popup_open || (g_touch_owned && g_touch_owned == touch)) {
+    morale_stop_touch(event);
+    c->x[0] = 1;
+    return 1;
+  }
+  return 0;
+}
+
+int exvkr_h_morale_battle_touch_ended(exvkr_ctx *c) {
+  void *scene = (void *)(uintptr_t)c->x[0];
+  void *touch = (void *)(uintptr_t)c->x[1];
+  void *event = (void *)(uintptr_t)c->x[2];
+  int owned;
+
+  if (!scene || scene != g_scene || !touch || (uintptr_t)touch <= 0x10000) return 0;
+  owned = (g_touch_owned == touch);
+  if (!owned && !g_popup_open) return 0;
+  if (owned) g_touch_owned = NULL;
+  morale_stop_touch(event);
+
+  if (!g_popup_open) {
+    if (morale_can_interact(scene) && morale_bar_hit(touch)) {
+      morale_popup_open(scene);
+      if (g_popup_open && p_play_ok_se) p_play_ok_se(scene, 1);
+    }
+    c->x[0] = 1;
+    return 1;
+  }
+
+  // Popup is open: determine tapped row, close button, or outside panel.
+  {
+    int hit_row = -1;
+    int hit_close = 0;
+    int r;
+
+    if (p_is_touch_obj_6f) {
+      for (r = 0; r < g_popup_nrows && r < 8; r++) {
+        if (morale_node_hit(MORALE_POPUP_LAYER, g_popup_row_nodes[r], touch)) {
+          hit_row = r;
+          break;
+        }
+      }
+      if (hit_row < 0) {
+        if (morale_node_hit(MORALE_POPUP_LAYER, g_popup_close_node, touch) ||
+            !morale_node_hit(MORALE_POPUP_LAYER, g_popup_panel_node, touch)) {
+          hit_close = 1;
+        }
+      }
+    } else {
+      float px, py;
+      int res;
+      morale_touch_point(touch, &px, &py);
+      res = morale_popup_hit_test(&g_popup_layout, px, py);
+      if (res >= 0) hit_row = res;
+      else if (res == MORALE_HIT_CLOSE) hit_close = 1;
+    }
+
+    if (hit_row >= 0 && hit_row < g_popup_nrows) {
+      int wcnt = 0;
+      const morale_action_def *wills = morale_get_wills(&wcnt);
+      int idx = g_popup_row_will_idx[hit_row];
+      if (wills && idx >= 0 && idx < wcnt) {
+        const morale_action_def *act = &wills[idx];
+        int cd = (int)g_will_cd[idx];
+        if (morale_will_ready(g_morale, g_morale_max, (int)act->threshold, cd)) {
+          void *pparty = morale_get_party(1);
+          void *caster = NULL;
+          int k;
+          morale_popup_close();
+          for (k = 0; k < 6; k++) {
+            void *u = morale_party_unit(pparty, k);
+            if (!u) break;
+            if (!morale_unit_is_dead(u)) {
+              caster = u;
+              break;
+            }
+          }
+          if (caster && morale_exec_action_skill(act->skill_id, caster, 1)) {
+            const morale_will_text *wt = morale_will_text_lookup(act->skill_id);
+            char bmsg[96];
+            g_will_cd[idx] = act->cooldown;
+            g_hud_ready_cnt = -1;
+            if (p_play_ok_se) p_play_ok_se(scene, 1);
+            // "<skill_name> 발동!"
+            snprintf(bmsg, sizeof bmsg, "%s \xEB\xB0\x9C\xEB\x8F\x99!",
+                     (wt && wt->name_ko) ? wt->name_ko : "\xEC\x95\x84\xEA\xB5\xB0\xEC\x9D\x98 \xEC\x9D\x98\xEC\xA7\x80");
+            morale_show_banner(bmsg);
+            morale_hud_draw(scene, 0);
+            EXVKR_LOG("JP_MORALE player will fired skill=%d idx=%d cd=%d player_m=%d/%d", act->skill_id, idx,
+                      (int)act->cooldown, g_morale, g_morale_max);
+          }
+        } else if (cd > 0) {
+          char bmsg[64];
+          // "남은 쿨다운 N턴"
+          snprintf(bmsg, sizeof bmsg, "\xEB\x82\xA8\xEC\x9D\x80 \xEC\xBF\xA8\xEB\x8B\xA4\xEC\x9A\xB4 %d\xED\x84\xB4", cd);
+          morale_show_banner(bmsg);
+        } else {
+          char bmsg[64];
+          int req_pct = morale_pct((int)act->threshold, g_morale_max);
+          // "사기 XX% 이상 필요"
+          snprintf(bmsg, sizeof bmsg, "\xEC\x82\xAC\xEA\xB8\xB0 %d%% \xEC\x9D\xB4\xEC\x83\x81 \xED\x95\x84\xEC\x9A\x94",
+                   req_pct);
+          morale_show_banner(bmsg);
+        }
+      }
+    } else if (hit_close) {
+      morale_popup_close();
+    }
+  }
+  c->x[0] = 1;
+  return 1;
+}
+
+// ---- F_MORALE_BONUS_RULE_MST passive stat bonus (+1% per +5% morale above 100%, up to +20% at 200%) -------
+// Base stat vtable offsets verified identical on Android JP 11.0.0 and iOS Mach-O:
+//   getBaseAtk = +0x910, getBaseDef = +0x918, getBaseIntl = +0x920, getBaseMnd = +0x928.
+static void morale_post_total_stat(exvkr_ctx *c, void *unit, int is_buff, size_t base_vtable_off) {
+  int bonus_pct;
+  int64_t total, base;
+  void **vt;
+  morale_i64_p_fn get_base;
+  if (!g_morale_active || !unit || !is_buff || g_morale_stat_busy) return;
+  if (!morale_unit_is_player(unit)) return;
+  bonus_pct = morale_passive_stat_bonus(g_morale, g_morale_max, 1);
+  if (bonus_pct <= 0) return;
+  total = (int64_t)c->x[0];
+  if (total <= 0) return;
+  vt = *(void ***)unit;
+  if (!vt) return;
+  get_base = (morale_i64_p_fn)vt[base_vtable_off / sizeof(void *)];
+  if (!get_base) return;
+  g_morale_stat_busy = 1;
+  base = get_base(unit);
+  g_morale_stat_busy = 0;
+  c->x[0] = (uint64_t)morale_apply_passive_stat_bonus(total, base, bonus_pct);
+}
+
+int exvkr_h_morale_total_atk(exvkr_ctx *c) {
+  void *unit;
+  int is_buff;
+  if (!g_morale_active || g_morale_stat_busy) return 0;
+  unit = (void *)(uintptr_t)c->x[0];
+  is_buff = (int)(c->x[1] & 1u);
+  exvkr_call_orig(c, morale_total_atk);
+  morale_post_total_stat(c, unit, is_buff, 0x910);
+  return 1;
+}
+
+int exvkr_h_morale_total_def(exvkr_ctx *c) {
+  void *unit;
+  int is_buff;
+  if (!g_morale_active || g_morale_stat_busy) return 0;
+  unit = (void *)(uintptr_t)c->x[0];
+  is_buff = (int)(c->x[1] & 1u);
+  exvkr_call_orig(c, morale_total_def);
+  morale_post_total_stat(c, unit, is_buff, 0x918);
+  return 1;
+}
+
+int exvkr_h_morale_total_intl(exvkr_ctx *c) {
+  void *unit;
+  int is_buff;
+  if (!g_morale_active || g_morale_stat_busy) return 0;
+  unit = (void *)(uintptr_t)c->x[0];
+  is_buff = (int)(c->x[1] & 1u);
+  exvkr_call_orig(c, morale_total_intl);
+  morale_post_total_stat(c, unit, is_buff, 0x920);
+  return 1;
+}
+
+int exvkr_h_morale_total_mnd(exvkr_ctx *c) {
+  void *unit;
+  int is_buff;
+  if (!g_morale_active || g_morale_stat_busy) return 0;
+  unit = (void *)(uintptr_t)c->x[0];
+  is_buff = (int)(c->x[1] & 1u);
+  exvkr_call_orig(c, morale_total_mnd);
+  morale_post_total_stat(c, unit, is_buff, 0x928);
+  return 1;
 }

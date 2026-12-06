@@ -1,26 +1,55 @@
 # iOS Static Patch Address Match Report (Step 1-B)
-Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4, 'skip_ios': 11}
+Summary: {'android_only': 5, 'high': 109, 'verified': 147, 'low': 32, 'medium': 6, 'skip_ios': 13, 'missing_android_dynsym': 1}
 
 ## 1. Symbols
-### LOW (10)
+### LOW (32)
+  _ZN10BattleUnit15getUnitBuffListEv                                          | and=0x134f7b8  -> ios=0x10056cf44  | top=14.3 sec=11.3 strong=3 | sites=[]
+  _ZN10BattleUnit16getUnitLimitExLvEv                                         | and=0x1381eb8  -> ios=0x10058e9e4  | top=8.3 sec=8.3 strong=1 | sites=[]
+  _ZN10BattleUnit20addSkillIntervalDataEiiibb                                 | and=0x1360658  -> ios=0x100579918  | top=11.889 sec=11.664 strong=3 | sites=[]
+  _ZN10BattleUnit21getTotalElementResistEi                                    | and=0x136b658  -> ios=0x1005815d4  | top=11.206 sec=9.852 strong=3 | sites=[]
+  _ZN10BattleUnit34decSkillIntervalTurnByCommnadSkillEi                       | and=0x13631bc  -> ios=0x10057b930  | top=7.05 sec=6.761 strong=1 | sites=[]
+  _ZN10DamageData13getActionUnitEv                                            | and=0x1466d34  -> ios=0x10087f944  | top=8.3 sec=8.3 strong=1 | sites=[]
+  _ZN10DamageData9getDamageEv                                                 | and=0x1466cd4  -> ios=0x10087f944  | top=11.3 sec=10.5 strong=2 | sites=[]
+  _ZN11BattleParty13getBattleUnitEi                                           | and=0x13de36c  -> ios=0x10022c438  | top=118.1 sec=113.08 strong=15 | sites=[]
+  _ZN11BattleScene12setSystemMsgENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiii | and=0x161d524  -> ios=0x1001b14c0  | top=14.729 sec=13.937 strong=4 | sites=[]
+  _ZN11MissionUtil17getLastMissionMstEv                                       | and=0x14fb564  -> ios=0x10086fb94  | top=14.116 sec=12.582 strong=3 | sites=[]
+  _ZN11TextManager11loadCsvListEv                                             | and=0x14bfbfc  -> ios=0x1008f5628  | top=17.473 sec=13.838 strong=5 | sites=[]
+  _ZN11TextManager6sharedEv                                                   | and=0x14bf990  -> ios=0x100cb1090  | top=502.803 sec=476.527 strong=15 | sites=[]
+  _ZN14BattleUnitBuff11setRestTurnEi                                          | and=0x13bb2e4  -> ios=0x1004ea4f0  | top=11.3 sec=11.3 strong=2 | sites=[]
+  _ZN15BattleCharacter10getUnitMstEv                                          | and=0x13d2b00  -> ios=0x1008fca34  | top=7.3 sec=6.3 strong=0 | sites=[]
+  _ZN15BattleCharacter9getUnitIDEv                                            | and=0x13d0128  -> ios=0x1008faa2c  | top=7.021 sec=6.585 strong=0 | sites=[]
   _ZN16UserUnitInfoList23getObjectWithUserUnitIDERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE | and=0x1d67164  -> ios=0x1005eb5b0  | top=467.359 sec=463.067 strong=15 | sites=[]
   _ZN16UserUnitInfoList6sharedEv                                              | and=0x1d63e90  -> ios=0x1005e8efc  | top=587.855 sec=463.297 strong=15 | sites=[]
   _ZN17BasePartyInfoList18getObjectWithOrderEi                                | and=0x1d33428  -> ios=0x100076cbc  | top=173.08 sec=147.524 strong=15 | sites=['jp_crash_guards.json:crash_guard_party_get_order']
   _ZN17UserPartyDeckList16getObjectAtIndexEi                                  | and=0x1d40c64  -> ios=0x1006118d0  | top=20.375 sec=17.172 strong=6 | sites=[]
   _ZN17UserPartyDeckList6sharedEv                                             | and=0x1d403c8  -> ios=0x100611364  | top=209.896 sec=155.559 strong=15 | sites=[]
   _ZN17UserPartyDeckList9getObjectEi                                          | and=0x1d40c20  -> ios=0x100611858  | top=188.08 sec=157.774 strong=15 | sites=[]
+  _ZN18BattleUnitBuffList8getCountEv                                          | and=0x13aedf4  -> ios=0x10061328c  | top=11.3 sec=10.56 strong=2 | sites=[]
+  _ZN18BattleUnitBuffList9getObjectEi                                         | and=0x13afa74  -> ios=0x1006137fc  | top=11.3 sec=10.56 strong=2 | sites=[]
   _ZN21MissionResultUnitInfo15playEndCallbackEPN2ss6PlayerE                   | and=0x19d0c38  -> ios=0x100455c4c  | top=15.649 sec=12.546 strong=5 | sites=['jp_crash_guards.json:crash_guard_mission_result_play_end']
   _ZN21MissionResultUnitInfoC2Ev                                              | and=0x19cde28  -> ios=0x100453010  | top=29.556 sec=28.635 strong=0 | sites=['jp_crash_guards.json:crash_guard_mr_ctor']
   _ZN21MissionResultUnitInfoD2Ev                                              | and=0x19cdeec  -> ios=0x1004530a4  | top=9.582 sec=9.254 strong=2 | sites=['jp_crash_guards.json:crash_guard_mr_dtor']
+  _ZN4alim6String6createERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE | and=0x15ac194  -> ios=0x1008b6668  | top=11.932 sec=10.153 strong=3 | sites=[]
   _ZN9GameUtils16getLimitFrameCntEii                                          | and=0x1484ef0  -> ios=0x1000ea118  | top=17.725 sec=17.663 strong=5 | sites=['jp_qol.json:qol_bag_limit_frame']
+  _ZNK10MissionMst9getAreaIdEv                                                | and=0x1cc6188  -> ios=0x1000c28a8  | top=6.3 sec=4.75 strong=0 | sites=[]
+  _ZNK7UnitMst13getUnitSeriesEv                                               | and=0x1c754dc  -> ios=0x1007301f0  | top=4.75 sec=4.6 strong=0 | sites=[]
+  _ZNK7UnitMst8getTribeEv                                                     | and=0x1c7541c  -> ios=0x10072f688  | top=6.3 sec=5.5 strong=0 | sites=[]
+  _ZNK9UserState16getLastMissionIdEv                                          | and=0x1da63fc  -> ios=0x100799e14  | top=6.1 sec=5.1 strong=0 | sites=[]
 
-### MEDIUM (4)
+### MEDIUM (6)
+  _ZN10DamageData9isElementEi                                                 | and=0x1466080  -> ios=0x10087eee0  | top=17.386 sec=12.14 strong=5 | sites=[]
+  _ZN10DamageData9setDamageEx                                                 | and=0x1466cdc  -> ios=0x10087f94c  | top=11.3 sec=8.3 strong=2 | sites=[]
   _ZN22ParadePartyCommonScene15getActiveDeckNoEv                              | and=0x187f560  -> ios=0x1003a6a84  | top=7.025 sec=4.85 strong=1 | sites=[]
   _ZN24VcSceneTransitionManager28setBackToUnitDetailSceneInfoEPNS_25BackToUnitDetailSceneInfoE | and=0x1982554  -> ios=0x10099469c  | top=7.1 sec=5.052 strong=1 | sites=['jp_crash_guards.json:crash_guard_vc_set_back_info']
   _ZN7cocos2d8Director12replaceSceneEPNS_5SceneE                              | and=0x217a010  -> ios=0x100cdaf88  | top=11.916 sec=8.787 strong=3 | sites=['jp_battle_speed.json:battle_speed_replace_scene']
   _ZN7cocos2d8Director8popSceneEv                                             | and=0x217a19c  -> ios=0x100cdb0a8  | top=10.045 sec=7.367 strong=2 | sites=['jp_battle_speed.json:battle_speed_pop_scene']
 
-### HIGH (101)
+### HIGH (109)
+  _ZN10BattleUnit11isDeadStateEv                                              | and=0x1344078  -> ios=0x100564418  | direct_anchor | sites=[]
+  _ZN10BattleUnit20getSkillIntervalDataEi                                     | and=0x1358d64  -> ios=0x100573be4  | direct_anchor | sites=[]
+  _ZN10BattleUnit5decHpEP10DamageData                                         | and=0x13659c8  -> ios=0x10057d07c  | direct_anchor | sites=['jp_morale.json:morale_dec_hp']
+  _ZN10BattleUnit5incHpEx                                                     | and=0x1361764  -> ios=0x10057a51c  | direct_anchor | sites=['jp_morale.json:morale_inc_hp']
+  _ZN10BattleUnit7setBuffEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiiiPS_ | and=0x134fd64  -> ios=0x10056d268  | direct_anchor | sites=[]
   _ZN10LoginScene15changeNextSceneEv                                          | and=0x1c3b2b0  -> ios=0x100889e3c  | direct_anchor | sites=['jp_ui_override.json:uiovr_login_next']
   _ZN10LoginScene16procStateMstLoadEv                                         | and=0x1c3a004  -> ios=0x100888cc4  | direct_anchor | sites=['jp_ui_override.json:uiovr_mst_load']
   _ZN10MissionMst21isEnableReinforcementEv                                    | and=0x1cc5fe0  -> ios=0x1000c27bc  | direct_anchor | sites=['jp_offline.json:offline_rematch_label']
@@ -29,18 +58,23 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   _ZN11BattleScene11clearBattleEb                                             | and=0x161e44c  -> ios=0x1001b223c  | direct_anchor | sites=['jp_battle_speed.json:battle_speed_clear_battle']
   _ZN11BattleScene16loopBattleScriptEv                                        | and=0x161c530  -> ios=0x1001b0560  | direct_anchor | sites=['jp_qol.json:qol_btalk_loop']
   _ZN11BattleScene26setTalkWindowCursorVisibleEb                              | and=0x1621070  -> ios=0x1001b39a8  | direct_anchor | sites=['jp_qol.json:qol_btalk_cursor']
-  _ZN11BattleSceneD2Ev                                                        | and=0x161915c  -> ios=0x1001ad870  | direct_anchor | sites=['jp_battle_speed.json:battle_speed_exit']
+  _ZN11BattleSceneD2Ev                                                        | and=0x161915c  -> ios=0x1001ad870  | direct_anchor | sites=['jp_battle_speed.json:battle_speed_exit', 'jp_morale.json:morale_scene_dtor']
   _ZN11CommonUtils14isRefundPeriodEv                                          | and=0x159ffd8  -> ios=0x100684bc4  | direct_anchor | sites=['jp_offline.json:offline_refund_period']
   _ZN11StringLabel4initEiPKcffffRKN7cocos2d7Color3BEiS1_i                     | and=0x15ba654  -> ios=0x1005c5770  | direct_anchor | sites=['jp_talk_wrap.json:talk_font_sl_init']
   _ZN12MenuTopScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE                 | and=0x1b8fda8  -> ios=0x1004e6a80  | direct_anchor | sites=['jp_title_menu.json:menu_top_touch_ended']
   _ZN12StartupScene11updateEventEv                                            | and=0x1c37968  -> ios=0x1004e8ab0  | direct_anchor | sites=['jp_ui_override.json:uiovr_startup_update']
-  _ZN13BattleManager10initializeEP11BattleScene                               | and=0x14231d4  -> ios=0x100996db0  | direct_anchor | sites=['jp_battle_speed.json:battle_speed_enter']
+  _ZN13BattleManager10initializeEP11BattleScene                               | and=0x14231d4  -> ios=0x100996db0  | direct_anchor | sites=['jp_battle_speed.json:battle_speed_enter', 'jp_morale.json:morale_battle_init']
+  _ZN13BattleManager13getEnemyPartyEv                                         | and=0x1423e18  -> ios=0x100997850  | direct_anchor | sites=[]
+  _ZN13BattleManager14getPlayerPartyEv                                        | and=0x1423e08  -> ios=0x100997848  | direct_anchor | sites=[]
   _ZN13GachaTopScene13setListLayoutEv                                         | and=0x1ab3748  -> ios=0x10008d08c  | direct_anchor | sites=['jp_offline.json:offline_gacha_list_depth']
   _ZN13GachaTopScene16onSceneInvisibleEv                                      | and=0x1ab3174  -> ios=0x10008cb38  | top=32.8 sec=12.0 vtable:_ZTV13GachaTopScene:16 | sites=['jp_summon_menu.json:sum_scene_invisible']
   _ZN13TicketMstList13getObjectListEP14GachaDetailMst                         | and=0x1cddaa8  -> ios=0x100362180  | direct_anchor | sites=['jp_offline.json:offline_ticket_mst_list']
+  _ZN14AbilityMstList6sharedEv                                                | and=0x1c63648  -> ios=0x100644a68  | direct_anchor | sites=[]
   _ZN14AreaMapManager16setLayoutAreaMapEP9GameScene                           | and=0x1a41a38  -> ios=0x10035ef7c  | direct_anchor | sites=['jp_parade_res.json:parade_set_layout_area_map']
   _ZN14AreaMapManager19bindAreaMapCpkAsyncEP7AreaMst                          | and=0x1a43838  -> ios=0x100360ac8  | direct_anchor | sites=['jp_parade_res.json:parade_bind_area_map']
   _ZN14AreaMapManager6sharedEv                                                | and=0x1a3db80  -> ios=0x10035b280  | direct_anchor | sites=[]
+  _ZN14BattleUnitBuff11getRestTurnEv                                          | and=0x13bb2c8  -> ios=0x1004ea4f8  | direct_anchor | sites=[]
+  _ZN14BattleUnitBuff9getBuffIDEv                                             | and=0x13bb2b8  -> ios=0x1004ea4e8  | direct_anchor | sites=[]
   _ZN14GachaDetailMst11isUseTicketEv                                          | and=0x1cd00ec  -> ios=0x100288640  | direct_anchor | sites=['jp_offline.json:offline_ticket_no_group']
   _ZN14GachaDetailMst17isTicketOnlyGachaEv                                    | and=0x1ccf7e8  -> ios=0x10028804c  | direct_anchor | sites=['jp_stepup_tab.json:stepup_ticket_only']
   _ZN14LoginBonusUtil24getNextLoginBonusSceneIdEi                             | and=0x14e65c4  -> ios=0x100716550  | direct_anchor | sites=['jp_offline.json:offline_login_bonus_next_scene']
@@ -83,6 +117,7 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   _ZN7cocos2d11PoolManager11getInstanceEv                                     | and=0x2167614  -> ios=0x100cc1474  | direct_anchor | sites=['jp_ui_override.json:uiovr_pool_mgr']
   _ZN7cocos2d12__Dictionary12objectForKeyERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE | and=0x21d3fdc  -> ios=0x100cb84a0  | direct_anchor | sites=[]
   _ZN7cocos2d12__Dictionary15setObjectUnSafeEPNS_3RefERKNSt6__ndk112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE | and=0x21d4874  -> ios=0x100cb8bc4  | direct_anchor | sites=['jp_seal_guard.json:seal_guard_null_insert']
+  _ZN7cocos2d12__Dictionary9setObjectEPNS_3RefERKNSt6__ndk112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE | and=0x21d4534  -> ios=0x100cb8880  | direct_anchor | sites=[]
   _ZN7cocos2d3Ref11autoreleaseEv                                              | and=0x218cb08  -> ios=0x100d537e8  | direct_anchor | sites=[]
   _ZN7cocos2d3Ref6retainEv                                                    | and=0x218ca7c  -> ios=0x100d5375c  | direct_anchor | sites=[]
   _ZN7cocos2d4Node14stopAllActionsEv                                          | and=0x2120ef4  -> ios=0x100ce956c  | direct_anchor | sites=[]
@@ -96,6 +131,7 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   _ZN8MapScene11updateEventEv                                                 | and=0x1a814d4  -> ios=0x1002428ec  | direct_anchor | sites=['jp_rm_noscene.json:rm_noscene_update']
   _ZN8MapSceneC1Ev                                                            | and=0x1a7f6dc  -> ios=0x100240aac  | direct_anchor | sites=['jp_rm_noscene.json:rm_noscene_ctor']
   _ZN8SealUtil11getTabIndexEi                                                 | and=0x14d4b9c  -> ios=0x1003f2c74  | direct_anchor | sites=['jp_offline.json:offline_seal_story_tab']
+  _ZN8SortUtil17compReinforceInfoEPKvS1_                                      | and=0x14c8cb4  -> ios=0x10012d1dc  | direct_anchor | sites=['jp_friend_menu.json:frd_comp_reinforce']
   _ZN8UIFooter11updateBadgeEii                                                | and=0x1a24b3c  -> ios=0x100495798  | direct_anchor | sites=['jp_stepup_tab.json:stepup_footer_update_badge']
   _ZN9AreaScene10initializeEv                                                 | and=0x1a43eac  -> ios=0x100392b28  | direct_anchor | sites=['jp_offline.json:offline_seal_story_area']
   _ZN9DefineMst11getIntValueEPKc                                              | and=0x1cae4f4  -> ios=0x10062b12c  | direct_anchor | sites=['jp_stepup_tab.json:stepup_ex_ticket_limit']
@@ -109,12 +145,8 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   _ZN9GameScene22changeSceneWithSceneIDEib                                    | and=0x1a291c0  -> ios=0x1000d66b0  | direct_anchor | sites=[]
   _ZN9GameScene7getTextERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE | and=0x1a27f04  -> ios=0x1000d57f4  | direct_anchor | sites=[]
   _ZN9GameScene8playOkSeEb                                                    | and=0x1a2c010  -> ios=0x1000d84a4  | top=719.1 sec=479.316 strong=15 | sites=[]
-  _ZN9GateScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE                     | and=0x1bdff80  -> ios=0x1002c56d4  | direct_anchor | sites=['jp_event_menu.json:evt_touch_ended']
-  _ZN9GateScene13setLayoutListEv                                              | and=0x1bdd4a8  -> ios=0x1002c30d8  | direct_anchor | sites=['jp_event_menu.json:evt_layout_list']
-  _ZN9GateScene16onSceneInvisibleEv                                           | and=0x1bdf50c  -> ios=0x1002c4cf8  | top=32.8 sec=12.3 vtable:_ZTV9GateScene:17 | sites=['jp_event_menu.json:evt_scene_invisible']
   _ZN9GateScene18checkConnectResultEv                                         | and=0x1bdfe84  -> ios=0x1002c55dc  | top=27.938 sec=7.138 vtable:_ZTV9GateScene:17 | sites=['jp_event_menu.json:evt_connect_result']
   _ZN9GateScene19checkRoutineConnectEv                                        | and=0x1bdfda8  -> ios=0x1002c5500  | direct_anchor | sites=['jp_event_menu.json:evt_routine_connect']
-  _ZN9GateScene22setLayoutSubHeaderAreaEv                                     | and=0x1bdc980  -> ios=0x1002c284c  | direct_anchor | sites=['jp_event_menu.json:evt_subheader_area']
   _ZN9HomeScene24checkAllResourceDownloadEv                                   | and=0x164a99c  -> ios=0x1006c9754  | direct_anchor | sites=['jp_hide_lump.json:hide_lump_home_check']
   _ZN9UserState6sharedEv                                                      | and=0x1da5270  -> ios=0x1007993cc  | direct_anchor | sites=[]
   _ZNK18GachaDetailScrlObj9getBannerEv                                        | and=0x1b02a24  -> ios=0x10014a1f0  | top=20.4 sec=0 vtable:_ZTV18GachaDetailScrlObj:8 | sites=[]
@@ -123,7 +155,21 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   criAtomExVoicePool_AllocateHcaMxVoicePool                                   | and=0x1f5eeb0  -> ios=0x100e3b394  | direct_anchor | sites=['jp_offline.json:offline_hcamx_poolalloc']
   criFsBinder_Find                                                            | and=0x1fb8e7c  -> ios=0x100ea2fb4  | direct_anchor | sites=['jp_ui_override.json:uiovr_binder_find']
 
-### VERIFIED (98)
+### VERIFIED (147)
+  _ZN10BattleUnit11procCommandEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPS_S7_bbiS6_ | and=0x13308e8  -> ios=0x100554310  | verified BattleUnit::procCommand static ABI with [x29,#0x10] p9 stack slot | sites=['jp_morale.json:morale_proc_command']
+  _ZN10BattleUnit12isPlayerUnitEv                                             | and=0x13424a0  -> ios=0x100562d78  | verified BattleUnit::isPlayerUnit() | sites=[]
+  _ZN10BattleUnit15getTotalUnitAtkEbbb                                        | and=0x136a408  -> ios=0x100580808  | verified BattleUnit::getTotalUnitAtk(bbb) ([x0,#0x580] vtable+0xb0, base vtable+0x910) | sites=['jp_morale.json:morale_total_atk']
+  _ZN10BattleUnit15getTotalUnitDefEbbb                                        | and=0x136a750  -> ios=0x100580a44  | verified BattleUnit::getTotalUnitDef(bbb) ([x0,#0x580] vtable+0xc0, base vtable+0x918) | sites=['jp_morale.json:morale_total_def']
+  _ZN10BattleUnit15getTotalUnitMndEbbb                                        | and=0x136ace8  -> ios=0x100580de0  | verified BattleUnit::getTotalUnitMnd(bbb) ([x0,#0x580] vtable+0x100, base vtable+0x928) | sites=['jp_morale.json:morale_total_mnd']
+  _ZN10BattleUnit15setPassiveParamEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE | and=0x1370f2c  -> ios=0x100584fd0  | verified BattleUnit::setPassiveParam | sites=['jp_morale.json:morale_set_passive']
+  _ZN10BattleUnit16checkPassiveBuffEv                                         | and=0x134ddd4  -> ios=0x10056bbc4  | verified BattleUnit::checkPassiveBuff calling isDead(0x1005669f4) | sites=['jp_morale.json:morale_check_passive']
+  _ZN10BattleUnit16getCoefficientUpEbb                                        | and=0x138dcec  -> ios=0x100597974  | verified BattleUnit::getCoefficientUp(bool, bool) | sites=['jp_morale.json:morale_coeff_up']
+  _ZN10BattleUnit16getTotalUnitIntlEbbbb                                      | and=0x136aa18  -> ios=0x100580c04  | verified BattleUnit::getTotalUnitIntl(bbbb) ([x0,#0x580] vtable+0xe0, base vtable+0x920) | sites=['jp_morale.json:morale_total_intl']
+  _ZN10BattleUnit8initDeadEv                                                  | and=0x1354674  -> ios=0x100570628  | verified BattleUnit::initDead() | sites=['jp_morale.json:morale_init_dead']
+  _ZN10BattleUnit8nvxSkillEP12SkillMstBase                                    | and=0x1341f74  -> ios=0x1005629e0  | verified BattleUnit::nvxSkill(SkillMstBase*) sibling of autoSkill, alloc 0x270 BattleUnitSkill + bl setSkillParams + bl procCommand(4) | sites=['jp_crash_guards.json:crash_guard_bu_nvx_skill']
+  _ZN10BattleUnit9autoSkillEP12SkillMstBase                                   | and=0x1330624  -> ios=0x100554120  | verified BattleUnit::autoSkill(SkillMstBase*) immediately before procCommand, alloc 0x270 BattleUnitSkill + bl setSkillParams + bl procCommand(3) | sites=['jp_crash_guards.json:crash_guard_bu_auto_skill']
+  _ZN10DamageList6sharedEv                                                    | and=0x1462b80  -> ios=0x10092b270  | verified DamageList::shared() called at BattleScene::loopBattle+0x58 (0x1001af800) | sites=[]
+  _ZN10DamageList8getCountEv                                                  | and=0x1462f44  -> ios=0x10092b548  | verified DamageList::getCount() (ldr x8,[x0,#0x28]; ldr x8,[x8,#0x30]; ldr w0,[x8]; ret) called at BattleScene::loopBattle+0x5c | sites=[]
   _ZN10GameSprite7setSizeEff                                                  | and=0x15b4a70  -> ios=0x10048c994  | verified vtable #0x6c8/#0x6d0 + fmov s0,s8 | sites=[]
   _ZN10GameSprite8getWidthEv                                                  | and=0x15b48c8  -> ios=0x10048c82c  | verified GameSprite::getWidth via getImageWidth | sites=[]
   _ZN10GameSprite9getHeightEv                                                 | and=0x15b4914  -> ios=0x10048c878  | verified GameSprite::getHeight via getImageHeight | sites=[]
@@ -132,8 +178,18 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   _ZN10TitleScene16confirmAnswerYesEi                                         | and=0x1911e24  -> ios=0x100014238  | verified TitleScene::confirmAnswerYes | sites=['jp_title_menu.json:title_menu_confirm_yes']
   _ZN10TitleScene17onTouchInfoButtonEv                                        | and=0x1910674  -> ios=0x100012fd0  | verified TitleScene::onTouchInfoButton | sites=['jp_title_menu.json:title_menu_info_button']
   _ZN10TitleScene9backSceneEv                                                 | and=0x19119ec  -> ios=0x100014040  | verified TitleScene::backScene | sites=[]
+  _ZN11BattleParty8initTurnEv                                                 | and=0x13de850  -> ios=0x10022c908  | verified BattleParty::initTurn() | sites=['jp_morale.json:morale_init_turn']
+  _ZN11BattleScene10loopBattleEv                                              | and=0x161b66c  -> ios=0x1001af7a8  | verified BattleScene::loopBattle() | sites=['jp_morale.json:morale_loop']
+  _ZN11BattleScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE                  | and=0x161f6d8  -> ios=0x1001b271c  | verified BattleScene vtable slot[225] touchBegan | sites=['jp_morale.json:morale_battle_touch_began']
+  _ZN11BattleScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE                  | and=0x161f818  -> ios=0x1001b283c  | verified BattleScene vtable slot[227] touchEnded | sites=['jp_morale.json:morale_battle_touch_ended']
+  _ZN11BattleScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE                  | and=0x161f7fc  -> ios=0x1001b2820  | verified BattleScene vtable slot[226] touchMoved | sites=['jp_morale.json:morale_battle_touch_moved']
+  _ZN11BattleScene13isTouchEnableEv                                           | and=0x16220f8  -> ios=0x1001b48f4  | verified BattleScene::isTouchEnable (ldrb [x0,#0x73c] -> GameScene::isTouchEnable) | sites=[]
+  _ZN11BattleScene16onSceneInvisibleEv                                        | and=0x161a85c  -> ios=0x1001aed60  | verified BattleScene vtable slot[175] onSceneInvisible | sites=['jp_morale.json:morale_scene_invisible']
+  _ZN11BattleState23getMissionBattleManagerEv                                 | and=0x1457694  -> ios=0x1004c93d0  | verified BattleState::getMissionBattleManager (ldr x0,[x0,#0x38]; ret) | sites=[]
+  _ZN11BattleState6sharedEv                                                   | and=0x14573c8  -> ios=0x1004c9158  | verified BattleState::shared singleton called at procCommand+0x50 | sites=[]
   _ZN11CommonUtils11getWinWidthEv                                             | and=0x1598dc8  -> ios=0x10067f378  | verified ldr s0,[x0]; fcvtzs w0,s0 | sites=[]
   _ZN11CommonUtils12getWinHeightEv                                            | and=0x1598de8  -> ios=0x10067f398  | verified ldr s0,[x0,#4]; fcvtzs w0,s0 | sites=[]
+  _ZN11CommonUtils13isTouchObjectEPN7cocos2d4NodeEffffff                      | and=0x15994fc  -> ios=0x10067f654  | verified CommonUtils::isTouchObject(Node*, 6f) | sites=[]
   _ZN11IconMstList11getFileNameEi                                             | and=0x1cafe84  -> ios=0x1008d9d10  | verified 2026-11-20: same sxtw w1 -> lookup -> vtable+0x10 -> sret x8 string copy as Android 0x1cafe84 (iOS inlines the copy); runner-up 0x1008d9c0c is a guarded singleton getter | sites=['jp_ui_override.json:uiovr_icon_name']
   _ZN11LayoutCache8getWidthEv                                                 | and=0x14846b0  -> ios=0x100457df8  | verified ICF getter ldr s0,[x0,#0x2c] | sites=[]
   _ZN11LayoutCache9getHeightEv                                                | and=0x14846b8  -> ios=0x100457e00  | verified ICF getter ldr s0,[x0,#0x30] | sites=[]
@@ -145,6 +201,8 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   _ZN12RmResumeInfo6sharedEv                                                  | and=0x1d13f4c  -> ios=0x1003e4f00  | verified RmResumeInfo::shared singleton 0x101561890 calling ctor 0x1003e4f94 | sites=['jp_offline.json:offline_rm_resume_shared']
   _ZN12RmResumeInfoC2Ev                                                       | and=0x1d1400c  -> ios=0x1003e4f94  | verified RmResumeInfo::RmResumeInfo via RTTI 0x1012db1c8 (vtable 0x1012db108) | sites=['jp_offline.json:offline_rm_resume_ctor']
   _ZN12SpriteButton19initForChangeSpriteEiffiP10GameSpriteS1_ib               | and=0x1589a74  -> ios=0x1000e855c  | verified in GachaTopScene::setListLayout callees (156B, x19=x5, x20=x3) | sites=['jp_offline.json:offline_gacha_sprite_size']
+  _ZN13BattleManager10getNowTurnEv                                            | and=0x1423ca4  -> ios=0x10099772c  | verified BattleManager::getNowTurn -> BattleState::shared(0x1004c9158) + getNowTurn(0x1001d59f8) | sites=[]
+  _ZN13BattleManager19updateStateIconOnlyEv                                   | and=0x14241cc  -> ios=0x100997bc8  | verified BattleManager::updateStateIconOnly (playerParty +0x2c8 & enemyParty +0x2d0) | sites=[]
   _ZN13GachaTopScene13initSubHeaderEv                                         | and=0x1ab2fec  -> ios=0x10008c9dc  | verified GachaTopScene::initSubHeader | sites=['jp_summon_menu.json:sum_top_subheader']
   _ZN13GachaTopScene6setTabENS_9GACHA_TABE                                    | and=0x1ab319c  -> ios=0x10008cb5c  | verified GachaTopScene::setTab | sites=[]
   _ZN13GachaTopSceneD1Ev                                                      | and=0x1ab1ec4  -> ios=0x10008bb94  | verified GachaTopScene::~GachaTopScene | sites=['jp_summon_menu.json:sum_scene_dtor']
@@ -155,8 +213,15 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   _ZN15BattleCharacter15setLimitBurstIDEii                                    | and=0x13cd558  -> ios=0x1008f8580  | verified BattleCharacter::setLimitBurstID(int, int) via not found LimitBurstMst Id log 0x10fd4cd ([x19,#0x1110/#0x1118]) | sites=['jp_crash_guards.json:crash_guard_bc_set_lb_id']
   _ZN15BattleCharacter18isPermitBraveShiftEv                                  | and=0x13d72d8  -> ios=0x100900738  | verified BattleCharacter::isPermitBraveShift() from v0.1.18-hotfix4 iOS crash game+0x900768 ([x19,#0x1140] -> vtable+0x548) | sites=['jp_crash_guards.json:crash_guard_bc_permit_bs']
   _ZN15BattleCharacter23reserveLimitBurstActionEib                            | and=0x13d567c  -> ios=0x1008fee18  | verified BattleCharacter::reserveLimitBurstAction(int, bool) from v0.1.18-hotfix4 iOS crash game+0x8fee9c ([x19,#0x1110/#0x1118]) | sites=['jp_crash_guards.json:crash_guard_bc_reserve_lb']
+  _ZN15BattleUnitSkill10getSkillIDEv                                          | and=0x1328a6c  -> ios=0x100036670  | verified BattleUnitSkill::getSkillID() (ldr w0,[x0,#0x24]; ret) called by procCommand with [x20,#0x318] | sites=['jp_crash_guards.json:crash_guard_bus_get_skill_id']
   _ZN15LayoutCacheList9getObjectERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE | and=0x147a290  -> ios=0x1008bbe68  | verified LayoutCacheList::getObject | sites=['jp_offline.json:offline_gacha_last_lc']
   _ZN15StringLabelList9addObjectEP11StringLabel                               | and=0x14c47c0  -> ios=0x1005d1e70  | verified StringLabelList::addObject reading [x20,#0x2dc]=EXVKR_NODE_OFF(0x324) | sites=['jp_talk_wrap.json:talk_repeat_add']
+  _ZN15SupportInfoList20deleteUseSupportInfoERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE | and=0x1d86df0  -> ios=0x10099048c  | verified SupportInfoList::deleteUseSupportInfo (36B) -> ReinforcementInfoList::shared(0x10009e528) + removeObject(0x10009e8c4), sole callee of MissionUtil::deleteReinforcementInfo(0x10086f9e4) | sites=['jp_friend_menu.json:frd_delete_use_support']
+  _ZN15UnitDetailScene19pushItemDetailSceneEP8BaseItemP17UserEquipItemInfoP12UnitInfoBase | and=0x17031cc  -> ios=0x100960384  | verified UnitDetailScene::pushItemDetailScene(BaseItem*, UserEquipItemInfo*, UnitInfoBase*) between touchEnded and onFlick | sites=['jp_crash_guards.json:crash_guard_unit_detail_push_item']
+  _ZN16BishamonDataList15getBishamonDataEi                                    | and=0x15cbf20  -> ios=0x100086770  | verified BishamonDataList::getBishamonData(int) | sites=[]
+  _ZN16BishamonDataList15updateOffsetPosEv                                    | and=0x15cbe94  -> ios=0x1000866ec  | verified BishamonDataList::updateOffsetPos() | sites=[]
+  _ZN16BishamonDataList6sharedEv                                              | and=0x15ca7ac  -> ios=0x1000855b0  | verified BishamonDataList::shared singleton | sites=[]
+  _ZN16BishamonDataList8getCountEb                                            | and=0x15cba88  -> ios=0x100086334  | verified BishamonDataList::getCount(bool) | sites=[]
   _ZN16GachaDetailScene13initSubHeaderEv                                      | and=0x1af9e50  -> ios=0x1006f0bfc  | verified GachaDetailScene::initSubHeader reading [x0,#0x4e8]=EXVKR_SCENE_OFF(0x550) | sites=['jp_summon_menu.json:sum_title_detail']
   _ZN16GachaDetailScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi | and=0x1af9f64  -> ios=0x1006f0cec  | verified GachaDetailScene::setSubHeaderUiLabel | sites=['jp_summon_menu.json:sum_subheader_detail']
   _ZN16ParadeEntryScene10setAreaMstEP7AreaMst                                 | and=0x188a2ec  -> ios=0x1008c6fc0  | verified ParadeEntryScene::setAreaMst | sites=['jp_parade_res.json:parade_entry_area']
@@ -170,25 +235,50 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   _ZN18FriendSuggestScene16onSceneInvisibleEv                                 | and=0x17b8b6c  -> ios=0x1007c8668  | verified FriendSuggestScene::onSceneInvisible | sites=['jp_friend_menu.json:frd_scene_invisible']
   _ZN18FriendSuggestScene18checkConnectResultEv                               | and=0x17b7e9c  -> ios=0x1007c7a50  | verified FriendSuggestScene::checkConnectResult via FRIEND_SUGGEST_MARGIN_TIME | sites=['jp_friend_menu.json:frd_check_connect']
   _ZN18FriendSuggestSceneD1Ev                                                 | and=0x17b7d88  -> ios=0x1007c795c  | verified FriendSuggestScene dtor after ctor 0x1007c78f4 | sites=['jp_friend_menu.json:frd_scene_dtor']
+  _ZN18FriendUnitInfoList8isFriendERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE | and=0x1d206c0  -> ios=0x100446164  | verified FriendUnitInfoList::isFriend (44B) -> getObjectByFriendID(0x1004457c4) + vtable+0x730 == 1 | sites=['jp_friend_menu.json:frd_is_friend']
   _ZN18GachaDetailScrlObjD1Ev                                                 | and=0x1b025a4  -> ios=0x100149e2c  | verified vtable slot[2] of GachaDetailScrlObj | sites=['jp_offline.json:offline_gacha_scrl_del']
+  _ZN18UserVisionCardInfo6getMstEv                                            | and=0x1d30e90  -> ios=0x10030ba68  | verified UserVisionCardInfo::getMst() called at VisionCardMixDirectionScene::setLayoutBaseCard+0x50 | sites=[]
   _ZN19GachaBoxDetailScene13initSubHeaderEv                                   | and=0x1aed6a0  -> ios=0x10002892c  | verified GachaBoxDetailScene::initSubHeader reading [x0,#0x4f0]=EXVKR_SCENE_OFF(0x558) | sites=['jp_summon_menu.json:sum_title_box']
   _ZN19GachaPayDetailScene13initSubHeaderEv                                   | and=0x1ad466c  -> ios=0x100848bbc  | verified GachaPayDetailScene::initSubHeader reading [x0,#0x538]=EXVKR_SCENE_OFF(0x5a0) | sites=['jp_summon_menu.json:sum_title_pay']
   _ZN19GachaPayDetailScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi | and=0x1ad4710  -> ios=0x100848c3c  | verified GachaPayDetailScene::setSubHeaderUiLabel | sites=['jp_summon_menu.json:sum_subheader_pay']
   _ZN20FriendSuggestRequestC1Ev                                               | and=0x1e0d328  -> ios=0x10019e68c  | verified FriendSuggestRequest ctor before getRequestID iAs67PhJ | sites=[]
+  _ZN20MissionBattleManager16updateStatusIconEb                               | and=0x143c010  -> ios=0x1001c2984  | verified MissionBattleManager::updateStatusIcon(bool) ([x19,#0x638] + vtable+0x940) | sites=[]
   _ZN20SpDungeonCondMstList6sharedEv                                          | and=0x1c894c8  -> ios=0x100685ec8  | verified SpDungeonCondMstList::shared singleton vtable 0x10136f970 | sites=[]
   _ZN23GachaTicketConfirmScene13initSubHeaderEv                               | and=0x1b046e8  -> ios=0x1005b8668  | verified GachaTicketConfirmScene::initSubHeader reading [x0,#0x4e0]=EXVKR_SCENE_OFF(0x548) | sites=['jp_summon_menu.json:sum_title_ticket']
   _ZN23GachaTicketConfirmScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi | and=0x1b047ec  -> ios=0x1005b8754  | verified GachaTicketConfirmScene::setSubHeaderUiLabel | sites=['jp_summon_menu.json:sum_subheader_ticket']
-  _ZN25RoutineWorldUpdateRequestC1Ev                                          | and=0x1e14db4  -> ios=0x1001a1274  | verified RoutineWorldUpdateRequest ctor vtable 0x101256910 | sites=[]
+  _ZN23UserVisionCardMixResult6sharedEv                                       | and=0x1d2454c  -> ios=0x1000650d4  | verified UserVisionCardMixResult::shared() called at VisionCardMixDirectionScene::initialize+0x18 | sites=[]
   _ZN26UserVisionCardInfoResponseC1Ev                                         | and=0x1dc8f48  -> ios=0x10030b56c  | verified UserVisionCardInfoResponse::UserVisionCardInfoResponse | sites=['jp_vc_guard.json:vc_guard_resp_ctor']
+  _ZN27VisionCardMixDirectionScene10initializeEv                              | and=0x1974f20  -> ios=0x10002e4e4  | verified VisionCardMixDirectionScene::initialize() via vtable 0x1012042e8 slot[171] | sites=['jp_crash_guards.json:crash_guard_vc_mix_dir_init']
+  _ZN27VisionCardMixDirectionScene11updateEventEv                             | and=0x197546c  -> ios=0x10002e87c  | verified VisionCardMixDirectionScene::updateEvent() via vtable 0x1012042e8 slot[236] | sites=['jp_crash_guards.json:crash_guard_vc_mix_dir_update']
+  _ZN27VisionCardMixDirectionScene17setLayoutBaseCardEv                       | and=0x1975b68  -> ios=0x10002eed8  | verified VisionCardMixDirectionScene::setLayoutBaseCard() called at setLayout+0x90 (0x10002e688) | sites=['jp_crash_guards.json:crash_guard_vc_mix_dir_base']
+  _ZN31LibraryUnitBraveShiftCutinScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE | and=0x1b6b354  -> ios=0x100402f6c  | verified LibraryUnitBraveShiftCutinScene::touchEnded (mov w0,#0; ret) via vtable | sites=['jp_qol.json:qol_bs_cutin_touch_ended']
+  _ZN31LibraryUnitBraveShiftCutinScene9backSceneEv                            | and=0x1b6bc60  -> ios=0x10040364c  | verified LibraryUnitBraveShiftCutinScene::backScene (ret) via vtable | sites=['jp_qol.json:qol_bs_cutin_back_scene']
   _ZN7cocos2d12__Dictionary12objectForKeyEl                                   | and=0x21d4290  -> ios=0x100cb874c  | verified cocos2d::__Dictionary::objectForKey(long) called at MonsterParty::entryMonsterGroup+0x2c | sites=[]
+  _ZN7cocos2d3Ref7releaseEv                                                   | and=0x218ca8c  -> ios=0x100d5376c  | verified cocos2d::Ref::release() | sites=[]
+  _ZN7cocos2d4Node10setVisibleEb                                              | and=0x2121c40  -> ios=0x100ce9db0  | verified cocos2d::Node::setVisible(bool) | sites=[]
+  _ZN7cocos2d4Node11setPositionEff                                            | and=0x2121a64  -> ios=0x100ce9be0  | verified cocos2d::Node::setPosition(float, float) | sites=[]
   _ZN7cocos2d4Node12setPositionXEf                                            | and=0x2121b2c  -> ios=0x100ce9ca8  | verified vtable slot[29] | sites=[]
   _ZN7cocos2d4Node12setPositionYEf                                            | and=0x2121b6c  -> ios=0x100ce9cdc  | verified vtable slot[31] | sites=[]
+  _ZN7cocos2d4Node14setAnchorPointERKNS_4Vec2E                                | and=0x2121c7c  -> ios=0x100ce9de8  | verified cocos2d::Node::setAnchorPoint | sites=[]
+  _ZN7cocos2d4Node9getParentEv                                                | and=0x131c998  -> ios=0x100cb0a0c  | verified cocos2d::Node::getParent() | sites=[]
+  _ZN7cocos2d4Node9setScaleXEf                                                | and=0x2121998  -> ios=0x100ce9b14  | verified cocos2d::Node::setScaleX(float) | sites=[]
   _ZN7cocos2d5ImageD2Ev                                                       | and=0x215b5f0  -> ios=0x100cb19b8  | verified Image::~Image D2Ev right before initWithImageData (0x100cb1b40) | sites=['jp_ui_override.json:uiovr_image_dtor']
   _ZN7cocos2d5Label13enableOutlineERKNS_7Color4BEi                            | and=0x21143d8  -> ios=0x100d0d9f8  | verified Label::enableOutline using [x20,#0x454]=EXVKR_NODE_OFF(0x49c) | sites=[]
+  _ZN7cocos2d5Label17setBMFontFilePathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEERKNS_4Vec2Ef | and=0x2112f9c  -> ios=0x100d0ca14  | verified cocos2d::Label::setBMFontFilePath for iOS BMFont morale HUD | sites=[]
+  _ZN7cocos2d5Label6createEv                                                  | and=0x2110fb0  -> ios=0x100d0b874  | verified cocos2d::Label::create() for iOS BMFont morale HUD | sites=[]
+  _ZN7cocos2d5Label9setStringERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE | and=0x2113084  -> ios=0x100d0cadc  | verified cocos2d::Label::setString(const string&) | sites=[]
+  _ZN7cocos2d6Sprite10setVisibleEb                                            | and=0x21351bc  -> ios=0x100d2d5c8  | verified cocos2d::Sprite::setVisible(bool) | sites=[]
+  _ZN7cocos2d6Sprite11setPositionEff                                          | and=0x2134ca4  -> ios=0x100d2d0b4  | verified cocos2d::Sprite::setPosition(float, float) | sites=[]
+  _ZN7cocos2d6Sprite14setAnchorPointERKNS_4Vec2E                              | and=0x2135148  -> ios=0x100d2d558  | verified cocos2d::Sprite::setAnchorPoint | sites=[]
+  _ZN7cocos2d6Sprite6createERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE | and=0x2132498  -> ios=0x100d2af48  | verified cocos2d::Sprite::create(const string&) | sites=[]
+  _ZN7cocos2d6Sprite9setScaleXEf                                              | and=0x2134f2c  -> ios=0x100d2d33c  | verified cocos2d::Sprite::setScaleX(float) | sites=[]
+  _ZN7cocos2d9FileUtils11getInstanceEv                                        | and=0x1eed0a4  -> ios=0x100d5f72c  | verified cocos2d::FileUtils::getInstance() | sites=[]
   _ZN8GachaMst10isFreeTypeEv                                                  | and=0x1cd2ad8  -> ios=0x100799394  | verified cmp #0,#7 on [x0,#0xbc] | sites=['jp_stepup_tab.json:stepup_free_type']
   _ZN8GachaMst14isExchangeTypeEv                                              | and=0x1cd2af4  -> ios=0x1007993a8  | verified cmp #8,#6 on [x0,#0xbc] | sites=['jp_stepup_tab.json:stepup_exchange_type']
   _ZN8GachaMst9isPayTypeEv                                                    | and=0x1cd2aa8  -> ios=0x100799374  | verified cmp #8,#6,#0,#7 on [x0,#0xbc] | sites=['jp_stepup_tab.json:stepup_pay_type']
   _ZN8UIFooter15needUpdateBadgeEii                                            | and=0x1a248ac  -> ios=0x100495528  | verified UIFooter::needUpdateBadge | sites=['jp_stepup_tab.json:stepup_footer_need_badge']
+  _ZN9EdgeAnime10pauseAnimeEv                                                 | and=0x15c7de0  -> ios=0x1001185dc  | verified EdgeAnime::pauseAnime() called from loopZoomOut/loopReleaseShift | sites=[]
+  _ZN9GameLayer8getLayerEi                                                    | and=0x15b14bc  -> ios=0x1006dbcf0  | verified GameLayer::getLayer(int) | sites=[]
   _ZN9GameScene12onTouchBeganEPN7cocos2d5TouchEPNS0_5EventE                   | and=0x1a34a88  -> ios=0x1000dfbb8  | verified GameScene vtable slot[186] | sites=['jp_summon_menu.json:sum_touch_began']
   _ZN9GameScene12onTouchEndedEPN7cocos2d5TouchEPNS0_5EventE                   | and=0x1a34d54  -> ios=0x1000dfe48  | verified GameScene vtable slot[188] | sites=['jp_summon_menu.json:sum_touch_ended']
   _ZN9GameScene12onTouchMovedEPN7cocos2d5TouchEPNS0_5EventE                   | and=0x1a34c50  -> ios=0x1000dfd64  | verified GameScene vtable slot[187] | sites=['jp_summon_menu.json:sum_touch_moved']
@@ -196,37 +286,30 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   _ZN9GameScene14onTouchesEndedERKNSt6__ndk16vectorIPN7cocos2d5TouchENS0_9allocatorIS4_EEEEPNS2_5EventE | and=0x1a351dc  -> ios=0x1000e01ec  | verified GameScene vtable slot[192] | sites=['jp_summon_menu.json:sum_touches_ended']
   _ZN9GameScene14onTouchesMovedERKNSt6__ndk16vectorIPN7cocos2d5TouchENS0_9allocatorIS4_EEEEPNS2_5EventE | and=0x1a35170  -> ios=0x1000e019c  | verified GameScene vtable slot[191] | sites=['jp_summon_menu.json:sum_touches_moved']
   _ZN9GameScene14setStringLabelEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEffRKN7cocos2d7Color3BEiii | and=0x1a2b338  -> ios=0x1000d7da8  | verified GameScene::setStringLabel | sites=[]
-  _ZN9GameScene16buttonTouchEndedEPN7cocos2d5TouchEPNS0_5EventEb              | and=0x1a34ed0  -> ios=0x1000dffa0  | verified callee of GameScene::onTouchEnded & onTouchesEnded | sites=['jp_event_menu.json:evt_button_touch_ended']
   _ZN9GameScene16onTouchCancelledEPN7cocos2d5TouchEPNS0_5EventE               | and=0x1a3509c  -> ios=0x1000e00c8  | verified GameScene vtable slot[189] | sites=['jp_summon_menu.json:sum_touch_cancelled']
-  _ZN9GameScene18getLayoutCacheListEv                                         | and=0x1a2bae0  -> ios=0x1000d8328  | verified GameScene::getLayoutCacheList | sites=[]
   _ZN9GameScene22changeSceneWithSceneIDEi                                     | and=0x1a29184  -> ios=0x1000d6674  | verified pair with changeSceneWithSceneID(int, bool) | sites=[]
   _ZN9GameScene24onCheckTouchFooterSummonEv                                   | and=0x1a34880  -> ios=0x1000df930  | verified GameScene::onCheckTouchFooterSummon | sites=[]
   _ZN9GameScene9accessPhpEP11RequestData                                      | and=0x1a2c2e8  -> ios=0x1000d869c  | verified GameScene::accessPhp in GateScene::checkRoutineConnect | sites=['jp_battle_speed.json:battle_speed_access_php']
   _ZN9GateScene10initializeEv                                                 | and=0x1bdc73c  -> ios=0x1002c2668  | verified UserState::shared + str wzr,[x0,#0xb8] | sites=['jp_offline.json:offline_sealroom_clear']
-  _ZN9GateScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE                     | and=0x1bdff00  -> ios=0x1002c5654  | verified GateScene vtable before touchMoved | sites=['jp_event_menu.json:evt_touch_began']
-  _ZN9GateScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE                     | and=0x1bdff40  -> ios=0x1002c5694  | verified GateScene vtable before touchEnded | sites=['jp_event_menu.json:evt_touch_moved']
-  _ZN9GateScene11updateEventEv                                                | and=0x1bdf524  -> ios=0x1002c4d10  | verified GateScene::updateEvent right after onSceneInvisible | sites=[]
-  _ZN9GateScene13initSubHeaderEv                                              | and=0x1bdf2e8  -> ios=0x1002c4b58  | verified GateScene::initSubHeader | sites=['jp_event_menu.json:evt_init_subheader']
   _ZN9GateScene13m_refreshWaitE                                               | and=0x2e527b0  -> ios=0x10152cbb8  | verified GateScene::m_refreshWait static int32 (=0xe10 in GateScene::updateEvent) | sites=[]
   _ZN9GateScene22m_selectedMainTabIndexE                                      | and=0x2eac130  -> ios=0x1015ed934  | verified GateScene::m_selectedMainTabIndex static int32 in setLayoutList/setLayoutSubTab/setEventType | sites=[]
-  _ZN9GateSceneD1Ev                                                           | and=0x1bdc204  -> ios=0x1002c21a4  | verified GateScene::~GateScene | sites=['jp_event_menu.json:evt_scene_dtor']
   _ZN9LayerUtil13setScrollPosYEiiii                                           | and=0x1481954  -> ios=0x1008aca28  | verified LayerUtil::setScrollPosY | sites=[]
+  _ZN9ScrlLayer16setLayerPositionEN7cocos2d4Vec2E                             | and=0x15ae3c0  -> ios=0x100396470  | verified ScrlLayer::setLayerPosition(Vec2) indirect x1 pointer ABI | sites=[]
   _ZN9TagString5parseEv                                                       | and=0x15429b8  -> ios=0x1004c4660  | verified TagString::parse prologue sub sp,sp,#0x130 | sites=[]
-  _ZNK13LayoutControl4getXEv                                                  | and=0x1d05314  -> ios=0x100457de8  | verified ICF getter ldr s0,[x0,#0x24] | sites=[]
-  _ZNK13LayoutControl4getYEv                                                  | and=0x1d05324  -> ios=0x100457df0  | verified ICF getter ldr s0,[x0,#0x28] | sites=[]
-  _ZNK13LayoutControl8getWidthEv                                              | and=0x1d05334  -> ios=0x100457df8  | verified ICF getter ldr s0,[x0,#0x2c] | sites=[]
-  _ZNK13LayoutControl9getHeightEv                                             | and=0x1d05344  -> ios=0x100457e00  | verified ICF getter ldr s0,[x0,#0x30] | sites=[]
   _ZNK7cocos2d4Node12getPositionXEv                                           | and=0x2121b24  -> ios=0x100ce9ca0  | verified vtable slot[30] ldr s0,[x0,#0x50] | sites=[]
   _ZNK7cocos2d4Node12getPositionYEv                                           | and=0x2121b64  -> ios=0x100ce9cd4  | verified vtable slot[32] ldr s0,[x0,#0x54] | sites=[]
   _ZNK7cocos2d4Node14getAnchorPointEv                                         | and=0x2121c74  -> ios=0x100ce9de0  | verified add x0,x0,#0x78; ret | sites=[]
+  _ZNK7cocos2d4Node9getParentEv                                               | and=0x131c9a0  -> ios=0x100cb0a14  | verified cocos2d::Node::getParent() const | sites=[]
   _ZTV18UserVisionCardInfo                                                    | and=0x2da4d88  -> ios=0x1012a9938  | verified in UserVisionCardInfo ctor 0x10030b978 (vptr 0x1012a9948 - 0x10; 0x1012a9988 was 15ReductionExtMst) | sites=[]
   criAtomExHcaMx_SetConfigForWorkSizeCalculation                              | and=0x1fae818  -> ios=0x100e48444  | verified criAtomExHcaMx_SetConfigForWorkSizeCalculation | sites=['jp_offline.json:offline_hcamx_setconfig']
   criFsBinder_BindCpk                                                         | and=0x1fb6d70  -> ios=0x100ea242c  | verified callee in CriFileLoader bind helper 0x10022b704 | sites=['jp_parade_res.json:parade_cri_bind_cpk']
 
-### SKIP_IOS (11)
+### SKIP_IOS (13)
+  _ZN7cocos2d5Label16createWithBMFontERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEES9_RKNS_14TextHAlignmentEiRKNS_4Vec2E | and=0x21116b0  -> ios=-            | dead-stripped on iOS; jp_morale.c falls back to Label::create() + setBMFontFilePath() + setString() | sites=[]
   _ZN7cocos2d6GLView12setFrameSizeEff                                         | and=0x215a61c  -> ios=-            | used only in #ifndef __APPLE__ in jp_orientation.c | sites=[]
   _ZN7cocos2d6GLView26updateDesignResolutionSizeEv                            | and=0x215a47c  -> ios=-            | used only in #ifndef __APPLE__ in jp_orientation.c | sites=[]
   _ZN7cocos2d8Director11setViewportEv                                         | and=0x2179044  -> ios=-            | used only in #ifndef __APPLE__ in jp_orientation.c | sites=[]
+  _ZN7cocos2d9FileUtils13addSearchPathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEEb | and=0x2149dac  -> ios=-            | optional on iOS; FileUtils::isAbsolutePath (0x100cfb0cc) resolves absolute .fnt + relative page image directly | sites=[]
   _ZN8GachaMst12setGachaNameENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE | and=0x1cd2b3c  -> ios=-            | replaced by exvkr_str_assign((char*)mst + 0x28, name) on iOS | sites=[]
   _ZNK13GachaTopScene13getSceneStateEv                                        | and=0x1ab78cc  -> ios=-            | replaced by *(int32_t*)((char*)scene + EXVKR_SCENE_OFF(0x580)) on iOS | sites=[]
   _ZNK14GachaDetailMst12getGachaNameEv                                        | and=0x1cd04c4  -> ios=-            | replaced by (const char*)detail + 0x50 on iOS | sites=[]
@@ -254,10 +337,21 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   TW_OFF_SCRIPT_FONT        | text='FOT-SkipStd-E.otf' -> ios=0x1010abb4c
 
 ## 3. In-function offsets & word patches
-  site:jp_event_menu.json:evt_broken_piece             | verified | and=0x1bddcc4 -> ios=0x1002c3c6c [tbnz w0, #0, #0x1002c3d94] expect=0x37000940
+  site:jp_crash_guards.json:crash_guard_bu_resist_death_total | skip_ios | and=0x136bbb8 -> ios=- [-] expect=-
+  site:jp_crash_guards.json:crash_guard_bu_resist_death_equip | verified | and=0x136bc84 -> ios=0x10013e22c [sub sp, sp, #0x10] expect=0xd10043ff
+  site:jp_crash_guards.json:crash_guard_map_update_player_chip | verified | and=0x1564154 -> ios=0x100376de4 [cbz x8, #0x100376efc] expect=0xb40008c8
+  site:jp_crash_guards.json:crash_guard_rule_broken_piece | verified | and=0x14fadac -> ios=0x10086f590 [add x8, sp, #0x50] expect=0x910143e8
+  site:jp_crash_guards.json:crash_guard_rule_static_party | verified | and=0x14faaa0 -> ios=0x10086f394 [mov w1, #0] expect=0x52800001
+  site:jp_crash_guards.json:crash_guard_rule_type_mission | verified | and=0x14f9470 -> ios=0x10086de48 [bl #0x10000674c] expect=0x97de6241
+  site:jp_crash_guards.json:crash_guard_rule_type_cond | verified | and=0x14fa548 -> ios=0x10086ef58 [bl #0x10000674c] expect=0x97de5dfd
+  site:jp_crash_guards.json:crash_guard_bu_auto_skill_bind | verified | and=0x133067c -> ios=0x100554160 [mov x0, x20] expect=0xaa1403e0
+  site:jp_crash_guards.json:crash_guard_bu_nvx_skill_bind | verified | and=0x1341fcc -> ios=0x100562a20 [mov x0, x20] expect=0xaa1403e0
+  site:jp_event_menu.json:evt_broken_piece             | verified | and=0x1bddcc4 -> ios=0x1002c3810 [cbz w0, #0x1002c3950] expect=0x34000a00
   site:jp_event_menu.json:evt_subtab_lbl0              | verified | and=0x1be1600 -> ios=0x1002c6770 [sub x0, x29, #0xf0] expect=0xd103c3a0
   site:jp_event_menu.json:evt_subtab_lbl1              | verified | and=0x1be162c -> ios=0x1002c69f4 [add x0, sp, #0x100] expect=0x910403e0
   site:jp_event_menu.json:evt_subtab_lbl2              | verified | and=0x1be1654 -> ios=0x1002c6a40 [add x0, sp, #0xd0] expect=0x910343e0
+  site:jp_event_menu.json:evt_subtab_lbl3              | verified | and=0x1be1680 -> ios=0x1002c6a8c [add x0, sp, #0xa0] expect=0x910283e0
+  site:jp_event_menu.json:evt_subtab_lbl4              | verified | and=0x1be16ac -> ios=0x1002c6ad8 [add x0, sp, #0x70] expect=0x9101c3e0
   site:jp_offline.json:offline_builtin_acb             | verified | and=0x1f74990 -> ios=0x100e33f84 [stp x28, x27, [sp, #-0x60]!] expect=0xa9ba6ffc
   site:jp_offline.json:offline_gate_tap                | verified | and=0x1be0594 -> ios=0x1002c5d9c [cmp w21, w0] expect=0x6b0002bf
   site:jp_offline.json:offline_seal_tap                | verified | and=0x19a1440 -> ios=0x1008b03c8 [cmp w0, w21] expect=0x6b15001f
@@ -280,19 +374,11 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   site:jp_talk_wrap.json:talk_set_tag_str              | verified | and=0x15446bc -> ios=0x1004c5b3c [add x0, x0, #0x28] expect=0x9100a000
   site:jp_talk_wrap.json:talk_item_name_pre            | verified | and=0x1b338f4 -> ios=0x1008b74b4 [mov w7, #1] expect=0x52800027
   site:jp_ui_override.json:uiovr_load_path             | auto     | and=0x15d6910 -> ios=0x10022b8f0 [sub sp, sp, #0xa0] expect=0xd10283ff
-  patch:jp_event_menu.json:gate_tab_info_4tab          | verified | and=0x257e9dc -> ios=0x1010492a8 [udf #0; udf #1; udf #1; udf #2; udf #2; udf #5; udf #3; udf #3; udf #4; udf #4] expect=['0x0', '0x1', '0x1', '0x2', '0x2', '0x5', '0x3', '0x3', '0x4', '0x4']
-  patch:jp_event_menu.json:gate_tab_map_limit          | verified | and=0x1525d7c -> ios=0x100669dd8 [cmp x21, #0x28] expect=0xf100a2bf
-  patch:jp_event_menu.json:gate_set_event_type_subtabs | verified | and=0x1bdc184 -> ios=0x1002c2154 [sub w9, w19, #6; cmp w9, #5; b.hs #0x1002c2168; mov w10, #1; b #0x1002c2178; sub w9, w19, #0xb; cmp w9, #1] expect=['0x51001a69', '0x7100153f', '0x54000062', '0x5280002a', '0x14000005', '0x51002e69', '0x7100053f']
-  patch:jp_event_menu.json:gate_tab_label_1            | verified | and=0x1bdcd10 -> ios=0x1002c2b00 [add x1, x1, #0x162] expect=0x91058821
-  patch:jp_event_menu.json:gate_tab_label_2            | verified | and=0x1bdcd24 -> ios=0x1002c2b4c [add x1, x1, #0x172] expect=0x9105c821
-  patch:jp_event_menu.json:gate_tab_label_3            | verified | and=0x1bdcd34 -> ios=0x1002c2b98 [add x1, x1, #0x182] expect=0x91060821
-  patch:jp_event_menu.json:gate_tab_label_4_nop        | verified | and=0x1bdcd54 -> ios=0x1002c2c34 [mov w0, #0x78] expect=0x52800f00
-  patch:jp_event_menu.json:gate_tab_label_end          | verified | and=0x1bdcd5c -> ios=0x1002c2c54 [add x2, x22, #0x78] expect=0x9101e2c2
-  patch:jp_event_menu.json:gate_list_subtab_guard      | verified | and=0x1bdd4f8 -> ios=0x1002c3128 [cmp w8, #1] expect=0x7100051f
+  patch:jp_event_menu.json:gate_set_event_type_subtabs | verified | and=0x1bdc184 -> ios=0x1002c2154 [sub w9, w19, #6; cmp w9, #5; b.hs #0x1002c2168; mov w10, #1; b #0x1002c2178; sub w9, w19, #0xb; cmp w9, #1; b.hi #0x1002c2184; mov w10, #2] expect=['0x51001a69', '0x7100153f', '0x54000062', '0x5280002a', '0x14000005', '0x51002e69', '0x7100053f', '0x540000a8', '0x5280004a']
+  patch:jp_event_menu.json:gate_list_all_subtabs       | verified | and=0x1bdd4fc -> ios=0x1002c312c [b.hi #0x1002c3144] expect=['0x540000c8']
   patch:jp_event_menu.json:gate_list_wire_formula      | verified | and=0x1bdd6e8 -> ios=0x1002c3280 [cmp w8, #1; b.ne #0x1002c3298; adrp x8, #0x1015ed000; ldr w8, [x8, #0x938]; add w8, w8, #6; b #0x1002c32b4] expect=['0x7100051f', '0x540000a1', '0xd0009948', '0xb9493908', '0x11001908', '0x14000008']
-  patch:jp_event_menu.json:gate_subtab_dispatch        | verified | and=0x1be0f1c -> ios=0x1002c6434 [cmp w8, #2; b.eq #0x1002c67a0; cmp w8, #1; b.ne #0x1002c6ba0] expect=['0x7100091f', '0x54001b40', '0x7100051f', '0x54003b01']
-  patch:jp_event_menu.json:gate_subtab_3tex            | verified | and=0x1be116c -> ios=0x1002c6668 [add x2, x22, #0x78; add x0, sp, #0x48; sub x1, x29, #0xc0; mov w3, #5] expect=['0x9101e2c2', '0x910123e0', '0xd10303a1', '0x528000a3']
-  patch:jp_event_menu.json:gate_subtab_3lbl            | verified | and=0x1be16d4 -> ios=0x1002c6b18 [add x2, x21, #0x78; add x0, sp, #0x30; sub x1, x29, #0xc0; mov w3, #5] expect=['0x9101e2a2', '0x9100c3e0', '0xd10303a1', '0x528000a3']
+  patch:jp_event_menu.json:gate_subtab_dispatch        | verified | and=0x1be0f1c -> ios=0x1002c6434 [cmp w8, #2] expect=['0x7100091f']
+  patch:jp_event_menu.json:sp_challenge_5th_tab_list   | verified | and=0x1900b88 -> ios=0x1002ee534 [cmp w8, #4] expect=0x7100111f
   patch:jp_home_hide_news_icon.json:home_hide_news_icon | auto     | and=0x164fafc -> ios=0x1006ce028 [sub sp, sp, #0x60] expect=0xd10183ff
   patch:jp_home_hide_news_icon.json:home_hide_news_badge | auto     | and=0x16555b8 -> ios=0x1006d35dc [sub sp, sp, #0x60] expect=0xd10183ff
   patch:jp_lb_index.json:lb_index_read_mov_w2          | verified | and=0x1c5cadc -> ios=0x1004c325c [mov w2, #2] expect=0x52800042
@@ -308,6 +394,8 @@ Summary: {'android_only': 5, 'verified': 98, 'high': 101, 'low': 10, 'medium': 4
   patch:jp_offline.json:define_mst_recover_time_arms_orb_180s | verified | and=0x1cae64c -> ios=0x10062b278 [bl #0x1008b6758] expect=0x940a2d38
   patch:jp_offline.json:offline_gacha_ticket_multi_enable | verified | and=0x1b03a84 -> ios=0x1005b7880 [bl #0x10028804c] expect=0x97f341f3
   patch:jp_profile_hangul.json:profile_hangul_lead_max | verified | and=0x14c3ef4 -> ios=0x1003c7e14 [cmp w10, #6] expect=0x7100195f
+  patch:jp_qol.json:qol_gacha_autodemo_no_bs_push      | verified | and=0x1ae28cc -> ios=0x100854c90 [cbz w8, #0x100854ffc] expect=0x34001b68
+  patch:jp_qol.json:qol_gacha_autodemo_no_bs_return_push | verified | and=0x1ae32cc -> ios=0x100855240 [tbz w0, #0, #0x100855488] expect=0x36001240
   patch:jp_ui_override.json:store_item_name_w7_zero    | auto     | and=0x1a49b88 -> ios=0x100424e3c [mov w6, #1] expect=0x52800026
   patch:jp_ui_override.json:store_item_name_fix_width  | auto     | and=0x1a49bb4 -> ios=0x100424e44 [bl #0x1004ee400] expect=0x9403256f
   c:jp_stepup_tab.c:OFF_PAY_LIST_TICKET_RET            | verified | and=0x1ab49d8 -> ios=0x10008dd28 [cbz w0, #0x10008e16c] expect=0x34002220

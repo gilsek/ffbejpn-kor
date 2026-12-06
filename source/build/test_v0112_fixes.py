@@ -592,7 +592,8 @@ class TestV0112Fixes(unittest.TestCase):
             pending.write_text(dump_text, encoding='utf-8')
             meta = root / jp_crash_report.META_FILENAME
             meta.write_text(json.dumps({'attempts': 2, 'first_try_at': 9999999999.0}), encoding='utf-8')
-            with patch.object(jp_account_sync, '_http_request', side_effect=RuntimeError('net err')):
+            with patch.dict(os.environ, {'EXVKR_ALLOW_WIN_CRASH_REPORT': '1'}), \
+                 patch.object(jp_account_sync, '_http_request', side_effect=RuntimeError('net err')):
                 jp_crash_report._upload_pending_once(state_dir)
             self.assertFalse(pending.exists())
             self.assertFalse(meta.exists())
@@ -601,7 +602,8 @@ class TestV0112Fixes(unittest.TestCase):
             srv = SimpleNamespace(st=SimpleNamespace(STATE_FILE=str(state_dir / 'campaign.json')))
             jp_crash_report._LAST_REPORT_TS.clear()
             jp_crash_report._SESSION_REPORT_COUNT = 0
-            with patch.object(jp_account_sync, '_http_request', return_value=(201, {}, b'{"ok":true}')):
+            with patch.dict(os.environ, {'EXVKR_ALLOW_WIN_CRASH_REPORT': '1'}), \
+                 patch.object(jp_account_sync, '_http_request', return_value=(201, {}, b'{"ok":true}')):
                 try:
                     raise KeyError('secret_user_id_should_not_appear_if_not_used')
                 except KeyError as exc:

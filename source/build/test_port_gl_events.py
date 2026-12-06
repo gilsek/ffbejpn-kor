@@ -22,6 +22,7 @@ Run:
 from __future__ import annotations
 
 import json
+import re
 import sys
 import unittest
 import zipfile
@@ -468,6 +469,13 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                 # Only intentional v0.2.1 JP UnitExClassUpStatusScene dX6cor8j normalization
                 norm_r20, _ = PGE.normalize_nv_ex_class_up_rewards(r20)
                 self.assertEqual(r21, norm_r20, f"{tbl} unexpectedly mutated v0.2.0 rows")
+            elif tbl == "F_ITEM_MST":
+                # Only intentional v0.2.1-hotfix2 #118161 Blue Pearl (1209002041) stack cap 999 -> 99999
+                norm_r20 = [
+                    ({**row, "9J6uRe8f": "99999"} if str(row.get("tL6G9egd")) == "1209002041" else row)
+                    for row in r20
+                ]
+                self.assertEqual(r21[: len(r20)], norm_r20, f"{tbl} unexpectedly mutated v0.2.0 rows")
             else:
                 self.assertEqual(r21[: len(r20)], r20, f"{tbl} mutated v0.2.0 base rows")
 
@@ -836,7 +844,12 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             _, key_rmap = tokens["F_RESOURCE_MAP_MST"]
             rmap_rows, _ = PGU.decode_dat(zf.read("res/mst/Ver766_B7LnP2TH.dat"), key_rmap)
             self.assertEqual(len(rmap_rows), 5739)
-            self.assertEqual(sum(1 for r in rmap_rows if r.get("pJ56sAEo") == "999000101.cpk"), 313)
+            # 313 no-scene stubs + 11 repointed unshipped SP4 event rows (127034..127039, 127041..127045) = 324
+            self.assertEqual(sum(1 for r in rmap_rows if r.get("pJ56sAEo") == "999000101.cpk"), 324)
+            rmap_by_id = {str(r.get("Nnb20keZ")): r for r in rmap_rows}
+            for sp4_ev in (*range(127034, 127040), *range(127041, 127046)):
+                self.assertEqual(rmap_by_id[str(sp4_ev)]["pJ56sAEo"], "999000101.cpk")
+            self.assertEqual(rmap_by_id["127040"]["pJ56sAEo"], "151010100.cpk")
             self.assertEqual(
                 sum(1 for r in rmap_rows if str(r.get("pJ56sAEo", "")).startswith("bgm_")),
                 len([r for r in rmap_rows if str(r.get("pJ56sAEo", "")).startswith("bgm_")]),
@@ -844,6 +857,31 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             rmap_files = {str(r.get("pJ56sAEo")) for r in rmap_rows}
             for bgm in self.summary["pack"]["bgms"]:
                 self.assertIn(bgm, rmap_files, f"GL BGM {bgm} missing from Ver766_B7LnP2TH.dat")
+
+            # Verify 5,739 / 5,739 F_RESOURCE_MAP_MST rows resolve to files shipped in the 14 data packs
+            main_rel_v010 = Path(r"C:\Users\USER\Documents\Projects\exvius-offline-ko\build\out\release\v0.1.0")
+            if main_rel_v010.is_dir():
+                shipped_flat: set[str] = set()
+                pack_paths = (
+                    [main_rel_v010 / f"jpkr-data-{i:03d}.zip" for i in range(1, 12)]
+                    + [V020_DIR / "jpkr-gl-units-r1.zip", self.zip_path]
+                )
+                uiko_r1 = ROOT / "build" / "out" / "v021_hotfix_packs" / "jpkr-ui-ko-r1.zip"
+                if uiko_r1.is_file():
+                    pack_paths.append(uiko_r1)
+                for zp in pack_paths:
+                    if not zp.is_file():
+                        continue
+                    with zipfile.ZipFile(zp, "r") as zpack:
+                        for nm in zpack.namelist():
+                            if nm.startswith("res/flat/"):
+                                shipped_flat.add(nm.rsplit("/", 1)[-1])
+                missing_rmap = [
+                    (r.get("Nnb20keZ"), r.get("pJ56sAEo"))
+                    for r in rmap_rows
+                    if str(r.get("pJ56sAEo") or "") not in shipped_flat
+                ]
+                self.assertEqual(missing_rmap, [], f"Unshipped F_RESOURCE_MAP_MST targets: {missing_rmap[:10]}")
 
             # Round-trip decode key .dat masters directly from the ZIP and compare to .ndjson
             for tbl, dat_name in (
@@ -1127,6 +1165,98 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             if mid in missions and str(missions[mid].get("dIPkNn61") or "") != str(old_sid)
         ]
         self.assertEqual(shifted_clear, [], f"mission clear switch shifts vs v0.2.1: {shifted_clear[:10]}")
+
+    def test_14_cow_progressive_bgs_form2_sprites_and_tier_labels(self):
+        cow_doc = json.loads((OVERLAY_DIR / "gl_cow_rewards.json").read_text(encoding="utf-8"))
+        bgs = {str(r["DYTx1Is3"]): r for r in _load_ndjson(self.static_dir / "F_BATTLE_BG_MST.ndjson")}
+        missions = {str(r["qo3PECw6"]): r for r in _load_ndjson(self.static_dir / "F_MISSION_MST.ndjson")}
+        mon_dic = {str(r["V9j8wJcC"]): r for r in _load_ndjson(self.static_dir / "F_MONSTER_DICTIONARY_MST.ndjson")}
+
+        # 1. All 10 CoW progressive BGs registered in F_BATTLE_BG_MST (9ZCEWn0z=1000000) & battleBg_gl.cpk
+        expected_cow_bgs = [str(x) for x in range(1000052, 1000057)] + [str(x) for x in range(1000060, 1000065)]
+        bg_cpk_path = V021_DIR / "assets_pack" / "flat" / "battleBg_gl.cpk"
+        bg_hdr, bg_mems, _ = PGU.read_cpk(bg_cpk_path.read_bytes())
+        self.assertEqual(bg_hdr.get("CpkMode"), 1)
+        self.assertEqual(bg_hdr.get("Align"), 2048)
+        self.assertEqual(bg_hdr.get("Sorted"), 1)
+        bg_files = {m["name"] for m in bg_mems}
+        for bg_id in expected_cow_bgs:
+            self.assertIn(bg_id, bgs, f"CoW progressive BG {bg_id} missing from F_BATTLE_BG_MST")
+            self.assertEqual(str(bgs[bg_id]["9ZCEWn0z"]), "1000000")
+            jpg_fn = str(bgs[bg_id]["IS4s7uYk"]).strip()
+            ssbp_fn = str(bgs[bg_id]["Dc5w1Yda"]).split("#")[0].strip()
+            self.assertIn(jpg_fn, bg_files, f"missing {jpg_fn} in battleBg_gl.cpk")
+            self.assertIn(ssbp_fn, bg_files, f"missing {ssbp_fn} in battleBg_gl.cpk")
+
+        # 2. monster_gl.cpk (CpkMode=1, Align=2048, Sorted=1) contains all 34 Form-1/Form-2 pairs (incl. 900000059)
+        mon_cpk_path = V021_DIR / "assets_pack" / "flat" / "monster_gl.cpk"
+        mon_hdr, mon_mems, _ = PGU.read_cpk(mon_cpk_path.read_bytes())
+        self.assertEqual(mon_hdr.get("CpkMode"), 1)
+        self.assertEqual(mon_hdr.get("Align"), 2048)
+        self.assertEqual(mon_hdr.get("Sorted"), 1)
+        mon_cpk_ids = {
+            m.group(1)
+            for mem in mon_mems
+            for m in [re.search(r"(\d{6,9})", mem["name"])]
+            if m
+        }
+        self.assertIn("900000059", mon_cpk_ids, "S09 Aldhibah Evo 900000059 missing from monster_gl.cpk")
+
+        # 3. Verify all 35 seasons / 175 CoW missions in F_MISSION_MST & gl_cow_rewards.json
+        m2c = cow_doc["mission_to_cow"]
+        self.assertEqual(len(m2c), 175)
+        form_pairs = 0
+        for sa, s_obj in cow_doc["seasons"].items():
+            raw_aid = str(s_obj["raw_area_id"])
+            season_no = int(s_obj["cow_season"])
+            if season_no == 35:
+                self.assertNotIn("form1_sprite", s_obj)
+                self.assertNotIn("form2_sprite", s_obj)
+                for deity_id in ("900000133", "900000134", "900000135"):
+                    self.assertIn(deity_id, mon_cpk_ids)
+            else:
+                f1 = str(s_obj.get("form1_sprite") or "")
+                f2 = str(s_obj.get("form2_sprite") or "")
+                self.assertTrue(f1 and f2 and f1 != f2, f"bad form pair on S{season_no:02d}: {(f1, f2)}")
+                self.assertIn(f1, mon_dic)
+                self.assertIn(f2, mon_dic)
+                self.assertIn(f1, mon_cpk_ids, f"S{season_no:02d} form1 {f1} missing from monster_gl.cpk")
+                self.assertIn(f2, mon_cpk_ids, f"S{season_no:02d} form2 {f2} missing from monster_gl.cpk")
+                form_pairs += 1
+            for t_obj in s_obj["tiers"]:
+                tier = int(t_obj["tier"])
+                sm = str(t_obj["served_mission_id"])
+                exp_bg = str(1000059 + tier) if raw_aid == "9500" else str(1000051 + tier)
+                self.assertEqual(t_obj.get("battle_bg_id"), exp_bg)
+                self.assertEqual(m2c[sm].get("battle_bg_id"), exp_bg)
+                mrow = missions[sm]
+                self.assertEqual(str(mrow["DYTx1Is3"]), exp_bg, f"F_MISSION_MST BG mismatch on {sm}")
+                self.assertNotEqual(str(mrow["DYTx1Is3"]), "100022")
+                exp_label = PGE.COW_TIER_LABEL_KO[tier]
+                self.assertTrue(
+                    str(mrow["G4L0YIB2"]).endswith(exp_label),
+                    f"CoW mission {sm} missing tier label {exp_label}: {mrow['G4L0YIB2']!r}",
+                )
+                self.assertLessEqual(len(str(mrow["G4L0YIB2"])), 32)
+        self.assertEqual(form_pairs, 34)
+        self.assertEqual((cow_doc["seasons"]["7102"]["form1_sprite"], cow_doc["seasons"]["7102"]["form2_sprite"]), ("900000031", "900000032"))
+        self.assertEqual((cow_doc["seasons"]["9503"]["form1_sprite"], cow_doc["seasons"]["9503"]["form2_sprite"]), ("900000058", "900000059"))
+
+    def test_blue_pearl_obtain_links_and_stack_cap(self):
+        dun_by_id = {
+            str(r["U9iHsau3"]): r
+            for r in _load_ndjson(self.static_dir / "F_DUNGEON_MST.ndjson")
+        }
+        for did in ("952701", "952801", "952901"):
+            self.assertIn(did, dun_by_id)
+            self.assertIn("20:1209002041", str(dun_by_id[did].get("4TMf2Kjy", "")).split(","))
+
+        item_by_id = {
+            str(r["tL6G9egd"]): r
+            for r in _load_ndjson(self.static_dir / "F_ITEM_MST.ndjson")
+        }
+        self.assertIn("1209002041", item_by_id)
+        self.assertEqual(str(item_by_id["1209002041"].get("9J6uRe8f")), "99999")
 
 
 if __name__ == "__main__":
