@@ -138,3 +138,8 @@ extern volatile int exvkr_in_gacha_subheader;                // jp_summon_menu s
 const char *exvkr_icon_fallback(const char *name);           // jp_icon_fallback table, NULL if absent
 int exvkr_battle_speed_mult(void);                           // jp_battle_speed current speed (1/2/4)
 void exvkr_battle_speed_set_mult(int mult);                  // jp_battle_speed setter (1/2/4)
+
+// Lockless local-load failure diagnostics (written on CRI/MST threads, read on GL thread in jp_local_fail.c).
+void exvkr_note_missing_asset(const char *rel);
+void exvkr_note_mst_load_fail(void);
+void exvkr_snapshot_local_fail(char *out_missing, size_t cap, int *out_mst_fail, int consume);

@@ -749,6 +749,24 @@ def handle_action(game, raw_action: str) -> str:
         if not isinstance(payload, dict):
             raise ValueError('잘못된 요청 형식입니다.')
         op = str(payload.get('op') or '')
+        if op == 'report_local_error':
+            import jp_crash_report
+            subkind = str(payload.get('subkind') or 'notice')[:40]
+            target = str(payload.get('target') or '')[:160]
+            notice = payload.get('notice')
+            extra_frames = []
+            if notice is not None:
+                try:
+                    extra_frames.append(f'notice={int(notice)}')
+                except (TypeError, ValueError):
+                    pass
+            jp_crash_report.report_local_load_error(
+                server,
+                subkind,
+                target=target,
+                extra_frames=extra_frames or None,
+            )
+            return json.dumps({'ok': True}, ensure_ascii=False)
         sync_res = _handle_sync_action(server, op, payload)
         if sync_res is not None:
             return sync_res

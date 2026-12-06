@@ -134,5 +134,37 @@
     "kind": "attach",
     "expect": "0xa940aa68",
     "note": "MissionUtil::getRuleTypeCondList ldp x8, x10, [x19, #8] right after bl RuleMstList::getObject"
+  },
+  {
+    "handler": "crash_guard_bu_auto_skill",
+    "symbol": "_ZN10BattleUnit9autoSkillEP12SkillMstBase",
+    "kind": "replace",
+    "note": "Save/restore BattleUnit::m_pExecSkill (+0x360 Android / +0x318 iOS) around autoSkill"
+  },
+  {
+    "handler": "crash_guard_bu_auto_skill_bind",
+    "offset": "0x133067c",
+    "kind": "attach",
+    "expect": "0xaa1403e0",
+    "note": "BattleUnit::autoSkill mov x0, x20 right after bl BattleUtils::setSkillParams(x20=skill, x21=mst, x19=unit)"
+  },
+  {
+    "handler": "crash_guard_bu_nvx_skill",
+    "symbol": "_ZN10BattleUnit8nvxSkillEP12SkillMstBase",
+    "kind": "replace",
+    "note": "Save/restore BattleUnit::m_pExecSkill (+0x360 Android / +0x318 iOS) around nvxSkill"
+  },
+  {
+    "handler": "crash_guard_bu_nvx_skill_bind",
+    "offset": "0x1341fcc",
+    "kind": "attach",
+    "expect": "0xaa1403e0",
+    "note": "BattleUnit::nvxSkill mov x0, x20 right after bl BattleUtils::setSkillParams(x20=skill, x21=mst, x19=unit)"
+  },
+  {
+    "handler": "crash_guard_bus_get_skill_id",
+    "symbol": "_ZN15BattleUnitSkill10getSkillIDEv",
+    "kind": "replace",
+    "note": "Defense-in-depth NULL this guard on BattleUnitSkill::getSkillID (4B branch on 0x1328a6c; ret+setSkillID untouched)"
   }
 ]

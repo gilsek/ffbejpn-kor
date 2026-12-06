@@ -662,6 +662,7 @@ int exvkr_h_uiovr_mst_load(exvkr_ctx *c) {
     st32(self + 0x544, 10);
     return 1;
   }
+  exvkr_note_mst_load_fail();
   st32(self + 0x548, 1);
   exvkr_call_orig(c, uiovr_mst_load);
   return 1;

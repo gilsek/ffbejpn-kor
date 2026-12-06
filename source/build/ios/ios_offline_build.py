@@ -136,6 +136,7 @@ def stage_engine_app(dst_dir: Path) -> None:
     crypto_txt = crypto_path.read_text(encoding='utf-8')
     if '_IOS_EXV_CC' not in crypto_txt:
         crypto_path.write_text(crypto_txt + _EXV_CC_HOOK, encoding='utf-8')
+    (dst_dir / 'exvkr_app_version.txt').write_text(JPB.RELEASE_VERSION_NAME, encoding='utf-8')
 
 KO_CPK_DIRS = (
     _resolve_read_input('build/out/release/dev_overlay/flat_ko'),

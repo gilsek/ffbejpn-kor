@@ -2,7 +2,7 @@
 
 Replaces the legacy 4-tab + custom season dropdown with the native 5 main tabs
 (FFBE | FF 시리즈 | 콜라보 | 육성 | 강적) x 5 sub-tabs = 25 sub-tabs, serving all
-960 active areas (847 JP + 113 GL standalone) in a single cached pass.
+955 active areas (847 JP + 108 GL standalone) in a single cached pass.
 
 Wire code formula (matches Track 2 native jp_event_menu.c):
   wire = 11 + 10 * main + sub   (main in 0..4, sub in 0..4 -> wire in 11..55)
@@ -37,10 +37,9 @@ DEFAULT_TAB_LABELS = {
     '5': '강적',
 }
 DEFAULT_SHARED_GL_DUNGEONS = frozenset((
-    '90013', '90016', '90035',       # Area 899
+    '90013', '90016', '90035',           # Area 899
     '90002', '90003', '90004', '90005',  # Areas 902..905
-    '90009',                         # Area 909
-    '900001', '900101', '900102',    # Area 1199
+    '900001', '900101', '900102',        # Area 1199
 ))
 
 _DOCUMENT = None
@@ -200,13 +199,13 @@ def raw_area_id(area):
 
 
 def shared_gl_dungeons():
-    """Frozenset of the 11 GL dungeon IDs hosted inside the 7 shared JP areas."""
+    """Frozenset of the 10 GL dungeon IDs hosted inside the 6 shared JP areas."""
     entries = document().get('shared_jp_areas_with_gl_dungeons') or ()
     out = set()
     for item in entries:
         if not isinstance(item, dict):
             continue
-        for key in ('gl_dungeons', 'dungeons'):
+        for key in ('gl_only_dungeons', 'gl_dungeons', 'dungeons'):
             for d in item.get(key) or ():
                 if isinstance(d, dict) and d.get('dungeon_id'):
                     out.add(str(d['dungeon_id']))
@@ -216,8 +215,8 @@ def shared_gl_dungeons():
 
 
 def excluded_area_ids():
-    """Frozenset of excluded area IDs (58 JP generic DV + non-colliding GL noise/unbundled),
-    guaranteed disjoint from the 960 active served areas."""
+    """Frozenset of excluded area IDs (58 JP generic DV + non-colliding GL noise/dup/unbundled),
+    guaranteed disjoint from the 955 active served areas."""
     global _EXCLUDED_IDS_CACHE
     doc = document()
     if _EXCLUDED_IDS_CACHE is None:

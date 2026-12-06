@@ -254,6 +254,7 @@ static void localize(void *sp) {
     exvkr_ios_fetch_resource(rel_buf, path);
   }
   if (!is_ko && access(path, 0) != 0) {
+    exvkr_note_missing_asset(rel_buf);
     if (missing_first(rel_buf)) EXVKR_LOG("LOCAL_MISSING %s", rel_buf);
     return;  // fall back to ExvURLProtocol when local pack isn't available
   }
@@ -270,8 +271,10 @@ static void localize(void *sp) {
       }
     }
   }
-  if (!is_ko && access(path, 0) != 0 && missing_first(rel_buf))
-    EXVKR_LOG("LOCAL_MISSING %s", rel_buf);
+  if (!is_ko && access(path, 0) != 0) {
+    exvkr_note_missing_asset(rel_buf);
+    if (missing_first(rel_buf)) EXVKR_LOG("LOCAL_MISSING %s", rel_buf);
+  }
   if (!set_std_inplace(sp, path)) {
     EXVKR_LOG("LOCAL_FILE_TOO_LONG %s", rel_buf);
     return;

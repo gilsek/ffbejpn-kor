@@ -1288,26 +1288,49 @@ def install(server):
         orig_er_parse = er.parse
 
         def jp_moogle_parse(raw):
-            rewards = orig_er_parse(raw)
-            raw_entries = [e for e in str(raw or '').split(',') if e]
-            if len(rewards) == len(raw_entries):
-                for entry, reward in zip(raw_entries, rewards):
-                    fields = [f.strip() for f in entry.split(':')]
-                    if len(fields) not in (7, 9, 10) or int(reward.get('kind', 0)) != 10:
+            rewards = []
+            for entry in str(raw or '').split(','):
+                entry = entry.strip()
+                if not entry:
+                    continue
+                fields = [f.strip() for f in entry.split(':')]
+                if len(fields) == 2:
+                    if not (
+                        fields[0].isascii() and fields[0].isdigit()
+                        and fields[1].isascii() and fields[1].isdigit()
+                    ):
                         continue
-                    iid = str(reward.get('id', ''))
-                    if not iid.startswith(('904', '906')):
+                    kind_i, cnt_i = int(fields[0]), int(fields[1])
+                    if cnt_i <= 0 or kind_i not in (0, 30, 50, 51):
                         continue
-                    if int(fields[5]) != 0:
+                    entry = f'{kind_i}:0:{cnt_i}'
+                    fields = [str(kind_i), '0', str(cnt_i)]
+                elif len(fields) >= 3:
+                    try:
+                        if int(fields[2]) <= 0:
+                            continue
+                    except ValueError:
                         continue
-                    target = int(fields[-1])
-                    if target < 1000000000 and target in JP_MOOGLE_PATTERN_POINTS:
-                        pts = JP_MOOGLE_PATTERN_POINTS[target]
-                        if pts == 0:
-                            reward['affinity_points'] = ['', '']
-                            reward['affinity_info'] = ['', '']
-                        else:
-                            reward['affinity_points'] = [str(pts), '']
+                    if len(fields) > 3 and fields[3] != '100':
+                        fields[3] = '100'
+                    entry = ':'.join(fields)
+                try:
+                    parsed = orig_er_parse(entry)
+                except ValueError:
+                    continue
+                for reward in parsed:
+                    if len(fields) in (7, 9, 10) and int(reward.get('kind', 0)) == 10:
+                        iid = str(reward.get('id', ''))
+                        if iid.startswith(('904', '906')) and int(fields[5]) == 0:
+                            target = int(fields[-1])
+                            if target < 1000000000 and target in JP_MOOGLE_PATTERN_POINTS:
+                                pts = JP_MOOGLE_PATTERN_POINTS[target]
+                                if pts == 0:
+                                    reward['affinity_points'] = ['', '']
+                                    reward['affinity_info'] = ['', '']
+                                else:
+                                    reward['affinity_points'] = [str(pts), '']
+                    rewards.append(reward)
             return rewards
 
         jp_moogle_parse._jp_moogle_wrapped = True

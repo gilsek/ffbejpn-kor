@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "revision": 12,
-  "version": "2026.12.06.12",
-  "minAppVersionCode": 235,
+  "revision": 13,
+  "version": "2026.12.06.13",
+  "minAppVersionCode": 236,
   "packs": [
     {
       "id": "data-001",
@@ -82,55 +82,6 @@
       "sha256": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32"
     },
     {
-      "id": "data-012",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.0/jpkr-data-012.zip",
-      "size": 70925684,
-      "unpackedSize": 70913628,
-      "sha256": "21525567f1bcf1a5ca8981c810096029892dae84e56d96feb6d4b7bcd492eb67"
-    },
-    {
-      "id": "data-013",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.0/jpkr-data-013.zip",
-      "size": 49319145,
-      "unpackedSize": 49285912,
-      "sha256": "119fdeeab0abec79e71dbc72e4605d6490f81fe1fcafec072566505bbebd2651"
-    },
-    {
-      "id": "data-014",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.0/jpkr-data-014.zip",
-      "size": 46912667,
-      "unpackedSize": 46781661,
-      "sha256": "3369e959077634b1c95dd4951b3eb4dc9dca8c6eacf27897166137c80c811d4a"
-    },
-    {
-      "id": "data-015",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.0/jpkr-data-015.zip",
-      "size": 3827921,
-      "unpackedSize": 3835896,
-      "sha256": "9b12b73a6d738ea3801449fc5cc1312ced2773d7b52b6c022887b318fec99ce0"
-    },
-    {
-      "id": "data-016",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.0/jpkr-data-016.zip",
-      "size": 10877040,
-      "unpackedSize": 10843818,
-      "sha256": "5a57644b990f2aa312b2241728a94811f4838125e87a75585c3be29fb2b21d45"
-    },
-    {
-      "id": "data-017",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.0/jpkr-data-017.zip",
-      "size": 2174519,
-      "unpackedSize": 2154366,
-      "sha256": "a62ec4e53172a522413cd709816f9d8d8a34bbe21c8876d36ac7162ece97bce4"
-    },
-    {
-      "id": "data-018",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.1.0/jpkr-data-018.zip",
-      "size": 21388,
-      "unpackedSize": 47259,
-      "sha256": "77e00287e2e031184dddfcddbd85f646939f63340acd155783161fecd1fd8760"
-    },
-    {
       "id": "gl-units-r1",
       "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.0/jpkr-gl-units-r1.zip",
       "size": 432852434,
@@ -138,30 +89,37 @@
       "sha256": "7296a622ac88a27e47d86f750f3c9ca4164c65a963d4f44a3249013af51dd2bd"
     },
     {
-      "id": "gl-events-r1",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1/jpkr-gl-events-r1.zip",
-      "size": 282688601,
-      "unpackedSize": 395881771,
-      "sha256": "34774fbdcf6328e5cbdacd2eab4161116d227b74122b32917b33eceadc5933c1"
+      "id": "ui-ko-r1",
+      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix/jpkr-ui-ko-r1.zip",
+      "size": 202985841,
+      "unpackedSize": 204602376,
+      "sha256": "f2d36ca3d7387543a72c9d9c5b92e88f38d1701d4543d6341a50896255a489b9"
+    },
+    {
+      "id": "gl-events-r2",
+      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix/jpkr-gl-events-r2.zip",
+      "size": 324484955,
+      "unpackedSize": 437669399,
+      "sha256": "c151a4ea6f6239628ea294922375248a4d80a33d82c76d46f4fea8600eabd6f6"
     }
   ],
-  "downloadBytes": 15608539057,
-  "installedBytes": 16050856921,
-  "files": 15666,
+  "downloadBytes": 15669262888,
+  "installedBytes": 16113384385,
+  "files": 15566,
   "app": {
-    "version": "0.2.1",
-    "versionName": "0.2.1",
-    "versionCode": 235,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1/ExviusKR-v0.2.1.apk",
-    "size": 205635481,
-    "sha256": "f4b339949302ecea121ff70bd0fe293c5a80512ed315f0adef1147e5139e0e05"
+    "version": "0.2.1-hotfix",
+    "versionName": "0.2.1-hotfix",
+    "versionCode": 236,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix/ExviusKR-v0.2.1-hotfix.apk",
+    "size": 205655961,
+    "sha256": "8e94a9eb55563ba168f4de293fa6320db5499a1abc830b1c0c56dfaf805f2691"
   },
   "iosApp": {
-    "version": "0.2.1",
-    "versionName": "0.2.1",
-    "versionCode": 235,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1/ExviusKR-v0.2.1.ipa",
-    "size": 250782692,
-    "sha256": "94fac0dd77273362e8be039ddbd8752fe0ca9ac65743fde15df462706b4e8488"
+    "version": "0.2.1-hotfix",
+    "versionName": "0.2.1-hotfix",
+    "versionCode": 236,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix/ExviusKR-v0.2.1-hotfix.ipa",
+    "size": 250810928,
+    "sha256": "7d36f8bcc1be2e55eaf3131b7de5211cb496cd14e851d9bd4c10f2c3fecafa42"
   }
 }

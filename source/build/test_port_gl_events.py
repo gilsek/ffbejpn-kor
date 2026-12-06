@@ -107,6 +107,59 @@ class TestPortGlEventsUnit(unittest.TestCase):
         self.assertEqual(len(new_rows), 3)
         self.assertTrue(all(r["5opcUT9t"] == "101" for r in new_rows))
 
+    def test_switch_synthesis_pinned_reserves_retired_slots_and_zero_shifts(self):
+        areas = [{"uv60hgDW": "9530", "juA0Z4m7": "0"}]
+        dungeons = [{"U9iHsau3": "953001", "uv60hgDW": "9530", "juA0Z4m7": "0"}]
+        # Retired switch 90001080 is absent from missions; surviving 90001139 and new 90099999 are present.
+        # Mission 98000018 has pinned 4b clear switch; new mission 99999901 gets a fresh slot above max.
+        missions = [
+            {"qo3PECw6": "9001301", "U9iHsau3": "953001", "juA0Z4m7": "0", "dIPkNn61": "90001139"},
+            {"qo3PECw6": "90099901", "U9iHsau3": "953001", "juA0Z4m7": "0", "dIPkNn61": "90099999"},
+            {"qo3PECw6": "98000018", "U9iHsau3": "953001", "juA0Z4m7": "0", "dIPkNn61": ""},
+            {"qo3PECw6": "99999901", "U9iHsau3": "953001", "juA0Z4m7": "0", "dIPkNn61": ""},
+        ]
+        jp_sw = {"1001": {"8vAYn3IX": "1001", "5opcUT9t": "101", "QLfe23bu": "15000"}}
+        gl_sw = {
+            "90001139": {"8vAYn3IX": "90001139", "5opcUT9t": "9004", "QLfe23bu": "2"},
+            "90099999": {"8vAYn3IX": "90099999", "5opcUT9t": "9004", "QLfe23bu": "99"},
+        }
+        pinned = {
+            "switches": {
+                "90001080": "980000056",  # retired
+                "90001139": "980000062",  # surviving
+            },
+            "switch_positions": {
+                "980000056": ["101", "15055"],  # retired slot reserved
+                "980000062": ["101", "15061"],
+                "980001322": ["101", "16321"],  # pinned 4b clear switch
+            },
+            "mission_clear_switches": {
+                "98000018": "980001322",
+            },
+        }
+        new_rows, sw_map = PGE.verify_and_sever_switches(
+            areas, dungeons, missions, jp_sw, gl_sw, [], pinned=pinned
+        )
+        rows_by_id = {r["8vAYn3IX"]: r for r in new_rows}
+        by_mid = {m["qo3PECw6"]: m for m in missions}
+
+        # Surviving & retired pinned mappings keep exact IDs & bit positions
+        self.assertEqual(sw_map["90001080"], "980000056")
+        self.assertEqual(sw_map["90001139"], "980000062")
+        self.assertEqual(by_mid["9001301"]["dIPkNn61"], "980000062")
+        self.assertEqual(by_mid["98000018"]["dIPkNn61"], "980001322")
+        self.assertEqual((rows_by_id["980000056"]["5opcUT9t"], rows_by_id["980000056"]["QLfe23bu"]), ("101", "15055"))
+        self.assertEqual((rows_by_id["980000062"]["5opcUT9t"], rows_by_id["980000062"]["QLfe23bu"]), ("101", "15061"))
+        self.assertEqual((rows_by_id["980001322"]["5opcUT9t"], rows_by_id["980001322"]["QLfe23bu"]), ("101", "16321"))
+
+        # New switch & new 4b mission allocate strictly above pinned max (980001322 / bit 16321)
+        new_gl_sid = sw_map["90099999"]
+        new_4b_sid = by_mid["99999901"]["dIPkNn61"]
+        self.assertGreater(int(new_gl_sid), 980001322)
+        self.assertGreater(int(new_4b_sid), 980001322)
+        self.assertGreater(int(rows_by_id[new_gl_sid]["QLfe23bu"]), 16321)
+        self.assertGreater(int(rows_by_id[new_4b_sid]["QLfe23bu"]), 16321)
+
     def test_remap_rule_condition_rewrites_tomb_raider_series(self):
         self.assertEqual(PGU.remap_rule_condition("1003:0:90008"), "1003:0:20023")
         self.assertEqual(
@@ -575,7 +628,7 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         missions_all = _load_ndjson(self.static_dir / "F_MISSION_MST.ndjson")
         v20_m_cnt = len(_load_ndjson(V020_DIR / "static" / "mst_decoded" / "F_MISSION_MST.ndjson")) if (V020_DIR / "static" / "mst_decoded" / "F_MISSION_MST.ndjson").is_file() else 17924
         ported_m = missions_all[v20_m_cnt:]
-        self.assertEqual(len(ported_m), 1359)
+        self.assertEqual(len(ported_m), 1353)
         empty_clear = [m["qo3PECw6"] for m in ported_m if not PGE.parse_switch_list(m.get("dIPkNn61"))]
         self.assertEqual(empty_clear, [], f"ported GL missions with empty dIPkNn61: {empty_clear[:10]}")
         by_mid = {str(m["qo3PECw6"]): m for m in ported_m}
@@ -778,7 +831,7 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             # Verify VERSION_BUMP row counts & 313 no-scene stubs preserved in Ver766_B7LnP2TH.dat
             _, key_mis = tokens["F_MISSION_MST"]
             mis_rows, _ = PGU.decode_dat(zf.read("res/mst/Ver2029_24Eka6wL.dat"), key_mis)
-            self.assertEqual(len(mis_rows), 19283)
+            self.assertEqual(len(mis_rows), 19277)
 
             _, key_rmap = tokens["F_RESOURCE_MAP_MST"]
             rmap_rows, _ = PGU.decode_dat(zf.read("res/mst/Ver766_B7LnP2TH.dat"), key_rmap)
@@ -1036,6 +1089,44 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         self.assertEqual(sf["nv_ex1_dead_tokens_removed"], 12)
         self.assertEqual(sf["nv_ex2_cactuar_folded_to_ex3"], 61)
         self.assertEqual(sf["nv_ex2_cactuar_count_folded"], 305)
+
+    def test_13_v021_gl_remap_and_switch_bit_positions_zero_shift(self):
+        pinned_path = OVERLAY_DIR / "gl_remap_v021_pinned.json"
+        self.assertTrue(pinned_path.is_file(), f"missing pinned baseline: {pinned_path}")
+        pinned = json.loads(pinned_path.read_text(encoding="utf-8"))
+
+        # 1. Zero shifted IDs across all 7 gl_remap tables vs v0.2.1 baseline
+        shifted_ids = []
+        for cat in ("areas", "dungeons", "missions", "challenges", "abilities", "ai", "switches"):
+            pin_map = pinned[cat]
+            cur_map = self.gl_remap[cat]
+            for k, old_v in pin_map.items():
+                if k in cur_map and str(cur_map[k]) != str(old_v):
+                    shifted_ids.append((cat, k, str(old_v), str(cur_map[k])))
+        self.assertEqual(shifted_ids, [], f"gl_remap ID shifts vs v0.2.1: {shifted_ids[:10]}")
+        # Also verify retired switch slots remain reserved in gl_remap['switches'] (e.g. 90001139 -> 980000062)
+        self.assertEqual(self.gl_remap["switches"]["90001139"], "980000062")
+        self.assertEqual(len(self.gl_remap["switches"]), len(pinned["switches"]))
+
+        # 2. Zero shifted (5opcUT9t, QLfe23bu) bit positions in F_SWITCH_MST
+        switches = _load_ndjson(self.static_dir / "F_SWITCH_MST.ndjson")
+        sw_pos = {str(r["8vAYn3IX"]): (str(r["5opcUT9t"]), str(r["QLfe23bu"])) for r in switches}
+        shifted_bits = [
+            (sid, (str(pair[0]), str(pair[1])), sw_pos.get(str(sid)))
+            for sid, pair in pinned["switch_positions"].items()
+            if sw_pos.get(str(sid)) != (str(pair[0]), str(pair[1]))
+        ]
+        self.assertEqual(shifted_bits, [], f"F_SWITCH_MST bit shifts vs v0.2.1: {shifted_bits[:10]}")
+        self.assertEqual(sw_pos["980000062"], ("101", "15061"))
+
+        # 3. Zero shifted step-4b mission clear switches across all surviving missions
+        missions = {str(r["qo3PECw6"]): r for r in _load_ndjson(self.static_dir / "F_MISSION_MST.ndjson")}
+        shifted_clear = [
+            (mid, str(old_sid), str(missions[mid].get("dIPkNn61") or ""))
+            for mid, old_sid in pinned["mission_clear_switches"].items()
+            if mid in missions and str(missions[mid].get("dIPkNn61") or "") != str(old_sid)
+        ]
+        self.assertEqual(shifted_clear, [], f"mission clear switch shifts vs v0.2.1: {shifted_clear[:10]}")
 
 
 if __name__ == "__main__":

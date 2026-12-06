@@ -267,10 +267,28 @@ def _parse_sp_reward_string(raw_str: str) -> list:
         entry = entry.strip()
         if not entry:
             continue
-        if len(entry.split(':')) == 2:
-            rewards.extend({'kind': k, 'id': i, 'count': c} for k, i, c in fp._parse_reward(entry))
+        fields = [f.strip() for f in entry.split(':')]
+        if len(fields) == 2:
+            try:
+                if int(fields[1]) <= 0:
+                    continue
+            except ValueError:
+                continue
+            rewards.extend({'kind': k, 'id': i, 'count': c} for k, i, c in fp._parse_reward(':'.join(fields)))
         else:
-            rewards.extend(parse(entry))
+            if len(fields) >= 3:
+                try:
+                    if int(fields[2]) <= 0:
+                        continue
+                except ValueError:
+                    continue
+                if len(fields) > 3 and fields[3] != '100':
+                    fields[3] = '100'
+                entry = ':'.join(fields)
+            try:
+                rewards.extend(parse(entry))
+            except ValueError as exc:
+                print('JP compat: skipped malformed sp reward token %r (%s)' % (entry, exc), flush=True)
     return rewards
 
 
@@ -323,7 +341,13 @@ def _project_reward_groups_to_reply(player, granted_rows, out: dict) -> dict:
     return out
 
 
+_INSTALLED_SERVERS = set()
+
+
 def install(server):
+    if id(server) in _INSTALLED_SERVERS:
+        return
+    _INSTALLED_SERVERS.add(id(server))
     import ffbe_player as fp
     import ffbe_pipeline as pl
     flags = {g: TAB_FLAGS[tab] for g, tab, _ in GROUPS}
@@ -1090,6 +1114,83 @@ def _exploration_fix():
 TREASURE_GROUP, RESOURCE_LOAD = 'pDFgB3i0', 'jnw49dUq'
 _PLACE = {}    # the last place served a chest list (town 4 digits / mission 7-8 digits)
 
+_DRAGON_KING_MIDS = (
+    '1920101', '1920201', '1920301', '1920401',
+    '1920501', '1920601', '1920701', '1920801',
+)
+_DRAGON_KING_MID_SET = frozenset(_DRAGON_KING_MIDS)
+_DRAGON_KING_EPHEMERAL_SWITCHES = (
+    '10164002', '10165003', '10166003', '10167003',
+    '10168003', '10169003', '10170003',
+)
+_DRAGON_KING_SCENARIO_DROPS = tuple(
+    {
+        'ja07xgLF': f'1920{i}01',
+        '2fY1IomW': str(192080137 + i),
+        'Z0EN6jSh': '1',
+        'xqartN26': '407031005',
+        '6Yc4RkdM': '1',
+        '9BetM2Ds': '20:106210100:1:100',
+        'MZn8LC6H': '',
+        'g4voc2Aw': '',
+        'Vf5DGw07': '',
+    }
+    for i in range(1, 8)
+)
+_DRAGON_KING_CARRY_WATCH = ('106210100', '106000100', '106100100')
+
+
+def _clear_dragon_king_ephemeral_switches(player):
+    """Clear the 7 ephemeral Shadow Bahamut boss flags (type 103) between Dragon King runs."""
+    if player is None or getattr(player, 'mode', '') == 'frozen':
+        return False
+    import player_state as ps
+    changed = False
+    for sid in _DRAGON_KING_EPHEMERAL_SWITCHES:
+        pos = ps.switch_position(sid)
+        if not pos:
+            continue
+        stype, idx = str(pos[0]), int(pos[1])
+        bits = player.switches.get(stype)
+        if bits and idx in bits:
+            bits.discard(idx)
+            changed = True
+    if changed:
+        player.switches.setdefault('103', set())
+        player.dirty = True
+    return changed
+
+
+def _sync_bahamut_1star(player):
+    """Grant Bahamut 1★ (esper_id=15) + switch 82015100 once 82015101 (1★ defeat) is earned.
+
+    183010800/map.bin has normal map exits (0x43 @0x5b95, @0xf87c) and Zones 2-7 have Tent exits,
+    so 1920801 can clear (setting 10171100) without defeating Bahamut. Only 183030101_event.bin
+    (@0x1401) sets switch 82015101 (type 822, idx 2) upon defeating 1★ Bahamut.
+    """
+    if player is None or getattr(player, 'mode', '') == 'frozen':
+        return False
+    import player_state as ps
+    earned = (
+        _has_mission_switch(ps, player, '82015101')
+        or _has_mission_switch(ps, player, '82015100')
+        or _has_mission_switch(ps, player, '82015200')
+        or _has_mission_switch(ps, player, '82015300')
+    )
+    if not earned:
+        return False
+    changed = False
+    if not player.owns_beast(15):
+        if player.grant_beast(15, rarity=1, level=1) is not None:
+            changed = True
+    pos = ps.switch_position('82015100')
+    if pos and int(pos[1]) not in (player.switches.get(str(pos[0])) or ()):
+        player.grant_switch(*pos)
+        changed = True
+    if changed:
+        player.dirty = True
+    return changed
+
 
 def _norm_cpk_name(name, with_ext=True):
     s = str(name or '').strip()
@@ -1273,7 +1374,8 @@ def install_field_treasures(server):
     import player_state as _ps
 
     _CARRY_KEYS = ((106100100, 3), (106210100, 1))
-    _req_ctx = {'debited': {}, 'refresh_items': False}
+    _req_ctx = {'debited': {}, 'refresh_items': False, 'dk_reset_103': False, 'dk_resume_mid': '', 'dk_skip_reset': False}
+    dk_treasures = frozenset(tid for m in _DRAGON_KING_MIDS for tid in fix_missions.get(m, ()))
 
     def _sync_carry_keys(player, refill_keys=True):
         if player is None or player.mode == 'frozen':
@@ -1393,6 +1495,45 @@ def install_field_treasures(server):
     def serve(spec, plaintext, reply_id=None):
         _req_ctx['debited'].clear()
         _req_ctx['refresh_items'] = False
+        _req_ctx['dk_reset_103'] = False
+        _req_ctx['dk_skip_reset'] = False
+        # dk_resume_mid is valid ONLY for the immediately following jnw49dUq of that same mid;
+        # popping it unconditionally on every request prevents stale survival across unrelated rids.
+        _prev_resume_mid = _req_ctx.get('dk_resume_mid', '')
+        _req_ctx['dk_resume_mid'] = ''
+        req_loc = ''
+        req_has_end = False
+        if plaintext:
+            try:
+                _parsed = _json.JSONDecoder().raw_decode(plaintext)[0]
+            except (ValueError, TypeError):
+                _parsed = None
+            if isinstance(_parsed, dict):
+                req_has_end = '09HRWXDf' in _parsed
+                for _grp, _k in (('1zTjkp5B', '6uIYE15X'), ('jQsE54Iz', 'qo3PECw6')):
+                    _rows = _parsed.get(_grp)
+                    if isinstance(_rows, list) and _rows and isinstance(_rows[0], dict) and _rows[0].get(_k):
+                        req_loc = str(_rows[0][_k])
+                        break
+        _pl_now = getattr(ft.State, 'player', None)
+        if _pl_now is not None:
+            _pd = getattr(_pl_now, 'data', None)
+            _att_mid = str((((_pd.get('exvius_repeat') or {}).get('attempt') or {}).get('mid')) or '') if isinstance(_pd, dict) else ''
+            _is_end = req_has_end or (isinstance(spec, dict) and '09HRWXDf' in spec)
+            _rid_s = str(reply_id or '')
+            if _rid_s == 'BSq28mwY' and (req_loc in _DRAGON_KING_MID_SET or _att_mid in _DRAGON_KING_MID_SET):
+                # Mid-exploration resume: preserve in-run Shadow Bahamut flags across the immediately following jnw49dUq.
+                _req_ctx['dk_resume_mid'] = req_loc or _att_mid
+                _req_ctx['dk_skip_reset'] = True
+            elif _rid_s == RESOURCE_LOAD and req_loc in _DRAGON_KING_MID_SET and _prev_resume_mid == req_loc:
+                _req_ctx['dk_skip_reset'] = True
+            elif (
+                (_rid_s in (RESOURCE_LOAD, '29JRaDbd') and req_loc in _DRAGON_KING_MID_SET)
+                or (_is_end and (req_loc in _DRAGON_KING_MID_SET or _att_mid in _DRAGON_KING_MID_SET))
+            ):
+                if _clear_dragon_king_ephemeral_switches(_pl_now):
+                    print('JP compat: reset ephemeral Dragon King boss switches (103) for %s' % (req_loc or _att_mid), flush=True)
+                _req_ctx['dk_reset_103'] = True
         out = original(spec, plaintext, reply_id)
         if not isinstance(out, dict) or TREASURE_GROUP not in out:
             return _finalize_reply(out, reply_id)
@@ -1404,27 +1545,31 @@ def install_field_treasures(server):
         # resources it loads in XTz8dp5A (Nnb20keZ = F_RESOURCE_MAP ids, e.g. 211201 -> 111020100.cpk).
         loc, files = _extract_request_loc_and_cpks(plaintext, with_ext=False)
         cat = ft.catalogue()
-        keep = {iid for iid, row in cat.items() if belongs(row, loc, files)}
-        if len(loc) in (7, 8):
-            # One map file serves several missions (111010100.cpk: 飛空艇・甲板 1110100, 土の神殿・探索 1110104,
-            # 上位探索 1110105), so the catalogue lists every chest of that file for all of them: the exploration
-            # showed 15 = 111010101-103 (deck) + 401-407 + 501-505 (上位探索). A 9-digit/10-digit chest id starts with
-            # the mission that owns it (map.bin holds 401-407 in the exploration's sub-maps, 501-505 in others; the
-            # Earth Shrine Exploration wiki lists 7 chests). Own chests when there are any; otherwise drop chests
-            # numbered after another mission of the same file.
-            clen = len(loc) + 2
-            own = {iid for iid in keep if len(iid) == clen and iid[:len(loc)] == loc}
-            if own:
-                keep = own
-            else:
-                keep = {
-                    iid for iid in keep
-                    if not (len(iid) in (9, 10) and iid[:-2] != loc and iid[:-2] in
-                            [str(x) for x in (cat[iid].get('missions') or
-                             ([cat[iid]['mission']] if cat[iid].get('mission') else []))])
-                }
-        if loc in fix_missions:
-            keep |= set(fix_missions[loc])
+        if loc in _DRAGON_KING_MID_SET:
+            # All 8 Dragon King entry points share one seamless 8-zone exploration with 37 field chests.
+            keep = set(dk_treasures) & set(cat)
+        else:
+            keep = {iid for iid, row in cat.items() if belongs(row, loc, files)}
+            if len(loc) in (7, 8):
+                # One map file serves several missions (111010100.cpk: 飛空艇・甲板 1110100, 土の神殿・探索 1110104,
+                # 上位探索 1110105), so the catalogue lists every chest of that file for all of them: the exploration
+                # showed 15 = 111010101-103 (deck) + 401-407 + 501-505 (上位探索). A 9-digit/10-digit chest id starts with
+                # the mission that owns it (map.bin holds 401-407 in the exploration's sub-maps, 501-505 in others; the
+                # Earth Shrine Exploration wiki lists 7 chests). Own chests when there are any; otherwise drop chests
+                # numbered after another mission of the same file.
+                clen = len(loc) + 2
+                own = {iid for iid in keep if len(iid) == clen and iid[:len(loc)] == loc}
+                if own:
+                    keep = own
+                else:
+                    keep = {
+                        iid for iid in keep
+                        if not (len(iid) in (9, 10) and iid[:-2] != loc and iid[:-2] in
+                                [str(x) for x in (cat[iid].get('missions') or
+                                 ([cat[iid]['mission']] if cat[iid].get('mission') else []))])
+                    }
+            if loc in fix_missions:
+                keep |= set(fix_missions[loc])
         rows = [r for r in out[TREASURE_GROUP] if str(r.get('4tNM5fGC')) in keep]
         out[TREASURE_GROUP] = rows
         _PLACE['loc'] = loc
@@ -1472,7 +1617,10 @@ def install_field_treasures(server):
         ):
             nodes = ft._rows(request, 'jQsE54Iz')
             mid = str(nodes[0].get('qo3PECw6') or '') if nodes else ''
-            attempt = (player.data.get('exvius_repeat') or {}).get('attempt') or {}
+            _pdata = getattr(player, 'data', None)
+            _rep = _pdata.get('exvius_repeat') if isinstance(_pdata, dict) else None
+            _att = _rep.get('attempt') if isinstance(_rep, dict) else None
+            attempt = _att if isinstance(_att, dict) else {}
             if (
                 mid
                 and attempt.get('mid') == mid
@@ -1512,6 +1660,19 @@ def install_field_treasures(server):
                 request = dict(request)
                 request['09HRWXDf'] = [dict(rows[0], Z7G0yxXe=joined)] + rows[1:]
         result = original_mt(out, request)
+        if isinstance(request, dict) and '09HRWXDf' in request and player is not None and player.mode != 'frozen':
+            before_carry = list((player.data.get('inventory') or {}).get('carry_items') or [])
+            _sync_carry_keys(player)
+            after_carry = (player.data.get('inventory') or {}).get('carry_items') or []
+            if after_carry != before_carry:
+                _req_ctx['refresh_items'] = True
+            elif isinstance(rows, list) and rows and isinstance(rows[0], dict):
+                drop_blob = ','.join(
+                    str(rows[0].get(k) or '')
+                    for k in ('xF9Sr1a6', 'Z7G0yxXe', 'EWmQy52k', 'R1kg3EBA')
+                )
+                if any(watch in drop_blob for watch in _DRAGON_KING_CARRY_WATCH):
+                    _req_ctx['refresh_items'] = True
         if _req_ctx['refresh_items'] and isinstance(result, dict) and player is not None:
             result = dict(result)
             result['0dNXQa3R'] = player.item_rows()
@@ -1519,6 +1680,95 @@ def install_field_treasures(server):
         return result
 
     ft._mission_treasures = mission_treasures
+
+    try:
+        import exvius_actions as _ea
+        import exvius_actions_expedition as _eae
+        _handlers = _ea._all_handlers() if hasattr(_ea, '_all_handlers') else _ea.HANDLERS
+        _orig_sw_upd = _handlers.get('Tvq54dx6') or _eae.HANDLERS.get('Tvq54dx6')
+        if callable(_orig_sw_upd) and not getattr(_orig_sw_upd, '_jp_carry_sync_wrapped', False):
+            def _sw_upd_carry_sync(spec, req):
+                res = _orig_sw_upd(spec, req)
+                pl_cur = ft.State.player
+                if (
+                    isinstance(req, dict) and 'nE7pV2wr' in req
+                    and isinstance(res, dict) and 'bCf65yoK' not in res
+                    and pl_cur is not None and pl_cur.mode != 'frozen'
+                ):
+                    _sync_carry_keys(pl_cur, refill_keys=False)
+                    res = dict(res)
+                    res['0dNXQa3R'] = pl_cur.item_rows()
+                    res['nE7pV2wr'] = pl_cur.carry_item_rows()
+                return res
+            _sw_upd_carry_sync._jp_carry_sync_wrapped = True
+            _handlers['Tvq54dx6'] = _sw_upd_carry_sync
+            _eae.HANDLERS['Tvq54dx6'] = _sw_upd_carry_sync
+
+        _orig_mis_upd = _handlers.get('j5JHKq6S') or _eae.HANDLERS.get('j5JHKq6S')
+        if callable(_orig_mis_upd) and not getattr(_orig_mis_upd, '_jp_carry_sync_wrapped', False):
+            def _mis_upd_carry_sync(spec, req):
+                res = _orig_mis_upd(spec, req)
+                pl_cur = ft.State.player
+                if (
+                    isinstance(req, dict) and 'nE7pV2wr' in req
+                    and isinstance(res, dict) and 'bCf65yoK' not in res
+                    and pl_cur is not None and pl_cur.mode != 'frozen'
+                ):
+                    _pdata_cur = getattr(pl_cur, 'data', None)
+                    _rm_st = _pdata_cur.get('exvius_rm') if isinstance(_pdata_cur, dict) else None
+                    _parade_st = _pdata_cur.get('exvius_parade') if isinstance(_pdata_cur, dict) else None
+                    # Skip when RM/Parade snapshot-based carry mode owns carry_items
+                    if (
+                        (isinstance(_rm_st, dict) and (_rm_st.get('active') or _rm_st.get('run')))
+                        or (isinstance(_parade_st, dict) and _parade_st.get('active'))
+                    ):
+                        return res
+                    # Mirror Tvq54dx6 (mission_switch_update) defensive carry validation strictly
+                    _carry_rows = req.get('nE7pV2wr')
+                    _carry_node = _carry_rows[0] if isinstance(_carry_rows, list) and _carry_rows and isinstance(_carry_rows[0], dict) else None
+                    if _carry_node is None:
+                        return res
+                    entries = []
+                    _malformed = False
+                    for _tok in filter(None, str(_carry_node.get('jsvoa0I2') or '').split(',')):
+                        _parts = _tok.split(':')
+                        if len(_parts) != 3 or not all(_p.isdigit() for _p in _parts):
+                            _malformed = True
+                            break
+                        entries.append({'disp_order': int(_parts[0]), 'item_id': int(_parts[1]), 'count': int(_parts[2])})
+                    if _malformed or len({r['disp_order'] for r in entries}) != len(entries):
+                        return res
+                    before = {}
+                    for row in (pl_cur.data.get('inventory') or {}).get('carry_items') or []:
+                        if isinstance(row, dict) and row.get('item_id'):
+                            iid = int(row['item_id'])
+                            before[iid] = before.get(iid, 0) + max(0, int(row.get('count', 0)))
+                    after = {}
+                    for row in entries:
+                        iid = int(row['item_id'])
+                        after[iid] = after.get(iid, 0) + max(0, int(row['count']))
+                    debits = {iid: max(0, b_cnt - after.get(iid, 0)) for iid, b_cnt in before.items()}
+                    if (
+                        any(after.get(iid, 0) > b_cnt for iid, b_cnt in before.items())
+                        or any(iid not in before and cnt > 0 for iid, cnt in after.items())
+                        or any(pl_cur.item_count(20, iid) < cnt for iid, cnt in debits.items())
+                    ):
+                        return res
+                    for iid, spend in debits.items():
+                        if spend > 0:
+                            pl_cur.spend_item(20, iid, spend)
+                    pl_cur.set_carry_items([r for r in entries if r['count'] > 0])
+                    _sync_carry_keys(pl_cur, refill_keys=False)
+                    pl_cur.dirty = True
+                    res = dict(res)
+                    res['0dNXQa3R'] = pl_cur.item_rows()
+                    res['nE7pV2wr'] = pl_cur.carry_item_rows()
+                return res
+            _mis_upd_carry_sync._jp_carry_sync_wrapped = True
+            _handlers['j5JHKq6S'] = _mis_upd_carry_sync
+            _eae.HANDLERS['j5JHKq6S'] = _mis_upd_carry_sync
+    except Exception:
+        pass
 
     # Dungeon chest switches are per dungeon. F_SWITCH_TYPE_MST: 400 宝箱_ダンジョン, 410 鍵宝箱_ダンジョン,
     # 500 メダル_ダンジョン (scope 0, like the per-mission メイン_C), while town chests are 401/411/501 (scope 1). JP
@@ -1547,24 +1797,31 @@ def install_field_treasures(server):
 
     def mission_bits(mid):
         bits = {t: set() for t in scoped}
-        if not mid or fb.State.player is None:
+        _pl = getattr(fb.State, 'player', None)
+        _pdata = getattr(_pl, 'data', None) if _pl is not None else None
+        if not mid or not isinstance(_pdata, dict):
             return bits
         cat = ft.catalogue()
-        explicit = set(fix_missions.get(mid, ()))
+        if mid in _DRAGON_KING_MID_SET:
+            explicit = set(dk_treasures)
+            mid_matches = _DRAGON_KING_MID_SET
+        else:
+            explicit = set(fix_missions.get(mid, ()))
+            mid_matches = {mid}
         mid_aliases = set()
         for eiid in explicit:
             k = _alias_key(cat.get(str(eiid)) or {})
             if k:
                 mid_aliases.add(k)
         for iid, row in cat.items():
-            if mid in _chest_owners(str(iid), row):
+            if _chest_owners(str(iid), row) & mid_matches:
                 k = _alias_key(row)
                 if k:
                     mid_aliases.add(k)
-        for iid in (fb.State.player.data.get('exvius_field_treasures') or []):
+        for iid in (_pdata.get('exvius_field_treasures') or []):
             sid = str(iid)
             row = cat.get(sid) or {}
-            owned = sid in explicit or mid in _chest_owners(sid, row)
+            owned = sid in explicit or bool(_chest_owners(sid, row) & mid_matches)
             if not owned:
                 k = _alias_key(row)
                 owned = bool(k and k in mid_aliases)
@@ -1573,37 +1830,79 @@ def install_field_treasures(server):
                 bits[pos[0]].add(int(pos[1]))
         return bits
 
-    def container(indices):
-        width = max([SWITCH_CONTAINER_MIN] + [i // 4 + 1 for i in indices])
+    def container(indices, min_width=SWITCH_CONTAINER_MIN):
+        width = max([min_width] + [i // 4 + 1 for i in indices])
         c = '0' * width
         for i in indices:
             c = fb._set_switch_bit(c, i)
         return c
 
     def serve_switches(spec, reply_id=None):
+        _pl = getattr(fb.State, 'player', None)
+        if _pl is None:
+            return spec
+        bahamut_synced = _sync_bahamut_1star(_pl)
+        if bahamut_synced:
+            fb.State.state_dirty = True
+            print('JP compat: granted Bahamut 1★ (esper_id=15) + switch 82015100', flush=True)
+            if isinstance(spec, dict) and not any(
+                isinstance(rows, list) and any(isinstance(r, dict) and SWITCH_TYPE_FIELD in r for r in rows)
+                for rows in spec.values()
+            ):
+                spec = dict(spec)
+                spec['8J1R5PXG'] = [{SWITCH_TYPE_FIELD: '820', SWITCH_BITS_FIELD: '0'}]
+        loc = _PLACE.get('loc') or ''
+        _pdata = getattr(_pl, 'data', None)
+        _rep = _pdata.get('exvius_repeat') if isinstance(_pdata, dict) else None
+        _att = _rep.get('attempt') if isinstance(_rep, dict) else None
+        _att_mid = str((_att.get('mid') if isinstance(_att, dict) else None) or '')
+        if (
+            not _req_ctx.get('dk_skip_reset')
+            and (
+                (reply_id == RESOURCE_LOAD and loc in _DRAGON_KING_MID_SET)
+                or (isinstance(spec, dict) and fb.RESULT_TAG in spec and _att_mid in _DRAGON_KING_MID_SET)
+            )
+        ):
+            _clear_dragon_king_ephemeral_switches(_pl)
+            _req_ctx['dk_reset_103'] = True
         out = original_switches(spec, reply_id)
         if not isinstance(out, dict):
             return out
-        loc = _PLACE.get('loc') or ''
+        if bahamut_synced:
+            out = dict(out)
+            out['gP9TW2Bf'] = _pl._beast_rows()
         if reply_id == RESOURCE_LOAD:
             mid = loc if len(loc) >= 7 else ''
         elif fb.RESULT_TAG in out:
-            mid = str(fb.State.player.data.get('exvius_repeat', {}).get('attempt', {}).get('mid') or '')
+            mid = _att_mid
         else:
             mid = ''
+        dk_reset_103 = not _req_ctx.get('dk_skip_reset') and (
+            bool(_req_ctx.get('dk_reset_103'))
+            or (mid in _DRAGON_KING_MID_SET and (reply_id == RESOURCE_LOAD or fb.RESULT_TAG in out))
+        )
         groups = [k for k, rows in out.items() if isinstance(rows, list)
                   and any(isinstance(r, dict) and SWITCH_TYPE_FIELD in r for r in rows)]
-        if not groups and reply_id != RESOURCE_LOAD:
+        if not groups and reply_id != RESOURCE_LOAD and not dk_reset_103:
             return out
         bits = mission_bits(mid)
         out = dict(out)
         for key in groups or ['8J1R5PXG']:
             rows = [dict(r) if isinstance(r, dict) else r for r in out.get(key, [])]
             have = set()
+            has_103 = False
             for r in rows:
                 if isinstance(r, dict) and str(r.get(SWITCH_TYPE_FIELD)) in bits:
                     t = str(r[SWITCH_TYPE_FIELD]); have.add(t); r[SWITCH_BITS_FIELD] = container(bits[t])
+                elif dk_reset_103 and isinstance(r, dict) and str(r.get(SWITCH_TYPE_FIELD)) == '103':
+                    has_103 = True
+                    r[SWITCH_BITS_FIELD] = container(sorted(_pl.switches.get('103') or ()), min_width=max(SWITCH_CONTAINER_MIN, 71))
             rows += [{SWITCH_TYPE_FIELD: t, SWITCH_BITS_FIELD: container(bits[t])} for t in scoped if t not in have]
+            if dk_reset_103 and not has_103:
+                rows.append({
+                    SWITCH_TYPE_FIELD: '103',
+                    SWITCH_BITS_FIELD: container(sorted(_pl.switches.get('103') or ()), min_width=max(SWITCH_CONTAINER_MIN, 71)),
+                })
             out[key] = rows
         if reply_id == RESOURCE_LOAD or fb.RESULT_TAG in out:
             print('JP compat: dungeon chest switches for %s: %s' % (
@@ -1971,9 +2270,15 @@ def install_story_switches(server):
             p._jp_story_switch_guarded = True
 
     def serve_switches(spec, reply_id=None):
-        p = fp.State.player
+        p = getattr(fp.State, 'player', None)
         if p is None:
-            return original(spec, reply_id)
+            return spec
+        pdata = getattr(p, 'data', None)
+        if isinstance(pdata, dict):
+            if pdata.get('exvius_repeat') is None:
+                pdata['exvius_repeat'] = {}
+            elif isinstance(pdata.get('exvius_repeat'), dict) and pdata['exvius_repeat'].get('attempt') is None:
+                pdata['exvius_repeat']['attempt'] = {}
         if sync_story_recipes(p):
             fp.State.state_dirty = True
         _ensure_switch_guard(p)
@@ -2696,6 +3001,32 @@ def _mission_multi_scene_resources(mission_id: str) -> tuple[list[dict], bool]:
     mrow = missions.get(mid)
     if not isinstance(mrow, dict):
         return [], False
+    if mid in _DRAGON_KING_MID_SET:
+        maps, scenes, common = _resolve_assets(str(mrow.get('q4f9IdMs') or '').split(','), resources)
+        maps_by_name = {m.get('pJ56sAEo'): m for m in maps if m.get('pJ56sAEo')}
+        scenes_by_name = {s.get('pJ56sAEo'): s for s in scenes if s.get('pJ56sAEo')}
+        start = int(mid[4]) - 1
+        rows = []
+        for progress in range(8):
+            zone = ((start + progress) % 8) + 1
+            m_name = f'183010{zone}00.cpk'
+            s_name = f'183010{zone}0101.cpk'
+            group = [
+                maps_by_name.get(m_name, {'dX0SkK3j': '200', 'pJ56sAEo': m_name}),
+                scenes_by_name.get(s_name, {'dX0SkK3j': '300', 'pJ56sAEo': s_name}),
+            ]
+            if zone == 8:
+                group.append(scenes_by_name.get('183030101.cpk', {'dX0SkK3j': '300', 'pJ56sAEo': '183030101.cpk'}))
+            group.extend(common)
+            for res in group:
+                if res.get('pJ56sAEo'):
+                    rows.append({
+                        '6uIYE15X': mid,
+                        '0G7J2vfD': str(progress),
+                        'dX0SkK3j': str(res.get('dX0SkK3j') or ''),
+                        'pJ56sAEo': res.get('pJ56sAEo') or '',
+                    })
+        return rows, False
     gqr = str(mrow.get('gQR24kST') or '')
     y4v = str(mrow.get('Y4VoF8yu') or '')
     erow = ext_by_mid.get(mid)
@@ -2748,7 +3079,7 @@ def install_map_event_resources(server):
         rows = _map_event_resources(str(mid)) if not has_real_res else []
         if not rows:
             m_rows, is_story_only = _mission_multi_scene_resources(str(mid))
-            if m_rows and (not has_real_res or is_story_only):
+            if m_rows and (not has_real_res or is_story_only or str(mid) in _DRAGON_KING_MID_SET):
                 rows = m_rows
         if rows:
             out = dict(out)
@@ -2912,6 +3243,16 @@ def exploration_pool(mid):
     non_boss, boss_only, dun_non_boss = _story_wave_info()
     bosses = {l['group'] for v in bind.get('scenario_links', {}).values() for l in v}
     scen_all = {str(g) for v in (_exploration_fix().get('mission_scenario_groups') or {}).values() for g in v}
+    if mid in _DRAGON_KING_MID_SET:
+        dk_pool = sorted(
+            g for g in top
+            if g.startswith('1920801') and len(g) == 9
+            and g not in bosses and g not in scen_all and g not in boss_only
+        )
+        dk_med = _median(top[g] for g in dk_pool)
+        if dk_med:
+            dk_pool = [g for g in dk_pool if top[g] <= 5 * dk_med]
+        return dk_pool, 'dragon king shared pool'
     pool = sorted(
         g for g in top
         if g.startswith(mid) and len(g) in (len(mid) + 1, len(mid) + 2)
@@ -2936,12 +3277,6 @@ def exploration_pool(mid):
         early_set.update(
             g for g in dun_non_boss[dun_id]
             if g in top and g not in bosses and g not in scen_all and g not in boss_only
-        )
-    if not early_set and not pool and mid in ('1920101', '1920201', '1920301', '1920401', '1920501', '1920601', '1920701'):
-        early_set.update(
-            g for g in top
-            if g.startswith('1920801') and len(g) == 9
-            and g not in bosses and g not in scen_all and g not in boss_only
         )
     early = sorted(early_set)
     pref6_fallback = False
@@ -3244,17 +3579,36 @@ def install_encount(server):
 
     def reply_pipeline(spec, *args, **kwargs):
         out = inner(spec, *args, **kwargs)
+        reply_id = kwargs.get('reply_id') if 'reply_id' in kwargs else (args[0] if args else None)
         mid = kwargs.get('mid')
-        if (kwargs.get('reply_id') == 'jnw49dUq' and mid and isinstance(out, dict)
+        if not mid:
+            plaintext = kwargs.get('plaintext') if 'plaintext' in kwargs else (args[1] if len(args) > 1 else None)
+            from ffbe_battle import mission_id_from
+            mid = mission_id_from(plaintext)
+        mid_s = str(mid or '')
+        if (reply_id == 'jnw49dUq' and mid_s and isinstance(out, dict)
                 and isinstance(out.get('Bi6hVv34'), list)):
             try:
-                rows = encount_rows(str(mid), out)
+                rows = encount_rows(mid_s, out)
                 if rows:
                     out = dict(out); out[ENCOUNT_TAG] = rows
                     n_groups = len({r['2fY1IomW'] for r in rows})
-                    print('JP compat: encounters for %s: %d groups x %d fields (%d rows)' % (mid, n_groups, len(ENCOUNT_FIELDS), len(rows)), flush=True)
+                    print('JP compat: encounters for %s: %d groups x %d fields (%d rows)' % (mid_s, n_groups, len(ENCOUNT_FIELDS), len(rows)), flush=True)
             except Exception as e:
                 print('JP compat: encounters failed %r' % (e,), flush=True)
+        if reply_id in ('jnw49dUq', '29JRaDbd', 'BSq28mwY') and mid_s in _DRAGON_KING_MID_SET and isinstance(out, dict):
+            existing = list(out.get('JR7jZci2') or []) if isinstance(out.get('JR7jZci2'), list) else []
+            seen = {
+                (str(r.get('ja07xgLF') or ''), str(r.get('2fY1IomW') or ''))
+                for r in existing if isinstance(r, dict)
+            }
+            added = [
+                dict(r) for r in _DRAGON_KING_SCENARIO_DROPS
+                if (r['ja07xgLF'], r['2fY1IomW']) not in seen
+            ]
+            if added:
+                out = dict(out)
+                out['JR7jZci2'] = existing + added
         return out
 
     cs.reply_pipeline = reply_pipeline
@@ -3350,6 +3704,8 @@ def install_shop(server):
     valid = {int(k): set(v) for k, v in data['kinds'].items()}
     conflict = set(data['conflict_units'])
     original = sc.catalogue
+    if getattr(original, '_jp_shop_wrapped', False):
+        return
     if hasattr(original, '__wrapped__'):
         original.cache_clear()
 
@@ -3912,6 +4268,7 @@ def install_shop(server):
                     continue
                 raise
 
+    catalogue._jp_shop_wrapped = True
     sc.catalogue = catalogue
     sc.entry = entry
     sc.labels = labels
@@ -5821,6 +6178,9 @@ def _jp_gate_tab_rows(inner, selected):
             if area in excluded_areas:
                 changed = True
                 continue
+            if str(row.get('U9iHsau3') or '') == '90009':
+                changed = True
+                continue
             if str(row.get('qo3PECw6') or '') in drop_to_keep:
                 changed = True
                 continue
@@ -7428,6 +7788,8 @@ def install_esper_switch_fix(server):
             loaded = orig_load(cls, *args, **kwargs)
             if _repair_swapped_ramuh_carbuncle(loaded):
                 print('JP compat: repaired Ramuh/Carbuncle esper ownership on save load', flush=True)
+            if _sync_bahamut_1star(loaded):
+                print('JP compat: repaired Bahamut 1★ esper ownership on save load', flush=True)
             converted = normalize_raid_coins(loaded)
             if converted > 0:
                 print('JP compat: load converted %d legacy raid coin(s) -> 20:%d'
@@ -7443,6 +7805,9 @@ def install_esper_switch_fix(server):
     if State.player is not None and _repair_swapped_ramuh_carbuncle(State.player):
         State.state_dirty = True
         print('JP compat: repaired Ramuh/Carbuncle esper ownership from mission switches', flush=True)
+    if State.player is not None and _sync_bahamut_1star(State.player):
+        State.state_dirty = True
+        print('JP compat: repaired Bahamut 1★ esper ownership from mission switches', flush=True)
     print('JP compat: esper switch table fix enabled (Ramuh 7 <-> Carbuncle 4)', flush=True)
 
 

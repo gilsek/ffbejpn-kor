@@ -18,9 +18,11 @@ sys.path.append(site.getusersitepackages())
 REPO = pathlib.Path(__file__).resolve().parent.parent
 OVERLAY_DIR = REPO / 'build' / 'engine_overlay'
 UPSTREAM_SERVER = pathlib.Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server')
-JP_MST = REPO / 'build' / 'out' / 'jp_offline' / 'engine' / 'static' / 'mst_decoded'
+JP_ENGINE = REPO / 'build' / 'out' / 'jp_offline' / 'engine'
+JP_MST = JP_ENGINE / 'static' / 'mst_decoded'
 
 os.environ['MST_DIR'] = str(JP_MST)
+os.environ['TEXT_DIR'] = str(JP_ENGINE / 'static' / 'text_decoded')
 sys.path[:0] = [str(OVERLAY_DIR), str(UPSTREAM_SERVER), str(REPO / 'tools'), str(REPO / 'tools' / 'vendor')]
 
 import capture_server as cs  # noqa: E402
@@ -281,8 +283,32 @@ class MapEventLoopTest(unittest.TestCase):
             self.assertIn(s1, [r['pJ56sAEo'] for r in g['1']])
 
         # Free-roam explorations and mapless ext rows must NOT be restricted
-        for mid in ('11720101', '1920101', '1420303', '1910805'):
+        for mid in ('11720101', '1420303', '1910805'):
             self.assertEqual(jp_compat._mission_multi_scene_resources(mid), ([], False), mid)
+
+    def test_dragon_king_8_zone_cyclic_resources(self):
+        mids = ('1920101', '1920201', '1920301', '1920401', '1920501', '1920601', '1920701', '1920801')
+        checked = 0
+        for mid in mids:
+            rows, is_story = jp_compat._mission_multi_scene_resources(mid)
+            self.assertFalse(is_story, mid)
+            g = _by_progress(rows)
+            self.assertEqual(sorted(g.keys()), [str(i) for i in range(8)], mid)
+            start = int(mid[4]) - 1
+            for progress in range(8):
+                zone = ((start + progress) % 8) + 1
+                grp = g[str(progress)]
+                maps = [r['pJ56sAEo'] for r in grp if r['dX0SkK3j'] == '200']
+                scenes = [r['pJ56sAEo'] for r in grp if r['dX0SkK3j'] == '300']
+                common = [r['pJ56sAEo'] for r in grp if r['dX0SkK3j'] not in ('200', '300')]
+                self.assertEqual(maps, [f'183010{zone}00.cpk'], f'{mid} p={progress} map')
+                expected_scenes = (
+                    ['18301080101.cpk', '183030101.cpk'] if zone == 8 else [f'183010{zone}0101.cpk']
+                )
+                self.assertEqual(scenes, expected_scenes, f'{mid} p={progress} scenes')
+                self.assertTrue(len(common) >= 10, f'{mid} p={progress} shared sounds missing')
+                checked += 1
+        self.assertEqual(checked, 64)
 
     def test_reversed_story_missions_and_gqr0_missions(self):
         for mid, expected_s0 in [('51550101', '725010101.cpk'), ('52900808', '733080801.cpk')]:

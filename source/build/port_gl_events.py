@@ -81,7 +81,7 @@ SPEC_COLLIDING_AREAS = frozenset({
     "975", "979", "981", "983", "984", "985", "995", "1004", "1006",
     "1101", "1102", "1103", "1108",
 })
-SPEC_SHARED_AREAS = frozenset({"899", "902", "903", "904", "905", "909", "1199"})
+SPEC_SHARED_AREAS = frozenset({"899", "902", "903", "904", "905", "1199"})
 OP1027_ABILITY_IDS = frozenset({str(x) for x in range(918284, 918293)} | {"918378"})
 SPEC_FIELD_EFFECT_IDS = frozenset({"900000015", "900000018", "900000032"})
 
@@ -187,6 +187,22 @@ def parse_reward_tokens(text: object, out: dict[str, set[str]]) -> None:
 # Dead GL-only EX+1 exchange items with no active shop/exchange anywhere in JP/GL offline server:
 #   1209001443 = Regular VC Select Ticket, 1209001713 = 2B EX Ability Coin, 1209001714 = A2 EX Ability Coin
 DEAD_NV_EX_ITEM_IDS = frozenset({"1209001443", "1209001713", "1209001714"})
+
+
+def _normalize_fixed_reward_rate(raw: str) -> str:
+    """Normalize non-100 rate fields (fields[3]) on fixed reward tuples so exvius_rewards.parse never raises."""
+    if not raw:
+        return ""
+    out: list[str] = []
+    for part in str(raw).split(","):
+        part = part.strip()
+        if not part:
+            continue
+        segs = [s.strip() for s in part.split(":")]
+        if len(segs) > 3 and segs[3] != "100":
+            segs[3] = "100"
+        out.append(":".join(segs))
+    return ",".join(out)
 
 
 def normalize_nv_ex_class_up_rewards(
@@ -500,8 +516,15 @@ def verify_and_sever_switches(
     jp_sw_by_id: dict[str, dict],
     gl_sw_by_id: dict[str, dict],
     jp_missions_base: list[dict],
+    pinned: dict | None = None,
 ) -> tuple[list[dict], dict[str, str]]:
     """Sever unreachable prereq switches and synthesize JP type='101' F_SWITCH_MST rows.
+
+    When `pinned` (from gl_remap_v021_pinned.json) is supplied, every existing switch ID,
+    (5opcUT9t, QLfe23bu) bit position, and step-4b mission clear switch is pinned to its
+    exact v0.2.1 slot, retired slots remain reserved in F_SWITCH_MST & gl_remap['switches']
+    (zero gaps, 100% save & gl-events-r1 compatibility), and brand-new switches are
+    allocated strictly above the v0.2.1 maximum.
 
     Returns (new_switch_rows, switch_orig_to_new).
     Asserts:
@@ -599,35 +622,52 @@ def verify_and_sever_switches(
         referenced_sw.update(parse_switch_list(row.get("juA0Z4m7")))
         referenced_sw.update(parse_switch_list(row.get("dIPkNn61")))
 
-    used_sw_ids = set(jp_sw_by_id) | set(gl_sw_by_id)
+    pinned_switches: dict[str, str] = {
+        str(k): str(v) for k, v in ((pinned or {}).get("switches") or {}).items()
+    }
+    pinned_sw_pos: dict[str, tuple[str, str]] = {
+        str(k): (str(v[0]), str(v[1]))
+        for k, v in ((pinned or {}).get("switch_positions") or {}).items()
+    }
+    pinned_mission_clear: dict[str, str] = {
+        str(k): str(v) for k, v in ((pinned or {}).get("mission_clear_switches") or {}).items()
+    }
+
+    used_sw_ids = set(jp_sw_by_id) | set(gl_sw_by_id) | set(pinned_sw_pos) | set(pinned_switches.values())
     jp_used_pairs = {
         (str(r.get("5opcUT9t")), str(r.get("QLfe23bu"))) for r in jp_sw_by_id.values()
-    }
-    next_sw_id = 980000001
-    next_bit = 15000
+    } | set(pinned_sw_pos.values())
+    next_sw_id = max([980000001] + [int(s) + 1 for s in (set(pinned_sw_pos) | set(pinned_switches.values()))])
+    next_bit = max([15000] + [int(b) + 1 for t, b in pinned_sw_pos.values() if t == "101"])
 
     switch_orig_to_new: dict[str, str] = {}
-    new_switch_rows: list[dict] = []
+    new_switch_rows_by_id: dict[str, dict] = {}
 
     for orig_sid in sorted(referenced_sw, key=int):
         if is_identical_jp_switch(orig_sid):
             continue
-        while str(next_sw_id) in used_sw_ids:
+        if orig_sid in pinned_switches:
+            new_sid = pinned_switches[orig_sid]
+            assert new_sid in pinned_sw_pos, f"pinned switch {orig_sid}->{new_sid} missing from switch_positions"
+            sw_type, new_bit = pinned_sw_pos[new_sid]
+        else:
+            while str(next_sw_id) in used_sw_ids:
+                next_sw_id += 1
+            while ("101", str(next_bit)) in jp_used_pairs:
+                next_bit += 1
+            new_sid = str(next_sw_id)
+            sw_type = "101"
+            new_bit = str(next_bit)
+            used_sw_ids.add(new_sid)
+            jp_used_pairs.add((sw_type, new_bit))
             next_sw_id += 1
-        while ("101", str(next_bit)) in jp_used_pairs:
             next_bit += 1
-        new_sid = str(next_sw_id)
-        new_bit = str(next_bit)
-        used_sw_ids.add(new_sid)
-        jp_used_pairs.add(("101", new_bit))
-        next_sw_id += 1
-        next_bit += 1
         switch_orig_to_new[orig_sid] = new_sid
-        new_switch_rows.append({
+        new_switch_rows_by_id[new_sid] = {
             "8vAYn3IX": new_sid,
-            "5opcUT9t": "101",
+            "5opcUT9t": sw_type,
             "QLfe23bu": new_bit,
-        })
+        }
 
     # 4. Rewrite juA0Z4m7 / dIPkNn61 on ported rows
     def rewrite_sw(val: object) -> str:
@@ -649,22 +689,45 @@ def verify_and_sever_switches(
     for row in sorted(ported_missions, key=lambda r: int(r["qo3PECw6"])):
         if parse_switch_list(row.get("dIPkNn61")):
             continue
-        while str(next_sw_id) in used_sw_ids:
+        mid = str(row["qo3PECw6"])
+        if mid in pinned_mission_clear:
+            new_sid = pinned_mission_clear[mid]
+            assert new_sid in pinned_sw_pos, f"pinned mission clear switch {mid}->{new_sid} missing from switch_positions"
+            sw_type, new_bit = pinned_sw_pos[new_sid]
+        else:
+            while str(next_sw_id) in used_sw_ids:
+                next_sw_id += 1
+            while ("101", str(next_bit)) in jp_used_pairs:
+                next_bit += 1
+            new_sid = str(next_sw_id)
+            sw_type = "101"
+            new_bit = str(next_bit)
+            used_sw_ids.add(new_sid)
+            jp_used_pairs.add((sw_type, new_bit))
             next_sw_id += 1
-        while ("101", str(next_bit)) in jp_used_pairs:
             next_bit += 1
-        new_sid = str(next_sw_id)
-        new_bit = str(next_bit)
-        used_sw_ids.add(new_sid)
-        jp_used_pairs.add(("101", new_bit))
-        next_sw_id += 1
-        next_bit += 1
         row["dIPkNn61"] = new_sid
-        new_switch_rows.append({
+        new_switch_rows_by_id[new_sid] = {
             "8vAYn3IX": new_sid,
-            "5opcUT9t": "101",
+            "5opcUT9t": sw_type,
             "QLfe23bu": new_bit,
-        })
+        }
+
+    # 4c. Preserve retired pinned v0.2.1 switches & F_SWITCH_MST rows so existing saves
+    #     and gl-events-r1 clients see zero gaps and zero bit-position shifts.
+    for orig_sid, new_sid in pinned_switches.items():
+        switch_orig_to_new.setdefault(orig_sid, new_sid)
+    for new_sid, (sw_type, bit_idx) in pinned_sw_pos.items():
+        if new_sid not in new_switch_rows_by_id:
+            new_switch_rows_by_id[new_sid] = {
+                "8vAYn3IX": new_sid,
+                "5opcUT9t": sw_type,
+                "QLfe23bu": bit_idx,
+            }
+
+    new_switch_rows = [
+        new_switch_rows_by_id[k] for k in sorted(new_switch_rows_by_id, key=int)
+    ]
 
     # 5. Final hard assertions
     empty_clear_mids = [
@@ -883,9 +946,9 @@ def build_v021(args: argparse.Namespace) -> dict:
     shared_gl_duns = {
         d for d in target_duns if str(gl_dun_by_id[d]["uv60hgDW"]) in SPEC_SHARED_AREAS
     }
-    assert len(shared_gl_duns) == 11, f"expected 11 shared GL dungeons, got {len(shared_gl_duns)}"
-    assert len(target_duns) == 335, f"expected 335 dungeons, got {len(target_duns)}"
-    assert len(target_mids) == 1359, f"expected 1359 missions, got {len(target_mids)}"
+    assert len(shared_gl_duns) == 10, f"expected 10 shared GL dungeons, got {len(shared_gl_duns)}"
+    assert len(target_duns) == 334, f"expected 334 dungeons, got {len(target_duns)}"
+    assert len(target_mids) == 1353, f"expected 1353 missions, got {len(target_mids)}"
 
     active_gl_items = [
         it for st in manifest["subtabs"] for it in st["items"] if it["source"] == "GL"
@@ -894,54 +957,97 @@ def build_v021(args: argparse.Namespace) -> dict:
         it for st in manifest["subtabs"] for it in st["items"] if it["source"] == "JP"
     ]
     active_gl_raw_areas = {str(it["raw_area_id"]) for it in active_gl_items}
-    assert len(active_gl_raw_areas) == 113, f"expected 113 active GL areas, got {len(active_gl_raw_areas)}"
+    assert len(active_gl_raw_areas) == 108, f"expected 108 active GL areas, got {len(active_gl_raw_areas)}"
     assert active_gl_raw_areas <= standalone_areas, "active GL areas must be subset of 182 pool"
     log(
         f"      scope verified: 182 standalone ({len(active_gl_raw_areas)} active) "
-        f"+ 7 shared ({len(shared_gl_duns)} GL dungeons) = {len(target_duns)} dungeons, "
+        f"+ 6 shared ({len(shared_gl_duns)} GL dungeons) = {len(target_duns)} dungeons, "
         f"{len(target_mids)} missions"
     )
 
     # ----------------------------------------------------------------------- #
     # [3/10] Deterministic collision remaps (Areas, Dungeons, Missions, Challenges, Icons, AI)
     # ----------------------------------------------------------------------- #
-    log("[3/10] building deterministic collision remap tables")
+    pinned_path = overlay_dir / "gl_remap_v021_pinned.json"
+    pinned_remap: dict = (
+        json.loads(pinned_path.read_text(encoding="utf-8"))
+        if pinned_path.is_file()
+        else {}
+    )
+    pinned_areas: dict[str, str] = {
+        str(k): str(v) for k, v in (pinned_remap.get("areas") or {}).items()
+    }
+    pinned_dungeons: dict[str, str] = {
+        str(k): str(v) for k, v in (pinned_remap.get("dungeons") or {}).items()
+    }
+    pinned_missions: dict[str, str] = {
+        str(k): str(v) for k, v in (pinned_remap.get("missions") or {}).items()
+    }
+    pinned_challenges: dict[str, str] = {
+        str(k): str(v) for k, v in (pinned_remap.get("challenges") or {}).items()
+    }
+    pinned_abilities: dict[str, str] = {
+        str(k): str(v) for k, v in (pinned_remap.get("abilities") or {}).items()
+    }
+    pinned_ai: dict[str, str] = {
+        str(k): str(v) for k, v in (pinned_remap.get("ai") or {}).items()
+    }
+    log(
+        f"[3/10] building deterministic collision remap tables "
+        f"(pinned baseline: {pinned_path.name if pinned_remap else 'none'}, "
+        f"switches={len(pinned_remap.get('switches') or {})}, "
+        f"switch_positions={len(pinned_remap.get('switch_positions') or {})})"
+    )
     # 3a. Area remaps: 14 active from vortex_5x5_manifest.json + 13 extra at 9820+
     manifest_area_remap: dict[str, str] = {
         str(k): str(v) for k, v in manifest["gl_area_remap"]["raw_to_served"].items()
     }
-    all_used_area_ids = jp_area_ids | set(gl_area_by_id)
+    all_used_area_ids = jp_area_ids | set(gl_area_by_id) | set(pinned_areas.values())
     area_remap: dict[str, str] = dict(manifest_area_remap)
     for raw_a, served_a in manifest_area_remap.items():
-        assert served_a not in all_used_area_ids, f"manifest served_area_id collides: {served_a}"
+        if raw_a in pinned_areas:
+            assert pinned_areas[raw_a] == served_a, (
+                f"manifest area remap shifted vs pinned v0.2.1: {raw_a} -> {served_a} != {pinned_areas[raw_a]}"
+            )
+        else:
+            assert served_a not in all_used_area_ids, f"manifest served_area_id collides: {served_a}"
         all_used_area_ids.add(served_a)
-    next_extra_area = 9820
+    next_extra_area = max(
+        [9820] + [int(v) + 1 for v in pinned_areas.values() if 9820 <= int(v) <= 9899]
+    )
     for raw_a in sorted(standalone_areas & jp_area_ids, key=int):
         if raw_a in area_remap:
             continue
-        while str(next_extra_area) in all_used_area_ids:
+        if raw_a in pinned_areas:
+            served_a = pinned_areas[raw_a]
+        else:
+            while str(next_extra_area) in all_used_area_ids:
+                next_extra_area += 1
+            served_a = str(next_extra_area)
             next_extra_area += 1
-        served_a = str(next_extra_area)
         area_remap[raw_a] = served_a
         all_used_area_ids.add(served_a)
-        next_extra_area += 1
     area_remap_rev = {v: k for k, v in area_remap.items()}
 
     # 3b. Dungeon remaps: 14 active colliding first, then 11 non-exposed at 980000+
-    all_used_dun_ids = jp_dun_ids | set(gl_dun_by_id)
+    all_used_dun_ids = jp_dun_ids | set(gl_dun_by_id) | set(pinned_dungeons.values())
     coll_duns_all = sorted(target_duns & jp_dun_ids, key=int)
     coll_duns_active = [
         d for d in coll_duns_all if str(gl_dun_by_id[d]["uv60hgDW"]) in active_gl_raw_areas
     ]
     coll_duns_extra = [d for d in coll_duns_all if d not in set(coll_duns_active)]
     dungeon_remap: dict[str, str] = {}
-    next_dun = 980000
+    next_dun = max([980000] + [int(v) + 1 for v in pinned_dungeons.values()])
     for orig_d in coll_duns_active + coll_duns_extra:
-        while str(next_dun) in all_used_dun_ids:
+        if orig_d in pinned_dungeons:
+            served_d = pinned_dungeons[orig_d]
+        else:
+            while str(next_dun) in all_used_dun_ids:
+                next_dun += 1
+            served_d = str(next_dun)
             next_dun += 1
-        dungeon_remap[orig_d] = str(next_dun)
-        all_used_dun_ids.add(str(next_dun))
-        next_dun += 1
+        dungeon_remap[orig_d] = served_d
+        all_used_dun_ids.add(served_d)
 
     # 3c. Mission remaps: exact 22 active from sp_challenge_v021.json + 18 extra at 98000023+
     sp_m_remap: dict[str, str] = {
@@ -950,21 +1056,33 @@ def build_v021(args: argparse.Namespace) -> dict:
             "colliding_active_gl_missions_raw_to_served"
         ].items()
     }
-    all_used_mis_ids = jp_mis_ids | set(gl_mis_by_id)
+    all_used_mis_ids = jp_mis_ids | set(gl_mis_by_id) | set(pinned_missions.values())
     mission_remap: dict[str, str] = dict(sp_m_remap)
     for raw_m, served_m in sp_m_remap.items():
         assert raw_m in target_mids and raw_m in jp_mis_ids, f"unexpected sp_m_remap key: {raw_m}"
-        assert served_m not in all_used_mis_ids, f"sp_m_remap target collides: {served_m}"
+        if raw_m in pinned_missions:
+            assert pinned_missions[raw_m] == served_m, (
+                f"sp_m_remap shifted vs pinned v0.2.1: {raw_m} -> {served_m} != {pinned_missions[raw_m]}"
+            )
+        else:
+            assert served_m not in all_used_mis_ids, f"sp_m_remap target collides: {served_m}"
         all_used_mis_ids.add(served_m)
-    next_mis = max(int(v) for v in mission_remap.values()) + 1
+    next_mis = max(
+        [int(v) + 1 for v in mission_remap.values()]
+        + [int(v) + 1 for v in pinned_missions.values()]
+    )
     for raw_m in sorted(target_mids & jp_mis_ids, key=int):
         if raw_m in mission_remap:
             continue
-        while str(next_mis) in all_used_mis_ids:
+        if raw_m in pinned_missions:
+            served_m = pinned_missions[raw_m]
+        else:
+            while str(next_mis) in all_used_mis_ids:
+                next_mis += 1
+            served_m = str(next_mis)
             next_mis += 1
-        mission_remap[raw_m] = str(next_mis)
-        all_used_mis_ids.add(str(next_mis))
-        next_mis += 1
+        mission_remap[raw_m] = served_m
+        all_used_mis_ids.add(served_m)
     mission_remap_rev = {v: k for k, v in mission_remap.items()}
 
     # 3d. Icon remaps (2 colliding banner icons 8993055, 9000002 -> 1600000001+)
@@ -1210,10 +1328,12 @@ def build_v021(args: argparse.Namespace) -> dict:
                 needed_ab_ids.add(tok)
                 ab_queue.append(tok)
 
-    # Resolve abilities against base (JP+v0.2.0) + v020_ability_remap; new collisions start at 9901001+
+    # Resolve abilities against base (JP+v0.2.0) + v020_ability_remap; new collisions start above pinned v0.2.1 max
     jp_ab_cols = list(base_abilities[0].keys())
-    used_ab_ids = set(base_ab_by_id) | set(gl_ab_by_id) | set(v020_ability_remap.values())
-    next_v021_ab = 9901001
+    used_ab_ids = set(base_ab_by_id) | set(gl_ab_by_id) | set(v020_ability_remap.values()) | set(pinned_abilities.values())
+    next_v021_ab = max(
+        [9901001] + [int(v) + 1 for v in pinned_abilities.values() if int(v) >= 9901001]
+    )
     v021_ability_remap: dict[str, str] = {}
     new_ability_rows: list[dict] = []
     ported_ab_orig_by_final: dict[str, str] = {}
@@ -1236,11 +1356,14 @@ def build_v021(args: argparse.Namespace) -> dict:
         if P.ability_identity(gl_row, jp_ab_cols) == P.ability_identity(base_row, jp_ab_cols):
             ab_reused_same += 1
             continue
-        while str(next_v021_ab) in used_ab_ids:
+        if aid in pinned_abilities:
+            new_id = pinned_abilities[aid]
+        else:
+            while str(next_v021_ab) in used_ab_ids:
+                next_v021_ab += 1
+            new_id = str(next_v021_ab)
             next_v021_ab += 1
-        new_id = str(next_v021_ab)
         used_ab_ids.add(new_id)
-        next_v021_ab += 1
         v021_ability_remap[aid] = new_id
         aligned = P.align_ability_row(gl_row, jp_ab_cols, new_id=new_id)
         new_ability_rows.append(aligned)
@@ -1367,18 +1490,28 @@ def build_v021(args: argparse.Namespace) -> dict:
         row["G4L0YIB2"] = lookup_ko("F_MISSION_MST", orig_mid, "G4L0YIB2", row.get("G4L0YIB2", ""))
         ported_missions.append(row)
 
-    # 5d. Ported F_SWITCH_MST synthesis & reachability gate
+    # 5d. Ported F_SWITCH_MST synthesis & reachability gate (pinned to v0.2.1 IDs & bit positions)
     base_switches = loader.base("F_SWITCH_MST")
     jp_sw_by_id = {str(r["8vAYn3IX"]): r for r in base_switches}
     gl_sw_by_id = {str(r["8vAYn3IX"]): r for r in loader.gl("F_SWITCH_MST")}
     new_switch_rows, switch_remap = verify_and_sever_switches(
-        ported_areas, ported_dungeons, ported_missions, jp_sw_by_id, gl_sw_by_id, base_missions
+        ported_areas,
+        ported_dungeons,
+        ported_missions,
+        jp_sw_by_id,
+        gl_sw_by_id,
+        base_missions,
+        pinned=pinned_remap,
     )
 
     # 5e. Ported F_CHALLENGE_MST (filter out 20 stale JP Behemoth rows on CoW S1!)
-    all_used_chal_ids = set(jp_chal_ids) | {str(r["V36ygRYs"]) for r in gl_chal_rows}
+    all_used_chal_ids = (
+        set(jp_chal_ids)
+        | {str(r["V36ygRYs"]) for r in gl_chal_rows}
+        | set(pinned_challenges.values())
+    )
     emitted_chal_pks = set(jp_chal_ids)
-    next_chal = 1200000001
+    next_chal = max([1200000001] + [int(v) + 1 for v in pinned_challenges.values()])
     challenge_remap: dict[str, str] = {}
     ported_challenges: list[dict] = []
     skipped_stale_cow_s1 = 0
@@ -1393,17 +1526,22 @@ def build_v021(args: argparse.Namespace) -> dict:
         row = dict(ch)
         row["qo3PECw6"] = mission_remap.get(orig_mid, orig_mid)
         if orig_cid in emitted_chal_pks:
-            while str(next_chal) in all_used_chal_ids:
+            if orig_cid in pinned_challenges and pinned_challenges[orig_cid] not in emitted_chal_pks:
+                new_cid = pinned_challenges[orig_cid]
+            else:
+                while str(next_chal) in all_used_chal_ids:
+                    next_chal += 1
+                new_cid = str(next_chal)
                 next_chal += 1
-            new_cid = str(next_chal)
             all_used_chal_ids.add(new_cid)
-            next_chal += 1
             challenge_remap.setdefault(orig_cid, new_cid)
             row["V36ygRYs"] = new_cid
             emitted_chal_pks.add(new_cid)
         else:
             emitted_chal_pks.add(orig_cid)
         row["G4L0YIB2"] = lookup_ko("F_CHALLENGE_MST", orig_cid, "G4L0YIB2", row.get("G4L0YIB2", ""))
+        if row.get("dX6cor8j"):
+            row["dX6cor8j"] = _normalize_fixed_reward_rate(row["dX6cor8j"])
         ported_challenges.append(row)
     assert skipped_stale_cow_s1 == 20, f"expected 20 stale CoW S1 Behemoth challenges skipped, got {skipped_stale_cow_s1}"
 
@@ -1488,8 +1626,8 @@ def build_v021(args: argparse.Namespace) -> dict:
                 if aid and aid != "0":
                     ref_ai_ids.add(aid)
 
-    used_ai_ids = set(jp_ai_by_id) | set(gl_ai_by_id)
-    next_ai = 2070000001
+    used_ai_ids = set(jp_ai_by_id) | set(gl_ai_by_id) | set(pinned_ai.values())
+    next_ai = max([2070000001] + [int(v) + 1 for v in pinned_ai.values()])
     ai_remap: dict[str, str] = {}
     new_ai_rows: list[dict] = []
     ai_new_groups = 0
@@ -1501,11 +1639,14 @@ def build_v021(args: argparse.Namespace) -> dict:
                 new_ai_rows.append(dict(r))
             ai_new_groups += 1
         elif ai_group_signature(gl_ai_by_id[aid]) != ai_group_signature(jp_ai_by_id[aid]):
-            while str(next_ai) in used_ai_ids:
+            if aid in pinned_ai:
+                new_aid = pinned_ai[aid]
+            else:
+                while str(next_ai) in used_ai_ids:
+                    next_ai += 1
+                new_aid = str(next_ai)
                 next_ai += 1
-            new_aid = str(next_ai)
             used_ai_ids.add(new_aid)
-            next_ai += 1
             ai_remap[aid] = new_aid
             for r in gl_ai_by_id[aid]:
                 cloned = dict(r)
@@ -1700,7 +1841,10 @@ def build_v021(args: argparse.Namespace) -> dict:
         pv = str(row.get("pvS5A4kE", ""))
         pk = str(row.get("rYGk3Q7t", ""))
         if pv.isdigit() and not (7000000 <= int(pv) < 8000000) and pk not in jp_ser_pks:
-            new_season_rew.append(dict(row))
+            out_row = dict(row)
+            if out_row.get("dX6cor8j"):
+                out_row["dX6cor8j"] = _normalize_fixed_reward_rate(out_row["dX6cor8j"])
+            new_season_rew.append(out_row)
             jp_ser_pks.add(pk)
 
     # 6k. F_SP_CHALLENGE_MST (+553 pre-verified Korean rows from sp_challenge_v021.json)
@@ -1714,7 +1858,10 @@ def build_v021(args: argparse.Namespace) -> dict:
         assert list(r.keys()) == jp_sp_cols or set(r.keys()) == set(jp_sp_cols), (
             f"F_SP_CHALLENGE_MST column mismatch on {qid}"
         )
-        new_sp_chal.append({c: str(r[c]) for c in jp_sp_cols})
+        out_r = {c: str(r[c]) for c in jp_sp_cols}
+        if out_r.get("dX6cor8j"):
+            out_r["dX6cor8j"] = _normalize_fixed_reward_rate(out_r["dX6cor8j"])
+        new_sp_chal.append(out_r)
         jp_sp_pks.add(qid)
     assert len(new_sp_chal) == 553, f"expected 553 sp_challenge rows, got {len(new_sp_chal)}"
 
@@ -2234,9 +2381,54 @@ def build_v021(args: argparse.Namespace) -> dict:
         for col in ("G4L0YIB2", "6uvHX2JG", "rmhN3X5F")
     ), "legacy term '의지의 격돌' leaked in F_RULE_MST"
 
+    # 7i. Hard save-compatibility gate: ZERO ID or F_SWITCH_MST bit-position shifts vs pinned v0.2.1 baseline
+    if pinned_remap:
+        cur_maps = {
+            "areas": area_remap,
+            "dungeons": dungeon_remap,
+            "missions": mission_remap,
+            "challenges": challenge_remap,
+            "abilities": ability_remap_all,
+            "ai": ai_remap,
+            "switches": switch_remap,
+        }
+        shifted_ids: list[tuple[str, str, str, str]] = []
+        for cat, cur_m in cur_maps.items():
+            pin_m = pinned_remap.get(cat) or {}
+            for k, old_v in pin_m.items():
+                if k in cur_m and cur_m[k] != str(old_v):
+                    shifted_ids.append((cat, k, str(old_v), cur_m[k]))
+        assert not shifted_ids, f"v0.2.1 remap ID shift detected ({len(shifted_ids)}): {shifted_ids[:10]}"
+
+        merged_sw_pos = {
+            str(r["8vAYn3IX"]): (str(r["5opcUT9t"]), str(r["QLfe23bu"]))
+            for r in merged["F_SWITCH_MST"]
+        }
+        shifted_bits: list[tuple[str, tuple[str, str], tuple[str, str] | None]] = []
+        for sid, old_pair in (pinned_remap.get("switch_positions") or {}).items():
+            want = (str(old_pair[0]), str(old_pair[1]))
+            got = merged_sw_pos.get(str(sid))
+            if got != want:
+                shifted_bits.append((str(sid), want, got))
+        assert not shifted_bits, (
+            f"v0.2.1 F_SWITCH_MST bit-position shift detected ({len(shifted_bits)}): {shifted_bits[:10]}"
+        )
+
+        merged_mis_by_id = {str(r["qo3PECw6"]): r for r in merged["F_MISSION_MST"]}
+        shifted_4b: list[tuple[str, str, str]] = []
+        for mid, old_sid in (pinned_remap.get("mission_clear_switches") or {}).items():
+            if mid in merged_mis_by_id:
+                got_sid = str(merged_mis_by_id[mid].get("dIPkNn61") or "")
+                if got_sid != str(old_sid):
+                    shifted_4b.append((mid, str(old_sid), got_sid))
+        assert not shifted_4b, (
+            f"v0.2.1 mission clear switch shift detected ({len(shifted_4b)}): {shifted_4b[:10]}"
+        )
+
     log(
         "      gates PASSED: PK unique, v0.2.0 preserved, 0 unsafe chars, 0 dangling BGs, "
-        "0 stale CoW S1 challenges, 0 Null-Items across all reward/shop/quest/recipe sources"
+        "0 stale CoW S1 challenges, 0 Null-Items across all reward/shop/quest/recipe sources, "
+        "0 v0.2.1 ID/switch-bit shifts"
     )
 
     # ----------------------------------------------------------------------- #
@@ -2357,8 +2549,8 @@ def build_v021(args: argparse.Namespace) -> dict:
     assert len(merged["F_RESOURCE_MAP_MST"]) == 5739, (
         f"expected 5739 F_RESOURCE_MAP_MST rows (5420 base + 313 stubs + 6 GL BGMs), got {len(merged['F_RESOURCE_MAP_MST'])}"
     )
-    assert len(merged["F_MISSION_MST"]) == 19283, (
-        f"expected 19283 F_MISSION_MST rows (17924 base + 1359 GL), got {len(merged['F_MISSION_MST'])}"
+    assert len(merged["F_MISSION_MST"]) == 19277, (
+        f"expected 19277 F_MISSION_MST rows (17924 base + 1353 GL), got {len(merged['F_MISSION_MST'])}"
     )
     log(f"      re-encoded {len(encoded_dats)} .dat masters (all round-trip exact)")
 

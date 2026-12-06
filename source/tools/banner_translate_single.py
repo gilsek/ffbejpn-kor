@@ -232,6 +232,457 @@ def _to_canvas_pct_bbox(bbox: dict, ow: int = 640, oh: int = 240) -> dict[str, f
     return {"x": round(cx, 1), "y": round(cy, 1), "w": round(cw, 1), "h": round(ch, 1)}
 
 
+EN2KO_TYPO_CLAUSE = (
+    "Preserve 100% of the original English game-logo display typography art on Hero Titles "
+    "(all 3D bevels, metallic/fire/crystal gradients, heavy fantasy serif/brush/display strokes, "
+    "drop shadows, outer glows, and 3D specular lighting—NEVER flatten Hero Titles into plain UI gothic); "
+    "render Hero Titles at full original centerpiece cap-height inside ko_bbox while keeping "
+    "category ribbons and CTA subtitles strictly compact (<40% of Hero Title height)"
+)
+_EN2KO_TYPO_CLAUSE_V1_MARKER = "Korean Hangul sized strictly to optical cap-height"
+
+
+def resolve_translate_mode(mode: str | None = None, src_lang: str = "ja") -> str:
+    if mode in ("jp2ko", "en2ko"):
+        return mode
+    return "en2ko" if src_lang == "en" else "jp2ko"
+
+
+def _ko_line_em_width(line: str) -> float:
+    w = 0.0
+    for ch in line:
+        if "\uac00" <= ch <= "\ud7a3" or "\u3040" <= ch <= "\u9fff":
+            w += 1.0
+        elif ch == " ":
+            w += 0.42
+        elif ch in ".,!?:;·'\"()[]~-–—★☆":
+            w += 0.42
+        else:
+            w += 0.56
+    return w
+
+
+def _ko_display_em_width(line: str, tracking: float = 0.06, stroke_margin: float = 0.35) -> float:
+    """Display game-logo Hangul em width including display tracking and heavy stroke/glow margin."""
+    s = line.strip()
+    base = max(1.5, _ko_line_em_width(s))
+    n_gaps = max(0, len(s) - 1)
+    return base + tracking * n_gaps + stroke_margin
+
+
+def _split_balanced_two_lines(text: str) -> list[str]:
+    if "\n" in text:
+        return [ln.strip() for ln in text.splitlines() if ln.strip()] or [text]
+    for sep in (": ", " - "):
+        if sep in text:
+            left, right = text.split(sep, 1)
+            return [(left + sep.rstrip()).strip(), right.strip()]
+    words = text.split()
+    if len(words) < 2:
+        return [text]
+    best_pair = [text]
+    best_score = float("inf")
+    for i in range(1, len(words)):
+        l1 = " ".join(words[:i])
+        l2 = " ".join(words[i:])
+        w1, w2 = _ko_line_em_width(l1), _ko_line_em_width(l2)
+        score = max(w1, w2) + 0.15 * abs(w1 - w2)
+        if score < best_score:
+            best_score = score
+            best_pair = [l1, l2]
+    return best_pair
+
+
+def _is_all_caps_en(en: str) -> bool:
+    letters = [c for c in en if c.isalpha()]
+    if not letters:
+        return False
+    return sum(1 for c in letters if c.isupper()) / len(letters) >= 0.85
+
+
+def _clamp(val: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, val))
+
+
+def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = None) -> dict:
+    """Reorganize an EN->KO banner spec from raw Latin bboxes to optical Hangul CJK layout.
+
+    Idempotent: preserves original English erase spans in `t["src_bbox"]` and recalculates
+    compact optical Korean `t["bbox"]` from `src_bbox` on every call.
+    """
+    import copy
+
+    out = copy.deepcopy(spec)
+    lm = out.setdefault("layout_map", {})
+    canvas = lm.get("canvas") or {}
+    bw = float(ow or canvas.get("width") or 640)
+    bh = float(oh or canvas.get("height") or 240)
+    aspect = bh / bw  # 0.375 for 640x240
+
+    texts = lm.get("texts") or []
+    if not texts:
+        lm["layout_mode"] = "en2ko"
+        return out
+
+    # Step 1: Normalize src_bbox & src_align for every item (idempotent anchor)
+    src_boxes: list[dict[str, float]] = []
+    src_aligns: list[str] = []
+    for t in texts:
+        sb_raw = t.get("src_bbox") or t["bbox"]
+        sb = {k: round(float(sb_raw[k]), 2) for k in ("x", "y", "w", "h")}
+        t["src_bbox"] = sb
+        sa = str(t.get("src_align") or t.get("align") or "center").lower()
+        t["src_align"] = sa
+        src_boxes.append(sb)
+        src_aligns.append(sa)
+
+    # Identify pills & logos for horizontal adjacency detection
+    pill_boxes: list[dict[str, float]] = []
+    for t, sb in zip(texts, src_boxes):
+        en_l = _src_text(t, "en").lower()
+        if en_l == "event" and sb["w"] <= 26.0 and sb["y"] < 40.0:
+            pill_boxes.append(sb)
+
+    logo_boxes: list[dict[str, float]] = []
+    for kl in lm.get("keep_logos") or []:
+        if isinstance(kl, dict) and isinstance(kl.get("bbox"), dict):
+            lb = kl["bbox"]
+            lx, ly, lw, lh = float(lb["x"]), float(lb["y"]), float(lb["w"]), float(lb["h"])
+            if lx + lw > 105.0 or ly + lh > 105.0:
+                lx, ly, lw, lh = lx / bw * 100.0, ly / bh * 100.0, lw / bw * 100.0, lh / bh * 100.0
+            logo_boxes.append({"x": lx, "y": ly, "w": lw, "h": lh})
+
+    has_bottom_cta = any(sb["y"] >= 64.0 and sb["h"] <= 18.0 for sb in src_boxes)
+
+    # Check if main title stack is explicitly left-aligned next to a left character (e.g. A Frosty / Offensive!)
+    left_aligned_stack = sum(
+        1 for sa, sb in zip(src_aligns, src_boxes)
+        if sa == "left" and sb["x"] >= 30.0 and sb["y"] >= 28.0 and sb["y"] < 68.0
+    ) >= 2
+
+    # Step 2: Classify role and compute optical (h_ko, w_ko, x_ko, y_ko)
+    roles: list[str] = []
+    for idx, (t, sb, orig_align) in enumerate(zip(texts, src_boxes, src_aligns)):
+        en = _src_text(t, "en")
+        en_l = en.lower()
+        ko = str(t.get("ko", "")).strip()
+        tid_l = str(t.get("id", "")).lower()
+        k_opt = 0.87 if _is_all_caps_en(en) else 0.78
+
+        # Role classification
+        is_event_pill = en_l == "event" and sb["w"] <= 26.0 and sb["y"] < 40.0
+        is_corner = (
+            (
+                ("obtain!" in en_l or "select ticket" in en_l or "it's back" in en_l or en_l == "limited")
+                and sb["y"] <= 25.0
+                and sb["w"] <= 32.0
+            )
+            or (sb["x"] >= 74.0 and sb["y"] <= 20.0 and sb["w"] <= 26.0)
+            or (sb["x"] <= 10.0 and sb["y"] <= 15.0 and sb["w"] <= 30.0 and ("ribbon" in tid_l or "back" in en_l))
+        )
+        is_bottom_cta = sb["y"] >= 64.0 and sb["h"] <= 18.0 and not is_corner
+        is_top_cat = sb["y"] < 32.0 and sb["h"] <= 22.0 and not is_event_pill and not is_corner and len(texts) > 1
+        # Keep prominent 2-line hero titles starting at y=15..25 (like Dangerous Woman Tour, Craft Material Quest,
+        # Tomb Raider: The Great Pyramid, The Formidable Engels 2022, Halloween) as main_title, not category_ribbon.
+        if is_top_cat and sb["h"] >= 19.5 and ("chamber" not in en_l and "event" not in en_l and "battle" not in en_l):
+            is_top_cat = False
+        is_mid_sub = (
+            not is_event_pill
+            and not is_corner
+            and not is_bottom_cta
+            and not is_top_cat
+            and 48.0 <= sb["y"] < 64.0
+            and sb["h"] <= 20.5
+            and any(
+                j != idx and src_boxes[j]["y"] < sb["y"] - 8.0 and src_boxes[j]["h"] >= 14.0
+                for j in range(len(texts))
+            )
+            and "chamber of supercite" not in en_l
+        )
+
+        if is_event_pill:
+            role = "event_pill"
+        elif is_corner:
+            role = "corner_badge"
+        elif is_top_cat:
+            role = "category_ribbon"
+        elif is_bottom_cta or is_mid_sub:
+            role = "subtitle_or_cta"
+        else:
+            # Main title: decide solo_title vs 1-line vs 2-line
+            ko_lines = [ln.strip() for ln in ko.splitlines() if ln.strip()] or [ko]
+            if len(ko_lines) >= 2:
+                role = "main_title_2line"
+            else:
+                em_1 = _ko_line_em_width(ko)
+                fits_1line_at_15 = (em_1 * 15.0 * aspect * 1.10) <= (sb["w"] * 1.02)
+                if sb["h"] >= 44.0 or (sb["h"] >= 31.0 and not fits_1line_at_15):
+                    role = "main_title_2line"
+                elif len(texts) == 1:
+                    role = "solo_title"
+                else:
+                    role = "main_title_1line"
+
+        roles.append(role)
+        t["role"] = role
+
+        # Check horizontal adjacency to event_pill or left-side keep_logo
+        adj_left_anchor = False
+        if role == "category_ribbon":
+            for pb in pill_boxes:
+                if abs(pb["y"] - sb["y"]) <= 12.0 and pb["x"] + pb["w"] <= sb["x"] + 8.0:
+                    adj_left_anchor = True
+                    break
+            if not adj_left_anchor:
+                for lb in logo_boxes:
+                    if abs(lb["y"] - sb["y"]) <= 14.0 and lb["x"] + lb["w"] <= sb["x"] + 8.0:
+                        adj_left_anchor = True
+                        break
+
+        sx, sy, sw, sh = sb["x"], sb["y"], sb["w"], sb["h"]
+        cx = sx + sw / 2.0
+        cy = sy + sh / 2.0
+
+        if role == "corner_badge":
+            t["bbox"] = dict(sb)
+            continue
+
+        if role == "event_pill":
+            em = max(1.5, _ko_line_em_width(ko))
+            h_ko = _clamp(sh * 0.84, 7.5, 9.0)
+            w_ko = _clamp(em * h_ko * aspect * 1.15, sw * 0.72, sw)
+            x_ko = cx - w_ko / 2.0
+            y_ko = cy - h_ko / 2.0
+            res_align = "center"
+            frel = round(h_ko / 100.0, 3)
+
+        elif role == "category_ribbon":
+            em = max(1.5, _ko_line_em_width(ko))
+            ko_lines = [ln.strip() for ln in ko.splitlines() if ln.strip()] or [ko]
+            n_lines = len(ko_lines)
+            if n_lines >= 2:
+                em_max = max(_ko_line_em_width(ln) for ln in ko_lines)
+                h_line = _clamp((sh / (n_lines * 1.06)) * k_opt, 7.0, 8.2)
+                w_nat = em_max * h_line * aspect * 1.08
+                w_max = max(sw, min(sw * 1.18, 94.0 - sx))
+                if w_nat > w_max:
+                    h_line = max(6.4, h_line * (w_max / w_nat))
+                    w_nat = em_max * h_line * aspect * 1.08
+                h_ko = h_line * (n_lines + 0.14 * (n_lines - 1))
+                w_ko = min(w_nat, w_max)
+                frel = round(h_line / 100.0, 3)
+            else:
+                h_ko = _clamp(sh * k_opt, 7.5, 9.0)
+                w_nat = em * h_ko * aspect * 1.08
+                w_max = max(sw, min(sw * 1.22, 94.0 - sx if adj_left_anchor else 88.0))
+                if w_nat > w_max:
+                    h_ko = max(7.0, h_ko * (w_max / w_nat))
+                    w_nat = em * h_ko * aspect * 1.08
+                w_ko = min(w_nat, w_max)
+                frel = round(h_ko / 100.0, 3)
+
+            if adj_left_anchor:
+                x_ko = sx
+                res_align = "left"
+            elif orig_align == "right":
+                x_ko = sx + sw - w_ko
+                res_align = "right"
+            elif orig_align == "left" and sx >= 30.0 and sw <= 36.0:
+                x_ko = sx
+                res_align = "left"
+            else:
+                x_ko = cx - w_ko / 2.0
+                res_align = "center"
+            y_ko = cy - h_ko / 2.0
+
+        elif role == "subtitle_or_cta":
+            ko_lines = [ln.strip() for ln in ko.splitlines() if ln.strip()] or [ko]
+            n_lines = len(ko_lines)
+            em_max = max(_ko_line_em_width(ln) for ln in ko_lines)
+            if is_bottom_cta:
+                h_line = _clamp((sh / max(1, n_lines)) * k_opt, 7.5, 9.0)
+                pad = 1.06
+                w_nat = em_max * h_line * aspect * pad
+                # Never overwrite right-side boss/reward icons if original box ended before 76%
+                right_limit = min(94.0, sx + sw + 4.0) if (sx + sw < 76.0) else 94.0
+                left_limit = max(4.0, sx - 4.0) if (sx > 18.0) else 4.0
+                w_max = max(sw, min(right_limit - left_limit, max(sw * 1.25, 64.0)))
+                if w_nat > w_max:
+                    h_line = max(7.0, h_line * (w_max / w_nat))
+                    w_nat = em_max * h_line * aspect * pad
+                w_ko = min(w_nat, w_max)
+                h_ko = h_line * (n_lines + 0.14 * (n_lines - 1))
+                x_ko = _clamp(cx - w_ko / 2.0, left_limit, right_limit - w_ko)
+                y_ko = cy - h_ko / 2.0
+                res_align = "center"
+                frel = round(h_line / 100.0, 3)
+            else:
+                # Mid-banner secondary subtitle: strictly compact 7.5-9.0% for 2.5-2.7:1 Hero:Sub hierarchy
+                h_ko = _clamp(sh * k_opt, 7.5, 9.0)
+                w_nat = em_max * h_ko * aspect * 1.08
+                w_max = max(sw, min(86.0, sw * 1.15))
+                if w_nat > w_max:
+                    h_ko = max(7.0, h_ko * (w_max / w_nat))
+                    w_nat = em_max * h_ko * aspect * 1.08
+                w_ko = min(w_nat, w_max)
+                if left_aligned_stack and orig_align == "left" and sx >= 30.0:
+                    x_ko = sx
+                    res_align = "left"
+                else:
+                    x_ko = cx - w_ko / 2.0
+                    res_align = "center"
+                y_ko = cy - h_ko / 2.0
+                frel = round(h_ko / 100.0, 3)
+
+        elif role == "solo_title":
+            # v2 Solo Title Banner (1 text block, e.g. Clash of Wills): preserve centerpiece grandeur
+            h_ko = _clamp(sh * 1.14, 28.5, 31.0)
+            em_disp = _ko_display_em_width(ko, tracking=0.06, stroke_margin=0.25)
+            w_nat = em_disp * h_ko * aspect * 1.00
+            w_hi = min(62.0, max(54.0, sw)) if _ko_line_em_width(ko) <= 6.5 else min(78.0, max(62.0, sw))
+            w_ko = _clamp(w_nat, 54.0, w_hi)
+            x_ko = cx - w_ko / 2.0
+            y_ko = cy - h_ko / 2.0
+            res_align = "center"
+            frel = round(h_ko / 100.0, 3)
+
+        elif role == "main_title_2line":
+            # v2 Stacked Hero 2-Line: ~19.0-21.0% per line (~42-45% total), min width 40%
+            lines = _split_balanced_two_lines(ko)
+            if "\n" not in ko and len(lines) >= 2:
+                t["ko"] = "\n".join(lines)
+            n_lines = len(lines)
+            em_max_disp = max(_ko_display_em_width(ln, tracking=0.06, stroke_margin=0.35) for ln in lines)
+            h_line_raw = sh / (n_lines * 1.06)
+            h_line = _clamp(h_line_raw * 1.04, 19.0, 21.0)
+            w_nat = em_max_disp * h_line * aspect * 1.18
+            if left_aligned_stack and orig_align == "left" and sx >= 30.0:
+                w_max = min(94.0 - sx, max(sw * 1.15, 56.0))
+            else:
+                w_max = min(84.0, max(sw * 1.15, 68.0))
+            if w_nat > w_max:
+                em_max_tight = max(_ko_display_em_width(ln, tracking=0.02, stroke_margin=0.20) for ln in lines)
+                w_tight = em_max_tight * h_line * aspect * 1.00
+                if w_tight <= w_max:
+                    w_ko = w_max
+                else:
+                    h_line = max(17.5, h_line * (w_max / w_tight))
+                    w_ko = w_max
+            else:
+                w_ko = max(40.0, w_nat)
+            h_ko = h_line * (n_lines + 0.14 * (n_lines - 1))
+            if left_aligned_stack and orig_align == "left" and sx >= 30.0:
+                x_ko = sx
+                res_align = "left"
+            else:
+                x_ko = cx - w_ko / 2.0
+                res_align = "center"
+            y_ko = cy - h_ko / 2.0
+            frel = round(h_line / 100.0, 3)
+
+        else:  # main_title_1line
+            # v2 Stacked Hero 1-Line: 20.5-23.0% height (matching JP seal_room_ko 20-23.5%),
+            # display logo width factor 1.20x + 0.06em tracking + stroke margin -> 54-78% width
+            h_ko = _clamp(sh * (0.98 if _is_all_caps_en(en) else 0.94), 20.5, 23.0)
+            em_disp = _ko_display_em_width(ko, tracking=0.06, stroke_margin=0.35)
+            w_nat = em_disp * h_ko * aspect * 1.20
+            if left_aligned_stack and orig_align == "left" and sx >= 30.0:
+                w_max = min(94.0 - sx, max(sw * 1.08, 56.0))
+            else:
+                w_max = min(84.0, max(sw * 1.06, 78.0))
+            if w_nat > w_max:
+                em_tight = _ko_display_em_width(ko, tracking=0.02, stroke_margin=0.20)
+                w_tight = em_tight * h_ko * aspect * 1.00
+                if w_tight <= w_max:
+                    w_ko = w_max
+                else:
+                    h_ko = max(19.0, h_ko * (w_max / w_tight))
+                    w_ko = w_max
+            else:
+                w_ko = w_nat
+            if left_aligned_stack and orig_align == "left" and sx >= 30.0:
+                x_ko = sx
+                res_align = "left"
+            else:
+                x_ko = cx - w_ko / 2.0
+                res_align = "center"
+            y_ko = cy - h_ko / 2.0
+            frel = round(h_ko / 100.0, 3)
+
+        x_ko = _clamp(x_ko, 3.0, 97.0 - w_ko)
+        y_ko = _clamp(y_ko, 4.0, 94.0 - h_ko)
+        t["bbox"] = {
+            "x": round(x_ko, 2),
+            "y": round(y_ko, 2),
+            "w": round(w_ko, 2),
+            "h": round(h_ko, 2),
+        }
+        t["align"] = res_align
+        t["font_size_rel"] = frel
+
+    # Step 3: Vertical breathing room enforcement between top_band, main_title, and bot_band
+    top_idxs = [i for i, r in enumerate(roles) if r in ("event_pill", "category_ribbon")]
+    mid_idxs = [i for i, r in enumerate(roles) if r in ("solo_title", "main_title_1line", "main_title_2line")]
+    bot_idxs = [
+        i for i, r in enumerate(roles)
+        if r == "subtitle_or_cta" and texts[i]["bbox"]["y"] >= 62.0
+    ]
+
+    if len(mid_idxs) == 1:
+        mi = mid_idxs[0]
+        mt = texts[mi]
+        mb = mt["bbox"]
+        mrole = roles[mi]
+        top_lim = max((texts[i]["bbox"]["y"] + texts[i]["bbox"]["h"] for i in top_idxs), default=8.0)
+        bot_lim = min((texts[i]["bbox"]["y"] for i in bot_idxs), default=92.0)
+        # Only adjust if there isn't a mid-banner secondary subtitle sitting directly below main_title
+        mid_subs = [
+            i for i, r in enumerate(roles)
+            if r == "subtitle_or_cta" and texts[i]["bbox"]["y"] < 62.0 and texts[i]["bbox"]["y"] > mb["y"]
+        ]
+        if mid_subs:
+            bot_lim = min(bot_lim, min(texts[i]["bbox"]["y"] for i in mid_subs))
+
+        if mrole == "main_title_2line":
+            min_gap_top = 4.0 if top_idxs else 4.0
+            min_gap_bot = 4.0 if (bot_idxs or mid_subs) else 4.0
+        else:
+            min_gap_top = 6.0 if top_idxs else 5.0
+            min_gap_bot = 6.0 if (bot_idxs or mid_subs) else 5.0
+        avail = bot_lim - top_lim
+        if avail > 16.0:
+            max_h = max(16.0, avail - (min_gap_top + min_gap_bot))
+            if mb["h"] > max_h and max_h >= 16.0:
+                scale = max_h / mb["h"]
+                new_h = mb["h"] * scale
+                new_w = max(40.0, mb["w"] * scale) if mrole == "main_title_2line" else mb["w"] * scale
+                cx_m = mb["x"] + mb["w"] / 2.0
+                mb["h"] = round(new_h, 2)
+                mb["w"] = round(new_w, 2)
+                if mt.get("align") != "left":
+                    mb["x"] = round(_clamp(cx_m - new_w / 2.0, 3.0, 97.0 - new_w), 2)
+                mt["font_size_rel"] = round(float(mt.get("font_size_rel", new_h / 100.0)) * scale, 3)
+
+            gap_above = mb["y"] - top_lim
+            gap_below = bot_lim - (mb["y"] + mb["h"])
+            if gap_above < min_gap_top or gap_below < min_gap_bot:
+                ideal_y = top_lim + (avail - mb["h"]) / 2.0
+                pad_v = 3.5 if mrole == "main_title_2line" else 4.0
+                mb["y"] = round(_clamp(ideal_y, top_lim + pad_v, max(top_lim + pad_v, bot_lim - mb["h"] - pad_v)), 2)
+
+    # Step 4: Annotate style.06_typography with v2 display-art preservation guardrail (idempotent)
+    style = out.get("style")
+    if isinstance(style, dict):
+        typo = str(style.get("06_typography") or "").strip()
+        if _EN2KO_TYPO_CLAUSE_V1_MARKER in typo:
+            typo = typo.split(f"; {_EN2KO_TYPO_CLAUSE_V1_MARKER}", 1)[0].split(_EN2KO_TYPO_CLAUSE_V1_MARKER, 1)[0].strip(" ;")
+        if "preserve 100% of the original english game-logo display typography" not in typo.lower():
+            style["06_typography"] = f"{typo}; {EN2KO_TYPO_CLAUSE}" if typo else EN2KO_TYPO_CLAUSE
+
+    lm["layout_mode"] = "en2ko"
+    return out
+
+
 def build_single_prompt(
     style: dict,
     layout_map: dict,
@@ -240,7 +691,105 @@ def build_single_prompt(
     oh: int = 240,
     src_lang: str = "ja",
     extra_rule: str = "",
+    mode: str | None = None,
 ) -> str:
+    eff_mode = resolve_translate_mode(mode, src_lang)
+
+    if eff_mode == "en2ko":
+        lock_lines = []
+        for t in layout_map.get("texts", []):
+            ko_cb = _to_canvas_pct_bbox(t["bbox"], ow=ow, oh=oh)
+            src_bb = t.get("src_bbox") or t["bbox"]
+            src_cb = _to_canvas_pct_bbox(src_bb, ow=ow, oh=oh)
+            src_val = _src_text(t, "en")
+            role_tag = f' [role={t["role"]}]' if t.get("role") else ""
+            align_tag = f', align {t.get("align", "center")}' if t.get("align") else ""
+            ko_val = str(t["ko"])
+            if "\n" in ko_val:
+                ko_disp = " / ".join(ln.strip() for ln in ko_val.splitlines() if ln.strip()) + " (2 lines)"
+            else:
+                ko_disp = ko_val
+            src_disp = " ".join(src_val.splitlines()).strip()
+            if src_cb != ko_cb:
+                lock_lines.append(
+                    f'- "{t["id"]}"{role_tag}: erase ALL original English across src_bbox '
+                    f'x={src_cb["x"]}% y={src_cb["y"]}% w={src_cb["w"]}% h={src_cb["h"]}% '
+                    f'and cleanly inpaint any exposed edges; render "{ko_disp}" strictly inside ko_bbox '
+                    f'x={ko_cb["x"]}% y={ko_cb["y"]}% w={ko_cb["w"]}% h={ko_cb["h"]}% '
+                    f'(color {t.get("color", "#FFFFFF")}, stroke {t.get("stroke", "none")}{align_tag}) '
+                    f'replacing "{src_disp}"'
+                )
+            else:
+                lock_lines.append(
+                    f'- "{t["id"]}"{role_tag} at bbox x={ko_cb["x"]}% y={ko_cb["y"]}% w={ko_cb["w"]}% h={ko_cb["h"]}% '
+                    f'(color {t.get("color", "#FFFFFF")}, stroke {t.get("stroke", "none")}{align_tag}): '
+                    f'replace "{src_disp}" with "{ko_disp}"'
+                )
+
+        cleanup_section = ""
+        if remove_bboxes:
+            cleanup_lines = []
+            for bb in remove_bboxes:
+                cb = _to_canvas_pct_bbox(bb, ow=ow, oh=oh)
+                v_pos = "top" if float(bb["y"]) < 50.0 else "bottom"
+                if float(bb["w"]) >= 30.0:
+                    cleanup_lines.append(
+                        f'- Erase the small white footnote/notice line at the {v_pos} edge '
+                        f'(bbox x={cb["x"]}% y={cb["y"]}% w={cb["w"]}% h={cb["h"]}%) '
+                        "and cleanly inpaint the underlying banner background and horizontal border frame."
+                    )
+                else:
+                    h_pos = "left" if float(bb["x"]) < 50.0 else "right"
+                    cleanup_lines.append(
+                        f'- Erase the small white text at the {v_pos}-{h_pos} corner '
+                        f'(bbox x={cb["x"]}% y={cb["y"]}% w={cb["w"]}% h={cb["h"]}%) '
+                        "and cleanly inpaint the underlying banner background and border frame."
+                    )
+            cleanup_section = "\n\nAdditional cleanup:\n" + "\n".join(cleanup_lines)
+            intro_line = (
+                "Replace ONLY the English text listed below inside the banner with the Korean text below, "
+                "and erase ONLY the small text listed in Additional cleanup.\n"
+            )
+            final_rule = "- Do not add, move, or remove any other text not listed above. Do not translate anything not listed above."
+        else:
+            intro_line = "Replace ONLY the English text listed below inside the banner with the Korean text below.\n"
+            final_rule = "- Do not add, remove, or move any text. Do not translate anything not listed above."
+
+        prompt_style = style
+        if remove_bboxes and isinstance(style, dict):
+            prompt_style = dict(style)
+            gr = prompt_style.get("07_reproduction_guardrails")
+            if isinstance(gr, dict):
+                gr_copy = dict(gr)
+                for k in ("must_keep", "must_not"):
+                    if isinstance(gr_copy.get(k), list):
+                        gr_copy[k] = [
+                            s
+                            for s in gr_copy[k]
+                            if not any(tok in str(s).lower() for tok in ("copyright", "square enix", "watermark"))
+                        ]
+                prompt_style["07_reproduction_guardrails"] = gr_copy
+
+        style_json = json.dumps(prompt_style, ensure_ascii=False)
+        extra_line = f"\n- {extra_rule.strip()}" if extra_rule and extra_rule.strip() else ""
+        return (
+            "Edit this 16:9 image containing a single centered game banner on a solid #22262E slate background. "
+            + intro_line
+            + "Keep everything else pixel-identical: do not move, resize, recolor, or redraw any element, character, badge, ribbon, logo, or the solid #22262E outer padding.\n\n"
+            f"Style lock: {style_json}\n"
+            "Layout lock (EN->KO optical CJK layout):\n"
+            + "\n".join(lock_lines)
+            + cleanup_section
+            + "\n\nRules (en2ko):\n"
+            "- HERO TITLE DISPLAY ART LOCK (`solo_title`, `main_title_1line`, `main_title_2line`): Preserve 100% of the original English game-logo luxury display styling—keep ALL original 3D bevels, metallic/fire/crystal gradients, heavy fantasy serif/brush/display strokes, inner highlights, outer glows, and 3D lighting from style.json 06_typography. NEVER flatten Hero Titles into plain UI gothic or shrink them below their full centerpiece cap-height inside `ko_bbox`.\n"
+            "- HIERARCHY LOCK (`category_ribbon`, `subtitle_or_cta`): Keep category ribbons and CTA/secondary subtitles strictly compact (<40% of Hero Title height, matching their compact `ko_bbox` height) so the Hero Title dominates with a ~2.5:1 visual hierarchy and clean vertical breathing room.\n"
+            "- Fit each Korean string cleanly inside its `ko_bbox` with natural Hangul proportions (never distort or stretch characters). Wherever `src_bbox` extends left, right, above, or below `ko_bbox`, completely erase all remaining English letters and seamlessly inpaint the underlying banner background artwork.\n"
+            "- Preserve alignment (left-aligned category labels stay snugly beside the red [이벤트] pill) and completely erase all original targeted English characters (including any listed corner badges/tickets) before rendering Korean so zero English strokes bleed through (keep preserved franchise logos untouched).\n"
+            + final_rule
+            + extra_line
+        )
+
+    # jp2ko mode — byte-for-byte identical to the proven JP->KO pipeline
     lock_lines = []
     for t in layout_map.get("texts", []):
         cb = _to_canvas_pct_bbox(t["bbox"], ow=ow, oh=oh)
@@ -535,6 +1084,7 @@ def _generate_one_single(
     profile: str | None = None,
     src_lang: str = "ja",
     project_id: str | None = None,
+    mode: str | None = None,
 ) -> dict:
     import numpy as np
     import time
@@ -561,6 +1111,7 @@ def _generate_one_single(
         oh=oh,
         src_lang=src_lang,
         extra_rule=extra_rule,
+        mode=mode,
     )
 
     prof_safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", profile or "default")
@@ -1436,8 +1987,11 @@ def cmd_native520(
                 break
 
 
-def _prepare_spec_for_gen(spec: dict, src_lang: str = "ja") -> tuple[dict, list[dict]]:
-    if src_lang == "ja":
+def _prepare_spec_for_gen(
+    spec: dict, src_lang: str = "ja", mode: str | None = None
+) -> tuple[dict, list[dict]]:
+    eff_mode = resolve_translate_mode(mode, src_lang)
+    if eff_mode == "jp2ko":
         return _prepare_native_spec_and_cleanup(spec)
     clean_spec = dict(spec)
     lm = dict(spec.get("layout_map", {}))
@@ -1450,7 +2004,18 @@ def _prepare_spec_for_gen(spec: dict, src_lang: str = "ja") -> tuple[dict, list[
         keep_texts.append(t)
     lm["texts"] = keep_texts
     clean_spec["layout_map"] = lm
+    clean_spec = reorganize_en2ko_layout(clean_spec)
     return clean_spec, []
+
+
+def cmd_reorganize_en2ko_specs(specs_path: Path, out_path: Path | None = None) -> Path:
+    src_p = specs_path if specs_path.is_absolute() else (ROOT / specs_path)
+    dst_p = (out_path if out_path.is_absolute() else (ROOT / out_path)) if out_path else src_p
+    specs = json.loads(src_p.read_text(encoding="utf-8"))
+    reorg = {k: reorganize_en2ko_layout(v) for k, v in specs.items()}
+    bap._atomic_write_json(dst_p, reorg)
+    print(f"[REORGANIZE en2ko] Processed {len(reorg)} specs -> {dst_p}", flush=True)
+    return dst_p
 
 
 def cmd_manifest_pipeline(
@@ -1472,6 +2037,7 @@ def cmd_manifest_pipeline(
     workers: int = 4,
     project_id: str | None = None,
     extra_rule: str = "",
+    mode: str = "auto",
 ) -> dict:
     import concurrent.futures
     import random
@@ -1482,6 +2048,10 @@ def cmd_manifest_pipeline(
     mdoc = json.loads(mpath.read_text(encoding="utf-8"))
     group = str(mdoc.get("group", mpath.stem))
     lang = src_lang or str(mdoc.get("src_lang", "ja"))
+    requested_mode = mode if mode in ("jp2ko", "en2ko") else str(mdoc.get("mode", "auto"))
+    eff_mode = resolve_translate_mode(requested_mode, lang)
+    manifest_extra_rule = str(mdoc.get("extra_rule", "")).strip()
+    base_extra_rule = extra_rule.strip() if extra_rule and extra_rule.strip() else manifest_extra_rule
     items: dict[str, dict] = mdoc["items"]
     files: list[str] = list(mdoc.get("files") or sorted(items.keys()))
     if only:
@@ -1559,10 +2129,10 @@ def cmd_manifest_pipeline(
 
     def _gen_with_pool(name: str, per_call_extra_rule: str = "") -> dict:
         specs_local = json.loads(specs_path.read_text(encoding="utf-8"))
-        clean_spec, remove_bboxes = _prepare_spec_for_gen(specs_local[name], src_lang=lang)
+        clean_spec, remove_bboxes = _prepare_spec_for_gen(specs_local[name], src_lang=lang, mode=eff_mode)
         tried_profiles: set[str] = set()
         out_p = out_dir / name
-        eff_extra = per_call_extra_rule or extra_rule
+        eff_extra = per_call_extra_rule or base_extra_rule
         while True:
             active_profile = pool.current()
             try:
@@ -1577,6 +2147,7 @@ def cmd_manifest_pipeline(
                     profile=active_profile,
                     src_lang=lang,
                     project_id=project_id,
+                    mode=eff_mode,
                 )
                 pool.record_success(active_profile)
                 return metrics
@@ -1606,7 +2177,7 @@ def cmd_manifest_pipeline(
         if profiles:
             j_txt = f", jitter={jitter[0]:.1f}-{jitter[1]:.1f}s" if jitter else ""
             print(
-                f"[{group} GEN src={lang}] targets={len(files)}, profiles={profiles} (start={pool.current()}{j_txt})",
+                f"[{group} GEN src={lang} mode={eff_mode}] targets={len(files)}, profiles={profiles} (start={pool.current()}{j_txt})",
                 flush=True,
             )
         consecutive_errors = 0
@@ -1693,8 +2264,8 @@ def cmd_manifest_pipeline(
             round_targets = []
             for n, reason in fails:
                 extra = f"CRITICAL: bbox coordinates are exact, do not shift by even 1%. Previous issue: {reason}"
-                if extra_rule:
-                    extra = f"{extra_rule} {extra}"
+                if base_extra_rule:
+                    extra = f"{base_extra_rule} {extra}"
                 metrics = _gen_with_pool(n, per_call_extra_rule=extra)
                 state["generated"][n] = {
                     "status": "done",
@@ -1737,8 +2308,10 @@ def main() -> int:
     group.add_argument("--vortex-rest79", choices=["generate"], default=None)
     group.add_argument("--native520", choices=["generate"], default=None)
     group.add_argument("--manifest", type=Path, default=None, help="Generic manifest JSON for 1-by-1 banner pipeline")
+    group.add_argument("--reorganize-en2ko", type=Path, default=None, help="Standalone EN->KO layout reorganization for a specs JSON")
     ap.add_argument("--stage", choices=["analyze", "generate", "qa", "all"], default="all")
     ap.add_argument("--src-lang", choices=["ja", "en"], default=None, help="Source language (default: ja or manifest.src_lang)")
+    ap.add_argument("--mode", choices=["auto", "jp2ko", "en2ko"], default="auto", help="Translation layout/prompt mode (auto -> jp2ko for ja, en2ko for en)")
     ap.add_argument("--batch-size", type=int, default=4)
     ap.add_argument("--model", default="gemini-flash")
     ap.add_argument("--force", action="store_true")
@@ -1748,6 +2321,7 @@ def main() -> int:
     ap.add_argument("--out-dir", type=Path, default=None)
     ap.add_argument("--work-dir", type=Path, default=None)
     ap.add_argument("--specs", type=Path, default=None)
+    ap.add_argument("--out-specs", type=Path, default=None, help="Optional output path for --reorganize-en2ko (defaults to in-place)")
     ap.add_argument("--only", default=None, help="Comma-separated subset of filenames from --manifest")
     ap.add_argument("--limit", type=int, default=None, help="Max banners to process from --manifest")
     ap.add_argument("--max-repairs", type=int, default=2, help="Max VLM QA repair rounds (default: 2)")
@@ -1762,7 +2336,9 @@ def main() -> int:
         jitter_range = (parts[0], parts[1]) if len(parts) == 2 else (0.0, parts[0])
     only_list = [x.strip() for x in args.only.split(",") if x.strip()] if args.only else None
 
-    if args.manifest is not None:
+    if args.reorganize_en2ko is not None:
+        cmd_reorganize_en2ko_specs(args.reorganize_en2ko, args.out_specs)
+    elif args.manifest is not None:
         out_ov = (args.out_dir if args.out_dir.is_absolute() else (ROOT / args.out_dir)) if args.out_dir else None
         work_ov = (args.work_dir if args.work_dir.is_absolute() else (ROOT / args.work_dir)) if args.work_dir else None
         specs_ov = (args.specs if args.specs.is_absolute() else (ROOT / args.specs)) if args.specs else None
@@ -1785,6 +2361,7 @@ def main() -> int:
             workers=args.workers,
             project_id=args.project,
             extra_rule=args.extra_rule,
+            mode=args.mode,
         )
     elif args.banner:
         od = args.out_dir or (ROOT / "build/out/banners_ko/single_pilot")

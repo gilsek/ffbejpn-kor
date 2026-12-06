@@ -13,6 +13,7 @@ import json
 import math
 import re
 import struct
+import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -23,10 +24,28 @@ from elftools.elf.elffile import ELFFile
 ROOT = Path(__file__).resolve().parents[2]
 SITES_DIR = ROOT / 'build/static_patch/sites'
 SRC_DIR = ROOT / 'build/static_patch/src'
-ANDROID_SO = ROOT / 'inputs/jp1100/arm64/lib/arm64-v8a/libgame.so'
-IOS_BIN = ROOT / 'build/ios_probe/ipa_extract/Payload/FF EXVIUS.app/FF EXVIUS'
-ANDROID_JSONL = ROOT / 'build/ios_probe/features_android.jsonl'
-IOS_JSONL = ROOT / 'build/ios_probe/features_ios.jsonl'
+
+
+def _resolve_read_input(rel: str) -> Path:
+    cand = ROOT / rel
+    if cand.exists():
+        return cand
+    try:
+        common = subprocess.check_output(
+            ['git', 'rev-parse', '--git-common-dir'], cwd=ROOT, text=True, stderr=subprocess.DEVNULL
+        ).strip()
+        alt = (ROOT / common).resolve().parent / rel
+        if alt.exists():
+            return alt
+    except Exception:
+        pass
+    return cand
+
+
+ANDROID_SO = _resolve_read_input('inputs/jp1100/arm64/lib/arm64-v8a/libgame.so')
+IOS_BIN = _resolve_read_input('build/ios_probe/ipa_extract/Payload/FF EXVIUS.app/FF EXVIUS')
+ANDROID_JSONL = _resolve_read_input('build/ios_probe/features_android.jsonl')
+IOS_JSONL = _resolve_read_input('build/ios_probe/features_ios.jsonl')
 OUT_JSON = ROOT / 'build/ios/ios_addr_map.json'
 OUT_TXT = ROOT / 'build/ios/ios_addr_report.txt'
 
@@ -190,6 +209,9 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN11BattleParty8initTurnEv': {'ios_va': 0x10022c908, 'reason': 'verified BattleParty::initTurn()'},
     '_ZN10BattleUnit8initDeadEv': {'ios_va': 0x100570628, 'reason': 'verified BattleUnit::initDead()'},
     '_ZN10BattleUnit11procCommandEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPS_S7_bbiS6_': {'ios_va': 0x100554310, 'reason': 'verified BattleUnit::procCommand static ABI with [x29,#0x10] p9 stack slot'},
+    '_ZN10BattleUnit9autoSkillEP12SkillMstBase': {'ios_va': 0x100554120, 'reason': 'verified BattleUnit::autoSkill(SkillMstBase*) immediately before procCommand, alloc 0x270 BattleUnitSkill + bl setSkillParams + bl procCommand(3)'},
+    '_ZN10BattleUnit8nvxSkillEP12SkillMstBase': {'ios_va': 0x1005629e0, 'reason': 'verified BattleUnit::nvxSkill(SkillMstBase*) sibling of autoSkill, alloc 0x270 BattleUnitSkill + bl setSkillParams + bl procCommand(4)'},
+    '_ZN15BattleUnitSkill10getSkillIDEv': {'ios_va': 0x100036670, 'reason': 'verified BattleUnitSkill::getSkillID() (ldr w0,[x0,#0x24]; ret) called by procCommand with [x20,#0x318]'},
     '_ZN10BattleUnit15setPassiveParamEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x100584fd0, 'reason': 'verified BattleUnit::setPassiveParam'},
     '_ZN10BattleUnit16checkPassiveBuffEv': {'ios_va': 0x10056bbc4, 'reason': 'verified BattleUnit::checkPassiveBuff calling isDead(0x1005669f4)'},
     '_ZN10BattleUnit16getCoefficientUpEbb': {'ios_va': 0x100597974, 'reason': 'verified BattleUnit::getCoefficientUp(bool, bool)'},
@@ -225,6 +247,8 @@ KNOWN_IOS_OFFSETS = {
     'site:jp_crash_guards.json:crash_guard_rule_static_party': {'ios_va': 0x10086f394, 'ios_expect': 0x52800001, 'note': 'MissionUtil::isStaticPartyMission mov w1, #0 right after bl RuleMstList::getObject (0x10003fe90); guard NULL RuleMst* before RuleMst::getCondInfoParam'},
     'site:jp_crash_guards.json:crash_guard_rule_type_mission': {'ios_va': 0x10086de48, 'ios_expect': 0x97de6241, 'note': 'MissionUtil::getRuleTypeByMission bl RuleMst::getRuleType (0x10000674c) right after bl RuleMstList::getObject (0x10003fe90); guard NULL RuleMst*'},
     'site:jp_crash_guards.json:crash_guard_rule_type_cond': {'ios_va': 0x10086ef58, 'ios_expect': 0x97de5dfd, 'note': 'MissionUtil::getRuleTypeCondList bl RuleMst::getRuleType (0x10000674c) right after bl RuleMstList::getObject (0x10003fe90); guard NULL RuleMst*'},
+    'site:jp_crash_guards.json:crash_guard_bu_auto_skill_bind': {'ios_va': 0x100554160, 'ios_expect': 0xaa1403e0, 'note': 'BattleUnit::autoSkill mov x0, x20 right after bl BattleUtils::setSkillParams(x20=skill, x21=mst, x19=unit); bind [x19,#0x318]'},
+    'site:jp_crash_guards.json:crash_guard_bu_nvx_skill_bind': {'ios_va': 0x100562a20, 'ios_expect': 0xaa1403e0, 'note': 'BattleUnit::nvxSkill mov x0, x20 right after bl BattleUtils::setSkillParams(x20=skill, x21=mst, x19=unit); bind [x19,#0x318]'},
     'site:jp_offline.json:offline_builtin_acb': {'ios_va': 0x100e33f84, 'ios_expect': 0xa9ba6ffc, 'note': 'criAtomExAcb_LoadAcbData prologue stp x28,x27,[sp,#-0x60]! (no 4B thunk on iOS)'},
     'site:jp_offline.json:offline_gate_tap': {'ios_va': 0x1002c5d9c, 'ios_expect': 0x6b0002bf, 'note': 'cmp w21, w0 (touched=x21, current=x0)'},
     'site:jp_offline.json:offline_seal_tap': {'ios_va': 0x1008b03c8, 'ios_expect': 0x6b15001f, 'note': 'cmp w0, w21'},

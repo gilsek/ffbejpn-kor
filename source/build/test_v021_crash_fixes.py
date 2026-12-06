@@ -888,5 +888,467 @@ class TestLoginBurstGroupsCacheSafety(unittest.TestCase):
             p._jp_in_readonly_burst = False
 
 
+class TestV021RewardParseAndClaimFixes(unittest.TestCase):
+    def test_01_all_553_v021_sp_challenges_parse_and_claim_cleanly(self):
+        from unittest import mock
+        import exvius_rewards as er
+
+        doc = json.loads((OVERLAY_DIR / 'jp_sp_detail_text.json').read_text(encoding='utf-8'))
+        v021 = doc['v021_sp_challenges']
+        rows = v021['rows']
+        groups = v021['groups']
+        self.assertEqual(len(rows), 553)
+
+        by_qid = {str(r['V36ygRYs']): r for r in rows}
+        self.assertEqual(by_qid['9100402']['dX6cor8j'], '10:902000405:5:100:1')
+        self.assertEqual(by_qid['9100403']['dX6cor8j'], '10:902000405:5:100:1')
+
+        # Every reward string across all 553 rows & all group full_clear_rewards must parse cleanly.
+        for r in rows:
+            qid = str(r['V36ygRYs'])
+            raw = str(r.get('dX6cor8j') or '')
+            self.assertTrue(raw, f'empty dX6cor8j on {qid}')
+            parsed = jp_compat._parse_sp_reward_string(raw)
+            self.assertTrue(parsed, f'empty parsed reward on {qid}: {raw!r}')
+            for entry in raw.split(','):
+                entry = entry.strip()
+                if entry and len(entry.split(':')) >= 3:
+                    self.assertTrue(er.parse(entry), f'er.parse empty on {qid}: {entry!r}')
+                    segs = entry.split(':')
+                    if len(segs) > 3:
+                        self.assertEqual(segs[3], '100', f'non-100 rate on {qid}: {entry!r}')
+
+        for g in groups:
+            fc = str(g.get('full_clear_reward') or '').strip()
+            if fc:
+                self.assertTrue(jp_compat._parse_sp_reward_string(fc), f"empty full_clear on {g['group_id']}")
+
+        # Exercise real claim_sp_challenge (2G7ZVs4A) across all 553 v021 SP challenges with 0 exceptions.
+        p, _ = _fresh_player(gil=50000)
+        roster_902_before = sum(1 for u in p.data['roster'] if str(u.get('master_id')) == '902000405')
+        nodes = [
+            {
+                fp.SP_SCHEDULE_ID: fp.sp_schedule_id(str(r['zF6QIY2r'])),
+                fp.SP_GROUP_ID: str(r['zF6QIY2r']),
+                fp.SP_CHALLENGE_ID: str(r['V36ygRYs']),
+            }
+            for r in rows
+        ]
+        plaintext = json.dumps({fp.SP_CHALLENGE_CLAIM_GROUP: nodes})
+        with mock.patch.object(fp, 'player_progress', side_effect=lambda qid, meta: max(1, int(meta.get('max') or 1))):
+            out = fp.claim_sp_challenge({}, fp.SP_CHALLENGE_CLAIM_REQUEST, plaintext)
+
+        self.assertIsInstance(out, dict)
+        # Specifically confirm the two previously crashing Rookie Panel IV quests (9100402, 9100403)
+        # were actually claimed and granted 5 + 5 = 10 Mini Tough Pots (902000405).
+        self.assertTrue(p.progress_value(fp._progress_key('claimed', '91004', '9100402')))
+        self.assertTrue(p.progress_value(fp._progress_key('claimed', '91004', '9100403')))
+        roster_902_after = sum(1 for u in p.data['roster'] if str(u.get('master_id')) == '902000405')
+        self.assertEqual(roster_902_after, roster_902_before + 10)
+
+    def test_02_all_gl_event_milestones_parse_cleanly(self):
+        import exvius_rewards as er
+
+        em = json.loads((OVERLAY_DIR / 'gl_event_milestones.json').read_text(encoding='utf-8'))
+        checked = 0
+        for sid, sched in (em.get('schedules') or {}).items():
+            for tier in sched.get('tiers') or ():
+                raw = str(tier.get('reward') or '').strip()
+                if not raw:
+                    continue
+                checked += 1
+                self.assertTrue(jp_compat._parse_sp_reward_string(raw), f'{sid}/{tier.get("id")}: {raw!r}')
+                for entry in raw.split(','):
+                    entry = entry.strip()
+                    if entry and len(entry.split(':')) >= 3:
+                        self.assertTrue(er.parse(entry))
+                        segs = entry.split(':')
+                        if len(segs) > 3:
+                            self.assertEqual(segs[3], '100', f'non-100 rate in milestone {sid}/{tier.get("id")}: {entry!r}')
+        self.assertGreater(checked, 100)
+
+    def test_03_runtime_defense_in_depth_non_100_rate_and_zero_count(self):
+        import exvius_rewards as er
+
+        # Exact live v0.2.1 crash input: 10:902000405:5:0:1 (fields[3] == '0')
+        expected_pot = [{'kind': 10, 'id': 902000405, 'count': 5, 'level': 1}]
+        self.assertEqual(er.parse('10:902000405:5:0:1'), expected_pot)
+        self.assertEqual(jp_compat._parse_sp_reward_string('10:902000405:5:0:1'), expected_pot)
+
+        # Other non-100 rate forms seen in JP/GL tables (0, 1, 124, empty '')
+        multi = '10:900020401:5:0:1,20:106307100:5000:124,10:214000203:1::1'
+        parsed_multi = er.parse(multi)
+        self.assertEqual(len(parsed_multi), 3)
+        self.assertEqual(parsed_multi[0], {'kind': 10, 'id': 900020401, 'count': 5, 'level': 1})
+        self.assertEqual(parsed_multi[1], {'kind': 20, 'id': 106307100, 'count': 5000})
+        self.assertEqual(parsed_multi[2], {'kind': 10, 'id': 214000203, 'count': 1, 'level': 1})
+
+        # Generic Trust Moogle pattern mapping still works when fields[3] == '0'
+        mog = er.parse('10:904000105:1:0:1:0:100000006')
+        self.assertEqual(len(mog), 1)
+        self.assertEqual(mog[0]['affinity_points'], ['1000', ''])
+
+        # Zero / negative count inputs must never raise ValueError
+        for zero_raw in ('10:902000405:0:100:1', '10:902000405:0:0:1', '20:101000400:0', '10:902000405:-2:0:1'):
+            self.assertEqual(er.parse(zero_raw), [])
+            self.assertEqual(jp_compat._parse_sp_reward_string(zero_raw), [])
+
+        # Mixed valid + zero-count tokens keep valid entries and drop zero-count entries
+        mixed = '50:1:500,10:902000405:0:0:1,10:902000405:5:0:1'
+        expected_mixed = [{'kind': 50, 'id': 1, 'count': 500}, {'kind': 10, 'id': 902000405, 'count': 5, 'level': 1}]
+        self.assertEqual(er.parse(mixed), expected_mixed)
+        self.assertEqual(jp_compat._parse_sp_reward_string(mixed), expected_mixed)
+
+        # _parse_sp_reward_string also skips 2-field zero count & malformed tokens without raising
+        self.assertEqual(
+            jp_compat._parse_sp_reward_string('30:0,50:1:100,not_a_reward'),
+            [{'kind': 50, 'id': 1, 'count': 100}],
+        )
+
+    def test_04_crash_report_app_version_synced_not_stale_020(self):
+        import re
+        import jp_crash_report
+
+        build_txt = (REPO / 'build' / 'jp_offline_build.py').read_text(encoding='utf-8')
+        m = re.search(r"RELEASE_VERSION_CODE\s*,\s*RELEASE_VERSION_NAME\s*=\s*\d+\s*,\s*'([^']+)'", build_txt)
+        self.assertIsNotNone(m)
+        self.assertEqual(m.group(1), '0.2.1-hotfix')
+        self.assertNotEqual(jp_crash_report.APP_VERSION, '0.2.0')
+        self.assertEqual(jp_crash_report.APP_VERSION, m.group(1))
+
+    def test_05_jp_moogle_parse_two_field_currency_shorthand_and_malformed_tokens(self):
+        import exvius_rewards as er
+
+        # Direct er.parse call with 2-field currency shorthand + rate=0 unit token
+        parsed = er.parse('30:30000,10:902000405:5:0:1')
+        self.assertEqual(parsed, [
+            {'kind': 30, 'id': 0, 'count': 30000},
+            {'kind': 10, 'id': 902000405, 'count': 5, 'level': 1},
+        ])
+        self.assertEqual(er.parse('51:1000,50:500'), [
+            {'kind': 51, 'id': 0, 'count': 1000},
+            {'kind': 50, 'id': 0, 'count': 500},
+        ])
+        # Zero-count 2-field & malformed tokens are skipped cleanly without raising ValueError
+        self.assertEqual(er.parse('30:0,51:1000,bad_token,99:10'), [
+            {'kind': 51, 'id': 0, 'count': 1000},
+        ])
+
+
+class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
+    def test_01_serve_switches_guards_none_player_repeat_and_attempt(self):
+        import ffbe_battle as fb
+        import ffbe_pipeline as pl
+
+        orig_player = fb.State.player
+        try:
+            spec = {fb.RESULT_TAG: [{'qo3PECw6': '1110101'}], '8J1R5PXG': []}
+            # 1) fb.State.player is None
+            fb.State.player = None
+            out_none = pl.serve_switches(spec, reply_id='x5Unqg2d')
+            self.assertIsInstance(out_none, dict)
+            self.assertIn('8J1R5PXG', out_none)
+
+            # 2) player.data['exvius_repeat'] is None
+            p, _ = _fresh_player()
+            fb.State.player = p
+            p.data['exvius_repeat'] = None
+            out_rep_none = pl.serve_switches(spec, reply_id='x5Unqg2d')
+            self.assertIsInstance(out_rep_none, dict)
+
+            # 3) player.data['exvius_repeat']['attempt'] is None
+            p.data['exvius_repeat'] = {'attempt': None}
+            out_att_none = pl.serve_switches(spec, reply_id='x5Unqg2d')
+            self.assertIsInstance(out_att_none, dict)
+        finally:
+            fb.State.player = orig_player
+
+    def test_02_report_local_load_error_schema_opt_out_budget_and_sanitization(self):
+        import re
+        import tempfile
+        import types
+        from unittest import mock
+        import jp_account_sync
+        import jp_accounts
+        import jp_crash_report
+
+        # 1) Payload validation matching worker.js validateCrashPayload rules
+        dirty_target = (
+            '/var/mobile/Containers/Data/Application/12345678-1234-1234-1234-1234567890AB/'
+            'Library/Application Support/Lapis/ffbe/mst/Ver1001_0EvyjKh8.dat?user_id=555&token=abc123'
+        )
+        payload = jp_crash_report.build_local_load_payload(
+            'asset_404',
+            target=dirty_target,
+            extra_frames=[
+                'status=404',
+                'path=/data/user/0/com.exvius.offline.jpkr/files/ffbe/flat/111010100.cpk?pin=9999',
+                '{"user_id":12345,"sync_key":"deadbeef"}',
+            ],
+            req_id='jnw49dUq',
+        )
+        self.assertEqual(payload['kind'], 'python')
+        self.assertRegex(payload['app_version'], r'^[A-Za-z0-9._-]{1,32}$')
+        self.assertRegex(payload['platform'], r'^[a-z0-9_-]{1,24}$')
+        self.assertRegex(payload['fingerprint'], r'^[0-9a-f]{16,64}$')
+        self.assertTrue(payload['summary'] and len(payload['summary']) <= 160)
+        self.assertEqual(payload['detail']['exc_type'], 'LocalLoad:asset_404')
+        self.assertIn('Ver1001_0EvyjKh8.dat', payload['summary'])
+        self.assertNotIn('12345678-1234', payload['summary'])
+        self.assertNotIn('user_id', payload['summary'])
+        self.assertNotIn('token', payload['summary'])
+        self.assertNotIn('/var/mobile', payload['summary'])
+        self.assertLessEqual(len(payload['detail']['frames']), 10)
+        for fr in payload['detail']['frames']:
+            self.assertNotIn('/data/user/', fr)
+            self.assertNotIn('pin=', fr)
+            self.assertNotIn('sync_key', fr)
+
+        # Windows path & JSON body sanitization
+        self.assertEqual(
+            jp_crash_report._sanitize_load_target(r'C:\Users\Alice\secret\map_common.cpk?foo=bar'),
+            'map_common.cpk',
+        )
+        self.assertEqual(jp_crash_report._sanitize_load_target('{"user_id":"123"}'), '')
+
+        # 2) Opt-out (crash_report=False) blocks sending immediately
+        with tempfile.TemporaryDirectory() as td:
+            state_dir = pathlib.Path(td)
+            state_file = state_dir / 'campaign.json'
+            srv = types.SimpleNamespace(st=types.SimpleNamespace(STATE_FILE=str(state_file)))
+            jp_account_sync.set_crash_report(state_dir, False)
+
+            jp_crash_report._LAST_LOAD_REPORT_TS.clear()
+            jp_crash_report._SESSION_LOAD_REPORT_COUNT = 0
+            sent = []
+            with mock.patch.object(jp_crash_report, '_send_payload', side_effect=lambda u, p, timeout=8: sent.append(p) or True):
+                ok = jp_crash_report.report_local_load_error(srv, 'asset_404', target='flat/test.cpk')
+                self.assertFalse(ok)
+                self.assertEqual(jp_crash_report._SESSION_LOAD_REPORT_COUNT, 0)
+                self.assertEqual(sent, [])
+                # Fail-closed when state_dir cannot be resolved (server=None or missing STATE_FILE)
+                self.assertFalse(jp_crash_report.report_local_load_error(None, 'asset_404', target='flat/test.cpk'))
+                self.assertFalse(
+                    jp_crash_report.report_local_load_error(types.SimpleNamespace(st=None), 'asset_404', target='flat/test.cpk')
+                )
+                self.assertEqual(sent, [])
+
+            # 3) Opt-in: cooldown + separate MAX_SESSION_LOAD_REPORTS=4 budget + non-blocking handle_action
+            jp_account_sync.set_crash_report(state_dir, True)
+            orig_thread = jp_crash_report.threading.Thread
+
+            class _SyncThread:
+                def __init__(self, target=None, name=None, daemon=None):
+                    self._target = target
+                def start(self):
+                    if self._target:
+                        self._target()
+
+            class _PoisonLock:
+                def __enter__(self):
+                    raise AssertionError('report_local_error must NOT acquire STATE_LOCK')
+                def __exit__(self, *a):
+                    return False
+
+            game = types.SimpleNamespace(
+                server=types.SimpleNamespace(
+                    st=types.SimpleNamespace(STATE_FILE=str(state_file)),
+                    STATE_LOCK=_PoisonLock(),
+                )
+            )
+            with mock.patch.object(jp_crash_report.threading, 'Thread', _SyncThread), \
+                 mock.patch.object(jp_crash_report, '_send_payload', side_effect=lambda u, p, timeout=8: sent.append(p) or True):
+                res_json = jp_accounts.handle_action(
+                    game,
+                    json.dumps({'op': 'report_local_error', 'subkind': 'cri_missing', 'target': 'flat/111010100.cpk', 'notice': -3997}),
+                )
+                self.assertEqual(json.loads(res_json), {'ok': True})
+                self.assertEqual(len(sent), 1)
+                self.assertEqual(sent[0]['detail']['exc_type'], 'LocalLoad:cri_missing')
+                self.assertIn('notice=-3997', sent[0]['detail']['frames'])
+
+                # Same fingerprint within cooldown is dropped
+                self.assertFalse(jp_crash_report.report_local_load_error(srv, 'cri_missing', target='flat/111010100.cpk'))
+                # Fill remaining 3 of 4 load budget slots, then 5th is blocked
+                self.assertTrue(jp_crash_report.report_local_load_error(srv, 'asset_404', target='flat/a.cpk'))
+                self.assertTrue(jp_crash_report.report_local_load_error(srv, 'asset_404', target='flat/b.cpk'))
+                self.assertTrue(jp_crash_report.report_local_load_error(srv, 'asset_404', target='flat/c.cpk'))
+                self.assertFalse(jp_crash_report.report_local_load_error(srv, 'asset_404', target='flat/d.cpk'))
+                self.assertEqual(len(sent), jp_crash_report.MAX_SESSION_LOAD_REPORTS)
+
+    def test_03_handler_wrappers_ignore_png_404_and_report_cpk_404_and_empty_cipher(self):
+        import io
+        import tempfile
+        import types
+        from unittest import mock
+        import jp_crash_report
+
+        class _FakeHandler:
+            def __init__(self, path, status=200, body=b''):
+                self.path = path
+                self._out_status = status
+                self._out_body = body
+                self.wfile = io.BytesIO()
+                self.status = None
+
+            def send_response(self, code, message=None):
+                self.status = code
+
+            def end_headers(self):
+                pass
+
+            def _cdn_fetch(self):
+                self.send_response(self._out_status)
+                self.end_headers()
+                if self._out_body:
+                    self.wfile.write(self._out_body)
+
+            def _handle(self):
+                self.send_response(self._out_status)
+                self.end_headers()
+                if self._out_body:
+                    self.wfile.write(self._out_body)
+
+        with tempfile.TemporaryDirectory() as td:
+            srv = types.SimpleNamespace(
+                Handler=_FakeHandler,
+                st=types.SimpleNamespace(STATE_FILE=str(pathlib.Path(td) / 'campaign.json')),
+            )
+            jp_crash_report._wrap_handler_class(_FakeHandler, srv)
+            # Re-wrapping must be idempotent
+            wrapped_cdn = _FakeHandler._cdn_fetch
+            jp_crash_report._wrap_handler_class(_FakeHandler, srv)
+            self.assertIs(_FakeHandler._cdn_fetch, wrapped_cdn)
+
+            calls = []
+            with mock.patch.object(
+                jp_crash_report,
+                'report_local_load_error',
+                side_effect=lambda s, sub, target='', extra_frames=None, req_id=None: calls.append((sub, target, extra_frames, req_id)) or True,
+            ):
+                # UI image probes (.png/.jpg/.jpeg/.webp) 404 MUST be ignored
+                for ext in ('.png', '.jpg', '.jpeg', '.webp'):
+                    _FakeHandler(f'/lapis/resource/banner/missing{ext}?v=1', status=404)._cdn_fetch()
+                self.assertEqual(calls, [])
+
+                # Core resource (.cpk/.dat) 404 MUST be reported as asset_404
+                _FakeHandler('/lapis/resource/flat/999000100.cpk?v=9', status=404)._cdn_fetch()
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(calls[0][0], 'asset_404')
+                self.assertEqual(calls[0][1], 'flat/999000100.cpk')
+
+                # Action symbol 404 (missing_battle) reported
+                jp_crash_report._TL.last_mid = None
+                _FakeHandler('/actionSymbol/jnw49dUq.php', status=404, body=b'')._handle()
+                self.assertEqual(len(calls), 2)
+                self.assertEqual(calls[1][0], 'missing_battle')
+                self.assertEqual(calls[1][1], 'jnw49dUq')
+
+                # Action symbol 200 with empty qrVcDe48 reported as empty_cipher
+                empty_env = json.dumps({'t7n6cVWf': {'qrVcDe48': ''}}).encode('utf-8')
+                _FakeHandler('/actionSymbol/X07iYtp5.php', status=200, body=empty_env)._handle()
+                self.assertEqual(len(calls), 3)
+                self.assertEqual(calls[2][0], 'empty_cipher')
+                self.assertEqual(calls[2][1], 'X07iYtp5')
+
+                # Normal encrypted reply does NOT trigger a report
+                ok_env = json.dumps({'t7n6cVWf': {'qrVcDe48': 'QUJDRA=='}}).encode('utf-8')
+                _FakeHandler('/actionSymbol/X07iYtp5.php', status=200, body=ok_env)._handle()
+                self.assertEqual(len(calls), 3)
+
+
+class TestDungeonUpgradePrune(unittest.TestCase):
+    """Verify v0.2.1 -> v0.2.1-hotfix on-device F_DUNGEON_MST (Ver1339_1Bj4oy5Q.dat) upgrade pruning."""
+
+    @staticmethod
+    def _encrypt_dungeon_rows(rows: list[dict]) -> bytes:
+        import base64
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+        import jp_korean
+
+        raw_key = jp_korean._DAT_KEYS['1Bj4oy5Q'].encode('utf-8')[:16]
+        key = raw_key + b'\x00' * (16 - len(raw_key))
+        cipher = Cipher(algorithms.AES(key), modes.CBC(jp_korean._DAT_IV))
+        out_lines = []
+        for obj in rows:
+            raw = json.dumps(obj, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+            pad_len = 16 - (len(raw) % 16)
+            enc = cipher.encryptor()
+            ct = enc.update(raw + bytes([pad_len]) * pad_len) + enc.finalize()
+            out_lines.append(base64.b64encode(ct).decode('ascii'))
+        return ('\n'.join(out_lines) + '\n').encode('ascii')
+
+    def test_01_prunes_90009_and_orphan_1011_to_1016_on_android_and_ios_and_unlinks_index(self):
+        import tempfile
+        import jp_korean
+
+        sample_rows = [
+            {'U9iHsau3': '90901', 'uv60hgDW': '909', 'G4L0YIB2': '시리즈 보스 1'},
+            {'U9iHsau3': '90009', 'uv60hgDW': '909', 'G4L0YIB2': 'Dangerous Woman Tour'},
+            {'U9iHsau3': '101101', 'uv60hgDW': '1011', 'G4L0YIB2': '사막의 절망'},
+            {'U9iHsau3': '101201', 'uv60hgDW': '1012', 'G4L0YIB2': '진홍의 기어'},
+            {'U9iHsau3': '101401', 'uv60hgDW': '1014', 'G4L0YIB2': '레자드 발레스의 탑'},
+            {'U9iHsau3': '101501', 'uv60hgDW': '1015', 'G4L0YIB2': '강적 엥겔스'},
+            {'U9iHsau3': '101601', 'uv60hgDW': '1016', 'G4L0YIB2': '지에 리보스 토벌'},
+            {'U9iHsau3': '953001', 'uv60hgDW': '9530', 'G4L0YIB2': 'CoW Morgana'},
+        ]
+        raw_dat = self._encrypt_dungeon_rows(sample_rows)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            # Populate Android live (files/), Android mirror (ffbe/mst_ko/), and iOS live (ffbe/mst/)
+            targets = [
+                root / 'Ver1339_1Bj4oy5Q.dat',
+                root / 'ffbe' / 'mst_ko' / 'Ver1339_1Bj4oy5Q.dat',
+                root / 'ffbe' / 'mst' / 'Ver1339_1Bj4oy5Q.dat',
+            ]
+            idx_files = [
+                root / '1Bj4oy5Q.i',
+                root / 'ffbe' / 'mst_ko' / '1Bj4oy5Q.i',
+                root / 'ffbe' / 'mst' / '1Bj4oy5Q.i',
+                root / 'ffbe' / 'flat' / '1Bj4oy5Q.i',
+            ]
+            for t in targets:
+                t.parent.mkdir(parents=True, exist_ok=True)
+                t.write_bytes(raw_dat)
+            for idx in idx_files:
+                idx.parent.mkdir(parents=True, exist_ok=True)
+                idx.write_bytes(b'stale-index')
+
+            res1 = jp_korean.prune_removed_dungeons(root)
+            self.assertFalse(res1['cached'])
+            self.assertEqual(res1['scanned'], 3)
+            self.assertEqual(res1['modified'], 3)
+            self.assertEqual(res1['removed_rows'], 18)  # 6 removed rows x 3 copies
+            self.assertGreaterEqual(res1['unlinked'], 4)
+
+            # All stale .i indexes must be removed
+            for idx in idx_files:
+                self.assertFalse(idx.exists(), f'stale index not unlinked: {idx}')
+
+            # Every copy must retain ONLY valid rows 90901 and 953001
+            for t in targets:
+                lines = t.read_bytes().decode('ascii').splitlines()
+                objs = [jp_korean._decrypt_dat_line(l, '1Bj4oy5Q') for l in lines]
+                ids = [o['U9iHsau3'] for o in objs]
+                self.assertEqual(ids, ['90901', '953001'], f'unexpected remaining rows in {t}')
+
+            # Second call hits fast-path stamp cache with zero decryption/writes
+            res2 = jp_korean.prune_removed_dungeons(root)
+            self.assertTrue(res2['cached'])
+            self.assertEqual(res2['modified'], 0)
+            self.assertEqual(res2['removed_rows'], 0)
+
+            # Subsequent invalidate_stale_mst_indexes cleanly stamps updated files
+            inv = jp_korean.invalidate_stale_mst_indexes(root)
+            self.assertEqual(inv['scanned'], 3)
+
+    def test_02_event_art_has_no_orphan_1011_to_1016_entries(self):
+        art = json.loads((OVERLAY_DIR / 'jp_event_art.json').read_text(encoding='utf-8'))
+        for aid in ('1011', '1012', '1014', '1015', '1016'):
+            self.assertNotIn(aid, art.get('by_area') or {})
+            self.assertNotIn(aid + '01', art.get('by_dungeon') or {})
+
+
 if __name__ == '__main__':
     unittest.main()

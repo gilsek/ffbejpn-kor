@@ -718,3 +718,117 @@ int exvkr_h_crash_guard_rule_type_mission(exvkr_ctx *c) {
 int exvkr_h_crash_guard_rule_type_cond(exvkr_ctx *c) {
   return crash_guard_rule_mst_ptr(c, "rule_type_cond");
 }
+
+// ---- 14. BattleUnit::autoSkill / nvxSkill m_pExecSkill NULL fix + BattleUnitSkill::getSkillID guard -----
+// Captured on Android v0.2.0 (5x, fp=7990fc2b9e6608af, SIGSEGV pc=game+0x1328a6c lr=game+0x1333378):
+//   BattleUnit::startBattle() -> useAutoMagicAndSpecial() -> autoMagic() -> autoSkill(SkillMstBase*) ->
+//   BattleUnit::procCommand(3, ...) -> TURN_WAIT_PARAMS loads [attacker+0x360] (Android) / [attacker+0x318]
+//   (iOS), calls BattleUnitSkill::getSkillID() (NULL+0x24 fault), then immediately calls virtual
+//   BattleUnitSkill::getAttackType() ([vtable+0x80], another NULL deref). 15+ other opcodes inside
+//   procCommand also dereference [attacker + EXVKR_NODE_OFF(0x360)] unguarded.
+// Root cause: both BattleUnit::autoSkill and its sibling BattleUnit::nvxSkill allocate a fresh
+// BattleUnitSkill* (x20), populate it via BattleUtils::setSkillParams(x20, skillMst, x19), and invoke
+// BattleUnit::procCommand without binding [this + BU_EXEC_SKILL_OFF].
+// Fix:
+//   (a) Root cause: wrap autoSkill/nvxSkill to save/restore [unit + BU_EXEC_SKILL_OFF], and bind it to x20
+//       immediately after BattleUtils::setSkillParams returns (Android 0x133067c/0x1341fcc, iOS
+//       0x100554160/0x100562a20). Restoring on exit avoids leaving a dangling autoreleased pointer, and
+//       comparing against `bound_skill` preserves any external write as well as nested recursive calls.
+//   (b) Defense-in-depth: guard BattleUnitSkill::getSkillID() (Android 0x1328a6c, iOS 0x100036670; single
+//       4-byte `b stub` on `ldr w0,[x0,#0x24]`, leaving `ret` and following setSkillID untouched) so NULL
+//       `this` returns 0 safely from any other caller.
+#define BU_EXEC_SKILL_OFF EXVKR_NODE_OFF(0x360u)
+#define BU_AUTO_STACK_MAX 16
+
+typedef struct {
+  uint8_t *unit;
+  void *prev_exec;
+  void *bound_skill;
+} bu_auto_frame_t;
+
+static bu_auto_frame_t g_bu_auto_stack[BU_AUTO_STACK_MAX];
+static int g_bu_auto_depth = 0;
+static unsigned g_bu_auto_bind_hits = 0;
+static unsigned g_bu_get_skill_id_null_hits = 0;
+
+static int bu_run_with_exec_skill_guard(exvkr_ctx *c, uintptr_t orig_fn_abs) {
+  uint8_t *unit = (uint8_t *)(uintptr_t)c->x[0];
+  if ((uintptr_t)unit < 0x10000u) {
+    c->x[0] = 0;
+    return 1;
+  }
+  int pushed = 0;
+  int idx = -1;
+  if (g_bu_auto_depth < BU_AUTO_STACK_MAX) {
+    idx = g_bu_auto_depth++;
+    g_bu_auto_stack[idx].unit = unit;
+    g_bu_auto_stack[idx].prev_exec = *(void *const *)(unit + BU_EXEC_SKILL_OFF);
+    g_bu_auto_stack[idx].bound_skill = NULL;
+    pushed = 1;
+  }
+  exvkr_call_orig_abs(c, orig_fn_abs);
+  if (pushed) {
+    g_bu_auto_depth = idx;
+    void *bound = g_bu_auto_stack[idx].bound_skill;
+    if (bound && *(void *const *)(unit + BU_EXEC_SKILL_OFF) == bound) {
+      *(void **)(unit + BU_EXEC_SKILL_OFF) = g_bu_auto_stack[idx].prev_exec;
+    }
+  }
+  c->x[0] = 0;
+  return 1;
+}
+
+static int bu_bind_exec_skill(exvkr_ctx *c, const char *site) {
+  if (g_bu_auto_depth <= 0) return 0;
+  bu_auto_frame_t *top = &g_bu_auto_stack[g_bu_auto_depth - 1];
+  uint8_t *unit = (uint8_t *)(uintptr_t)c->x[19];
+  void *skill = (void *)(uintptr_t)c->x[20];
+  if (unit != top->unit || top->bound_skill != NULL || (uintptr_t)skill < 0x10000u) {
+    return 0;
+  }
+  void *cur = *(void *const *)(unit + BU_EXEC_SKILL_OFF);
+  *(void **)(unit + BU_EXEC_SKILL_OFF) = skill;
+  top->bound_skill = skill;
+  if (!cur && exvkr_should_log(++g_bu_auto_bind_hits)) {
+    EXVKR_LOG("CRASH_GUARD %s bound NULL m_pExecSkill=%p for unit=%p", site, skill, unit);
+  }
+  return 0;
+}
+
+int exvkr_h_crash_guard_bu_auto_skill(exvkr_ctx *c) {
+#if defined(EXVKR_ORIG_crash_guard_bu_auto_skill)
+  if (EXVKR_ORIG_crash_guard_bu_auto_skill != 0) {
+    return bu_run_with_exec_skill_guard(c, exvkr_base() + EXVKR_ORIG_crash_guard_bu_auto_skill);
+  }
+#endif
+  return 0;
+}
+
+int exvkr_h_crash_guard_bu_auto_skill_bind(exvkr_ctx *c) {
+  return bu_bind_exec_skill(c, "bu_auto_skill_bind");
+}
+
+int exvkr_h_crash_guard_bu_nvx_skill(exvkr_ctx *c) {
+#if defined(EXVKR_ORIG_crash_guard_bu_nvx_skill)
+  if (EXVKR_ORIG_crash_guard_bu_nvx_skill != 0) {
+    return bu_run_with_exec_skill_guard(c, exvkr_base() + EXVKR_ORIG_crash_guard_bu_nvx_skill);
+  }
+#endif
+  return 0;
+}
+
+int exvkr_h_crash_guard_bu_nvx_skill_bind(exvkr_ctx *c) {
+  return bu_bind_exec_skill(c, "bu_nvx_skill_bind");
+}
+
+int exvkr_h_crash_guard_bus_get_skill_id(exvkr_ctx *c) {
+  if ((uintptr_t)c->x[0] < 0x10000u) {
+    if (exvkr_should_log(++g_bu_get_skill_id_null_hits)) {
+      EXVKR_LOG("CRASH_GUARD bus_get_skill_id NULL/bad this=%p lr=%p -> 0",
+                (void *)(uintptr_t)c->x[0], (void *)(uintptr_t)c->x[30]);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}

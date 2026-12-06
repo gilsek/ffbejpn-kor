@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "exvkr.h"
@@ -460,4 +461,106 @@ const char *exvkr_icon_fallback(const char *name) {
   hit = (const char *const *)bsearch(name, EXVKR_ICON_FALLBACK, EXVKR_ICON_FALLBACK_N,
                                      sizeof EXVKR_ICON_FALLBACK[0], icon_cmp);
   return hit ? hit[1] : NULL;
+}
+
+// ---- lockless local-load failure diagnostics (CRI/MST threads -> GL thread) --------------------------------
+#define EXVKR_LOCAL_FAIL_TTL_SEC 30
+
+static uint32_t g_missing_seq;
+static char g_missing_asset[128];
+static int64_t g_missing_ts;
+static int g_mst_load_fail;
+static int64_t g_mst_load_fail_ts;
+
+static int64_t monotonic_sec(void) {
+  struct timespec ts;
+  if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 1;
+  return (int64_t)ts.tv_sec + 1;
+}
+
+static int safe_asset_char(unsigned char ch) {
+  return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') ||
+         ch == '_' || ch == '.' || ch == '/' || ch == '-' || ch == ':' || ch == '@';
+}
+
+void exvkr_note_missing_asset(const char *rel) {
+  char clean[sizeof g_missing_asset];
+  size_t n = 0;
+  uint32_t seq;
+  if (!rel || !rel[0]) return;
+  for (const char *p = rel; *p && *p != '?' && *p != '#' && n + 1 < sizeof clean; p++) {
+    unsigned char ch = (unsigned char)*p;
+    if (safe_asset_char(ch)) clean[n++] = (char)ch;
+  }
+  clean[n] = '\0';
+  if (n == 0) return;
+  seq = __atomic_load_n(&g_missing_seq, __ATOMIC_RELAXED);
+  if ((seq & 1u) != 0) return;
+  if (!__atomic_compare_exchange_n(&g_missing_seq, &seq, seq + 1u, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED))
+    return;
+  __atomic_thread_fence(__ATOMIC_RELEASE);
+  memcpy(g_missing_asset, clean, n + 1);
+  g_missing_ts = monotonic_sec();
+  __atomic_store_n(&g_missing_seq, seq + 2u, __ATOMIC_RELEASE);
+}
+
+void exvkr_note_mst_load_fail(void) {
+  __atomic_store_n(&g_mst_load_fail_ts, monotonic_sec(), __ATOMIC_RELEASE);
+  __atomic_store_n(&g_mst_load_fail, 1, __ATOMIC_RELEASE);
+}
+
+void exvkr_snapshot_local_fail(char *out_missing, size_t cap, int *out_mst_fail, int consume) {
+  int64_t now = monotonic_sec();
+  uint32_t captured_seq = 0;
+  int had_missing_ts = 0;
+
+  if (out_mst_fail) *out_mst_fail = 0;
+  if (out_missing && cap > 0) out_missing[0] = '\0';
+
+  {
+    int mst_val = consume ? __atomic_exchange_n(&g_mst_load_fail, 0, __ATOMIC_ACQ_REL)
+                          : __atomic_load_n(&g_mst_load_fail, __ATOMIC_ACQUIRE);
+    if (mst_val) {
+      int64_t mst_ts = __atomic_load_n(&g_mst_load_fail_ts, __ATOMIC_ACQUIRE);
+      if (mst_ts > 0 && now >= mst_ts && (now - mst_ts) <= EXVKR_LOCAL_FAIL_TTL_SEC) {
+        if (out_mst_fail) *out_mst_fail = 1;
+      }
+    }
+  }
+
+  if (out_missing && cap > 0) {
+    for (int tries = 0; tries < 4; tries++) {
+      uint32_t s1 = __atomic_load_n(&g_missing_seq, __ATOMIC_ACQUIRE);
+      if (s1 == 0) break;
+      if ((s1 & 1u) != 0) continue;
+      size_t copy_n = cap < sizeof g_missing_asset ? cap : sizeof g_missing_asset;
+      int64_t ts;
+      memcpy(out_missing, g_missing_asset, copy_n);
+      out_missing[copy_n - 1] = '\0';
+      ts = g_missing_ts;
+      __atomic_thread_fence(__ATOMIC_ACQUIRE);
+      uint32_t s2 = __atomic_load_n(&g_missing_seq, __ATOMIC_RELAXED);
+      if (s1 == s2) {
+        captured_seq = s1;
+        had_missing_ts = (ts > 0);
+        if (ts <= 0 || now < ts || (now - ts) > EXVKR_LOCAL_FAIL_TTL_SEC) {
+          out_missing[0] = '\0';
+        }
+        break;
+      }
+      out_missing[0] = '\0';
+    }
+  }
+
+  if (consume && (!out_missing || cap == 0 || had_missing_ts)) {
+    uint32_t seq = captured_seq ? captured_seq : __atomic_load_n(&g_missing_seq, __ATOMIC_RELAXED);
+    if (seq != 0 && (seq & 1u) == 0) {
+      if (__atomic_compare_exchange_n(&g_missing_seq, &seq, seq + 1u, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
+        __atomic_thread_fence(__ATOMIC_RELEASE);
+        g_missing_asset[0] = '\0';
+        g_missing_ts = 0;
+        __atomic_store_n(&g_missing_seq, seq + 2u, __ATOMIC_RELEASE);
+      }
+    }
+  }
 }

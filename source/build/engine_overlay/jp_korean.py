@@ -41,7 +41,11 @@ _DAT_KEYS = {
     'SuM2XA05': 'UyE6HP3h',  # F_EMBLEM_ITEM_MST
     '2qDEnLF9': '7FmTj0hp',  # F_MEDAL_EXCHANGE_MST
     '4b6NcpLo': 'wd1t3MPf',  # F_SP_CHALLENGE_MST
+    '1Bj4oy5Q': '9bEA2SYP',  # F_DUNGEON_MST
 }
+
+_DUNGEON_MST_TOKEN = '1Bj4oy5Q'
+_REMOVED_DUNGEON_IDS = frozenset(('90009', '101101', '101201', '101401', '101501', '101601'))
 
 
 def localize_monsters(spec, names):
@@ -98,22 +102,15 @@ def _write_dat_atomic(target, data):
     os.replace(tmp, target)
 
 
-def _decrypt_dat_line(line, token):
-    """Decrypt one AES-128-CBC master .dat line and return the parsed JSON dict, or None."""
-    key_str = _DAT_KEYS.get(token)
-    if not key_str or not line:
-        return None
-    try:
-        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-    except ImportError:
+def _decrypt_dat_line_with_cipher(line, cipher):
+    """Decrypt one AES-128-CBC master .dat line with a prebuilt Cipher -> JSON dict or None."""
+    if not line:
         return None
     try:
         data = base64.b64decode(line.strip(), validate=True)
         if len(data) < 16 or len(data) % 16 != 0:
             return None
-        raw_key = key_str.encode('utf-8')[:16]
-        key = raw_key + b'\x00' * (16 - len(raw_key))
-        dec = Cipher(algorithms.AES(key), modes.CBC(_DAT_IV)).decryptor()
+        dec = cipher.decryptor()
         out = dec.update(data) + dec.finalize()
         if not out or not 1 <= out[-1] <= 16 or out[-out[-1]:] != bytes([out[-1]]) * out[-1]:
             return None
@@ -132,6 +129,21 @@ def _decrypt_dat_line(line, token):
     except Exception:
         return None
     return None
+
+
+def _decrypt_dat_line(line, token):
+    """Decrypt one AES-128-CBC master .dat line and return the parsed JSON dict, or None."""
+    key_str = _DAT_KEYS.get(token)
+    if not key_str or not line:
+        return None
+    try:
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    except ImportError:
+        return None
+    raw_key = key_str.encode('utf-8')[:16]
+    key = raw_key + b'\x00' * (16 - len(raw_key))
+    cipher = Cipher(algorithms.AES(key), modes.CBC(_DAT_IV))
+    return _decrypt_dat_line_with_cipher(line, cipher)
 
 
 def _verify_dat_line(line, token):
@@ -738,6 +750,152 @@ def apply_mst_ko_patch(server):
 _INSTALLED = False
 
 
+def prune_removed_dungeons(native_files: Path, *, removed_ids=_REMOVED_DUNGEON_IDS) -> dict:
+    """Strip removed dungeon rows (e.g. 90009, 101101..101601) from on-device Ver*_1Bj4oy5Q.dat.
+
+    Allows v0.2.1 -> v0.2.1-hotfix upgrades on Android & iOS without re-downloading the 283 MB
+    event pack. Uses native_files/.mst_dungeon_prune.json (size + mtime_ns stamp) so subsequent
+    boots skip decryption with zero I/O overhead.
+    """
+    with _MST_INDEX_LOCK:
+        return _prune_removed_dungeons_locked(Path(native_files), removed_ids=removed_ids)
+
+
+def _prune_removed_dungeons_locked(native_files: Path, *, removed_ids=_REMOVED_DUNGEON_IDS) -> dict:
+    removed_set = frozenset(str(x) for x in removed_ids if str(x))
+    if not removed_set:
+        return {'scanned': 0, 'modified': 0, 'removed_rows': 0, 'unlinked': 0, 'cached': True}
+    removed_list = sorted(removed_set)
+    stamp_path = native_files / '.mst_dungeon_prune.json'
+    prev_files = {}
+    if stamp_path.is_file():
+        try:
+            loaded = json.loads(stamp_path.read_text(encoding='utf-8'))
+            if isinstance(loaded, dict) and loaded.get('removed') == removed_list and isinstance(loaded.get('files'), dict):
+                prev_files = loaded['files']
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            prev_files = {}
+
+    found = []
+    for rel_prefix, parts in _MST_DAT_SCAN_DIRS:
+        folder = native_files.joinpath(*parts) if parts else native_files
+        if not folder.is_dir():
+            continue
+        try:
+            entries = list(os.scandir(folder))
+        except OSError:
+            continue
+        for entry in entries:
+            bname = entry.name
+            if not (bname.startswith('Ver') and bname.endswith('_' + _DUNGEON_MST_TOKEN + '.dat')):
+                continue
+            try:
+                if not entry.is_file():
+                    continue
+                st = entry.stat()
+            except OSError:
+                continue
+            rel_key = f'{rel_prefix}/{bname}' if rel_prefix else bname
+            found.append((rel_key, Path(entry.path), bname, st.st_size, st.st_mtime_ns))
+
+    if not found:
+        return {'scanned': 0, 'modified': 0, 'removed_rows': 0, 'unlinked': 0, 'cached': False}
+
+    need_work = []
+    cur_files = {}
+    for rel_key, target, bname, size, mtime_ns in found:
+        prev = prev_files.get(rel_key)
+        if (
+            isinstance(prev, dict)
+            and prev.get('size') == size
+            and prev.get('mtime_ns') == mtime_ns
+        ):
+            cur_files[rel_key] = {'size': size, 'mtime_ns': mtime_ns}
+        else:
+            need_work.append((rel_key, target, bname, size, mtime_ns))
+
+    if not need_work:
+        return {'scanned': len(found), 'modified': 0, 'removed_rows': 0, 'unlinked': 0, 'cached': True}
+
+    key_str = _DAT_KEYS.get(_DUNGEON_MST_TOKEN)
+    if not key_str:
+        return {'scanned': len(found), 'modified': 0, 'removed_rows': 0, 'unlinked': 0, 'cached': False}
+    try:
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    except ImportError:
+        return {'scanned': len(found), 'modified': 0, 'removed_rows': 0, 'unlinked': 0, 'cached': False}
+    raw_key = key_str.encode('utf-8')[:16]
+    key = raw_key + b'\x00' * (16 - len(raw_key))
+    cipher = Cipher(algorithms.AES(key), modes.CBC(_DAT_IV))
+
+    modified = 0
+    removed_rows = 0
+    unlinked = 0
+    write_failed = False
+    for rel_key, target, bname, size, mtime_ns in need_work:
+        try:
+            raw = target.read_bytes()
+            lines = raw.decode('ascii').splitlines()
+        except (OSError, UnicodeDecodeError) as exc:
+            print('JP_KOREAN dungeon_prune skip ' + rel_key + ' err=' + repr(exc), flush=True)
+            write_failed = True
+            continue
+        eol = '\r\n' if b'\r\n' in raw else '\n'
+        had_trailing_eol = raw.endswith((b'\n', b'\r'))
+        kept = []
+        dropped = 0
+        for line in lines:
+            obj = _decrypt_dat_line_with_cipher(line, cipher)
+            if obj is not None and str(obj.get('U9iHsau3') or '') in removed_set:
+                dropped += 1
+                continue
+            kept.append(line)
+        if dropped > 0:
+            payload = (eol.join(kept) + (eol if (kept and had_trailing_eol) else '')).encode('ascii')
+            try:
+                _write_dat_atomic(target, payload)
+                rem, _fail = _unlink_index_files(native_files, _DUNGEON_MST_TOKEN, bname)
+                unlinked += rem
+                new_st = target.stat()
+                cur_files[rel_key] = {'size': new_st.st_size, 'mtime_ns': new_st.st_mtime_ns}
+                modified += 1
+                removed_rows += dropped
+            except OSError as exc:
+                print('JP_KOREAN dungeon_prune write failed ' + rel_key + ' err=' + repr(exc), flush=True)
+                write_failed = True
+        else:
+            cur_files[rel_key] = {'size': size, 'mtime_ns': mtime_ns}
+
+    if modified > 0:
+        _LAST_MST_SCAN_SIG.pop(str(native_files.resolve()), None)
+        print(
+            'JP_KOREAN dungeon_prune modified=' + str(modified)
+            + ' removed_rows=' + str(removed_rows)
+            + ' unlinked=' + str(unlinked),
+            flush=True,
+        )
+
+    if not write_failed and cur_files:
+        try:
+            native_files.mkdir(parents=True, exist_ok=True)
+            tmp_path = stamp_path.with_suffix('.json.tmp')
+            tmp_path.write_text(
+                json.dumps({'removed': removed_list, 'files': cur_files}, sort_keys=True, separators=(',', ':')),
+                encoding='utf-8',
+            )
+            os.replace(tmp_path, stamp_path)
+        except OSError as exc:
+            print('JP_KOREAN dungeon_prune stamp write failed err=' + repr(exc), flush=True)
+
+    return {
+        'scanned': len(found),
+        'modified': modified,
+        'removed_rows': removed_rows,
+        'unlinked': unlinked,
+        'cached': False,
+    }
+
+
 def _resolve_native_files(server):
     st = getattr(server, 'st', None)
     state_file = getattr(st, 'STATE_FILE', None)
@@ -753,6 +911,7 @@ def install(server):
     apply_mst_ko_patch(server)
     native_files = _resolve_native_files(server)
     if native_files is not None:
+        prune_removed_dungeons(native_files)
         invalidate_stale_mst_indexes(native_files)
     try:
         import jp_story_patch
@@ -771,6 +930,7 @@ def install(server):
             nf = native_files or _resolve_native_files(server)
             if nf is not None:
                 try:
+                    prune_removed_dungeons(nf)
                     invalidate_stale_mst_indexes(nf)
                 except Exception as exc:
                     print('JP_KOREAN mst_index_check init failed err=' + repr(exc), flush=True)

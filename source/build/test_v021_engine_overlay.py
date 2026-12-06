@@ -85,13 +85,13 @@ def _clear_req(mid: str, cleared: bool = True) -> str:
 
 
 class TestVortex5x5ArchiveAndCache(unittest.TestCase):
-    def test_01_960_areas_25_subtabs_wire_11_to_55_contiguous_order(self):
+    def test_01_955_areas_25_subtabs_wire_11_to_55_contiguous_order(self):
         doc = jea.document()
         self.assertEqual(doc['version'], 2)
         areas = doc['areas']
-        self.assertEqual(len(areas), 960)
-        self.assertEqual(len(jea.selected_area_ids()), 960)
-        self.assertEqual(len(jea.gl_area_ids()), 113)
+        self.assertEqual(len(areas), 955)
+        self.assertEqual(len(jea.selected_area_ids()), 955)
+        self.assertEqual(len(jea.gl_area_ids()), 108)
         self.assertEqual(sum(1 for a in areas.values() if a['source'] == 'JP'), 847)
 
         by_wire: dict[int, list[int]] = {}
@@ -110,20 +110,46 @@ class TestVortex5x5ArchiveAndCache(unittest.TestCase):
         self.assertEqual(len(by_wire), 25)
 
         for w, orders in by_wire.items():
-            self.assertGreaterEqual(len(orders), 15, f'wire {w} too small')
+            self.assertGreaterEqual(len(orders), 18, f'wire {w} too small')
             self.assertLessEqual(len(orders), 73, f'wire {w} too large')
             self.assertEqual(sorted(orders), list(range(1, len(orders) + 1)),
                              f'wire {w} 3sv5cRfH not contiguous 1..N')
 
+        # Verify curated intra-tab ordering & misclassification fixes
+        # wire 44 (크로니클): FFBE 2부(7002) -> 3부(7004) -> 4부(7005) -> 외전(7003)
+        self.assertEqual(
+            [jea.order_for(a) for a in ('7002', '7004', '7005', '7003')],
+            [1, 2, 3, 4],
+        )
+        # wire 43 (심기의 시련): FFBE 1부(3162) -> 5부(3299) contiguous at top
+        self.assertEqual([jea.order_for(a) for a in ('3162', '3299')], [1, 2])
+        # wire 33 (니어·제노·VP): strictly NieR(4) -> Xenogears(12) -> VP(4) = 20
+        self.assertEqual(len(by_wire[33]), 20)
+        self.assertEqual([jea.order_for(a) for a in ('757', '844', '9913', '9914')], [1, 2, 3, 4])
+        # wire 34 (KH·스퀘어): includes Chrono Cross (4190..4193) and Star Ocean (781,782,4570)
+        for aid in ('4190', '4191', '4193', '781', '782', '4570'):
+            self.assertEqual(jea.wire_for(aid), '34')
+        # wire 45 (캐릭터 배틀): JP 4502 fixed to DQ Roto (c1 드래곤 퀘스트)
+        self.assertEqual(jea.wire_for('4502'), '45')
+        self.assertEqual(areas['4502']['cluster_name'], '드래곤 퀘스트')
+        self.assertIn('로토의 문장', areas['4502']['name'])
+        # wire 24 (FF XI~XV): JP 6140 fixed to FF XII Raid
+        self.assertEqual(jea.wire_for('6140'), '24')
+        self.assertEqual(areas['6140']['cluster_name'], 'FF XII')
+        self.assertIn('[FF XII]', areas['6140']['name'])
+
     def test_02_excluded_areas_absent_and_remapped_gl_areas_present(self):
         active = set(jea.selected_area_ids())
         excl = jea.excluded_area_ids()
-        # Excluded JP generic DV (58) & GL unbundled (9935, 1074) must not be in active 960
+        # Excluded JP generic DV (58), GL unbundled (9935, 1074), & 5 pure duplicate GL areas (1011,1012,1014,1015,1016)
         self.assertFalse(active & excl)
-        for bad in ('9935', '1074', '911', '915', '9955', '920'):
+        for bad in ('9935', '1074', '911', '915', '9955', '920', '1011', '1012', '1014', '1015', '1016'):
             self.assertNotIn(bad, active)
             self.assertIn(bad, excl)
-        # GL-906 is excluded as GL noise (note: JP 906 does not exist in active 960 either)
+        # Shared GL dungeon 90009 (Dangerous Woman Tour in JP 909) removed as JP 743 duplicate
+        self.assertNotIn('90009', jea.shared_gl_dungeons())
+        self.assertEqual(len(jea.shared_gl_dungeons()), 10)
+        # GL-906 is excluded as GL noise (note: JP 906 does not exist in active 955 either)
         self.assertIn('906', jea.document()['excluded']['gl_noise_areas'])
         self.assertNotIn('906', active)
 
@@ -138,9 +164,13 @@ class TestVortex5x5ArchiveAndCache(unittest.TestCase):
             self.assertIn(remapped_id, active)
             self.assertEqual(jea.document()['areas'][remapped_id]['source'], 'GL')
 
-        # GL art mapped in jp_event_art.json for all 113 GL areas without overwriting JP 7100
+        # GL art mapped in jp_event_art.json for all 108 GL areas without overwriting JP 7100
         art = json.loads((OVERLAY_DIR / 'jp_event_art.json').read_text(encoding='utf-8'))
         by_area = art['by_area']
+        by_dungeon = art.get('by_dungeon') or {}
+        for orphan in ('1011', '1012', '1014', '1015', '1016'):
+            self.assertNotIn(orphan, by_area, f'orphan GL area {orphan} still in jp_event_art.by_area')
+            self.assertNotIn(orphan + '01', by_dungeon, f'orphan GL dungeon {orphan}01 still in jp_event_art.by_dungeon')
         for gl_aid in jea.gl_area_ids():
             self.assertIn(gl_aid, by_area, f'missing GL art for {gl_aid}')
             self.assertTrue(by_area[gl_aid].endswith('.png'))
@@ -160,6 +190,7 @@ class TestVortex5x5ArchiveAndCache(unittest.TestCase):
         for row in rows1:
             aid = str(row.get('uv60hgDW') or '')
             self.assertNotIn(aid, excl)
+            self.assertNotEqual(str(row.get('U9iHsau3') or ''), '90009')
             if aid in active:
                 w = str(row.get('qnUhs32P') or '')
                 self.assertEqual(w, jea.wire_for(aid))
@@ -1213,6 +1244,349 @@ class TestV021ConcurrencyAndMuguSyncPolish(unittest.TestCase):
         self.assertIn('2Vpt4r6j', proj)
         proj_row4 = next(r for r in proj['2Vpt4r6j'] if str(r.get('og2GHy49')) == u0_id)
         self.assertNotIn(weapon, proj_row4['93Y6evuT'])
+
+
+class TestDragonKingRealmAndBahamut(unittest.TestCase):
+    """End-to-end verification of all 7 Realm of the Dragon King (1920101..1920801) & Bahamut fixes."""
+
+    MIDS = ('1920101', '1920201', '1920301', '1920401', '1920501', '1920601', '1920701', '1920801')
+
+    def test_01_fix1_cyclic_8_zone_1IfDqR4n_across_all_64_mappings(self):
+        _fresh_player()
+        for mid in self.MIDS:
+            rows, is_story = jp_compat._mission_multi_scene_resources(mid)
+            self.assertFalse(is_story)
+            by_prog = {}
+            for r in rows:
+                by_prog.setdefault(str(r['0G7J2vfD']), []).append(r)
+            self.assertEqual(sorted(by_prog.keys()), [str(i) for i in range(8)])
+            start = int(mid[4]) - 1
+            for prog in range(8):
+                zone = ((start + prog) % 8) + 1
+                grp = by_prog[str(prog)]
+                self.assertEqual([r['pJ56sAEo'] for r in grp if r['dX0SkK3j'] == '200'], [f'183010{zone}00.cpk'])
+                exp_sc = ['18301080101.cpk', '183030101.cpk'] if zone == 8 else [f'183010{zone}0101.cpk']
+                self.assertEqual([r['pJ56sAEo'] for r in grp if r['dX0SkK3j'] == '300'], exp_sc)
+                self.assertTrue(any(r['dX0SkK3j'] == '400' for r in grp))
+
+        # Pipeline integration: jnw49dUq receives cyclic 1IfDqR4n
+        req = json.dumps({'1zTjkp5B': [{'6uIYE15X': '1920301'}], 'jQsE54Iz': [{'qo3PECw6': '1920301'}]})
+        out = cs.reply_pipeline({'1IfDqR4n': [{'qo3PECw6': '1920301'}]}, reply_id='jnw49dUq', plaintext=req, mid='1920301', spec_key='jnw49dUq')
+        p0_maps = [r['pJ56sAEo'] for r in out['1IfDqR4n'] if r['0G7J2vfD'] == '0' and r['dX0SkK3j'] == '200']
+        p5_scenes = [r['pJ56sAEo'] for r in out['1IfDqR4n'] if r['0G7J2vfD'] == '5' and r['dX0SkK3j'] == '300']
+        self.assertEqual(p0_maps, ['183010300.cpk'])
+        self.assertEqual(p5_scenes, ['18301080101.cpk', '183030101.cpk'])
+
+    def test_02_fix2_shadow_bahamut_jr7jzci2_and_immediate_carry_sync(self):
+        p = _fresh_player()
+        expected_keys = {'ja07xgLF', '2fY1IomW', 'Z0EN6jSh', 'xqartN26', '6Yc4RkdM', '9BetM2Ds', 'MZn8LC6H', 'g4voc2Aw', 'Vf5DGw07'}
+        for rid in ('jnw49dUq', '29JRaDbd', 'BSq28mwY'):
+            req = json.dumps({'jQsE54Iz': [{'qo3PECw6': '1920101'}]})
+            spec = {'JR7jZci2': [{'ja07xgLF': '1110401', '2fY1IomW': '111040414'}]} if rid == '29JRaDbd' else ({'JR7jZci2': []} if rid == 'BSq28mwY' else {})
+            out = cs.reply_pipeline(spec, reply_id=rid, plaintext=req, mid='1920101', spec_key=rid)
+            jr = out.get('JR7jZci2') or []
+            sb = {r['ja07xgLF']: r for r in jr if str(r.get('ja07xgLF', '')).startswith('1920')}
+            self.assertEqual(set(sb.keys()), {f'1920{i}01' for i in range(1, 8)}, rid)
+            # Cross-zone lookup: entering from 1920101 and fighting Zone 2 Shadow Bahamut (scenarioBattleId=1920201 / group 192080139)
+            z2_row = sb['1920201']
+            self.assertEqual(z2_row['2fY1IomW'], '192080139')
+            self.assertEqual(z2_row['9BetM2Ds'], '20:106210100:1:100')
+            for i in range(1, 8):
+                row = sb[f'1920{i}01']
+                self.assertEqual(set(row.keys()), expected_keys)
+                self.assertEqual(row['2fY1IomW'], str(192080137 + i))
+                self.assertEqual(row['xqartN26'], '407031005')
+                self.assertEqual(row['Z0EN6jSh'], '1')
+                self.assertEqual(row['6Yc4RkdM'], '1')
+                self.assertEqual(row['9BetM2Ds'], '20:106210100:1:100')
+                self.assertEqual((row['MZn8LC6H'], row['g4voc2Aw'], row['Vf5DGw07']), ('', '', ''))
+
+        # Crediting Rat Tail (106210100) on MissionEnd immediately syncs carry_items + 0dNXQa3R/nE7pV2wr
+        self.assertEqual(p.item_count(20, 106210100), 0)
+        p.data['exvius_repeat'] = {'attempt': {'mid': '1920101', 'status': 'pending', 'cleared': False}}
+        end_req = json.dumps({
+            'jQsE54Iz': [{'qo3PECw6': '1920101'}],
+            '09HRWXDf': [{'Wdi3MAs2': '100', 'S4U09svH': '100', 'xF9Sr1a6': '20:106210100:1'}],
+        })
+        end_out = cs.reply_pipeline({'09HRWXDf': [{}], '8J1R5PXG': []}, reply_id='JiglLZx6', plaintext=end_req, mid='1920101', spec_key='JiglLZx6')
+        self.assertEqual(p.item_count(20, 106210100), 1)
+        self.assertIn('0dNXQa3R', end_out)
+        self.assertIn('nE7pV2wr', end_out)
+        carry_csv = end_out['nE7pV2wr'][0]['jsvoa0I2']
+        self.assertIn('106210100:1', carry_csv)
+
+        # Consuming Tent (106000100) & Rat Tail (106210100) via j5JHKq6S syncs inventory & carry_items immediately
+        p.grant_item(20, 106000100, 2)
+        p.set_carry_items([
+            {'disp_order': 0, 'item_id': 106210100, 'count': 1},
+            {'disp_order': 1, 'item_id': 106000100, 'count': 1},
+        ])
+        upd_req = {
+            'jQsE54Iz': [{'qo3PECw6': '1920101'}],
+            'nE7pV2wr': [{'jsvoa0I2': '0:106210100:0,1:106000100:0'}],
+        }
+        upd_out = ea.HANDLERS['j5JHKq6S']({}, upd_req)
+        self.assertEqual(p.item_count(20, 106210100), 0)
+        self.assertEqual(p.item_count(20, 106000100), 1)
+        self.assertIn('0dNXQa3R', upd_out)
+        self.assertIn('nE7pV2wr', upd_out)
+        self.assertNotIn('106210100', upd_out['nE7pV2wr'][0]['jsvoa0I2'])
+
+    @staticmethod
+    def _bit_is_on(hex_str: str, idx: int) -> bool:
+        k, rem = divmod(idx, 4)
+        return k < len(hex_str) and bool(int(hex_str[k], 16) & (8 >> rem))
+
+    def test_03_fix3_bahamut_1star_grant_switch_sync_and_save_repair(self):
+        import tempfile
+        from ffbe_config import SWITCH_TYPE_FIELD, SWITCH_BITS_FIELD
+        # Path A: client pushes 82015101 (type 822, idx 2) on MissionEnd from entry zone 1920101
+        p1 = _fresh_player()
+        self.assertFalse(p1.owns_beast(15))
+        p1.data['exvius_repeat'] = {'attempt': {'mid': '1920101', 'status': 'pending', 'cleared': False}}
+        req_push = json.dumps({
+            'jQsE54Iz': [{'qo3PECw6': '1920101', 'dIPkNn61': '82015101'}],
+            '09HRWXDf': [{'Wdi3MAs2': '0', 'S4U09svH': '0'}],
+        })
+        out1 = cs.reply_pipeline({'09HRWXDf': [{}], '8J1R5PXG': []}, reply_id='JiglLZx6', plaintext=req_push, mid='1920101', spec_key='JiglLZx6')
+        self.assertTrue(p1.owns_beast(15))
+        b1 = p1.beast_entry(15)
+        self.assertEqual((int(b1['rarity']), int(b1['level'])), (1, 1))
+        pos_820 = ps.switch_position('82015100')
+        self.assertIn(pos_820[1], p1.switches.get(pos_820[0], set()))
+        self.assertIn('gP9TW2Bf', out1)
+        self.assertTrue(any(str(r.get('Iwfx42Wo')) == '15' for r in out1['gP9TW2Bf']))
+        sw_820 = next((r for r in out1.get('8J1R5PXG', []) if str(r.get(SWITCH_TYPE_FIELD)) == '820'), None)
+        self.assertIsNotNone(sw_820)
+        self.assertTrue(self._bit_is_on(sw_820[SWITCH_BITS_FIELD], pos_820[1]))
+
+        # Path B (negative guard): exiting 1920801 via normal map exit (10171100) WITHOUT defeating
+        # 1★ Bahamut (82015101 OFF) must NOT prematurely grant Bahamut 1★!
+        p2 = _fresh_player()
+        p2.data['exvius_repeat'] = {'attempt': {'mid': '1920801', 'status': 'pending', 'cleared': False}}
+        req_1920801 = json.dumps({
+            'jQsE54Iz': [{'qo3PECw6': '1920801'}],
+            '09HRWXDf': [{'Wdi3MAs2': '0', 'S4U09svH': '0'}],
+        })
+        out2 = cs.reply_pipeline({'09HRWXDf': [{}], '8J1R5PXG': []}, reply_id='JiglLZx6', plaintext=req_1920801, mid='1920801', spec_key='JiglLZx6')
+        self.assertFalse(p2.owns_beast(15))
+        self.assertNotIn(pos_820[1], p2.switches.get(pos_820[0], set()))
+        self.assertFalse(any(str(r.get('Iwfx42Wo')) == '15' for r in (out2.get('gP9TW2Bf') or [])))
+
+        # Path C: Save-load self-repair + no downgrade of 2★ Bahamut
+        p3 = _fresh_player()
+        pos_822 = ps.switch_position('82015101')
+        p3.grant_switch(*pos_822)
+        self.assertFalse(p3.owns_beast(15))
+        with tempfile.TemporaryDirectory() as td:
+            sp = pathlib.Path(td) / 'state.json'
+            sp.write_text(json.dumps(ps._serialise(p3.data)), encoding='utf-8')
+            reloaded = ps.PlayerState.load(str(sp), mode='live')
+        self.assertTrue(reloaded.owns_beast(15))
+        self.assertIn(pos_820[1], reloaded.switches.get(pos_820[0], set()))
+        # Already-owned 2★ Bahamut must never be downgraded
+        reloaded.grant_beast(15, rarity=2, level=25)
+        self.assertFalse(jp_compat._sync_bahamut_1star(reloaded))
+        self.assertEqual((int(reloaded.beast_entry(15)['rarity']), int(reloaded.beast_entry(15)['level'])), (2, 25))
+
+    def test_04_fix4_unified_37_field_treasures_across_all_8_entries(self):
+        import exvius_field_treasures as ft
+        from ffbe_config import SWITCH_TYPE_FIELD, SWITCH_BITS_FIELD
+        p = _fresh_player()
+        # All 37 DK chests minus the 2 GL-only recipe chests (192040106/192070106) pruned by jp_valid_ids = 35 JP-valid chests
+        fix = jp_compat._exploration_fix()['mission_treasures']
+        all_37 = {tid for m in self.MIDS for tid in fix.get(m, ())}
+        self.assertEqual(len(all_37), 37)
+        expected_valid = all_37 & set(ft.catalogue())
+        self.assertEqual(len(expected_valid), 35)
+        for mid in self.MIDS:
+            req = json.dumps({'1zTjkp5B': [{'6uIYE15X': mid}], 'jQsE54Iz': [{'qo3PECw6': mid}]})
+            out = cs.reply_pipeline({}, reply_id='jnw49dUq', plaintext=req, mid=mid, spec_key='jnw49dUq')
+            tids = {str(r['4tNM5fGC']) for r in (out.get('pDFgB3i0') or [])}
+            self.assertEqual(tids, expected_valid, f'{mid} expected unified Dragon King chests')
+            # Must span all 7 outer zones (not truncated to entry zone's 5 chests)
+            for z in range(1, 8):
+                self.assertIn(f'1920{z}0101', tids)
+
+        # Opening a zone-3 chest (192030101, switch 40166001) must remain opened when entering from 1920101 or 1920801
+        p.data.setdefault('exvius_field_treasures', []).append('192030101')
+        sw_pos = ps.switch_position('40166001')
+        for entry_mid in ('1920101', '1920201', '1920801'):
+            req = json.dumps({'1zTjkp5B': [{'6uIYE15X': entry_mid}], 'jQsE54Iz': [{'qo3PECw6': entry_mid}]})
+            out = cs.reply_pipeline({}, reply_id='jnw49dUq', plaintext=req, mid=entry_mid, spec_key='jnw49dUq')
+            sw_row = next((r for r in out.get('8J1R5PXG', []) if str(r.get(SWITCH_TYPE_FIELD)) == sw_pos[0]), None)
+            self.assertIsNotNone(sw_row, entry_mid)
+            self.assertTrue(self._bit_is_on(sw_row[SWITCH_BITS_FIELD], sw_pos[1]), f'chest bit missing on {entry_mid}')
+
+    def test_05_fix5_21_harvest_points_19301_to_19321_served(self):
+        _fresh_player()
+        jp_compat._HARVEST_DATA = None  # force fresh read from disk
+        hp_doc = jp_compat._harvest_catalogue()
+        dk_ids = {int(e['id']) for e in hp_doc.get('points', []) if 19301 <= int(e['id']) <= 19321}
+        self.assertEqual(dk_ids, set(range(19301, 19322)))
+        for mid in self.MIDS:
+            req = json.dumps({'1zTjkp5B': [{'6uIYE15X': mid}], 'jQsE54Iz': [{'qo3PECw6': mid}]})
+            out = cs.reply_pipeline({}, reply_id='jnw49dUq', plaintext=req, mid=mid, spec_key='jnw49dUq')
+            hv = out.get('vM21k0do') or []
+            served_ids = {int(r['N3hB0CwE']) for r in hv}
+            self.assertEqual(served_ids, set(range(19301, 19322)), f'{mid} harvest points mismatch')
+            for r in hv:
+                self.assertTrue(str(r.get('1Fa7rL5R') or '').startswith('20:'))
+
+    def test_06_fix6_rare_monsters_included_in_all_8_encounter_pools(self):
+        expected_rares = {f'1920801{n}' for n in range(45, 51)}
+        excluded_scen = {'192080101', '192080133', '192080151', *(f'1920801{n}' for n in range(38, 45))}
+        ref_pool, _ = jp_compat.exploration_pool('1920801')
+        self.assertEqual(len(ref_pool), 41)
+        self.assertTrue(expected_rares <= set(ref_pool))
+        self.assertFalse(excluded_scen & set(ref_pool))
+        for mid in self.MIDS:
+            pool, _ = jp_compat.exploration_pool(mid)
+            self.assertEqual(pool, ref_pool, f'{mid} encounter pool diverges from 1920801')
+
+    def test_07_fix7_ephemeral_shadow_bahamut_flags_reset_between_runs(self):
+        from ffbe_config import SWITCH_TYPE_FIELD, SWITCH_BITS_FIELD
+        p = _fresh_player()
+        ephem_positions = [ps.switch_position(s) for s in jp_compat._DRAGON_KING_EPHEMERAL_SWITCHES]
+        self.assertEqual(len(ephem_positions), 7)
+        for stype, idx in ephem_positions:
+            self.assertEqual(stype, '103')
+            p.grant_switch(stype, idx)
+        # Keep an unrelated type-103 switch ON to verify we never wipe unrelated progress
+        p.grant_switch('103', 10)
+
+        # Mid-run Tvq54dx6 must NOT clear ephemeral boss flags (Shadow Bahamut stays defeated in current run)
+        tvq_req = {'0jqUZuT1': [{'dIPkNn61': '10164002'}]}
+        ea.HANDLERS['Tvq54dx6']({}, tvq_req)
+        self.assertIn(ephem_positions[0][1], p.switches.get('103', set()))
+
+        # Fresh jnw49dUq entry clears all 7 ephemeral flags and emits type-103 container with them OFF
+        req_start = json.dumps({'1zTjkp5B': [{'6uIYE15X': '1920101'}], 'jQsE54Iz': [{'qo3PECw6': '1920101'}]})
+        out_start = cs.reply_pipeline({}, reply_id='jnw49dUq', plaintext=req_start, mid='1920101', spec_key='jnw49dUq')
+        for _, idx in ephem_positions:
+            self.assertNotIn(idx, p.switches.get('103', set()))
+        self.assertIn(10, p.switches.get('103', set()))
+        row_103 = next((r for r in out_start.get('8J1R5PXG', []) if str(r.get(SWITCH_TYPE_FIELD)) == '103'), None)
+        self.assertIsNotNone(row_103)
+        for _, idx in ephem_positions:
+            self.assertFalse(self._bit_is_on(row_103[SWITCH_BITS_FIELD], idx))
+        # Unrelated bit 10 still ON in wire container
+        self.assertTrue(self._bit_is_on(row_103[SWITCH_BITS_FIELD], 10))
+
+        # MissionEnd exit of Dragon King also clears newly pushed ephemeral flags
+        p.data['exvius_repeat'] = {'attempt': {'mid': '1920201', 'status': 'pending', 'cleared': False}}
+        req_end = json.dumps({
+            'jQsE54Iz': [{'qo3PECw6': '1920201', 'dIPkNn61': '10164002,10165003'}],
+            '09HRWXDf': [{'Wdi3MAs2': '0', 'S4U09svH': '0'}],
+        })
+        out_end = cs.reply_pipeline({'09HRWXDf': [{}], '8J1R5PXG': []}, reply_id='JiglLZx6', plaintext=req_end, mid='1920201', spec_key='JiglLZx6')
+        for _, idx in ephem_positions:
+            self.assertNotIn(idx, p.switches.get('103', set()))
+        self.assertIn(10, p.switches.get('103', set()))
+        end_103 = next((r for r in out_end.get('8J1R5PXG', []) if str(r.get(SWITCH_TYPE_FIELD)) == '103'), None)
+        self.assertIsNotNone(end_103)
+        for _, idx in ephem_positions:
+            self.assertFalse(self._bit_is_on(end_103[SWITCH_BITS_FIELD], idx))
+
+        # Mid-exploration resume (BSq28mwY -> jnw49dUq) preserves in-run Shadow Bahamut flags
+        p.grant_switch(*ephem_positions[0])
+        req_res = json.dumps({'1zTjkp5B': [{'6uIYE15X': '1920101'}], 'jQsE54Iz': [{'qo3PECw6': '1920101'}]})
+        cs.reply_pipeline({}, reply_id='BSq28mwY', plaintext=req_res, mid='1920101', spec_key='BSq28mwY')
+        cs.reply_pipeline({}, reply_id='jnw49dUq', plaintext=req_res, mid='1920101', spec_key='jnw49dUq')
+        self.assertIn(ephem_positions[0][1], p.switches.get('103', set()))
+        # Subsequent fresh 29JRaDbd clears them again
+        cs.reply_pipeline({}, reply_id='29JRaDbd', plaintext=req_res, mid='1920101', spec_key='29JRaDbd')
+        self.assertNotIn(ephem_positions[0][1], p.switches.get('103', set()))
+
+    def test_07b_dk_resume_mid_does_not_survive_unrelated_request(self):
+        from ffbe_config import SWITCH_TYPE_FIELD, SWITCH_BITS_FIELD
+        p = _fresh_player()
+        ephem_positions = [ps.switch_position(s) for s in jp_compat._DRAGON_KING_EPHEMERAL_SWITCHES]
+        self.assertEqual(len(ephem_positions), 7)
+        for stype, idx in ephem_positions:
+            p.grant_switch(stype, idx)
+        p.grant_switch('103', 10)  # unrelated switch must stay ON
+
+        req_1920101 = json.dumps({'1zTjkp5B': [{'6uIYE15X': '1920101'}], 'jQsE54Iz': [{'qo3PECw6': '1920101'}]})
+        # 1) BSq28mwY arms dk_resume_mid for 1920101
+        cs.reply_pipeline({}, reply_id='BSq28mwY', plaintext=req_1920101, mid='1920101', spec_key='BSq28mwY')
+        # 2) Player backs out / hits an unrelated request (e.g. Home/Shop/WorldMap) without sending jnw49dUq or 09HRWXDf
+        cs.reply_pipeline({}, reply_id='6n1z4Q9X', plaintext='{}', mid='', spec_key='6n1z4Q9X')
+        # 3) Later fresh jnw49dUq(1920101) MUST NOT see stale dk_resume_mid -> all 7 type-103 switches reset to 0
+        out_fresh = cs.reply_pipeline({}, reply_id='jnw49dUq', plaintext=req_1920101, mid='1920101', spec_key='jnw49dUq')
+        for _, idx in ephem_positions:
+            self.assertNotIn(idx, p.switches.get('103', set()), f'stale dk_resume_mid kept switch idx {idx} ON')
+        self.assertIn(10, p.switches.get('103', set()))
+        row_103 = next((r for r in out_fresh.get('8J1R5PXG', []) if str(r.get(SWITCH_TYPE_FIELD)) == '103'), None)
+        self.assertIsNotNone(row_103)
+        for _, idx in ephem_positions:
+            self.assertFalse(self._bit_is_on(row_103[SWITCH_BITS_FIELD], idx))
+        self.assertTrue(self._bit_is_on(row_103[SWITCH_BITS_FIELD], 10))
+
+        # 4) Verify immediate BSq28mwY(1920101) -> jnw49dUq(1920101) STILL preserves in-run flags
+        for stype, idx in ephem_positions:
+            p.grant_switch(stype, idx)
+        cs.reply_pipeline({}, reply_id='BSq28mwY', plaintext=req_1920101, mid='1920101', spec_key='BSq28mwY')
+        cs.reply_pipeline({}, reply_id='jnw49dUq', plaintext=req_1920101, mid='1920101', spec_key='jnw49dUq')
+        for _, idx in ephem_positions:
+            self.assertIn(idx, p.switches.get('103', set()))
+
+    def test_08_mis_upd_carry_sync_defensive_guards_and_rm_parade_skip(self):
+        p = _fresh_player()
+        p.grant_item(20, 106000100, 2)
+        p.set_carry_items([{'disp_order': 0, 'item_id': 106000100, 'count': 2}])
+
+        # 1. Reject after > before (attempted count inflation)
+        out_inc = ea.HANDLERS['j5JHKq6S']({}, {
+            'jQsE54Iz': [{'qo3PECw6': '1920101'}],
+            'nE7pV2wr': [{'jsvoa0I2': '0:106000100:5'}],
+        })
+        self.assertEqual(p.item_count(20, 106000100), 2)
+        self.assertNotIn('nE7pV2wr', out_inc)
+
+        # 2. Reject new item not in before carry_items
+        out_new = ea.HANDLERS['j5JHKq6S']({}, {
+            'jQsE54Iz': [{'qo3PECw6': '1920101'}],
+            'nE7pV2wr': [{'jsvoa0I2': '0:106000100:2,1:106210100:1'}],
+        })
+        self.assertEqual(p.item_count(20, 106000100), 2)
+        self.assertNotIn('nE7pV2wr', out_new)
+
+        # 3. Reject duplicate disp_order
+        out_dup = ea.HANDLERS['j5JHKq6S']({}, {
+            'jQsE54Iz': [{'qo3PECw6': '1920101'}],
+            'nE7pV2wr': [{'jsvoa0I2': '0:106000100:1,0:106000100:0'}],
+        })
+        self.assertEqual(p.item_count(20, 106000100), 2)
+        self.assertNotIn('nE7pV2wr', out_dup)
+
+        # 4. Reject debit exceeding owned inventory
+        p.set_carry_items([{'disp_order': 0, 'item_id': 106000100, 'count': 5}])
+        out_over = ea.HANDLERS['j5JHKq6S']({}, {
+            'jQsE54Iz': [{'qo3PECw6': '1920101'}],
+            'nE7pV2wr': [{'jsvoa0I2': '0:106000100:0'}],
+        })
+        self.assertEqual(p.item_count(20, 106000100), 2)
+        self.assertNotIn('nE7pV2wr', out_over)
+
+        # 5. Skip when RM or Parade snapshot-based carry mode is active
+        p.set_carry_items([{'disp_order': 0, 'item_id': 106000100, 'count': 2}])
+        p.data['exvius_rm'] = {'run': True}
+        out_rm = ea.HANDLERS['j5JHKq6S']({}, {
+            'jQsE54Iz': [{'qo3PECw6': '1920101'}],
+            'nE7pV2wr': [{'jsvoa0I2': '0:106000100:1'}],
+        })
+        self.assertEqual(p.item_count(20, 106000100), 2)
+        self.assertNotIn('nE7pV2wr', out_rm)
+
+        p.data.pop('exvius_rm', None)
+        p.data['exvius_parade'] = {'active': {'mission': '12345'}}
+        out_par = ea.HANDLERS['j5JHKq6S']({}, {
+            'jQsE54Iz': [{'qo3PECw6': '1920101'}],
+            'nE7pV2wr': [{'jsvoa0I2': '0:106000100:1'}],
+        })
+        self.assertEqual(p.item_count(20, 106000100), 2)
+        self.assertNotIn('nE7pV2wr', out_par)
 
 
 if __name__ == '__main__':
