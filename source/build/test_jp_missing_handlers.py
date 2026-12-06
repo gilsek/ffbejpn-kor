@@ -79,8 +79,11 @@ def main():
         "crzI2bA5", "CY89mIdz", "oE5fmZN9", "D1gXmV3L", "5Rsp7xM6",
         "U8F0Q25i", "80R6BXUw", "k8ew94DN", "17LFJD0b", "0D9mpGUR",
         "1YnQM4iB", "1BpXP3Fs",
+        "ocP3A1FI", "Uq4gcH1s", "32YLaEmn", "mI0Q2YhW", "6PDhpa5T",
+        "HtR8XF4e", "P76LYXow", "qj63QmHE", "qAUzP3R6", "JsFd4b7j",
+        "9mM3eXgi", "L7K0ezU2", "jSe80Gx7", "BFf1nwh6", "79EVRjeM",
     }
-    check("HANDLERS covers the 17 target ids", set(H) == expected,
+    check("HANDLERS covers the 32 target ids", set(H) == expected,
           "missing=%s extra=%s" % (sorted(expected - set(H)), sorted(set(H) - expected)))
 
     # 2. Every handler returns a dict from spec=None and leaves the request untouched.

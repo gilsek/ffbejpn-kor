@@ -399,6 +399,9 @@ class TestNativeCrashGuardMetadata(unittest.TestCase):
             'crash_guard_vc_mix_dir_update',
             'crash_guard_unit_detail_push_item',
             'crash_guard_map_update_player_chip',
+            'crash_guard_map_char_update_anime_chip',
+            'crash_guard_map_event_update_chip',
+            'crash_guard_unit_detail_lb_name',
         )
         for h in expected:
             self.assertIn(h, by_handler)
@@ -1012,7 +1015,7 @@ class TestV021RewardParseAndClaimFixes(unittest.TestCase):
         build_txt = (REPO / 'build' / 'jp_offline_build.py').read_text(encoding='utf-8')
         m = re.search(r"RELEASE_VERSION_CODE\s*,\s*RELEASE_VERSION_NAME\s*=\s*\d+\s*,\s*'([^']+)'", build_txt)
         self.assertIsNotNone(m)
-        self.assertEqual(m.group(1), '0.2.1-hotfix2')
+        self.assertEqual(m.group(1), '0.2.1-hotfix3')
         self.assertNotEqual(jp_crash_report.APP_VERSION, '0.2.0')
         self.assertEqual(jp_crash_report.APP_VERSION, m.group(1))
 
@@ -1359,6 +1362,281 @@ class TestDungeonUpgradePrune(unittest.TestCase):
         for aid in ('1011', '1012', '1014', '1015', '1016'):
             self.assertNotIn(aid, art.get('by_area') or {})
             self.assertNotIn(aid + '01', art.get('by_dungeon') or {})
+
+
+class TestMissingJpEndpointsRoundtrip(unittest.TestCase):
+    """E2E AES HTTP/pipeline tests for DeleteUser, UltimaniaCodeIssue, and UserUnitStorageNameUpdate (D1 rowid 40)."""
+
+    @staticmethod
+    def _post_encrypted(url_token: str, req_id: str, enc_key: str, payload: dict) -> tuple[int, dict, dict]:
+        import io
+        import ffbe_crypto as fc
+
+        plain = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+        ct = fc.cbc_encrypt(fc.key16(enc_key), plain, fc.IV, double_pad=True)
+        env = {
+            'TEAYk6R1': {'z5hB3P01': req_id, 'ytHoz4E2': '1700000000000', '9K0Pzcpd': '11.0.0'},
+            't7n6cVWf': {'qrVcDe48': ct},
+        }
+        raw = json.dumps(env).encode('utf-8')
+
+        h = cs.Handler.__new__(cs.Handler)
+        h.path = f'/actionSymbol/{url_token}.php'
+        h.command = 'POST'
+        h.headers = {'Content-Length': str(len(raw))}
+        h.rfile = io.BytesIO(raw)
+        h.wfile = io.BytesIO()
+        h.client_address = ('127.0.0.1', 0)
+        captured = {'status': None}
+        h.send_response = lambda code, message=None: captured.__setitem__('status', code)
+        h.send_header = lambda k, v: None
+        h.end_headers = lambda: None
+        h.log_message = lambda *a, **kw: None
+        h._handle()
+
+        resp_env = json.loads(h.wfile.getvalue().decode('utf-8'))
+        resp_ct = (resp_env.get('t7n6cVWf') or {}).get('qrVcDe48', '')
+        dec_obj = {}
+        if resp_ct:
+            dec_raw = fc.cbc_decrypt(fc.key16(enc_key), resp_ct)
+            # capture_server uses FFBE double PKCS#7 padding; strip inner pad if present.
+            if dec_raw and 1 <= dec_raw[-1] <= 16 and dec_raw.endswith(bytes([dec_raw[-1]]) * dec_raw[-1]):
+                dec_raw = dec_raw[:-dec_raw[-1]]
+            dec_obj = json.loads(dec_raw.decode('utf-8'))
+        return captured['status'], resp_env, dec_obj
+
+    def test_01_endpoints_registered_and_preserved_across_load_endpoints(self):
+        import jp_missing_handlers as jmh
+
+        ep_json = UPSTREAM_SERVER / 'endpoints.json'
+        if not ep_json.is_file():
+            ep_json = REPO / 'build' / 'out' / 'ios_engine_runtime' / 'app' / 'endpoints.json'
+
+        by_reqid, by_token = fs.load_endpoints(str(ep_json))
+        by_reqid_cs, by_token_cs = cs.load_endpoints(str(ep_json))
+        for cls, token, enc, reqid in jmh.MISSING_ENDPOINTS:
+            self.assertEqual(by_reqid[reqid]['encode_key'], enc)
+            self.assertEqual(by_reqid[reqid]['url_token'], token)
+            self.assertEqual(by_reqid_cs[reqid]['encode_key'], enc)
+            self.assertTrue(any(e['request_id'] == reqid and e['encode_key'] == enc for e in by_token.get(token, [])))
+            self.assertTrue(any(e['request_id'] == reqid and e['encode_key'] == enc for e in by_token_cs.get(token, [])))
+            ep_by_id, how_id = fs.endpoint_for(f'/actionSymbol/{token}.php', reqid)
+            ep_by_tok, how_tok = fs.endpoint_for(f'/actionSymbol/{token}.php', None)
+            self.assertEqual(how_id, 'reqid')
+            self.assertEqual(ep_by_id['encode_key'], enc)
+            self.assertEqual(how_tok, 'url')
+            self.assertEqual(ep_by_tok['encode_key'], enc)
+
+    def test_02_delete_user_encrypted_roundtrip_returns_korean_notice_without_mutation(self):
+        import copy
+        p, _ = _fresh_player(gil=50000)
+        # Settle one-time lazy pipeline/groups initialization before snapshotting.
+        cs.reply_pipeline({'LhVz6aD2': [{}]}, reply_id='4kA1Ne05', plaintext='{}', mid=None, spec_key='4kA1Ne05')
+        p.dirty = False
+        before = copy.deepcopy(p.data)
+        status, env, dec = self._post_encrypted('G7JwXnFK', '5Rsp7xM6', '6E0Ia1Ss', {'LhVz6aD2': [{}]})
+        self.assertEqual(status, 200)
+        self.assertTrue((env.get('t7n6cVWf') or {}).get('qrVcDe48'), 'qrVcDe48 must not be empty')
+        self.assertIn('LhVz6aD2', dec)
+        self.assertIn('bCf65yoK', dec)
+        msg = dec['bCf65yoK'][0]
+        self.assertEqual(msg['D8aznm56'], '1')
+        self.assertEqual(msg['5oHZM9zK'], '2')
+        self.assertIn('오프라인', msg['Wk1v6upb'])
+        self.assertEqual(p.data, before)
+        self.assertFalse(p.dirty)
+
+    def test_03_ultimania_code_issue_encrypted_roundtrip_returns_korean_notice(self):
+        p, _ = _fresh_player(gil=50000)
+        status, env, dec = self._post_encrypted('2D3yLWcW', 'D1gXmV3L', '4ouG6AjK', {'LhVz6aD2': [{}]})
+        self.assertEqual(status, 200)
+        self.assertTrue((env.get('t7n6cVWf') or {}).get('qrVcDe48'), 'qrVcDe48 must not be empty')
+        self.assertIn('LhVz6aD2', dec)
+        self.assertIn('bCf65yoK', dec)
+        msg = dec['bCf65yoK'][0]
+        self.assertEqual(msg['D8aznm56'], '1')
+        self.assertEqual(msg['5oHZM9zK'], '2')
+        self.assertIn('오프라인', msg['Wk1v6upb'])
+
+    def test_04_unit_storage_name_update_encrypted_roundtrip_persists_name(self):
+        p, _ = _fresh_player(gil=50000)
+        status, env, dec = self._post_encrypted(
+            'vZPd0eTx',
+            '1ghJ8WpG',
+            'S40FI37Q',
+            {'n0uA2hzR': [{'QHFU1k43': '2', 'G4L0YIB2': '테스트보관함'}]},
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue((env.get('t7n6cVWf') or {}).get('qrVcDe48'), 'qrVcDe48 must not be empty')
+        self.assertIn('n0uA2hzR', dec)
+        self.assertEqual(dec['n0uA2hzR'][0]['QHFU1k43'], '2')
+        self.assertEqual(dec['n0uA2hzR'][0]['G4L0YIB2'], '테스트보관함')
+        self.assertEqual(p.data.get('unit_storage_names', {}).get('2'), '테스트보관함')
+
+
+class TestPartyLoadRefusalAndEndpointSweep(unittest.TestCase):
+    """Verify D1 rowid 41 (Q7jV6pno / 2y4BVhyj) Korean refusal and zero empty_cipher across all 230 requests."""
+
+    @staticmethod
+    def _ensure_endpoints_and_replies():
+        ios_app = REPO / 'build' / 'out' / 'ios_engine_runtime' / 'app'
+        ep_json = UPSTREAM_SERVER / 'endpoints.json'
+        if not ep_json.is_file():
+            ep_json = ios_app / 'endpoints.json'
+        resp_json = UPSTREAM_SERVER / 'responses.json'
+        if not resp_json.is_file():
+            resp_json = ios_app / 'responses.json'
+        by_reqid, by_token = fs.load_endpoints(str(ep_json))
+        fs.State.by_reqid, fs.State.by_token = by_reqid, by_token
+        fs.State.replies = json.loads(resp_json.read_text(encoding='utf-8'))
+
+    def test_01_party_load_missing_or_warehoused_unit_returns_korean_popup_and_nonempty_cipher(self):
+        self._ensure_endpoints_and_replies()
+        p, _ = _fresh_player(gil=50000)
+        uid_keep = p.data['roster'][0]['instance_id']
+        uid_drop = p.data['roster'][1]['instance_id']
+        deck0_id = str(p.data['party']['decks'][0]['id'])
+
+        # Save party slot 0:1 containing both units.
+        save_payload = {
+            'b7Ay4Ju8': [{
+                'YLi31qam': '1',
+                'o0T4S52k': '0',
+                'xBi3L6yR': '1',
+                'r21y0YzS': deck0_id,
+                'G4L0YIB2': 'SavedParty',
+                '2A6fYiEC': f'1:0:{uid_keep},0:1:{uid_drop}',
+                'w1JG7i9j': f'{uid_keep}:0,{uid_drop}:0',
+                'XZ4Kh7Ic': '',
+                '93Y6evuT': '',
+                '80NUYFMJ': '',
+                '2c8nqLrM': '',
+                'nQ1iAGf3': '',
+            }],
+        }
+        save_out = ea.HANDLERS['CE98eghN'](None, save_payload)
+        self.assertIn('0wV1vDmK', save_out)
+
+        load_payload = {
+            'b7Ay4Ju8': [{
+                'YLi31qam': '1',
+                'o0T4S52k': '0',
+                'xBi3L6yR': '1',
+                'r21y0YzS': deck0_id,
+            }],
+        }
+
+        # Case A: second unit moved to unit storage warehouse (storage_state = 1)
+        p.data['roster'][1]['storage_state'] = 1
+        status_w, env_w, dec_w = TestMissingJpEndpointsRoundtrip._post_encrypted(
+            '2y4BVhyj', 'Q7jV6pno', '7zcaE16T', load_payload
+        )
+        self.assertEqual(status_w, 200)
+        self.assertTrue((env_w.get('t7n6cVWf') or {}).get('qrVcDe48'), 'warehoused party load must not emit empty_cipher')
+        self.assertIn('LhVz6aD2', dec_w)
+        self.assertIn('bCf65yoK', dec_w)
+        self.assertNotIn('B71MekS8', dec_w)
+        msg_w = dec_w['bCf65yoK'][0]
+        self.assertEqual(msg_w['D8aznm56'], '1')
+        self.assertEqual(msg_w['5oHZM9zK'], '2')
+        self.assertIn('보관함', msg_w['Wk1v6upb'])
+
+        # Case B: second unit sold / fused / removed completely from roster
+        p.data['roster'] = [u for u in p.data['roster'] if str(u['instance_id']) != str(uid_drop)]
+        status_r, env_r, dec_r = TestMissingJpEndpointsRoundtrip._post_encrypted(
+            '2y4BVhyj', 'Q7jV6pno', '7zcaE16T', load_payload
+        )
+        self.assertEqual(status_r, 200)
+        self.assertTrue((env_r.get('t7n6cVWf') or {}).get('qrVcDe48'), 'removed-unit party load must not emit empty_cipher')
+        self.assertIn('LhVz6aD2', dec_r)
+        self.assertIn('bCf65yoK', dec_r)
+        self.assertNotIn('B71MekS8', dec_r)
+        msg_r = dec_r['bCf65yoK'][0]
+        self.assertEqual(msg_r['D8aznm56'], '1')
+        self.assertEqual(msg_r['5oHZM9zK'], '2')
+        self.assertIn('보유하지 않거나', msg_r['Wk1v6upb'])
+
+        # Case C: empty body ("") and missing slot also return non-empty Korean refusal without B71MekS8
+        out_empty = cs.reply_pipeline(None, 'Q7jV6pno', '', '1', None)
+        self.assertIsInstance(out_empty, dict)
+        self.assertIn('bCf65yoK', out_empty)
+        self.assertIn('LhVz6aD2', out_empty)
+        self.assertNotIn('B71MekS8', out_empty)
+        self.assertEqual(out_empty['bCf65yoK'][0]['5oHZM9zK'], '2')
+
+        # Case D: CE98eghN (PartyRegisterSlotSave) refusal also carries bCf65yoK (cmd=2) and omits B71MekS8
+        out_save_refuse = cs.reply_pipeline(None, 'CE98eghN', json.dumps(save_payload), '1', None)
+        self.assertIsInstance(out_save_refuse, dict)
+        self.assertIn('bCf65yoK', out_save_refuse)
+        self.assertIn('LhVz6aD2', out_save_refuse)
+        self.assertNotIn('B71MekS8', out_save_refuse)
+        self.assertEqual(out_save_refuse['bCf65yoK'][0]['5oHZM9zK'], '2')
+
+    def test_02_refusal_fallback_carries_bCf65yoK_without_B71MekS8_and_preserves_empty_dict_acks(self):
+        self._ensure_endpoints_and_replies()
+        refused_rids = (
+            'dZA90j5s',  # TowerStartRequest
+            'eHY7X8Nn',  # RbStartRequest
+            '4uCSA3ko',  # ClsmStartRequest
+            'oj76TPS2',  # GloryMissionStartRequest
+            '7tWdn9zH',  # SacrificeRequest
+            'x94MnujU',  # NvSacrificeRequest
+            'Q7jV6pno',  # PartyRegisterSlotLoadRequest
+            'CE98eghN',  # PartyRegisterSlotSaveRequest
+        )
+        for rid in refused_rids:
+            _fresh_player(gil=50000)
+            for pt in ('{}', ''):
+                res = cs.reply_pipeline(None, rid, pt, '1', None)
+                self.assertIsInstance(res, dict, f'{rid} ({pt!r}) must return dict')
+                self.assertIn('bCf65yoK', res, f'{rid} ({pt!r}) refusal must include bCf65yoK')
+                self.assertEqual(res['bCf65yoK'][0]['5oHZM9zK'], '2', f'{rid} ({pt!r}) cmd must be "2"')
+                self.assertNotIn('B71MekS8', res, f'{rid} ({pt!r}) refusal must NOT project B71MekS8')
+
+        # Intentional {} acks (capture_server encrypts json.dumps({}) -> non-empty qrVcDe48) must NOT be intercepted
+        for ack_rid in ('pC3a2JWU', '2G7ZVs4A'):
+            _fresh_player(gil=50000)
+            res = cs.reply_pipeline(None, ack_rid, '{}', '1', None)
+            self.assertEqual(res, {}, f'{ack_rid} intentional empty-dict ack must stay {{}}')
+
+        # Direct _safe_refuse (eae/eaa) and jp_explore refusal must NOT call apply_to_reply / project B71MekS8
+        import exvius_actions_arena as eaa
+        import exvius_actions_expedition as eae
+        _fresh_player(gil=50000)
+        for fn in (eae._refuse, eaa._refuse):
+            r = fn(None, 'frozen player; action refused')
+            self.assertIn('bCf65yoK', r)
+            self.assertEqual(r['bCf65yoK'][0]['5oHZM9zK'], '2')
+            self.assertNotIn('B71MekS8', r)
+        r_exp = ea.HANDLERS['FR4ISN7P'](None, {})
+        self.assertIn('bCf65yoK', r_exp)
+        self.assertEqual(r_exp['bCf65yoK'][0]['5oHZM9zK'], '2')
+        self.assertNotIn('B71MekS8', r_exp)
+
+    def test_03_all_230_client_requests_never_return_none(self):
+        self._ensure_endpoints_and_replies()
+        rt = json.loads((REPO / 'translations' / 'reports' / 'request_tables.json').read_text(encoding='utf-8'))
+        all_reqs = {}
+        for src in ('g900', 'jp1100'):
+            for cls, info in rt[src].items():
+                all_reqs[cls] = info
+        self.assertEqual(len(all_reqs), 230)
+
+        failures = []
+        for cls, info in sorted(all_reqs.items()):
+            _fresh_player(gil=50000)
+            req_id = info['getRequestID']
+            spec = fs.State.replies.get(req_id)
+            key = req_id if spec is not None else None
+            for pt in ('{}', ''):
+                try:
+                    out = cs.reply_pipeline(spec, req_id, pt, '1', key)
+                except Exception as exc:  # noqa: BLE001
+                    failures.append((cls, req_id, pt, f'EXC:{type(exc).__name__}:{exc}'))
+                    continue
+                if not isinstance(out, dict):
+                    failures.append((cls, req_id, pt, repr(out)))
+        self.assertEqual(failures, [], f'Non-None reply sweep failures ({len(failures)}): {failures[:10]}')
 
 
 if __name__ == '__main__':

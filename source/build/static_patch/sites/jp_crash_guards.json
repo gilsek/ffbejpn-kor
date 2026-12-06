@@ -166,5 +166,26 @@
     "symbol": "_ZN15BattleUnitSkill10getSkillIDEv",
     "kind": "replace",
     "note": "Defense-in-depth NULL this guard on BattleUnitSkill::getSkillID (4B branch on 0x1328a6c; ret+setSkillID untouched)"
+  },
+  {
+    "handler": "crash_guard_map_char_update_anime_chip",
+    "offset": "0x157403c",
+    "kind": "attach",
+    "expect": "0x3607f276",
+    "note": "MapCharacter::updateAnime tbz w22, #0, 0x1573e88 (x19=self, x23=m_mapData); clear w22 when MapChipData* is NULL or OOB"
+  },
+  {
+    "handler": "crash_guard_map_event_update_chip",
+    "offset": "0x1577ae0",
+    "kind": "attach",
+    "expect": "0x36000c00",
+    "note": "MapEventData::update tbz w0, #0, 0x1577c60 (x19=self); clear w0 when m_mapData or MapChipData* is NULL or OOB"
+  },
+  {
+    "handler": "crash_guard_unit_detail_lb_name",
+    "offset": "0x1682f64",
+    "kind": "attach",
+    "expect": "0x910303e0",
+    "note": "UnitDetailObj::setLayout add x0, sp, #0xc0 before bl std::string::basic_string(x1=x25+0x48); substitute empty std::string when LimitBurstMst* (x25) is NULL"
   }
 ]

@@ -1016,6 +1016,8 @@ def install(server):
     cs.reply_pipeline = _sync_home_badges
     pl.reply_pipeline = _sync_home_badges
     install_vision_card_live_sync(server)
+    install_field_character_id(server)
+    install_nonempty_reply_guard(server)
     import os as _os
     if _os.environ.get('EXVIUS_DEV_HOT_RELOAD') != '1':
         try:
@@ -7118,11 +7120,6 @@ _APPEND_ENHANCE_DROPS = {
     '2290602': '20:270003400:4:100,20:270003500:2:100',  # 守り
     '2290702': '20:270003900:4:100,20:270004000:2:100',  # 癒し
     '2290802': '20:270004400:4:100,20:270004500:2:100',  # 支援
-    # 魔石の間 2-element (2111104~2111107): add missing counterpart 超魔石 x2 + 幻鉱
-    '2111104': '20:107003100:2:100,20:106210600:20:100,20:106210700:20:100,20:106210200:10:100',  # 黒の超魔石 + 白幻鉱 + 黒幻鉱 + 幻鉱
-    '2111105': '20:107002900:2:100,20:106210500:20:100,20:106210900:20:100,20:106210200:10:100',  # 緑の超魔石 + 緑幻鉱 + 橙幻鉱 + 幻鉱
-    '2111106': '20:107003200:2:100,20:106210800:20:100,20:106210400:20:100,20:106210200:10:100',  # 黄の超魔石 + 黄幻鉱 + 青幻鉱 + 幻鉱
-    '2111107': '20:107003400:2:100,20:106210300:20:100,20:106211000:20:100,20:106210200:10:100',  # 紫の超魔石 + 赤幻鉱 + 紫幻鉱 + 幻鉱
     # 輝石の間 HARD (22801..22806, stages 02/04/06/08): add 大輝石 x3
     **{
         f'2280{elem}0{st}': f'20:{item}:3:100'
@@ -7136,6 +7133,77 @@ _APPEND_ENHANCE_DROPS = {
         )
         for st in (2, 4, 6, 8)
     },
+}
+
+# 魔石の間 (2111101~2111107): exact per-run target totals across all waves (v0.2.1-hotfix3 offline buff).
+# Applied by topping up / merging into the last wave so wave 1~3 drops + wave 4 sum cleanly to round totals
+# with zero duplicate item IDs inside any wave.
+_ALL_8_MAGICITE_IDS = (
+    '107001100', '107001200', '107001300', '107001400',
+    '107001500', '107002100', '107002200', '107002300',
+)
+_ALL_8_MEGACITE_IDS = (
+    '107001600', '107001700', '107001800', '107001900',
+    '107002000', '107002400', '107002500', '107002600',
+)
+_ENHANCE_DROP_TARGETS = {
+    # 초급 (5 EN): 마석 조각 15 + 마석 10 + 무색 환광석 5
+    '2111101': (
+        ('20', '107000100', 15),
+        ('20', '107000200', 10),
+        ('20', '106210200', 5),
+    ),
+    # 중급 (10 EN): 마석 15 + 8색 마석 각 5 + 무색 환광석 10
+    '2111102': (
+        ('20', '107000200', 15),
+        *(('20', iid, 5) for iid in _ALL_8_MAGICITE_IDS),
+        ('20', '106210200', 10),
+    ),
+    # 상급 (15 EN): 8색 대마석 각 5 + 무색 환광석 20 (waves 1~3 native 8색 마석 각 3 유지)
+    '2111103': (
+        *(('20', iid, 5) for iid in _ALL_8_MEGACITE_IDS),
+        ('20', '106210200', 20),
+    ),
+    # 백·흑 (20 EN): 백/흑 초마석 각 20 + 백/흑 대마석 각 15 + 백/흑 환광석 각 60 + 무색 환광석 40
+    '2111104': (
+        ('20', '107003000', 20),  # 白の超魔石
+        ('20', '107003100', 20),  # 黒の超魔石
+        ('20', '107001900', 15),  # 白の大魔石
+        ('20', '107002000', 15),  # 黒の大魔石
+        ('20', '106210600', 60),  # 白幻鉱
+        ('20', '106210700', 60),  # 黒幻鉱
+        ('20', '106210200', 40),  # 幻鉱
+    ),
+    # 녹·등 (20 EN): 녹/등 초마석 각 20 + 녹/등 대마석 각 15 + 녹/등 환광석 각 60 + 무색 환광석 40
+    '2111105': (
+        ('20', '107002900', 20),  # 緑の超魔石
+        ('20', '107003300', 20),  # 橙の超魔石
+        ('20', '107001800', 15),  # 緑の大魔石
+        ('20', '107002500', 15),  # 橙の大魔石
+        ('20', '106210500', 60),  # 緑幻鉱
+        ('20', '106210900', 60),  # 橙幻鉱
+        ('20', '106210200', 40),  # 幻鉱
+    ),
+    # 황·청 (20 EN): 황/청 초마석 각 20 + 황/청 대마석 각 15 + 황/청 환광석 각 60 + 무색 환광석 40
+    '2111106': (
+        ('20', '107003200', 20),  # 黄の超魔石
+        ('20', '107002800', 20),  # 青の超魔石
+        ('20', '107002400', 15),  # 黄の大魔石
+        ('20', '107001700', 15),  # 青の大魔石
+        ('20', '106210800', 60),  # 黄幻鉱
+        ('20', '106210400', 60),  # 青幻鉱
+        ('20', '106210200', 40),  # 幻鉱
+    ),
+    # 적·자 (20 EN): 적/자 초마석 각 20 + 적/자 대마석 각 15 + 적/자 환광석 각 60 + 무색 환광석 40
+    '2111107': (
+        ('20', '107002700', 20),  # 赤の超魔石
+        ('20', '107003400', 20),  # 紫の超魔石
+        ('20', '107001600', 15),  # 赤の大魔石
+        ('20', '107002600', 15),  # 紫の大魔石
+        ('20', '106210300', 60),  # 赤幻鉱
+        ('20', '106211000', 60),  # 紫幻鉱
+        ('20', '106210200', 40),  # 幻鉱
+    ),
 }
 
 _PER_WAVE_ENHANCE_DROPS = frozenset({'8180101'})
@@ -7298,26 +7366,74 @@ def install_dungeon_key_drops(server):
                                 row.pop('9BetM2Ds', None)
                         spec['y35YvQjZ'] = new_rows
                 else:
-                    append_drop = _APPEND_ENHANCE_DROPS.get(mid_str)
-                    if append_drop:
-                        existing_ids = {
-                            ':'.join(tok.strip().split(':')[:2])
-                            for r in rows if isinstance(r, dict)
-                            for tok in str(r.get('9BetM2Ds') or '').split(',')
-                            if tok.strip()
-                        }
-                        extra = [
-                            tok for tok in append_drop.split(',')
-                            if ':'.join(tok.split(':')[:2]) not in existing_ids
-                        ]
-                        if extra:
-                            spec = dict(spec)
-                            new_rows = [dict(r) if isinstance(r, dict) else r for r in rows]
-                            target_idx = _last_wave_idx(new_rows)
-                            if isinstance(new_rows[target_idx], dict):
-                                cur = str(new_rows[target_idx].get('9BetM2Ds') or '').strip()
-                                new_rows[target_idx]['9BetM2Ds'] = (cur + ',' if cur else '') + ','.join(extra)
-                            spec['y35YvQjZ'] = new_rows
+                    target_drops = _ENHANCE_DROP_TARGETS.get(mid_str)
+                    if target_drops:
+                        spec = dict(spec)
+                        new_rows = [dict(r) if isinstance(r, dict) else r for r in rows]
+                        target_idx = _last_wave_idx(new_rows)
+                        if isinstance(new_rows[target_idx], dict):
+                            prior_counts = {}
+                            for i, r in enumerate(new_rows):
+                                if i == target_idx or not isinstance(r, dict):
+                                    continue
+                                for tok in str(r.get('9BetM2Ds') or '').split(','):
+                                    ps = tok.strip().split(':')
+                                    if len(ps) >= 3 and ps[2].isdigit():
+                                        k = (ps[0], ps[1])
+                                        prior_counts[k] = prior_counts.get(k, 0) + int(ps[2])
+                            last_tokens = []
+                            last_idx = {}
+                            for tok in str(new_rows[target_idx].get('9BetM2Ds') or '').split(','):
+                                tok = tok.strip()
+                                if not tok:
+                                    continue
+                                ps = tok.split(':')
+                                if len(ps) >= 3:
+                                    k = (ps[0], ps[1])
+                                    if k not in last_idx:
+                                        last_idx[k] = len(last_tokens)
+                                        last_tokens.append(ps)
+                                    elif ps[2].isdigit() and last_tokens[last_idx[k]][2].isdigit():
+                                        last_tokens[last_idx[k]][2] = str(int(last_tokens[last_idx[k]][2]) + int(ps[2]))
+                            for cat, iid, target_total in target_drops:
+                                need = int(target_total) - prior_counts.get((cat, iid), 0)
+                                if need <= 0:
+                                    continue
+                                k = (cat, iid)
+                                if k in last_idx:
+                                    ps = last_tokens[last_idx[k]]
+                                    cur_cnt = int(ps[2]) if ps[2].isdigit() else 0
+                                    ps[2] = str(max(cur_cnt, need))
+                                    if len(ps) >= 4:
+                                        ps[3] = '100'
+                                    else:
+                                        ps.append('100')
+                                else:
+                                    last_idx[k] = len(last_tokens)
+                                    last_tokens.append([cat, iid, str(need), '100'])
+                            new_rows[target_idx]['9BetM2Ds'] = ','.join(':'.join(ps) for ps in last_tokens)
+                        spec['y35YvQjZ'] = new_rows
+                    else:
+                        append_drop = _APPEND_ENHANCE_DROPS.get(mid_str)
+                        if append_drop:
+                            existing_ids = {
+                                ':'.join(tok.strip().split(':')[:2])
+                                for r in rows if isinstance(r, dict)
+                                for tok in str(r.get('9BetM2Ds') or '').split(',')
+                                if tok.strip()
+                            }
+                            extra = [
+                                tok for tok in append_drop.split(',')
+                                if ':'.join(tok.split(':')[:2]) not in existing_ids
+                            ]
+                            if extra:
+                                spec = dict(spec)
+                                new_rows = [dict(r) if isinstance(r, dict) else r for r in rows]
+                                target_idx = _last_wave_idx(new_rows)
+                                if isinstance(new_rows[target_idx], dict):
+                                    cur = str(new_rows[target_idx].get('9BetM2Ds') or '').strip()
+                                    new_rows[target_idx]['9BetM2Ds'] = (cur + ',' if cur else '') + ','.join(extra)
+                                spec['y35YvQjZ'] = new_rows
         return orig_roll_drops(spec, mid=mid, is_battle_bundle=is_battle_bundle)
 
     roll_drops._jp_key_drops_wrapped = True
@@ -9525,3 +9641,316 @@ def install_vision_card_live_sync(server=None):
         cs.reply_pipeline = _sync_vision_cards_live
         pl.reply_pipeline = _sync_vision_cards_live
         print('JP compat: Vision Card live-sync (4hPYneL3/ap9do2GX + unique user_vc_id) enabled', flush=True)
+
+
+# --- Field player character ID synchronization (`LhVz6aD2.GBjEs49R`) ---------------------------------------
+# JP 11.0.0 client `UserInfoResponse::readParam` reads `LhVz6aD2[0].GBjEs49R` into `UserInfo::characterId`
+# (offset +0x170; "0" normalizes to "1"). `MapManager::setPlayer` spawns `MapParty::activeCharacter` using
+# `UserInfo::characterId`, and `MapScriptData::getActor()` resolves `actorType == 0` opcodes (0x07 move/warp,
+# 0x0b dir, 0x0c visible, 0x46 emote, 0x09 camera) by character ID in `MapParty`. When `GBjEs49R` is never
+# sent (stays "1" Rain), Season 2-4 / event `map.bin` scripts that target protagonist `12` (Lasswell 2nd),
+# `18` (Raegen 2nd), `33` (3rd Fina), or `50` (4th Rain) spawn an inactive ghost at (0,0) instead of moving
+# the active player -- e.g. Naturia (`13102`, `550320200.cpk` `tarzan_l`) freezes/fails to cross the vine to
+# Leviathan's Shrine switch. Every emitted ID is verified against `F_CHARACTER_MST` and `map_common.cpk`.
+_WORLD_DEFAULT_CHARACTER_ID = {
+    '3': '12',  # Season 2 Paladia: Lasswell 2nd (ラスウェル2nd)
+    '4': '33',  # Season 3 Farplane: 3rd Fina (3rdフィーナ)
+    '5': '50',  # Season 4 Levonia Part 1: 4th Rain (4thレイン)
+    '6': '50',  # Season 4 Levonia Part 2: 4th Rain
+    '7': '50',  # Season 5 Lapis: 4th Rain
+}
+
+# World 3 (Season 2) towns whose `map.bin` scripts target Raegen 2nd (`18`) instead of Lasswell 2nd (`12`).
+_TOWN_CHARACTER_ID_OVERRIDES = {
+    '12104': '18',  # ドルムドリー工場都市 (550220400.cpk)
+    '13101': '18',  # エスタヴィラの都 (550320100.cpk)
+    '13104': '18',  # テュケの町 (550320400.cpk)
+    '14201': '18',  # 灰の街アナベス (550420100.cpk)
+    '14203': '18',  # イルテアの町 (550420300.cpk)
+    '14204': '18',  # 失意の都ヘレスティア (550420400.cpk)
+}
+
+# Missions whose `map.bin` scripts target a specific non-default protagonist (audited across all 448
+# Y4VoF8yu==2 explorations and all map.bin-bearing story/Vortex CPKs).
+_MISSION_CHARACTER_ID_OVERRIDES = {
+    # World 3 (Season 2) Raegen-team explorations:
+    '11211706': '18',  # ジオールバリア発生施設・探索 (550210900.cpk)
+    '11311506': '18',  # エネルギー変換施設・探索 (550310800.cpk)
+    '11420806': '18',  # ルーンフェリア城・探索 (550410600.cpk)
+    # World 2 (Vortex) event explorations authored for Lasswell 2nd (`12`):
+    '7490101': '12',   # 化生のプリンセス(HARD) (749010100.cpk)
+    '7490102': '12',   # 化生のプリンセス(EASY) (749010100.cpk)
+    '63440101': '12',  # 化生のプリンセス・探索 (749010100.cpk)
+    '7540101': '12',   # アレクサンドリア城脱出(HARD) (754010100.cpk)
+    '7540102': '12',   # アレクサンドリア城脱出(EASY) (754010100.cpk)
+    '7590101': '12',   # ガガゼト山・探索(HARD) (759010100.cpk)
+    '7590102': '12',   # ガガゼト山・探索(EASY) (759010100.cpk)
+    '7640101': '12',   # グランス城・探索(HARD) (764010100.cpk)
+    '7640102': '12',   # グランス城・探索(EASY) (764010100.cpk)
+    '7690101': '12',   # 大砂海ナム・エンサ・探索(HARD) (769010100.cpk)
+    '7690102': '12',   # 大砂海ナム・エンサ・探索(EASY) (769010100.cpk)
+    '7790101': '12',   # ニブル山・探索(HARD) (779010100.cpk)
+    '7790102': '12',   # ニブル山・探索(EASY) (779010100.cpk)
+    # World 2 (Vortex) event exploration authored for 3rd Fina (`33`):
+    '30870101': '33',  # ルナティックパンドラ・探索HARD (3087010100.cpk)
+    '30870102': '33',  # ルナティックパンドラ・探索EASY (3087010100.cpk)
+}
+
+_FIELD_CHAR_TOWN_IN = '8EYGrg76'         # TownInRequest (JcxS6A8N[0].Gh92V3Tx)
+_FIELD_CHAR_TOWN_OUT = 'sJcMPy04'        # TownOutRequest (reset to "1")
+_FIELD_CHAR_MISSION_START = '29JRaDbd'   # MissionStartRequest (jQsE54Iz[0].qo3PECw6)
+_FIELD_CHAR_WAVE_START = 'BSq28mwY'      # MissionWaveStartRequest (jQsE54Iz[0].qo3PECw6)
+_FIELD_CHAR_MISSION_CONT = 'LuCN4tU5'    # MissionContinueRequest (jQsE54Iz[0].qo3PECw6)
+_FIELD_CHAR_RESOURCE_LOAD = 'jnw49dUq'   # ResourceLoad (1zTjkp5B[0].6uIYE15X / jQsE54Iz[0].qo3PECw6)
+
+
+def _parse_req_dict(plaintext):
+    import json as _json
+    if isinstance(plaintext, dict):
+        return plaintext
+    if not isinstance(plaintext, str) or not plaintext:
+        return {}
+    try:
+        obj = _json.JSONDecoder().raw_decode(plaintext.lstrip())[0]
+        return obj if isinstance(obj, dict) else {}
+    except (ValueError, TypeError):
+        return {}
+
+
+def _req_field(req: dict, group: str, key: str) -> str:
+    rows = req.get(group)
+    if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+        val = rows[0].get(key)
+        if val is not None:
+            return str(val).strip()
+    return ''
+
+
+def field_character_id_for_town(town_id) -> str:
+    """Return the verified `F_CHARACTER_MST.GBjEs49R` player character ID for a town (default '1')."""
+    tid = str(town_id or '').strip()
+    if not tid:
+        return '1'
+    ov = _TOWN_CHARACTER_ID_OVERRIDES.get(tid)
+    if ov:
+        return ov
+    try:
+        from player_state import _load_ndjson
+        row = _load_ndjson('F_TOWN_MST.ndjson', 'Gh92V3Tx').get(tid)
+        if isinstance(row, dict):
+            wid = str(row.get('9Pb24aSy') or '').strip()
+            return _WORLD_DEFAULT_CHARACTER_ID.get(wid, '1')
+    except Exception:  # noqa: BLE001
+        pass
+    return '1'
+
+
+def field_character_id_for_mission(mission_id) -> str:
+    """Return the verified `F_CHARACTER_MST.GBjEs49R` player character ID for a mission (default '1')."""
+    mid = str(mission_id or '').strip()
+    if not mid:
+        return '1'
+    ov = _MISSION_CHARACTER_ID_OVERRIDES.get(mid)
+    if ov:
+        return ov
+    try:
+        from player_state import _load_ndjson
+        row = _load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6').get(mid)
+        if isinstance(row, dict):
+            wid = str(row.get('9Pb24aSy') or '').strip()
+            return _WORLD_DEFAULT_CHARACTER_ID.get(wid, '1')
+    except Exception:  # noqa: BLE001
+        pass
+    return '1'
+
+
+def _resolve_field_character_id(reply_id, plaintext=None, mid=None):
+    """Determine `GBjEs49R` to inject on town/mission entry/exit/load replies, or None if not applicable."""
+    rid = str(reply_id or '')
+    if rid == _FIELD_CHAR_TOWN_IN:
+        req = _parse_req_dict(plaintext)
+        tid = _req_field(req, 'JcxS6A8N', 'Gh92V3Tx') or _req_field(req, '1zTjkp5B', '6uIYE15X')
+        return field_character_id_for_town(tid)
+    if rid == _FIELD_CHAR_TOWN_OUT:
+        return '1'
+    if rid in (_FIELD_CHAR_MISSION_START, _FIELD_CHAR_WAVE_START):
+        req = _parse_req_dict(plaintext)
+        mission_id = (
+            str(mid or '').strip()
+            or _req_field(req, 'jQsE54Iz', 'qo3PECw6')
+            or _req_field(req, '1zTjkp5B', '6uIYE15X')
+        )
+        return field_character_id_for_mission(mission_id)
+    if rid == _FIELD_CHAR_MISSION_CONT:
+        req = _parse_req_dict(plaintext)
+        mission_id = str(mid or '').strip() or _req_field(req, 'jQsE54Iz', 'qo3PECw6')
+        if not mission_id:
+            return None
+        return field_character_id_for_mission(mission_id)
+    if rid == _FIELD_CHAR_RESOURCE_LOAD:
+        req = _parse_req_dict(plaintext)
+        loc = (
+            _req_field(req, '1zTjkp5B', '6uIYE15X')
+            or _req_field(req, 'jQsE54Iz', 'qo3PECw6')
+            or str(mid or '').strip()
+        )
+        if not loc:
+            return None
+        if loc in _TOWN_CHARACTER_ID_OVERRIDES:
+            return _TOWN_CHARACTER_ID_OVERRIDES[loc]
+        if loc in _MISSION_CHARACTER_ID_OVERRIDES:
+            return _MISSION_CHARACTER_ID_OVERRIDES[loc]
+        try:
+            from player_state import _load_ndjson
+            trow = _load_ndjson('F_TOWN_MST.ndjson', 'Gh92V3Tx').get(loc)
+            if isinstance(trow, dict):
+                return _WORLD_DEFAULT_CHARACTER_ID.get(str(trow.get('9Pb24aSy') or '').strip(), '1')
+            mrow = _load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6').get(loc)
+            if isinstance(mrow, dict):
+                return _WORLD_DEFAULT_CHARACTER_ID.get(str(mrow.get('9Pb24aSy') or '').strip(), '1')
+        except Exception:  # noqa: BLE001
+            pass
+        return None
+    return None
+
+
+def install_field_character_id(server=None):
+    """Synchronize `LhVz6aD2[0].GBjEs49R` on TownIn/TownOut/MissionStart/MissionContinue/ResourceLoad replies."""
+    import capture_server as cs
+    import ffbe_pipeline as pl
+
+    if getattr(cs.reply_pipeline, '_jp_field_char_id_wrapped', False):
+        return
+    inner_pipeline = cs.reply_pipeline
+
+    def _sync_field_character_id(spec, *args, **kwargs):
+        out = inner_pipeline(spec, *args, **kwargs)
+        if not isinstance(out, dict) or not out:
+            return out
+        reply_id = kwargs.get('reply_id')
+        plaintext = kwargs.get('plaintext')
+        mid = kwargs.get('mid')
+        if reply_id is None and len(args) >= 1:
+            reply_id = args[0]
+        if plaintext is None and len(args) >= 2:
+            plaintext = args[1]
+        if mid is None and len(args) >= 3:
+            mid = args[2]
+        cid = _resolve_field_character_id(reply_id, plaintext=plaintext, mid=mid)
+        if not cid:
+            return out
+        out = dict(out)
+        existing = out.get('LhVz6aD2')
+        if isinstance(existing, list) and existing and isinstance(existing[0], dict):
+            rows = [dict(r) if isinstance(r, dict) else r for r in existing]
+            rows[0]['GBjEs49R'] = cid
+            out['LhVz6aD2'] = rows
+        else:
+            out['LhVz6aD2'] = [{'GBjEs49R': cid}]
+        return out
+
+    _sync_field_character_id._jp_field_char_id_wrapped = True
+    cs.reply_pipeline = _sync_field_character_id
+    pl.reply_pipeline = _sync_field_character_id
+    print(
+        'JP compat: field character ID sync (GBjEs49R) enabled '
+        f'(worlds={len(_WORLD_DEFAULT_CHARACTER_ID)}, town_ov={len(_TOWN_CHARACTER_ID_OVERRIDES)}, '
+        f'mission_ov={len(_MISSION_CHARACTER_ID_OVERRIDES)})',
+        flush=True,
+    )
+
+
+# --- Outermost non-empty reply safety net (prevents LocalLoad:empty_cipher / -3997) ------------------------
+_FALLBACK_REFUSAL_MESSAGES = {
+    'Q7jV6pno': '저장된 파티를 불러올 수 없습니다.',
+    'CE98eghN': '파티를 저장할 수 없습니다.',
+    'w6Z9a6tD': '구매할 수 없는 상품입니다.',
+}
+
+
+def install_nonempty_reply_guard(server=None):
+    """Eliminate None replies across client endpoints (prevents empty_cipher -> -3997).
+
+    In capture_server.py, `{}` already encrypts to a non-empty cipher (`json.dumps({}) == "{}"`);
+    only `out is None` yields `qrVcDe48 == ""`. Intentional `{}` replies (e.g. NoticeReadUpdateRequest
+    `pC3a2JWU`, SpChallengeRewardGetRequest `2G7ZVs4A`) are therefore left untouched, while `out is None`
+    returns a lightweight `LhVz6aD2` + `bCf65yoK` refusal without calling `player.apply_to_reply` (no
+    `B71MekS8` full-roster projection).
+    """
+    import capture_server as cs
+    import exvius_actions as ea
+    import ffbe_pipeline as pl
+    import ffbe_player as fp
+    import ffbe_state as fs
+
+    # 1. Guard serve_lapis_shop (BundlePurchaseRequest w6Z9a6tD) against ValueError on empty/unknown offer.
+    if hasattr(fp, 'serve_lapis_shop') and not getattr(fp.serve_lapis_shop, '_jp_safe_lapis_wrapped', False):
+        _orig_lapis_shop = fp.serve_lapis_shop
+
+        def _safe_lapis_shop(spec, reply_id, plaintext):
+            try:
+                return _orig_lapis_shop(spec, reply_id, plaintext)
+            except ValueError as exc:
+                if str(reply_id or '') == 'w6Z9a6tD':
+                    fs._note(f'serve_lapis_shop refused w6Z9a6tD: {exc}')
+                    out = dict(spec) if isinstance(spec, dict) else {}
+                    out.setdefault('LhVz6aD2', [{}])
+                    out['bCf65yoK'] = [{
+                        'D8aznm56': '1',
+                        '5oHZM9zK': '2',
+                        'Wk1v6upb': _FALLBACK_REFUSAL_MESSAGES['w6Z9a6tD'],
+                        '8o6GLMTw': '',
+                    }]
+                    return out
+                raise
+
+        _safe_lapis_shop._jp_safe_lapis_wrapped = True
+        fp.serve_lapis_shop = _safe_lapis_shop
+        if hasattr(pl, 'serve_lapis_shop'):
+            pl.serve_lapis_shop = _safe_lapis_shop
+
+    # 2. Guard exvius_actions.serve_actions when plaintext is empty/whitespace so registered handlers still run.
+    if hasattr(ea, 'serve_actions') and not getattr(ea.serve_actions, '_jp_empty_pt_wrapped', False):
+        _orig_serve_actions = ea.serve_actions
+
+        def _safe_serve_actions(spec, reply_id, plaintext):
+            if (plaintext is None or (isinstance(plaintext, str) and not plaintext.strip())) and ea._all_handlers().get(str(reply_id)) is not None:
+                return _orig_serve_actions(spec, reply_id, '{}')
+            return _orig_serve_actions(spec, reply_id, plaintext)
+
+        _safe_serve_actions._jp_empty_pt_wrapped = True
+        ea.serve_actions = _safe_serve_actions
+        if hasattr(pl, 'serve_actions'):
+            pl.serve_actions = _safe_serve_actions
+
+    # 3. Outermost reply_pipeline None safety net.
+    if getattr(cs.reply_pipeline, '_jp_nonempty_guard_wrapped', False):
+        return
+    inner_pipeline = cs.reply_pipeline
+
+    def _nonempty_reply_pipeline(spec, *args, **kwargs):
+        out = inner_pipeline(spec, *args, **kwargs)
+        if out is not None:
+            return out
+        reply_id = kwargs.get('reply_id')
+        if reply_id is None and len(args) >= 1:
+            reply_id = args[0]
+        rid = str(reply_id or '').strip()
+        if not rid:
+            return out
+        fs._note(f'reply_pipeline guard: materialized refusal fallback for {rid} (was None)')
+        msg = _FALLBACK_REFUSAL_MESSAGES.get(rid, '요청을 처리할 수 없습니다.')
+        return {
+            'LhVz6aD2': [{}],
+            'bCf65yoK': [{
+                'D8aznm56': '1',
+                '5oHZM9zK': '2',
+                'Wk1v6upb': msg,
+                '8o6GLMTw': '',
+            }],
+        }
+
+    _nonempty_reply_pipeline._jp_nonempty_guard_wrapped = True
+    cs.reply_pipeline = _nonempty_reply_pipeline
+    pl.reply_pipeline = _nonempty_reply_pipeline
+    print('JP compat: outermost non-empty reply_pipeline safety net enabled', flush=True)

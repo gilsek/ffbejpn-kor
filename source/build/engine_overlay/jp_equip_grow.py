@@ -1920,7 +1920,10 @@ def install(server=None) -> None:  # noqa: ARG001
     orig_apply_to_reply = ps.PlayerState.apply_to_reply
 
     def apply_to_reply(self, spec, reply_id=None):
-        if isinstance(spec, dict) and str(reply_id) == 'Q7jV6pno':
+        rid = str(reply_id)
+        if isinstance(spec, dict) and rid in ('Q7jV6pno', 'CE98eghN') and 'bCf65yoK' in spec:
+            return dict(spec)
+        if isinstance(spec, dict) and rid == 'Q7jV6pno':
             loaded = self.data.get('exvius_party_register', {}).get('last_load', {})
             if str(loaded.get('party_type', '1')) == '4':
                 grp = self.groups()
@@ -1933,7 +1936,6 @@ def install(server=None) -> None:  # noqa: ARG001
                 return out
         out = orig_apply_to_reply(self, spec, reply_id=reply_id)
         if isinstance(out, dict) and out is not spec:
-            rid = str(reply_id)
             if rid == 'Q7jV6pno' and 'uRZxw78i' not in out:
                 records = custom_records(self)
                 if records:
@@ -2890,22 +2892,55 @@ def install(server=None) -> None:  # noqa: ARG001
     orig_party_save = ea.HANDLERS.get('CE98eghN') or eae.party_save
     orig_party_load = ea.HANDLERS.get('Q7jV6pno') or eae.party_load
 
+    def _party_refuse(spec, reason: str, message: str) -> dict:
+        eae._note('party_register: ' + reason)
+        out = dict(spec) if isinstance(spec, dict) else {}
+        out.setdefault('LhVz6aD2', [{}])
+        out['bCf65yoK'] = [{
+            'D8aznm56': '1',
+            '5oHZM9zK': '2',
+            'Wk1v6upb': message,
+            '8o6GLMTw': '',
+        }]
+        return out
+
+    def _party_missing_or_warehoused(uids, roster_all) -> bool:
+        for uid in uids:
+            u = roster_all.get(uid)
+            if u is None or int(u.get('storage_state', 0) or 0) != 0:
+                return True
+        return False
+
     def party_save(spec, req):
         node = _first_node(req, 'b7Ay4Ju8')
         raw_kind = str(node.get('xBi3L6yR', '1'))
-        if raw_kind not in ('2', '4'):
-            return orig_party_save(spec, req)
-        if fp.State.player is None or not eae._writable(spec) or eae._int(node.get('YLi31qam'), -1) < 0:
-            return eae._refuse(spec, 'invalid party slot')
+        player = fp.State.player
+        if player is None or not eae._writable(spec):
+            return _party_refuse(spec, 'frozen or unavailable', '현재 계정 상태에서는 파티를 저장할 수 없습니다.')
+        if not node or eae._int(node.get('YLi31qam'), -1) < 0 or eae._int(node.get('o0T4S52k'), -1) < 0:
+            return _party_refuse(spec, 'invalid party slot', '파티를 저장할 수 없는 슬롯입니다.')
         slot = {k: str(node.get(k, '')) for k in eae.SLOT_FIELDS}
-        party = fp.State.player.special_party(raw_kind)
-        roster = {str(u['instance_id']): u for u in fp.State.player.data['roster']}
+        special_kind = {'7': '7', '8': '8', '11': '11', '50': '11'}.get(raw_kind)
+        size = 6 if special_kind else 5
+        roster = {str(u['instance_id']): u for u in player.data.get('roster') or [] if isinstance(u, dict)}
         members = [p.split(':') for p in slot['2A6fYiEC'].split(',') if p]
-        if (not 1 <= len(members) <= 5
-                or any(len(p) != 3 or p[0] not in ('0', '1') or not p[1].isdigit() or not 0 <= int(p[1]) < 5 or p[2] not in roster for p in members)
+        if (not 1 <= len(members) <= size
+                or any(len(p) != 3 or p[0] not in ('0', '1') or not p[1].isdigit() or not 0 <= int(p[1]) < size for p in members)
                 or len({p[1] for p in members}) != len(members)
                 or len({p[2] for p in members}) != len(members)):
-            return eae._refuse(spec, 'invalid saved party members')
+            return _party_refuse(spec, 'invalid saved party members', '파티 구성이 올바르지 않아 저장할 수 없습니다.')
+        if _party_missing_or_warehoused((p[2] for p in members), roster):
+            return _party_refuse(
+                spec,
+                'party save refused: missing or warehoused unit',
+                '보유하지 않거나 보관함에 있는 유닛이 포함되어 파티를 저장할 수 없습니다.',
+            )
+        if raw_kind not in ('2', '4'):
+            out = orig_party_save(spec, req)
+            if not isinstance(out, dict) or ('0wV1vDmK' not in out and 'bCf65yoK' not in out):
+                return _party_refuse(spec, 'party save refused', '파티를 저장할 수 없습니다.')
+            return out
+        party = player.special_party(raw_kind)
         did = str(node.get('r21y0YzS', party['active_deck']))
         deck_map = (party.get('deck_equips') or {}).get(did) or {}
         slot['loadouts'] = {
@@ -2915,7 +2950,7 @@ def install(server=None) -> None:  # noqa: ARG001
         try:
             decoded, espers = eae._wire_loadouts(slot, slot['loadouts'], 5)
         except (ValueError, TypeError):
-            return eae._refuse(spec, 'invalid saved loadout')
+            return _party_refuse(spec, 'invalid saved loadout', '장비 정보에 오류가 있어 파티를 저장할 수 없습니다.')
         for iid, values in decoded.items():
             slot['loadouts'][iid].update(values)
         slot['espers'] = espers if slot['XZ4Kh7Ic'] else copy.deepcopy(party.get('beast_decks', {}).get(did, [0] * 5))
@@ -2928,27 +2963,48 @@ def install(server=None) -> None:  # noqa: ARG001
     def party_load(spec, req):
         node = _first_node(req, 'b7Ay4Ju8')
         raw_kind = str(node.get('xBi3L6yR', '1'))
-        slot = eae._store('party_register').get('slots', {}).get(eae._slot_key(node))
-        if slot and raw_kind in ('2', '4'):
-            if not eae._writable(spec):
-                return eae._refuse(spec, 'party slot not found')
-            party = fp.State.player.special_party(raw_kind)
-            roster = {str(u['instance_id']): u for u in fp.State.player.data['roster']}
-            pairs = [p.split(':') for p in str(slot.get('2A6fYiEC') or '').split(',') if p]
-            shifts = [p.split(':') for p in str(slot.get('w1JG7i9j') or '').split(',') if p]
-            if (not 1 <= len(pairs) <= 5
-                    or any(len(p) != 3 or p[0] not in ('0', '1') or not p[1].isdigit() or not 0 <= int(p[1]) < 5 or p[2] not in roster for p in pairs)
-                    or len({p[1] for p in pairs}) != len(pairs) or len({p[2] for p in pairs}) != len(pairs)
-                    or any(len(p) != 2 or p[0] not in roster or not p[1].isdigit() for p in shifts)):
-                return eae._refuse(spec, 'party load refused: unknown units, duplicate positions or shifted forms')
-            did = str(node.get('r21y0YzS', '0'))
-            deck = next((d for d in party['decks'] if str(d['id']) == did), None)
-            if deck is None:
-                return eae._refuse(spec, 'unknown destination party deck')
+        player = fp.State.player
+        if player is None or not eae._writable(spec):
+            return _party_refuse(spec, 'frozen or unavailable', '현재 계정 상태에서는 파티를 불러올 수 없습니다.')
+        slot = eae._store('party_register').get('slots', {}).get(eae._slot_key(node)) if node else None
+        if not slot:
+            return _party_refuse(spec, 'party slot not found', '저장된 파티 정보를 찾을 수 없습니다.')
+        special_kind = {'7': '7', '8': '8', '11': '11', '50': '11'}.get(raw_kind)
+        size = 6 if special_kind else 5
+        roster = {str(u['instance_id']): u for u in player.data.get('roster') or [] if isinstance(u, dict)}
+        pairs = [p.split(':') for p in str(slot.get('2A6fYiEC') or '').split(',') if p]
+        shifts = [p.split(':') for p in str(slot.get('w1JG7i9j') or '').split(',') if p]
+        if (not 1 <= len(pairs) <= size
+                or any(len(p) != 3 or p[0] not in ('0', '1') or not p[1].isdigit() or not 0 <= int(p[1]) < size for p in pairs)
+                or len({p[1] for p in pairs}) != len(pairs)
+                or len({p[2] for p in pairs}) != len(pairs)
+                or any(len(p) != 2 or not p[1].isdigit() for p in shifts)):
+            return _party_refuse(
+                spec,
+                'party load refused: invalid members, duplicate positions or shifted forms',
+                '저장된 파티 구성이 올바르지 않아 불러올 수 없습니다.',
+            )
+        if _party_missing_or_warehoused([p[2] for p in pairs] + [p[0] for p in shifts], roster):
+            return _party_refuse(
+                spec,
+                'party load refused: saved unit missing from active roster or in storage',
+                '저장된 파티의 유닛 중 보유하지 않거나 보관함에 있는 유닛이 있어 불러올 수 없습니다.',
+            )
+        party_check = (
+            player.special_party(raw_kind) if raw_kind in ('2', '4')
+            else (player.special_party(special_kind) if special_kind else player.data['party'])
+        )
+        did_check = str(node.get('r21y0YzS', '0'))
+        if next((d for d in party_check.get('decks') or [] if str(d.get('id')) == did_check), None) is None:
+            return _party_refuse(spec, 'unknown destination party deck', '대상 파티 슬롯을 찾을 수 없습니다.')
+        if raw_kind in ('2', '4'):
+            party = party_check
+            did = did_check
+            deck = next(d for d in party['decks'] if str(d['id']) == did)
             try:
                 decoded, wire_espers = eae._wire_loadouts(slot, {p[2] for p in pairs}, 5)
             except (ValueError, TypeError):
-                return eae._refuse(spec, 'invalid saved loadout')
+                return _party_refuse(spec, 'invalid saved loadout', '저장된 장비 정보에 오류가 있어 파티를 불러올 수 없습니다.')
             owned = eae._retain_owned_equipment()
             deck['members'] = [{'member_type': int(t), 'disp_order': int(p), 'instance_id': iid} for t, p, iid in pairs]
             party['active_deck'] = int(did)
@@ -3097,6 +3153,8 @@ def install(server=None) -> None:  # noqa: ARG001
                 for p_entry in pairs_raw:
                     if len(p_entry) == 3 and p_entry[2] in roster_now:
                         deck_map[p_entry[2]] = _copy_unit_loadout(roster_now[p_entry[2]])
+        elif not isinstance(out, dict) or ('0wV1vDmK' not in out and 'bCf65yoK' not in out):
+            return _party_refuse(spec, 'party load refused', '저장된 파티를 불러올 수 없습니다.')
         return out
 
     eae.party_save = party_save

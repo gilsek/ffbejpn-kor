@@ -1642,7 +1642,8 @@ def install_brave_shift_persistence():
     if callable(orig_load) and not getattr(orig_load, '_jp_brave_shift_wrapped', False):
         def party_load(spec, req):
             res = orig_load(spec, req)
-            if (res is not spec and not (isinstance(res, dict) and res.get('error'))
+            if (isinstance(res, dict) and '0wV1vDmK' in res
+                    and not res.get('bCf65yoK') and not res.get('error')
                     and State.player is not None and State.player.mode != 'frozen' and isinstance(req, dict)):
                 nodes = req.get('b7Ay4Ju8')
                 node = nodes[0] if isinstance(nodes, list) and nodes and isinstance(nodes[0], dict) else {}

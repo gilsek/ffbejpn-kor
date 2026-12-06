@@ -1,5 +1,5 @@
 # iOS Static Patch Address Match Report (Step 1-B)
-Summary: {'android_only': 5, 'high': 109, 'verified': 147, 'low': 32, 'medium': 6, 'skip_ios': 13, 'missing_android_dynsym': 1}
+Summary: {'android_only': 5, 'high': 109, 'verified': 151, 'low': 32, 'medium': 6, 'skip_ios': 13, 'missing_android_dynsym': 1}
 
 ## 1. Symbols
 ### LOW (32)
@@ -155,7 +155,7 @@ Summary: {'android_only': 5, 'high': 109, 'verified': 147, 'low': 32, 'medium': 
   criAtomExVoicePool_AllocateHcaMxVoicePool                                   | and=0x1f5eeb0  -> ios=0x100e3b394  | direct_anchor | sites=['jp_offline.json:offline_hcamx_poolalloc']
   criFsBinder_Find                                                            | and=0x1fb8e7c  -> ios=0x100ea2fb4  | direct_anchor | sites=['jp_ui_override.json:uiovr_binder_find']
 
-### VERIFIED (147)
+### VERIFIED (151)
   _ZN10BattleUnit11procCommandEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPS_S7_bbiS6_ | and=0x13308e8  -> ios=0x100554310  | verified BattleUnit::procCommand static ABI with [x29,#0x10] p9 stack slot | sites=['jp_morale.json:morale_proc_command']
   _ZN10BattleUnit12isPlayerUnitEv                                             | and=0x13424a0  -> ios=0x100562d78  | verified BattleUnit::isPlayerUnit() | sites=[]
   _ZN10BattleUnit15getTotalUnitAtkEbbb                                        | and=0x136a408  -> ios=0x100580808  | verified BattleUnit::getTotalUnitAtk(bbb) ([x0,#0x580] vtable+0xb0, base vtable+0x910) | sites=['jp_morale.json:morale_total_atk']
@@ -173,6 +173,7 @@ Summary: {'android_only': 5, 'high': 109, 'verified': 147, 'low': 32, 'medium': 
   _ZN10GameSprite7setSizeEff                                                  | and=0x15b4a70  -> ios=0x10048c994  | verified vtable #0x6c8/#0x6d0 + fmov s0,s8 | sites=[]
   _ZN10GameSprite8getWidthEv                                                  | and=0x15b48c8  -> ios=0x10048c82c  | verified GameSprite::getWidth via getImageWidth | sites=[]
   _ZN10GameSprite9getHeightEv                                                 | and=0x15b4914  -> ios=0x10048c878  | verified GameSprite::getHeight via getImageHeight | sites=[]
+  _ZN10MapManager6sharedEv                                                    | and=0x1562dc8  -> ios=0x100375f50  | verified MapManager::shared() called by MapCharacter::updateAnime (0x100805af0) and MapEventData::update (0x10022002c) | sites=[]
   _ZN10TitleScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE                   | and=0x1911848  -> ios=0x100013f08  | verified TitleScene::touchEnded | sites=['jp_title_menu.json:title_menu_touch_ended']
   _ZN10TitleScene15confirmAnswerNoEi                                          | and=0x1911e34  -> ios=0x100014248  | verified TitleScene::confirmAnswerNo | sites=['jp_title_menu.json:title_menu_confirm_no']
   _ZN10TitleScene16confirmAnswerYesEi                                         | and=0x1911e24  -> ios=0x100014238  | verified TitleScene::confirmAnswerYes | sites=['jp_title_menu.json:title_menu_confirm_yes']
@@ -226,6 +227,8 @@ Summary: {'android_only': 5, 'high': 109, 'verified': 147, 'low': 32, 'medium': 
   _ZN16GachaDetailScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi | and=0x1af9f64  -> ios=0x1006f0cec  | verified GachaDetailScene::setSubHeaderUiLabel | sites=['jp_summon_menu.json:sum_subheader_detail']
   _ZN16ParadeEntryScene10setAreaMstEP7AreaMst                                 | and=0x188a2ec  -> ios=0x1008c6fc0  | verified ParadeEntryScene::setAreaMst | sites=['jp_parade_res.json:parade_entry_area']
   _ZN17GachaConfirmScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi | and=0x1af1e74  -> ios=0x1002e297c  | verified GachaConfirmScene::setSubHeaderUiLabel | sites=['jp_summon_menu.json:sum_subheader_confirm']
+  _ZN17MissionResultInfo6sharedEv                                             | and=0x1d81520  -> ios=0x1001cac50  | verified MissionResultInfo::shared() singleton (vtable 0x10125cb70) called from MissionResultResponse::C2Ev (0x100276f98) | sites=[]
+  _ZN17MissionStartScene11moveMapInitEv                                       | and=0x19ddd30  -> ios=0x1009a188c  | verified MissionStartScene::moveMapInit() via vtable 0x1014239e0 slot+0x8c0 (calls MissionChallengeLog/MissionResumeInfo clear, EXVKR_SCENE_OFF(0x544)=0x4dc) | sites=['jp_qol.json:qol_mission_start_move_map_init']
   _ZN17VisionCardGrowMst13getGrowthRateEiii                                   | and=0x1c983f0  -> ios=0x1003879b8  | verified VisionCardGrowMst::getGrowthRate(maxlv, grow_type, lv) via ERROR log string 0x10cba6a | sites=['jp_crash_guards.json:crash_guard_vc_growth_rate']
   _ZN18BattleGroupMstList6sharedEv                                            | and=0x1c61db8  -> ios=0x1005199f4  | verified BattleGroupMstList::shared() called at MonsterParty::entryMonsterGroup+0x24 | sites=[]
   _ZN18FriendSuggestScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE           | and=0x17b9c14  -> ios=0x1007c95c8  | verified FriendSuggestScene::touchBegan | sites=['jp_friend_menu.json:frd_touch_began']
@@ -244,6 +247,7 @@ Summary: {'android_only': 5, 'high': 109, 'verified': 147, 'low': 32, 'medium': 
   _ZN20FriendSuggestRequestC1Ev                                               | and=0x1e0d328  -> ios=0x10019e68c  | verified FriendSuggestRequest ctor before getRequestID iAs67PhJ | sites=[]
   _ZN20MissionBattleManager16updateStatusIconEb                               | and=0x143c010  -> ios=0x1001c2984  | verified MissionBattleManager::updateStatusIcon(bool) ([x19,#0x638] + vtable+0x940) | sites=[]
   _ZN20SpDungeonCondMstList6sharedEv                                          | and=0x1c894c8  -> ios=0x100685ec8  | verified SpDungeonCondMstList::shared singleton vtable 0x10136f970 | sites=[]
+  _ZN21MissionResultInfoBase5clearEv                                          | and=0x1d70d08  -> ios=0x1007fcf34  | verified MissionResultInfoBase::clear() called from MissionResultResponse::C2Ev (0x100276fa0) | sites=[]
   _ZN23GachaTicketConfirmScene13initSubHeaderEv                               | and=0x1b046e8  -> ios=0x1005b8668  | verified GachaTicketConfirmScene::initSubHeader reading [x0,#0x4e0]=EXVKR_SCENE_OFF(0x548) | sites=['jp_summon_menu.json:sum_title_ticket']
   _ZN23GachaTicketConfirmScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi | and=0x1b047ec  -> ios=0x1005b8754  | verified GachaTicketConfirmScene::setSubHeaderUiLabel | sites=['jp_summon_menu.json:sum_subheader_ticket']
   _ZN23UserVisionCardMixResult6sharedEv                                       | and=0x1d2454c  -> ios=0x1000650d4  | verified UserVisionCardMixResult::shared() called at VisionCardMixDirectionScene::initialize+0x18 | sites=[]
@@ -346,6 +350,9 @@ Summary: {'android_only': 5, 'high': 109, 'verified': 147, 'low': 32, 'medium': 
   site:jp_crash_guards.json:crash_guard_rule_type_cond | verified | and=0x14fa548 -> ios=0x10086ef58 [bl #0x10000674c] expect=0x97de5dfd
   site:jp_crash_guards.json:crash_guard_bu_auto_skill_bind | verified | and=0x133067c -> ios=0x100554160 [mov x0, x20] expect=0xaa1403e0
   site:jp_crash_guards.json:crash_guard_bu_nvx_skill_bind | verified | and=0x1341fcc -> ios=0x100562a20 [mov x0, x20] expect=0xaa1403e0
+  site:jp_crash_guards.json:crash_guard_map_char_update_anime_chip | verified | and=0x157403c -> ios=0x100805afc [cbz w22, #0x1008059b8] expect=0x34fff5f6
+  site:jp_crash_guards.json:crash_guard_map_event_update_chip | verified | and=0x1577ae0 -> ios=0x10021ffd0 [cbz w0, #0x100220150] expect=0x34000c00
+  site:jp_crash_guards.json:crash_guard_unit_detail_lb_name | verified | and=0x1682f64 -> ios=0x100692390 [ldrsb w8, [x0, #0x17]] expect=0x39c05c08
   site:jp_event_menu.json:evt_broken_piece             | verified | and=0x1bddcc4 -> ios=0x1002c3810 [cbz w0, #0x1002c3950] expect=0x34000a00
   site:jp_event_menu.json:evt_subtab_lbl0              | verified | and=0x1be1600 -> ios=0x1002c6770 [sub x0, x29, #0xf0] expect=0xd103c3a0
   site:jp_event_menu.json:evt_subtab_lbl1              | verified | and=0x1be162c -> ios=0x1002c69f4 [add x0, sp, #0x100] expect=0x910403e0

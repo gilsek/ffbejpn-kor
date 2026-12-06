@@ -74,9 +74,13 @@ static int cur_tid(void) {
 #endif
 }
 static int64_t now_ms(void) {
+#ifdef EXVKR_TEST_NOW_MS
+  return EXVKR_TEST_NOW_MS();
+#else
   struct timespec ts;
   if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
   return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+#endif
 }
 
 // ---- jp_banner_art.json ------------------------------------------------------------------------------------
@@ -254,7 +258,7 @@ static int g_find_tid;
 static int64_t g_find_at;
 
 #define ART_FOUND_MAX 32
-typedef struct { int64_t size; char name[192]; } art_found_ent;
+typedef struct { int64_t size; int64_t at_ms; char name[192]; } art_found_ent;
 static art_found_ent g_art_found[ART_FOUND_MAX];
 static int g_art_found_n;
 
@@ -298,10 +302,11 @@ static int art_amb_bump_if_active(int64_t size, int64_t now) {
     }
     {
       int rem = g_art_amb[i].rem < 64 ? g_art_amb[i].rem + 1 : 64;
+      int64_t orig_at = g_art_amb[i].at_ms;
       art_amb_remove_at(i);
       g_art_amb[g_art_amb_n].size = size;
       g_art_amb[g_art_amb_n].rem = rem;
-      g_art_amb[g_art_amb_n].at_ms = now;
+      g_art_amb[g_art_amb_n].at_ms = orig_at;
       g_art_amb_n++;
     }
     return 1;
@@ -350,7 +355,14 @@ void uiovr_art_note_found(int64_t size, const char *base) {
   }
   for (int i = 0; i < g_art_found_n; i++) {
     if (g_art_found[i].size != size) continue;
+    if (now && g_art_found[i].at_ms && now - g_art_found[i].at_ms > ART_AMB_TTL_MS) {
+      // Stale decode-less Find probe expired: drop it and record the new Find cleanly.
+      memmove(&g_art_found[i], &g_art_found[i + 1], (size_t)(g_art_found_n - i - 1) * sizeof g_art_found[0]);
+      g_art_found_n--;
+      break;
+    }
     if (strcmp(g_art_found[i].name, base) == 0) {  // the same file Find-ed twice: keep the license
+      g_art_found[i].at_ms = now;
       pthread_mutex_unlock(&g_art_lock);
       return;
     }
@@ -366,6 +378,7 @@ void uiovr_art_note_found(int64_t size, const char *base) {
     g_art_found_n = ART_FOUND_MAX - 1;
   }
   g_art_found[g_art_found_n].size = size;
+  g_art_found[g_art_found_n].at_ms = now;
   snprintf(g_art_found[g_art_found_n].name, sizeof g_art_found[g_art_found_n].name, "%s", base);
   g_art_found_n++;
   pthread_mutex_unlock(&g_art_lock);
@@ -374,6 +387,7 @@ void uiovr_art_note_found(int64_t size, const char *base) {
 // 1 = the single Find for this size (out filled), 0 = nothing known, -1 = two names shared the size.
 static int art_found_take(int n, char *out, size_t cap) {
   int hit = 0;
+  int64_t now = now_ms();
   pthread_mutex_lock(&g_art_lock);
   if (art_amb_take(n)) {
     pthread_mutex_unlock(&g_art_lock);
@@ -381,6 +395,11 @@ static int art_found_take(int n, char *out, size_t cap) {
   }
   for (int i = 0; i < g_art_found_n; i++) {
     if (g_art_found[i].size != n) continue;
+    if (now && g_art_found[i].at_ms && now - g_art_found[i].at_ms > ART_AMB_TTL_MS) {
+      memmove(&g_art_found[i], &g_art_found[i + 1], (size_t)(g_art_found_n - i - 1) * sizeof g_art_found[0]);
+      g_art_found_n--;
+      break;
+    }
     snprintf(out, cap, "%s", g_art_found[i].name);
     memmove(&g_art_found[i], &g_art_found[i + 1], (size_t)(g_art_found_n - i - 1) * sizeof g_art_found[0]);
     g_art_found_n--;

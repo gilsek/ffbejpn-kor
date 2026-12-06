@@ -107,6 +107,15 @@ EQUIP_GROW_FIX = "k8ew94DN"         # EquipGrowAbilityFixRequest
 MISSION_BREAK = "17LFJD0b"          # MissionBreakRequest (currently an empty body)
 SEARCH_GET_ITEM_INFO = "0D9mpGUR"   # SearchGetItemInfoRequest
 
+# JP-only endpoints absent from GL 9.0.0 endpoints.json (D1 rowid 40: LocalLoad:empty_cipher G7JwXnFK).
+# Without registration in State.by_reqid / State.by_token, capture_server.py cannot decrypt the request
+# or encrypt the reply, emitting an empty qrVcDe48 (-3997) even though handlers already exist.
+MISSING_ENDPOINTS = (
+    ("DeleteUserRequest", "G7JwXnFK", "6E0Ia1Ss", "5Rsp7xM6"),
+    ("UltimaniaCodeIssueRequest", "2D3yLWcW", "4ouG6AjK", "D1gXmV3L"),
+    ("UserUnitStorageNameUpdateRequest", "vZPd0eTx", "S40FI37Q", "1ghJ8WpG"),
+)
+
 # --- SearchGetItemInfo (drop/reward quest lookup by item id) ---------------------------------------
 SEARCH_ITEM_REQ_TAG = "7KAG1f0L"
 SEARCH_ITEM_RESP_TAG = "wsItm74h"   # SearchGetItemInfoResponse
@@ -187,23 +196,27 @@ def transfer_code_issue(spec, req):
 
 def transfer_code_check(spec, req):
     """Refuse: nothing to look up, nothing changes."""
-    return _refuse(spec, "Account transfer is not available in this offline build.")
+    return _refuse(spec, "오프라인 버전에서는 데이터 인계를 이용할 수 없습니다.")
 
 
 def transfer_execute(spec, req):
     """Refuse: the save never leaves this device."""
-    return _refuse(spec, "Account transfer is not available in this offline build.")
+    return _refuse(spec, "오프라인 버전에서는 데이터 인계를 이용할 수 없습니다.")
 
 
 # --- Account deletion / Ultimania code -------------------------------------------------------------
 def delete_user(spec, req):
     """Refuse. This handler never touches State (no save, no roster, no file)."""
-    return _refuse(spec, "Deleting the account is not available in this offline build.")
+    return _refuse(
+        spec,
+        "오프라인 버전에서는 이 메뉴로 데이터를 삭제할 수 없습니다.\n"
+        "초기화는 앱 데이터 삭제 또는 세이브 관리를 이용해 주세요.",
+    )
 
 
 def ultimania_code_issue(spec, req):
-    """L has no handler (its fallback acknowledges); do the same and issue nothing."""
-    return _ack(spec)
+    """Refuse with a Korean notice so UltimaniaCodeIssueRequestScene backs out cleanly."""
+    return _refuse(spec, "오프라인 버전에서는 얼티매니아 연동 코드를 발급할 수 없습니다.")
 
 
 # --- Item world (EquipGrow) "no run in progress" ---------------------------------------------------
@@ -623,13 +636,125 @@ HANDLERS = {
     SEARCH_GET_ITEM_INFO: search_get_item_info,
     "1YnQM4iB": lambda spec, req: _ack(spec),  # PlaybackMissionStartRequest
     "1BpXP3Fs": lambda spec, req: _ack(spec),  # PlaybackMissionWaveStartRequest
+    # Remaining JP 11.0.0 zero-handler endpoints (prevents empty_cipher -> -3997)
+    "ocP3A1FI": lambda spec, req: _ack(spec),  # GetTitleInfoRequest
+    "Uq4gcH1s": lambda spec, req: _ack(spec),  # ClientReportRequest
+    "32YLaEmn": lambda spec, req: _refuse(spec, "오프라인 버전에서는 가챠 패널을 갱신할 수 없습니다."),  # GachaPanelNextRequest
+    "mI0Q2YhW": lambda spec, req: _refuse(spec, "오프라인 버전에서는 캠페인 코드를 이용할 수 없습니다."),  # CampaignTieupRequest
+    "6PDhpa5T": lambda spec, req: _refuse(spec, "오프라인 버전에서는 외부 프로모션 보상을 이용할 수 없습니다."),  # GooglePromotionRewardRequest
+    "HtR8XF4e": lambda spec, req: _refuse(spec, "오프라인 버전에서는 길드 기능을 이용할 수 없습니다."),  # AllianceEntryRequest
+    "P76LYXow": lambda spec, req: _refuse(spec, "오프라인 버전에서는 길드 기능을 이용할 수 없습니다."),  # AllianceDeckEditRequest
+    "qj63QmHE": lambda spec, req: _refuse(spec, "오프라인 버전에서는 길드 기능을 이용할 수 없습니다."),  # AllianceUndercoverStrengthenRequest
+    "qAUzP3R6": lambda spec, req: _refuse(spec, "오프라인 버전에서는 인앱 결제를 이용할 수 없습니다."),  # PurchaseStartRequest
+    "JsFd4b7j": lambda spec, req: _refuse(spec, "오프라인 버전에서는 인앱 결제를 이용할 수 없습니다."),  # PurchaseSettlementRequest
+    "9mM3eXgi": lambda spec, req: _ack(spec),  # PurchaseCurrentStateRequest
+    "L7K0ezU2": lambda spec, req: _ack(spec),  # PurchaseCancelRequest
+    "jSe80Gx7": lambda spec, req: _ack(spec),  # PurchaseFailedRequest
+    "BFf1nwh6": lambda spec, req: _ack(spec),  # PurchaseGiveUpRequest
+    "79EVRjeM": lambda spec, req: _ack(spec),  # PurchaseHoldRequest
 }
 
 
+def _ko_refuse_text(reason: str) -> str:
+    low = str(reason or "").lower()
+    if "frozen" in low:
+        return "현재 계정 상태에서는 이 작업을 수행할 수 없습니다."
+    if "unknown units" in low or "party load" in low:
+        return "저장된 파티의 유닛 중 보유하지 않거나 보관함에 있는 유닛이 있어 불러올 수 없습니다."
+    if "party" in low:
+        return "저장된 파티를 처리할 수 없습니다."
+    if "friend" in low:
+        return "오프라인 버전에서는 해당 친구 요청을 처리할 수 없습니다."
+    if "board" in low or "arena" in low or "ranking" in low:
+        return "아레나 요청을 처리할 수 없습니다."
+    if "carry" in low:
+        return "휴대품 설정을 갱신할 수 없습니다."
+    if "panel" in low or "comeback" in low:
+        return "보상을 수령할 수 없는 상태입니다."
+    return "요청을 처리할 수 없습니다."
+
+
+def _patch_upstream_refuse():
+    """Patch upstream _refuse helpers so spec=None/empty returns Korean MessageResponse + LhVz6aD2 instead of None/{}."""
+    import ffbe_state as fs
+
+    def _make_safe_refuse(prefix: str):
+        def _safe_refuse(spec, reason):
+            fs._note(prefix + str(reason))
+            if isinstance(spec, dict) and spec:
+                return dict(spec)
+            return {
+                USER_INFO_TAG: [{}],
+                MESSAGE_TAG: [{
+                    MSG_TYPE_FIELD: MSG_TYPE_ERROR,
+                    MSG_CMD_FIELD: MSG_CMD_BACK,
+                    MSG_TEXT_FIELD: _ko_refuse_text(reason),
+                    MSG_URL_FIELD: "",
+                }],
+            }
+
+        _safe_refuse._jp_nonempty_refuse_wrapped = True
+        return _safe_refuse
+
+    for mod_name, prefix in (
+        ("exvius_actions_expedition", "expedition actions: "),
+        ("exvius_actions_arena", "arena/social: refused: "),
+    ):
+        try:
+            mod = __import__(mod_name)
+        except ImportError:
+            continue
+        cur = getattr(mod, "_refuse", None)
+        if callable(cur) and not getattr(cur, "_jp_nonempty_refuse_wrapped", False):
+            mod._refuse = _make_safe_refuse(prefix)
+
+
+def _inject_missing_endpoints(by_reqid, by_token):
+    for cls, token, enc, reqid in MISSING_ENDPOINTS:
+        entry = {"url_token": token, "encode_key": enc, "request_id": reqid, "class": cls}
+        if isinstance(by_reqid, dict):
+            by_reqid[reqid] = dict(entry)
+        if isinstance(by_token, dict):
+            hits = by_token.setdefault(token, [])
+            if not any(h.get("request_id") == reqid for h in hits):
+                hits.append(dict(entry))
+
+
+def _register_missing_endpoints(server=None):
+    """Register JP-only endpoints in State.by_reqid / State.by_token and wrap load_endpoints idempotently."""
+    import ffbe_state as fs
+
+    _inject_missing_endpoints(
+        getattr(fs.State, "by_reqid", None),
+        getattr(fs.State, "by_token", None),
+    )
+    srv_state = getattr(server, "State", None)
+    if srv_state is not None and srv_state is not fs.State:
+        _inject_missing_endpoints(
+            getattr(srv_state, "by_reqid", None),
+            getattr(srv_state, "by_token", None),
+        )
+
+    if not getattr(fs.load_endpoints, "_jp_missing_endpoints_wrapped", False):
+        orig_load = fs.load_endpoints
+
+        def load_endpoints(path=None):
+            by_reqid, by_token = orig_load(path)
+            _inject_missing_endpoints(by_reqid, by_token)
+            return by_reqid, by_token
+
+        load_endpoints._jp_missing_endpoints_wrapped = True
+        fs.load_endpoints = load_endpoints
+    if server is not None and hasattr(server, "load_endpoints"):
+        server.load_endpoints = fs.load_endpoints
+
+
 def install(server):
-    """Register every handler in the engine's dispatch table (call from jp_compat.install)."""
+    """Register every handler and missing JP-only endpoint in the engine (call from jp_compat.install)."""
     import exvius_actions as ea
+    _register_missing_endpoints(server)
+    _patch_upstream_refuse()
     for rid, fn in HANDLERS.items():
         ea.HANDLERS[rid] = fn     # wins over the family merge: _all_handlers keeps existing ids
-    print("JP missing handlers: %d registered (%s)"
-          % (len(HANDLERS), ", ".join(sorted(HANDLERS))), flush=True)
+    print("JP missing handlers: %d registered (%s), %d endpoints ensured"
+          % (len(HANDLERS), ", ".join(sorted(HANDLERS)), len(MISSING_ENDPOINTS)), flush=True)

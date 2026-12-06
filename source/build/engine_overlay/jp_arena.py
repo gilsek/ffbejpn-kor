@@ -442,16 +442,16 @@ def install():
                 return _matching({} if spec is None else spec, req)
 
             def _rb_end(spec, req):
-                return _end({} if spec is None else spec, req)
+                return _end(spec, req)
 
             orig_rb_start = eaa.rb_start
             orig_rb_restart = eaa.rb_restart
 
             def _rb_start(spec, req):
-                return orig_rb_start({} if spec is None else spec, req)
+                return orig_rb_start(spec, req)
 
             def _rb_restart(spec, req):
-                return orig_rb_restart({} if spec is None else spec, req)
+                return orig_rb_restart(spec, req)
 
             def _season_compat(req, model):
                 node = ar._node(req, 'yT12twnc') or {}
@@ -790,6 +790,8 @@ def install():
 
                 def _apply_to_reply_arena(self, spec, reply_id=None):
                     if isinstance(spec, dict) and str(reply_id) == 'Q7jV6pno':
+                        if 'bCf65yoK' in spec:
+                            return dict(spec)
                         loaded = self.data.get('exvius_party_register', {}).get('last_load', {})
                         if str(loaded.get('party_type', '1')) == '2':
                             grp = self.groups()

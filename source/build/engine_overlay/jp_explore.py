@@ -572,10 +572,24 @@ def install(server=None) -> None:  # noqa: ARG001
         fs.load_endpoints = load_endpoints
 
     # 2. Request handlers
+    def _explore_refuse(spec, reason: str, message: str = '탐험 요청을 처리할 수 없습니다.'):
+        _note('explore: ' + str(reason))
+        if isinstance(spec, dict) and spec:
+            return spec
+        return {
+            'LhVz6aD2': [{}],
+            'bCf65yoK': [{
+                'D8aznm56': '1',
+                '5oHZM9zK': '2',
+                'Wk1v6upb': message,
+                '8o6GLMTw': '',
+            }],
+        }
+
     def handle_entry(spec, req):  # noqa: ARG001
         player = State.player
         if player is None:
-            return spec
+            return _explore_refuse(spec, 'explore entry unavailable', '탐험 정보를 불러올 수 없습니다.')
         now = _now()
         out = {**_explore_tags(player, now), '3oU9Ktb7': [player._team_row()]}
         return out
@@ -583,21 +597,21 @@ def install(server=None) -> None:  # noqa: ARG001
     def handle_setting(spec, req):
         player = State.player
         if player is None or player.mode == 'frozen':
-            return eae._refuse(spec, 'explore setting unavailable')
+            return _explore_refuse(spec, 'explore setting unavailable', '현재 계정 상태에서는 탐험을 설정할 수 없습니다.')
         choice = _parse_choice(req)
         if choice is None:
-            return eae._refuse(spec, 'invalid explore setting payload')
+            return _explore_refuse(spec, 'invalid explore setting payload', '탐험 설정 정보가 올바르지 않습니다.')
         deck_no, area_id, time_id, units = choice
         now = _now()
         decks = _explore_state(player, now)
         d = decks[str(deck_no)]
         if int(d.get('state') or IDLE) != IDLE:
-            return eae._refuse(spec, 'deck is not idle')
+            return _explore_refuse(spec, 'deck is not idle', '이미 탐험 중인 파티입니다.')
         if not _deck_released(d, now):
-            return eae._refuse(spec, 'deck slot is not open')
+            return _explore_refuse(spec, 'deck slot is not open', '아직 개방되지 않은 탐험 슬롯입니다.')
         err = _validate_choice(player, decks, deck_no, area_id, time_id, units, need_units=False)
         if err:
-            return eae._refuse(spec, err)
+            return _explore_refuse(spec, err, '탐험 편성 조건이 올바르지 않습니다.')
         d['area'] = area_id
         d['time_id'] = time_id
         d['units'] = list(units)
@@ -607,21 +621,21 @@ def install(server=None) -> None:  # noqa: ARG001
     def handle_start(spec, req):
         player = State.player
         if player is None or player.mode == 'frozen':
-            return eae._refuse(spec, 'explore start unavailable')
+            return _explore_refuse(spec, 'explore start unavailable', '현재 계정 상태에서는 탐험을 시작할 수 없습니다.')
         choice = _parse_choice(req)
         if choice is None:
-            return eae._refuse(spec, 'invalid explore start payload')
+            return _explore_refuse(spec, 'invalid explore start payload', '탐험 시작 정보가 올바르지 않습니다.')
         deck_no, area_id, time_id, units = choice
         now = _now()
         decks = _explore_state(player, now)
         d = decks[str(deck_no)]
         if int(d.get('state') or IDLE) != IDLE:
-            return eae._refuse(spec, 'deck is already exploring')
+            return _explore_refuse(spec, 'deck is already exploring', '이미 탐험 중인 파티입니다.')
         if not _deck_released(d, now):
-            return eae._refuse(spec, 'deck slot is not open')
+            return _explore_refuse(spec, 'deck slot is not open', '아직 개방되지 않은 탐험 슬롯입니다.')
         err = _validate_choice(player, decks, deck_no, area_id, time_id, units, need_units=True)
         if err:
-            return eae._refuse(spec, err)
+            return _explore_refuse(spec, err, '탐험을 시작할 수 없는 편성입니다.')
         seconds = TIMES_MINUTES[time_id] * 60
         mag = _login_trust_mag(player)
         d['area'] = area_id
@@ -639,16 +653,16 @@ def install(server=None) -> None:  # noqa: ARG001
     def handle_retire(spec, req):
         player = State.player
         if player is None or player.mode == 'frozen':
-            return eae._refuse(spec, 'explore retire unavailable')
+            return _explore_refuse(spec, 'explore retire unavailable', '현재 계정 상태에서는 탐험을 중단할 수 없습니다.')
         choice = _parse_choice(req)
         if choice is None:
-            return eae._refuse(spec, 'invalid explore retire payload')
+            return _explore_refuse(spec, 'invalid explore retire payload', '탐험 중단 정보가 올바르지 않습니다.')
         deck_no = choice[0]
         now = _now()
         decks = _explore_state(player, now)
         d = decks[str(deck_no)]
         if int(d.get('state') or IDLE) != EXPLORING or now >= float(d.get('ends_at') or 0.0):
-            return eae._refuse(spec, 'deck is not exploring')
+            return _explore_refuse(spec, 'deck is not exploring', '진행 중인 탐험이 아닙니다.')
         d['state'] = IDLE
         d['started_at'] = 0.0
         d['ends_at'] = 0.0
@@ -659,19 +673,19 @@ def install(server=None) -> None:  # noqa: ARG001
     def handle_reward(spec, req):
         player = State.player
         if player is None or player.mode == 'frozen':
-            return eae._refuse(spec, 'explore reward unavailable')
+            return _explore_refuse(spec, 'explore reward unavailable', '현재 계정 상태에서는 탐험 보상을 받을 수 없습니다.')
         choice = _parse_choice(req)
         if choice is None:
-            return eae._refuse(spec, 'invalid explore reward payload')
+            return _explore_refuse(spec, 'invalid explore reward payload', '탐험 보상 요청 정보가 올바르지 않습니다.')
         deck_no = choice[0]
         now = _now()
         decks = _explore_state(player, now)
         d = decks[str(deck_no)]
         if int(d.get('state') or IDLE) != EXPLORING:
-            return eae._refuse(spec, 'deck is not exploring')
+            return _explore_refuse(spec, 'deck is not exploring', '진행 중인 탐험이 아닙니다.')
         ends_at = float(d.get('ends_at') or 0.0)
         if now + RETURN_GRACE < ends_at:
-            return eae._refuse(spec, 'deck has not returned yet')
+            return _explore_refuse(spec, 'deck has not returned yet', '아직 탐험이 완료되지 않았습니다.')
 
         area_id = int(d.get('area') or AREAS[0]['id'])
         area = AREA_BY_ID.get(area_id) or AREAS[0]
@@ -705,7 +719,7 @@ def install(server=None) -> None:  # noqa: ARG001
         except Exception as exc:  # noqa: BLE001
             player.data, player.dirty = before_data, before_dirty
             _note(f'explore reward rolled back after error ({exc!r})')
-            return eae._refuse(spec, 'explore reward failed')
+            return _explore_refuse(spec, 'explore reward failed', '탐험 보상 지급 처리 중 오류가 발생했습니다.')
 
         ext = _ext_text(items, bonus, total_gil, variant, mag)
         result_node = {RESULT_EXT: ext}

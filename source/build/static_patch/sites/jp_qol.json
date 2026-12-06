@@ -50,6 +50,11 @@
     "kind": "replace"
   },
   {
+    "handler": "qol_mission_start_move_map_init",
+    "symbol": "_ZN17MissionStartScene11moveMapInitEv",
+    "kind": "attach"
+  },
+  {
     "kind": "patch",
     "name": "qol_gacha_autodemo_no_bs_push",
     "offset": "0x1ae28cc",

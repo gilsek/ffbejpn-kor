@@ -405,3 +405,39 @@ int exvkr_h_qol_bs_cutin_back_scene(exvkr_ctx *c) {
   qol_bs_cutin_skip((void *)(uintptr_t)c->x[0], "back");
   return 1;
 }
+
+// ---- MissionRepeat quadratic reward-inflation fix (v0.2.1-hotfix3, #118166) ----
+// During MissionRepeat, MissionEndScene skips ResultSummaryScene (which normally calls
+// ResultBaseScene::clearMissionInfo() -> MissionResultInfoBase::clear()) and jumps via
+// MissionRepeatEndScene::changeNextScene() -> MissionStartScene -> moveMapInit().
+// moveMapInit() clears MissionChallengeLog / MissionResumeInfo / Archieve*ResultInfo,
+// but omits MissionResultInfo::shared()->clear(), causing each repeat run's battle to
+// append on top of the previous run's MissionResultInfo (1x, 2x, 3x... = N(N+1)/2).
+// MissionResultResponse::readParam() already accumulates each run into MissionRepeatResultInfo
+// via addResult(), so clearing MissionResultInfo at moveMapInit() entry resets per-run
+// state cleanly without affecting MissionRepeatResultInfo.
+typedef void *(*qol_mri_shared_fn)(void);
+typedef void (*qol_mri_clear_fn)(void *);
+
+static qol_mri_shared_fn p_mri_shared;
+static qol_mri_clear_fn p_mri_clear;
+static int g_mri_syms_resolved;
+
+static void qol_resolve_mri_syms(void) {
+  if (g_mri_syms_resolved) return;
+  g_mri_syms_resolved = 1;
+  p_mri_shared = (qol_mri_shared_fn)exvkr_sym("_ZN17MissionResultInfo6sharedEv");
+  p_mri_clear = (qol_mri_clear_fn)exvkr_sym("_ZN21MissionResultInfoBase5clearEv");
+}
+
+int exvkr_h_qol_mission_start_move_map_init(exvkr_ctx *c) {
+  (void)c;
+  qol_resolve_mri_syms();
+  if (p_mri_shared && p_mri_clear) {
+    void *mri = p_mri_shared();
+    if (mri) {
+      p_mri_clear(mri);
+    }
+  }
+  return 0;
+}

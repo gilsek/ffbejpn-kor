@@ -255,6 +255,12 @@ KNOWN_IOS_SYMBOLS = {
     # CoW Fix #3A: loopBattle Enemy Despair DamageList idle check (BishamonDataList already verified above)
     '_ZN10DamageList6sharedEv': {'ios_va': 0x10092b270, 'reason': 'verified DamageList::shared() called at BattleScene::loopBattle+0x58 (0x1001af800)'},
     '_ZN10DamageList8getCountEv': {'ios_va': 0x10092b548, 'reason': 'verified DamageList::getCount() (ldr x8,[x0,#0x28]; ldr x8,[x8,#0x30]; ldr w0,[x8]; ret) called at BattleScene::loopBattle+0x5c'},
+    # MapCharacter::updateAnime / MapEventData::update NULL/OOB MapChipData* guard (v0.2.1-hotfix3, D1 rowid 39)
+    '_ZN10MapManager6sharedEv': {'ios_va': 0x100375f50, 'reason': 'verified MapManager::shared() called by MapCharacter::updateAnime (0x100805af0) and MapEventData::update (0x10022002c)'},
+    # MissionRepeat quadratic reward-inflation fix (v0.2.1-hotfix3, #118166)
+    '_ZN17MissionStartScene11moveMapInitEv': {'ios_va': 0x1009a188c, 'reason': 'verified MissionStartScene::moveMapInit() via vtable 0x1014239e0 slot+0x8c0 (calls MissionChallengeLog/MissionResumeInfo clear, EXVKR_SCENE_OFF(0x544)=0x4dc)'},
+    '_ZN17MissionResultInfo6sharedEv': {'ios_va': 0x1001cac50, 'reason': 'verified MissionResultInfo::shared() singleton (vtable 0x10125cb70) called from MissionResultResponse::C2Ev (0x100276f98)'},
+    '_ZN21MissionResultInfoBase5clearEv': {'ios_va': 0x1007fcf34, 'reason': 'verified MissionResultInfoBase::clear() called from MissionResultResponse::C2Ev (0x100276fa0)'},
 }
 
 KNOWN_IOS_OFFSETS = {
@@ -263,6 +269,13 @@ KNOWN_IOS_OFFSETS = {
     # the latter), so a single guard at the accessor prologue covers both Android sites.
     'site:jp_crash_guards.json:crash_guard_bu_resist_death_equip': {'ios_va': 0x10013e22c, 'ios_expect': 0xd10043ff, 'note': 'EquipItemMst::getStatusResistDeath prologue (sub sp,sp,#0x10); guard NULL x0 before ldrh [x8,#0x16e] at 0x10013e238, shared by getTotal/getEquipStatusResistDeath'},
     'site:jp_crash_guards.json:crash_guard_map_update_player_chip': {'ios_va': 0x100376de4, 'ios_expect': 0xb40008c8, 'note': 'MapManager::updatePlayer cbz x8, #0x100376efc (x19=this, x8=m_mapData); clear x8 when MapChipData* is NULL or OOB'},
+    'site:jp_crash_guards.json:crash_guard_map_char_update_anime_chip': {'ios_va': 0x100805afc, 'ios_expect': 0x34fff5f6, 'note': 'MapCharacter::updateAnime cbz w22, #0x1008059b8 (x19=self, x0=m_mapData); clear w22 when MapChipData* is NULL or OOB'},
+    'site:jp_crash_guards.json:crash_guard_map_event_update_chip': {'ios_va': 0x10021ffd0, 'ios_expect': 0x34000c00, 'note': 'MapEventData::update cbz w0, #0x100220150 (x19=self); clear w0 when m_mapData or MapChipData* is NULL or OOB'},
+    'site:jp_crash_guards.json:crash_guard_unit_detail_lb_name': {
+        'ios_va': 0x100692390,
+        'ios_expect': 0x39c05c08,
+        'note': 'UnitDetailObj::setLayout ldrsb w8, [x0, #0x17] after SkillMstBase::getName (x21=LimitBurstMst*, x0=name); substitute empty std::string when x21 is NULL',
+    },
     'site:jp_crash_guards.json:crash_guard_rule_broken_piece': {'ios_va': 0x10086f590, 'ios_expect': 0x910143e8, 'note': 'MissionUtil::isBrokenPieceMission add x8, sp, #0x50 right after bl RuleMstList::getObject (0x10003fe90); guard NULL RuleMst* before RuleMst::getCondInfo'},
     'site:jp_crash_guards.json:crash_guard_rule_static_party': {'ios_va': 0x10086f394, 'ios_expect': 0x52800001, 'note': 'MissionUtil::isStaticPartyMission mov w1, #0 right after bl RuleMstList::getObject (0x10003fe90); guard NULL RuleMst* before RuleMst::getCondInfoParam'},
     'site:jp_crash_guards.json:crash_guard_rule_type_mission': {'ios_va': 0x10086de48, 'ios_expect': 0x97de6241, 'note': 'MissionUtil::getRuleTypeByMission bl RuleMst::getRuleType (0x10000674c) right after bl RuleMstList::getObject (0x10003fe90); guard NULL RuleMst*'},

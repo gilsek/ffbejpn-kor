@@ -88,6 +88,11 @@ void exvkr_call_orig_abs(exvkr_ctx *c, uintptr_t fn) {
   }
 }
 
+// Deterministic test clock for TTL regression tests (T2 / T4).
+static int64_t g_test_clock_ms = 10000;
+static int64_t test_now_ms(void) { return g_test_clock_ms; }
+#define EXVKR_TEST_NOW_MS test_now_ms
+
 // Include production jp_ui_override_art.c and jp_ui_override.c (rename duplicate static helpers via macros).
 #define page_size uiovr_art_page_size
 #define mem_ok uiovr_art_mem_ok
@@ -284,6 +289,104 @@ int main(void) {
     const unsigned char *out = (const unsigned char *)(uintptr_t)c.x[1];
     check(out != src_640x240 && out[24] == 0xBB,
           "Clean stand-in find after 3-way ambiguous decodes drain (70222B) swaps again");
+  }
+
+  // 12. T2 regression: Findx3 + Decodex2 leaves residual rem=1. Subsequent clean stand-in Find+Decode
+  //     pairs within 5s must NOT refresh at_ms; once >5000ms elapses from the first collision, the stale
+  //     residual guard expires and clean stand-in Find+Decode swaps again!
+  g_test_clock_ms = 50000;
+  sim_binder_find("res/flat/cow_s21_bn_list.png", 70222);
+  sim_binder_find("res/flat/spd_20221011_bn_list_FFBE_vision_last.png", 70222);
+  sim_binder_find("res/flat/extra_collision.png", 70222);  // rem = 3, at_ms = 50000
+  for (int k = 1; k <= 2; k++) {
+    exvkr_ctx c;
+    memset(&c, 0, sizeof c);
+    c.x[1] = (uint64_t)(uintptr_t)src_640x240;
+    c.x[2] = 70222;
+    exvkr_h_uiovr_image_data(&c);
+    check(c.x[1] == (uint64_t)(uintptr_t)src_640x240 && c.x[2] == 70222,
+          "T2: ambiguous Findx3 Decodex2 initial decode rejected");
+  }
+  // Residual rem=1 still active at t=52000, t=54000 (clean Find+Decode bumps rem to 2 then drops to 1,
+  // MUST NOT refresh at_ms!).
+  g_test_clock_ms = 52000;
+  sim_binder_find("res/flat/spd_20221011_bn_list_FFBE_vision_last.png", 70222);
+  {
+    exvkr_ctx c;
+    memset(&c, 0, sizeof c);
+    c.x[1] = (uint64_t)(uintptr_t)src_640x240;
+    c.x[2] = 70222;
+    exvkr_h_uiovr_image_data(&c);
+    check(c.x[1] == (uint64_t)(uintptr_t)src_640x240 && c.x[2] == 70222,
+          "T2: residual guard still active at +2s");
+  }
+  g_test_clock_ms = 54000;
+  sim_binder_find("res/flat/spd_20221011_bn_list_FFBE_vision_last.png", 70222);
+  {
+    exvkr_ctx c;
+    memset(&c, 0, sizeof c);
+    c.x[1] = (uint64_t)(uintptr_t)src_640x240;
+    c.x[2] = 70222;
+    exvkr_h_uiovr_image_data(&c);
+    check(c.x[1] == (uint64_t)(uintptr_t)src_640x240 && c.x[2] == 70222,
+          "T2: residual guard still active at +4s");
+  }
+  // At t=55001 (>5000ms after original t=50000 collision, ONLY 1001ms after last bump at 54000!),
+  // the original collision TTL MUST expire and clean stand-in Find+Decode MUST swap!
+  g_test_clock_ms = 55001;
+  sim_binder_find("res/flat/spd_20221011_bn_list_FFBE_vision_last.png", 70222);
+  {
+    exvkr_ctx c;
+    memset(&c, 0, sizeof c);
+    c.x[1] = (uint64_t)(uintptr_t)src_640x240;
+    c.x[2] = 70222;
+    exvkr_h_uiovr_image_data(&c);
+    const unsigned char *out = (const unsigned char *)(uintptr_t)c.x[1];
+    check(out != src_640x240 && out[24] == 0xBB,
+          "T2: residual rem expires 5001ms after FIRST collision (not perpetuated by clean bumps) and swaps");
+  }
+
+  // 13. T4 regression: stale decode-less Find probe (>5s old) must expire instead of triggering a false
+  //     collision with a later different file of the same size!
+  g_test_clock_ms = 70000;
+  sim_binder_find("res/flat/cow_s21_bn_list.png", 70222);  // decode-less probe at t=70000
+  g_test_clock_ms = 75001;                                 // >5000ms later
+  sim_binder_find("res/flat/spd_20221011_bn_list_FFBE_vision_last.png", 70222);
+  {
+    exvkr_ctx c;
+    memset(&c, 0, sizeof c);
+    c.x[1] = (uint64_t)(uintptr_t)src_640x240;
+    c.x[2] = 70222;
+    exvkr_h_uiovr_image_data(&c);
+    const unsigned char *out = (const unsigned char *)(uintptr_t)c.x[1];
+    check(out != src_640x240 && out[24] == 0xBB,
+          "T4: stale decode-less cow_s21 probe (>5s) expired; later stand-in Find+Decode swaps cleanly");
+  }
+  // Reverse T4: stale decode-less stand-in probe (>5s) followed by cow_s21 Find+Decode must NOT poison
+  // cow_s21 or swap cow_s21, AND must NOT leave g_art_amb armed for a subsequent stand-in!
+  g_test_clock_ms = 90000;
+  sim_binder_find("res/flat/spd_20221011_bn_list_FFBE_vision_last.png", 70222);  // decode-less stand-in probe
+  g_test_clock_ms = 95001;
+  sim_binder_find("res/flat/cow_s21_bn_list.png", 70222);
+  {
+    exvkr_ctx c;
+    memset(&c, 0, sizeof c);
+    c.x[1] = (uint64_t)(uintptr_t)src_640x240;
+    c.x[2] = 70222;
+    exvkr_h_uiovr_image_data(&c);
+    check(c.x[1] == (uint64_t)(uintptr_t)src_640x240 && c.x[2] == 70222,
+          "T4 reverse: cow_s21 rejected normally without false ambiguity");
+  }
+  sim_binder_find("res/flat/spd_20221011_bn_list_FFBE_vision_last.png", 70222);
+  {
+    exvkr_ctx c;
+    memset(&c, 0, sizeof c);
+    c.x[1] = (uint64_t)(uintptr_t)src_640x240;
+    c.x[2] = 70222;
+    exvkr_h_uiovr_image_data(&c);
+    const unsigned char *out = (const unsigned char *)(uintptr_t)c.x[1];
+    check(out != src_640x240 && out[24] == 0xBB,
+          "T4 reverse: next clean stand-in immediately swaps (no false g_art_amb left behind)");
   }
 
   printf("\ntest_jp_ui_override_art: %d passed, %d failed\n", g_pass, g_fail);

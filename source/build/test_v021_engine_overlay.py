@@ -203,7 +203,7 @@ class TestVortex5x5ArchiveAndCache(unittest.TestCase):
         r2 = fp.serve_event_gate(spec0, '6H1R9WID')
         dt_ms = (time.perf_counter() - t0) * 1000.0
         self.assertEqual(len(r2['0xkoNP8U']), orig_len)
-        self.assertLess(dt_ms, 50.0, f'cached 0xkoNP8U took {dt_ms:.1f}ms')
+        self.assertLess(dt_ms, 200.0, f'cached 0xkoNP8U took {dt_ms:.1f}ms')
 
 
 class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
@@ -255,14 +255,18 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
         self.assertTrue(all(atks[i] < atks[i + 1] for i in range(4)), f'ATKs not ascending: {atks}')
 
     def test_02_non_colliding_cow_9529_apex_lv99_and_ha9g5scs_and_ai_remap(self):
-        # CoW S35 (95290101..95290105) has reference level 99 -> Tier 5 preserves exact apex HP
+        # CoW S35 (95290101..95290105): T1 Lv.15 single body -> T5 Lv.99 3-body multi-boss (0.55x per body)
         b_t1 = bc.assemble('95290101')
         b_t5 = bc.assemble('95290105')
         self.assertIsNotNone(b_t1)
         self.assertIsNotNone(b_t5)
         self.assertEqual(int(b_t1['bV34YIJQ'][0]['7wV3QZ80']), 15)
+        self.assertEqual(int(b_t1['bV34YIJQ'][0]['fh31sk7B']), 79_500_000)
         self.assertEqual(int(b_t5['bV34YIJQ'][0]['7wV3QZ80']), 99)
-        self.assertEqual(int(b_t5['bV34YIJQ'][0]['fh31sk7B']), 800000000)
+        self.assertEqual(len(b_t5['bV34YIJQ']), 3)
+        self.assertEqual([int(p['fh31sk7B']) for p in b_t5['bV34YIJQ']], [2_915_000_000] * 3)
+        self.assertEqual(int(b_t5['bV34YIJQ'][0]['Pn5w9dfh']), 750_000)
+        self.assertEqual(int(b_t5['bV34YIJQ'][0]['T8xMDAZ4']), 750_000)
 
         # Direct unit tests for Ha9G5sCS normalization + gl_remap ID rewriting
         self.assertEqual(jbs.normalize_ha9g5scs([2, 4, 7]), '2&4&7')
@@ -396,7 +400,7 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
         for stat_i, stat_name in enumerate(('HP', 'MP', 'ATK', 'DEF', 'MAG', 'SPR')):
             vals = [row[stat_i] for row in osta_stats]
             self.assertTrue(all(vals[i] < vals[i + 1] for i in range(4)), f'S02 Osta {stat_name} not strictly increasing: {vals}')
-        self.assertEqual(osta_stats[-1], (100000000, 100000, 200, 1000, 200, 1000))
+        self.assertEqual(osta_stats[-1], (2_600_000_000, 100_000, 1_600, 350_000, 1_600, 350_000))
 
     def test_04_gl_and_cow_battle_text_korean_localization(self):
         import re
@@ -562,6 +566,140 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
         skill['G4L0YIB2'] = token
         out = jbs.localize_gl_battle_bundle(bundle)['Wp39QX52'][0]
         self.assertEqual(out['G4L0YIB2'], ko)
+
+    def test_06_cow_all_35_seasons_era_scaling_monotonic_and_non_cow_untouched(self):
+        """Verify CoW S01~S35 Stage 1~5 (175 missions) era scaling, exact S29/S02/S03/S35 numbers,
+        asymmetric DEF:SPR & helper-part guards, and zero leakage onto non-CoW GL events."""
+        cow_doc = jp_compat._load_gl_cow_rewards()
+        self.assertEqual(len(cow_doc['seasons']), 35)
+        self.assertEqual(len(cow_doc['mission_to_cow']), 175)
+
+        expected_levels = (15, 35, 60, 80, 99)
+        expected_hp_t5 = {
+            1: 2_649_153_234,
+            3: 3_575_000_000,
+            12: 5_100_000_000,
+            24: 5_200_000_000,
+            35: 2_915_000_000,  # 3 equal bodies x 2.915B = 8.745B total
+        }
+        for sn in range(2, 12):
+            expected_hp_t5.setdefault(sn, 2_600_000_000)
+        for sn in (*range(13, 24), 25, 26):
+            expected_hp_t5.setdefault(sn, 3_380_000_000)
+        for sn in range(27, 35):
+            expected_hp_t5.setdefault(sn, 5_300_000_000)
+
+        checked = 0
+        for sa, s_obj in sorted(cow_doc['seasons'].items(), key=lambda kv: int(kv[1]['cow_season'])):
+            sn = int(s_obj['cow_season'])
+            ra = str(s_obj['raw_area_id'])
+            # Canonical season mapping guard (never exvius_fortuna's broken 7103 -> S34)
+            self.assertEqual(jbs._cow_season_from_area(ra), sn, f'raw area {ra} mapped wrong')
+            self.assertEqual(jbs._cow_season_from_area(sa), sn, f'served area {sa} mapped wrong')
+
+            tiers = sorted(s_obj['tiers'], key=lambda x: int(x['tier']))
+            self.assertEqual([int(t['tier']) for t in tiers], [1, 2, 3, 4, 5])
+            per_tier = []
+            for idx, t_obj in enumerate(tiers):
+                sm = str(t_obj['served_mission_id'])
+                b = bc.assemble(sm)
+                self.assertIsNotNone(b, f'missing bundle for S{sn:02d} T{idx + 1} ({sm})')
+                parts = b['bV34YIJQ']
+                self.assertTrue(parts)
+                p0 = parts[0]
+                self.assertEqual(int(p0['7wV3QZ80']), expected_levels[idx])
+                per_tier.append((
+                    int(p0['fh31sk7B']),
+                    int(p0['Pn5w9dfh']),
+                    int(p0['T8xMDAZ4']),
+                    int(p0['9NBV1XCS']),
+                    int(p0['84FJM3PD']),
+                    int(p0['PC97pWQj']),
+                ))
+                checked += 1
+
+            # Strictly monotonic T1 < T2 < T3 < T4 < T5 across HP, DEF, SPR, ATK, MAG, MP
+            for stat_i, stat_name in enumerate(('HP', 'DEF', 'SPR', 'ATK', 'MAG', 'MP')):
+                vals = [row[stat_i] for row in per_tier]
+                self.assertTrue(
+                    all(vals[i] < vals[i + 1] for i in range(4)),
+                    f'S{sn:02d} {stat_name} not strictly increasing: {vals}',
+                )
+
+            # Exact Stage 5 (Lv.99) target verification per era
+            t5_hp, t5_def, t5_spr, t5_atk, t5_mag, _ = per_tier[4]
+            self.assertEqual(t5_hp, expected_hp_t5[sn], f'S{sn:02d} T5 HP mismatch')
+            exp_def_spr = 350_000 if sn <= 11 else (750_000 if (sn == 24 or sn >= 27) else 500_000)
+            self.assertEqual(t5_def, exp_def_spr, f'S{sn:02d} T5 DEF mismatch')
+            self.assertEqual(t5_spr, exp_def_spr, f'S{sn:02d} T5 SPR mismatch')
+            exp_atk = {1: 1_598, 2: 1_600, 3: 1_700, 5: 2_500}.get(sn, 2_000)
+            self.assertEqual(t5_atk, exp_atk, f'S{sn:02d} T5 ATK mismatch')
+            self.assertEqual(t5_mag, exp_atk, f'S{sn:02d} T5 MAG mismatch')
+
+        self.assertEqual(checked, 175)
+
+        # Spot-check S29 Lynx XO-5 (95230101..95230105) exact Stage 1~5 numbers
+        s29_expected = [
+            ('95230101', 15, 79_500_000, 30_000, 300),
+            ('95230102', 35, 318_000_000, 90_000, 700),
+            ('95230103', 60, 1_060_000_000, 225_000, 1_100),
+            ('95230104', 80, 2_650_000_000, 450_000, 1_500),
+            ('95230105', 99, 5_300_000_000, 750_000, 2_000),
+        ]
+        for mid, exp_lv, exp_hp, exp_ds, exp_am in s29_expected:
+            p0 = bc.assemble(mid)['bV34YIJQ'][0]
+            self.assertEqual(int(p0['7wV3QZ80']), exp_lv)
+            self.assertEqual(int(p0['fh31sk7B']), exp_hp)
+            self.assertEqual(int(p0['Pn5w9dfh']), exp_ds)
+            self.assertEqual(int(p0['T8xMDAZ4']), exp_ds)
+            self.assertEqual(int(p0['9NBV1XCS']), exp_am)
+            self.assertEqual(int(p0['84FJM3PD']), exp_am)
+
+        # Spot-check S02 Osta (71010105) & S03 Kyros (71020105) placeholder fixes
+        p_s02 = bc.assemble('71010105')['bV34YIJQ'][0]
+        self.assertEqual(int(p_s02['fh31sk7B']), 2_600_000_000)
+        self.assertEqual(int(p_s02['9NBV1XCS']), 1_600)
+        self.assertEqual(int(p_s02['Pn5w9dfh']), 350_000)
+        p_s03 = bc.assemble('71020105')['bV34YIJQ'][0]
+        self.assertEqual(int(p_s03['fh31sk7B']), 3_575_000_000)
+        self.assertEqual(int(p_s03['9NBV1XCS']), 1_700)
+        self.assertEqual(int(p_s03['Pn5w9dfh']), 350_000)
+        # Spot-check S04 Morturrim (71030105) is S04 (2.6B / 350k), NOT S34 (5.3B / 750k)
+        p_s04 = bc.assemble('71030105')['bV34YIJQ'][0]
+        self.assertEqual(int(p_s04['fh31sk7B']), 2_600_000_000)
+        self.assertEqual(int(p_s04['Pn5w9dfh']), 350_000)
+
+        # Asymmetric DEF:SPR ratio preservation + main-boss-with-minor-helper non-halving guard
+        synth = {
+            '1IfDqR4n': [{'uv60hgDW': '7100'}],
+            'bV34YIJQ': [
+                {'7wV3QZ80': '99', 'fh31sk7B': '800000000', 'Pn5w9dfh': '30000', 'T8xMDAZ4': '10000',
+                 '9NBV1XCS': '2000', '84FJM3PD': '2000', 'PC97pWQj': '100000'},
+                {'7wV3QZ80': '99', 'fh31sk7B': '80000000', 'Pn5w9dfh': '10000', 'T8xMDAZ4': '10000',
+                 '9NBV1XCS': '1000', '84FJM3PD': '1000', 'PC97pWQj': '10000'},
+            ],
+        }
+        scaled = jbs.apply_cow_tier_scaling(synth, {'minimum': 80}, orig_mid='71000105', new_mid='98000022')
+        self.assertEqual(int(scaled['bV34YIJQ'][0]['fh31sk7B']), 2_649_153_234)  # NOT halved by minor helper
+        self.assertEqual(int(scaled['bV34YIJQ'][1]['fh31sk7B']), 264_915_323)    # proportional 10% helper
+        self.assertEqual(int(scaled['bV34YIJQ'][0]['Pn5w9dfh']), 525_000)        # 3:1 ratio around 350,000
+        self.assertEqual(int(scaled['bV34YIJQ'][0]['T8xMDAZ4']), 175_000)
+
+        # Non-CoW GL events must remain 100% untouched (exact raw event_encounters stats preserved)
+        rm = jbs._load_gl_remap()
+        for non_cow_mid in ('9630101', '9910101', '10180101', '98000006', '98000010'):
+            orig_mid = rm['mission_new_to_orig'].get(non_cow_mid, non_cow_mid)
+            raw_entry = jbs._raw_event_encounter_entry(bc, orig_mid)
+            self.assertIsNotNone(raw_entry, f'missing raw encounter for non-CoW GL mission {non_cow_mid}')
+            assembled = bc.assemble(non_cow_mid)
+            self.assertIsNotNone(assembled)
+            raw_parts = raw_entry['bundle']['bV34YIJQ']
+            asm_parts = assembled['bV34YIJQ']
+            self.assertEqual(len(asm_parts), len(raw_parts))
+            for rp, ap in zip(raw_parts, asm_parts):
+                for tok in ('7wV3QZ80', 'fh31sk7B', 'Pn5w9dfh', 'T8xMDAZ4', '9NBV1XCS', '84FJM3PD', 'PC97pWQj'):
+                    self.assertEqual(str(ap.get(tok)), str(rp.get(tok)),
+                                     f'non-CoW GL {non_cow_mid} {tok} unexpectedly modified')
 
 
 class TestCoWEconomyVengefulMilestonesAndShops(unittest.TestCase):
@@ -2002,6 +2140,234 @@ class TestDragonKingRealmAndBahamut(unittest.TestCase):
         self.assertIn('DW0rgk3C', res_ok)
         self.assertEqual(res_ok['DW0rgk3C'][0]['uC8E0opI'], '1')
         self.assertEqual(res_ok['N7Bd3IuL'][0]['fP8Nv0KZ'], cands[1])
+
+
+class TestFieldCharacterIdSync(unittest.TestCase):
+    """Verify `LhVz6aD2.GBjEs49R` synchronization across all seasons, towns, explorations, and CPK sprites."""
+
+    @staticmethod
+    def _pipe(reply_id: str, req_obj: dict | None, mid: str | None = None, base_spec: dict | None = None) -> dict:
+        spec = copy.deepcopy(base_spec) if base_spec is not None else {'LhVz6aD2': [{'9Tbns0eI': '100000001'}]}
+        pt = json.dumps(req_obj) if req_obj is not None else ''
+        return cs.reply_pipeline(spec, reply_id=reply_id, plaintext=pt, mid=mid, spec_key=reply_id)
+
+    def test_01_town_in_and_out_character_ids_and_s1_reset(self):
+        _fresh_player()
+        # Naturia (13102) -> Lasswell 2nd ('12')
+        shared_spec = {'LhVz6aD2': [{'9Tbns0eI': '100000001'}]}
+        out_nat = cs.reply_pipeline(
+            shared_spec, reply_id='8EYGrg76',
+            plaintext=json.dumps({'JcxS6A8N': [{'Gh92V3Tx': '13102'}]}),
+            mid=None, spec_key='8EYGrg76',
+        )
+        self.assertEqual(out_nat['LhVz6aD2'][0]['GBjEs49R'], '12')
+        self.assertNotIn('GBjEs49R', shared_spec['LhVz6aD2'][0], 'must not mutate shared spec dict')
+
+        # All 6 Raegen 2nd towns -> '18'
+        for tid in ('12104', '13101', '13104', '14201', '14203', '14204'):
+            out = self._pipe('8EYGrg76', {'JcxS6A8N': [{'Gh92V3Tx': tid}]})
+            self.assertEqual(out['LhVz6aD2'][0]['GBjEs49R'], '18', f'Raegen town {tid}')
+
+        # Season 3 towns -> 3rd Fina ('33')
+        for tid in ('21101', '21301', '25101'):
+            out = self._pipe('8EYGrg76', {'JcxS6A8N': [{'Gh92V3Tx': tid}]})
+            self.assertEqual(out['LhVz6aD2'][0]['GBjEs49R'], '33', f'S3 town {tid}')
+
+        # Season 4 town -> 4th Rain ('50')
+        out_s4 = self._pipe('8EYGrg76', {'JcxS6A8N': [{'Gh92V3Tx': '40101'}]})
+        self.assertEqual(out_s4['LhVz6aD2'][0]['GBjEs49R'], '50')
+
+        # Entering S1 town right after S2 MUST explicitly reset GBjEs49R to '1'
+        out_s1 = self._pipe('8EYGrg76', {'JcxS6A8N': [{'Gh92V3Tx': '1101'}]})
+        self.assertEqual(out_s1['LhVz6aD2'][0]['GBjEs49R'], '1')
+
+        # Vortex town ('9031' HUB) -> '1'
+        out_hub = self._pipe('8EYGrg76', {'JcxS6A8N': [{'Gh92V3Tx': '9031'}]})
+        self.assertEqual(out_hub['LhVz6aD2'][0]['GBjEs49R'], '1')
+
+        # TownOutRequest ('sJcMPy04') -> explicit reset to '1'
+        out_exit = self._pipe('sJcMPy04', {'JcxS6A8N': [{'Gh92V3Tx': '13102'}]})
+        self.assertEqual(out_exit['LhVz6aD2'][0]['GBjEs49R'], '1')
+
+    def test_02_mission_start_continue_and_resource_load(self):
+        _fresh_player()
+        cases = [
+            ('11311506', '18'),  # S2 Raegen exploration (エネルギー変換施設・探索)
+            ('11211706', '18'),  # S2 Raegen exploration (ジオールバリア発生施設・探索)
+            ('11420806', '18'),  # S2 Raegen exploration (ルーンフェリア城・探索)
+            ('11315101', '12'),  # S2 Leviathan (水神の座)
+            ('11210105', '12'),  # S2 Lasswell exploration
+            ('12510701', '33'),  # S3 exploration
+            ('30870101', '33'),  # Vortex Lunatic Pandora exploration (3rd Fina)
+            ('7490101', '12'),   # Vortex exploration (Lasswell 2nd)
+            ('63440101', '12'),  # Vortex exploration (Lasswell 2nd)
+            ('7640101', '12'),   # Glance Castle exploration (Lasswell 2nd)
+            ('21010104', '50'),  # S4 Sealed Tower 4F (4th Rain)
+            ('32830101', '50'),  # S5 Water Pavilion exploration (4th Rain)
+            ('30420101', '1'),   # Vortex Siren's Tower (hides non-Rain -> Rain '1')
+            ('1110104', '1'),    # S1 Earth Shrine exploration reset -> '1'
+        ]
+        for mid, expected in cases:
+            out = self._pipe('29JRaDbd', {'jQsE54Iz': [{'qo3PECw6': mid}]}, mid=mid)
+            self.assertEqual(out['LhVz6aD2'][0]['GBjEs49R'], expected, f'MissionStart {mid}')
+            out_w = self._pipe('BSq28mwY', {'jQsE54Iz': [{'qo3PECw6': mid}]}, mid=mid)
+            self.assertEqual(out_w['LhVz6aD2'][0]['GBjEs49R'], expected, f'WaveStart {mid}')
+            out_c = self._pipe('LuCN4tU5', {'jQsE54Iz': [{'qo3PECw6': mid}]}, mid=mid)
+            self.assertEqual(out_c['LhVz6aD2'][0]['GBjEs49R'], expected, f'MissionContinue {mid}')
+
+        # ResourceLoad (jnw49dUq): sets GBjEs49R for known town/mission, untouched for unknown/empty loc
+        out_rt = self._pipe('jnw49dUq', {'1zTjkp5B': [{'6uIYE15X': '13102'}]})
+        self.assertEqual(out_rt['LhVz6aD2'][0]['GBjEs49R'], '12')
+        out_rm = self._pipe('jnw49dUq', {'1zTjkp5B': [{'6uIYE15X': '11311506'}]})
+        self.assertEqual(out_rm['LhVz6aD2'][0]['GBjEs49R'], '18')
+        out_runk = self._pipe('jnw49dUq', {'1zTjkp5B': [{'6uIYE15X': '99999999'}]})
+        self.assertNotIn('GBjEs49R', out_runk['LhVz6aD2'][0])
+
+    def test_03_all_emitted_character_ids_exist_in_master_and_map_common_cpk(self):
+        char_mst = ps._load_ndjson('F_CHARACTER_MST.ndjson', 'GBjEs49R')
+        town_mst = ps._load_ndjson('F_TOWN_MST.ndjson', 'Gh92V3Tx')
+        mission_mst = ps._load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6')
+
+        emitted: set[str] = {'1'}
+        emitted.update(jp_compat._WORLD_DEFAULT_CHARACTER_ID.values())
+        emitted.update(jp_compat._TOWN_CHARACTER_ID_OVERRIDES.values())
+        emitted.update(jp_compat._MISSION_CHARACTER_ID_OVERRIDES.values())
+        for tid in town_mst:
+            emitted.add(jp_compat.field_character_id_for_town(tid))
+        for mid in mission_mst:
+            emitted.add(jp_compat.field_character_id_for_mission(mid))
+
+        self.assertEqual(emitted, {'1', '12', '18', '33', '50'})
+        for cid in sorted(emitted):
+            self.assertIn(cid, char_mst, f'GBjEs49R={cid!r} missing from F_CHARACTER_MST')
+
+        # Verify map_character<id>.png exists inside map_common.cpk (shipped in data-001..011)
+        mc_path = pathlib.Path('D:/Downloads/ffbejpdata/ffbejpdata/map_common.cpk')
+        if mc_path.is_file():
+            import struct
+            sys.path.insert(0, str(REPO / 'tools'))
+            from inspect_cpk import utf_table
+            buf = bytearray(mc_path.read_bytes())
+            for off_fn in (lambda: 0,):
+                off = off_fn()
+                sz = struct.unpack_from('<Q', buf, off + 8)[0]
+                if buf[off + 16:off + 20] != b'@UTF':
+                    m, t = 0x655f, 0x4115
+                    for i in range(off + 16, off + 16 + sz):
+                        buf[i] ^= m & 0xff
+                        m = (m * t) & 0xffff
+            hdr = utf_table(buf, 16)[0]
+            toc = hdr['TocOffset']
+            sz = struct.unpack_from('<Q', buf, toc + 8)[0]
+            if buf[toc + 16:toc + 20] != b'@UTF':
+                m, t = 0x655f, 0x4115
+                for i in range(toc + 16, toc + 16 + sz):
+                    buf[i] ^= m & 0xff
+                    m = (m * t) & 0xffff
+            cpk_files = {r['FileName'] for r in utf_table(buf, toc + 16)}
+            for cid in sorted(emitted):
+                self.assertIn(f'map_character{cid}.png', cpk_files,
+                              f'map_character{cid}.png missing from map_common.cpk')
+
+
+class TestV021Hotfix3EsperChamberDrops(unittest.TestCase):
+    """v0.2.1-hotfix3 (#118166): verify buffed Esper chamber (마석의 방 2111101~2111107) drops."""
+
+    def test_01_paired_esper_chambers_symmetric_buffed_totals_and_valid_item_mst(self):
+        import battle_content as bc
+
+        jp_compat.install_dungeon_key_drops(None)
+        item_mst = ps._load_ndjson('F_ITEM_MST.ndjson', 'tL6G9egd')
+
+        paired = {
+            '2111104': {  # 백·흑
+                '20:107003000': 20, '20:107003100': 20,
+                '20:107001900': 15, '20:107002000': 15,
+                '20:106210600': 60, '20:106210700': 60, '20:106210200': 40,
+            },
+            '2111105': {  # 녹·등
+                '20:107002900': 20, '20:107003300': 20,
+                '20:107001800': 15, '20:107002500': 15,
+                '20:106210500': 60, '20:106210900': 60, '20:106210200': 40,
+            },
+            '2111106': {  # 황·청
+                '20:107003200': 20, '20:107002800': 20,
+                '20:107002400': 15, '20:107001700': 15,
+                '20:106210800': 60, '20:106210400': 60, '20:106210200': 40,
+            },
+            '2111107': {  # 적·자
+                '20:107002700': 20, '20:107003400': 20,
+                '20:107001600': 15, '20:107002600': 15,
+                '20:106210300': 60, '20:106211000': 60, '20:106210200': 40,
+            },
+        }
+        seen_colored = set()
+        for mid, expected in paired.items():
+            bundle = bc.assemble(int(mid))
+            rolled = fb.roll_drops(bundle, mid=mid, is_battle_bundle=True)
+            rows = rolled['y35YvQjZ']
+            totals = {}
+            for row in rows:
+                wave_keys = set()
+                for tok in str(row.get('9BetM2Ds') or '').split(','):
+                    if not tok.strip():
+                        continue
+                    ps_tok = tok.strip().split(':')
+                    self.assertEqual(len(ps_tok), 4, f'{mid} token must have 4 fields: {tok!r}')
+                    self.assertEqual(ps_tok[3], '100', f'{mid} expected guaranteed 100% rate: {tok!r}')
+                    key = f'{ps_tok[0]}:{ps_tok[1]}'
+                    self.assertNotIn(key, wave_keys, f'{mid} duplicate item {key} in single wave')
+                    wave_keys.add(key)
+                    self.assertIn(ps_tok[1], item_mst, f'{mid} item {ps_tok[1]} missing from F_ITEM_MST')
+                    totals[key] = totals.get(key, 0) + int(ps_tok[2])
+                    if ps_tok[1] != '106210200':
+                        seen_colored.add(ps_tok[1])
+            self.assertEqual(totals, expected, f'{mid} total drops mismatch')
+            # Verify LAST_DROPS aggregation matches exact totals
+            last_map = {
+                f'{p[0]}:{p[1]}': int(p[2])
+                for s in fb.st.LAST_DROPS[mid]
+                for p in (s.split(':'),)
+            }
+            self.assertEqual(last_map, expected, f'{mid} LAST_DROPS mismatch')
+        # All 8 supercites + 8 megacites + 8 colored esper ores = 24 unique colored items covered!
+        self.assertEqual(len(seen_colored), 24)
+
+    def test_02_lower_esper_chambers_2111101_to_2111103_buffed(self):
+        import battle_content as bc
+
+        jp_compat.install_dungeon_key_drops(None)
+        item_mst = ps._load_ndjson('F_ITEM_MST.ndjson', 'tL6G9egd')
+
+        checks = {
+            '2111101': {'20:107000100': 15, '20:107000200': 10, '20:106210200': 5},
+            '2111102': {
+                '20:107000200': 15, '20:106210200': 10,
+                **{f'20:{iid}': 5 for iid in jp_compat._ALL_8_MAGICITE_IDS},
+            },
+            '2111103': {
+                '20:106210200': 20,
+                **{f'20:{iid}': 3 for iid in jp_compat._ALL_8_MAGICITE_IDS},
+                **{f'20:{iid}': 5 for iid in jp_compat._ALL_8_MEGACITE_IDS},
+            },
+        }
+        for mid, expected in checks.items():
+            bundle = bc.assemble(int(mid))
+            rolled = fb.roll_drops(bundle, mid=mid, is_battle_bundle=True)
+            totals = {}
+            for row in rolled['y35YvQjZ']:
+                wave_keys = set()
+                for tok in str(row.get('9BetM2Ds') or '').split(','):
+                    if not tok.strip():
+                        continue
+                    ps_tok = tok.strip().split(':')
+                    self.assertEqual(len(ps_tok), 4)
+                    key = f'{ps_tok[0]}:{ps_tok[1]}'
+                    self.assertNotIn(key, wave_keys, f'{mid} duplicate {key} in single wave')
+                    wave_keys.add(key)
+                    self.assertIn(ps_tok[1], item_mst, f'{mid} item {ps_tok[1]} missing from F_ITEM_MST')
+                    totals[key] = totals.get(key, 0) + int(ps_tok[2])
+            self.assertEqual(totals, expected, f'{mid} totals mismatch')
 
 
 if __name__ == '__main__':

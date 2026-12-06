@@ -23,8 +23,9 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "build" / "out" / "v021_hotfix_packs"
 MANIFEST = OUT_DIR / "latest.staged.json"
 RELEASE_APK_DIR = ROOT / "build" / "out" / "release_apk"
-APP_VERSION = "0.2.1-hotfix2"
-APP_CODE = 237
+APP_VERSION = "0.2.1-hotfix3"
+APP_CODE = 238
+RELEASE_BASE_URL = f"https://github.com/gilsek/ffbejpn-kor/releases/download/v{APP_VERSION}"
 
 # pack id -> local artifact rebuilt by this session
 PACK_SOURCES = {
@@ -80,11 +81,24 @@ def apply(doc: dict, *, bump_revision: bool) -> list[str]:
             raise SystemExit(f"missing app artifact: {path}")
         size = path.stat().st_size
         sha = sha256_file(path)
+        url = f"{RELEASE_BASE_URL}/{path.name}"
         entry = doc.get(key) or {}
-        if entry.get("size") != size or entry.get("sha256") != sha:
-            changes.append(f"{key}: size {entry.get('size')} -> {size}, sha {str(entry.get('sha256'))[:12]} -> {sha[:12]}")
-            entry.update({"version": APP_VERSION, "versionCode": APP_CODE, "size": size, "sha256": sha})
+        if (entry.get("size") != size or entry.get("sha256") != sha
+                or entry.get("version") != APP_VERSION or entry.get("versionName") != APP_VERSION
+                or entry.get("versionCode") != APP_CODE or entry.get("url") != url):
+            changes.append(f"{key}: version {entry.get('version')}({entry.get('versionCode')}) -> {APP_VERSION}({APP_CODE}), size {entry.get('size')} -> {size}, sha {str(entry.get('sha256'))[:12]} -> {sha[:12]}")
+            entry.update({
+                "version": APP_VERSION,
+                "versionName": APP_VERSION,
+                "versionCode": APP_CODE,
+                "url": url,
+                "size": size,
+                "sha256": sha,
+            })
             doc[key] = entry
+    if int(doc.get("minAppVersionCode") or 0) != APP_CODE:
+        changes.append(f"minAppVersionCode {doc.get('minAppVersionCode')} -> {APP_CODE}")
+        doc["minAppVersionCode"] = APP_CODE
 
     if download_delta:
         doc["downloadBytes"] = int(doc.get("downloadBytes") or 0) + download_delta

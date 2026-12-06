@@ -832,3 +832,169 @@ int exvkr_h_crash_guard_bus_get_skill_id(exvkr_ctx *c) {
   }
   return 0;
 }
+
+// ---- 15. MapCharacter::updateAnime & MapEventData::update NULL / OOB MapChipData* guard (Android + iOS) -
+// Captured on Android v0.2.1-hotfix (D1 rowid 39, fp=34e80a6555cec9fb, PC=0x1574124 `ldr x8, [x0]`,
+// lr=0x15740f8, caller MapObjCommon::moveX -> tail-call MapCharacter::updateAnime):
+//   MapCharacter::updateAnime (Android 0x157403c / iOS 0x100805afc) and sibling MapEventData::update
+//   (Android 0x1577ae0 / iOS 0x10021ffd0) index m_mapData->getMapChipList()->data->arr[mapW * py + px]
+//   with px = floor(pos.x / 58.0f), py = floor(pos.y / 58.0f) and no bounds/NULL check. MapObjCommon::moveX
+//   leaves the clamp flag w21 unset, native clamping clamps to mapW/mapH (off-by-one) without < 0 or
+//   ccArray->num checks, and MapEventData::update does not even NULL-check m_mapData.
+// Fix: attach on the footprint-enable branch (`tbz w22, #0` / `cbz w22` in MapCharacter::updateAnime;
+//   `tbz w0, #0` / `cbz w0` in MapEventData::update) and clear the branch register to 0 whenever the
+//   resolved MapChipData* is NULL or OOB, taking each function's native skip branch cleanly.
+#define MAPMGR_MAPDATA_OFF 0x2540u
+#define MAPOBJ_POS_OFF     0x24u
+#define MAP_CHIP_TILE_PX   58.0f
+
+static int map_obj_footprint_chip_valid(uint8_t *obj, uint8_t *map_data, const char *site, unsigned *hits) {
+  if ((uintptr_t)obj < 0x10000u || (uintptr_t)map_data < 0x10000u) {
+    if (exvkr_should_log(++(*hits))) {
+      EXVKR_LOG("CRASH_GUARD %s skipped NULL/bad ptr (obj=%p map=%p)", site, (void *)obj, (void *)map_data);
+    }
+    return 0;
+  }
+
+  typedef int32_t (*get_dim_fn_t)(void *);
+  typedef void *(*get_list_fn_t)(void *);
+
+  void *const *m_vtbl = *(void *const *const *)map_data;
+  if ((uintptr_t)m_vtbl < 0x10000u) return 0;
+
+  get_dim_fn_t get_w = (get_dim_fn_t)(*(void *const *)((const uint8_t *)m_vtbl + 0x30u));
+  get_dim_fn_t get_h = (get_dim_fn_t)(*(void *const *)((const uint8_t *)m_vtbl + 0x40u));
+  get_list_fn_t get_list = (get_list_fn_t)(*(void *const *)((const uint8_t *)m_vtbl + 0x60u));
+  if ((uintptr_t)get_w < 0x10000u || (uintptr_t)get_h < 0x10000u || (uintptr_t)get_list < 0x10000u) {
+    return 0;
+  }
+
+  int32_t map_w = get_w(map_data);
+  int32_t map_h = get_h(map_data);
+  void *arr_obj = get_list(map_data);
+  if (map_w <= 0 || map_h <= 0 || (uintptr_t)arr_obj < 0x10000u) {
+    if (exvkr_should_log(++(*hits))) {
+      EXVKR_LOG("CRASH_GUARD %s skipped bad map header (w=%d h=%d arr=%p)", site, (int)map_w, (int)map_h, arr_obj);
+    }
+    return 0;
+  }
+
+  const uint8_t *cc = *(const uint8_t *const *)((const uint8_t *)arr_obj + CCARRAY_DATA_OFF);
+  if ((uintptr_t)cc < 0x10000u) return 0;
+  int64_t num = *(const int64_t *)cc;
+  void *const *buf = *(void *const *const *)(cc + 0x10u);
+  if (num <= 0 || (uintptr_t)buf < 0x10000u) return 0;
+
+  float pos_x = 0.0f, pos_y = 0.0f;
+  memcpy(&pos_x, obj + MAPOBJ_POS_OFF, sizeof(pos_x));
+  memcpy(&pos_y, obj + MAPOBJ_POS_OFF + sizeof(float), sizeof(pos_y));
+  float fx = pos_x / MAP_CHIP_TILE_PX;
+  float fy = pos_y / MAP_CHIP_TILE_PX;
+  // Reject NaN, negative (fcvtms < 0), and huge coords; on [0, 100000) truncation matches floor/fcvtms.
+  if (!(fx >= 0.0f && fx < 100000.0f) || !(fy >= 0.0f && fy < 100000.0f)) {
+    if (exvkr_should_log(++(*hits))) {
+      EXVKR_LOG("CRASH_GUARD %s skipped OOB/NaN pos (x=%.2f y=%.2f w=%d h=%d)",
+                site, (double)pos_x, (double)pos_y, (int)map_w, (int)map_h);
+    }
+    return 0;
+  }
+
+  int32_t px = (int32_t)fx;
+  int32_t py = (int32_t)fy;
+  if (px < 0 || py < 0 || px >= map_w || py >= map_h) {
+    if (exvkr_should_log(++(*hits))) {
+      EXVKR_LOG("CRASH_GUARD %s skipped OOB tile (px=%d py=%d w=%d h=%d)",
+                site, (int)px, (int)py, (int)map_w, (int)map_h);
+    }
+    return 0;
+  }
+
+  int64_t idx = (int64_t)map_w * (int64_t)py + (int64_t)px;
+  if (idx < 0 || idx > 0x7fffffffLL || idx >= num) {
+    if (exvkr_should_log(++(*hits))) {
+      EXVKR_LOG("CRASH_GUARD %s skipped OOB idx (px=%d py=%d w=%d idx=%lld num=%lld)",
+                site, (int)px, (int)py, (int)map_w, (long long)idx, (long long)num);
+    }
+    return 0;
+  }
+
+  void *chip = buf[idx];
+  if ((uintptr_t)chip < 0x10000u) {
+    if (exvkr_should_log(++(*hits))) {
+      EXVKR_LOG("CRASH_GUARD %s skipped NULL chip (px=%d py=%d w=%d idx=%lld chip=%p)",
+                site, (int)px, (int)py, (int)map_w, (long long)idx, chip);
+    }
+    return 0;
+  }
+  return 1;
+}
+
+int exvkr_h_crash_guard_map_char_update_anime_chip(exvkr_ctx *c) {
+  static unsigned hits;
+#if defined(__APPLE__)
+  if ((uint32_t)c->x[22] == 0u) return 0;  // native cbz w22 already skips
+  uint8_t *map_data = (uint8_t *)(uintptr_t)c->x[0];
+#else
+  if ((c->x[22] & 1u) == 0u) return 0;     // native tbz w22, #0 already skips
+  uint8_t *map_data = (uint8_t *)(uintptr_t)c->x[23];
+#endif
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[19];
+  if (!map_obj_footprint_chip_valid(self, map_data, "map_char_update_anime", &hits)) {
+    c->x[22] = 0;
+  }
+  return 0;
+}
+
+int exvkr_h_crash_guard_map_event_update_chip(exvkr_ctx *c) {
+  static unsigned hits;
+#if defined(__APPLE__)
+  if ((uint32_t)c->x[0] == 0u) return 0;   // native cbz w0 already skips
+#else
+  if ((c->x[0] & 1u) == 0u) return 0;      // native tbz w0, #0 already skips
+#endif
+  typedef void *(*map_mgr_shared_fn_t)(void);
+  static map_mgr_shared_fn_t s_map_mgr_shared = NULL;
+  if (!s_map_mgr_shared) {
+    s_map_mgr_shared = (map_mgr_shared_fn_t)exvkr_sym("_ZN10MapManager6sharedEv");
+  }
+  if (!s_map_mgr_shared) return 0;
+  uint8_t *mgr = (uint8_t *)s_map_mgr_shared();
+  uint8_t *map_data = ((uintptr_t)mgr >= 0x10000u)
+      ? *(uint8_t *const *)(mgr + MAPMGR_MAPDATA_OFF)
+      : NULL;
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[19];
+  if (!map_obj_footprint_chip_valid(self, map_data, "map_event_update", &hits)) {
+    c->x[0] = 0;
+  }
+  return 0;
+}
+
+// ---- 16. UnitDetailObj::setLayout NULL LimitBurstMst* guard (Android + iOS) -----------------------------
+// Captured on Android v0.2.1 (D1 rowid 42): UnitDetailObj::setLayout looks up LimitBurstMst* via
+// LimitBurstMstList::shared()->objectForKey(getLimitBurstID()) and copies SkillMstBase::getName() (+0x48)
+// into a stack std::string without checking for NULL. Material/NPC units with no LB (Cactuar, Trust Moogle,
+// etc.) return NULL so x25+0x48 (Android) / x21+0x48 (iOS) == 0x48 faults on string copy.
+// Substitute a 24-byte zero SSO std::string("") (valid empty string on both NDK std::__ndk1 and Apple libc++;
+// 16-byte aligned for iOS `ldr q0, [x0]` at 0x100692398). Neither platform touches LimitBurstMst* again.
+int exvkr_h_crash_guard_unit_detail_lb_name(exvkr_ctx *c) {
+  static _Alignas(16) const uint64_t s_empty_std_str[3] = {0, 0, 0};
+  static unsigned hits;
+#if defined(__APPLE__)
+  if ((uintptr_t)c->x[21] < 0x10000u || (uintptr_t)c->x[0] < 0x10000u) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD unit_detail_lb_name NULL LimitBurstMst* (x21=%p x0=%p) -> empty",
+                (void *)(uintptr_t)c->x[21], (void *)(uintptr_t)c->x[0]);
+    }
+    c->x[0] = (uint64_t)(uintptr_t)s_empty_std_str;
+  }
+#else
+  if ((uintptr_t)c->x[25] < 0x10000u || (uintptr_t)c->x[1] < 0x10000u) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD unit_detail_lb_name NULL LimitBurstMst* (x25=%p x1=%p) -> empty",
+                (void *)(uintptr_t)c->x[25], (void *)(uintptr_t)c->x[1]);
+    }
+    c->x[1] = (uint64_t)(uintptr_t)s_empty_std_str;
+  }
+#endif
+  return 0;
+}

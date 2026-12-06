@@ -401,19 +401,40 @@ class TestV0112Fixes(unittest.TestCase):
             self.assertFalse(loaded.owns_beast(4))
 
     def test_10_magicite_chamber_appends_esper_ores(self):
-        expected = {
-            '2111104': ('20:107003100:2:100', '20:106210600:20:100', '20:106210700:20:100', '20:106210200:10:100'),
-            '2111105': ('20:107002900:2:100', '20:106210500:20:100', '20:106210900:20:100', '20:106210200:10:100'),
-            '2111106': ('20:107003200:2:100', '20:106210800:20:100', '20:106210400:20:100', '20:106210200:10:100'),
-            '2111107': ('20:107003400:2:100', '20:106210300:20:100', '20:106211000:20:100', '20:106210200:10:100'),
+        expected_totals = {
+            '2111104': {
+                '20:107003000': 20, '20:107003100': 20,
+                '20:107001900': 15, '20:107002000': 15,
+                '20:106210600': 60, '20:106210700': 60, '20:106210200': 40,
+            },
+            '2111105': {
+                '20:107002900': 20, '20:107003300': 20,
+                '20:107001800': 15, '20:107002500': 15,
+                '20:106210500': 60, '20:106210900': 60, '20:106210200': 40,
+            },
+            '2111106': {
+                '20:107003200': 20, '20:107002800': 20,
+                '20:107002400': 15, '20:107001700': 15,
+                '20:106210800': 60, '20:106210400': 60, '20:106210200': 40,
+            },
+            '2111107': {
+                '20:107002700': 20, '20:107003400': 20,
+                '20:107001600': 15, '20:107002600': 15,
+                '20:106210300': 60, '20:106211000': 60, '20:106210200': 40,
+            },
         }
-        for mid, want_toks in expected.items():
+        for mid, want in expected_totals.items():
             b = bc.assemble(int(mid))
             r = ffbe_battle.roll_drops(b, mid=mid, is_battle_bundle=True)
-            rows = r['y35YvQjZ']
-            last_drops = rows[-1].get('9BetM2Ds', '')
-            for tok in want_toks:
-                self.assertIn(tok, last_drops, f'{mid} missing {tok} in {last_drops}')
+            totals = {}
+            for row in r['y35YvQjZ']:
+                for tok in str(row.get('9BetM2Ds') or '').split(','):
+                    if not tok.strip():
+                        continue
+                    ps = tok.strip().split(':')
+                    k = f'{ps[0]}:{ps[1]}'
+                    totals[k] = totals.get(k, 0) + int(ps[2])
+            self.assertEqual(totals, want, f'{mid} totals mismatch: {totals}')
 
     def test_11_esper_ore_sellable(self):
         import exvius_actions_shops as eas
