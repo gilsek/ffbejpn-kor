@@ -89,11 +89,11 @@
       "sha256": "7296a622ac88a27e47d86f750f3c9ca4164c65a963d4f44a3249013af51dd2bd"
     },
     {
-      "id": "ui-ko-r1",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix2/jpkr-ui-ko-r1.zip",
-      "size": 140402705,
+      "id": "ui-ko-r2",
+      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+      "size": 142275374,
       "unpackedSize": 142042673,
-      "sha256": "4c684db08c2ac8ad2dfcde09f8cbbd382e9fb2753d0441d99571bc7606d2255c"
+      "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
     },
     {
       "id": "gl-events-r2",
@@ -103,7 +103,7 @@
       "sha256": "0dd055efbcde2780d8fe9e5197e8681f4eb056c176b9727924d66780920f3c8f"
     }
   ],
-  "downloadBytes": 15568547844,
+  "downloadBytes": 15570420513,
   "installedBytes": 16012698965,
   "files": 15566,
   "app": {
