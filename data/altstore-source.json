@@ -1,0 +1,60 @@
+{
+  "name": "Exvius KR",
+  "identifier": "com.exvius.jpkorean.source",
+  "subtitle": "FFBE 오프라인 한국어판 공식 배포 소스",
+  "description": "파이널 판타지 브레이브 엑스비어스(FFBE) 오프라인 한국어판(Exvius KR) iOS 배포 소스입니다. 기존 앱 위에 덮어쓰기 업데이트 시 세이브 데이터가 유지됩니다.",
+  "iconURL": "https://raw.githubusercontent.com/gilsek/ffbejpn-kor/main/data/icon.png",
+  "website": "https://github.com/gilsek/ffbejpn-kor",
+  "tintColor": "#1E6BFF",
+  "featuredApps": [
+    "com.exvius.jpkorean.app"
+  ],
+  "apps": [
+    {
+      "name": "Exvius KR",
+      "bundleIdentifier": "com.exvius.jpkorean.app",
+      "developerName": "gilsek",
+      "subtitle": "FFBE 오프라인 한국어판",
+      "localizedDescription": "파이널 판타지 브레이브 엑스비어스(FFBE) 오프라인 한국어판 iOS 버전입니다.\n\n• 기존 설치된 앱 위에 덮어쓰기 업데이트하면 세이브 데이터가 그대로 유지됩니다.\n• 게임 데이터팩은 최초 실행 시 앱 내부 업데이터에서 자동 다운로드됩니다.",
+      "iconURL": "https://raw.githubusercontent.com/gilsek/ffbejpn-kor/main/data/icon.png",
+      "tintColor": "#1E6BFF",
+      "category": "games",
+      "version": "0.2.1",
+      "versionDate": "2026-12-07T22:08:57+09:00",
+      "versionDescription": "v0.2.1-hotfix4 (앱 단독 업데이트, 덮어쓰기 시 세이브 유지)\n• iOS 데이터팩 inflate 실패 근본 수정 및 불완전 설치 복구 보강\n• iOS 마을 상점 아이템 구매 즉시 튕김 수정 (#118178)\n• 업데이터 오류 자동 크래시 리포팅 추가\n• 몬스터 도감 상세 튕김 수정 및 GL 전용 유닛(61종) 조각던/교환소 누락 수정 (#118172, #118177)\n• 차원의 틈새 개편(글로벌 이벤트 4-2 전환) 및 CoW 35시즌/전투 버그 수정",
+      "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix4/ExviusKR-v0.2.1-hotfix4.ipa",
+      "size": 250915317,
+      "versions": [
+        {
+          "version": "0.2.1",
+          "buildVersion": "239",
+          "marketingVersion": "0.2.1-hotfix4",
+          "date": "2026-12-07T22:08:57+09:00",
+          "localizedDescription": "v0.2.1-hotfix4 (앱 단독 업데이트, 덮어쓰기 시 세이브 유지)\n• iOS 데이터팩 inflate 실패 근본 수정 및 불완전 설치 복구 보강\n• iOS 마을 상점 아이템 구매 즉시 튕김 수정 (#118178)\n• 업데이터 오류 자동 크래시 리포팅 추가\n• 몬스터 도감 상세 튕김 수정 및 GL 전용 유닛(61종) 조각던/교환소 누락 수정 (#118172, #118177)\n• 차원의 틈새 개편(글로벌 이벤트 4-2 전환) 및 CoW 35시즌/전투 버그 수정",
+          "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix4/ExviusKR-v0.2.1-hotfix4.ipa",
+          "size": 250915317,
+          "sha256": "7ae447e912907042bb764367ceadfd89fa501e8d4bfb699d55b3090d196d1d5f",
+          "minOSVersion": "12.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocationWhenInUseUsageDescription": "This software doesn't call Location API",
+          "NSUserTrackingUsageDescription": "本アプリは、広告効果の測定や分析などのためにIDFA(広告識別子)を利用します。"
+        }
+      }
+    }
+  ],
+  "news": [
+    {
+      "identifier": "release-0.2.1-hotfix4-b239",
+      "title": "Exvius KR v0.2.1-hotfix4 업데이트",
+      "caption": "v0.2.1-hotfix4 (앱 단독 업데이트, 덮어쓰기 시 세이브 유지)",
+      "date": "2026-12-07T22:08:57+09:00",
+      "tintColor": "#1E6BFF",
+      "appID": "com.exvius.jpkorean.app",
+      "notify": false
+    }
+  ]
+}
