@@ -187,5 +187,29 @@
     "kind": "attach",
     "expect": "0x910303e0",
     "note": "UnitDetailObj::setLayout add x0, sp, #0xc0 before bl std::string::basic_string(x1=x25+0x48); substitute empty std::string when LimitBurstMst* (x25) is NULL"
+  },
+  {
+    "handler": "crash_guard_edge_cgg_read",
+    "symbol": "_ZN12EdgeAnimeCgg4readEPN7cocos2d7__ArrayEb",
+    "kind": "replace",
+    "note": "Guard NULL/empty cocos2d::__Array* in EdgeAnimeCgg::read (monster library missing monster_cgg_<id>.csv)"
+  },
+  {
+    "handler": "crash_guard_edge_cgs_read",
+    "symbol": "_ZN12EdgeAnimeCgs4readEPN7cocos2d7__ArrayEb",
+    "kind": "replace",
+    "note": "Guard NULL/empty cocos2d::__Array* in EdgeAnimeCgs::read (monster library missing monster_cgs_<id>_*.csv)"
+  },
+  {
+    "handler": "crash_guard_edge_init_tex",
+    "symbol": "_ZN9EdgeAnime4initEiPN7cocos2d9Texture2DEP12EdgeAnimeCggbb",
+    "kind": "replace",
+    "note": "Guard NULL Texture2D* / EdgeAnimeCgg* in EdgeAnime::init (monster library missing monster_img_<id>.png)"
+  },
+  {
+    "handler": "crash_guard_monster_explain_get",
+    "symbol": "_ZN21MonsterExplainMstList9getObjectEi",
+    "kind": "replace",
+    "note": "Return static empty ExplainMst when MonsterExplainMstList::getObject misses (LibraryMonsterDetailScene::setLayout)"
   }
 ]

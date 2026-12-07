@@ -205,6 +205,72 @@ class JpBattleSourceTests(unittest.TestCase):
         p_hnd = next(p for p in b_hnd['bV34YIJQ'] if p['xqartN26'] == '201401000')
         self.assertEqual(p_hnd['4Y2DGP7m'], '1,1')
 
+    def test_cow_boss_hidden_immunities_and_non_cow_isolation(self):
+        # CoW boss parts enforce Charm/Stop/Berserk >= 100 (Rcqa1Zt7[4..6]) while preserving 0..3
+        # break resists, and union '1' (Death) + '2' (Gravity) into zPu2iUK8 while preserving '7' etc.
+        sample = {
+            '1IfDqR4n': [{'uv60hgDW': '9529'}],
+            'bV34YIJQ': [
+                {
+                    'fh31sk7B': '100000000',
+                    'Pn5w9dfh': '5000',
+                    'T8xMDAZ4': '5000',
+                    '9NBV1XCS': '1000',
+                    '84FJM3PD': '1000',
+                    'Rcqa1Zt7': '100,0,50,0,0,50,150',
+                    'zPu2iUK8': '7',
+                },
+                {
+                    'fh31sk7B': '100000000',
+                    'Pn5w9dfh': '5000',
+                    'T8xMDAZ4': '5000',
+                    '9NBV1XCS': '1000',
+                    '84FJM3PD': '1000',
+                    'Rcqa1Zt7': '0,0,0,0,0,0,0',
+                    'zPu2iUK8': '',
+                },
+                {
+                    'fh31sk7B': '100000000',
+                    'Pn5w9dfh': '5000',
+                    'T8xMDAZ4': '5000',
+                    '9NBV1XCS': '1000',
+                    '84FJM3PD': '1000',
+                    'Rcqa1Zt7': '0,100,0,100',
+                    'zPu2iUK8': '2',
+                },
+            ],
+        }
+        scaled = jbs.apply_cow_tier_scaling(sample, {'minimum': 80}, orig_mid='95290105', new_mid='95290105')
+        p0, p1, p2 = scaled['bV34YIJQ']
+        self.assertEqual(p0['Rcqa1Zt7'], '100,0,50,0,100,100,150')
+        self.assertEqual(p0['zPu2iUK8'], '1,2,7')
+        self.assertEqual(p1['Rcqa1Zt7'], '0,0,0,0,100,100,100')
+        self.assertEqual(p1['zPu2iUK8'], '1,2')
+        self.assertEqual(p2['Rcqa1Zt7'], '0,100,0,100,100,100,100')
+        self.assertEqual(p2['zPu2iUK8'], '1,2')
+
+        # Real CoW S35 mission assembled end-to-end carries the enforced hidden immunities
+        b_cow = bc.assemble('95290105')
+        self.assertIsNotNone(b_cow)
+        self.assertTrue(b_cow.get('bV34YIJQ'))
+        for part in b_cow['bV34YIJQ']:
+            rcq = [int(x) for x in str(part.get('Rcqa1Zt7') or '').split(',')]
+            self.assertGreaterEqual(len(rcq), 7)
+            self.assertGreaterEqual(rcq[4], 100)
+            self.assertGreaterEqual(rcq[5], 100)
+            self.assertGreaterEqual(rcq[6], 100)
+            zpu_set = {tok.strip() for tok in str(part.get('zPu2iUK8') or '').split(',') if tok.strip()}
+            self.assertTrue({'1', '2'}.issubset(zpu_set))
+
+        # Non-CoW GL event mission (no clash_scale / not in CoW meta) must NOT be mutated
+        non_cow = {
+            '1IfDqR4n': [{'uv60hgDW': '9000'}],
+            'bV34YIJQ': [{'fh31sk7B': '50000', 'Rcqa1Zt7': '0,0,0,0,0,0,0', 'zPu2iUK8': ''}],
+        }
+        untouched = jbs.apply_cow_tier_scaling(non_cow, None, orig_mid='90000101', new_mid='90000101')
+        self.assertEqual(untouched['bV34YIJQ'][0]['Rcqa1Zt7'], '0,0,0,0,0,0,0')
+        self.assertEqual(untouched['bV34YIJQ'][0]['zPu2iUK8'], '')
+
 
 if __name__ == '__main__':
     unittest.main()

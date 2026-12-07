@@ -107,19 +107,19 @@
   "installedBytes": 16012698965,
   "files": 15566,
   "app": {
-    "version": "0.2.1-hotfix3",
-    "versionName": "0.2.1-hotfix3",
-    "versionCode": 238,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/ExviusKR-v0.2.1-hotfix3.apk",
-    "size": 205766553,
-    "sha256": "0835505fd646b8ceb9dd8e0f8fb1491c437a9b1b9d724fd9e1cd8f9b81e85cbb"
+    "version": "0.2.1-hotfix4",
+    "versionName": "0.2.1-hotfix4",
+    "versionCode": 239,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix4/ExviusKR-v0.2.1-hotfix4.apk",
+    "size": 205770649,
+    "sha256": "2b762881d98367047979334616105bb7685235e0515ba46e4d662e3af634ea6b"
   },
   "iosApp": {
-    "version": "0.2.1-hotfix3",
-    "versionName": "0.2.1-hotfix3",
-    "versionCode": 238,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/ExviusKR-v0.2.1-hotfix3.ipa",
-    "size": 250906807,
-    "sha256": "a0d6b1e4b437cd4a8f83732bce4352d00974327af5d0225f6ceb66f98958ba90"
+    "version": "0.2.1-hotfix4",
+    "versionName": "0.2.1-hotfix4",
+    "versionCode": 239,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix4/ExviusKR-v0.2.1-hotfix4.ipa",
+    "size": 250915317,
+    "sha256": "7ae447e912907042bb764367ceadfd89fa501e8d4bfb699d55b3090d196d1d5f"
   }
 }

@@ -24,6 +24,7 @@ import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -57,6 +58,11 @@ public final class DataUpdates {
         "현재 모바일 데이터로 연결돼 있습니다. 요금제에 따라 데이터 요금이 나올 수 있으니 Wi-Fi 연결을 권장합니다.";
     private static final AtomicBoolean bgCheckStarted = new AtomicBoolean();
     private static UpdateInfo pendingPromptInfo;
+    private static final String DEFAULT_REPORT_URL = "https://ffbekr.gilsek.me";
+    private static final int MAX_UPDATER_REPORTS = 4;
+    private static final HashSet<String> reportedUpdaterFps = new HashSet<String>();
+    private static int updaterReportCount;
+    private static volatile boolean reportedInRun;
 
     public interface Progress {
         void update(String message, long done, long total);
@@ -238,6 +244,149 @@ public final class DataUpdates {
     }
     private static int appVersion(Context context) throws Exception {
         return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionCode;
+    }
+    private static String appVersionName(Context context) {
+        try {
+            android.content.pm.PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            if (info.versionName != null && info.versionName.trim().length() > 0) {
+                return clampText(info.versionName, 32);
+            }
+            return clampText(String.valueOf(info.versionCode), 32);
+        } catch (Throwable ignored) {
+            return "unknown";
+        }
+    }
+    private static String sanitizeToken(String raw, int maxLen) {
+        if (raw == null || raw.length() == 0) return "";
+        StringBuilder sb = new StringBuilder(Math.min(raw.length(), maxLen));
+        for (int i = 0; i < raw.length() && sb.length() < maxLen; i++) {
+            char c = raw.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-') {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+    private static String clampText(String raw, int maxLen) {
+        if (raw == null) return "";
+        String s = raw.replace('\r', ' ').replace('\n', ' ').trim();
+        return s.length() > maxLen ? s.substring(0, maxLen) : s;
+    }
+    private static String sha256Hex16(String text) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        byte[] digest = md.digest(text.getBytes(StandardCharsets.UTF_8));
+        StringBuilder sb = new StringBuilder(16);
+        for (int i = 0; i < 8 && i < digest.length; i++) {
+            sb.append(String.format("%02x", digest[i] & 255));
+        }
+        return sb.toString();
+    }
+    private static void reportUpdaterError(Context context, String stage, String packId,
+                                           String detailMsg, Throwable error) {
+        if (context == null) return;
+        try {
+            String serverUrl = DEFAULT_REPORT_URL;
+            File cfgFile = new File(context.getFilesDir(), "exvius/state/sync_config.json");
+            if (cfgFile.isFile()) {
+                try {
+                    JSONObject cfg = new JSONObject(read(cfgFile));
+                    if (!cfg.optBoolean("crash_report", true)) return;
+                    String u = cfg.optString("server_url", "").trim();
+                    if (u.startsWith("http://") || u.startsWith("https://")) serverUrl = u;
+                } catch (Exception ignored) {
+                }
+            }
+            String safeStage = sanitizeToken(stage, 40);
+            if (safeStage.length() == 0) safeStage = "unknown";
+            String safePack = sanitizeToken(packId, 64);
+            String appVer = appVersionName(context);
+            String osVer = clampText("Android API " + Build.VERSION.SDK_INT, 48);
+            String excType = clampText("Updater:" + safeStage, 64);
+            String rawDetail = detailMsg != null && detailMsg.trim().length() > 0 ? detailMsg
+                : (error != null ? error.getClass().getSimpleName() : "");
+            String cleanDetail = clampText(rawDetail, 120);
+            String summaryRaw = safePack.length() > 0
+                ? excType + " [" + safePack + "] " + cleanDetail
+                : excType + " " + cleanDetail;
+            String summary = clampText(summaryRaw, 160);
+            String fp = sha256Hex16("updater|android|" + appVer + "|" + safeStage + "|" + safePack + "|" + cleanDetail);
+            synchronized (reportedUpdaterFps) {
+                if (updaterReportCount >= MAX_UPDATER_REPORTS || !reportedUpdaterFps.add(fp)) return;
+                updaterReportCount++;
+            }
+
+            JSONArray frames = new JSONArray();
+            if (safePack.length() > 0) frames.put("pack=" + safePack);
+            if (error != null) {
+                frames.put("exc=" + clampText(error.getClass().getSimpleName(), 64));
+                if (error.getMessage() != null && error.getMessage().trim().length() > 0) {
+                    frames.put("msg=" + clampText(error.getMessage(), 120));
+                }
+                StackTraceElement[] st = error.getStackTrace();
+                if (st != null) {
+                    int added = 0;
+                    for (int i = 0; i < st.length && frames.length() < 10 && added < 6; i++) {
+                        StackTraceElement el = st[i];
+                        if (el == null) continue;
+                        if (el.getClassName().startsWith("com.exvius.local.") || added < 3) {
+                            String fname = el.getFileName() != null ? el.getFileName() : el.getClassName();
+                            frames.put(clampText(fname + ":" + el.getLineNumber() + " in " + el.getMethodName(), 160));
+                            added++;
+                        }
+                    }
+                }
+            } else if (cleanDetail.length() > 0) {
+                frames.put(clampText("detail=" + cleanDetail, 160));
+            }
+            JSONArray recentReqs = new JSONArray();
+            if (safePack.length() > 0) recentReqs.put(safePack);
+
+            JSONObject detail = new JSONObject();
+            detail.put("exc_type", excType);
+            detail.put("frames", frames);
+            detail.put("recent_reqs", recentReqs);
+
+            JSONObject payload = new JSONObject();
+            payload.put("kind", "python");
+            payload.put("app_version", appVer);
+            payload.put("platform", "android");
+            payload.put("os_version", osVer);
+            payload.put("fingerprint", fp);
+            payload.put("summary", summary);
+            payload.put("detail", detail);
+
+            final byte[] body = payload.toString().getBytes(StandardCharsets.UTF_8);
+            if (body.length == 0 || body.length > 16384) return;
+            while (serverUrl.endsWith("/")) serverUrl = serverUrl.substring(0, serverUrl.length() - 1);
+            final String endpoint = serverUrl + "/v1/crash-report";
+            final String ua = "ExviusKR/" + appVer;
+
+            Thread t = new Thread(new Runnable() {
+                public void run() {
+                    HttpURLConnection conn = null;
+                    try {
+                        conn = (HttpURLConnection) new URL(endpoint).openConnection();
+                        conn.setRequestMethod("POST");
+                        conn.setConnectTimeout(5000);
+                        conn.setReadTimeout(8000);
+                        conn.setDoOutput(true);
+                        conn.setRequestProperty("Content-Type", "application/json");
+                        conn.setRequestProperty("User-Agent", ua);
+                        try (OutputStream os = conn.getOutputStream()) {
+                            os.write(body);
+                        }
+                        conn.getResponseCode();
+                    } catch (Throwable ignored) {
+                    } finally {
+                        if (conn != null) conn.disconnect();
+                    }
+                }
+            }, "ExvUpdCrashReport");
+            t.setDaemon(true);
+            t.start();
+        } catch (Throwable ignored) {
+        }
     }
     private static String read(File file) throws IOException {
         if (file.length() > 524288) throw new IOException("Update information is too large");
@@ -560,6 +709,8 @@ public final class DataUpdates {
             if (!DataPack.sha256(file).equals(hash)) {
                 clearDownload(context, key, ".zip");
                 verified.delete();
+                reportedInRun = true;
+                reportUpdaterError(context, "sha256", pack.optString("id", ""), "sha256_mismatch", null);
                 throw new IOException("게임 데이터 검증에 실패했습니다. 다시 시도해 주세요.");
             }
             write(verified, hash);
@@ -638,9 +789,13 @@ public final class DataUpdates {
             } catch (java.util.zip.ZipException error) {
                 // The verified archive is unreadable (storage corruption): fetch it again next time.
                 clearDownload(context, "data_" + pack.getString("sha256"), ".zip");
+                reportedInRun = true;
+                reportUpdaterError(context, "extract_zip", pack.optString("id", ""), error.getMessage(), error);
                 throw new IOException("게임 데이터 팩을 설치하지 못했습니다. 다시 시도해 주세요.", error);
             } catch (IOException error) {
                 // Keep the verified archive (no 1.4GB re-download for a full disk or a transient I/O error).
+                reportedInRun = true;
+                reportUpdaterError(context, "extract_io", pack.optString("id", ""), error.getMessage(), error);
                 throw new IOException("게임 데이터 팩을 설치하지 못했습니다. 저장 공간을 확인하고 다시 시도해 주세요.", error);
             }
             transferred += pack.getLong("size");
@@ -701,6 +856,7 @@ public final class DataUpdates {
      * after asking the user, so an update never transfers data unseen.
      */
     static void run(Context context, boolean mandatory, boolean repairAssets) {
+        reportedInRun = false;
         try {
             if (!mandatory) return;   // nothing may be downloaded without the download screen
             if (repairAssets) {
@@ -745,6 +901,9 @@ public final class DataUpdates {
             else if (current != null) current.failed("앱 업데이트가 필요합니다. 설치한 뒤 다시 실행해 주세요.");
         } catch (Exception error) {
             android.util.Log.w("ExviusUpdates", "Update unavailable: " + error.getClass().getSimpleName());
+            if (!reportedInRun) {
+                reportUpdaterError(context, "run", "", error.getMessage(), error);
+            }
             Progress current = listener;
             if (mandatory && current != null) current.failed(error.getMessage() == null ?
                 "게임 데이터를 내려받지 못했습니다. 다시 시도해 주세요." : error.getMessage());

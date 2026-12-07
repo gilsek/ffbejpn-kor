@@ -1246,7 +1246,9 @@ static void morale_dead_mark(void *unit) {
   g_dead_idx = (g_dead_idx + 1) % 32;
 }
 
-static void morale_note_active(void) { g_morale_active = 1; }
+static void morale_note_active(void) {
+  if (g_mission) g_morale_active = 1;
+}
 
 // ---- procCommand delegation -------------------------------------------------------------------------------
 // Delegate to a JP opcode in BattleUnit::procCommand, optionally replacing c->x[2] (params std::string*) with a
@@ -1560,6 +1562,7 @@ static int morale_do_delta(exvkr_ctx *c, uint64_t p9) {
   const char *s = params ? exvkr_str_data(params, &len) : NULL;
   int p0 = 0, p1 = 0, p5 = 0, p6 = 0, is_player, match_cnt = 0;
 
+  if (!g_morale_active) return 1;  // non-CoW: 1015 morale delta is a clean no-op
   if (caster && target && target != caster) return 1;  // GL target == caster guard
   if (!s || len == 0 || len > 4096) {
     s = p9 ? exvkr_str_data((const void *)(uintptr_t)p9, &len) : NULL;
@@ -1691,7 +1694,8 @@ static int morale_do_turn_mod(exvkr_ctx *c) {
 
   if (!target || !s || len == 0) return 1;
   is_player = morale_unit_is_player(caster);
-  if (!morale_parse_1021(s, len, g_morale, g_morale_max, is_player, &dir, &turns, &kind)) return 1;
+  if (!morale_parse_1021(s, len, g_morale, g_morale_active ? g_morale_max : 0, is_player, &dir, &turns, &kind))
+    return 1;
   morale_note_active();
   if (turns <= 0) return 1;
 
@@ -1865,7 +1869,8 @@ static int morale_do_damage(exvkr_ctx *c, uint64_t p9, int op) {
   morale_str_csv_int(params, 6, &mode);
 
   jp_op = morale_damage_opcode(op, dtype);
-  power = morale_scaled_value(base, step, g_morale, g_morale_max, is_player, div, cap, mode, 100, 999999);
+  power = morale_scaled_value(base, step, g_morale, g_morale_active ? g_morale_max : 0, is_player, div, cap, mode, 100,
+                              999999);
   if (jp_op == MORALE_JP_DAMAGE_OP_HYBRID) {
     snprintf(buf, sizeof buf, "0,0,0,0,0,0,0,0,%d,%d", power, power);
   } else if (jp_op == MORALE_JP_DAMAGE_OP_MAGIC) {
@@ -1899,7 +1904,8 @@ static int morale_do_barrier(exvkr_ctx *c, uint64_t p9, int op) {
   morale_str_csv_int(params, 5, &turns);
   turns = morale_clampi(turns, 1, 99);
 
-  hp = morale_scaled_value(base_hp, step_hp, g_morale, g_morale_max, is_player, div, cap, mode, 100, 999999);
+  hp = morale_scaled_value(base_hp, step_hp, g_morale, g_morale_active ? g_morale_max : 0, is_player, div, cap, mode,
+                           100, 999999);
   snprintf(buf, sizeof buf, "%d,%d,1", hp, turns);
 
   morale_note_active();
@@ -2405,7 +2411,8 @@ int exvkr_h_morale_set_passive(exvkr_ctx *c) {
   const void *params = (const void *)(uintptr_t)c->x[3];
   int act = morale_passive_action(op);
   if (act == MORALE_PASS_FALLTHROUGH) return 0;  // standard JP passive: run the original
-  // A GL passive on any party unit activates the native Morale HUD for this battle.
+  // Only CoW / morale-enabled missions (g_mission != NULL) activate the Morale HUD; non-CoW battles keep
+  // g_morale_active = 0 while still translating GL passives/leader skills with 0 morale bonus.
   morale_note_active();
   switch (act) {
     case MORALE_PASS_TDH:

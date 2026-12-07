@@ -998,3 +998,139 @@ int exvkr_h_crash_guard_unit_detail_lb_name(exvkr_ctx *c) {
 #endif
   return 0;
 }
+
+// ---- 17. Monster Library / EdgeAnime missing CGG/CGS/Texture/ExplainMst NULL guards (Android + iOS) -----
+// LibraryMonsterDetailScene::setLayout() (Android 0x1b8bde0, iOS 0x100096a..0x1000978) calls:
+//   1. EdgeAnimeCgg::cggWithArray(CriFileLoader::getCsvArray("monster_cgg_<id>.csv"), false) -> EdgeAnimeCgg::read
+//      which dereferences [x1, #0x30] without NULL check when the CSV is missing (e.g., GL monster exposed in
+//      the monster library via QLfe23bu bitmask collision). Guarding EdgeAnimeCgg::read(__Array*, bool) returns
+//      a valid empty EdgeAnimeCgg* (0 groups, isBlend()==false, valid Ref).
+//   2. EdgeAnime::init(int, Texture2D*, EdgeAnimeCgg*, bool, bool) (Android 0x15c67b8, iOS 0x10011772c) appends
+//      tex into a __Array via ccArrayAppendObject -> Ref::retain(NULL) when monster_img_<id>.png is also missing.
+//      When tex or cgg is NULL, delegate to EdgeAnime::init(int, __Array*, EdgeAnimeCgg*, bool, bool) with a
+//      static empty __Array (ccArray->num == 0) and useBatch=false so SpriteBatchNode/cgg->isBlend are skipped.
+//   3. EdgeAnimeCgs::cgsWithArray(CriFileLoader::getCsvArray("monster_cgs_<id>_*.csv"), false) -> EdgeAnimeCgs::read
+//      which dereferences [x1, #0x30] without NULL check. Guarding EdgeAnimeCgs::read(__Array*, bool) returns a
+//      valid empty EdgeAnimeCgs* (0 frames; getCgsFrame(0)==NULL -> EdgeAnime::action exits cleanly).
+//   4. MonsterExplainMstList::getObject(int) (Android 0x1c85f74, iOS 0x1003d1d08; sole callers are both branches
+//      of LibraryMonsterDetailScene::setLayout()) returns NULL when a monster has no F_MONSTER_EXPLAIN_MST row,
+//      and setLayout immediately calls vtbl[+0x10]/[+0x20] unguarded. Return a static empty ExplainMst on miss.
+int exvkr_h_crash_guard_edge_cgg_read(exvkr_ctx *c) {
+  static unsigned hits;
+  const uint8_t *arr = (const uint8_t *)(uintptr_t)c->x[1];
+  if ((uintptr_t)c->x[0] < 0x10000u || (uintptr_t)arr < 0x10000u ||
+      (uintptr_t)(*(void *const *)(arr + CCARRAY_DATA_OFF)) < 0x10000u) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD edge_cgg_read skipped NULL/empty array (self=%p arr=%p)",
+                (void *)(uintptr_t)c->x[0], (const void *)arr);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}
+
+int exvkr_h_crash_guard_edge_cgs_read(exvkr_ctx *c) {
+  static unsigned hits;
+  const uint8_t *arr = (const uint8_t *)(uintptr_t)c->x[1];
+  if ((uintptr_t)c->x[0] < 0x10000u || (uintptr_t)arr < 0x10000u ||
+      (uintptr_t)(*(void *const *)(arr + CCARRAY_DATA_OFF)) < 0x10000u) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD edge_cgs_read skipped NULL/empty array (self=%p arr=%p)",
+                (void *)(uintptr_t)c->x[0], (const void *)arr);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}
+
+typedef struct {
+  int64_t num;
+  int64_t max;
+  void **arr;
+} cg_empty_cc_data_t;
+
+typedef struct {
+  uint8_t pad[CCARRAY_DATA_OFF];
+  const cg_empty_cc_data_t *data;
+} cg_empty_cc_array_t;
+
+static const cg_empty_cc_data_t g_cg_empty_cc_data = {0, 0, NULL};
+static const cg_empty_cc_array_t g_cg_empty_cc_array = {{0}, &g_cg_empty_cc_data};
+
+int exvkr_h_crash_guard_edge_init_tex(exvkr_ctx *c) {
+  static unsigned hits;
+  void *self = (void *)(uintptr_t)c->x[0];
+  if ((uintptr_t)self < 0x10000u) {
+    c->x[0] = 0;
+    return 1;
+  }
+  void *tex = (void *)(uintptr_t)c->x[2];
+  void *cgg = (void *)(uintptr_t)c->x[3];
+  if ((uintptr_t)tex >= 0x10000u && (uintptr_t)cgg >= 0x10000u) {
+    return 0;
+  }
+  if (exvkr_should_log(++hits)) {
+    EXVKR_LOG("CRASH_GUARD edge_init_tex NULL tex=%p cgg=%p -> empty init", tex, cgg);
+  }
+  typedef void (*edge_init_arr_fn_t)(void *, int, const void *, void *, int, int);
+  static edge_init_arr_fn_t s_init_arr = NULL;
+  static int s_init_arr_resolved = 0;
+  if (!__atomic_load_n(&s_init_arr_resolved, __ATOMIC_ACQUIRE)) {
+    void *fn = exvkr_sym("_ZN9EdgeAnime4initEiPN7cocos2d7__ArrayEP12EdgeAnimeCggbb");
+    __atomic_store_n(&s_init_arr, (edge_init_arr_fn_t)fn, __ATOMIC_RELAXED);
+    __atomic_store_n(&s_init_arr_resolved, 1, __ATOMIC_RELEASE);
+  }
+  edge_init_arr_fn_t init_arr = __atomic_load_n(&s_init_arr, __ATOMIC_RELAXED);
+  if (init_arr) {
+    init_arr(self, (int)(int32_t)(uint32_t)c->x[1], &g_cg_empty_cc_array, cgg, 0, (int)(c->x[5] & 1u));
+  }
+  c->x[0] = 0;
+  return 1;
+}
+
+static _Alignas(16) const uint64_t g_cg_empty_explain_str[3] = {0, 0, 0};
+
+static const void *cg_empty_explain_get_str(void *self) {
+  (void)self;
+  return g_cg_empty_explain_str;
+}
+
+static void cg_empty_explain_noop(void *self) { (void)self; }
+
+static const void *const g_cg_empty_explain_vtbl[8] = {
+    (const void *)cg_empty_explain_noop,     // +0x00 ~ExplainMst D1
+    (const void *)cg_empty_explain_noop,     // +0x08 ~ExplainMst D0
+    (const void *)cg_empty_explain_get_str,  // +0x10 getExplainShort()
+    (const void *)cg_empty_explain_noop,     // +0x18 setExplainShort()
+    (const void *)cg_empty_explain_get_str,  // +0x20 getExplainLong()
+    (const void *)cg_empty_explain_noop,     // +0x28 setExplainLong()
+    NULL,
+    NULL,
+};
+
+typedef struct {
+  const void *const *vtbl;
+  uint64_t pad[12];
+} cg_fake_explain_mst_t;
+
+static const cg_fake_explain_mst_t g_cg_empty_explain_mst = {g_cg_empty_explain_vtbl, {0}};
+
+int exvkr_h_crash_guard_monster_explain_get(exvkr_ctx *c) {
+  static unsigned hits;
+#if defined(EXVKR_ORIG_crash_guard_monster_explain_get)
+  if (EXVKR_ORIG_crash_guard_monster_explain_get != 0) {
+    int32_t monster_id = (int32_t)(uint32_t)c->x[1];
+    exvkr_call_orig(c, crash_guard_monster_explain_get);
+    if ((uintptr_t)c->x[0] < 0x10000u) {
+      if (exvkr_should_log(++hits)) {
+        EXVKR_LOG("CRASH_GUARD monster_explain_get missing monster_id=%d -> empty", (int)monster_id);
+      }
+      c->x[0] = (uint64_t)(uintptr_t)&g_cg_empty_explain_mst;
+    }
+    return 1;
+  }
+#endif
+  return 0;
+}

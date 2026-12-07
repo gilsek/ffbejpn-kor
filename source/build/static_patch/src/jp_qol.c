@@ -1,6 +1,7 @@
 // QoL hooks:
 //   1. Login Bonus scenes auto-dismiss after ~0.65s (TotalLoginBonusScene uses stage state machine).
-//   2. Battle dialogue auto-advances after ~1.5s at 1x/2x (paused/disabled at 4x).
+//   2. Battle dialogue respects UserConfigInfo Auto/Skip settings (manual wait when both OFF, 3.0s Auto, fast Skip;
+//      battle speed pauses cleanly during dialogue and auto-releases when script ends).
 //   3. LibraryUnitBraveShiftCutinScene instant skip on tap / Android Back (restores zoomed GameLayer + BishamonData).
 #include <stdint.h>
 #include <stdlib.h>
@@ -14,7 +15,9 @@
 #define QOL_LB_MAX_TRIES             6
 #define QOL_LB_TOTAL_RETRY_NS 500000000LL
 #define QOL_LB_TOTAL_MAX_TRIES        4
-#define QOL_BTALK_WAIT_NS   1500000000LL
+#define QOL_BTALK_AUTO_WAIT_NS 3000000000LL
+#define QOL_BTALK_SKIP_WAIT_NS  100000000LL
+#define QOL_BTALK_STALE_NS      200000000LL
 #define QOL_MISSION_LOOP_LIMIT       99
 #define QOL_ESPER_ORE_ID_MIN   106210200
 #define QOL_ESPER_ORE_ID_MAX   106211000
@@ -139,6 +142,22 @@ int exvkr_h_qol_lb_total_update(exvkr_ctx *c) {
   return qol_lb_tick((void *)(uintptr_t)c->x[0], 1);
 }
 
+typedef void *(*qol_cfg_shared_fn)(void);
+typedef int (*qol_cfg_mode_fn)(void *);
+
+static qol_cfg_shared_fn p_cfg_shared;
+static qol_cfg_mode_fn p_cfg_auto_mode;
+static qol_cfg_mode_fn p_cfg_skip_mode;
+static int g_btalk_cfg_resolved;
+
+static void qol_resolve_btalk_cfg_syms(void) {
+  if (g_btalk_cfg_resolved) return;
+  g_btalk_cfg_resolved = 1;
+  p_cfg_shared = (qol_cfg_shared_fn)exvkr_sym("_ZN14UserConfigInfo6sharedEv");
+  p_cfg_auto_mode = (qol_cfg_mode_fn)exvkr_sym("_ZN14UserConfigInfo18getMessageAutoModeEv");
+  p_cfg_skip_mode = (qol_cfg_mode_fn)exvkr_sym("_ZN14UserConfigInfo18getMessageSkipModeEv");
+}
+
 int exvkr_h_qol_btalk_cursor(exvkr_ctx *c) {
   uintptr_t scene = (uintptr_t)c->x[0];
   int visible = (int)(c->x[1] & 1u);
@@ -155,8 +174,16 @@ int exvkr_h_qol_btalk_cursor(exvkr_ctx *c) {
 }
 
 int exvkr_qol_btalk_active(void) {
-  if (g_btalk_waiting) return 1;
-  if (g_btalk_script_last_ns && (qol_now_ns() - g_btalk_script_last_ns) < 200000000LL) return 1;
+  int64_t now = qol_now_ns();
+  if (g_btalk_script_last_ns && (now - g_btalk_script_last_ns) < QOL_BTALK_STALE_NS) return 1;
+  if (g_btalk_waiting) {
+    // loopBattleScript runs every frame while a battle script is active; if it stopped for >= 200ms
+    // (e.g. script exited or battle aborted without setTalkWindowCursorVisible(false)), report inactive
+    // without clearing g_btalk_waiting so a >=200ms frame hitch won't break Auto advance (cleanup is
+    // handled by script == NULL and setTalkWindowCursorVisible(false)).
+    if ((now - g_btalk_t0) >= QOL_BTALK_STALE_NS) return 0;
+    return 1;
+  }
   return 0;
 }
 
@@ -164,16 +191,26 @@ int exvkr_h_qol_btalk_loop(exvkr_ctx *c) {
   char *scene = (char *)(uintptr_t)c->x[0];
   if (!scene) return 0;
   char *script = *(char **)(scene + EXVKR_SCENE_OFF(0x698));
+  int64_t now = qol_now_ns();
   if (script) {
-    g_btalk_script_last_ns = qol_now_ns();
+    g_btalk_script_last_ns = now;
+  } else {
+    g_btalk_waiting = 0;
+    return 0;
   }
   if (!g_btalk_waiting || (uintptr_t)scene != g_btalk_scene) return 0;
-  if (qol_now_ns() - g_btalk_t0 >= QOL_BTALK_WAIT_NS) {
-    if (script) {
-      *(uint8_t *)(script + 0x34) = 1;
-    }
+
+  qol_resolve_btalk_cfg_syms();
+  void *cfg = p_cfg_shared ? p_cfg_shared() : NULL;
+  int skip_on = (cfg && p_cfg_skip_mode) ? (p_cfg_skip_mode(cfg) != 0) : 0;
+  int auto_on = (cfg && p_cfg_auto_mode) ? (p_cfg_auto_mode(cfg) != 0) : 0;
+  if (!skip_on && !auto_on) return 0;
+
+  int64_t wait_ns = skip_on ? QOL_BTALK_SKIP_WAIT_NS : QOL_BTALK_AUTO_WAIT_NS;
+  if (now - g_btalk_t0 >= wait_ns) {
+    *(uint8_t *)(script + 0x34) = 1;
     g_btalk_waiting = 0;
-    EXVKR_LOG("QOL_BTALK auto-advance");
+    EXVKR_LOG("QOL_BTALK auto-advance (%s)", skip_on ? "skip" : "auto");
   }
   return 0;
 }

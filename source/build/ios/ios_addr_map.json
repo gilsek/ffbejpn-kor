@@ -1,7 +1,7 @@
 {
   "summary": {
     "android_only": 5,
-    "verified": 200,
+    "verified": 206,
     "high": 94,
     "low": 2,
     "medium": 3,
@@ -949,6 +949,38 @@
         "jp_talk_wrap.c"
       ]
     },
+    "_ZN12EdgeAnimeCgg4readEPN7cocos2d7__ArrayEb": {
+      "status": "verified",
+      "reason": "verified EdgeAnimeCgg::read(__Array*, bool) called by cggWithArray (0x100080070); ldr x8,[x1,#0x30] at +0x30",
+      "android_elf": "0x15c45ec",
+      "ios_va": "0x1000800d0",
+      "ios_off": "0x800d0",
+      "ios_expect": "0xd10203ff",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_edge_cgg_read",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN12EdgeAnimeCgs4readEPN7cocos2d7__ArrayEb": {
+      "status": "verified",
+      "reason": "verified EdgeAnimeCgs::read(__Array*, bool) called by cgsWithArray (0x10070c01c); ldr x8,[x1,#0x30] at +0x2c",
+      "android_elf": "0x15c4ec4",
+      "ios_va": "0x10070c07c",
+      "ios_off": "0x70c07c",
+      "ios_expect": "0xd101c3ff",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_edge_cgs_read",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
     "_ZN12GraphicUtils8fillRectEiffffRKN7cocos2d7Color3BEiib": {
       "status": "verified",
       "reason": "verified GraphicUtils::fillRect",
@@ -1503,7 +1535,20 @@
       "ios_off": "0x37bfe8",
       "sites": [],
       "src": [
-        "jp_auto_wait.c"
+        "jp_auto_wait.c",
+        "jp_qol.c"
+      ]
+    },
+    "_ZN14UserConfigInfo18getMessageSkipModeEv": {
+      "status": "verified",
+      "reason": "verified ldr w0,[x0,#0x54]; ret immediately after getMessageAutoMode (0x10037bfe8, +0x50)",
+      "android_elf": "0x1da6fac",
+      "ios_va": "0x10037bff8",
+      "ios_off": "0x37bff8",
+      "ios_expect": "0xb9405400",
+      "sites": [],
+      "src": [
+        "jp_qol.c"
       ]
     },
     "_ZN14UserConfigInfo6sharedEv": {
@@ -1514,7 +1559,8 @@
       "ios_off": "0x37bc68",
       "sites": [],
       "src": [
-        "jp_auto_wait.c"
+        "jp_auto_wait.c",
+        "jp_qol.c"
       ]
     },
     "_ZN15BattleCharacter10getUnitMstEv": {
@@ -2726,6 +2772,22 @@
         "jp_qol.c"
       ]
     },
+    "_ZN21MonsterExplainMstList9getObjectEi": {
+      "status": "verified",
+      "reason": "verified MonsterExplainMstList::getObject(int) called solely by LibraryMonsterDetailScene::setLayout (0x100097628, 0x100097678)",
+      "android_elf": "0x1c85f74",
+      "ios_va": "0x1003d1d08",
+      "ios_off": "0x3d1d08",
+      "ios_expect": "0xd10083ff",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_monster_explain_get",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
     "_ZN22ParadePartyCommonScene15getActiveDeckNoEv": {
       "status": "medium",
       "reason": "top=7.025 sec=4.85 strong=1",
@@ -3883,6 +3945,34 @@
       "ios_off": "0x1185dc",
       "ios_expect": "0x52800028",
       "reason": "verified EdgeAnime::pauseAnime() called from loopZoomOut/loopReleaseShift"
+    },
+    "_ZN9EdgeAnime4initEiPN7cocos2d7__ArrayEP12EdgeAnimeCggbb": {
+      "status": "verified",
+      "reason": "verified EdgeAnime::init(int, __Array*, EdgeAnimeCgg*, bool, bool) tail-called by Texture2D* overload (0x1001177ac)",
+      "android_elf": "0x15c66ac",
+      "ios_va": "0x100117624",
+      "ios_off": "0x117624",
+      "ios_expect": "0xa9bc5ff8",
+      "sites": [],
+      "src": [
+        "jp_crash_guards.c"
+      ]
+    },
+    "_ZN9EdgeAnime4initEiPN7cocos2d9Texture2DEP12EdgeAnimeCggbb": {
+      "status": "verified",
+      "reason": "verified EdgeAnime::init(int, Texture2D*, EdgeAnimeCgg*, bool, bool) called by LibraryMonsterDetailScene::setLayout (0x100096e38)",
+      "android_elf": "0x15c67b8",
+      "ios_va": "0x10011772c",
+      "ios_off": "0x11772c",
+      "ios_expect": "0xa9bb67fa",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_edge_init_tex",
+          "replace"
+        ]
+      ],
+      "src": []
     },
     "_ZN9GameLayer11removeChildEiPN7cocos2d4NodeE": {
       "status": "high",
@@ -5860,81 +5950,25 @@
     },
     {
       "label": "patch:jp_ui_override.json:store_item_name_w7_zero",
-      "status": "auto",
+      "status": "verified",
       "android_elf": "0x1a49b88",
-      "android_insn": "mov w7, #1",
-      "parent_sym": "_ZN18AbstractStoreScene13setListLayoutEi",
-      "parent_ios": "0x10042454c",
-      "ios_va": "0x100424e3c",
-      "ios_off": "0x424e3c",
-      "ios_expect": "0x52800026",
-      "insn": "mov w6, #1",
-      "score": 11.95,
-      "candidates": [
-        {
-          "ios_va": "0x100424e3c",
-          "ios_word": "0x52800026",
-          "score": 11.95,
-          "insn": "mov w6, #1"
-        },
-        {
-          "ios_va": "0x100424e40",
-          "ios_word": "0x52800027",
-          "score": 11.95,
-          "insn": "mov w7, #1"
-        },
-        {
-          "ios_va": "0x100424ee0",
-          "ios_word": "0x52800022",
-          "score": 11.83,
-          "insn": "mov w2, #1"
-        },
-        {
-          "ios_va": "0x100424f38",
-          "ios_word": "0x52800023",
-          "score": 11.76,
-          "insn": "mov w3, #1"
-        }
-      ]
+      "ios_va": "0x100424e40",
+      "ios_off": "0x424e40",
+      "ios_expect": "0x52800027",
+      "ios_word": "0x2a1f03e7",
+      "insn": "mov w7, #1",
+      "note": "AbstractStoreScene::setListLayout mov w7,#1 -> mov w7,wzr (before bl createStringLabelList)"
     },
     {
       "label": "patch:jp_ui_override.json:store_item_name_fix_width",
-      "status": "auto",
+      "status": "verified",
       "android_elf": "0x1a49bb4",
-      "android_insn": "bl #0x11d90d0",
-      "parent_sym": "_ZN18AbstractStoreScene13setListLayoutEi",
-      "parent_ios": "0x10042454c",
       "ios_va": "0x100424e44",
       "ios_off": "0x424e44",
       "ios_expect": "0x9403256f",
+      "ios_word": "0x94032826",
       "insn": "bl #0x1004ee400",
-      "score": 22.98,
-      "candidates": [
-        {
-          "ios_va": "0x100424e44",
-          "ios_word": "0x9403256f",
-          "score": 22.98,
-          "insn": "bl #0x1004ee400"
-        },
-        {
-          "ios_va": "0x1004250d4",
-          "ios_word": "0x940326d5",
-          "score": 7.48,
-          "insn": "bl #0x1004eec28"
-        },
-        {
-          "ios_va": "0x1004251c0",
-          "ios_word": "0x940325eb",
-          "score": 7.3,
-          "insn": "bl #0x1004ee96c"
-        },
-        {
-          "ios_va": "0x100424f40",
-          "ios_word": "0x97f34c5f",
-          "score": 6.79,
-          "insn": "bl #0x1000f80bc"
-        }
-      ]
+      "note": "AbstractStoreScene::setListLayout bl createStringLabelList (0x1004ee400) -> bl createStringLabelListWithFixWidthSize (0x1004eeedc)"
     },
     {
       "label": "c:jp_stepup_tab.c:OFF_PAY_LIST_TICKET_RET",

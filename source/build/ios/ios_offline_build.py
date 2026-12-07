@@ -255,6 +255,7 @@ def build_stage(profile, engine_url, bundle_id, manifest_url=None, assets_prefix
     plist['CFBundleName'] = 'Exvius KR'
     plist['CFBundleVersion'] = str(JPB.RELEASE_VERSION_CODE)
     plist['CFBundleShortVersionString'] = JPB.RELEASE_VERSION_NAME.split('-')[0]
+    plist['ExvAppVersion'] = JPB.RELEASE_VERSION_NAME
     plist['NSAppTransportSecurity'] = {'NSAllowsArbitraryLoads': True}
     plist['ExvEngineURL'] = engine_url
     if manifest_url:

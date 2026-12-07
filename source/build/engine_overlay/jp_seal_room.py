@@ -179,6 +179,31 @@ SEAL_ART = {
     '4632': 'spd_20240930_bn_list_FFT_crown.png',  # ティアマット討伐
     '6243': 'spd_20230210_bn_list_FF0_crown.png',  # ０組を導く力
     '4622': 'spd_20240831_bn_list_FF0_crown.png',  # ジュデッカ会戦
+    # migrated from Vortex 4-2 (24 True Crown / Enhancement areas)
+    '6285': 'spd_20230511_bn_list_FF_tansaku.png',  # クリスタルタワー・探索
+    '4181': 'spd_20220531_bn_list_FF4_02.png',  # 幻獣界を統べる者
+    '4041': 'spd_20230630_bn_list_FF6_crown.png',  # オペラ劇場・壇上
+    '4161': 'spd_20230421_bn_list_FF10_crown.png',  # 蘇りしエボンの聖獣
+    '6152': 'spd_20230428_bn_list_FF10_crown.png',  # イサールの召喚獣
+    '4151': 'spd_20220228_bn_list_FF12_02.png',  # 悪逆非道の賞金稼ぎ
+    '4342': 'spd_20230320_bn_list_WOTV_crown.png',  # 魔晶具の闇
+    '4722': 'spd_20250319_bn_list_WOTV_crown.png',  # 灰の赫槍
+    '6293': 'spd_20230519_bn_list_dai_crown.png',  # 兵士の昇格
+    '4372': 'spd_20230531_bn_list_dai_crown.png',  # ハドラーVSバラン
+    '4373': 'spd_20230531_bn_list_dai_crown2.png',  # 脅威の騎士・シグマ！！
+    '6215': 'spd_20240219_bn_list_ROTO_crown.png',  # 立ち塞がる獣王
+    '4302': 'spd_20221220_bn_list_seiken_crown1.png',  # 煌めきを増すラピスラズリ
+    '4303': 'spd_20221220_bn_list_seiken_crown2.png',  # 煌めきを増す真珠
+    '4304': 'spd_20221220_bn_list_seiken_crown3.png',  # 義賊の誇り
+    '4653': 'spd_20241120_bn_list_LoM_crown.png',  # リュオン街道の戦い
+    '4212': 'spd_20220711_bn_list_xeno_crown.png',  # 選ばれし接触者の力
+    '4213': 'spd_20220711_bn_list_xeno_crown02.png',  # 眠れる憎悪の力
+    '6391': 'spd_20231120_bn_list_xeno_crown.png',  # 力を求めた先にあるもの
+    '4451': 'spd_20231130_bn_list_xeno_crown.png',  # 破壊者の脅威
+    '4702': 'spd_20250220_bn_list_xeno_crown.png',  # 神と神を滅ぼす者
+    '4402': 'spd_20230831_bn_list_FA_crown.png',  # 燃やし尽くす焔
+    '4403': 'spd_20230831_bn_list_FA_crown2.png',  # 大総統の憤怒
+    '6362': 'spd_20230911_bn_list_FA_crown.png',  # 兄弟が見た真理の扉
     # tab 1 (Units)
     '6201': 'spd_20221122_bn_list_FFBE_vision.png',  # 新型魔導兵器演習
     '4354': 'spd_20230329_bn_list_FFBE_vision.png',  # かつてグランシェルトを守った戦士
@@ -257,6 +282,32 @@ SEAL_ART = {
     '6325': 'spd_20230710_bn_list_FFT_weapon2.png',  # 愛にすべてを
     '4311': 'spd_20230131_bn_list_FF0_weapon.png',  # 城壁のごとき巨体もつ軍神
     '6242': 'spd_20230210_bn_list_FF0_weapon.png',  # 休戦下の作戦
+    # migrated from Vortex 4-2 (25 Weapon / Equipment areas)
+    '6141': 'spd_20220310_bn_list_FF12_02.png',  # 復讐のジャッジマスター
+    '4341': 'spd_20230320_bn_list_WOTV_weapon.png',  # 牡鹿の王
+    '4591': 'spd_20240719_bn_list_WOTV_weapon.png',  # 本当の強さを求めて
+    '4721': 'spd_20250319_bn_list_WOTV_weapon.png',  # 灰の月拳
+    '6212': 'spd_20221120_bn_list_ROTO_weapon1.png',  # 獣王の最期
+    '6213': 'spd_20221120_bn_list_ROTO_weapon2.png',  # ジャガン襲来！
+    '4501': 'spd_20240228_bn_list_ROTO_weapon.png',  # 愛と勇気の奇跡
+    '6291': 'spd_20230519_bn_list_dai_weapon2.png',  # 陸戦騎ラーハルト推参！！
+    '6292': 'spd_20230519_bn_list_dai_weapon.png',  # 死を超えた決着戦
+    '4371': 'spd_20230531_bn_list_dai_weapon.png',  # 魔界最強の男
+    '4375': 'spd_20230531_bn_list_dai_weapon2.png',  # 魔界の神
+    '4301': 'spd_20221220_bn_list_LoM_weapon.png',  # ホワイトパール
+    '6331': 'spd_20230720_bn_list_seiken_weapon.png',  # 死者の魂を欲する妖魔
+    '6332': 'spd_20230720_bn_list_seiken_weapon2.png',  # 蘇りし空中要塞
+    '4652': 'spd_20241120_bn_list_VoM_weapon.png',  # 社に吹き荒れる暴風
+    '4482': 'spd_20240111_bn_list_saga_weapon.png',  # 天空の覇者、魔龍公
+    '4483': 'spd_20240111_bn_list_saga_weapon2.png',  # 火を司る四天王
+    '6411': 'spd_20240119_bn_list_saga_weapon.png',  # 氷のメガリスでの悲劇
+    '4572': 'spd_20240620_bn_list_SO2_weapon.png',  # 十賢者の脅威
+    '6381': 'spd_20231031_bn_list_PE_weapon.png',  # 究極生命体誕生
+    '4701': 'spd_20250220_bn_list_xeno_weapon.png',  # 人機融合ギア　アハツェン
+    '4401': 'spd_20230831_bn_list_FA_weapon.png',  # 破壊の右腕
+    '6361': 'spd_20230911_bn_list_FA_weapon.png',  # ブリッグズを守護する巨漢
+    '6532': 'spd_20241227_bn_list_papuwa_weapon.png',  # パプワ島  秋の大決戦
+    '4682': 'spd_20250120_bn_list_guruguru_weapon.png',  # 地獄の大公
     # tab 0 (Story)
     '845': 'spd_20221130_bn_list_FFBE.png',  # 或る人形の記録
     '725': 'spd_20230120_bn_list_FFBE_reprint2.png',  # 集められし者たち
@@ -319,10 +370,13 @@ SEAL_ART = {
 
 # THE ONE TABLE. Tab index / rule / item are SealUtil::SEAL_TAB_INFO (0x257c2d8); 'enabled' opens a tab,
 # 'areas' lists the (area, dungeon, mission, sibling) quadruples served for it. Built from the FULL JP
-# master set (F_AREA_MST.Z0EN6jSh leading digit = category, remaining digits = order): 強化 65 (tab 4),
-# 獲得 13 (tab 1), 武器 63 (tab 3), 物語 13 (tab 0), 覚醒 28 (tab 2) = 182 areas. Every row was judged
-# 'enterable' only when its dungeon holds a mission that is open on the schedule AND has a real battle in the
-# JP battle chain (F_MISSION_PHASE_MST phase gou39JeI=2 -> F_BATTLE_LOTTERY_MST -> F_BATTLE_GROUP_MST).
+# master set (F_AREA_MST.Z0EN6jSh leading digit = category, remaining digits = order) plus the 49 weapon/crown
+# areas migrated from Vortex 4-2 (25 Equipment -> tab 3, 24 True Crown/Enhancement -> tab 4):
+# 強化 89 (tab 4 = 65+24), 獲得 13 (tab 1), 武器 88 (tab 3 = 63+25), 物語 14 (tab 0), 覚醒 28 (tab 2) = 232 served.
+# Every row was judged 'enterable' only when its dungeon holds a mission that is open on the schedule AND has a
+# real battle in the JP battle chain (F_MISSION_PHASE_MST phase gou39JeI=2 -> F_BATTLE_LOTTERY_MST -> F_BATTLE_GROUP_MST).
+# SealUtil::getAreaMstList sorts by F_AREA_MST.Z0EN6jSh ascending, so the 49 migrated areas (Z0EN6jSh 6..240)
+# group cleanly at the top of tabs 3 & 4 without interleaving with the native 1xxxx/3xxxx entries.
 # 覚醒 (tab 2) is NOW OPEN: its 28 slots (5xxxx) are real world-2 battle areas. Story slots (4xxxx) are world-2
 # banner pairs whose body is world 10 (not read by getAreaMstList); each is mapped to the world-2 original
 # event area named by the body's F_AREA_MST.7DTnc2Lt map file (slot->area in the comment on each row).
@@ -453,6 +507,32 @@ SEAL_TABS = {
         {'slot': '31703', 'area': '6325', 'dungeon': '632501', 'mission': '63250101', 'sibling': '', 'name': '愛にすべてを'},  # 31703 愛にすべてを
         {'slot': '31801', 'area': '4311', 'dungeon': '431101', 'mission': '43110101', 'sibling': '', 'name': '城壁のごとき巨体もつ軍神'},  # 31801 城壁のごとき巨体もつ軍神
         {'slot': '31802', 'area': '6242', 'dungeon': '624201', 'mission': '62420101', 'sibling': '', 'name': '休戦下の作戦'},  # 31802 休戦下の作戦
+        # migrated from Vortex 4-2 (25 Weapon / Equipment areas; sorted by Z0EN6jSh 6..200 ahead of 3xxxx)
+        {'slot': '6', 'area': '6141', 'dungeon': '614101', 'mission': '61410101', 'sibling': '', 'name': '復讐のジャッジマスター'},  # 6 復讐のジャッジマスター
+        {'slot': '85', 'area': '4341', 'dungeon': '434101', 'mission': '43410101', 'sibling': '', 'name': '牡鹿の王'},  # 85 牡鹿の王
+        {'slot': '86', 'area': '4591', 'dungeon': '459101', 'mission': '45910101', 'sibling': '', 'name': '本当の強さを求めて'},  # 86 本当の強さを求めて
+        {'slot': '87', 'area': '4721', 'dungeon': '472101', 'mission': '47210101', 'sibling': '', 'name': '灰の月拳'},  # 87 灰の月拳
+        {'slot': '20', 'area': '6212', 'dungeon': '621201', 'mission': '62120101', 'sibling': '', 'name': '獣王の最期'},  # 20 獣王の最期
+        {'slot': '30', 'area': '6213', 'dungeon': '621301', 'mission': '62130101', 'sibling': '', 'name': 'ジャガン襲来！'},  # 30 ジャガン襲来！
+        {'slot': '120', 'area': '4501', 'dungeon': '450101', 'mission': '45010101', 'sibling': '', 'name': '愛と勇気の奇跡'},  # 120 愛と勇気の奇跡
+        {'slot': '15', 'area': '6291', 'dungeon': '629101', 'mission': '62910101', 'sibling': '', 'name': '陸戦騎ラーハルト推参！！'},  # 15 陸戦騎ラーハルト推参！！
+        {'slot': '14', 'area': '6292', 'dungeon': '629201', 'mission': '62920101', 'sibling': '', 'name': '死を超えた決着戦'},  # 14 死を超えた決着戦
+        {'slot': '16', 'area': '4371', 'dungeon': '437101', 'mission': '43710101', 'sibling': '', 'name': '魔界最強の男'},  # 16 魔界最強の男
+        {'slot': '27', 'area': '4375', 'dungeon': '437501', 'mission': '43750101', 'sibling': '', 'name': '魔界の神'},  # 27 魔界の神
+        {'slot': '200', 'area': '4301', 'dungeon': '430101', 'mission': '43010101', 'sibling': '', 'name': 'ホワイトパール'},  # 200 ホワイトパール
+        {'slot': '190', 'area': '6331', 'dungeon': '633101', 'mission': '63310101', 'sibling': '', 'name': '死者の魂を欲する妖魔'},  # 190 死者の魂を欲する妖魔
+        {'slot': '180', 'area': '6332', 'dungeon': '633201', 'mission': '63320101', 'sibling': '', 'name': '蘇りし空中要塞'},  # 180 蘇りし空中要塞
+        {'slot': '100', 'area': '4652', 'dungeon': '465201', 'mission': '46520101', 'sibling': '', 'name': '社に吹き荒れる暴風'},  # 100 社に吹き荒れる暴風
+        {'slot': '9', 'area': '4482', 'dungeon': '448201', 'mission': '44820101', 'sibling': '', 'name': '天空の覇者、魔龍公'},  # 9 天空の覇者、魔龍公
+        {'slot': '12', 'area': '4483', 'dungeon': '448301', 'mission': '44830101', 'sibling': '', 'name': '火を司る四天王'},  # 12 火を司る四天王
+        {'slot': '11', 'area': '6411', 'dungeon': '641101', 'mission': '64110101', 'sibling': '', 'name': '氷のメガリスでの悲劇'},  # 11 氷のメガリスでの悲劇
+        {'slot': '110', 'area': '4572', 'dungeon': '457201', 'mission': '45720101', 'sibling': '', 'name': '十賢者の脅威'},  # 110 十賢者の脅威
+        {'slot': '7', 'area': '6381', 'dungeon': '638101', 'mission': '63810101', 'sibling': '', 'name': '究極生命体誕生'},  # 7 究極生命体誕生
+        {'slot': '90', 'area': '4701', 'dungeon': '470101', 'mission': '47010101', 'sibling': '', 'name': '人機融合ギア\u3000アハツェン'},  # 90 人機融合ギア　アハツェン
+        {'slot': '14', 'area': '4401', 'dungeon': '440101', 'mission': '44010101', 'sibling': '', 'name': '破壊の右腕'},  # 14 破壊の右腕
+        {'slot': '13', 'area': '6361', 'dungeon': '636101', 'mission': '63610101', 'sibling': '', 'name': 'ブリッグズを守護する巨漢'},  # 13 ブリッグズを守護する巨漢
+        {'slot': '110', 'area': '6532', 'dungeon': '653201', 'mission': '65320101', 'sibling': '', 'name': 'パプワ島  秋の大決戦'},  # 110 パプワ島  秋の大決戦
+        {'slot': '60', 'area': '4682', 'dungeon': '468201', 'mission': '46820101', 'sibling': '', 'name': '地獄の大公'},  # 60 地獄の大公
     )},
     4: {'name': 'Enhancement', 'rule': '10001', 'item': '500000001', 'enabled': True, 'areas': (
         {'slot': '10001', 'area': '5133', 'dungeon': '513301', 'mission': '51330101', 'sibling': '', 'name': '戦いの果ての友情'},  # 10001 戦いの果ての友情
@@ -520,10 +600,35 @@ SEAL_TABS = {
         {'slot': '11701', 'area': '4632', 'dungeon': '463201', 'mission': '46320101', 'sibling': '', 'name': 'ティアマット討伐'},  # 11701 ティアマット討伐
         {'slot': '11801', 'area': '6243', 'dungeon': '624301', 'mission': '62430101', 'sibling': '', 'name': '０組を導く力'},  # 11801 ０組を導く力
         {'slot': '11802', 'area': '4622', 'dungeon': '462201', 'mission': '46220101', 'sibling': '', 'name': 'ジュデッカ会戦'},  # 11802 ジュデッカ会戦
+        # migrated from Vortex 4-2 (24 True Crown / Enhancement areas; sorted by Z0EN6jSh 10..240 ahead of 1xxxx)
+        {'slot': '33', 'area': '6285', 'dungeon': '628501', 'mission': '62850101', 'sibling': '', 'name': 'クリスタルタワー・探索'},  # 33 クリスタルタワー・探索
+        {'slot': '22', 'area': '4181', 'dungeon': '418101', 'mission': '41810101', 'sibling': '', 'name': '幻獣界を統べる者'},  # 22 幻獣界を統べる者
+        {'slot': '21', 'area': '4041', 'dungeon': '404101', 'mission': '40410101', 'sibling': '', 'name': 'オペラ劇場・壇上'},  # 21 オペラ劇場・壇上
+        {'slot': '25', 'area': '4161', 'dungeon': '416101', 'mission': '41610101', 'sibling': '', 'name': '蘇りしエボンの聖獣'},  # 25 蘇りしエボンの聖獣
+        {'slot': '77', 'area': '6152', 'dungeon': '615201', 'mission': '61520101', 'sibling': '', 'name': 'イサールの召喚獣'},  # 77 イサールの召喚獣
+        {'slot': '10', 'area': '4151', 'dungeon': '415101', 'mission': '41510101', 'sibling': '', 'name': '悪逆非道の賞金稼ぎ'},  # 10 悪逆非道の賞金稼ぎ
+        {'slot': '80', 'area': '4342', 'dungeon': '434201', 'mission': '43420101', 'sibling': '', 'name': '魔晶具の闇'},  # 80 魔晶具の闇
+        {'slot': '84', 'area': '4722', 'dungeon': '472201', 'mission': '47220101', 'sibling': '', 'name': '灰の赫槍'},  # 84 灰の赫槍
+        {'slot': '24', 'area': '6293', 'dungeon': '629301', 'mission': '62930101', 'sibling': '', 'name': '兵士の昇格'},  # 24 兵士の昇格
+        {'slot': '25', 'area': '4372', 'dungeon': '437201', 'mission': '43720101', 'sibling': '', 'name': 'ハドラーVSバラン'},  # 25 ハドラーVSバラン
+        {'slot': '26', 'area': '4373', 'dungeon': '437301', 'mission': '43730101', 'sibling': '', 'name': '脅威の騎士・シグマ！！'},  # 26 脅威の騎士・シグマ！！
+        {'slot': '90', 'area': '6215', 'dungeon': '621501', 'mission': '62150101', 'sibling': '', 'name': '立ち塞がる獣王'},  # 90 立ち塞がる獣王
+        {'slot': '220', 'area': '4302', 'dungeon': '430201', 'mission': '43020101', 'sibling': '', 'name': '煌めきを増すラピスラズリ'},  # 220 煌めきを増すラピスラズリ
+        {'slot': '230', 'area': '4303', 'dungeon': '430301', 'mission': '43030101', 'sibling': '', 'name': '煌めきを増す真珠'},  # 230 煌めきを増す真珠
+        {'slot': '210', 'area': '4304', 'dungeon': '430401', 'mission': '43040101', 'sibling': '', 'name': '義賊の誇り'},  # 210 義賊の誇り
+        {'slot': '80', 'area': '4653', 'dungeon': '465301', 'mission': '46530101', 'sibling': '', 'name': 'リュオン街道の戦い'},  # 80 リュオン街道の戦い
+        {'slot': '210', 'area': '4212', 'dungeon': '421201', 'mission': '42120101', 'sibling': '', 'name': '選ばれし接触者の力'},  # 210 選ばれし接触者の力
+        {'slot': '240', 'area': '4213', 'dungeon': '421301', 'mission': '42130101', 'sibling': '', 'name': '眠れる憎悪の力'},  # 240 眠れる憎悪の力
+        {'slot': '230', 'area': '6391', 'dungeon': '639101', 'mission': '63910101', 'sibling': '', 'name': '力を求めた先にあるもの'},  # 230 力を求めた先にあるもの
+        {'slot': '220', 'area': '4451', 'dungeon': '445101', 'mission': '44510101', 'sibling': '', 'name': '破壊者の脅威'},  # 220 破壊者の脅威
+        {'slot': '70', 'area': '4702', 'dungeon': '470201', 'mission': '47020101', 'sibling': '', 'name': '神と神を滅ぼす者'},  # 70 神と神を滅ぼす者
+        {'slot': '24', 'area': '4402', 'dungeon': '440201', 'mission': '44020101', 'sibling': '', 'name': '燃やし尽くす焔'},  # 24 燃やし尽くす焔
+        {'slot': '27', 'area': '4403', 'dungeon': '440301', 'mission': '44030101', 'sibling': '', 'name': '大総統の憤怒'},  # 27 大総統の憤怒
+        {'slot': '26', 'area': '6362', 'dungeon': '636201', 'mission': '63620101', 'sibling': '', 'name': '兄弟が見た真理の扉'},  # 26 兄弟が見た真理の扉
     )},
 }
 
-# The area ids the seal room actually serves (182 areas over the five tabs). This is THE exclusion contract
+# The area ids the seal room actually serves (232 areas over the five tabs). This is THE exclusion contract
 # for the other menu: build/make_jp_event_groups.py does `servable_areas - SEAL_AREAS`, so no area appears in
 # 封印の間 and 次元の狭間 at the same time. jp_compat's gate-area scan excludes the same set.
 SEAL_SERVED = frozenset(entry['area'] for _tab, spec in SEAL_TABS.items() if spec['enabled']
@@ -780,7 +885,7 @@ def build_rows():
 # VjJQ51uG <= now < m8ivD4NX, and those two are parsed by CommonUtils::convertToTime (strptime
 # "%Y-%m-%d %H:%M:%S"), so they are DATE TEXT here, not epoch. The gate display window (NTXoA6e2/7Gvw6J82)
 # stays the expired epoch of _BASE_ROW so GateScene adds no Event tile, exactly like the seal rows.
-PARADE_AREAS = ('954', '2000', '2001', '2002', '2003', '2004', '2005', '2006', '2007', '2008')
+PARADE_AREAS = ('650', '954', '2000', '2001', '2002', '2003', '2004', '2005', '2006', '2007', '2008')
 PARADE_WINDOW = ('2020-01-01 00:00:00', '2037-12-31 23:59:59')
 
 

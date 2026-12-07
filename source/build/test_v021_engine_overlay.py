@@ -85,14 +85,14 @@ def _clear_req(mid: str, cleared: bool = True) -> str:
 
 
 class TestVortex5x5ArchiveAndCache(unittest.TestCase):
-    def test_01_955_areas_25_subtabs_wire_11_to_55_contiguous_order(self):
+    def test_01_906_areas_25_subtabs_wire_11_to_55_contiguous_order(self):
         doc = jea.document()
         self.assertEqual(doc['version'], 2)
         areas = doc['areas']
-        self.assertEqual(len(areas), 955)
-        self.assertEqual(len(jea.selected_area_ids()), 955)
+        self.assertEqual(len(areas), 906)
+        self.assertEqual(len(jea.selected_area_ids()), 906)
         self.assertEqual(len(jea.gl_area_ids()), 108)
-        self.assertEqual(sum(1 for a in areas.values() if a['source'] == 'JP'), 847)
+        self.assertEqual(sum(1 for a in areas.values() if a['source'] == 'JP'), 798)
 
         by_wire: dict[int, list[int]] = {}
         for sid, row in areas.items():
@@ -204,6 +204,61 @@ class TestVortex5x5ArchiveAndCache(unittest.TestCase):
         dt_ms = (time.perf_counter() - t0) * 1000.0
         self.assertEqual(len(r2['0xkoNP8U']), orig_len)
         self.assertLess(dt_ms, 200.0, f'cached 0xkoNP8U took {dt_ms:.1f}ms')
+
+    def test_04_vortex_reorg_seal_migration_global_events_and_story_digest(self):
+        import jp_seal_room as jsr
+
+        doc = jea.document()
+        areas = doc['areas']
+        active = set(areas.keys())
+
+        # 1. Seal room holds all 232 served chambers (incl. 49 migrated from old 4-2) with 0 overlap with Vortex
+        self.assertEqual(len(jsr.SEAL_SERVED), 232)
+        self.assertEqual(len(jsr.SEAL_TABS[3]['areas']), 88)  # 63 + 25 Equipment
+        self.assertEqual(len(jsr.SEAL_TABS[4]['areas']), 89)  # 65 + 24 Enhancement (True Crown)
+        self.assertFalse(active & set(jsr.SEAL_AREAS))
+
+        mst_areas = ps._load_ndjson('F_AREA_MST.ndjson', 'uv60hgDW')
+        mst_dungeons = ps._load_ndjson('F_DUNGEON_MST.ndjson', 'U9iHsau3')
+        mst_missions = ps._load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6')
+        for tab, spec in sorted(jsr.SEAL_TABS.items()):
+            for entry in spec['areas']:
+                aid = entry['area']
+                self.assertEqual(
+                    jsr._validate(mst_areas, mst_dungeons, mst_missions, entry),
+                    '',
+                    f'seal tab {tab} area {aid} failed _validate()',
+                )
+                self.assertIn(aid, jsr.SEAL_ART, f'missing SEAL_ART for {aid}')
+                self.assertNotEqual(jsr.SEAL_ART[aid], jsr.ART)
+
+        # 6220 raid stayed in Vortex (1-1 FF V~VII), NOT moved to Seal Room
+        self.assertNotIn('6220', jsr.SEAL_AREAS)
+        self.assertEqual(jea.wire_for('6220'), '22')
+
+        # 2. 4-2 (wire 53) converted to '글로벌 이벤트' with 38 non-CoW GL standalone events
+        st42 = next(s for s in doc['subtabs'] if s['coord'] == '4-2')
+        self.assertEqual(st42['wire'], 53)
+        self.assertEqual(st42['sub_label'], '글로벌 이벤트')
+        self.assertEqual(st42['total'], 38)
+        self.assertEqual(st42['jp_count'], 0)
+        self.assertEqual(st42['gl_count'], 38)
+        for sample_gl in ('9802', '1046', '9910', '992', '9811', '1062', '9800'):
+            self.assertEqual(jea.wire_for(sample_gl), '53')
+        csv_text = (REPO / 'translations' / 'ui-ko' / 'text_ko_extra.csv').read_text(encoding='utf-8')
+        self.assertIn('GATE_TAB_NAME_5_SUB_TAB_3,글로벌 이벤트,', csv_text)
+
+        # 3. Story Digest (650) moved to 0-0 order=1, banner fixed to bn_digest_1st, 65003 period row generated
+        self.assertEqual(jea.wire_for('650'), '11')
+        self.assertEqual(jea.order_for('650'), 1)
+        art = json.loads((OVERLAY_DIR / 'jp_event_art.json').read_text(encoding='utf-8'))
+        self.assertEqual(art['by_area'].get('650'), 'spd_20210430_bn_digest_1st.png')
+        self.assertIn('650', jsr.PARADE_AREAS)
+        jsr._state['parade_rows'] = None
+        p650 = [r for r in jsr.parade_rows() if r.get('uv60hgDW') == '650' and r.get('U9iHsau3') == '65003']
+        self.assertEqual(len(p650), 1)
+        self.assertEqual(p650[0]['VjJQ51uG'], jsr.PARADE_WINDOW[0])
+        self.assertEqual(p650[0]['m8ivD4NX'], jsr.PARADE_WINDOW[1])
 
 
 class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
@@ -2368,6 +2423,191 @@ class TestV021Hotfix3EsperChamberDrops(unittest.TestCase):
                     self.assertIn(ps_tok[1], item_mst, f'{mid} item {ps_tok[1]} missing from F_ITEM_MST')
                     totals[key] = totals.get(key, 0) + int(ps_tok[2])
             self.assertEqual(totals, expected, f'{mid} totals mismatch')
+
+
+class TestV021GLFragmentTrialsAndShop(unittest.TestCase):
+    """Verify GL 310* NV/NVA fragment trial drops, fragment select exchange shop, and 6* prism exclusion."""
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        self._old_mst_dir = ps.MST_DIR
+        self._old_tables = dict(ps._TABLES)
+        self._tmpdir = tempfile.TemporaryDirectory()
+        tmp = pathlib.Path(self._tmpdir.name)
+        v020_mst = REPO / 'build' / 'out' / 'v020_gl_port' / 'static' / 'mst_decoded'
+        self.assertTrue(v020_mst.is_dir(), f'missing v0.2.0 mst_decoded: {v020_mst}')
+        for src_dir in (JP_MST, v020_mst):
+            for fp_nd in src_dir.glob('*.ndjson'):
+                dst = tmp / fp_nd.name
+                if dst.exists():
+                    dst.unlink()
+                try:
+                    os.link(fp_nd, dst)
+                except OSError:
+                    shutil.copy2(fp_nd, dst)
+        ps.MST_DIR = str(tmp)
+        ps._TABLES.clear()
+        jp_compat._FRAGMENT_TRIAL_MAP_CACHE.clear()
+        sc.catalogue.cache_clear()
+        sc.labels.cache_clear()
+
+    def tearDown(self):
+        ps.MST_DIR = self._old_mst_dir
+        ps._TABLES.clear()
+        ps._TABLES.update(self._old_tables)
+        jp_compat._FRAGMENT_TRIAL_MAP_CACHE.clear()
+        sc.catalogue.cache_clear()
+        sc.labels.cache_clear()
+        self._tmpdir.cleanup()
+
+    def test_01_gl_fragment_trial_drops_and_no_6star_prism_mismapping(self):
+        jp_compat.install_dungeon_key_drops(None)
+        p = _fresh_player()
+        # GL NV (401009907 -> 310000590, 401016707 -> 310001260),
+        # GL NVA (401008407 -> 310000750),
+        # GL 6* (401006806 Esther 6* -> prism 310000350 MUST NOT map!),
+        # JP NV (100000117 -> 250026500).
+        units = [
+            p.grant_unit('401009907'),
+            p.grant_unit('401016707'),
+            p.grant_unit('401008407'),
+            p.grant_unit('401006806'),
+            p.grant_unit('100000117'),
+        ]
+        p.data['party']['active_deck'] = 0
+        p.data['party']['decks'][0]['members'] = [
+            {'member_type': 0, 'disp_order': i, 'instance_id': str(u['instance_id'])}
+            for i, u in enumerate(units)
+        ]
+
+        for mid, expected_cnt in (('9500101', 5), ('32680101', 10)):
+            drop_str = jp_compat._fragment_trial_drop(mid, p)
+            parsed = {
+                ps_tok[1]: int(ps_tok[2])
+                for tok in drop_str.split(',')
+                if tok.strip()
+                for ps_tok in (tok.strip().split(':'),)
+            }
+            self.assertEqual(
+                parsed,
+                {
+                    '310000590': expected_cnt,
+                    '310001260': expected_cnt,
+                    '310000750': expected_cnt,
+                    '250026500': expected_cnt,
+                },
+                f'{mid} unexpected fragment trial drops: {drop_str!r}',
+            )
+            self.assertNotIn('310000350', parsed, '6* prism leaked into fragment trial drop')
+            self.assertNotIn('106213510', parsed, 'unexpected ticket fallback when NV/NVA units exist')
+
+            bundle = bc.assemble(mid)
+            self.assertIsNotNone(bundle)
+            rolled = fb.roll_drops(bundle, mid=mid, is_battle_bundle=True)
+            last_map = {
+                tok.split(':')[1]: int(tok.split(':')[2])
+                for tok in fb.st.LAST_DROPS[mid]
+            }
+            self.assertEqual(last_map, parsed)
+
+        # Party containing ONLY GL 6* (401006806) must NOT drop prism 310000350; falls back to 1 ticket
+        p_only_6 = _fresh_player()
+        u6 = p_only_6.grant_unit('401006806')
+        p_only_6.data['party']['active_deck'] = 0
+        p_only_6.data['party']['decks'][0]['members'] = [
+            {'member_type': 0, 'disp_order': 0, 'instance_id': str(u6['instance_id'])}
+        ]
+        self.assertEqual(jp_compat._fragment_trial_drop('9500101', p_only_6), '20:106213510:1:100')
+
+    def test_02_gl_fragment_select_shop_labels_categories_and_owned_filter(self):
+        ex_rows = ps._load_ndjson('F_NV_EX_CLASS_UP_MST.ndjson')['__rows__']
+        cu_rows = ps._load_ndjson('F_UNIT_CLASS_UP_MST.ndjson')['__rows__']
+        ex_310 = set()
+        ex_250 = set()
+        for r in ex_rows:
+            for part in str(r.get('KCk8u0am') or '').split(','):
+                ps_tok = part.strip().split(':')
+                if len(ps_tok) == 3 and ps_tok[0] == '20':
+                    if ps_tok[1].startswith('310'):
+                        ex_310.add(ps_tok[1])
+                    elif ps_tok[1].startswith('250'):
+                        ex_250.add(ps_tok[1])
+        cu_310 = set()
+        for r in cu_rows:
+            for part in str(r.get('KCk8u0am') or '').split(','):
+                ps_tok = part.strip().split(':')
+                if len(ps_tok) == 3 and ps_tok[0] == '20' and ps_tok[1].startswith('310'):
+                    cu_310.add(ps_tok[1])
+        prism_310 = cu_310 - ex_310
+        self.assertEqual(len(ex_250), 507)
+        self.assertEqual(len(ex_310), 61)
+        self.assertEqual(len(prism_310), 57)
+
+        details, products, _ = sc.catalogue()
+        lbls = sc.labels()
+        did_by_title = {
+            str(d.get('6uvHX2JG') or ''): str(d.get('3X1gLufw') or '')
+            for d in details
+            if str(d.get('0GgK6ytT') or '') == '20:106213510'
+        }
+        did_owned = did_by_title['보유 유닛']
+        did_nva = did_by_title['★7→NV 각성']
+        did_ffbe = did_by_title['FFBE 오리지널']
+        did_collab = did_by_title['콜라보']
+        frag_dids = set(did_by_title.values())
+
+        by_did: dict[str, set[str]] = {}
+        pids_by_did_iid: dict[tuple[str, str], str] = {}
+        for pr in products:
+            did = str(pr['3X1gLufw'])
+            if did not in frag_dids:
+                continue
+            iid = str(pr['P4puB2ch']).split(':')[1]
+            by_did.setdefault(did, set()).add(iid)
+            pids_by_did_iid[(did, iid)] = str(pr['jPV7Xc4N'])
+
+        # Owned-pool (all fragments) must have exact 507 + 61 = 568 fragments and 0 prisms
+        owned_pool = by_did[did_owned]
+        self.assertEqual(len(owned_pool), 568)
+        self.assertTrue(ex_310.issubset(owned_pool))
+        self.assertFalse(owned_pool & prism_310, '6* prisms leaked into fragment select shop')
+
+        # All 61 GL 310* fragments must have Korean names in labels() (0 numeric fallback)
+        for iid in sorted(ex_310):
+            pid = pids_by_did_iid[(did_owned, iid)]
+            nm = lbls[pid]['name']
+            self.assertNotEqual(nm, iid, f'missing Korean label for 310* fragment {iid}')
+            self.assertFalse(nm.isdigit(), f'numeric fallback label for {iid}: {nm!r}')
+
+        # Category split: 5 GL NVA in ★7→NV 각성, remaining 56 GL NV (401*) in FFBE 오리지널, 0 in 콜라보
+        gl_nva_310 = {'310000620', '310000630', '310000650', '310000660', '310000750'}
+        self.assertEqual(ex_310 & by_did[did_nva], gl_nva_310)
+        self.assertEqual(ex_310 & by_did[did_ffbe], ex_310 - gl_nva_310)
+        self.assertFalse(ex_310 & by_did[did_collab], 'GL 401* fragments misclassified as Collab')
+
+        # Dynamic owned-unit filter (보유 유닛) via sc.entry() & purchase flow
+        p = _fresh_player()
+        p.data['roster'].clear()
+        p.grant_unit('401009907')  # GL NV -> 310000590
+        p.grant_unit('401008407')  # GL NVA -> 310000750
+        p.grant_unit('401006806')  # GL 6* -> prism 310000350 must NOT match
+        out = sc.entry({}, {'hyKs6Sn9': [{'JV8AIH3n': '5'}]})
+        owned_shown = {
+            str(pr['P4puB2ch']).split(':')[1]
+            for pr in (out.get('TPrh6Ay3') or [])
+            if str(pr.get('3X1gLufw')) == did_owned
+        }
+        self.assertEqual(owned_shown, {'310000590', '310000750'})
+        self.assertNotIn('310000350', owned_shown)
+
+        # Purchase 5x GL 310000590 using 1 Fragment Select Ticket (20:106213510)
+        p.grant_item(20, 106213510, 2)
+        target_pid = pids_by_did_iid[(did_ffbe, '310000590')]
+        buy_out = sc.purchase({}, {'4mrD6JuA': [{'jPV7Xc4N': target_pid, 'Qy5EvcK1': '1'}]})
+        self.assertIn('4owH1uT2', buy_out)
+        self.assertEqual(p.item_count(20, 106213510), 1)
+        self.assertEqual(p.item_count(20, 310000590), 5)
 
 
 if __name__ == '__main__':

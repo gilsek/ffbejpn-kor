@@ -3853,24 +3853,32 @@ def install_shop(server):
         all_p = add_p + kept_products + gl_perm_p
 
         # --- Fragment Select Ticket Exchange (20:106213510, smart grouping in category 5) -----------
-        # 507 JP unit fragments (250*), 1 ticket = 5 fragments, unlimited.
+        # 507 JP (250*) + 61 GL (310*) unit fragments, 1 ticket = 5 fragments, unlimited.
         # 851000100 = owned-unit fragments (filtered dynamically in entry()); 851000101..104 = NVA / FFBE / FF / Collab.
         import exvius_actions_shops as sh
-        nva_frags = set()
-        for row in sh._rows('F_UNIT_CLASS_UP_MST'):
-            for part in str(row.get('KCk8u0am') or '').split(','):
-                ps = part.strip().split(':')
-                if len(ps) == 3 and ps[0] == '20' and ps[1].startswith('250'):
-                    nva_frags.add(ps[1])
         ex_groups = {}
+        ex_frag_ids = set()
         for row in sh._rows('F_NV_EX_CLASS_UP_MST'):
             grp = str(row.get('JPW8Vs40') or '')
-            for part in str(row.get('KCk8u0am') or '').split(','):
-                ps = part.strip().split(':')
-                if len(ps) == 3 and ps[0] == '20' and ps[1].startswith('250') and grp:
-                    ex_groups.setdefault(ps[1], set()).add(grp)
+            for iid in _iter_frag_ids(row.get('KCk8u0am'), prefixes=('250', '310')):
+                ex_frag_ids.add(iid)
+                if grp and grp != '0':
+                    ex_groups.setdefault(iid, set()).add(grp)
+        nva_frags = {
+            iid
+            for row in sh._rows('F_UNIT_CLASS_UP_MST')
+            for iid in _iter_frag_ids(row.get('KCk8u0am'), prefixes=('250', '310'), allowed_310=ex_frag_ids)
+        }
+        for row in sh._rows('F_ITEM_MST'):
+            iid = str(row.get('tL6G9egd') or '').strip()
+            if iid in ex_frag_ids or iid in nva_frags:
+                name = str(row.get('G4L0YIB2') or '').strip()
+                if name:
+                    names.setdefault('20:%s' % iid, name)
+        v20 = {str(iid) for iid in valid.get(20, ())}
+        frag_pool = {iid for iid in v20 if iid.startswith('250')} | (ex_frag_ids & v20) | (nva_frags & v20)
         all_frags = sorted(
-            [iid for iid in valid.get(20, ()) if str(iid).startswith('250')],
+            frag_pool,
             key=lambda iid: (names.get('20:%s' % iid) or str(iid), str(iid)),
         )
         frag_groups = [('851000100', '보유 유닛', list(all_frags)),
@@ -3884,7 +3892,7 @@ def install_shop(server):
             else:
                 grp_ids = ex_groups.get(iid) or ()
                 uid = next(iter(sorted(grp_ids)), '')
-                if uid.startswith('100'):
+                if uid.startswith(('100', '401')):
                     frag_groups[2][2].append(iid)
                 elif uid.startswith('2'):
                     frag_groups[3][2].append(iid)
@@ -4064,39 +4072,36 @@ def install_shop(server):
 
     orig_entry = sc.entry
 
-    @lru_cache(maxsize=1)
-    def _fragment_master_index():
+    @lru_cache(maxsize=4)
+    def _fragment_master_index(mst_dir=''):
         import exvius_actions_shops as sh
         unit_rows = sh._table('F_UNIT_MST', '3HriTp6B')
         cu_rows = sh._table('F_UNIT_CLASS_UP_MST', '3HriTp6B')
         ex_rows = sh._rows('F_NV_EX_CLASS_UP_MST')
+        ex_by_grp = {}
+        ex_frag_ids = set()
+        for row in ex_rows:
+            grp = str(row.get('JPW8Vs40') or '')
+            for iid in _iter_frag_ids(row.get('KCk8u0am'), prefixes=('250', '310')):
+                ex_frag_ids.add(iid)
+                if grp and grp != '0':
+                    ex_by_grp.setdefault(grp, set()).add(iid)
         by_root = {}
         for uid, row in unit_rows.items():
             root = str(row.get('woghJa61') or uid)
             cu = cu_rows.get(str(row.get('3HriTp6B') or ''))
-            cu_frags = []
-            if cu:
-                for part in str(cu.get('KCk8u0am') or '').split(','):
-                    ps = part.strip().split(':')
-                    if len(ps) == 3 and ps[0] == '20' and ps[1].startswith('250'):
-                        cu_frags.append(ps[1])
+            cu_frags = list(
+                _iter_frag_ids(cu.get('KCk8u0am'), prefixes=('250', '310'), allowed_310=ex_frag_ids)
+            ) if cu else []
             grp = str(row.get('JPW8Vs40') or '')
             if cu_frags or (grp and grp != '0'):
                 by_root.setdefault(root, []).append((grp if grp and grp != '0' else '', cu_frags))
-        ex_by_grp = {}
-        for row in ex_rows:
-            grp = str(row.get('JPW8Vs40') or '')
-            if not grp or grp == '0':
-                continue
-            for part in str(row.get('KCk8u0am') or '').split(','):
-                ps = part.strip().split(':')
-                if len(ps) == 3 and ps[0] == '20' and ps[1].startswith('250'):
-                    ex_by_grp.setdefault(grp, set()).add(ps[1])
         return by_root, ex_by_grp
 
     def _owned_fragment_ids(player):
+        import player_state as ps_mod
         from player_state import unit_mst
-        by_root, ex_by_grp = _fragment_master_index()
+        by_root, ex_by_grp = _fragment_master_index(str(getattr(ps_mod, 'MST_DIR', '') or ''))
         owned_roots = set()
         owned_grps = set()
         for u in player.data.get('roster', []):
@@ -7225,17 +7230,28 @@ _FRAGMENT_TRIAL_COUNTS = {
 _FRAGMENT_TRIAL_MAP_CACHE = {}
 
 
-def _first_frag_id(kc_val):
+def _iter_frag_ids(kc_val, prefixes=('250',), allowed_310=None):
     for part in str(kc_val or '').split(','):
         ps = part.strip().split(':')
-        if len(ps) >= 2 and ps[0] == '20' and ps[1].startswith('250'):
-            return ps[1]
-    return ''
+        if len(ps) < 2 or ps[0] != '20':
+            continue
+        iid = ps[1]
+        if not iid.startswith(prefixes):
+            continue
+        if allowed_310 is not None and iid.startswith('310') and iid not in allowed_310:
+            continue
+        yield iid
+
+
+def _first_frag_id(kc_val, prefixes=('250',), allowed_310=None):
+    return next(_iter_frag_ids(kc_val, prefixes=prefixes, allowed_310=allowed_310), '')
 
 
 def _unit_fragment_item_map():
-    """Return (by_uid_frag, by_root_frag) mapping unit master/root ids to NV/NVA fragment item id (250*)."""
-    cached = _FRAGMENT_TRIAL_MAP_CACHE.get('map')
+    """Return (by_uid_frag, by_root_frag) mapping unit master/root ids to NV/NVA fragment item id (250*/310*)."""
+    import player_state as ps_mod
+    mst_dir = str(getattr(ps_mod, 'MST_DIR', '') or '')
+    cached = _FRAGMENT_TRIAL_MAP_CACHE.get(mst_dir)
     if cached is not None:
         return cached
     from player_state import _load_ndjson
@@ -7244,12 +7260,14 @@ def _unit_fragment_item_map():
     cu_rows = _load_ndjson('F_UNIT_CLASS_UP_MST.ndjson', '3HriTp6B')
     ex_rows = _load_ndjson('F_NV_EX_CLASS_UP_MST.ndjson', 'JPW8Vs40')
     ex_by_grp = {}
+    ex_frag_ids = set()
     for grp, row in ex_rows.items():
         if not grp or grp == '0' or not isinstance(row, dict):
             continue
-        fid = _first_frag_id(row.get('KCk8u0am'))
+        fid = _first_frag_id(row.get('KCk8u0am'), prefixes=('250', '310'))
         if fid:
             ex_by_grp[str(grp)] = fid
+            ex_frag_ids.add(fid)
 
     by_uid, by_root = {}, {}
     for uid, row in unit_rows.items():
@@ -7260,13 +7278,13 @@ def _unit_fragment_item_map():
         if not fid:
             cu = cu_rows.get(str(uid))
             if isinstance(cu, dict):
-                fid = _first_frag_id(cu.get('KCk8u0am'))
+                fid = _first_frag_id(cu.get('KCk8u0am'), prefixes=('250', '310'), allowed_310=ex_frag_ids)
         if fid:
             by_uid[str(uid)] = fid
             root = str(row.get('woghJa61') or uid)
             by_root.setdefault(root, fid)
     res = (by_uid, by_root)
-    _FRAGMENT_TRIAL_MAP_CACHE['map'] = res
+    _FRAGMENT_TRIAL_MAP_CACHE[mst_dir] = res
     return res
 
 

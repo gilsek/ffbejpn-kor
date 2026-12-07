@@ -196,6 +196,21 @@ def relocate(word, va, label):
     return out + [f'    .inst {word:#010x}', f'    b {nxt}'], set()
 
 
+def _is_pc_rel_word(word, va):
+    ins = next(CS.disasm(struct.pack('<I', word), va), None)
+    if ins is None:
+        return None
+    m, ops = ins.mnemonic, ins.operands
+    if (
+        m in ('b', 'bl', 'cbz', 'cbnz', 'tbz', 'tbnz', 'adr', 'adrp')
+        or m.startswith(('b.', 'bc.'))
+        or (m in ('ldr', 'ldrsw') and len(ops) >= 2 and ops[1].type == A64.ARM64_OP_IMM)
+        or (m == 'prfm' and len(ops) >= 1 and ops[-1].type == A64.ARM64_OP_IMM)
+    ):
+        return f'{m} {ins.op_str}'
+    return None
+
+
 def load_ios_targets(only_stems, addr_map, orig_raw, segs):
     sym_map = addr_map['symbols']
     off_map = {x['label']: x for x in addr_map['in_func_offsets']}
@@ -233,6 +248,12 @@ def load_ios_targets(only_stems, addr_map, orig_raw, segs):
                     new_words = [int(word_spec, 16)]
                 else:
                     new_words = [int(w, 16) for w in s['words']]
+                    for idx, nw in enumerate(new_words):
+                        pc_rel = _is_pc_rel_word(nw, iva + 4 * idx)
+                        if pc_rel:
+                            raise ValueError(
+                                f'{lbl}: missing ios_word for PC-relative Android instruction {nw:#010x} ({pc_rel}) at {iva + 4 * idx:#x}'
+                            )
                 if len(exp) != len(new_words):
                     raise RuntimeError(f'{lbl}: expect/word length mismatch ({len(exp)} vs {len(new_words)})')
                 patches.append(dict(s, va=iva, file_off=va_to_off(segs, iva),

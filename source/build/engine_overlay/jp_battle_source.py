@@ -832,6 +832,24 @@ def _safe_int(val, default: int = 0) -> int:
         return default
 
 
+def _ensure_cow_boss_immunities(row: dict) -> None:
+    """Enforce CoW boss hidden immunities: Charm/Stop/Berserk >= 100 (Rcqa1Zt7[4..6]) and Death/Gravity ('1','2' in zPu2iUK8)."""
+    raw_rcq = str(row.get('Rcqa1Zt7') or '').strip()
+    rcq_tokens = [tok.strip() for tok in raw_rcq.split(',')] if raw_rcq else []
+    vals = [_safe_int(tok, 0) for tok in rcq_tokens]
+    if len(vals) < 7:
+        vals.extend([0] * (7 - len(vals)))
+    for idx in (4, 5, 6):
+        if vals[idx] < 100:
+            vals[idx] = 100
+    row['Rcqa1Zt7'] = ','.join(str(v) for v in vals)
+
+    raw_zpu = str(row.get('zPu2iUK8') or '').strip()
+    existing = [tok.strip() for tok in raw_zpu.split(',') if tok.strip()] if raw_zpu else []
+    merged = list(dict.fromkeys(['1', '2', *existing]))
+    row['zPu2iUK8'] = ','.join(merged)
+
+
 def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
                            orig_mid: str | None = None, new_mid: str | None = None) -> dict:
     """Apply CoW S01~S35 era-calibrated Stage 1~5 scaling (Lv.15/35/60/80/99) and Form-2 sprite swap."""
@@ -889,6 +907,7 @@ def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
             row['PC97pWQj'] = str(max(1, raw_mp * atk_mag_pm // 1000))
 
         row['7wV3QZ80'] = str(level)
+        _ensure_cow_boss_immunities(row)
 
     # Swap single-boss Form-1 (< Lv.51) / Form-2 (>= Lv.51) sprite on wbet57nF
     if isinstance(cow_info, dict) and isinstance(out.get('wbet57nF'), list):

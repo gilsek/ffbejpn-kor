@@ -735,6 +735,32 @@ int main(void) {
     check_int("3B JP shared 1004 not GL epilogue", morale_op_should_run_orig_epilogue(1004), 0);
   }
 
+  // ---- #118172: Non-CoW Vortex / Chamber battles stay inactive (0 morale scaling, GL skills keep base) ---
+  {
+    const char *p1021_scaled = "0,2,1,5&6,1,25,100,1";
+    int dir = -1, turns = -1, kind = -1;
+
+    // Non-CoW missions resolve to NULL (never activate morale gauge / HUD)
+    check_int("non-CoW vortex 8980102 -> NULL", morale_mission_lookup(8980102, 898) == NULL, 1);
+    check_int("non-CoW DV 9250101 -> NULL", morale_mission_lookup(9250101, 925) == NULL, 1);
+    check_int("non-CoW chronicle 71000101 -> NULL", morale_mission_lookup(71000101, 7100) == NULL, 1);
+
+    // When !g_morale_active (effective_max = 0): 1016/1024/1018/1021 return exact base values (0 morale bonus)
+    check_int("non-CoW 1016 base power", morale_scaled_value(10000, 200, 20000, 0, 1, 2, 100, 1, 100, 999999), 10000);
+    check_int("non-CoW 1024 base power", morale_scaled_value(20000, 800, 20000, 0, 1, 5, 100, 1, 100, 999999), 20000);
+    check_int("non-CoW 1018 base barrier", morale_scaled_value(8000, 500, 20000, 0, 1, 5, 100, 1, 100, 999999), 8000);
+    check_int("non-CoW 1021 parse ok", morale_parse_1021(p1021_scaled, strlen(p1021_scaled), 20000, 0, 1, &dir, &turns, &kind),
+              1);
+    check_int("non-CoW 1021 base turns=2", turns, 2);
+    check_int("non-CoW coeff_bonus=0", morale_coeff_bonus(0, 0, 20000, 20000, 1), 0);
+    check_int("non-CoW passive_stat_bonus=0", morale_passive_stat_bonus(20000, 0, 1), 0);
+
+    // GL passives / leader skills still classify identically for JP remapping outside CoW
+    check_int("non-CoW 10003 TDH", morale_passive_action(10003), MORALE_PASS_TDH);
+    check_int("non-CoW 10004 attr", morale_passive_action(10004), MORALE_PASS_ATTR);
+    check_int("non-CoW 20001 leader", morale_passive_action(20001), MORALE_PASS_LEADER);
+  }
+
   if (g_fail == 0)
     printf("PASS: all morale logic / dispatch / CoW Phase 0+3+4+Fix3 checks (%d active + %d passive = %d GL opcodes)\n",
            active, passive, active + passive);

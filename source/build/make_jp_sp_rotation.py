@@ -118,13 +118,21 @@ def band(gid):
     return '<1000' if n < 1000 else str(n // 1000 * 1000) + 's'
 
 
+def _seal_areas():
+    overlay_dir = str(ROOT / 'build/engine_overlay')
+    if overlay_dir not in sys.path:
+        sys.path.insert(0, overlay_dir)
+    import jp_seal_room
+    return {str(a) for a in jp_seal_room.SEAL_AREAS}
+
+
 def classify(masters, event_groups):
     """{group: classification}, plus the per-group facts the classification used (for --check errors)."""
     rows = _load('F_SP_CHALLENGE_MST.ndjson', masters)
     missions = {r.get('qo3PECw6'): r for r in _load('F_MISSION_MST.ndjson', masters)}
     dungeons = {r.get('U9iHsau3'): r for r in _load('F_DUNGEON_MST.ndjson', masters)}
     areamst = {r.get('uv60hgDW'): r for r in _load('F_AREA_MST.ndjson', masters)}
-    areas = set(event_groups['areas'])
+    areas = set(event_groups['areas']) | _seal_areas()
 
     groups = collections.defaultdict(list)
     for r in rows:
@@ -256,7 +264,7 @@ def build_document(masters, event_groups_path):
         'generated_by': 'build/make_jp_sp_rotation.py',
         'source': {'masters': 'build/out/jp_offline/engine/static/mst_decoded',
                    'event_groups': 'build/engine_overlay/jp_event_groups.json',
-                   'classification': 'F_SP_CHALLENGE_MST + F_MISSION_MST + F_AREA_MST + jp_event_groups.areas'},
+                   'classification': 'F_SP_CHALLENGE_MST + F_MISSION_MST + F_AREA_MST + jp_event_groups.areas + jp_seal_room.SEAL_AREAS'},
         'window_days': WINDOW_DAYS,
         'window_groups': WINDOW_GROUPS,
         'seed': SEED,

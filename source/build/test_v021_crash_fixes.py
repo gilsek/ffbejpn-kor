@@ -1009,15 +1009,23 @@ class TestV021RewardParseAndClaimFixes(unittest.TestCase):
         )
 
     def test_04_crash_report_app_version_synced_not_stale_020(self):
+        import importlib.util
         import re
         import jp_crash_report
 
-        build_txt = (REPO / 'build' / 'jp_offline_build.py').read_text(encoding='utf-8')
+        build_path = REPO / 'build' / 'jp_offline_build.py'
+        spec = importlib.util.spec_from_file_location('jp_offline_build', build_path)
+        self.assertIsNotNone(spec)
+        assert spec is not None and spec.loader is not None
+        jp_offline_build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(jp_offline_build)
+
+        build_txt = build_path.read_text(encoding='utf-8')
         m = re.search(r"RELEASE_VERSION_CODE\s*,\s*RELEASE_VERSION_NAME\s*=\s*\d+\s*,\s*'([^']+)'", build_txt)
         self.assertIsNotNone(m)
-        self.assertEqual(m.group(1), '0.2.1-hotfix3')
+        self.assertEqual(m.group(1), jp_offline_build.RELEASE_VERSION_NAME)
         self.assertNotEqual(jp_crash_report.APP_VERSION, '0.2.0')
-        self.assertEqual(jp_crash_report.APP_VERSION, m.group(1))
+        self.assertEqual(jp_crash_report.APP_VERSION, jp_offline_build.RELEASE_VERSION_NAME)
 
     def test_05_jp_moogle_parse_two_field_currency_shorthand_and_malformed_tokens(self):
         import exvius_rewards as er

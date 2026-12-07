@@ -29,9 +29,7 @@ typedef union {
 } evt_str;
 
 static void evt_str_make(evt_str *s, const char *v) { exvkr_str_init(s->raw, v ? v : ""); }
-#ifndef __APPLE__
 static void evt_str_free(evt_str *s) { exvkr_str_destroy(s->raw); }
-#endif
 
 // Returns 1 when the object is a usable string (empty allowed), 0 for null/garbage.
 static int evt_str_read(const void *p, char *out, size_t cap) {
@@ -155,7 +153,7 @@ static const char *const EVT_SUBTAB_FALLBACK_KO[5][5] = {
     {"FF I~IV", "FF V~VII", "FF VIII~X", "FF XI~XV", "FF XVI·외전"},
     {"드래곤 퀘스트", "성검·사가", "니어·제노·VP", "KH·스퀘어", "액션·아티스트"},
     {"상시 파밍", "특훈·보물고", "심기의 시련", "크로니클", "캐릭터 배틀"},
-    {"강림·연전", "도전·복수", "무기·크라운", "이계의 결전", "비전즈·탑"},
+    {"강림·연전", "도전·복수", "글로벌 이벤트", "이계의 결전", "비전즈·탑"},
 };
 
 typedef void *(*evt_tm_shared_fn)(void);
@@ -217,6 +215,41 @@ static void evt_subtab_seed_missing_texts(void) {
 static void evt_subtab_seed_missing_texts(void) {}
 #endif
 
+// Override GATE_TAB_NAME_5_SUB_TAB_3 in-place on both Android & iOS so existing ui-ko packs
+// (which still carry "무기·크라운") display "글로벌 이벤트" without requiring a data-pack redownload.
+#define EVT_SUBTAB_5_3_KEY   "GATE_TAB_NAME_5_SUB_TAB_3"
+#define EVT_SUBTAB_5_3_LABEL "글로벌 이벤트"
+#define EVT_GET_TEXT_SYM \
+  "_ZN9GameScene7getTextERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE"
+
+typedef void *(*evt_get_text_fn)(void *, const void *);
+
+static void evt_subtab_override_5_3(void *scene) {
+  static evt_get_text_fn p_get_text;
+  static int sym_tried;
+  static int logged;
+  evt_str k;
+  void *entry;
+  char cur[EVT_NAME_LEN];
+
+  if (!sym_tried) {
+    sym_tried = 1;
+    p_get_text = (evt_get_text_fn)exvkr_sym(EVT_GET_TEXT_SYM);
+  }
+  if (!p_get_text) return;
+  evt_str_make(&k, EVT_SUBTAB_5_3_KEY);
+  entry = p_get_text(scene, k.raw);
+  evt_str_free(&k);
+  // Require non-empty existing text so we never mutate TextManager's static empty-string fallback.
+  if (entry && evt_str_read(entry, cur, sizeof cur) && cur[0] != 0 && strcmp(cur, EVT_SUBTAB_5_3_LABEL) != 0) {
+    exvkr_str_assign(entry, EVT_SUBTAB_5_3_LABEL);
+    if (!logged) {
+      logged = 1;
+      EXVKR_LOG("JP_EVENT_5X5 overrode %s -> %s", EVT_SUBTAB_5_3_KEY, EVT_SUBTAB_5_3_LABEL);
+    }
+  }
+}
+
 static int evt_main_tab_index(void) {
   static int *p_main;
   if (!p_main) p_main = (int *)exvkr_sym("_ZN9GateScene22m_selectedMainTabIndexE");
@@ -226,6 +259,7 @@ static int evt_main_tab_index(void) {
 static int evt_subtab_set_label(exvkr_ctx *c, int slot) {
   int main_tab = evt_main_tab_index();
   evt_subtab_seed_missing_texts();
+  if (main_tab == 4 && slot == 2) evt_subtab_override_5_3((void *)c->x[19]);
   if (main_tab >= 0 && main_tab < 5 && slot >= 0 && slot < 5)
     c->x[1] = (uint64_t)(uintptr_t)EVT_SUBTAB_KEYS[main_tab][slot];
   return 0;

@@ -102,16 +102,40 @@ def _write_dat_atomic(target, data):
     os.replace(tmp, target)
 
 
+def _make_dat_decryptor(token):
+    """Build a raw AES-128-CBC decryptor for a master .dat token (cryptography -> iOS _exv_cc fallback)."""
+    key_str = _DAT_KEYS.get(token)
+    if not key_str:
+        return None
+    raw_key = key_str.encode('utf-8')[:16]
+    key = raw_key + b'\x00' * (16 - len(raw_key))
+    try:
+        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    except ImportError:
+        try:
+            import _exv_cc
+        except ImportError:
+            return None
+        if not hasattr(_exv_cc, 'aes128_cbc'):
+            return None
+        return lambda data, _cc=_exv_cc, _k=key: _cc.aes128_cbc(1, _k, _DAT_IV, data)
+    cipher = Cipher(algorithms.AES(key), modes.CBC(_DAT_IV))
+    return lambda data, _c=cipher: (lambda d: d.update(data) + d.finalize())(_c.decryptor())
+
+
 def _decrypt_dat_line_with_cipher(line, cipher):
-    """Decrypt one AES-128-CBC master .dat line with a prebuilt Cipher -> JSON dict or None."""
+    """Decrypt one AES-128-CBC master .dat line with a prebuilt Cipher or decrypt callable -> JSON dict or None."""
     if not line:
         return None
     try:
         data = base64.b64decode(line.strip(), validate=True)
         if len(data) < 16 or len(data) % 16 != 0:
             return None
-        dec = cipher.decryptor()
-        out = dec.update(data) + dec.finalize()
+        if callable(cipher):
+            out = cipher(data)
+        else:
+            dec = cipher.decryptor()
+            out = dec.update(data) + dec.finalize()
         if not out or not 1 <= out[-1] <= 16 or out[-out[-1]:] != bytes([out[-1]]) * out[-1]:
             return None
         raw = out[:-out[-1]]
@@ -133,17 +157,12 @@ def _decrypt_dat_line_with_cipher(line, cipher):
 
 def _decrypt_dat_line(line, token):
     """Decrypt one AES-128-CBC master .dat line and return the parsed JSON dict, or None."""
-    key_str = _DAT_KEYS.get(token)
-    if not key_str or not line:
+    if not line:
         return None
-    try:
-        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-    except ImportError:
+    decryptor = _make_dat_decryptor(token)
+    if decryptor is None:
         return None
-    raw_key = key_str.encode('utf-8')[:16]
-    key = raw_key + b'\x00' * (16 - len(raw_key))
-    cipher = Cipher(algorithms.AES(key), modes.CBC(_DAT_IV))
-    return _decrypt_dat_line_with_cipher(line, cipher)
+    return _decrypt_dat_line_with_cipher(line, decryptor)
 
 
 def _verify_dat_line(line, token):
@@ -817,16 +836,9 @@ def _prune_removed_dungeons_locked(native_files: Path, *, removed_ids=_REMOVED_D
     if not need_work:
         return {'scanned': len(found), 'modified': 0, 'removed_rows': 0, 'unlinked': 0, 'cached': True}
 
-    key_str = _DAT_KEYS.get(_DUNGEON_MST_TOKEN)
-    if not key_str:
+    cipher = _make_dat_decryptor(_DUNGEON_MST_TOKEN)
+    if cipher is None:
         return {'scanned': len(found), 'modified': 0, 'removed_rows': 0, 'unlinked': 0, 'cached': False}
-    try:
-        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-    except ImportError:
-        return {'scanned': len(found), 'modified': 0, 'removed_rows': 0, 'unlinked': 0, 'cached': False}
-    raw_key = key_str.encode('utf-8')[:16]
-    key = raw_key + b'\x00' * (16 - len(raw_key))
-    cipher = Cipher(algorithms.AES(key), modes.CBC(_DAT_IV))
 
     modified = 0
     removed_rows = 0

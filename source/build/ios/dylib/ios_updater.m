@@ -13,14 +13,23 @@
 
 #define EXV_DEFAULT_LATEST_URL  @"https://raw.githubusercontent.com/gilsek/ffbejpn-kor/main/data/latest.json"
 #define EXV_DEFAULT_ASSETS_URL  @"https://github.com/gilsek/ffbejpn-kor/releases/download/"
+#define EXV_DEFAULT_REPORT_URL  @"https://ffbekr.gilsek.me"
+#define EXV_UPD_MAX_REPORTS     4
 
 // ---- synchronization & global state -------------------------------------------------------------------------
 static pthread_mutex_t g_upd_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_upd_cond  = PTHREAD_COND_INITIALIZER;
 static int g_upd_started = 0;
 static int g_upd_ready   = 0;
-static volatile int g_upd_skipped = 0;
+// 0 = not_skippable, 1 = skippable, 2 = committed (extraction started), 3 = skipped
+// Guarded by g_upd_mutex.
+static int g_skip_state  = 0;
+static volatile int g_ui_can_skip = 0;
 static uint64_t g_check_overlay_gen = 0;
+
+static pthread_mutex_t g_report_lock = PTHREAD_MUTEX_INITIALIZER;
+static int g_report_count = 0;
+static NSMutableSet<NSString *> *g_reported_fps = nil;
 
 static dispatch_queue_t g_upd_queue = nil;
 static dispatch_semaphore_t g_user_action_sem = nil;
@@ -36,6 +45,7 @@ static volatile int g_dl_prompt_answered = 0;
 static __weak id<ExvCancellableTransfer> g_active_downloader = nil;
 
 static void exv_upd_mark_ready(void);
+static BOOL exv_upd_was_skipped(void);
 
 // ---- helper functions ---------------------------------------------------------------------------------------
 static NSString *exv_upd_latest_url(void) {
@@ -62,6 +72,57 @@ static int exv_upd_app_version_code(void) {
     id v = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"];
     if ([v respondsToSelector:@selector(intValue)]) return [v intValue];
     return 0;
+}
+
+static NSString *exv_upd_app_version_str(void) {
+    NSBundle *b = [NSBundle mainBundle];
+    for (NSString *key in @[@"ExvAppVersion", @"CFBundleShortVersionString"]) {
+        id v = [b objectForInfoDictionaryKey:key];
+        if ([v isKindOfClass:[NSString class]]) {
+            NSString *s = [(NSString *)v stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (s.length > 0) {
+                return s.length > 32 ? [s substringToIndex:32] : s;
+            }
+        }
+    }
+    return @"unknown";
+}
+
+static NSString *exv_upd_sha256_hex(NSString *text, NSUInteger maxLen) {
+    NSData *d = [(text ?: @"") dataUsingEncoding:NSUTF8StringEncoding];
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(d.bytes, (CC_LONG)d.length, digest);
+    char hex[65];
+    for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) {
+        snprintf(hex + i * 2, 3, "%02x", digest[i]);
+    }
+    hex[64] = 0;
+    NSString *full = [NSString stringWithUTF8String:hex];
+    if (maxLen > 0 && maxLen < full.length) {
+        return [full substringToIndex:maxLen];
+    }
+    return full;
+}
+
+static NSString *exv_upd_sanitize_id(NSString *raw, NSUInteger maxLen) {
+    if (![raw isKindOfClass:[NSString class]] || raw.length == 0) return @"";
+    NSMutableString *out = [NSMutableString stringWithCapacity:MIN(raw.length, maxLen)];
+    for (NSUInteger i = 0; i < raw.length && out.length < maxLen; i++) {
+        unichar c = [raw characterAtIndex:i];
+        BOOL ok = ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                   (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-');
+        if (ok) [out appendFormat:@"%C", c];
+    }
+    return out;
+}
+
+static NSString *exv_upd_clamp_str(NSString *raw, NSUInteger maxLen) {
+    if (![raw isKindOfClass:[NSString class]]) return @"";
+    NSString *s = [[raw stringByReplacingOccurrencesOfString:@"\r" withString:@" "]
+                   stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
+    s = [s stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (s.length > maxLen) return [s substringToIndex:maxLen];
+    return s;
 }
 
 static NSURLSession *exv_upd_session_with_delegate(id<NSURLSessionDataDelegate> delegate, NSTimeInterval reqTimeout, NSTimeInterval resTimeout) {
@@ -138,6 +199,112 @@ static NSDictionary *exv_read_json_dict(NSString *path) {
     if (!data || data.length == 0 || data.length > 524288) return nil;
     id obj = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
     return [obj isKindOfClass:[NSDictionary class]] ? (NSDictionary *)obj : nil;
+}
+
+static void exv_upd_report_error(NSString *lapisDir, NSString *stage, NSString *packId,
+                                 NSString *detailMsg, NSArray<NSString *> *extraFrames) {
+    NSString *serverUrl = EXV_DEFAULT_REPORT_URL;
+    if (lapisDir.length > 0) {
+        NSString *cfgPath = [lapisDir stringByAppendingPathComponent:@"exvius/state/sync_config.json"];
+        NSDictionary *cfg = exv_read_json_dict(cfgPath);
+        if (cfg) {
+            id crObj = cfg[@"crash_report"];
+            if (crObj && [crObj respondsToSelector:@selector(boolValue)] && ![crObj boolValue]) {
+                return;
+            }
+            id urlObj = cfg[@"server_url"];
+            if ([urlObj isKindOfClass:[NSString class]]) {
+                NSString *u = [(NSString *)urlObj stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+                if ([u hasPrefix:@"http://"] || [u hasPrefix:@"https://"]) {
+                    serverUrl = u;
+                }
+            }
+        }
+    }
+
+    NSString *safeStage = exv_upd_sanitize_id(stage, 40);
+    if (safeStage.length == 0) safeStage = @"unknown";
+    NSString *safePack = exv_upd_sanitize_id(packId, 64);
+    NSString *appVer = exv_upd_app_version_str();
+    NSOperatingSystemVersion osv = [[NSProcessInfo processInfo] operatingSystemVersion];
+    NSString *osVer = exv_upd_clamp_str(
+        [NSString stringWithFormat:@"iOS %ld.%ld.%ld",
+         (long)osv.majorVersion, (long)osv.minorVersion, (long)osv.patchVersion], 48);
+    NSString *excType = exv_upd_clamp_str([NSString stringWithFormat:@"Updater:%@", safeStage], 64);
+    NSString *cleanDetail = exv_upd_clamp_str(detailMsg, 120);
+    NSString *summaryRaw = safePack.length > 0
+        ? [NSString stringWithFormat:@"%@ [%@] %@", excType, safePack, cleanDetail]
+        : [NSString stringWithFormat:@"%@ %@", excType, cleanDetail];
+    NSString *summary = exv_upd_clamp_str(summaryRaw, 160);
+
+    NSString *fpSeed = [NSString stringWithFormat:@"updater|ios|%@|%@|%@|%@",
+                        appVer, safeStage, safePack, cleanDetail];
+    NSString *fp = exv_upd_sha256_hex(fpSeed, 16);
+
+    pthread_mutex_lock(&g_report_lock);
+    if (!g_reported_fps) g_reported_fps = [NSMutableSet set];
+    if (g_report_count >= EXV_UPD_MAX_REPORTS || [g_reported_fps containsObject:fp]) {
+        pthread_mutex_unlock(&g_report_lock);
+        return;
+    }
+    [g_reported_fps addObject:fp];
+    g_report_count++;
+    pthread_mutex_unlock(&g_report_lock);
+
+    NSMutableArray<NSString *> *frames = [NSMutableArray array];
+    if (safePack.length > 0) {
+        [frames addObject:[NSString stringWithFormat:@"pack=%@", safePack]];
+    }
+    for (id item in extraFrames) {
+        if (frames.count >= 10) break;
+        if (![item isKindOfClass:[NSString class]]) continue;
+        NSString *f = exv_upd_clamp_str((NSString *)item, 160);
+        if (f.length > 0 && ![frames containsObject:f]) {
+            [frames addObject:f];
+        }
+    }
+    NSArray<NSString *> *recentReqs = safePack.length > 0 ? @[safePack] : @[];
+
+    NSDictionary *payload = @{
+        @"kind": @"python",
+        @"app_version": appVer,
+        @"platform": @"ios",
+        @"os_version": osVer,
+        @"fingerprint": fp,
+        @"summary": summary,
+        @"detail": @{
+            @"exc_type": excType,
+            @"frames": frames,
+            @"recent_reqs": recentReqs,
+        },
+    };
+    NSData *body = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
+    if (!body || body.length == 0 || body.length > 16384) return;
+
+    while ([serverUrl hasSuffix:@"/"]) {
+        serverUrl = [serverUrl substringToIndex:serverUrl.length - 1];
+    }
+    NSURL *url = [NSURL URLWithString:[serverUrl stringByAppendingString:@"/v1/crash-report"]];
+    if (!url) return;
+
+    NSString *ua = [NSString stringWithFormat:@"ExviusKR/%@", appVer];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        @autoreleasepool {
+            NSURLSession *sess = exv_upd_session_with_delegate(nil, 8.0, 10.0);
+            NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url
+                                                               cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                                           timeoutInterval:8.0];
+            req.HTTPMethod = @"POST";
+            [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+            [req setValue:ua forHTTPHeaderField:@"User-Agent"];
+            req.HTTPBody = body;
+            NSURLSessionDataTask *task = [sess dataTaskWithRequest:req completionHandler:^(NSData *d, NSURLResponse *r, NSError *e) {
+                (void)d; (void)r; (void)e;
+            }];
+            [task resume];
+            [sess finishTasksAndInvalidate];
+        }
+    });
 }
 
 // ---- Full-screen native UIKit overlay -----------------------------------------------------------------------
@@ -268,6 +435,7 @@ static void exv_upd_prompt_app_update(NSDictionary *iosApp);
         _skipButton.layer.cornerRadius = 8.0;
         _skipButton.layer.borderWidth = 1.0;
         _skipButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.20].CGColor;
+        _skipButton.hidden = (__atomic_load_n(&g_ui_can_skip, __ATOMIC_ACQUIRE) == 0);
         [_skipButton addTarget:self action:@selector(onSkip:) forControlEvents:UIControlEventTouchUpInside];
         [_card addSubview:_skipButton];
     }
@@ -303,8 +471,11 @@ static void exv_upd_prompt_app_update(NSDictionary *iosApp);
         y += 48.0;
     }
 
-    _skipButton.frame = CGRectMake(x, y, bw, 36.0);
-    y += 56.0;
+    if (!_skipButton.hidden) {
+        _skipButton.frame = CGRectMake(x, y, bw, 36.0);
+        y += 44.0;
+    }
+    y += 16.0;
 
     _card.frame = CGRectMake((sz.width - cw) * 0.5, MAX(24.0, (sz.height - y) * 0.5), cw, y);
 }
@@ -328,7 +499,22 @@ static void exv_upd_prompt_app_update(NSDictionary *iosApp);
 
 - (void)onSkip:(id)sender {
     (void)sender;
-    __atomic_store_n(&g_upd_skipped, 1, __ATOMIC_RELEASE);
+    int prevState = 0;
+    BOOL didSkip = NO;
+    pthread_mutex_lock(&g_upd_mutex);
+    prevState = g_skip_state;
+    if (g_skip_state == 1) {
+        g_skip_state = 3;
+        __atomic_store_n(&g_ui_can_skip, 0, __ATOMIC_RELEASE);
+        didSkip = YES;
+    }
+    pthread_mutex_unlock(&g_upd_mutex);
+    if (!didSkip) {
+        exvkr_ios_log("UPDATER onSkip ignored (skip_state=%d)", prevState);
+        return;
+    }
+    _skipButton.hidden = YES;
+    [self setNeedsLayout];
     id<ExvCancellableTransfer> dl = g_active_downloader;
     if (dl) {
         // Cancel active transfer cleanly; partial download stays in updates/*.part for later resume
@@ -375,9 +561,60 @@ static void exv_upd_refresh_ui_on_main(void) {
     g_overlay.progressView.progress = g_ui_progress;
     g_overlay.retryButton.hidden = !g_ui_show_retry;
     g_overlay.updateAppButton.hidden = !g_ui_show_update_btn;
+    g_overlay.skipButton.hidden = (__atomic_load_n(&g_ui_can_skip, __ATOMIC_ACQUIRE) == 0);
     [g_overlay setNeedsLayout];
     [g_overlay layoutIfNeeded];
     [UIApplication sharedApplication].idleTimerDisabled = YES;
+}
+
+static BOOL exv_upd_was_skipped(void) {
+    pthread_mutex_lock(&g_upd_mutex);
+    BOOL skipped = (g_skip_state == 3);
+    pthread_mutex_unlock(&g_upd_mutex);
+    return skipped;
+}
+
+static void exv_upd_set_can_skip(BOOL canSkip) {
+    BOOL allowSkip = NO;
+    pthread_mutex_lock(&g_upd_mutex);
+    if (canSkip) {
+        if (g_skip_state != 2 && g_skip_state != 3) {
+            g_skip_state = 1;
+            allowSkip = YES;
+        }
+    } else {
+        if (g_skip_state == 1) {
+            g_skip_state = 0;
+        }
+    }
+    __atomic_store_n(&g_ui_can_skip, allowSkip ? 1 : 0, __ATOMIC_RELEASE);
+    pthread_mutex_unlock(&g_upd_mutex);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (g_overlay) {
+            g_overlay.skipButton.hidden = (__atomic_load_n(&g_ui_can_skip, __ATOMIC_ACQUIRE) == 0);
+            [g_overlay setNeedsLayout];
+        }
+    });
+}
+
+// Atomically commits extraction under g_upd_mutex so onSkip: cannot race past the commit point.
+// Returns NO if already skipped (state == 3), in which case extraction must abort immediately.
+static BOOL exv_upd_try_commit_extract(void) {
+    pthread_mutex_lock(&g_upd_mutex);
+    if (g_skip_state == 3) {
+        pthread_mutex_unlock(&g_upd_mutex);
+        return NO;
+    }
+    g_skip_state = 2;
+    __atomic_store_n(&g_ui_can_skip, 0, __ATOMIC_RELEASE);
+    pthread_mutex_unlock(&g_upd_mutex);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (g_overlay) {
+            g_overlay.skipButton.hidden = YES;
+            [g_overlay setNeedsLayout];
+        }
+    });
+    return YES;
 }
 
 static void exv_upd_set_ui(BOOL visible, NSString *status, NSString *detail, float progress, BOOL showRetry) {
@@ -715,6 +952,18 @@ static void exv_upd_prompt_download_attempt(BOOL firstInstall, uint64_t dataByte
     _session = exv_upd_session_with_delegate(self, 30.0, 3600.0);
     g_active_downloader = self;
     _task = [_session dataTaskWithRequest:req];
+    if (exv_upd_was_skipped()) {
+        if (g_active_downloader == self) g_active_downloader = nil;
+        [_session invalidateAndCancel];
+        _session = nil;
+        _task = nil;
+        if (errOut) {
+            *errOut = [NSError errorWithDomain:@"ExvUpdater" code:2 userInfo:@{
+                NSLocalizedDescriptionKey: @"사용자가 다운로드를 건너뛰었습니다."
+            }];
+        }
+        return NO;
+    }
     [_task resume];
 
     dispatch_semaphore_wait(_sem, DISPATCH_TIME_FOREVER);
@@ -728,7 +977,7 @@ static void exv_upd_prompt_download_attempt(BOOL firstInstall, uint64_t dataByte
         if (errOut) *errOut = _error;
         return NO;
     }
-    if (_cancelledByUser || __atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+    if (_cancelledByUser || exv_upd_was_skipped()) {
         if (errOut) {
             *errOut = [NSError errorWithDomain:@"ExvUpdater" code:2 userInfo:@{
                 NSLocalizedDescriptionKey: @"사용자가 다운로드를 건너뛰었습니다."
@@ -890,7 +1139,7 @@ static NSString *exv_file_sha256(NSString *path, int packIdx, int packCount, uin
             }
             return nil;
         }
-        if (__atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+        if (exv_upd_was_skipped()) {
             free(buf);
             close(fd);
             return nil;
@@ -1015,11 +1264,26 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
     if (zfd < 0) {
         if (errOut) {
             *errOut = [NSError errorWithDomain:NSPOSIXErrorDomain code:errno userInfo:@{
-                NSLocalizedDescriptionKey: @"다운로드한 팩 파일을 열지 못했습니다."
+                NSLocalizedDescriptionKey: @"다운로드한 팩 파일을 열지 못했습니다.",
+                @"ExvDiag": @[[NSString stringWithFormat:@"open_errno=%d", errno]]
             }];
         }
         return NO;
     }
+
+    struct stat zst;
+    if (fstat(zfd, &zst) != 0 || zst.st_size < 0) {
+        int savedErr = errno;
+        close(zfd);
+        if (errOut) {
+            *errOut = [NSError errorWithDomain:NSPOSIXErrorDomain code:savedErr userInfo:@{
+                NSLocalizedDescriptionKey: @"다운로드한 팩 파일 크기를 확인하지 못했습니다.",
+                @"ExvDiag": @[[NSString stringWithFormat:@"fstat_errno=%d", savedErr]]
+            }];
+        }
+        return NO;
+    }
+    uint64_t zipFileSize = (uint64_t)zst.st_size;
 
     const size_t CHUNK = 256 * 1024;
     uint8_t *inbuf = (uint8_t *)malloc(CHUNK);
@@ -1045,10 +1309,11 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
     int invalidatedCopies = 0;
     BOOL ok = YES;
     NSString *errMsg = nil;
+    NSMutableArray<NSString *> *errDiag = [NSMutableArray array];
     BOOL isCorrupt = NO;
 
     for (;;) {
-        if (__atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+        if (exv_upd_was_skipped()) {
             ok = NO;
             errMsg = @"설치가 중단되었습니다.";
             break;
@@ -1057,6 +1322,7 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
             ok = NO;
             isCorrupt = YES;
             errMsg = @"ZIP 파일 오프셋 이동에 실패했습니다.";
+            [errDiag addObject:[NSString stringWithFormat:@"lseek_off=%lld", (long long)offset]];
             break;
         }
 
@@ -1065,6 +1331,7 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
             ok = NO;
             isCorrupt = YES;
             errMsg = @"ZIP 헤더를 읽지 못했습니다.";
+            [errDiag addObject:[NSString stringWithFormat:@"hdr_read_off=%lld", (long long)offset]];
             break;
         }
 
@@ -1077,6 +1344,7 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
             ok = NO;
             isCorrupt = YES;
             errMsg = @"손상된 ZIP 로컬 파일 헤더입니다.";
+            [errDiag addObject:[NSString stringWithFormat:@"bad_sig=0x%08x", sig]];
             break;
         }
 
@@ -1085,6 +1353,7 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
             ok = NO;
             isCorrupt = YES;
             errMsg = @"데이터 팩의 파일 개수가 너무 많습니다.";
+            [errDiag addObject:@"too_many_entries"];
             break;
         }
 
@@ -1096,10 +1365,18 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
         uint16_t fnlen   = rd16(hdr + 26);
         uint16_t exlen   = rd16(hdr + 28);
 
+        if ((flags & 0x0001u) != 0) {
+            ok = NO;
+            isCorrupt = YES;
+            errMsg = @"암호화된 ZIP 엔트리는 지원하지 않습니다.";
+            [errDiag addObject:[NSString stringWithFormat:@"encrypted_flags=0x%04x", flags]];
+            break;
+        }
         if ((flags & 0x0008u) != 0) {
             ok = NO;
             isCorrupt = YES;
             errMsg = @"스트리밍 압축 해제에서 지원하지 않는 ZIP 플래그(bit 3)입니다.";
+            [errDiag addObject:[NSString stringWithFormat:@"bit3_flags=0x%04x", flags]];
             break;
         }
 
@@ -1107,6 +1384,7 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
         if (!fnex) {
             ok = NO;
             errMsg = @"메모리가 부족합니다.";
+            [errDiag addObject:@"oom_fnex"];
             break;
         }
         if (!exv_read_exact(zfd, fnex, (size_t)fnlen + (size_t)exlen)) {
@@ -1114,12 +1392,15 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
             ok = NO;
             isCorrupt = YES;
             errMsg = @"ZIP 파일 이름/확장 필드를 읽지 못했습니다.";
+            [errDiag addObject:@"fnex_read_fail"];
             break;
         }
 
         uint64_t origCsize = csize;
         uint64_t origUsize = usize;
         if (origCsize == 0xffffffffULL || origUsize == 0xffffffffULL) {
+            BOOL gotUsize = (origUsize != 0xffffffffULL);
+            BOOL gotCsize = (origCsize != 0xffffffffULL);
             size_t ep = 0;
             const uint8_t *ex = fnex + fnlen;
             while (ep + 4 <= (size_t)exlen) {
@@ -1129,30 +1410,57 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
                 if (ep + esz > (size_t)exlen) break;
                 if (tag == 0x0001u) {
                     size_t zp = ep;
-                    if (origUsize == 0xffffffffULL && zp + 8 <= ep + esz) {
+                    if (!gotUsize && zp + 8 <= ep + esz) {
                         usize = rd64(ex + zp);
                         zp += 8;
+                        gotUsize = YES;
                     }
-                    if (origCsize == 0xffffffffULL && zp + 8 <= ep + esz) {
+                    if (!gotCsize && zp + 8 <= ep + esz) {
                         csize = rd64(ex + zp);
+                        gotCsize = YES;
                     }
                     break;
                 }
                 ep += esz;
+            }
+            if (!gotUsize || !gotCsize) {
+                free(fnex);
+                ok = NO;
+                isCorrupt = YES;
+                errMsg = @"ZIP64 확장 헤더 파싱에 실패했습니다.";
+                [errDiag addObject:@"zip64_extra_missing"];
+                break;
             }
         }
 
         NSString *entryName = [[NSString alloc] initWithBytes:fnex length:fnlen encoding:NSUTF8StringEncoding];
         free(fnex);
 
-        off_t nextOffset = offset + (off_t)30 + (off_t)fnlen + (off_t)exlen + (off_t)csize;
-
         if (!entryName) {
             ok = NO;
             isCorrupt = YES;
             errMsg = @"잘못된 ZIP 엔트리 인코딩입니다.";
+            [errDiag addObject:@"bad_entry_utf8"];
             break;
         }
+
+        uint64_t headerSpan = 30ULL + (uint64_t)fnlen + (uint64_t)exlen;
+        uint64_t curOff = (uint64_t)offset;
+        if (curOff > zipFileSize ||
+            headerSpan > zipFileSize - curOff ||
+            csize > zipFileSize - curOff - headerSpan) {
+            ok = NO;
+            isCorrupt = YES;
+            errMsg = @"ZIP 엔트리 오프셋이 파일 크기를 벗어납니다.";
+            exvkr_ios_log("UPDATER zip offset OOB entry=%s off=%llu hdr=%llu csize=%llu fileSize=%llu",
+                          entryName.UTF8String, (unsigned long long)curOff, (unsigned long long)headerSpan,
+                          (unsigned long long)csize, (unsigned long long)zipFileSize);
+            [errDiag addObject:[NSString stringWithFormat:@"entry=%@", [entryName lastPathComponent]]];
+            [errDiag addObject:[NSString stringWithFormat:@"oob_csize=%llu_fsize=%llu",
+                                (unsigned long long)csize, (unsigned long long)zipFileSize]];
+            break;
+        }
+        off_t nextOffset = (off_t)(curOff + headerSpan + csize);
 
         @autoreleasepool {
             if ([entryName hasSuffix:@"/"]) {
@@ -1163,6 +1471,7 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
                 ok = NO;
                 isCorrupt = YES;
                 errMsg = @"중복된 데이터 팩 엔트리가 있습니다.";
+                [errDiag addObject:[NSString stringWithFormat:@"dup_entry=%@", [entryName lastPathComponent]]];
                 break;
             }
             [seenNames addObject:entryName];
@@ -1172,12 +1481,14 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
                 ok = NO;
                 isCorrupt = YES;
                 errMsg = [NSString stringWithFormat:@"허용되지 않은 팩 경로: %@", entryName];
+                [errDiag addObject:[NSString stringWithFormat:@"bad_path=%@", [entryName lastPathComponent]]];
                 break;
             }
             if ([seenTargets containsObject:dstPath]) {
                 ok = NO;
                 isCorrupt = YES;
                 errMsg = [NSString stringWithFormat:@"중복된 설치 대상 경로: %@", entryName];
+                [errDiag addObject:[NSString stringWithFormat:@"dup_target=%@", [entryName lastPathComponent]]];
                 break;
             }
             [seenTargets addObject:dstPath];
@@ -1185,6 +1496,15 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
                 ok = NO;
                 isCorrupt = YES;
                 errMsg = [NSString stringWithFormat:@"지원하지 않는 압축 방식(%u): %@", comp, entryName];
+                [errDiag addObject:[NSString stringWithFormat:@"bad_comp=%u", comp]];
+                break;
+            }
+            if (comp == 0 && csize != usize) {
+                ok = NO;
+                isCorrupt = YES;
+                errMsg = @"비압축 ZIP 엔트리 크기가 일치하지 않습니다.";
+                [errDiag addObject:[NSString stringWithFormat:@"stored_mismatch=%llu/%llu",
+                                    (unsigned long long)csize, (unsigned long long)usize]];
                 break;
             }
 
@@ -1193,6 +1513,7 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
                 if (![fm createDirectoryAtPath:parentDir withIntermediateDirectories:YES attributes:nil error:nil]) {
                     ok = NO;
                     errMsg = @"게임 데이터 폴더를 생성하지 못했습니다.";
+                    [errDiag addObject:@"mkdir_fail"];
                     break;
                 }
                 [dirCache addObject:parentDir];
@@ -1201,8 +1522,11 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
             NSString *partialPath = [dstPath stringByAppendingString:@".installing"];
             int outfd = open(partialPath.UTF8String, O_WRONLY | O_CREAT | O_TRUNC, 0644);
             if (outfd < 0) {
+                int savedErr = errno;
                 ok = NO;
                 errMsg = @"압축 해제 대상 파일을 만들지 못했습니다 (저장 공간 부족 가능).";
+                [errDiag addObject:[NSString stringWithFormat:@"entry=%@", [entryName lastPathComponent]]];
+                [errDiag addObject:[NSString stringWithFormat:@"out_open_errno=%d", savedErr]];
                 break;
             }
 
@@ -1218,11 +1542,14 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
                         fileOk = NO;
                         isCorrupt = YES;
                         errMsg = @"팩 파일 읽기에 실패했습니다.";
+                        [errDiag addObject:[NSString stringWithFormat:@"stored_read_fail_rem=%llu", (unsigned long long)compRem]];
                         break;
                     }
                     if (!exv_write_all(outfd, inbuf, want)) {
+                        int savedErr = errno;
                         fileOk = NO;
                         errMsg = @"게임 파일 쓰기에 실패했습니다 (저장 공간 확인).";
+                        [errDiag addObject:[NSString stringWithFormat:@"stored_write_errno=%d", savedErr]];
                         break;
                     }
                     crc = (uint32_t)crc32(crc, inbuf, (uInt)want);
@@ -1232,52 +1559,110 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
             } else {
                 z_stream zs;
                 memset(&zs, 0, sizeof(zs));
-                if (inflateInit2(&zs, -MAX_WBITS) != Z_OK) {
+                int initRet = inflateInit2(&zs, -MAX_WBITS);
+                if (initRet != Z_OK) {
                     fileOk = NO;
                     errMsg = @"zlib 초기화에 실패했습니다.";
+                    exvkr_ios_log("UPDATER inflateInit2 fail entry=%s zret=%d", entryName.UTF8String, initRet);
+                    [errDiag addObject:[NSString stringWithFormat:@"inflate_init=%d", initRet]];
                 } else {
                     int zret = Z_OK;
                     while (zret != Z_STREAM_END) {
-                        if (zs.avail_in == 0) {
-                            if (compRem == 0) break;
+                        if (zs.avail_in == 0 && compRem > 0) {
                             size_t want = compRem > CHUNK ? CHUNK : (size_t)compRem;
                             if (!exv_read_exact(zfd, inbuf, want)) {
                                 fileOk = NO;
                                 isCorrupt = YES;
                                 errMsg = @"압축 데이터 읽기에 실패했습니다.";
+                                exvkr_ios_log("UPDATER inflate read fail entry=%s zret=%d avail_in=%u avail_out=%u compRem=%llu written=%llu usize=%llu",
+                                              entryName.UTF8String, zret, zs.avail_in, zs.avail_out,
+                                              (unsigned long long)compRem, (unsigned long long)written,
+                                              (unsigned long long)usize);
+                                [errDiag addObject:@"inflate_read_fail"];
                                 break;
                             }
                             compRem -= want;
                             zs.next_in = inbuf;
                             zs.avail_in = (uInt)want;
                         }
-                        do {
-                            zs.next_out = outbuf;
-                            zs.avail_out = (uInt)CHUNK;
-                            zret = inflate(&zs, Z_NO_FLUSH);
-                            if (zret != Z_OK && zret != Z_STREAM_END) {
+                        zs.next_out = outbuf;
+                        zs.avail_out = (uInt)CHUNK;
+                        zret = inflate(&zs, Z_NO_FLUSH);
+                        size_t have = CHUNK - (size_t)zs.avail_out;
+                        if (have > 0) {
+                            if (written > usize || (uint64_t)have > usize - written) {
                                 fileOk = NO;
                                 isCorrupt = YES;
-                                errMsg = @"압축 해제(inflate)에 실패했습니다.";
+                                errMsg = @"압축 해제 크기가 헤더 선언 크기를 초과했습니다.";
+                                exvkr_ios_log("UPDATER inflate overflow entry=%s zret=%d avail_in=%u avail_out=%u compRem=%llu written=%llu usize=%llu",
+                                              entryName.UTF8String, zret, zs.avail_in, zs.avail_out,
+                                              (unsigned long long)compRem, (unsigned long long)written,
+                                              (unsigned long long)usize);
+                                [errDiag addObject:[NSString stringWithFormat:@"inflate_overflow=%llu+%zu/%llu",
+                                                    (unsigned long long)written, have, (unsigned long long)usize]];
                                 break;
                             }
-                            size_t have = CHUNK - (size_t)zs.avail_out;
-                            if (have > 0) {
-                                if (!exv_write_all(outfd, outbuf, have)) {
-                                    fileOk = NO;
-                                    errMsg = @"압축 해제 파일 쓰기에 실패했습니다 (저장 공간 확인).";
-                                    break;
-                                }
-                                crc = (uint32_t)crc32(crc, outbuf, (uInt)have);
-                                written += have;
+                            if (!exv_write_all(outfd, outbuf, have)) {
+                                int savedErr = errno;
+                                fileOk = NO;
+                                errMsg = @"압축 해제 파일 쓰기에 실패했습니다 (저장 공간 확인).";
+                                exvkr_ios_log("UPDATER inflate write fail entry=%s zret=%d avail_in=%u avail_out=%u compRem=%llu written=%llu usize=%llu errno=%d",
+                                              entryName.UTF8String, zret, zs.avail_in, zs.avail_out,
+                                              (unsigned long long)compRem, (unsigned long long)written,
+                                              (unsigned long long)usize, savedErr);
+                                [errDiag addObject:[NSString stringWithFormat:@"inflate_write_errno=%d", savedErr]];
+                                break;
                             }
-                        } while (zs.avail_out == 0 && zret == Z_OK && fileOk);
-                        if (!fileOk) break;
+                            crc = (uint32_t)crc32(crc, outbuf, (uInt)have);
+                            written += have;
+                        }
+                        if (zret == Z_BUF_ERROR) {
+                            if (zs.avail_in == 0 && compRem > 0) {
+                                zret = Z_OK;
+                                continue;
+                            }
+                            fileOk = NO;
+                            isCorrupt = YES;
+                            errMsg = @"압축 스트림이 조기에 종료되었습니다.";
+                            exvkr_ios_log("UPDATER inflate truncated entry=%s zret=%d avail_in=%u avail_out=%u compRem=%llu written=%llu usize=%llu",
+                                          entryName.UTF8String, zret, zs.avail_in, zs.avail_out,
+                                          (unsigned long long)compRem, (unsigned long long)written,
+                                          (unsigned long long)usize);
+                            [errDiag addObject:[NSString stringWithFormat:@"zret=%d_truncated", zret]];
+                            break;
+                        }
+                        if (zret != Z_OK && zret != Z_STREAM_END) {
+                            fileOk = NO;
+                            isCorrupt = YES;
+                            errMsg = @"압축 해제(inflate)에 실패했습니다.";
+                            exvkr_ios_log("UPDATER inflate fail entry=%s zret=%d avail_in=%u avail_out=%u compRem=%llu written=%llu usize=%llu",
+                                          entryName.UTF8String, zret, zs.avail_in, zs.avail_out,
+                                          (unsigned long long)compRem, (unsigned long long)written,
+                                          (unsigned long long)usize);
+                            [errDiag addObject:[NSString stringWithFormat:@"zret=%d", zret]];
+                            break;
+                        }
+                        if (zret == Z_OK && zs.avail_in == 0 && compRem == 0 && have == 0) {
+                            fileOk = NO;
+                            isCorrupt = YES;
+                            errMsg = @"압축 스트림이 완결되지 않았습니다.";
+                            exvkr_ios_log("UPDATER inflate eof entry=%s zret=%d avail_in=%u avail_out=%u compRem=%llu written=%llu usize=%llu",
+                                          entryName.UTF8String, zret, zs.avail_in, zs.avail_out,
+                                          (unsigned long long)compRem, (unsigned long long)written,
+                                          (unsigned long long)usize);
+                            [errDiag addObject:@"inflate_eof"];
+                            break;
+                        }
                     }
                     if (fileOk && zret != Z_STREAM_END) {
                         fileOk = NO;
                         isCorrupt = YES;
                         errMsg = @"압축 스트림이 완결되지 않았습니다.";
+                        exvkr_ios_log("UPDATER inflate incomplete entry=%s zret=%d avail_in=%u avail_out=%u compRem=%llu written=%llu usize=%llu",
+                                      entryName.UTF8String, zret, zs.avail_in, zs.avail_out,
+                                      (unsigned long long)compRem, (unsigned long long)written,
+                                      (unsigned long long)usize);
+                        [errDiag addObject:[NSString stringWithFormat:@"incomplete_zret=%d", zret]];
                     }
                     inflateEnd(&zs);
                 }
@@ -1288,6 +1673,12 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
                 exvkr_ios_log("UPDATER zip verify fail entry=%s fileOk=%d written=%llu usize=%llu crc=0x%08x exp=0x%08x",
                               entryName.UTF8String, (int)fileOk, (unsigned long long)written,
                               (unsigned long long)usize, crc, crcExp);
+                [errDiag addObject:[NSString stringWithFormat:@"entry=%@", [entryName lastPathComponent]]];
+                [errDiag addObject:[NSString stringWithFormat:@"written=%llu/%llu",
+                                    (unsigned long long)written, (unsigned long long)usize]];
+                if (crc != crcExp) {
+                    [errDiag addObject:[NSString stringWithFormat:@"crc=0x%08x_exp=0x%08x", crc, crcExp]];
+                }
                 unlink(partialPath.UTF8String);
                 ok = NO;
                 if (!errMsg) {
@@ -1297,9 +1688,12 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
                 break;
             }
             if (rename(partialPath.UTF8String, dstPath.UTF8String) != 0) {
+                int savedErr = errno;
                 unlink(partialPath.UTF8String);
                 ok = NO;
                 errMsg = @"설치 파일을 최종 위치로 옮기지 못했습니다.";
+                [errDiag addObject:[NSString stringWithFormat:@"entry=%@", [entryName lastPathComponent]]];
+                [errDiag addObject:[NSString stringWithFormat:@"rename_errno=%d", savedErr]];
                 break;
             }
             if ([entryName hasPrefix:@"res/mst/"] || [entryName hasPrefix:@"res/flat/"]) {
@@ -1339,12 +1733,15 @@ static BOOL exv_extract_zip64(NSString *zipPath, NSString *lapisDir, uint64_t ex
         ok = NO;
         isCorrupt = YES;
         errMsg = @"설치된 데이터 총 크기가 매니페스트와 일치하지 않습니다.";
+        [errDiag addObject:[NSString stringWithFormat:@"total_unpacked=%llu_exp=%llu",
+                            (unsigned long long)totalUnpacked, (unsigned long long)expectedUnpacked]];
     }
     if (!ok) {
         if (corruptOut) *corruptOut = isCorrupt;
         if (errOut) {
             *errOut = [NSError errorWithDomain:@"ExvUpdater" code:5 userInfo:@{
-                NSLocalizedDescriptionKey: (errMsg ?: @"데이터 팩 설치에 실패했습니다.")
+                NSLocalizedDescriptionKey: (errMsg ?: @"데이터 팩 설치에 실패했습니다."),
+                @"ExvDiag": [errDiag copy]
             }];
         }
         return NO;
@@ -1583,6 +1980,22 @@ static NSString *exv_clear_pack_files(NSString *updatesDir, NSString *sha256) {
     return zipPath;
 }
 
+static void exv_write_progress_journal(NSString *progressP, long long manRev,
+                                       NSSet<NSString *> *completedHashes, NSString *inProgressPackId) {
+    NSMutableDictionary *journal = [NSMutableDictionary dictionaryWithDictionary:@{
+        @"revision": @(manRev),
+        @"completed": [completedHashes allObjects] ?: @[],
+    }];
+    if (inProgressPackId.length > 0) {
+        journal[@"in_progress"] = inProgressPackId;
+    }
+    NSData *jData = [NSJSONSerialization dataWithJSONObject:journal options:0 error:nil];
+    if (jData) {
+        NSString *jStr = [[NSString alloc] initWithData:jData encoding:NSUTF8StringEncoding];
+        if (jStr) exv_write_atomic_utf8(progressP, jStr, nil);
+    }
+}
+
 static void exv_updater_worker(void) {
     @autoreleasepool {
         NSString *lapisDir = exv_upd_lapis_dir();
@@ -1604,26 +2017,31 @@ static void exv_updater_worker(void) {
         [fm createDirectoryAtPath:updatesDir withIntermediateDirectories:YES attributes:nil error:nil];
 
         for (;;) {
-            if (__atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+            NSDictionary *installed = exv_read_json_dict(installedP);
+            NSDictionary *pendingManifest = exv_read_json_dict(pendingP);
+            BOOL installedReady = (installed != nil) && [fm fileExistsAtPath:fUnitPath];
+            BOOL hasPartial = [fm fileExistsAtPath:progressP];
+            BOOL mustFinish = (!installedReady || hasPartial);
+            BOOL didExtractAny = hasPartial;
+            BOOL gameWasReady = (exvkr_ios_py_is_active() || exvkr_ios_updater_is_ready()) ? YES : NO;
+            exv_upd_set_can_skip(installedReady && !hasPartial && !didExtractAny);
+
+            if (exv_upd_was_skipped()) {
                 exv_upd_mark_ready();
                 return;
             }
 
-            NSDictionary *installed = exv_read_json_dict(installedP);
-            NSDictionary *pendingManifest = exv_read_json_dict(pendingP);
-            BOOL installedReady = (installed != nil) && [fm fileExistsAtPath:fUnitPath];
-            BOOL gameWasReady = (exvkr_ios_py_is_active() || exvkr_ios_updater_is_ready()) ? YES : NO;
-
-            if (!installedReady || pendingManifest != nil) {
-                exv_upd_set_ui(YES,
-                               pendingManifest ? @"대기 중인 게임 데이터 업데이트를 준비하는 중..." : @"최신 게임 데이터 정보를 확인하는 중...",
-                               pendingManifest ? @"" : exv_upd_latest_url(), 0.0f, NO);
+            if (mustFinish || pendingManifest != nil) {
+                NSString *prepMsg = pendingManifest
+                    ? @"대기 중인 게임 데이터 업데이트를 준비하는 중..."
+                    : (hasPartial ? @"중단된 게임 데이터 설치를 이어서 진행하는 중..." : @"최신 게임 데이터 정보를 확인하는 중...");
+                exv_upd_set_ui(YES, prepMsg, pendingManifest ? @"" : exv_upd_latest_url(), 0.0f, NO);
             }
 
             NSDictionary *manifest = pendingManifest;
             if (!manifest) {
                 uint64_t checkTok = 0;
-                if (installedReady) {
+                if (!mustFinish) {
                     checkTok = __atomic_add_fetch(&g_check_overlay_gen, 1, __ATOMIC_RELEASE);
                     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
                                    dispatch_get_main_queue(), ^{
@@ -1642,26 +2060,35 @@ static void exv_updater_worker(void) {
                 NSError *err = nil;
                 // Cold-start pre-check BEFORE exv_upd_mark_ready(): if a new data pack exists,
                 // install it immediately on this launch (0 reboots) instead of staging pending.json.
-                manifest = exv_fetch_manifest(installedReady ? 6.0 : 20.0, &err);
-                if (installedReady) {
+                manifest = exv_fetch_manifest(mustFinish ? 20.0 : 6.0, &err);
+                if (!mustFinish) {
                     __atomic_add_fetch(&g_check_overlay_gen, 1, __ATOMIC_RELEASE);
                 }
                 if (!manifest) {
-                    if (installedReady) {
+                    if (!mustFinish) {
                         exvkr_ios_log("UPDATER offline or manifest fetch failed (%s), using installed revision %lld",
                                       (err.localizedDescription ?: @"").UTF8String,
                                       (long long)[installed[@"revision"] longLongValue]);
                         exv_upd_mark_ready();
                         return;
                     }
-                    exvkr_ios_log("UPDATER manifest error: %s", (err.localizedDescription ?: @"").UTF8String);
+                    exvkr_ios_log("UPDATER manifest error (partial=%d): %s",
+                                  (int)hasPartial, (err.localizedDescription ?: @"").UTF8String);
+                    exv_upd_report_error(
+                        lapisDir, @"manifest", nil,
+                        [NSString stringWithFormat:@"code=%ld", (long)(err ? err.code : 0)],
+                        @[
+                            [NSString stringWithFormat:@"domain=%@", err.domain ?: @"none"],
+                            [NSString stringWithFormat:@"code=%ld", (long)(err ? err.code : 0)],
+                            [NSString stringWithFormat:@"partial=%d", (int)hasPartial],
+                        ]);
                     exv_upd_set_ui(YES,
                                    [NSString stringWithFormat:@"매니페스트를 불러오지 못했습니다.\n%@",
                                     err.localizedDescription ?: @"네트워크 연결을 확인해 주세요."],
                                    @"", 0.0f, YES);
                     g_user_action_kind = 0;
                     dispatch_semaphore_wait(g_user_action_sem, DISPATCH_TIME_FOREVER);
-                    if (g_user_action_kind == 2 || __atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+                    if (exv_upd_was_skipped()) {
                         exv_upd_mark_ready();
                         return;
                     }
@@ -1672,14 +2099,20 @@ static void exv_updater_worker(void) {
             NSString *assetsPrefix = exv_upd_assets_prefix();
             if (!exv_validate_manifest(manifest, assetsPrefix)) {
                 exvkr_ios_log("UPDATER invalid manifest schema/pack entries");
-                if (installedReady) {
+                exv_upd_report_error(
+                    lapisDir, @"schema", nil, @"invalid_manifest",
+                    @[
+                        [NSString stringWithFormat:@"partial=%d", (int)hasPartial],
+                        [NSString stringWithFormat:@"installed=%d", (int)installedReady],
+                    ]);
+                if (!mustFinish) {
                     exv_upd_mark_ready();
                     return;
                 }
                 exv_upd_set_ui(YES, @"업데이트 매니페스트 형식이 올바르지 않습니다.", @"", 0.0f, YES);
                 g_user_action_kind = 0;
                 dispatch_semaphore_wait(g_user_action_sem, DISPATCH_TIME_FOREVER);
-                if (g_user_action_kind == 2 || __atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+                if (exv_upd_was_skipped()) {
                     exv_upd_mark_ready();
                     return;
                 }
@@ -1703,7 +2136,7 @@ static void exv_updater_worker(void) {
                         exv_upd_prompt_app_update(iosApp);
                     });
                 }
-                if (installedReady) {
+                if (!mustFinish) {
                     exvkr_ios_log("UPDATER minAppVersionCode=%d > current=%d; keeping existing install", minAppVC, myVC);
                     exv_upd_mark_ready();
                     return;
@@ -1714,7 +2147,7 @@ static void exv_updater_worker(void) {
                                @"", 0.0f, YES);
                 g_user_action_kind = 0;
                 dispatch_semaphore_wait(g_user_action_sem, DISPATCH_TIME_FOREVER);
-                if (g_user_action_kind == 2 || __atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+                if (exv_upd_was_skipped()) {
                     exv_upd_mark_ready();
                     return;
                 }
@@ -1722,7 +2155,7 @@ static void exv_updater_worker(void) {
             }
 
             NSArray<NSDictionary *> *packs = manifest[@"packs"];
-            BOOL needUpdate = (!installedReady || manRev > curRev);
+            BOOL needUpdate = (mustFinish || manRev > curRev);
             if (!needUpdate) {
                 for (NSDictionary *pk in packs) {
                     if (!exv_is_pack_installed(installed, pk)) {
@@ -1757,11 +2190,11 @@ static void exv_updater_worker(void) {
                     g_ui_show_update_btn = YES;
                     exv_upd_prompt_app_update(iosApp);
                 });
-                if (installedReady) {
+                if (!mustFinish) {
                     // Wait up to 30s so the app-update alert finishes before presenting the data-update alert.
                     dispatch_semaphore_wait(g_user_action_sem,
                                             dispatch_time(DISPATCH_TIME_NOW, (int64_t)(30 * NSEC_PER_SEC)));
-                    if (g_user_action_kind == 2 || __atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+                    if (exv_upd_was_skipped()) {
                         exv_upd_mark_ready();
                         return;
                     }
@@ -1799,9 +2232,10 @@ static void exv_updater_worker(void) {
                 while (!answered) {
                     g_user_action_kind = 0;
                     __atomic_store_n(&g_dl_prompt_answered, 0, __ATOMIC_RELEASE);
-                    exv_upd_prompt_download_attempt(!installedReady, requiredBytes, 0);
+                    // Block deferral ("나중에") on first install OR partial install so the update finishes cleanly.
+                    exv_upd_prompt_download_attempt(mustFinish, requiredBytes, 0);
                     for (;;) {
-                        if (__atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+                        if (exv_upd_was_skipped()) {
                             exv_upd_mark_ready();
                             return;
                         }
@@ -1813,16 +2247,18 @@ static void exv_updater_worker(void) {
                                                 dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)));
                     }
                     if (__atomic_load_n(&g_dl_prompt_answered, __ATOMIC_ACQUIRE)) {
-                        if (g_user_action_kind == 2) {
+                        if (g_user_action_kind == 2 && !mustFinish) {
                             exvkr_ios_log("UPDATER user deferred %llu MB of game data (revision %lld)",
                                           (unsigned long long)(requiredBytes / 1048576ULL), manRev);
                             exv_upd_mark_ready();
                             return;
                         }
-                        answered = YES;
-                        // Clear a permit left from this handshake so later waits (resume/retry
-                        // screens) still block for the user instead of returning immediately.
-                        while (dispatch_semaphore_wait(g_user_action_sem, DISPATCH_TIME_NOW) == 0) { }
+                        if (g_user_action_kind == 3) {
+                            answered = YES;
+                            // Clear a permit left from this handshake so later waits (resume/retry
+                            // screens) still block for the user instead of returning immediately.
+                            while (dispatch_semaphore_wait(g_user_action_sem, DISPATCH_TIME_NOW) == 0) { }
+                        }
                     }
                     // Otherwise "종료" then "다시 시도" was pressed: ask again instead of downloading.
                 }
@@ -1850,17 +2286,17 @@ static void exv_updater_worker(void) {
             }
 
             BOOL packFailed = NO;
-            BOOL didExtractAny = [fm fileExistsAtPath:progressP];
             NSString *failMessage = nil;
             int packCount = (int)packs.count;
 
             for (int i = 0; i < packCount; i++) {
-                if (__atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+                if (exv_upd_was_skipped()) {
                     exv_upd_mark_ready();
                     return;
                 }
 
                 NSDictionary *pk = packs[(NSUInteger)i];
+                NSString *packId = [pk[@"id"] isKindOfClass:[NSString class]] ? pk[@"id"] : @"unknown";
                 NSString *sha = pk[@"sha256"];
                 uint64_t pSize = (uint64_t)[pk[@"size"] longLongValue];
                 uint64_t pUnpacked = (uint64_t)[pk[@"unpackedSize"] longLongValue];
@@ -1886,6 +2322,12 @@ static void exv_updater_worker(void) {
                     failMessage = [NSString stringWithFormat:@"남은 저장 공간이 부족합니다.\n%llu MB 이상 필요하지만 여유 공간은 %llu MB입니다.",
                                    (unsigned long long)(needed / 1048576ULL),
                                    (unsigned long long)(avail / 1048576ULL)];
+                    exv_upd_report_error(
+                        lapisDir, @"download", packId, @"no_space",
+                        @[
+                            [NSString stringWithFormat:@"need_mb=%llu", (unsigned long long)(needed / 1048576ULL)],
+                            [NSString stringWithFormat:@"avail_mb=%llu", (unsigned long long)(avail / 1048576ULL)],
+                        ]);
                     break;
                 }
 
@@ -1915,7 +2357,7 @@ static void exv_updater_worker(void) {
                             if (attempt > 0) {
                                 sleep(1u << attempt); // 2s, 4s
                             }
-                            if (__atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+                            if (exv_upd_was_skipped()) {
                                 exv_upd_mark_ready();
                                 return;
                             }
@@ -1933,6 +2375,18 @@ static void exv_updater_worker(void) {
                             }
                         }
                         if (dlErr) {
+                            if (exv_upd_was_skipped()) {
+                                exv_upd_mark_ready();
+                                return;
+                            }
+                            exv_upd_report_error(
+                                lapisDir, @"download", packId,
+                                [NSString stringWithFormat:@"domain=%@ code=%ld", dlErr.domain ?: @"none", (long)dlErr.code],
+                                @[
+                                    [NSString stringWithFormat:@"pack_idx=%d/%d", i + 1, packCount],
+                                    [NSString stringWithFormat:@"domain=%@", dlErr.domain ?: @"none"],
+                                    [NSString stringWithFormat:@"code=%ld", (long)dlErr.code],
+                                ]);
                             packFailed = YES;
                             failMessage = [NSString stringWithFormat:@"팩 %d/%d 다운로드에 실패했습니다.\n%@",
                                            i + 1, packCount, dlErr.localizedDescription ?: @"연결을 확인해 주세요."];
@@ -1941,15 +2395,27 @@ static void exv_updater_worker(void) {
 
                         struct stat pst;
                         if (stat(partPath.UTF8String, &pst) != 0 || (uint64_t)pst.st_size != pSize) {
-                            if (stat(partPath.UTF8String, &pst) == 0 && (uint64_t)pst.st_size > pSize) {
+                            long long gotSz = (stat(partPath.UTF8String, &pst) == 0) ? (long long)pst.st_size : -1;
+                            if (gotSz > (long long)pSize) {
                                 unlink(partPath.UTF8String);
                             }
+                            exv_upd_report_error(
+                                lapisDir, @"download", packId, @"part_size_mismatch",
+                                @[
+                                    [NSString stringWithFormat:@"got=%lld", gotSz],
+                                    [NSString stringWithFormat:@"exp=%llu", (unsigned long long)pSize],
+                                ]);
                             packFailed = YES;
                             failMessage = @"받은 팩 파일 크기가 일치하지 않습니다. 다시 시도해 주세요.";
                             break;
                         }
                         unlink(zipPath.UTF8String);
                         if (rename(partPath.UTF8String, zipPath.UTF8String) != 0) {
+                            int savedErr = errno;
+                            exv_upd_report_error(
+                                lapisDir, @"download", packId,
+                                [NSString stringWithFormat:@"rename_errno=%d", savedErr],
+                                @[[NSString stringWithFormat:@"errno=%d", savedErr]]);
                             packFailed = YES;
                             failMessage = @"다운로드한 팩 파일을 저장하지 못했습니다.";
                             break;
@@ -1963,12 +2429,19 @@ static void exv_updater_worker(void) {
 
                     NSError *hashErr = nil;
                     NSString *gotSha = exv_file_sha256(zipPath, i + 1, packCount, pSize, baseProg, &hashErr);
-                    if (__atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
+                    if (exv_upd_was_skipped()) {
                         exv_upd_mark_ready();
                         return;
                     }
                     if (!gotSha || ![gotSha isEqualToString:sha]) {
                         exv_clear_pack_files(updatesDir, sha);
+                        exv_upd_report_error(
+                            lapisDir, @"sha256", packId,
+                            hashErr ? [NSString stringWithFormat:@"read_errno=%ld", (long)hashErr.code] : @"sha256_mismatch",
+                            @[
+                                [NSString stringWithFormat:@"pack_idx=%d/%d", i + 1, packCount],
+                                [NSString stringWithFormat:@"size=%llu", (unsigned long long)pSize],
+                            ]);
                         packFailed = YES;
                         failMessage = @"게임 데이터 무결성(SHA-256) 검증에 실패했습니다. 다시 시도해 주세요.";
                         break;
@@ -1976,8 +2449,17 @@ static void exv_updater_worker(void) {
                     exv_write_atomic_utf8(verPath, sha, nil);
                 }
 
-                exv_delete_stale_index_files(lapisDir);
+                // Commit point: once we touch .i files or extract entries, skipping is forbidden until completion.
+                if (!exv_upd_try_commit_extract()) {
+                    exv_upd_mark_ready();
+                    return;
+                }
+                exv_write_progress_journal(progressP, manRev, completedHashes, packId);
                 didExtractAny = YES;
+                hasPartial = YES;
+                mustFinish = YES;
+
+                exv_delete_stale_index_files(lapisDir);
 
                 exv_upd_set_ui(YES,
                                [NSString stringWithFormat:@"게임 데이터를 설치하는 중 (%d/%d)...", i + 1, packCount],
@@ -1986,13 +2468,19 @@ static void exv_updater_worker(void) {
                 BOOL corrupt = NO;
                 NSError *extErr = nil;
                 if (!exv_extract_zip64(zipPath, lapisDir, pUnpacked, i + 1, packCount, &corrupt, &extErr)) {
-                    if (__atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
-                        exv_upd_mark_ready();
-                        return;
-                    }
                     if (corrupt) {
                         exv_clear_pack_files(updatesDir, sha);
                     }
+                    NSMutableArray<NSString *> *extFrames = [NSMutableArray arrayWithObjects:
+                        [NSString stringWithFormat:@"pack_idx=%d/%d", i + 1, packCount],
+                        [NSString stringWithFormat:@"corrupt=%d", (int)corrupt],
+                        nil];
+                    id diagObj = extErr.userInfo[@"ExvDiag"];
+                    if ([diagObj isKindOfClass:[NSArray class]]) {
+                        [extFrames addObjectsFromArray:(NSArray *)diagObj];
+                    }
+                    NSString *firstDiag = (extFrames.count > 2) ? extFrames[2] : (corrupt ? @"corrupt" : @"io");
+                    exv_upd_report_error(lapisDir, @"extract", packId, firstDiag, extFrames);
                     packFailed = YES;
                     failMessage = extErr.localizedDescription ?: @"게임 데이터 압축 해제에 실패했습니다.";
                     break;
@@ -2001,30 +2489,17 @@ static void exv_updater_worker(void) {
                 exv_clear_pack_files(updatesDir, sha);
                 transferred += pSize;
                 [completedHashes addObject:sha];
-
-                NSDictionary *newJournal = @{
-                    @"revision": @(manRev),
-                    @"completed": [completedHashes allObjects]
-                };
-                NSData *jData = [NSJSONSerialization dataWithJSONObject:newJournal options:0 error:nil];
-                if (jData) {
-                    NSString *jStr = [[NSString alloc] initWithData:jData encoding:NSUTF8StringEncoding];
-                    if (jStr) exv_write_atomic_utf8(progressP, jStr, nil);
-                }
-                exvkr_ios_log("UPDATER installed pack %d/%d (%s)", i + 1, packCount, [pk[@"id"] UTF8String]);
+                exv_write_progress_journal(progressP, manRev, completedHashes, nil);
+                exvkr_ios_log("UPDATER installed pack %d/%d (%s)", i + 1, packCount, packId.UTF8String);
             }
 
             if (packFailed) {
                 exvkr_ios_log("UPDATER pack error: %s", (failMessage ?: @"").UTF8String);
+                exv_upd_set_can_skip(installedReady && !hasPartial && !didExtractAny);
                 exv_upd_set_ui(YES, failMessage ?: @"게임 데이터 설치 중 오류가 발생했습니다.", @"", -1.0f, YES);
-                if (didExtractAny) {
-                    dispatch_async(dispatch_get_main_queue(), ^{
-                        if (g_overlay) g_overlay.skipButton.hidden = YES;
-                    });
-                }
                 g_user_action_kind = 0;
                 dispatch_semaphore_wait(g_user_action_sem, DISPATCH_TIME_FOREVER);
-                if (!didExtractAny && (g_user_action_kind == 2 || __atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE))) {
+                if (exv_upd_was_skipped()) {
                     exv_upd_mark_ready();
                     return;
                 }
@@ -2035,13 +2510,24 @@ static void exv_updater_worker(void) {
             exv_apply_registry_and_cleanup(lapisDir);
 
             if (![fm fileExistsAtPath:fUnitPath]) {
+                exv_upd_set_can_skip(NO);
+                exv_upd_report_error(
+                    lapisDir, @"missing_mst", nil, @"F_UNIT_MST.ndjson missing",
+                    @[
+                        [NSString stringWithFormat:@"rev=%lld", manRev],
+                        [NSString stringWithFormat:@"packs=%d", packCount],
+                    ]);
+                // Reset completed pack journal and stale installed/pending manifests so [다시 시도]
+                // re-downloads and re-extracts packs instead of skipping them in an infinite loop.
+                // Keep install-progress.json on disk (empty completed list) so hasPartial stays YES
+                // and skip/defer remains blocked until F_UNIT_MST is restored.
+                [completedHashes removeAllObjects];
+                exv_write_progress_journal(progressP, manRev, completedHashes, nil);
+                unlink(installedP.UTF8String);
+                unlink(pendingP.UTF8String);
                 exv_upd_set_ui(YES, @"설치된 마스터 데이터(F_UNIT_MST)를 찾을 수 없습니다.", @"", 0.0f, YES);
                 g_user_action_kind = 0;
                 dispatch_semaphore_wait(g_user_action_sem, DISPATCH_TIME_FOREVER);
-                if (g_user_action_kind == 2 || __atomic_load_n(&g_upd_skipped, __ATOMIC_ACQUIRE)) {
-                    exv_upd_mark_ready();
-                    return;
-                }
                 continue;
             }
 

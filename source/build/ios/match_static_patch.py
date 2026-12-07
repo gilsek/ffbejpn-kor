@@ -334,6 +334,8 @@ KNOWN_IOS_OFFSETS = {
     'patch:jp_lb_index.json:lb_index_write_str_count': {'ios_va': 0x1004c3374, 'ios_expect': [0x79001fe8, 0x91003be1], 'ios_word': [0xb9000fe8, 0x910033e1], 'note': 'strh w8,[sp,#0xe]; add x1,sp,#0xe -> str w8,[sp,#0xc]; add x1,sp,#0xc'},
     'patch:jp_qol.json:qol_gacha_autodemo_no_bs_push': {'ios_va': 0x100854c90, 'ios_expect': 0x34001b68, 'ios_word': 0xd503201f, 'note': 'GachaPayDetailScene::changeUnitAnimation cbz w8,#0x100854ffc -> nop (skip auto-demo BS push)'},
     'patch:jp_qol.json:qol_gacha_autodemo_no_bs_return_push': {'ios_va': 0x100855240, 'ios_expect': 0x36001240, 'ios_word': 0xd503201f, 'note': 'GachaPayDetailScene::changeUnitAnimation tbz w0,#0,#0x100855488 -> nop (skip auto-demo BS return push)'},
+    'patch:jp_ui_override.json:store_item_name_w7_zero': {'ios_va': 0x100424e40, 'ios_expect': 0x52800027, 'ios_word': 0x2a1f03e7, 'note': 'AbstractStoreScene::setListLayout mov w7,#1 -> mov w7,wzr (before bl createStringLabelList)'},
+    'patch:jp_ui_override.json:store_item_name_fix_width': {'ios_va': 0x100424e44, 'ios_expect': 0x9403256f, 'ios_word': 0x94032826, 'note': 'AbstractStoreScene::setListLayout bl createStringLabelList (0x1004ee400) -> bl createStringLabelListWithFixWidthSize (0x1004eeedc)'},
 }
 
 # Offset sites that have no distinct iOS patch site: the shared iOS target is already guarded by another entry.
@@ -1193,6 +1195,11 @@ def match_in_func_offset(elf_va, label, expect_words, a_raw, a_segs, i_raw, i_se
             a_imms = [op.imm for op in t_ins.operands if op.type == capstone.arm64_const.ARM64_OP_IMM]
             i_imms = [op.imm for op in iins.operands if op.type == capstone.arm64_const.ARM64_OP_IMM]
             if a_imms and i_imms and a_imms == i_imms:
+                sc += 5.0
+        if t_ins.mnemonic in ('mov', 'movz') and t_ins.operands and iins.operands:
+            if (t_ins.operands[0].type == capstone.arm64_const.ARM64_OP_REG and
+                    iins.operands[0].type == capstone.arm64_const.ARM64_OP_REG and
+                    t_ins.operands[0].reg == iins.operands[0].reg):
                 sc += 5.0
         sc += max(0.0, 2.0 - 4.0 * abs(t_rel_pos - (k / max(1, len(i_insns)))))
         ioff = ios_va_to_off(i_segs, iins.address)
