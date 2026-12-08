@@ -274,9 +274,15 @@ def _parse_sp_reward_string(raw_str: str) -> list:
                     continue
             except ValueError:
                 continue
-            rewards.extend({'kind': k, 'id': i, 'count': c} for k, i, c in fp._parse_reward(':'.join(fields)))
+            try:
+                rewards.extend({'kind': k, 'id': i, 'count': c} for k, i, c in fp._parse_reward(':'.join(fields)))
+            except ValueError as exc:
+                print('JP compat: skipped malformed sp reward token %r (%s)' % (entry, exc), flush=True)
         else:
             if len(fields) >= 3:
+                if not all(f.isascii() and f.isdigit() for f in fields[:3]):
+                    print('JP compat: skipped malformed sp reward token %r (non-numeric leading field)' % (entry,), flush=True)
+                    continue
                 try:
                     if int(fields[2]) <= 0:
                         continue
@@ -342,6 +348,190 @@ def _project_reward_groups_to_reply(player, granted_rows, out: dict) -> dict:
 
 
 _INSTALLED_SERVERS = set()
+
+
+def _normalize_emblem_setting_plaintext(plaintext, state_mod):
+    """Normalize placeholder/header `9Tbns0eI` in `19YwqU2T` (`3Ys8WPS6`) to `identity.user_id`."""
+    player = getattr(getattr(state_mod, 'State', None), 'player', None)
+    if player is None or not isinstance(plaintext, str) or not plaintext:
+        return plaintext
+    import json as _json
+    try:
+        req = _json.loads(plaintext)
+    except Exception:  # noqa: BLE001
+        try:
+            req = _json.JSONDecoder().raw_decode(plaintext.lstrip())[0]
+        except Exception:  # noqa: BLE001
+            return plaintext
+    if not isinstance(req, dict):
+        return plaintext
+    rows = req.get('3Ys8WPS6')
+    if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+        return plaintext
+    pdata = getattr(player, 'data', None)
+    ident = (pdata.get('identity') if isinstance(pdata, dict) else None) or {}
+    expected = str(ident.get('user_id') or '')
+    if not expected:
+        return plaintext
+    sent = str(rows[0].get('9Tbns0eI') or '')
+    hdr_rows = req.get('LhVz6aD2')
+    hdr_uid = (
+        str(hdr_rows[0].get('9Tbns0eI') or '')
+        if isinstance(hdr_rows, list) and hdr_rows and isinstance(hdr_rows[0], dict)
+        else ''
+    )
+    if sent != expected and (sent == '100000001' or (hdr_uid and sent == hdr_uid)):
+        patched_row = dict(rows[0])
+        patched_row['9Tbns0eI'] = expected
+        patched_req = dict(req)
+        patched_req['3Ys8WPS6'] = [patched_row, *rows[1:]]
+        return _json.dumps(patched_req, ensure_ascii=False, separators=(',', ':'))
+    return plaintext
+
+
+def install_emblem_setting_fix():
+    """Guard `PlayerState.set_player_emblem` and normalize `apply_emblem_setting` `9Tbns0eI`."""
+    try:
+        import player_state as ps
+    except Exception as exc:  # noqa: BLE001
+        print('JP compat: emblem setting fix skipped (%r)' % (exc,), flush=True)
+        ps = None
+    orig = getattr(ps.PlayerState, 'set_player_emblem', None) if ps is not None else None
+    if callable(orig) and not getattr(orig, '_jp_emblem_fix_wrapped', False):
+        def _set_player_emblem_safe(self, emblem_id):
+            try:
+                eid = int(emblem_id)
+            except (TypeError, ValueError):
+                return False
+            if eid != self.EMBLEM_NONE_ID and ps.emblem_mst(eid) is None:
+                return False
+            # A valid emblem can be selected before it was ever granted (authored saves and older
+            # saves only carry the display id). Make sure it joins the owned set so `emblem_rows()`
+            # ("3Ys8WPS6") lists it too -- and do this BEFORE the unchanged-id early return, so a
+            # stored-but-unowned selection still gets repaired.
+            if eid != self.EMBLEM_NONE_ID:
+                def _clean_owned(raw):
+                    cleaned = []
+                    if isinstance(raw, (list, tuple, set)):
+                        for item in raw:
+                            if isinstance(item, bool):
+                                continue
+                            try:
+                                val = int(item)
+                            except (TypeError, ValueError):
+                                continue
+                            if val not in cleaned:
+                                cleaned.append(val)
+                    return cleaned
+
+                try:
+                    owned = self.owned_emblem_ids()
+                except (TypeError, ValueError):
+                    raw_owned = self.data.get('profile', {}).get('owned_emblems')
+                    owned = _clean_owned(raw_owned)
+                    self.data.setdefault('profile', {})['owned_emblems'] = owned
+                    self.dirty = True
+                if eid not in owned:
+                    try:
+                        granted = self.grant_emblem(eid)
+                    except (TypeError, ValueError):
+                        granted = False
+                    if not granted:
+                        # `grant_emblem` refuses a corrupt owned list; repair non-destructively instead.
+                        raw_owned = self.data.get('profile', {}).get('owned_emblems')
+                        cleaned = _clean_owned(raw_owned if raw_owned is not None else owned)
+                        if eid not in cleaned:
+                            cleaned.append(eid)
+                        self.data.setdefault('profile', {})['owned_emblems'] = cleaned
+                        self.dirty = True
+            profile = self.data.setdefault('profile', {})
+            try:
+                current = int(profile.get('player_emblem_id') or 0)
+            except (TypeError, ValueError):
+                current = -1
+            if current == eid:
+                return True
+            profile['player_emblem_id'] = eid
+            self.dirty = True
+            return True
+
+        _set_player_emblem_safe._jp_emblem_fix_wrapped = True
+        ps.PlayerState.set_player_emblem = _set_player_emblem_safe
+        print('JP compat: player emblem setting guarded', flush=True)
+
+    try:
+        import ffbe_player as fp
+    except Exception as exc:  # noqa: BLE001
+        print('JP compat: emblem apply wrapper skipped (%r)' % (exc,), flush=True)
+        return
+
+    def _wrap_apply_fn(inner):
+        def _apply_emblem_setting_safe(plaintext, spec, _fn=inner):
+            return _fn(_normalize_emblem_setting_plaintext(plaintext, fp), spec)
+        _apply_emblem_setting_safe._jp_emblem_apply_wrapped = True
+        return _apply_emblem_setting_safe
+
+    wrapped_any = False
+    orig_fp_apply = getattr(fp, 'apply_emblem_setting', None)
+    if callable(orig_fp_apply) and not getattr(orig_fp_apply, '_jp_emblem_apply_wrapped', False):
+        fp.apply_emblem_setting = _wrap_apply_fn(orig_fp_apply)
+        wrapped_any = True
+
+    try:
+        import ffbe_pipeline as pl
+    except Exception:  # noqa: BLE001
+        pl = None
+
+    if pl is not None:
+        pl_apply = getattr(pl, 'apply_emblem_setting', None)
+        if callable(pl_apply) and not getattr(pl_apply, '_jp_emblem_apply_wrapped', False):
+            if pl_apply is orig_fp_apply and getattr(fp.apply_emblem_setting, '_jp_emblem_apply_wrapped', False):
+                pl.apply_emblem_setting = fp.apply_emblem_setting
+            else:
+                pl.apply_emblem_setting = _wrap_apply_fn(pl_apply)
+            wrapped_any = True
+
+        for seq_name in ('PIPELINE', 'STEPS'):
+            seq = getattr(pl, seq_name, None)
+            if not seq:
+                continue
+            for step in seq:
+                if getattr(step, 'key', None) != 'apply_emblem_setting':
+                    continue
+                step_call = getattr(step, 'call', None)
+                if not callable(step_call) or getattr(step_call, '_jp_emblem_apply_wrapped', False):
+                    continue
+
+                def _step_apply_emblem_safe(ctx, _inner_step=step_call):
+                    orig_pt = getattr(ctx, 'plaintext', None)
+                    patched_pt = _normalize_emblem_setting_plaintext(orig_pt, fp)
+                    if patched_pt is orig_pt or patched_pt == orig_pt:
+                        return _inner_step(ctx)
+                    try:
+                        ctx.plaintext = patched_pt
+                    except (AttributeError, TypeError):
+                        class _CtxProxy:
+                            __slots__ = ('_ctx', 'plaintext')
+
+                            def __init__(self, c, pt):
+                                self._ctx = c
+                                self.plaintext = pt
+
+                            def __getattr__(self, name):
+                                return getattr(self._ctx, name)
+
+                        return _inner_step(_CtxProxy(ctx, patched_pt))
+                    try:
+                        return _inner_step(ctx)
+                    finally:
+                        ctx.plaintext = orig_pt
+
+                _step_apply_emblem_safe._jp_emblem_apply_wrapped = True
+                step.call = _step_apply_emblem_safe
+                wrapped_any = True
+
+    if wrapped_any:
+        print('JP compat: apply_emblem_setting 9Tbns0eI normalization enabled', flush=True)
 
 
 def install(server):
@@ -982,6 +1172,7 @@ def install(server):
     _install_groups_fastpath_and_cache()
     install_esper_ore_sell_price()
     install_item_stack_autosell()
+    install_emblem_setting_fix()
     # Keep HOME mail (t8TPs6o2 / QB47tpMF.Ei5Kx2Bb) and mission (NI12Hvxy / WS1g0ECn) badges current on every reply.
     import capture_server as cs
     inner_pipeline = cs.reply_pipeline
@@ -1140,6 +1331,42 @@ _DRAGON_KING_SCENARIO_DROPS = tuple(
     for i in range(1, 8)
 )
 _DRAGON_KING_CARRY_WATCH = ('106210100', '106000100', '106100100')
+
+_BLUE_ORB_EXPLORATION_MIDS = frozenset((
+    '15999902', '21010101', '21010102', '21010103', '21010104', '21010202',
+))
+
+
+def _scenario_drop_row(ja07xgLF: str, battle_group: str, monster_id: str, drop_csv: str) -> dict:
+    return {
+        'ja07xgLF': ja07xgLF,
+        '2fY1IomW': battle_group,
+        'Z0EN6jSh': '1',
+        'xqartN26': monster_id,
+        '6Yc4RkdM': '1',
+        '9BetM2Ds': drop_csv,
+        'MZn8LC6H': '',
+        'g4voc2Aw': '',
+        'Vf5DGw07': '',
+    }
+
+
+_BLUE_ORB_SCENARIO_DROPS = (
+    # 15999902 거고래의 시련 (Bismarck)
+    _scenario_drop_row('15999902', '159999021', '403201103', '20:360005400:20:100'),
+    # 21010202 괴조의 시련 (Garuda)
+    _scenario_drop_row('22010102', '210104020', '302161001', '20:360005400:20:100'),
+    # 21010101 봉인된 탑 1층 (floor exit boss 4 variants)
+    *(_scenario_drop_row(str(jid), '210102014', '312055000', '20:360005400:20:100') for jid in range(21010112, 21010117)),
+    # 21010102 봉인된 탑 2층 (floor exit boss 5)
+    _scenario_drop_row('21010207', '210101015', '406054001', '20:360005400:20:100'),
+    # 21010103 봉인된 탑 3층 (floor exit boss 4)
+    _scenario_drop_row('21010304', '210103014', '307217000', '20:360005400:20:100'),
+    # 21010104 봉인된 탑 4층 (floor exit boss 4 area-effect variants)
+    *(_scenario_drop_row(str(jid), '210104010', '401233000', '20:360005400:20:100') for jid in (21010416, *range(21010461, 21010467))),
+    *(_scenario_drop_row(str(jid), '210104011', '401238000', '20:360005400:20:100') for jid in (21010417, *range(21010467, 21010473))),
+    *(_scenario_drop_row(str(jid), '210104009', '401235000', '20:360005400:20:100') for jid in (21010418, *range(21010473, 21010479))),
+)
 
 
 def _clear_dragon_king_ephemeral_switches(player):
@@ -3612,6 +3839,19 @@ def install_encount(server):
             }
             added = [
                 dict(r) for r in _DRAGON_KING_SCENARIO_DROPS
+                if (r['ja07xgLF'], r['2fY1IomW']) not in seen
+            ]
+            if added:
+                out = dict(out)
+                out['JR7jZci2'] = existing + added
+        if reply_id in ('jnw49dUq', '29JRaDbd', 'BSq28mwY') and mid_s in _BLUE_ORB_EXPLORATION_MIDS and isinstance(out, dict):
+            existing = list(out.get('JR7jZci2') or []) if isinstance(out.get('JR7jZci2'), list) else []
+            seen = {
+                (str(r.get('ja07xgLF') or ''), str(r.get('2fY1IomW') or ''))
+                for r in existing if isinstance(r, dict)
+            }
+            added = [
+                dict(r) for r in _BLUE_ORB_SCENARIO_DROPS
                 if (r['ja07xgLF'], r['2fY1IomW']) not in seen
             ]
             if added:
@@ -7112,6 +7352,15 @@ _SPECIAL_ENHANCE_DROPS = {
     '65040104': '10:900020401:2:100',
     '31520101': '20:260000010:10:100',
     '31520102': '20:260000010:20:100',
+    # Rain & Lasswell Blue Orb (360005400) repeatable farming (DCInside #118157);
+    # 32990101 preserves FFBE 5th Brave (260000450) alongside 360005400.
+    '32990101': '20:260000450:20:100,20:360005400:20:100',
+    '15999902': '20:360005400:20:100',
+    '21010101': '20:360005400:20:100',
+    '21010102': '20:360005400:20:100',
+    '21010103': '20:360005400:20:100',
+    '21010104': '20:360005400:20:100',
+    '21010202': '20:360005400:20:100',
     **{f'71601{i:02d}': '10:900010401:2:100,10:900010501:1:100' for i in range(1, 14)},
 }
 

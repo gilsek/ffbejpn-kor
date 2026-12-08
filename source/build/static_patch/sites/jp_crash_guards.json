@@ -211,5 +211,15 @@
     "symbol": "_ZN21MonsterExplainMstList9getObjectEi",
     "kind": "replace",
     "note": "Return static empty ExplainMst when MonsterExplainMstList::getObject misses (LibraryMonsterDetailScene::setLayout)"
+  },
+  {
+    "handler": "crash_guard_party_deck_linked_info",
+    "symbol": "_ZN13PartyDeckUtil22setPartyDeckLinkedInfoEP13UserPartyDeckP17UserBeastDeckInfo",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_layout_cache_get_point",
+    "symbol": "_ZN11LayoutCache8getPointERKN7cocos2d4Vec2E",
+    "kind": "replace"
   }
 ]

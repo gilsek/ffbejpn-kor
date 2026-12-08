@@ -2,7 +2,7 @@
 
 Replaces the legacy 4-tab + custom season dropdown with the native 5 main tabs
 (FFBE | FF 시리즈 | 콜라보 | 육성 | 강적) x 5 sub-tabs = 25 sub-tabs, serving all
-955 active areas (847 JP + 108 GL standalone) in a single cached pass.
+910 active areas (798 JP + 112 GL standalone) in a single cached pass.
 
 Wire code formula (matches Track 2 native jp_event_menu.c):
   wire = 11 + 10 * main + sub   (main in 0..4, sub in 0..4 -> wire in 11..55)
@@ -15,7 +15,7 @@ Data: `jp_event_groups.json` beside this file (generated from
 
 Public interface kept backward-compatible with `event_archive` callers:
   menu(player, selection='') -> {'groups', 'selected', 'area_ids', ...}
-  selected_area_ids(player)  -> all 960 active served area IDs
+  selected_area_ids(player)  -> all 910 active served area IDs
   wire_for(area), order_for(area), tab_for(area), sub_for(area)
 """
 import json
@@ -38,7 +38,6 @@ DEFAULT_TAB_LABELS = {
 }
 DEFAULT_SHARED_GL_DUNGEONS = frozenset((
     '90013', '90016', '90035',           # Area 899
-    '90002', '90003', '90004', '90005',  # Areas 902..905
     '900001', '900101', '900102',        # Area 1199
 ))
 
@@ -170,7 +169,7 @@ def order_for(area):
 
 
 def gl_area_ids():
-    """Frozenset of all 113 GL standalone served area IDs."""
+    """Frozenset of all 112 GL standalone served area IDs."""
     global _GL_IDS_CACHE
     doc = document()
     if _GL_IDS_CACHE is None:
@@ -199,7 +198,7 @@ def raw_area_id(area):
 
 
 def shared_gl_dungeons():
-    """Frozenset of the 10 GL dungeon IDs hosted inside the 6 shared JP areas."""
+    """Frozenset of the 6 GL dungeon IDs hosted inside the 2 shared JP areas."""
     entries = document().get('shared_jp_areas_with_gl_dungeons') or ()
     out = set()
     for item in entries:
@@ -216,7 +215,7 @@ def shared_gl_dungeons():
 
 def excluded_area_ids():
     """Frozenset of excluded area IDs (58 JP generic DV + non-colliding GL noise/dup/unbundled),
-    guaranteed disjoint from the 955 active served areas."""
+    guaranteed disjoint from the 910 active served areas."""
     global _EXCLUDED_IDS_CACHE
     doc = document()
     if _EXCLUDED_IDS_CACHE is None:

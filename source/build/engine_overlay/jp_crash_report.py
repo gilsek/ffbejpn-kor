@@ -39,7 +39,7 @@ def _resolve_app_version() -> str:
                 return m.group(1).strip()[:32]
     except OSError:
         pass
-    return '0.2.1-hotfix4'
+    return '0.2.2'
 
 
 APP_VERSION = _resolve_app_version()

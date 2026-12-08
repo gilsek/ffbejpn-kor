@@ -85,13 +85,13 @@ def _clear_req(mid: str, cleared: bool = True) -> str:
 
 
 class TestVortex5x5ArchiveAndCache(unittest.TestCase):
-    def test_01_906_areas_25_subtabs_wire_11_to_55_contiguous_order(self):
+    def test_01_910_areas_25_subtabs_wire_11_to_55_contiguous_order(self):
         doc = jea.document()
         self.assertEqual(doc['version'], 2)
         areas = doc['areas']
-        self.assertEqual(len(areas), 906)
-        self.assertEqual(len(jea.selected_area_ids()), 906)
-        self.assertEqual(len(jea.gl_area_ids()), 108)
+        self.assertEqual(len(areas), 910)
+        self.assertEqual(len(jea.selected_area_ids()), 910)
+        self.assertEqual(len(jea.gl_area_ids()), 112)
         self.assertEqual(sum(1 for a in areas.values() if a['source'] == 'JP'), 798)
 
         by_wire: dict[int, list[int]] = {}
@@ -146,9 +146,11 @@ class TestVortex5x5ArchiveAndCache(unittest.TestCase):
         for bad in ('9935', '1074', '911', '915', '9955', '920', '1011', '1012', '1014', '1015', '1016'):
             self.assertNotIn(bad, active)
             self.assertIn(bad, excl)
-        # Shared GL dungeon 90009 (Dangerous Woman Tour in JP 909) removed as JP 743 duplicate
+        # Shared GL dungeon 90009 removed as JP 743 dup; 90002..90005 split out to 9812..9815 (6 shared remain)
         self.assertNotIn('90009', jea.shared_gl_dungeons())
-        self.assertEqual(len(jea.shared_gl_dungeons()), 10)
+        for split_did in ('90002', '90003', '90004', '90005'):
+            self.assertNotIn(split_did, jea.shared_gl_dungeons())
+        self.assertEqual(len(jea.shared_gl_dungeons()), 6)
         # GL-906 is excluded as GL noise (note: JP 906 does not exist in active 955 either)
         self.assertIn('906', jea.document()['excluded']['gl_noise_areas'])
         self.assertNotIn('906', active)
@@ -236,14 +238,14 @@ class TestVortex5x5ArchiveAndCache(unittest.TestCase):
         self.assertNotIn('6220', jsr.SEAL_AREAS)
         self.assertEqual(jea.wire_for('6220'), '22')
 
-        # 2. 4-2 (wire 53) converted to '글로벌 이벤트' with 38 non-CoW GL standalone events
+        # 2. 4-2 (wire 53) converted to '글로벌 이벤트' with 42 non-CoW GL standalone events (38 + split 9812..9815)
         st42 = next(s for s in doc['subtabs'] if s['coord'] == '4-2')
         self.assertEqual(st42['wire'], 53)
         self.assertEqual(st42['sub_label'], '글로벌 이벤트')
-        self.assertEqual(st42['total'], 38)
+        self.assertEqual(st42['total'], 42)
         self.assertEqual(st42['jp_count'], 0)
-        self.assertEqual(st42['gl_count'], 38)
-        for sample_gl in ('9802', '1046', '9910', '992', '9811', '1062', '9800'):
+        self.assertEqual(st42['gl_count'], 42)
+        for sample_gl in ('9802', '1046', '9910', '992', '9811', '9812', '9813', '9814', '9815', '1062', '9800'):
             self.assertEqual(jea.wire_for(sample_gl), '53')
         csv_text = (REPO / 'translations' / 'ui-ko' / 'text_ko_extra.csv').read_text(encoding='utf-8')
         self.assertIn('GATE_TAB_NAME_5_SUB_TAB_3,글로벌 이벤트,', csv_text)
@@ -2608,6 +2610,258 @@ class TestV021GLFragmentTrialsAndShop(unittest.TestCase):
         self.assertIn('4owH1uT2', buy_out)
         self.assertEqual(p.item_count(20, 106213510), 1)
         self.assertEqual(p.item_count(20, 310000590), 5)
+
+
+class TestV021RegressionFixes(unittest.TestCase):
+    def test_01_parse_sp_reward_string_handles_malformed_and_valid_tokens(self):
+        for bad_tok in ('20:100:0:50', 'bad:token:x', '20:bad'):
+            self.assertEqual(jp_compat._parse_sp_reward_string(bad_tok), [])
+        expected = [{'kind': 10, 'id': 100000102, 'count': 1}]
+        self.assertEqual(jp_compat._parse_sp_reward_string('10:100000102:1:100'), expected)
+        self.assertEqual(
+            jp_compat._parse_sp_reward_string('20:100:0:50,bad:token:x,10:100000102:1:100,20:bad'),
+            expected,
+        )
+
+    def test_02_set_player_emblem_allows_valid_mst_when_owned_emblems_empty(self):
+        p = _fresh_player()
+        p.data.setdefault('profile', {})['owned_emblems'] = []
+        p.data['profile']['player_emblem_id'] = 0
+        p.dirty = False
+
+        # `jp_compat.install(cs)` must have routed the piece handler through the guarded setter.
+        self.assertTrue(
+            getattr(ps.PlayerState.set_player_emblem, '_jp_emblem_fix_wrapped', False),
+            'install_emblem_setting_fix() wrapper is not installed on PlayerState.set_player_emblem',
+        )
+
+        valid_eid = int(ps.emblem_mst_ids()[0])
+        self.assertIsNotNone(ps.emblem_mst(valid_eid))
+
+        self.assertTrue(p.set_player_emblem(valid_eid))
+        self.assertEqual(p.data['profile']['player_emblem_id'], valid_eid)
+        self.assertTrue(p.dirty)
+        # The `3Ys8WPS6` projection must advertise the now-selected emblem despite owned_emblems=[].
+        self.assertEqual(p.data['profile']['owned_emblems'], [valid_eid])
+        self.assertIn(str(valid_eid), [r['0w6XzofV'] for r in p.emblem_rows()])
+
+        p.dirty = False
+        self.assertTrue(p.set_player_emblem(valid_eid))
+        self.assertFalse(p.dirty)
+
+        # A corrupt stored display id must not raise; a valid selection still repairs and records it.
+        second_eid = next(
+            (int(i) for i in ps.emblem_mst_ids()[1:] if ps.emblem_mst(int(i)) is not None),
+            valid_eid,
+        )
+        p.data['profile']['player_emblem_id'] = 'corrupt'
+        self.assertTrue(p.set_player_emblem(second_eid))
+        self.assertEqual(p.data['profile']['player_emblem_id'], second_eid)
+        self.assertIn(str(second_eid), [r['0w6XzofV'] for r in p.emblem_rows()])
+
+        # Selection and ownership survive a save/load round trip through the same data dict.
+        reloaded_data = json.loads(json.dumps(p.data))
+        p_round = ps.PlayerState(reloaded_data, mode='live')
+        self.assertEqual(p_round.data['profile']['player_emblem_id'], second_eid)
+        self.assertIn(str(second_eid), [r['0w6XzofV'] for r in p_round.emblem_rows()])
+        self.assertEqual(p_round.owned_emblem_ids(), p.owned_emblem_ids())
+
+        self.assertTrue(p.set_player_emblem(0))
+        self.assertEqual(p.data['profile']['player_emblem_id'], 0)
+        self.assertTrue(p.dirty)
+
+        p.dirty = False
+        self.assertFalse(p.set_player_emblem(999999999))
+        self.assertEqual(p.data['profile']['player_emblem_id'], 0)
+        self.assertFalse(p.dirty)
+
+        # Corrupt owned_emblems with non-int garbage must preserve valid existing IDs without loss.
+        third_eid = next(
+            int(i) for i in ps.emblem_mst_ids()
+            if int(i) not in (10201, 10202) and ps.emblem_mst(int(i)) is not None
+        )
+        p.data['profile']['owned_emblems'] = [10201, 10202, 'garbage']
+        p.data['profile']['player_emblem_id'] = 0
+        p.dirty = False
+        self.assertTrue(p.set_player_emblem(third_eid))
+        self.assertTrue(p.dirty)
+        self.assertEqual(p.data['profile']['player_emblem_id'], third_eid)
+        self.assertEqual(p.data['profile']['owned_emblems'], [10201, 10202, third_eid])
+        self.assertIn(str(third_eid), [r['0w6XzofV'] for r in p.emblem_rows()])
+
+    def test_03_melfikya_weapon_only_categories_and_tfa_start_rejects_non_weapons(self):
+        import jp_equip_grow as eg
+        import jp_missing_handlers as jmh
+
+        expected_csv = ','.join(str(c) for c in range(1, 17))
+        jmh_csv = jmh._equip_grow_categories()
+        self.assertEqual(jmh_csv, expected_csv)
+        self.assertEqual(eg.WEAPON_CATEGORY_CSV, expected_csv)
+        non_weapon_cats = {'30', '31', '40', '41', '50', '51', '52', '53', '60'}
+        self.assertFalse(set(jmh_csv.split(',')) & non_weapon_cats)
+        self.assertFalse(set(eg.WEAPON_CATEGORY_CSV.split(',')) & non_weapon_cats)
+
+        p = _fresh_player()
+        self.assertEqual(eg._event_info_record(ps, p)['h3N2ZU5Q'], expected_csv)
+
+        equips = eg._equip_table(ps)
+        armor_id = next(
+            eid for eid, row in equips.items()
+            if str((row or {}).get('8DZGF4Nn') or '') in ('50', '51', '52', '53')
+        )
+        acc_id = next(
+            eid for eid, row in equips.items()
+            if str((row or {}).get('8DZGF4Nn') or '') == '60'
+        )
+        orbs_before = p.orb_view('equip_grow')[0]
+        for non_weapon_id in (armor_id, acc_id):
+            p.grant_equipment(int(non_weapon_id), 1)
+            err = ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': non_weapon_id}]})
+            self.assertIn('bCf65yoK', err)
+            self.assertEqual(err['bCf65yoK'][0]['Wk1v6upb'], '선택한 장비를 사용할 수 없습니다.')
+            self.assertEqual(p.orb_view('equip_grow')[0], orbs_before)
+
+    def test_04_apply_emblem_setting_normalizes_placeholder_uid_through_pipeline(self):
+        import ffbe_pipeline as pl
+
+        self.assertTrue(getattr(fp.apply_emblem_setting, '_jp_emblem_apply_wrapped', False))
+        self.assertTrue(getattr(pl.apply_emblem_setting, '_jp_emblem_apply_wrapped', False))
+        emblem_step = next(s for s in pl.PIPELINE if s.key == 'apply_emblem_setting')
+        self.assertTrue(getattr(emblem_step.call, '_jp_emblem_apply_wrapped', False))
+
+        # Re-invoking install_emblem_setting_fix() must be strictly idempotent.
+        fp_before, pl_before, step_before = fp.apply_emblem_setting, pl.apply_emblem_setting, emblem_step.call
+        jp_compat.install_emblem_setting_fix()
+        self.assertIs(fp.apply_emblem_setting, fp_before)
+        self.assertIs(pl.apply_emblem_setting, pl_before)
+        self.assertIs(emblem_step.call, step_before)
+
+        ld_payload = json.dumps(
+            {
+                'LhVz6aD2': [{'9Tbns0eI': '100000001', 'm3Wghr1j': '587197206'}],
+                '3Ys8WPS6': [{'9Tbns0eI': '100000001', '0w6XzofV': '10301'}],
+            },
+            separators=(',', ':'),
+        )
+
+        # Direct ffbe_player.apply_emblem_setting call also normalizes placeholder '100000001'.
+        p_direct = _fresh_player()
+        p_direct.data.setdefault('identity', {})['user_id'] = '587197206'
+        p_direct.data.setdefault('profile', {})['owned_emblems'] = []
+        p_direct.data['profile']['player_emblem_id'] = 0
+        direct_out = fp.apply_emblem_setting(ld_payload, {})
+        self.assertEqual(p_direct.data['profile']['player_emblem_id'], 10301)
+        self.assertIn('10301', [r.get('0w6XzofV') for r in (direct_out or {}).get('3Ys8WPS6', [])])
+
+        # Full production pipeline execution for 19YwqU2T.
+        p = _fresh_player()
+        p.data.setdefault('identity', {})['user_id'] = '587197206'
+        p.data.setdefault('profile', {})['owned_emblems'] = []
+        p.data['profile']['player_emblem_id'] = 0
+
+        out = cs.reply_pipeline({}, reply_id='19YwqU2T', plaintext=ld_payload, mid=None, spec_key='19YwqU2T')
+        self.assertEqual(p.data['profile']['player_emblem_id'], 10301)
+        self.assertIn('10301', [r.get('0w6XzofV') for r in (out or {}).get('3Ys8WPS6', [])])
+        self.assertEqual(((out or {}).get('3oU9Ktb7') or [{}])[0].get('n69quiCJ'), '10301')
+
+        # Foreign user id matching neither placeholder '100000001' nor LhVz6aD2 header uid must stay refused.
+        foreign_payload = json.dumps(
+            {
+                'LhVz6aD2': [{'9Tbns0eI': '100000001', 'm3Wghr1j': '587197206'}],
+                '3Ys8WPS6': [{'9Tbns0eI': '999999999', '0w6XzofV': '10201'}],
+            },
+            separators=(',', ':'),
+        )
+        refused_out = cs.reply_pipeline({}, reply_id='19YwqU2T', plaintext=foreign_payload, mid=None, spec_key='19YwqU2T')
+        self.assertEqual(p.data['profile']['player_emblem_id'], 10301)
+        refused_ids = [r.get('0w6XzofV') for r in (refused_out or {}).get('3Ys8WPS6', [])]
+        self.assertIn('10301', refused_ids)
+        self.assertNotIn('10201', refused_ids)
+
+        # Header-matched user id (non-placeholder) is also normalized to state identity.user_id.
+        hdr_match_payload = json.dumps(
+            {
+                'LhVz6aD2': [{'9Tbns0eI': '777777777', 'm3Wghr1j': '587197206'}],
+                '3Ys8WPS6': [{'9Tbns0eI': '777777777', '0w6XzofV': '10201'}],
+            },
+            separators=(',', ':'),
+        )
+        hdr_out = cs.reply_pipeline({}, reply_id='19YwqU2T', plaintext=hdr_match_payload, mid=None, spec_key='19YwqU2T')
+        self.assertEqual(p.data['profile']['player_emblem_id'], 10201)
+        self.assertIn('10201', [r.get('0w6XzofV') for r in (hdr_out or {}).get('3Ys8WPS6', [])])
+
+
+class TestIssue118157SplitRaidsAndBlueOrb(unittest.TestCase):
+    """Verify #118157: Challenge Raid split (9812..9815) and Rain&Lasswell Blue Orb (360005400) drops/shop."""
+
+    def test_01_split_challenge_raids_9812_to_9815_overlay_and_shared_cleanup(self):
+        self.assertEqual(
+            jea.shared_gl_dungeons(),
+            frozenset(('90013', '90016', '90035', '900001', '900101', '900102')),
+        )
+        art = json.loads((OVERLAY_DIR / 'jp_event_art.json').read_text(encoding='utf-8'))['by_area']
+        for aid, banner in (
+            ('9812', 'event_902.png'),
+            ('9813', 'event_903.png'),
+            ('9814', 'event_904.png'),
+            ('9815', 'event_905.png'),
+        ):
+            self.assertIn(aid, jea.gl_area_ids())
+            self.assertEqual(jea.wire_for(aid), '53')
+            self.assertEqual(art.get(aid), banner)
+
+        for jp_aid in ('902', '903', '904', '905'):
+            self.assertEqual(jea.wire_for(jp_aid), '52')
+            self.assertFalse(jea.is_gl_area(jp_aid))
+
+    def test_02_blue_orb_360005400_drops_and_gil_shop(self):
+        jp_compat.install_dungeon_key_drops(None)
+        p = _fresh_player()
+
+        # 32990101 preserves FFBE 5th Brave (260000450) alongside Rain&Lasswell Blue Orb (360005400)
+        b_3299 = bc.assemble('32990101')
+        self.assertIsNotNone(b_3299)
+        rolled = fb.roll_drops(b_3299, mid='32990101', is_battle_bundle=True)
+        drops_3299 = [r.get('9BetM2Ds', '') for r in rolled['y35YvQjZ']]
+        self.assertIn('20:260000450:20:100', drops_3299[0])
+        self.assertIn('20:360005400:20:100', drops_3299[0])
+        self.assertIn('20:260000450:20', fb.st.LAST_DROPS['32990101'])
+        self.assertIn('20:360005400:20', fb.st.LAST_DROPS['32990101'])
+
+        # 6 exploration missions carry _SPECIAL_ENHANCE_DROPS entries + JR7jZci2 scenario boss drops
+        exp_mids = ('15999902', '21010101', '21010102', '21010103', '21010104', '21010202')
+        for mid in exp_mids:
+            self.assertEqual(jp_compat._SPECIAL_ENHANCE_DROPS.get(mid), '20:360005400:20:100')
+            syn = {'y35YvQjZ': [{'qo3PECw6': mid, '6v7y3QcJ': '1', '9BetM2Ds': ''}]}
+            r_syn = fb.roll_drops(syn, mid=mid, is_battle_bundle=True)
+            self.assertEqual(r_syn['y35YvQjZ'][0]['9BetM2Ds'], '20:360005400:20:100')
+            out_s = cs.reply_pipeline(
+                {'JR7jZci2': []},
+                reply_id='29JRaDbd',
+                plaintext=json.dumps({'jQsE54Iz': [{'qo3PECw6': mid}]}),
+                mid=mid,
+                spec_key='29JRaDbd',
+            )
+            jr = out_s.get('JR7jZci2') or []
+            self.assertTrue(any(r.get('9BetM2Ds') == '20:360005400:20:100' for r in jr), f'missing JR7jZci2 for {mid}')
+
+        # Gil shop (1500059) stocks 20:360005400:50 unlimited and grants 50 Blue Orbs per purchase
+        p.currencies['gil'] = 500_000
+        _, products, _ = sc.catalogue()
+        labels = sc.labels()
+        gil_prods = {
+            ':'.join(pr['P4puB2ch'].split(':')[:2]): pr
+            for pr in products if pr['3X1gLufw'] == '1500059'
+        }
+        self.assertIn('20:360005400', gil_prods)
+        orb_pr = gil_prods['20:360005400']
+        self.assertEqual(orb_pr['P4puB2ch'], '20:360005400:50')
+        self.assertEqual(orb_pr['uYcL8IQ1'], '-1')
+        self.assertEqual(labels[orb_pr['jPV7Xc4N']]['name'], '레인&라스웰의 푸른 구슬 x50')
+        before = p.item_count(20, 360005400)
+        buy_out = sc.purchase({}, {'4mrD6JuA': [{'jPV7Xc4N': orb_pr['jPV7Xc4N'], 'Qy5EvcK1': '1'}]})
+        self.assertIn('4owH1uT2', buy_out)
+        self.assertEqual(p.item_count(20, 360005400), before + 50)
 
 
 if __name__ == '__main__':

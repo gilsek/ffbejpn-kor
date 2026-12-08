@@ -48,6 +48,8 @@ _SEASON_IDS_CACHE = None
 
 ALL_CATEGORIES = tuple(range(1, 17)) + (30, 31, 40, 41, 50, 51, 52, 53, 60)
 CATEGORY_CSV = ','.join(str(c) for c in ALL_CATEGORIES)
+WEAPON_CATEGORIES = tuple(range(1, 17))
+WEAPON_CATEGORY_CSV = ','.join(str(c) for c in WEAPON_CATEGORIES)
 
 POTION_ITEM_TYPE = 23
 POTION_ITEM_ID = 270
@@ -1009,7 +1011,7 @@ def _event_info_record(ps, player) -> dict:
             diff = str(m.get('52KBR9qV') or '0')
             playing = '%s,%s,%d,%d,%s,0' % (run['dungeon_id'], m['qo3PECw6'], nf, mf, diff)
     return {
-        'h3N2ZU5Q': CATEGORY_CSV,
+        'h3N2ZU5Q': WEAPON_CATEGORY_CSV,
         'qhMKRz81': '0@%s' % first_mission,
         'J1YX9kmM': growing,
         'aXqD3i9J': playing,
@@ -2393,7 +2395,13 @@ def install(server=None) -> None:  # noqa: ARG001
                 custom_rec = st.get('custom', {}).get(raw_weapon)
                 if not isinstance(custom_rec, dict):
                     return _refuse_reply(eae, eam, ea, ps, spec, '선택한 장비를 사용할 수 없습니다.')
-            elif _equip_table(ps).get(raw_weapon) is None:
+                equip_row = _equip_table(ps).get(str(custom_rec.get('base_item_id') or ''))
+            else:
+                equip_row = _equip_table(ps).get(raw_weapon)
+            if not isinstance(equip_row, dict):
+                return _refuse_reply(eae, eam, ea, ps, spec, '선택한 장비를 사용할 수 없습니다.')
+            raw_cat = str(equip_row.get('8DZGF4Nn') or '').strip()
+            if not (raw_cat.isascii() and raw_cat.isdigit() and 1 <= int(raw_cat) <= 16):
                 return _refuse_reply(eae, eam, ea, ps, spec, '선택한 장비를 사용할 수 없습니다.')
 
         # Deduct orbs BEFORE stripping/taking equipment so orb failure cannot leave worn gear stripped.

@@ -556,7 +556,7 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         challenges = _load_ndjson(self.static_dir / "F_CHALLENGE_MST.ndjson")
         bgs = {str(r["DYTx1Is3"]): r for r in _load_ndjson(self.static_dir / "F_BATTLE_BG_MST.ndjson")}
 
-        # All 960 active Vortex areas present with Korean titles
+        # All 910 active Vortex areas present with Korean titles
         for st in self.manifest["subtabs"]:
             for it in st["items"]:
                 aid = str(it["served_area_id"])
@@ -581,15 +581,25 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         for st in self.manifest["subtabs"]:
             for it in st["items"]:
                 if it.get("source") == "GL":
-                    raw_aid = str(it["raw_area_id"])
-                    self.assertEqual(
-                        it["title_ko"],
-                        adm["areas"][raw_aid]["display_ko"],
-                        f"manifest vs adm_ko mismatch for GL area {raw_aid}",
-                    )
+                    if it.get("split_dungeon_id"):
+                        split_did = str(it["split_dungeon_id"])
+                        self.assertEqual(
+                            it["title_ko"],
+                            adm["dungeons"][split_did]["ko"],
+                            f"manifest vs adm_ko dungeon mismatch for split GL area {it['served_area_id']} ({split_did})",
+                        )
+                    else:
+                        raw_aid = str(it["raw_area_id"])
+                        self.assertEqual(
+                            it["title_ko"],
+                            adm["areas"][raw_aid]["display_ko"],
+                            f"manifest vs adm_ko mismatch for GL area {raw_aid}",
+                        )
 
-        # 7 shared JP areas have all 11 GL dungeons
-        for entry in self.manifest["shared_jp_areas_with_gl_dungeons"]:
+        # 2 shared JP areas (899, 1199) have all 6 remaining GL dungeons
+        shared_entries = self.manifest["shared_jp_areas_with_gl_dungeons"]
+        self.assertEqual({str(e["area_id"]) for e in shared_entries}, {"899", "1199"})
+        for entry in shared_entries:
             for d in entry["gl_only_dungeons"]:
                 did = str(d["dungeon_id"])
                 self.assertIn(did, dungeons)
@@ -1257,6 +1267,51 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         }
         self.assertIn("1209002041", item_by_id)
         self.assertEqual(str(item_by_id["1209002041"].get("9J6uRe8f")), "99999")
+
+    def test_split_challenge_raids_9812_to_9815(self):
+        areas = {str(r["uv60hgDW"]): r for r in _load_ndjson(self.static_dir / "F_AREA_MST.ndjson")}
+        dungeons = {str(r["U9iHsau3"]): r for r in _load_ndjson(self.static_dir / "F_DUNGEON_MST.ndjson")}
+        missions = {str(r["qo3PECw6"]): r for r in _load_ndjson(self.static_dir / "F_MISSION_MST.ndjson")}
+        art_doc = json.loads((OVERLAY_DIR / "jp_event_art.json").read_text(encoding="utf-8"))
+
+        expected = {
+            "9812": ("90002", "망자의 성 (GL)", "1600000002", "event_902.png", ("9000201", "9000202", "9000203")),
+            "9813": ("90003", "펌킨 라이더의 습격 (GL)", "9000003", "event_903.png", ("9000301", "9000302", "9000303")),
+            "9814": ("90004", "펌프킹 리퍼 등장 (GL)", "9000004", "event_904.png", ("9000401",)),
+            "9815": ("90005", "혹한의 공세 (GL)", "9000005", "event_905.png", ("9000402", "9000403", "9000404", "9000405")),
+        }
+        w53 = next(st for st in self.manifest["subtabs"] if st.get("wire") == 53)
+        w53_ids = {str(it["served_area_id"]) for it in w53["items"]}
+        self.assertEqual(w53["total"], 42)
+        for aid, (did, title, icon, art_fn, mids) in expected.items():
+            self.assertIn(aid, areas)
+            self.assertIn(aid, w53_ids)
+            self.assertEqual(areas[aid]["G4L0YIB2"], title)
+            self.assertEqual(str(areas[aid]["0HUPxDf1"]), icon)
+            self.assertEqual(str(areas[aid]["juA0Z4m7"]), "0")
+            self.assertEqual(str(dungeons[did]["uv60hgDW"]), aid)
+            self.assertEqual(art_doc["by_area"].get(aid), art_fn)
+            for mid in mids:
+                self.assertEqual(str(missions[mid]["uv60hgDW"]), aid)
+                self.assertEqual(str(missions[mid]["U9iHsau3"]), did)
+
+        # JP 902..905 remain pure JP 도전의 방 without 90002..90005 attached
+        for jp_aid in ("902", "903", "904", "905"):
+            self.assertEqual(areas[jp_aid]["G4L0YIB2"], "도전의 방")
+        gl_duns_under_902_905 = [
+            r["U9iHsau3"] for r in dungeons.values()
+            if str(r.get("uv60hgDW")) in ("902", "903", "904", "905") and str(r["U9iHsau3"]).startswith("9000")
+        ]
+        self.assertEqual(gl_duns_under_902_905, [])
+        # Mission clear switches 9000201..9000405 preserved at 980000042..980000052
+        expected_clear_sw = {
+            "9000201": "980000042", "9000202": "980000043", "9000203": "980000044",
+            "9000301": "980000045", "9000302": "980000046", "9000303": "980000047",
+            "9000401": "980000048", "9000402": "980000049", "9000403": "980000050",
+            "9000404": "980000051", "9000405": "980000052",
+        }
+        for mid, sw_id in expected_clear_sw.items():
+            self.assertEqual(str(missions[mid]["dIPkNn61"]), sw_id)
 
 
 if __name__ == "__main__":

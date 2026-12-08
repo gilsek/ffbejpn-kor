@@ -234,11 +234,19 @@ def _equip_grow_missions():
 
 
 def _equip_grow_categories():
-    """The equipment categories the shipped F_EQUIP_ITEM_MST carries (csv of ints, L's rule)."""
+    """The weapon categories (1..16) the shipped F_EQUIP_ITEM_MST carries (csv of ints)."""
     import player_state as ps
     rows = ps._load_ndjson("F_EQUIP_ITEM_MST.ndjson").get("__rows__", [])
-    values = {str(row.get(EQUIP_CATEGORY)) for row in rows if isinstance(row, dict)}
-    return ",".join(str(v) for v in sorted(int(v) for v in values if v.isdigit()))
+    cats = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        raw = str(row.get(EQUIP_CATEGORY) or "").strip()
+        if raw.isascii() and raw.isdigit():
+            c = int(raw)
+            if 1 <= c <= 16:
+                cats.add(c)
+    return ",".join(str(c) for c in sorted(cats))
 
 
 _EQUIP_GROW_CACHE = {}

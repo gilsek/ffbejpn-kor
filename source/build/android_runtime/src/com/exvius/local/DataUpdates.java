@@ -282,9 +282,41 @@ public final class DataUpdates {
         }
         return sb.toString();
     }
+    private static boolean isEnvironmentalMessage(String msg) {
+        if (msg == null || msg.length() == 0) return false;
+        return msg.contains("남은 저장 공간이 부족합니다")
+            || msg.contains("인터넷에 연결해 주세요")
+            || msg.contains("Connection ended early")
+            || msg.contains("ENOSPC")
+            || msg.contains("No space left on device");
+    }
+    private static boolean isEnvironmentalUpdaterError(String detailMsg, Throwable error) {
+        if (isEnvironmentalMessage(detailMsg)) return true;
+        Throwable cur = error;
+        for (int depth = 0; cur != null && depth < 8; depth++, cur = cur.getCause()) {
+            if (cur instanceof java.net.SocketTimeoutException
+                || cur instanceof java.net.UnknownHostException
+                || cur instanceof java.net.ConnectException
+                || cur instanceof java.net.SocketException
+                || (cur instanceof javax.net.ssl.SSLException
+                    && !(cur instanceof javax.net.ssl.SSLHandshakeException)
+                    && !(cur instanceof javax.net.ssl.SSLPeerUnverifiedException))) {
+                return true;
+            }
+            if (cur instanceof android.system.ErrnoException
+                && ((android.system.ErrnoException) cur).errno == android.system.OsConstants.ENOSPC) {
+                return true;
+            }
+            if (isEnvironmentalMessage(cur.getMessage())) {
+                return true;
+            }
+        }
+        return false;
+    }
     private static void reportUpdaterError(Context context, String stage, String packId,
                                            String detailMsg, Throwable error) {
         if (context == null) return;
+        if (isEnvironmentalUpdaterError(detailMsg, error)) return;
         try {
             String serverUrl = DEFAULT_REPORT_URL;
             File cfgFile = new File(context.getFilesDir(), "exvius/state/sync_config.json");
@@ -780,6 +812,10 @@ public final class DataUpdates {
                     throw new IOException("게임 데이터 설치를 마치려면 인터넷에 연결해 주세요.");
                 archive = verifiedPack(context, pack, transferred, total);
             }
+            // Record install-progress.json before deleting .i files or extracting pack 0 so an
+            // interrupted install blocks skipping into half-extracted data.
+            journal.put("revision", manifest.getLong("revision")).put("completed", completed);
+            write(journalFile, journal.toString());
             // Remove stale .i files before writing any new master so an interrupted install cannot mix
             // new masters with old indices.
             deleteStaleIndexFiles(context);
@@ -821,8 +857,8 @@ public final class DataUpdates {
         // kill in between repeats this step.
         deleteStaleIndexFiles(context);
         write(state(context, "installed.json"), manifest.toString());
-        state(context, "pending.json").delete();
         journalFile.delete();
+        state(context, "pending.json").delete();
         for (int i = 0; i < packs.length(); i++)
             clearDownload(context, "data_" + packs.getJSONObject(i).getString("sha256"), ".zip");
     }

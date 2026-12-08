@@ -12,11 +12,30 @@
 // ~MissionResultUnitInfo() removes this+0x1e0, 0x1e8, 0x1f8 from SS5PlayerList, but forgets this+0x228
 // (4th ss::Player* bound to playEndCallback). Track live instances via ctor/dtor hooks so playEndCallback
 // never dereferences a freed `this` (android offsets verified in libgame.so; no-op on iOS until matched).
+// Reject NULL, low pointers, and non-canonical high bits (48-bit user VA after stripping ARM64 TBI tag byte).
+static inline int cg_ptr_bad(uintptr_t p) {
+  uintptr_t a = p & 0x00FFFFFFFFFFFFFFull;
+  return a < 0x10000u || (a >> 48) != 0;
+}
+
+// ---- 2. MapDrawManager::loadAppendData NULL layer guard (Android + iOS) ----------------------------------
+// this+0x2540 (m_layer / m_mapData) is identical on both platforms (iOS Mach-O verified); guard it here so
+// the fix is compiled on iOS too instead of the old no-op stub.
+int exvkr_h_crash_guard_map_load_append(exvkr_ctx *c) {
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
+  if (cg_ptr_bad((uintptr_t)self) || cg_ptr_bad((uintptr_t)c->x[1]) ||
+      cg_ptr_bad(*(const uintptr_t *)(self + 0x2540))) {
+    EXVKR_LOG("CRASH_GUARD map_load_append skipped NULL layer");
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}
+
 #if defined(__APPLE__)
 int exvkr_h_crash_guard_mr_ctor(exvkr_ctx *c) { (void)c; return 0; }
 int exvkr_h_crash_guard_mr_dtor(exvkr_ctx *c) { (void)c; return 0; }
 int exvkr_h_crash_guard_mission_result_play_end(exvkr_ctx *c) { (void)c; return 0; }
-int exvkr_h_crash_guard_map_load_append(exvkr_ctx *c) { (void)c; return 0; }
 int exvkr_h_crash_guard_party_get_order(exvkr_ctx *c) { (void)c; return 0; }
 int exvkr_h_crash_guard_party_scrl_add(exvkr_ctx *c) { (void)c; return 0; }
 int exvkr_h_crash_guard_vc_set_back_info(exvkr_ctx *c) { (void)c; return 0; }
@@ -87,17 +106,6 @@ int exvkr_h_crash_guard_mission_result_play_end(exvkr_ctx *c) {
       c->x[0] = 0;
       return 1;
     }
-  }
-  return 0;
-}
-
-// ---- 2. MapDrawManager::loadAppendData NULL layer guard -------------------------------------------------
-int exvkr_h_crash_guard_map_load_append(exvkr_ctx *c) {
-  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
-  if (!self || !c->x[1] || !*(void *const *)(self + 0x2540)) {
-    EXVKR_LOG("CRASH_GUARD map_load_append skipped NULL layer");
-    c->x[0] = 0;
-    return 1;
   }
   return 0;
 }
@@ -1133,4 +1141,42 @@ int exvkr_h_crash_guard_monster_explain_get(exvkr_ctx *c) {
   }
 #endif
   return 0;
+}
+
+// ---- 18. PartyDeckUtil::setPartyDeckLinkedInfo NULL arg guard (Android + iOS) ----------------------------
+// Android game+0x1534ff8 (pure args: x0=UserPartyDeck*, x1=UserBeastDeckInfo*) dereferences both without a
+// NULL check; void return, so skip the original by returning 1.
+int exvkr_h_crash_guard_party_deck_linked_info(exvkr_ctx *c) {
+  static unsigned hits;
+  if (cg_ptr_bad((uintptr_t)c->x[0]) || cg_ptr_bad((uintptr_t)c->x[1])) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD party_deck_linked_info skipped NULL/bad arg (deck=%p info=%p)",
+                (void *)(uintptr_t)c->x[0], (void *)(uintptr_t)c->x[1]);
+    }
+    return 1;
+  }
+  return 0;
+}
+
+// ---- 19. LayoutCache::getPoint(cocos2d::Vec2 const&) NULL/low/non-canonical pointer guard (Android + iOS) -
+// Android game+0x1484580 returns Vec2 via x8 (sret: `str d0, [x8]`). If `this` or the Vec2* arg is bad, write
+// {0.0f, 0.0f} into the sret buffer when valid and skip the original. iOS sret ABI unverified -> no-op stub.
+int exvkr_h_crash_guard_layout_cache_get_point(exvkr_ctx *c) {
+#if defined(__APPLE__)
+  (void)c;  // shortcut: iOS LayoutCache::getPoint sret ABI unverified
+  return 0;
+#else
+  static unsigned hits;
+  if (cg_ptr_bad((uintptr_t)c->x[0]) || cg_ptr_bad((uintptr_t)c->x[1])) {
+    if (!cg_ptr_bad((uintptr_t)c->x[8])) {
+      *(uint64_t *)(uintptr_t)c->x[8] = 0;
+    }
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD layout_cache_get_point skipped NULL/bad arg (self=%p pos=%p ret=%p)",
+                (void *)(uintptr_t)c->x[0], (void *)(uintptr_t)c->x[1], (void *)(uintptr_t)c->x[8]);
+    }
+    return 1;
+  }
+  return 0;
+#endif
 }

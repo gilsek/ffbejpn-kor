@@ -1,6 +1,6 @@
 // QoL hooks:
 //   1. Login Bonus scenes auto-dismiss after ~0.65s (TotalLoginBonusScene uses stage state machine).
-//   2. Battle dialogue respects UserConfigInfo Auto/Skip settings (manual wait when both OFF, 3.0s Auto, fast Skip;
+//   2. Battle dialogue respects UserConfigInfo Auto setting (manual wait when OFF, 3.0s Auto;
 //      battle speed pauses cleanly during dialogue and auto-releases when script ends).
 //   3. LibraryUnitBraveShiftCutinScene instant skip on tap / Android Back (restores zoomed GameLayer + BishamonData).
 #include <stdint.h>
@@ -9,6 +9,11 @@
 #include <time.h>
 
 #include "exvkr.h"
+#include "exvkr_sites.h"
+
+#ifndef EXVKR_ORIG_qol_player_continue_revive
+#define EXVKR_ORIG_qol_player_continue_revive 0u
+#endif
 
 #define QOL_LB_WAIT_NS       650000000LL
 #define QOL_LB_RETRY_NS      400000000LL
@@ -16,7 +21,6 @@
 #define QOL_LB_TOTAL_RETRY_NS 500000000LL
 #define QOL_LB_TOTAL_MAX_TRIES        4
 #define QOL_BTALK_AUTO_WAIT_NS 3000000000LL
-#define QOL_BTALK_SKIP_WAIT_NS  100000000LL
 #define QOL_BTALK_STALE_NS      200000000LL
 #define QOL_MISSION_LOOP_LIMIT       99
 #define QOL_ESPER_ORE_ID_MIN   106210200
@@ -147,7 +151,6 @@ typedef int (*qol_cfg_mode_fn)(void *);
 
 static qol_cfg_shared_fn p_cfg_shared;
 static qol_cfg_mode_fn p_cfg_auto_mode;
-static qol_cfg_mode_fn p_cfg_skip_mode;
 static int g_btalk_cfg_resolved;
 
 static void qol_resolve_btalk_cfg_syms(void) {
@@ -155,7 +158,6 @@ static void qol_resolve_btalk_cfg_syms(void) {
   g_btalk_cfg_resolved = 1;
   p_cfg_shared = (qol_cfg_shared_fn)exvkr_sym("_ZN14UserConfigInfo6sharedEv");
   p_cfg_auto_mode = (qol_cfg_mode_fn)exvkr_sym("_ZN14UserConfigInfo18getMessageAutoModeEv");
-  p_cfg_skip_mode = (qol_cfg_mode_fn)exvkr_sym("_ZN14UserConfigInfo18getMessageSkipModeEv");
 }
 
 int exvkr_h_qol_btalk_cursor(exvkr_ctx *c) {
@@ -188,6 +190,7 @@ int exvkr_qol_btalk_active(void) {
 }
 
 int exvkr_h_qol_btalk_loop(exvkr_ctx *c) {
+  static int g_btalk_last_auto = 0;
   char *scene = (char *)(uintptr_t)c->x[0];
   if (!scene) return 0;
   char *script = *(char **)(scene + EXVKR_SCENE_OFF(0x698));
@@ -196,21 +199,29 @@ int exvkr_h_qol_btalk_loop(exvkr_ctx *c) {
     g_btalk_script_last_ns = now;
   } else {
     g_btalk_waiting = 0;
+    g_btalk_last_auto = 0;
     return 0;
   }
-  if (!g_btalk_waiting || (uintptr_t)scene != g_btalk_scene) return 0;
+  if (!g_btalk_waiting || (uintptr_t)scene != g_btalk_scene) {
+    g_btalk_last_auto = 0;
+    return 0;
+  }
 
   qol_resolve_btalk_cfg_syms();
   void *cfg = p_cfg_shared ? p_cfg_shared() : NULL;
-  int skip_on = (cfg && p_cfg_skip_mode) ? (p_cfg_skip_mode(cfg) != 0) : 0;
+  // Auto OFF by default; do not force advance from getMessageSkipMode() (its default is 1).
   int auto_on = (cfg && p_cfg_auto_mode) ? (p_cfg_auto_mode(cfg) != 0) : 0;
-  if (!skip_on && !auto_on) return 0;
+  if (auto_on && !g_btalk_last_auto) {
+    g_btalk_t0 = qol_now_ns();
+  }
+  g_btalk_last_auto = auto_on;
+  if (!auto_on) return 0;
 
-  int64_t wait_ns = skip_on ? QOL_BTALK_SKIP_WAIT_NS : QOL_BTALK_AUTO_WAIT_NS;
-  if (now - g_btalk_t0 >= wait_ns) {
+  if (now - g_btalk_t0 >= QOL_BTALK_AUTO_WAIT_NS) {
     *(uint8_t *)(script + 0x34) = 1;
     g_btalk_waiting = 0;
-    EXVKR_LOG("QOL_BTALK auto-advance (%s)", skip_on ? "skip" : "auto");
+    g_btalk_last_auto = 0;
+    EXVKR_LOG("QOL_BTALK auto-advance");
   }
   return 0;
 }
@@ -477,4 +488,46 @@ int exvkr_h_qol_mission_start_move_map_init(exvkr_ctx *c) {
     }
   }
   return 0;
+}
+
+// Reset stale multi-action state after PlayerUnit::continueRevive().
+// BattleUnit::initParam() (called inside PlayerUnit::revive -> BattleUnit::revive) already clears
+// m_multiActionList (+0x1060), m_multiActionTargetList (+0x958), and SkillContinueParams (+0x550..0x558),
+// but leaves m_lastMultiActionList (+0x1068 Android / +0x1020 iOS) intact. Clear m_lastMultiActionList via
+// BattleUnit::clearLastMultiAction() and defensively re-clear BattleUnit::clearMultiAction() with
+// TBI-safe pointer guards (neither clear* nor __Array::removeAllObjects checks NULL).
+typedef void (*qol_unit_void_fn)(void *);
+
+static qol_unit_void_fn p_bu_clear_multi_action;
+static qol_unit_void_fn p_bu_clear_last_multi_action;
+static int g_cont_revive_syms_resolved;
+
+static inline int qol_ptr_bad(uintptr_t p) {
+  uintptr_t a = p & 0x00FFFFFFFFFFFFFFull;
+  return a < 0x10000u || (a >> 48) != 0;
+}
+
+static void qol_resolve_cont_revive_syms(void) {
+  if (g_cont_revive_syms_resolved) return;
+  g_cont_revive_syms_resolved = 1;
+  p_bu_clear_multi_action = (qol_unit_void_fn)exvkr_sym("_ZN10BattleUnit16clearMultiActionEv");
+  p_bu_clear_last_multi_action = (qol_unit_void_fn)exvkr_sym("_ZN10BattleUnit20clearLastMultiActionEv");
+}
+
+int exvkr_h_qol_player_continue_revive(exvkr_ctx *c) {
+  uintptr_t unit_p = (uintptr_t)c->x[0];
+  exvkr_call_orig(c, qol_player_continue_revive);
+  if (qol_ptr_bad(unit_p)) return 1;
+  qol_resolve_cont_revive_syms();
+  const uint8_t *u = (const uint8_t *)unit_p;
+  if (p_bu_clear_multi_action &&
+      !qol_ptr_bad(*(const uintptr_t *)(u + EXVKR_NODE_OFF(0x1060))) &&
+      !qol_ptr_bad(*(const uintptr_t *)(u + EXVKR_NODE_OFF(0x958)))) {
+    p_bu_clear_multi_action((void *)unit_p);
+  }
+  if (p_bu_clear_last_multi_action &&
+      !qol_ptr_bad(*(const uintptr_t *)(u + EXVKR_NODE_OFF(0x1068)))) {
+    p_bu_clear_last_multi_action((void *)unit_p);
+  }
+  return 1;
 }

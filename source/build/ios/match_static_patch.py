@@ -261,6 +261,36 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN17MissionStartScene11moveMapInitEv': {'ios_va': 0x1009a188c, 'reason': 'verified MissionStartScene::moveMapInit() via vtable 0x1014239e0 slot+0x8c0 (calls MissionChallengeLog/MissionResumeInfo clear, EXVKR_SCENE_OFF(0x544)=0x4dc)'},
     '_ZN17MissionResultInfo6sharedEv': {'ios_va': 0x1001cac50, 'reason': 'verified MissionResultInfo::shared() singleton (vtable 0x10125cb70) called from MissionResultResponse::C2Ev (0x100276f98)'},
     '_ZN21MissionResultInfoBase5clearEv': {'ios_va': 0x1007fcf34, 'reason': 'verified MissionResultInfoBase::clear() called from MissionResultResponse::C2Ev (0x100276fa0)'},
+    # Crash guards (MapDrawManager::loadAppendData, PartyDeckUtil::setPartyDeckLinkedInfo, LayoutCache::getPoint)
+    '_ZN14MapDrawManager14loadAppendDataEP15AppendEventDatai': {
+        'ios_va': 0x1007c1358,
+        'ios_expect': 0xd10383ff,
+        'reason': 'verified MapDrawManager::loadAppendData(AppendEventData*, int) prologue sub sp,sp,#0xe0 and [x20,#0x2540] m_layer/m_mapData',
+    },
+    '_ZN13PartyDeckUtil22setPartyDeckLinkedInfoEP13UserPartyDeckP17UserBeastDeckInfo': {
+        'ios_va': 0x1005211e0,
+        'ios_expect': 0xd10183ff,
+        'reason': 'verified PartyDeckUtil::setPartyDeckLinkedInfo(UserPartyDeck*, UserBeastDeckInfo*) called by 0x1005210d0 (+3 siblings), calling UserBeastInfoList::shared(0x1001fbfe8) + BasePartyInfoList::getObjectWithOrder(0x100076cbc)',
+    },
+    '_ZN11LayoutCache8getPointERKN7cocos2d4Vec2E': {
+        'skip_ios': True,
+        'reason': 'iOS Vec2 return uses HFA s0/s1 rather than x8 sret ABI; unverified on iOS (no-op stub under __APPLE__)',
+    },
+    '_ZN10PlayerUnit14continueReviveEv': {
+        'ios_va': 0x10006684c,
+        'ios_expect': 0xa9be4ff4,
+        'reason': 'verified 104B PlayerUnit::continueRevive() called by PlayerParty::continueRevive (0x10074d97c); calls revive(100,100,1), fullLbp, removeAllObjects([x19,#0xf58]), setLimitulletFull, setIgnoreBattleStartAbility(1), [x19,#0x2e8]=-1',
+    },
+    '_ZN10BattleUnit16clearMultiActionEv': {
+        'ios_va': 0x100553220,
+        'ios_expect': 0xa9be4ff4,
+        'reason': 'verified 40B BattleUnit::clearMultiAction() clearing [x0,#0x1018] and [x19,#0x910] (-0x48 from Android +0x1060/+0x958) via __Array::removeAllObjects (0x100d62864)',
+    },
+    '_ZN10BattleUnit20clearLastMultiActionEv': {
+        'ios_va': 0x10058fe94,
+        'ios_expect': 0xf9481000,
+        'reason': 'verified 8B BattleUnit::clearLastMultiAction(): ldr x0,[x0,#0x1020] (-0x48 from Android +0x1068); b __Array::removeAllObjects (0x100d62864)',
+    },
 }
 
 KNOWN_IOS_OFFSETS = {
@@ -1278,12 +1308,16 @@ def main():
                 counts['skip_ios'] += 1
                 continue
             iva = ov['ios_va']
-            sym_results[sym] = {
+            entry = {
                 'status': 'verified', 'reason': ov['reason'],
                 'android_elf': hex(dynsym.get(sym, 0)),
                 'ios_va': hex(iva), 'ios_off': hex(iva - IBASE),
                 'sites': site_syms.get(sym, []), 'src': src_syms.get(sym, []),
             }
+            if 'ios_expect' in ov:
+                exp = ov['ios_expect']
+                entry['ios_expect'] = hex(exp) if isinstance(exp, int) else exp
+            sym_results[sym] = entry
             if sym in dynsym:
                 ctx['sym_by_ga'][g['thunk_map'].get(dynsym[sym] + ABASE, dynsym[sym] + ABASE)] = iva
             counts['verified'] += 1

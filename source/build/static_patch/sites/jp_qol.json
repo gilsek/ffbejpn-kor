@@ -55,6 +55,11 @@
     "kind": "attach"
   },
   {
+    "handler": "qol_player_continue_revive",
+    "symbol": "_ZN10PlayerUnit14continueReviveEv",
+    "kind": "replace"
+  },
+  {
     "kind": "patch",
     "name": "qol_gacha_autodemo_no_bs_push",
     "offset": "0x1ae28cc",

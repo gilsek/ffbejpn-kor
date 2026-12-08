@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "revision": 15,
-  "version": "2026.12.06.15",
-  "minAppVersionCode": 238,
+  "revision": 16,
+  "version": "2026.12.08.16",
+  "minAppVersionCode": 240,
   "packs": [
     {
       "id": "data-001",
@@ -97,29 +97,29 @@
     },
     {
       "id": "gl-events-r2",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix2/jpkr-gl-events-r2.zip",
-      "size": 286353047,
-      "unpackedSize": 399543682,
-      "sha256": "0dd055efbcde2780d8fe9e5197e8681f4eb056c176b9727924d66780920f3c8f"
+      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+      "size": 286354410,
+      "unpackedSize": 399546008,
+      "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
     }
   ],
-  "downloadBytes": 15570420513,
-  "installedBytes": 16012698965,
+  "downloadBytes": 15570421876,
+  "installedBytes": 16012701291,
   "files": 15566,
   "app": {
-    "version": "0.2.1-hotfix4",
-    "versionName": "0.2.1-hotfix4",
-    "versionCode": 239,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix4/ExviusKR-v0.2.1-hotfix4.apk",
+    "version": "0.2.2",
+    "versionName": "0.2.2",
+    "versionCode": 240,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/ExviusKR-v0.2.2.apk",
     "size": 205770649,
-    "sha256": "2b762881d98367047979334616105bb7685235e0515ba46e4d662e3af634ea6b"
+    "sha256": "2ef25466987419d7431d3c66ed52162aadd34ed9f6b9418c4ed045c98dc3ecb6"
   },
   "iosApp": {
-    "version": "0.2.1-hotfix4",
-    "versionName": "0.2.1-hotfix4",
-    "versionCode": 239,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix4/ExviusKR-v0.2.1-hotfix4.ipa",
-    "size": 250915317,
-    "sha256": "7ae447e912907042bb764367ceadfd89fa501e8d4bfb699d55b3090d196d1d5f"
+    "version": "0.2.2",
+    "versionName": "0.2.2",
+    "versionCode": 240,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/ExviusKR-v0.2.2.ipa",
+    "size": 250921759,
+    "sha256": "6e66cd23b95e3fc0763549777a917e666b81ef007bde0d4ac4ce0134b7cda810"
   }
 }

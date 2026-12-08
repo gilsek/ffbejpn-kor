@@ -201,8 +201,46 @@ static NSDictionary *exv_read_json_dict(NSString *path) {
     return [obj isKindOfClass:[NSDictionary class]] ? (NSDictionary *)obj : nil;
 }
 
+static BOOL exv_upd_is_env_nserror(NSError *err) {
+    NSError *cur = err;
+    for (int depth = 0; cur && depth < 4; depth++) {
+        if ([cur.domain isEqualToString:NSPOSIXErrorDomain] && cur.code == ENOSPC) {
+            return YES;
+        }
+        if ([cur.domain isEqualToString:NSURLErrorDomain]) {
+            NSInteger c = cur.code;
+            if (c == NSURLErrorTimedOut ||
+                c == NSURLErrorCannotFindHost ||
+                c == NSURLErrorCannotConnectToHost ||
+                c == NSURLErrorNetworkConnectionLost ||
+                c == NSURLErrorDNSLookupFailed ||
+                c == NSURLErrorNotConnectedToInternet ||
+                c == NSURLErrorDataNotAllowed ||
+                c == NSURLErrorSecureConnectionFailed) { // -1200; keep cert errors (-1201..-1206) reportable
+                return YES;
+            }
+        }
+        id next = cur.userInfo[NSUnderlyingErrorKey];
+        cur = [next isKindOfClass:[NSError class]] ? (NSError *)next : nil;
+    }
+    return NO;
+}
+
+static BOOL exv_upd_is_env_diag(NSString *detailMsg, NSArray<NSString *> *extraFrames) {
+    if ([detailMsg isEqualToString:@"no_space"]) return YES;
+    NSString *enospcSuffix = [NSString stringWithFormat:@"errno=%d", ENOSPC];
+    if (detailMsg && [detailMsg hasSuffix:enospcSuffix]) return YES;
+    for (id item in extraFrames) {
+        if ([item isKindOfClass:[NSString class]] && [(NSString *)item hasSuffix:enospcSuffix]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 static void exv_upd_report_error(NSString *lapisDir, NSString *stage, NSString *packId,
                                  NSString *detailMsg, NSArray<NSString *> *extraFrames) {
+    if (exv_upd_is_env_diag(detailMsg, extraFrames)) return;
     NSString *serverUrl = EXV_DEFAULT_REPORT_URL;
     if (lapisDir.length > 0) {
         NSString *cfgPath = [lapisDir stringByAppendingPathComponent:@"exvius/state/sync_config.json"];
@@ -2074,14 +2112,16 @@ static void exv_updater_worker(void) {
                     }
                     exvkr_ios_log("UPDATER manifest error (partial=%d): %s",
                                   (int)hasPartial, (err.localizedDescription ?: @"").UTF8String);
-                    exv_upd_report_error(
-                        lapisDir, @"manifest", nil,
-                        [NSString stringWithFormat:@"code=%ld", (long)(err ? err.code : 0)],
-                        @[
-                            [NSString stringWithFormat:@"domain=%@", err.domain ?: @"none"],
+                    if (!exv_upd_is_env_nserror(err)) {
+                        exv_upd_report_error(
+                            lapisDir, @"manifest", nil,
                             [NSString stringWithFormat:@"code=%ld", (long)(err ? err.code : 0)],
-                            [NSString stringWithFormat:@"partial=%d", (int)hasPartial],
-                        ]);
+                            @[
+                                [NSString stringWithFormat:@"domain=%@", err.domain ?: @"none"],
+                                [NSString stringWithFormat:@"code=%ld", (long)(err ? err.code : 0)],
+                                [NSString stringWithFormat:@"partial=%d", (int)hasPartial],
+                            ]);
+                    }
                     exv_upd_set_ui(YES,
                                    [NSString stringWithFormat:@"매니페스트를 불러오지 못했습니다.\n%@",
                                     err.localizedDescription ?: @"네트워크 연결을 확인해 주세요."],
@@ -2322,12 +2362,6 @@ static void exv_updater_worker(void) {
                     failMessage = [NSString stringWithFormat:@"남은 저장 공간이 부족합니다.\n%llu MB 이상 필요하지만 여유 공간은 %llu MB입니다.",
                                    (unsigned long long)(needed / 1048576ULL),
                                    (unsigned long long)(avail / 1048576ULL)];
-                    exv_upd_report_error(
-                        lapisDir, @"download", packId, @"no_space",
-                        @[
-                            [NSString stringWithFormat:@"need_mb=%llu", (unsigned long long)(needed / 1048576ULL)],
-                            [NSString stringWithFormat:@"avail_mb=%llu", (unsigned long long)(avail / 1048576ULL)],
-                        ]);
                     break;
                 }
 
@@ -2379,14 +2413,16 @@ static void exv_updater_worker(void) {
                                 exv_upd_mark_ready();
                                 return;
                             }
-                            exv_upd_report_error(
-                                lapisDir, @"download", packId,
-                                [NSString stringWithFormat:@"domain=%@ code=%ld", dlErr.domain ?: @"none", (long)dlErr.code],
-                                @[
-                                    [NSString stringWithFormat:@"pack_idx=%d/%d", i + 1, packCount],
-                                    [NSString stringWithFormat:@"domain=%@", dlErr.domain ?: @"none"],
-                                    [NSString stringWithFormat:@"code=%ld", (long)dlErr.code],
-                                ]);
+                            if (!exv_upd_is_env_nserror(dlErr)) {
+                                exv_upd_report_error(
+                                    lapisDir, @"download", packId,
+                                    [NSString stringWithFormat:@"domain=%@ code=%ld", dlErr.domain ?: @"none", (long)dlErr.code],
+                                    @[
+                                        [NSString stringWithFormat:@"pack_idx=%d/%d", i + 1, packCount],
+                                        [NSString stringWithFormat:@"domain=%@", dlErr.domain ?: @"none"],
+                                        [NSString stringWithFormat:@"code=%ld", (long)dlErr.code],
+                                    ]);
+                            }
                             packFailed = YES;
                             failMessage = [NSString stringWithFormat:@"팩 %d/%d 다운로드에 실패했습니다.\n%@",
                                            i + 1, packCount, dlErr.localizedDescription ?: @"연결을 확인해 주세요."];
@@ -2435,13 +2471,15 @@ static void exv_updater_worker(void) {
                     }
                     if (!gotSha || ![gotSha isEqualToString:sha]) {
                         exv_clear_pack_files(updatesDir, sha);
-                        exv_upd_report_error(
-                            lapisDir, @"sha256", packId,
-                            hashErr ? [NSString stringWithFormat:@"read_errno=%ld", (long)hashErr.code] : @"sha256_mismatch",
-                            @[
-                                [NSString stringWithFormat:@"pack_idx=%d/%d", i + 1, packCount],
-                                [NSString stringWithFormat:@"size=%llu", (unsigned long long)pSize],
-                            ]);
+                        if (!exv_upd_is_env_nserror(hashErr)) {
+                            exv_upd_report_error(
+                                lapisDir, @"sha256", packId,
+                                hashErr ? [NSString stringWithFormat:@"read_errno=%ld", (long)hashErr.code] : @"sha256_mismatch",
+                                @[
+                                    [NSString stringWithFormat:@"pack_idx=%d/%d", i + 1, packCount],
+                                    [NSString stringWithFormat:@"size=%llu", (unsigned long long)pSize],
+                                ]);
+                        }
                         packFailed = YES;
                         failMessage = @"게임 데이터 무결성(SHA-256) 검증에 실패했습니다. 다시 시도해 주세요.";
                         break;

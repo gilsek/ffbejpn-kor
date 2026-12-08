@@ -1,11 +1,11 @@
 {
   "summary": {
     "android_only": 5,
-    "verified": 206,
+    "verified": 211,
     "high": 94,
+    "skip_ios": 14,
     "low": 2,
-    "medium": 3,
-    "skip_ios": 13
+    "medium": 3
   },
   "struct_shifts": {
     "node": -72,
@@ -118,6 +118,18 @@
       "ios_expect": "0xd10603ff",
       "reason": "verified BattleUnit::checkPassiveBuff calling isDead(0x1005669f4)"
     },
+    "_ZN10BattleUnit16clearMultiActionEv": {
+      "status": "verified",
+      "reason": "verified 40B BattleUnit::clearMultiAction() clearing [x0,#0x1018] and [x19,#0x910] (-0x48 from Android +0x1060/+0x958) via __Array::removeAllObjects (0x100d62864)",
+      "android_elf": "0x132f318",
+      "ios_va": "0x100553220",
+      "ios_off": "0x553220",
+      "ios_expect": "0xa9be4ff4",
+      "sites": [],
+      "src": [
+        "jp_qol.c"
+      ]
+    },
     "_ZN10BattleUnit16getCoefficientUpEbb": {
       "status": "verified",
       "ios_va": "0x100597974",
@@ -160,6 +172,18 @@
       "sites": [],
       "src": [
         "jp_morale.c"
+      ]
+    },
+    "_ZN10BattleUnit20clearLastMultiActionEv": {
+      "status": "verified",
+      "reason": "verified 8B BattleUnit::clearLastMultiAction(): ldr x0,[x0,#0x1020] (-0x48 from Android +0x1068); b __Array::removeAllObjects (0x100d62864)",
+      "android_elf": "0x1384600",
+      "ios_va": "0x10058fe94",
+      "ios_off": "0x58fe94",
+      "ios_expect": "0xf9481000",
+      "sites": [],
+      "src": [
+        "jp_qol.c"
       ]
     },
     "_ZN10BattleUnit20getSkillIntervalDataEi": {
@@ -475,6 +499,22 @@
       "src": [
         "jp_parade_res.c"
       ]
+    },
+    "_ZN10PlayerUnit14continueReviveEv": {
+      "status": "verified",
+      "reason": "verified 104B PlayerUnit::continueRevive() called by PlayerParty::continueRevive (0x10074d97c); calls revive(100,100,1), fullLbp, removeAllObjects([x19,#0xf58]), setLimitulletFull, setIgnoreBattleStartAbility(1), [x19,#0x2e8]=-1",
+      "android_elf": "0x13c5118",
+      "ios_va": "0x10006684c",
+      "ios_off": "0x6684c",
+      "ios_expect": "0xa9be4ff4",
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_player_continue_revive",
+          "replace"
+        ]
+      ],
+      "src": []
     },
     "_ZN10TitleScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE": {
       "status": "verified",
@@ -855,6 +895,19 @@
         [
           "jp_ui_override.json",
           "uiovr_icon_name",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN11LayoutCache8getPointERKN7cocos2d4Vec2E": {
+      "status": "skip_ios",
+      "android_elf": "0x1484580",
+      "reason": "iOS Vec2 return uses HFA s0/s1 rather than x8 sret ABI; unverified on iOS (no-op stub under __APPLE__)",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_layout_cache_get_point",
           "replace"
         ]
       ],
@@ -1299,6 +1352,22 @@
       ],
       "src": []
     },
+    "_ZN13PartyDeckUtil22setPartyDeckLinkedInfoEP13UserPartyDeckP17UserBeastDeckInfo": {
+      "status": "verified",
+      "reason": "verified PartyDeckUtil::setPartyDeckLinkedInfo(UserPartyDeck*, UserBeastDeckInfo*) called by 0x1005210d0 (+3 siblings), calling UserBeastInfoList::shared(0x1001fbfe8) + BasePartyInfoList::getObjectWithOrder(0x100076cbc)",
+      "android_elf": "0x1534fc4",
+      "ios_va": "0x1005211e0",
+      "ios_off": "0x5211e0",
+      "ios_expect": "0xd10183ff",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_party_deck_linked_info",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
     "_ZN13TicketMstList13getObjectListEP14GachaDetailMst": {
       "status": "high",
       "reason": "direct_anchor",
@@ -1522,6 +1591,22 @@
         [
           "jp_offline.json",
           "offline_login_bonus_next_scene",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN14MapDrawManager14loadAppendDataEP15AppendEventDatai": {
+      "status": "verified",
+      "reason": "verified MapDrawManager::loadAppendData(AppendEventData*, int) prologue sub sp,sp,#0xe0 and [x20,#0x2540] m_layer/m_mapData",
+      "android_elf": "0x157f9bc",
+      "ios_va": "0x1007c1358",
+      "ios_off": "0x7c1358",
+      "ios_expect": "0xd10383ff",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_map_load_append",
           "replace"
         ]
       ],

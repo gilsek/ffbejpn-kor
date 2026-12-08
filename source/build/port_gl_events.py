@@ -81,7 +81,21 @@ SPEC_COLLIDING_AREAS = frozenset({
     "975", "979", "981", "983", "984", "985", "995", "1004", "1006",
     "1101", "1102", "1103", "1108",
 })
-SPEC_SHARED_AREAS = frozenset({"899", "902", "903", "904", "905", "1199"})
+SPEC_SHARED_AREAS = frozenset({"899", "1199"})
+# Split GL-only Raid/Dungeon entries 90002..90005 out of JP Challenge of the Brave (902..905)
+# into dedicated GL event areas 9812..9815 (4-2, wire=53) without pulling JP 90201..90501 duplicates.
+SPLIT_GL_DUNGEON_TO_AREA: dict[str, str] = {
+    "90002": "9812",
+    "90003": "9813",
+    "90004": "9814",
+    "90005": "9815",
+}
+SPLIT_GL_AREA_SPEC: dict[str, tuple[str, str, str]] = {
+    "9812": ("90002", "망자의 성 (GL)", "1600000002"),
+    "9813": ("90003", "펌킨 라이더의 습격 (GL)", "9000003"),
+    "9814": ("90004", "펌프킹 리퍼 등장 (GL)", "9000004"),
+    "9815": ("90005", "혹한의 공세 (GL)", "9000005"),
+}
 OP1027_ABILITY_IDS = frozenset({str(x) for x in range(918284, 918293)} | {"918378"})
 SPEC_FIELD_EFFECT_IDS = frozenset({"900000015", "900000018", "900000032"})
 
@@ -954,6 +968,7 @@ def build_v021(args: argparse.Namespace) -> dict:
         and str(r.get("Y4VoF8yu")) == "1"
         and (
             str(r["uv60hgDW"]) in standalone_areas
+            or str(r["U9iHsau3"]) in SPLIT_GL_DUNGEON_TO_AREA
             or (str(r["uv60hgDW"]) in SPEC_SHARED_AREAS and str(r["U9iHsau3"]) not in jp_dun_ids)
         )
     }
@@ -961,7 +976,7 @@ def build_v021(args: argparse.Namespace) -> dict:
     shared_gl_duns = {
         d for d in target_duns if str(gl_dun_by_id[d]["uv60hgDW"]) in SPEC_SHARED_AREAS
     }
-    assert len(shared_gl_duns) == 10, f"expected 10 shared GL dungeons, got {len(shared_gl_duns)}"
+    assert len(shared_gl_duns) == 6, f"expected 6 shared GL dungeons, got {len(shared_gl_duns)}"
     assert len(target_duns) == 334, f"expected 334 dungeons, got {len(target_duns)}"
     assert len(target_mids) == 1353, f"expected 1353 missions, got {len(target_mids)}"
 
@@ -972,11 +987,13 @@ def build_v021(args: argparse.Namespace) -> dict:
         it for st in manifest["subtabs"] for it in st["items"] if it["source"] == "JP"
     ]
     active_gl_raw_areas = {str(it["raw_area_id"]) for it in active_gl_items}
-    assert len(active_gl_raw_areas) == 108, f"expected 108 active GL areas, got {len(active_gl_raw_areas)}"
-    assert active_gl_raw_areas <= standalone_areas, "active GL areas must be subset of 182 pool"
+    assert len(active_gl_raw_areas) == 112, f"expected 112 active GL areas, got {len(active_gl_raw_areas)}"
+    assert (active_gl_raw_areas - set(SPLIT_GL_AREA_SPEC)) <= standalone_areas, (
+        "active non-split GL areas must be subset of 182 pool"
+    )
     log(
-        f"      scope verified: 182 standalone ({len(active_gl_raw_areas)} active) "
-        f"+ 6 shared ({len(shared_gl_duns)} GL dungeons) = {len(target_duns)} dungeons, "
+        f"      scope verified: 182 standalone + 4 split ({len(active_gl_raw_areas)} active) "
+        f"+ 2 shared ({len(shared_gl_duns)} GL dungeons) = {len(target_duns)} dungeons, "
         f"{len(target_mids)} missions"
     )
 
@@ -1436,7 +1453,7 @@ def build_v021(args: argparse.Namespace) -> dict:
             return P.safe_master_text(t_row[col])
         return P.safe_master_text(fallback)
 
-    # 5a. Ported F_AREA_MST (182 standalone GL areas)
+    # 5a. Ported F_AREA_MST (182 standalone GL areas + 4 split GL areas 9812..9815)
     cow_season_banners: list[dict] = list(res_entries.get("cow_season_banners") or [])
     cow_icon_by_raw_area: dict[str, str] = {
         str(e["raw_area_id"]): str(e["icon_id"]) for e in cow_season_banners
@@ -1456,14 +1473,27 @@ def build_v021(args: argparse.Namespace) -> dict:
             row["G4L0YIB2"] = lookup_ko("F_AREA_MST", orig_aid, "G4L0YIB2", row.get("G4L0YIB2", ""))
         ported_areas.append(row)
 
-    # 5b. Ported F_DUNGEON_MST (335 dungeons: 324 standalone + 11 shared)
+    tmpl_902 = {k: ("" if v is None else v) for k, v in gl_area_by_id["902"].items()}
+    for split_aid in sorted(SPLIT_GL_AREA_SPEC, key=int):
+        _, default_ko, icon_id = SPLIT_GL_AREA_SPEC[split_aid]
+        assert split_aid not in jp_area_ids and split_aid not in gl_area_by_id, (
+            f"split area ID collision: {split_aid}"
+        )
+        row = dict(tmpl_902)
+        row["uv60hgDW"] = split_aid
+        row["0HUPxDf1"] = icon_id
+        row["G4L0YIB2"] = manifest_gl_titles.get(split_aid, P.safe_master_text(default_ko))
+        row["juA0Z4m7"] = "0"
+        ported_areas.append(row)
+
+    # 5b. Ported F_DUNGEON_MST (334 dungeons: 324 standalone + 4 split + 6 shared)
     cow_blue_pearl_dungeons = frozenset({"952701", "952801", "952901"})
     ported_dungeons: list[dict] = []
     for orig_did in sorted(target_duns, key=int):
         row = dict(gl_dun_by_id[orig_did])
         orig_aid = str(row["uv60hgDW"])
         row["U9iHsau3"] = dungeon_remap.get(orig_did, orig_did)
-        row["uv60hgDW"] = area_remap.get(orig_aid, orig_aid)
+        row["uv60hgDW"] = SPLIT_GL_DUNGEON_TO_AREA.get(orig_did, area_remap.get(orig_aid, orig_aid))
         for col in ("0HUPxDf1", "amG29ZFs"):
             ic = str(row.get(col, "")).strip()
             if orig_aid in cow_icon_by_raw_area:
@@ -1490,7 +1520,7 @@ def build_v021(args: argparse.Namespace) -> dict:
         orig_aid = str(row["uv60hgDW"])
         orig_did = str(row["U9iHsau3"])
         row["qo3PECw6"] = mission_remap.get(orig_mid, orig_mid)
-        row["uv60hgDW"] = area_remap.get(orig_aid, orig_aid)
+        row["uv60hgDW"] = SPLIT_GL_DUNGEON_TO_AREA.get(orig_did, area_remap.get(orig_aid, orig_aid))
         row["U9iHsau3"] = dungeon_remap.get(orig_did, orig_did)
         is_cow_mission = str(row.get("gQR24kST")) == "50" or str(row.get("CQN15Hgr")) == "50"
         if is_cow_mission:
