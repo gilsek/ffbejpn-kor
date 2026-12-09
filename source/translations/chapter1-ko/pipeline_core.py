@@ -1,4 +1,3 @@
-"""Dynamic project inventory and quality audit for the GalTransl workspace."""
 
 from __future__ import annotations
 
@@ -172,7 +171,6 @@ class FileAudit:
 
 
 class TranslationRunner:
-    """Run GalTransl through its local HTTP backend and persist job metadata."""
 
     def __init__(
         self,
@@ -566,7 +564,6 @@ def discover_galtransl_backend(root_dir: Path = ROOT_DIR) -> Path | None:
 
 
 def replace_config_endpoint(config_path: Path, endpoint: str) -> str:
-    """Replace only the first endpoint scalar and return the previous value."""
     if not config_path.exists():
         raise FileNotFoundError(config_path)
     text = config_path.read_text(encoding="utf-8")
@@ -583,7 +580,6 @@ def replace_config_endpoint(config_path: Path, endpoint: str) -> str:
 
 
 def select_translation_provider(config_path: Path, provider: str) -> None:
-    """Apply a complete provider profile while preserving the DeepSeek values."""
     provider_profile = TRANSLATION_PROVIDER_PROFILES.get(provider)
     if provider_profile is None:
         raise ValueError("지원하지 않는 모델입니다.")
@@ -921,7 +917,6 @@ def explain_issue(
     issue: Issue | dict[str, Any],
     context: dict[str, Any] | None = None,
 ) -> dict[str, str]:
-    """Return a plain-language reason and suggested action for a QA issue."""
     if isinstance(issue, Issue):
         issue_type = issue.type
         detail = issue.detail

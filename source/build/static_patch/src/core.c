@@ -1,4 +1,3 @@
-// exvkr_dispatch: entry point the libgame cave calls (dlsym'd once on Android; constructor slot on iOS).
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
 #ifndef EXVKR_IOS_SLOT_FN_OFF
@@ -59,7 +58,7 @@ __attribute__((constructor)) static void exvkr_ios_ctor(void) {
 #endif
 
 __attribute__((visibility("default"))) int exvkr_dispatch(int id, exvkr_ctx *c) {
-  if (!g_base) {  // the caller is the cave inside libgame.so
+  if (!g_base) {
 #ifdef __APPLE__
     g_base = (uintptr_t)_dyld_get_image_header(0);
 #else

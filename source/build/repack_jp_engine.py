@@ -1,8 +1,3 @@
-"""현재 앱 APK 사본의 지정 엔진 overlay만 갱신해 재서명한다.
-
-다른 UI 산출물/네이티브/세이브를 포함하지 않고, 원본 APK 디렉터리는 읽기만 한다.
-python -I -X utf8 build/repack_jp_engine.py --source <APK 4개 사본 폴더> --out <별도 폴더> --only a.py,b.json
-"""
 import argparse
 import hashlib
 import io
@@ -68,7 +63,6 @@ def main():
                 target.writestr(info,payload)
     B.align_sign(unsigned,out/'base.apk')
     for p in parts[1:]:shutil.copyfile(src/(p+'.apk'),out/(p+'.apk'))
-    # APK 재서명으로 바뀌는 메타데이터/엔진/build.json/동기화 CPK 외 모든 원래 항목을 대조한다.
     with zipfile.ZipFile(base) as old,zipfile.ZipFile(out/'base.apk') as new:
         checked=0
         for name in old.namelist():

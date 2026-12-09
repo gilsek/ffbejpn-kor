@@ -1,4 +1,3 @@
-"""Read all effective release CPKs and inventory localized text without changing data."""
 import collections
 import io
 import json
@@ -21,13 +20,10 @@ TAG = re.compile(r'<[^>]*>')
 def load_archive(payload):
     try:
         archive = cpk.load(payload)
-        # Filename properties themselves are decoded lazily in CriCodecs.
         for member in archive.file_infos():
             member.full_path
         return archive, False
     except (RuntimeError, ValueError):
-        # Some TOC filenames contain bytes Windows cannot map. Mask only
-        # non-ASCII metadata string bytes in a temporary copy, never member data.
         header = utf_table(payload, 16)[0]
         copy = bytearray(payload)
         for offset in [0] + [header.get(key, 0) for key in
@@ -102,7 +98,7 @@ def run(folder):
     for number, (name, pack, entry) in enumerate(targets, 1):
         record = {'path': name, 'pack': pack, 'localized_tables': [], 'text_members': 0}
         try:
-            payload = archives[pack].read(entry)  # zipfile checks each ZIP member CRC
+            payload = archives[pack].read(entry)
             archive, masked = load_archive(payload)
             record['metadata_filename_masked_in_memory'] = masked
             for index, member in enumerate(archive.file_infos()):

@@ -1,4 +1,3 @@
-"""감사한 동일 크기 공식 한국어 라벨을 실제 프레임에 연결한다."""
 import argparse,hashlib,json,shutil
 from pathlib import Path
 from PIL import Image

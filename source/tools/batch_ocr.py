@@ -1,5 +1,3 @@
-"""Orchestrate chunked OCR runs in parallel processes with real-time progress.
-"""
 import subprocess
 import sys
 import time
@@ -30,7 +28,6 @@ def main():
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8')
         procs.append(p)
 
-    # Monitor progress by counting cache files
     t0 = time.time()
     while True:
         alive = sum(1 for p in procs if p.poll() is None)

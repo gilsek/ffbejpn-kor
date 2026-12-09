@@ -1,17 +1,10 @@
-// jp_seal_guard.js — 봉인의 방 → 뒤로(GateScene 재구성) 크래시 회피 + 원인 기록 (2026-11-12).
-//
-// 크래시 3건 공통(build/out/seal_crash/notes.md): libgame.so+0x218CA7C cocos2d::Ref::retain (this=null)
-//   <- +0x21D489C cocos2d::__Dictionary::setObjectUnSafe(obj=null, key) <- __Dictionary::setObject <- UI 캐시.
-// null 객체를 사전에 넣으려는 호출만 건너뛴다(그 키는 사전에 없게 됨 = getObject miss). 건너뛸 때마다
-// 키와 호출 경로를 EXVIUS_JP 로그에 남겨 근본 원인(어떤 UI 리소스가 없는지)을 찾는다.
-// libgame.so sha256 54ef0fe9a5c160254654a741bd8a3791e83bac80f7ece8c806af589e8fa1184e (JP 11.0.0 arm64).
 (function () {
   const TAG = 'SEALGUARD';
   function log(s) { try { note(TAG + ' ' + s); } catch (e) { console.log(TAG + ' ' + s); } }
 
   const UNSAFE_SYM = '_ZN7cocos2d12__Dictionary15setObjectUnSafeEPNS_3RefERKNSt6__ndk112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEE';
   const A_UNSAFE = 0x21D4874;
-  const B_UNSAFE = 0xf81b0ff9;   // str x25,[sp,#-0x50]!
+  const B_UNSAFE = 0xf81b0ff9;
   let skipped = 0;
 
   function readStdString(p) {

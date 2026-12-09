@@ -1,4 +1,3 @@
-"""JP 버전 응답의 재설치 방지·초기 설치 경계 검사(기기 데이터 변경 없음)."""
 import importlib.util
 from pathlib import Path
 import tempfile

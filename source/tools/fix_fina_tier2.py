@@ -1,16 +1,3 @@
-"""Tier 2-1 피나(フィーナ / 피나) 전수 말투 교정 및 3시각 적대적 검증 스크립트.
-
-파이프라인:
-  1. extract : 스토리/전투 피나 대상 행 추출 -> fina_targets.jsonl
-  2. correct : ds-flash(배치 20, 6워커)로 원문 기반 말투 교정 -> fina_ds_flash.jsonl
-  3. verify  : anthropic/claude-haiku-4-5(배치 25, 4워커) 적대적 검증(시각 A) +
-               기계 적대적 검사(시각 B/C) -> fina_verified.jsonl
-  4. apply   : 원본 JSON 반영 (--apply 지정 시; REJECT > 30%이면 중단)
-
-사용법:
-  python -I -X utf8 tools/fix_fina_tier2.py
-  python -I -X utf8 tools/fix_fina_tier2.py --apply
-"""
 from __future__ import annotations
 
 import argparse
@@ -113,7 +100,6 @@ def chat_json(key: str, model: str, system_prompt: str, user_prompt: str, retrie
             with urllib.request.urlopen(req, timeout=120) as resp:
                 body = json.loads(resp.read().decode('utf-8'))
             content = body['choices'][0]['message']['content'].strip()
-            # strip markdown code fences if present
             if content.startswith('```'):
                 content = re.sub(r'^```(?:json)?\s*', '', content)
                 content = re.sub(r'\s*```$', '', content)
@@ -196,7 +182,6 @@ def extract_targets() -> list[dict]:
                         'ko': ko_msg,
                     })
 
-    # 전투 피나
     manifest = ROOT / 'translations/battle-ko/manifest.json'
     src_map = {r['ffbe_id']: r['source'] for r in json.loads(manifest.read_text(encoding='utf-8'))['records']}
     for f in sorted((ROOT / 'translations/battle-ko/gt_output').glob('*.json')):

@@ -1,5 +1,3 @@
-"""gen/exvkr_rm_noscene.h from build/engine_overlay/jp_rm_noscene.json (story nodes without a scene file;
-deploy_jp_frida.py injects the same list into jp_rm_noscene.js)."""
 import json
 import sys
 from pathlib import Path

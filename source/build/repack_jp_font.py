@@ -1,8 +1,3 @@
-"""Replace only the two game fonts in a copy of the installed APK set (same files jp_offline_build.apply_ko_font writes).
-
-python -I -X utf8 build/repack_jp_font.py --source <dir with the 4 installed APKs> --out <new dir>
-Everything else in base.apk is copied byte for byte; the three splits are copied unchanged.
-"""
 import argparse, json, re, shutil, sys, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))

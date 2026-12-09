@@ -1,20 +1,3 @@
-// GL 9.0.0 morale (사기) system + GL-only skill opcodes, ported as native static C hooks (no WebView).
-//
-// Moved from the reverse-engineering notes in docs/plans/gl-morale-so-analysis.md and
-// docs/plans/v020-gl-port-full-spec.md. The GL engine functions were verified by disassembly:
-//   * MoraleBarManager::calcProcessTypeScaleMultiplier  (GL 0x239a7d4)  -> jp_morale_logic.h morale_scale()
-//   * MoraleBarManager::initParty / checkDeadUnit        (GL 0x2397b6c / 0x239a0e4)
-//   * exitTurnBegin(2) finalizes pending -> displayed    (GL 0x239a254)
-//
-// State model (GL layout, mirrored in C globals):
-//   g_morale          = finalized / displayed value   (GL manager +0x08)
-//   g_morale_pending  = accumulating value            (GL manager +0x0c)
-//   g_morale_max      = per-mission max (default 20000, m_maxPercent = 200)
-//
-// HUD: GL 9.0.0 Clash of Wills MoraleBarUIObj 1:1 native cocos2d-x Sprite + BMFont gauge attached to
-// GameLayer (MORALE_LAYER=3, MORALE_Z=100 — matching GL 9.0.0 createBattleUI(this, layer=3) and JP 11.0.0
-// BattleScene::setTurnNumLayout TURN backdrop layer=3), created once per battle with explicit Ref::retain/release
-// lifetime management and updated in-place. Falls back to fillRect + setStringLabel only when assets/symbols lack.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,36 +9,16 @@
 #include "morale_mst_data.h"
 
 #define MORALE_MAX_DEFAULT   20000
-#define MORALE_KO_DELTA      200      // default F_MORALE_IN_BATTLE_RULE_MST type 5 fallback
-#define MORALE_DEFAULT_DELTA 200      // fallback for a 1015 with no parseable amount
-#define MORALE_STATE_DEAD    14       // BattleUnit+0x310 (iOS +0x2c8), see checkPassiveBuff
+#define MORALE_KO_DELTA      200
+#define MORALE_DEFAULT_DELTA 200
+#define MORALE_STATE_DEAD    14
 
-// JP standard process opcodes we delegate to. Verified against JP 11.0.0 libgame.so
-// BattleUnit::procCommand (0x13308e8) + F_PROCESS_TYPE_MST:
-//   * 1   = physical damage (0x13310b0): params "0,0,0,0,0,0,<power>,0"        (param[6] -> BattleCalc::calcAttack).
-//   * 15  = magic damage    (0x1332d90): params "0,0,0,0,0,<power>,0"          (param[5] -> BattleCalc::calcMagic).
-//   * 40  = hybrid damage   (0x1334814): params "0,0,0,0,0,0,0,0,<pow>,<pow>"  (param[8,9] -> calcAttackAndMagic).
-//     89 is NOT damage -- it is a break/ailment-resist buff (category 4).
-//   * 127 = HP barrier      (0x133ace8): params "<hp>,<turns>,1"               (-> BattleUnit::setBarrierBuff).
-//   * 125 = LB gauge fill   (0x133ab18): params "<min>,<max>"                  (100=1 crystal, 99999=max).
-//     157 has no procCommand handler in JP, so mapping 1003->157 was a silent no-op.
 #define MORALE_JP_DAMAGE_OP        1
 #define MORALE_JP_DAMAGE_OP_MAGIC  15
 #define MORALE_JP_DAMAGE_OP_HYBRID 40
 #define MORALE_JP_BARRIER_OP       127
 #define MORALE_JP_LB_OP            125
 
-// Verified by disassembling JP 11.0.0 libgame.so:
-//   * layer=2:      battlefield units & effects (BattleUnit / MonsterUnit / BattleItemTreasureBox).
-//   * layer=3:      BattleScene::setTurnNumLayout (0x1622528) TURN backdrop (z=0) & GL 9.0.0 MoraleBarUIObj.
-//   * layer=4:      BattleScene::setTurnNumLayout (0x16225b8/6dc/7e8) TURN text & turn number (z=0..1).
-//   * layer=9:      BattleScene::initialize / updateSystemMsgDisp (0x1619c74 / 0x161b054) skill name banner.
-//   * layer=32..34: BattleMenuScene (0x163c514/5a8) MENU dim mask & popup / BattleFieldEffectScene.
-//   * layer=40..46: BattleBuffListScene (0x14370c4 / 0x1607068 / 0x1634eb4) long-press unit/monster status window.
-//   * layer=101:    subHeaderLayerID — unconditionally wiped by GameScene::onSceneInvisible (0x1a28bfc) whenever
-//                   ANY modal/sub-scene closes (which previously deleted & freed the Morale HUD -> UAF on 1015).
-// Placing Morale HUD on layer=3 (z=100..109) renders above battlefield sprites & TURN backdrop, naturally sits
-// behind TURN text, skill banners, MENU, and status popups, and is never wiped by modal close.
 #define MORALE_LAYER           3
 #define MORALE_Z               100
 #define MORALE_POPUP_LAYER     34
@@ -68,8 +31,6 @@ static int g_morale_max = MORALE_MAX_DEFAULT;
 static int g_morale_ex_bonus;
 static int g_morale_active;
 static int g_use_count_1014;
-// Re-entrancy suppression counter (>0 while delegating a pre-scaled morale opcode into JP BattleUnit::procCommand).
-// Prevents exvkr_h_morale_coeff_up (called inside BattleCalc::calcAttack/calcMagic) from double-applying morale.
 static int g_morale_delegating;
 static int g_morale_stat_busy;
 
@@ -88,14 +49,13 @@ static int g_despair_pending_turn;
 static int g_despair_wait_ticks;
 static uint8_t g_will_cd[8];
 
-// Per-battle CoW mechanic state tables (fixed-size static arrays; zero heap alloc, reset on battle_init).
 #define MORALE_MAX_UNIT_SLOTS 32
 #define MORALE_MAX_USE_SLOTS  64
 #define MORALE_MAX_PASS_SLOTS 64
 
 typedef struct {
   void *unit;
-  uint8_t mask;  // bit 0..7 = Fire..Dark
+  uint8_t mask;
   int turns;
 } morale_elem_abs_slot;
 
@@ -146,7 +106,6 @@ static int g_p10007_done_tp = -1;
 static int g_p10007_done_te = -1;
 static int g_p10007_done_m = -1;
 
-// ---- logging (one line per unique opcode per battle to avoid log spam) ------------------------------------
 static int g_logged_ops[64];
 static int g_nlogged;
 
@@ -158,8 +117,6 @@ static int morale_mark_op(int op) {
   return 1;
 }
 
-// ---- BattleUnit & Battle Engine helpers -------------------------------------------------------------------
-// GL/JP store the friendly flag at BattleUnit+0x37c; isPlayerUnit() is preferred when its export resolves.
 typedef int (*morale_bool_fn)(void *);
 typedef void *(*morale_void0_fn)(void);
 typedef void *(*morale_ptr1_fn)(void *);
@@ -336,8 +293,6 @@ static void *morale_party_unit(void *party, int idx) {
   return NULL;
 }
 
-// Check whether a UnitMst std::vector<int> at byte offset `vec_off` (+0x1f0 role, +0x228 subcategory;
-// verified identical on both Android and iOS) contains any value present in `&`-list `amp_f[0..amp_len)`.
 static int morale_unit_mst_vec_matches(const void *mst, size_t vec_off, const char *amp_f, size_t amp_len) {
   const int *beg, *end;
   size_t n, i;
@@ -370,7 +325,6 @@ static int morale_unit_mst_tribe_matches(const void *mst, const char *amp_f, siz
   return 0;
 }
 
-// ---- libc++ std::string CSV field extraction --------------------------------------------------------------
 static int morale_str_csv_int(const void *s, int field_idx, int *out) {
   size_t len = 0;
   const char *d;
@@ -380,7 +334,6 @@ static int morale_str_csv_int(const void *s, int field_idx, int *out) {
   return morale_csv_int(d, len, field_idx, out);
 }
 
-// ---- native cocos2d-x HUD (GL 9.0.0 MoraleBarUIObj primary + simple rect fallback) ------------------------
 typedef struct {
   float x;
   float y;
@@ -395,18 +348,6 @@ typedef void *(*morale_get_layer_fn)(void *, int);
 typedef void (*morale_ref_fn)(void *);
 typedef void *(*morale_get_parent_fn)(void *);
 typedef int (*morale_int0_fn)(void);
-// Verified ARM64 ABI against JP 11.0.0 libgame.so:
-//   Sprite::create(const std::string&)                                                 -> x0=str*
-//   Label::createWithBMFont(const str&, const str&, const TextHAlignment&, int, const Vec2&)
-//                                                                                      -> x0, x1, x2=&int, w3, x4=&Vec2
-//   Label::setString(const std::string&)                                               -> x0=this, x1=str*
-//   Node/Sprite::setAnchorPoint(const Vec2&)                                           -> x0=this, x1=&Vec2
-//   Node/Sprite::setPosition(float, float)                                             -> x0=this, s0=x, s1=y
-//   Node/Sprite::setScaleX(float)                                                      -> x0=this, s0=sx
-//   Node/Sprite::setVisible(bool)                                                      -> x0=this, w1=vis
-//   Ref::retain() / Ref::release() (0x218ca7c / 0x218ca8c)                             -> x0=this
-//   Node::getParent() const (0x131c9a0)                                                -> x0=this -> Node*
-//   GameLayer::getLayer(int) (0x15b14bc)                                               -> x0=this, w1=layer -> ScrlLayer*
 typedef void *(*morale_spr_create_fn)(const void *);
 typedef void *(*morale_bmfont_create_fn)(const void *, const void *, const int *, int, const morale_vec2 *);
 typedef void *(*morale_lbl_create_fn)(void);
@@ -426,7 +367,6 @@ static morale_ref_fn p_ref_retain, p_ref_release;
 static morale_get_parent_fn p_node_parent;
 static morale_int0_fn p_ww, p_wh;
 
-// Primary GL 9.0.0 sprite / BMFont symbols
 static morale_spr_create_fn p_spr_create;
 static morale_bmfont_create_fn p_bmfont_create;
 static morale_lbl_create_fn p_lbl_create;
@@ -438,21 +378,19 @@ static morale_set_scalex_fn p_node_scalex, p_spr_scalex;
 static morale_set_vis_fn p_node_vis, p_spr_vis;
 static morale_shared_fn p_fu_inst;
 static morale_add_sp_fn p_fu_add_sp;
-static int g_gl_sym_state;     // 0 unresolved, 1 ready, -1 unavailable
-static int g_gl_assets_state;  // 0 unchecked, 1 ready, -1 missing
-static int g_gl_sp_done;       // 1 once <ui_ko>/morale/ has been appended to FileUtils search paths
+static int g_gl_sym_state;
+static int g_gl_assets_state;
+static int g_gl_sp_done;
 
-// Fallback rect / system-label symbols
 static morale_rect_fn p_rect;
 static morale_label_fn p_label;
-static int g_fb_sym_state;  // 0 unresolved, 1 ready, -1 unavailable
+static int g_fb_sym_state;
 
 static const uint8_t MORALE_BG[3] = {0, 0, 0};
 static const uint8_t MORALE_FILL_HI[3] = {90, 200, 255};
 static const uint8_t MORALE_FILL_LO[3] = {230, 120, 90};
 static const uint8_t MORALE_TEXT[3] = {255, 255, 255};
 
-// Badge & Korean Will popup palette
 static const uint8_t MORALE_BADGE_RDY_BORDER[3] = {80, 225, 255};
 static const uint8_t MORALE_BADGE_RDY_BG[3] = {12, 62, 92};
 static const uint8_t MORALE_BADGE_RDY_TXT[3] = {220, 250, 255};
@@ -487,7 +425,6 @@ static int g_hud_enemy_pct = -1;
 static int g_hud_ready_cnt = -1;
 static int g_hud_badge_wh = -1;
 
-// Primary GL 9.0.0 MoraleBarUIObj nodes (created once per battle, explicitly Ref::retain()'d, updated in-place).
 enum {
   GL_BLUE = 0,
   GL_RED,
@@ -502,15 +439,12 @@ enum {
 static const int kGlZOff[GL_NODE_COUNT] = {0, 1, 2, 3, 4, 5, 9, 9};
 static void *g_gl_nodes[GL_NODE_COUNT];
 
-// Fallback simple HUD nodes (used only when assets or cocos2d symbols are missing; also Ref::retain()'d).
 enum { FB_PANEL = 0, FB_BG, FB_FILL, FB_LABEL, FB_NODE_COUNT };
 static void *g_fb_nodes[FB_NODE_COUNT];
 
-// Tap badge nodes on MORALE_LAYER (Ref::retain()'d, updated only when ready count or height changes).
 enum { BADGE_BORDER = 0, BADGE_BG, BADGE_LBL, BADGE_NODE_COUNT };
 static void *g_badge_nodes[BADGE_NODE_COUNT];
 
-// Native Korean Will selection popup state (nodes live on MORALE_POPUP_LAYER, all Ref::retain()'d).
 static int g_popup_open;
 static void *g_popup_nodes[MORALE_POPUP_MAX_NODES];
 static int g_popup_nnodes;
@@ -551,7 +485,6 @@ static int morale_gl_resolve(void) {
       "_ZN7cocos2d5Label16createWithBMFontERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"
       "S9_RKNS_14TextHAlignmentEiRKNS_4Vec2E");
   if (!p_bmfont_create) {
-    // iOS dead-strips Label::createWithBMFont; fall back to Label::create() + setBMFontFilePath() + setString().
     p_lbl_create = (morale_lbl_create_fn)exvkr_sym("_ZN7cocos2d5Label6createEv");
     p_lbl_set_bmfont = (morale_lbl_set_bmfont_fn)exvkr_sym(
         "_ZN7cocos2d5Label17setBMFontFilePathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE"
@@ -563,13 +496,10 @@ static int morale_gl_resolve(void) {
   p_node_pos = (morale_set_pos_fn)exvkr_sym("_ZN7cocos2d4Node11setPositionEff");
   p_node_scalex = (morale_set_scalex_fn)exvkr_sym("_ZN7cocos2d4Node9setScaleXEf");
   p_node_vis = (morale_set_vis_fn)exvkr_sym("_ZN7cocos2d4Node10setVisibleEb");
-  // Prefer Sprite's virtual overrides for Sprite* nodes when present (fall back to Node::* if absent).
   p_spr_anchor = (morale_set_anchor_fn)exvkr_sym("_ZN7cocos2d6Sprite14setAnchorPointERKNS_4Vec2E");
   p_spr_pos = (morale_set_pos_fn)exvkr_sym("_ZN7cocos2d6Sprite11setPositionEff");
   p_spr_scalex = (morale_set_scalex_fn)exvkr_sym("_ZN7cocos2d6Sprite9setScaleXEf");
   p_spr_vis = (morale_set_vis_fn)exvkr_sym("_ZN7cocos2d6Sprite10setVisibleEb");
-  // Optional belt-and-suspenders FileUtils::addSearchPath for <ui_ko>/morale/ (BMFontConfiguration::parseImageFileName
-  // already resolves relative `page file="..."` via FileUtils::fullPathFromRelativeFile against the absolute .fnt path).
   p_fu_inst = (morale_shared_fn)exvkr_sym("_ZN7cocos2d9FileUtils11getInstanceEv");
   p_fu_add_sp = (morale_add_sp_fn)exvkr_sym(
       "_ZN7cocos2d9FileUtils13addSearchPathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEEb");
@@ -645,7 +575,7 @@ static int morale_gl_assets_ready(void) {
   char path[512];
   if (g_gl_assets_state) return g_gl_assets_state > 0;
   dir = exvkr_ui_ko_dir();
-  if (!dir || !dir[0]) return 0;  // wait until exvkr_files_dir() is initialized before caching
+  if (!dir || !dir[0]) return 0;
   for (size_t i = 0; i < sizeof kAssets / sizeof kAssets[0]; i++) {
     if (!morale_asset_path(path, sizeof path, kAssets[i]) || !exvkr_file_exists(path)) {
       EXVKR_LOG("JP_MORALE GL UI asset missing (%s), using fallback HUD", kAssets[i]);
@@ -657,15 +587,6 @@ static int morale_gl_assets_ready(void) {
   return 1;
 }
 
-// Verified in JP 11.0.0 libgame.so:
-//   * BMFontConfiguration::parseConfigFile (0x2213258) passes the absolute .fnt path to
-//     parseImageFileName (0x2213e5c), which calls FileUtils::fullPathFromRelativeFile (0x2148ecc,
-//     vtable +0x68 on both FileUtils and FileUtilsAndroid).
-//   * fullPathFromRelativeFile joins fntFile.substr(0, rfind('/') + 1) with `page file="morale_num_*.png"`,
-//     producing "<ui_ko>/morale/morale_num_*.png", which FileUtilsAndroid::isAbsolutePath (0x1eedd80)
-//     recognizes on leading '/' so TextureCache::addImage loads it directly.
-//   * Appending "<ui_ko>/morale/" to FileUtils search paths once (front=false) adds a safe fallback
-//     without shadowing any stock game asset.
 static void morale_gl_ensure_search_path(void) {
   char dir[512];
   void *fu;
@@ -779,11 +700,6 @@ static void morale_popup_close(void) {
   }
 }
 
-// Safely detach (only if still parented to MORALE_LAYER) and release our retained reference to every cached HUD node.
-// Verified in JP 11.0.0 libgame.so: BattleScene::onSceneInvisible (0x161a85c) calls GameScene::clearAllLayer ->
-// GameLayer::clear(true) BEFORE BattleScene::~BattleScene (0x161915c). Because every cached node holds an explicit
-// Ref::retain(), GameLayer::clear only drops refcount 2->1 and sets _parent=NULL (zero UAF); here getParent()==NULL
-// skips removeChild and Ref::release() drops refcount 1->0 cleanly.
 static void morale_hud_clear(void) {
   void *layer = p_layer ? p_layer() : NULL;
   void *expected_parent = (layer && p_get_layer) ? p_get_layer(layer, MORALE_LAYER) : NULL;
@@ -819,9 +735,6 @@ static int morale_fb_any_detached(void) {
   return 0;
 }
 
-// Ensure all 8 retained GL nodes are attached to MORALE_LAYER before mutating sprite/label state. If an unexpected
-// engine clear ever detached them (getParent()==NULL), re-attach safely (they stay alive via Ref::retain()).
-// Returns 1 if any node was re-attached, 0 if all already attached, -1 if nodes/layer unavailable.
 static int morale_gl_ensure_attached(void) {
   void *layer;
   int i, reattached = 0;
@@ -898,16 +811,14 @@ static int morale_gl_create(void *scene, int wh, const morale_bar_geom *g) {
   snprintf(red_txt, sizeof red_txt, "%d%%", g->enemy_pct);
   snprintf(blue_txt, sizeof blue_txt, "%d%%", g->player_pct);
 
-  // Create all 8 autoreleased cocos2d nodes first; retain & attach only if every node succeeds so a partial
-  // failure leaves nothing dangling on the scene and lets the autorelease pool reclaim partial nodes cleanly.
   nodes[GL_BLUE] = morale_make_sprite("moralebar_blue.png");
   nodes[GL_RED] = morale_make_sprite("moralebar_red.png");
   nodes[GL_YELLOW] = morale_make_sprite("moralebar_yellow.png");
   nodes[GL_FRAME] = morale_make_sprite("moralebar_frame.png");
   nodes[GL_MIDMARKER] = morale_make_sprite("moralebar_middlemarker.png");
   nodes[GL_INDICATOR] = morale_make_sprite("tfa_tier_arrows.png");
-  nodes[GL_LBL_RED] = morale_make_bmfont("morale_num_red.fnt", red_txt, 0);    // TextHAlignment::LEFT
-  nodes[GL_LBL_BLUE] = morale_make_bmfont("morale_num_blue.fnt", blue_txt, 2); // TextHAlignment::RIGHT
+  nodes[GL_LBL_RED] = morale_make_bmfont("morale_num_red.fnt", red_txt, 0);
+  nodes[GL_LBL_BLUE] = morale_make_bmfont("morale_num_blue.fnt", blue_txt, 2);
   for (i = 0; i < GL_NODE_COUNT; i++) {
     if (!nodes[i]) {
       EXVKR_LOG("JP_MORALE GL UI node creation failed (idx=%d), falling back", i);
@@ -1025,13 +936,11 @@ static void morale_badge_draw(void *scene, int wh, int force) {
     bdr_c = MORALE_BADGE_RDY_BORDER;
     bg_c = MORALE_BADGE_RDY_BG;
     txt_c = MORALE_BADGE_RDY_TXT;
-    // "[사기스킬 N]"
     snprintf(text, sizeof text, "[\xEC\x82\xAC\xEA\xB8\xB0\xEC\x8A\xA4\xED\x82\xAC %d]", ready_cnt);
   } else {
     bdr_c = MORALE_BADGE_OFF_BORDER;
     bg_c = MORALE_BADGE_OFF_BG;
     txt_c = MORALE_BADGE_OFF_TXT;
-    // "[사기스킬]"
     snprintf(text, sizeof text, "[\xEC\x82\xAC\xEA\xB8\xB0\xEC\x8A\xA4\xED\x82\xAC]");
   }
 
@@ -1101,22 +1010,17 @@ static void morale_popup_open(void *scene) {
   cur_pct = morale_pct(g_morale, g_morale_max);
   passive_pct = morale_passive_stat_bonus(g_morale, g_morale_max, 1);
 
-  // Fullscreen dim mask
   morale_popup_push(p_rect(MORALE_POPUP_LAYER, 0.0f, 0.0f, (float)ww, (float)wh, MORALE_BG, MORALE_POPUP_Z, 175, 0));
-  // Outer border + main panel
   morale_popup_push(p_rect(MORALE_POPUP_LAYER, lay->panel_x - 2.0f, lay->panel_y - 2.0f, lay->panel_w + 4.0f,
                            lay->panel_h + 4.0f, MORALE_POP_BORDER, MORALE_POPUP_Z + 1, 255, 0));
   g_popup_panel_node = morale_popup_push(p_rect(MORALE_POPUP_LAYER, lay->panel_x, lay->panel_y, lay->panel_w,
                                                 lay->panel_h, MORALE_POP_BG, MORALE_POPUP_Z + 2, 245, 0));
-  // Header band
   morale_popup_push(p_rect(MORALE_POPUP_LAYER, lay->panel_x + 2.0f, lay->panel_y + 2.0f, lay->panel_w - 4.0f,
                            lay->header_h - 4.0f, MORALE_POP_HDR_BG, MORALE_POPUP_Z + 3, 255, 0));
-  // Header title: "사기 스킬 (아군 의지)"
   morale_popup_label(
       scene,
       "\xEC\x82\xAC\xEA\xB8\xB0 \xEC\x8A\xA4\xED\x82\xAC (\xEC\x95\x84\xEA\xB5\xB0 \xEC\x9D\x98\xEC\xA7\x80)",
       lay->panel_x + 18.0f, lay->panel_y + 12.0f, MORALE_TEXT, 21, MORALE_POPUP_Z + 5);
-  // Header subtitle: "현재 사기: XXX%  |  패시브: 공·방·마·정 +XX%"
   snprintf(buf, sizeof buf,
            "\xED\x98\x84\xEC\x9E\xAC \xEC\x82\xAC\xEA\xB8\xB0: %d%%  |  "
            "\xED\x8C\xA8\xEC\x8B\x9C\xEB\xB8\x8C: "
@@ -1125,7 +1029,6 @@ static void morale_popup_open(void *scene) {
   morale_popup_label(scene, buf, lay->panel_x + 18.0f, lay->panel_y + 44.0f,
                      (passive_pct > 0) ? MORALE_POP_CYAN : MORALE_POP_MUTED, 15, MORALE_POPUP_Z + 5);
 
-  // Skill rows (sorted ascending by threshold)
   for (r = 0; r < nrows; r++) {
     int idx = order[r];
     const morale_action_def *act = &wills[idx];
@@ -1144,21 +1047,18 @@ static void morale_popup_open(void *scene) {
       rbg = MORALE_POP_ROW_RDY_BG;
       title_col = MORALE_POP_CYAN;
       desc_col = MORALE_TEXT;
-      // "[발동가능]"
       snprintf(status_tag, sizeof status_tag, "[\xEB\xB0\x9C\xEB\x8F\x99\xEA\xB0\x80\xEB\x8A\xA5]");
     } else if (cd > 0) {
       rbdr = MORALE_POP_ROW_CD_BDR;
       rbg = MORALE_POP_ROW_CD_BG;
       title_col = MORALE_POP_ORANGE;
       desc_col = MORALE_POP_MUTED;
-      // "[쿨다운 N턴]"
       snprintf(status_tag, sizeof status_tag, "[\xEC\xBF\xA8\xEB\x8B\xA4\xEC\x9A\xB4 %d\xED\x84\xB4]", cd);
     } else {
       rbdr = MORALE_POP_ROW_LOW_BDR;
       rbg = MORALE_POP_ROW_LOW_BG;
       title_col = MORALE_POP_MUTED;
       desc_col = MORALE_POP_MUTED;
-      // "[사기부족 XX%]"
       snprintf(status_tag, sizeof status_tag, "[\xEC\x82\xAC\xEA\xB8\xB0\xEB\xB6\x80\xEC\xA1\xB1 %d%%]", req_pct);
     }
 
@@ -1168,21 +1068,17 @@ static void morale_popup_open(void *scene) {
         p_rect(MORALE_POPUP_LAYER, lay->row_x, ry, lay->row_w, lay->row_h, rbg, MORALE_POPUP_Z + 5, 255, 0));
     g_popup_row_will_idx[r] = idx;
 
-    // Line 1: "[status] <name_ko> (필요 XX% · 쿨 N턴)"
     snprintf(buf, sizeof buf, "%s %s (\xED\x95\x84\xEC\x9A\x94 %d%% \xC2\xB7 \xEC\xBF\xA8 %d\xED\x84\xB4)",
              status_tag, name_ko, req_pct, (int)act->cooldown);
     morale_popup_label(scene, buf, lay->row_x + 12.0f, ry + 10.0f, title_col, 16, MORALE_POPUP_Z + 7);
-    // Line 2: 1-line Korean effect description
     morale_popup_label(scene, desc_ko, lay->row_x + 12.0f, ry + 40.0f, desc_col, 15, MORALE_POPUP_Z + 7);
   }
   g_popup_nrows = nrows;
 
-  // Footer "[ 닫기 ]" button
   morale_popup_push(p_rect(MORALE_POPUP_LAYER, lay->close_x - 1.5f, lay->close_y - 1.5f, lay->close_w + 3.0f,
                            lay->close_h + 3.0f, MORALE_POP_CLOSE_BDR, MORALE_POPUP_Z + 4, 255, 0));
   g_popup_close_node = morale_popup_push(p_rect(MORALE_POPUP_LAYER, lay->close_x, lay->close_y, lay->close_w,
                                                 lay->close_h, MORALE_POP_CLOSE_BG, MORALE_POPUP_Z + 5, 255, 0));
-  // "[ 닫기 ]"
   morale_popup_label(scene, "[ \xEB\x8B\xAB\xEA\xB8\xB0 ]", lay->close_x + 54.0f, lay->close_y + 8.0f, MORALE_TEXT, 18,
                      MORALE_POPUP_Z + 7);
 
@@ -1230,7 +1126,6 @@ static void morale_hud_draw(void *scene, int force) {
   morale_badge_draw(scene, wh, force || bar_dirty);
 }
 
-// ---- dead-unit bookkeeping (avoid double counting) --------------------------------------------------------
 static void *g_dead_seen[32];
 static int g_dead_idx;
 
@@ -1250,22 +1145,6 @@ static void morale_note_active(void) {
   if (g_mission) g_morale_active = 1;
 }
 
-// ---- procCommand delegation -------------------------------------------------------------------------------
-// Delegate to a JP opcode in BattleUnit::procCommand, optionally replacing c->x[2] (params std::string*) with a
-// JP-formatted CSV string for the duration of the call. Wraps the call in g_morale_delegating so that
-// exvkr_h_morale_coeff_up (invoked from BattleCalc::calcAttack / calcMagic) never double-applies morale scaling.
-//
-// Ownership / lifetime (Itanium C++ ABI §3.1.1 — non-trivial copy ctor by-value => pointer passed, CALLER-destroy):
-// Verified by disassembling JP 11.0.0 libgame.so:
-//   * BattleUnit::procCommand (0x13308e8) saves x2 -> x23 at 0x1330938, jumps straight to the sole epilogue
-//     (0x1332900..0x1332938) on `cbz x4, 0x1332900` (0x1330924), and never destroys x23 (x2) or [sp] (p9).
-//   * Every callsite runs inline ~basic_string (ldrb bit0 + bl _ZdlPv@plt) on BOTH [sp] (p9) and x2 immediately
-//     after `bl procCommand`:
-//       - BattleUnit::autoSkill  (0x1330794): 0x1330798..0x13307a4 frees p9, 0x13307a8..0x13307b4 frees x2.
-//       - BattleUnit::procCommand (0x13378d8): 0x13378dc..0x13378f8 frees p9, 0x13378e4..0x1337908 frees x2.
-//       - BattleUnit::nvxSkill   (0x13420e4): 0x13420e8..0x13420f4 frees p9, 0x13420f8..0x1342104 frees x2.
-// Therefore we MUST free `tmp` here (no double-free, even for >22-byte heap strings such as hybrid op=40) and
-// restore `saved_x2` so the original caller destroys its own temporary on return (no leak).
 static int morale_delegate_proc_str(exvkr_ctx *c, uint64_t p9, int jp_op, const char *override_params) {
   uint64_t saved_x2 = c->x[2];
   morale_str tmp;
@@ -1284,7 +1163,6 @@ static int morale_delegate_proc_str(exvkr_ctx *c, uint64_t p9, int jp_op, const 
   return 1;
 }
 
-// ---- CoW per-unit tracking helpers (1017 absorb, 1019 heal reduction, 1014 use limits) --------------------
 static void morale_elem_abs_set(void *unit, uint8_t mask, int turns) {
   int i, free_idx = -1;
   if (!unit || mask == 0 || turns <= 0) return;
@@ -1378,13 +1256,6 @@ static void morale_show_banner(const char *utf8_msg) {
   morale_str_free(&ms);
 }
 
-// Execute one Morale Action step against `tu`, matching GL 9.0.0 BattleUnit::procMoraleBarSkill (@ 0x1c15994):
-//   orig_procCommand(1, op, params, tu, tu, 0, 0, party_idx, safe_p9)
-// Passes `tu` as BOTH caster (x3) and target (x4) so same-side checks (e.g. op 35 vfunc 0x8d0) and self-buffs
-// succeed identically to GL, preserves/clears tu->m_pExecSkill (+0x360 Android / +0x318 iOS), supplies a valid
-// 4-field hit-frame p9 ("0:100:0:0"), and routes standard JP opcodes (< 200) directly to the original trampoline
-// while GL-only opcodes (e.g. 1019) execute via our hooked procCommand entry (which runs our handler then falls
-// through to JP's default epilogue).
 static void morale_exec_step_on_unit(const morale_skill_step *st, void *tu, int party_idx, const void *par_raw,
                                      const void *safe_p9_raw) {
   morale_proc_cmd_fn fn = p_proc_command;
@@ -1409,8 +1280,6 @@ static void morale_exec_step_on_unit(const morale_skill_step *st, void *tu, int 
   *exec_slot = saved_exec;
 }
 
-// Execute a Morale Action skill (Enemy Despair or Player Will) via native BattleUnit::procCommand,
-// then refresh overhead + bottom unit-card status icons immediately after execution.
 static int morale_exec_action_skill(int32_t skill_id, void *caster, int caster_is_player) {
   const morale_action_skill *sk;
   morale_str safe_p9, par_s;
@@ -1431,7 +1300,6 @@ static int morale_exec_action_skill(int32_t skill_id, void *caster, int caster_i
     if (st->target_type == 3) {
       morale_exec_step_on_unit(st, caster, 0, par_s.raw, safe_p9.raw);
     } else {
-      // target_type==1: opposing party; target_type==2 (or other): caster's own party.
       int target_player = (st->target_type == 1) ? !caster_is_player : caster_is_player;
       tparty = morale_get_party(target_player);
       for (i = 0; i < 10; i++) {
@@ -1446,7 +1314,6 @@ static int morale_exec_action_skill(int32_t skill_id, void *caster, int caster_i
   morale_str_free(&safe_p9);
   g_morale_action_busy = 0;
 
-  // Immediately refresh battlefield state icons & bottom status icons.
   if (g_battle_mgr && p_bmgr_update_state_icon) p_bmgr_update_state_icon(g_battle_mgr);
   if (p_bstate_shared && p_bstate_get_mbm && p_mbm_update_status_icon) {
     void *bs = p_bstate_shared();
@@ -1462,7 +1329,7 @@ static void morale_apply_party_ex_bonus(void) {
   if (!g_mission || g_ex_bonus_applied) return;
   morale_battle_resolve();
   pparty = morale_get_party(1);
-  if (!pparty || !morale_party_unit(pparty, 0)) return;  // wait until party units are spawned
+  if (!pparty || !morale_party_unit(pparty, 0)) return;
   if (p_unit_ex_lv) {
     for (i = 0; i < 6; i++) {
       void *u = morale_party_unit(pparty, i);
@@ -1486,7 +1353,6 @@ static void morale_apply_party_ex_bonus(void) {
             ex_only, (int)g_mission->init_offset, g_morale, g_morale_max);
 }
 
-// Evaluate F_MORALE_IN_BATTLE_RULE_MST (types 1, 2, 3, 4) with per-turn dedup bitmask.
 static void morale_eval_in_battle_rules(uint8_t rtype, int cond_val, int caster_is_player) {
   uint8_t i;
   if (!g_mission || !g_morale_active || g_morale_action_busy) return;
@@ -1506,31 +1372,29 @@ static void morale_eval_in_battle_rules(uint8_t rtype, int cond_val, int caster_
   }
 }
 
-// Map standard JP procCommand opcodes to representative buffId for F_MORALE_IN_BATTLE_RULE_MST type 2.
 static int morale_jp_op_to_rule_buff_id(int op) {
   switch (op) {
     case 3:
-      return 1;  // ATK/DEF/MAG/SPR buff (1..4)
+      return 1;
     case 24:
-      return 5;  // ATK/DEF/MAG/SPR break (5..8)
+      return 5;
     case 18:
     case 101:
-      return 11;  // damage mitigation
+      return 11;
     case 7:
-      return 12;  // ailment resist (12..19)
+      return 12;
     case 33:
-      return 23;  // elemental resist (23..30)
+      return 23;
     case 34:
     case 35:
-      return 32;  // elemental imperil (31..38)
+      return 32;
     case 89:
-      return 95;  // stat break resist (95..98)
+      return 95;
     default:
       return 0;
   }
 }
 
-// Check if a unit matches op 1015 conditional filters (p2=roles, p3=series, p4=tribes, p6=is_or).
 static int morale_unit_matches_1015(void *unit, const char *p2, size_t l2, const char *p3, size_t l3, const char *p4,
                                     size_t l4, int is_or) {
   int need_r = morale_amp_has_nonzero(p2, l2);
@@ -1549,11 +1413,6 @@ static int morale_unit_matches_1015(void *unit, const char *p2, size_t l2, const
   return (!need_r || match_r) && (!need_s || match_s) && (!need_t || match_t);
 }
 
-// 1015 (Phase 0 fix + conditional p1..p6):
-// Verified GL 9.0.0 (0x1b9f13c..0x1ba13e0, DamageData::update 0x1b2d2bc):
-//   * target == caster guard prevents multi-target AoE skills from applying morale delta N times.
-//   * total_delta = p0 + match_count * p1 (scoped by p5: 0=both, 1=player, 2=enemy; p6: 0=AND, 1=OR).
-//   * Player caster: pending += total_delta; Enemy caster: pending -= total_delta (clamped 0..g_morale_max).
 static int morale_do_delta(exvkr_ctx *c, uint64_t p9) {
   const void *params = (const void *)(uintptr_t)c->x[2];
   void *caster = (void *)(uintptr_t)c->x[3];
@@ -1562,8 +1421,8 @@ static int morale_do_delta(exvkr_ctx *c, uint64_t p9) {
   const char *s = params ? exvkr_str_data(params, &len) : NULL;
   int p0 = 0, p1 = 0, p5 = 0, p6 = 0, is_player, match_cnt = 0;
 
-  if (!g_morale_active) return 1;  // non-CoW: 1015 morale delta is a clean no-op
-  if (caster && target && target != caster) return 1;  // GL target == caster guard
+  if (!g_morale_active) return 1;
+  if (caster && target && target != caster) return 1;
   if (!s || len == 0 || len > 4096) {
     s = p9 ? exvkr_str_data((const void *)(uintptr_t)p9, &len) : NULL;
   }
@@ -1608,8 +1467,6 @@ static int morale_do_delta(exvkr_ctx *c, uint64_t p9) {
   return 1;
 }
 
-// 1014: per-battle use limit enforcement ("skill_id,cmd_type,max_uses,alt_uses,...").
-// Tracks uses per (caster, skill_id); once used >= limit, locks the skill via BattleUnit::addSkillIntervalData.
 static int morale_do_use_count(exvkr_ctx *c) {
   const void *params = (const void *)(uintptr_t)c->x[2];
   void *caster = (void *)(uintptr_t)c->x[3];
@@ -1651,7 +1508,6 @@ static int morale_do_use_count(exvkr_ctx *c) {
   return 1;
 }
 
-// 1017: 10-param elemental damage -> HP absorb ("fire,ice,ltg,wat,wnd,ear,lgt,drk,turns,stack").
 static int morale_do_elem_absorb(exvkr_ctx *c) {
   const void *params = (const void *)(uintptr_t)c->x[2];
   void *target = (void *)(uintptr_t)c->x[4];
@@ -1667,7 +1523,6 @@ static int morale_do_elem_absorb(exvkr_ctx *c) {
   return 1;
 }
 
-// 1019: 4-param healing reduction ("pct,dispellable,turns,stack").
 static int morale_do_heal_reduce(exvkr_ctx *c) {
   const void *params = (const void *)(uintptr_t)c->x[2];
   void *target = (void *)(uintptr_t)c->x[4];
@@ -1682,7 +1537,6 @@ static int morale_do_heal_reduce(exvkr_ctx *c) {
   return 1;
 }
 
-// 1021: 8-param active buff / skill cooldown turn modification ("dir,base_turns,kind,ids,step,div,cap,mode").
 static int morale_do_turn_mod(exvkr_ctx *c) {
   const void *params = (const void *)(uintptr_t)c->x[2];
   void *caster = (void *)(uintptr_t)c->x[3];
@@ -1704,7 +1558,6 @@ static int morale_do_turn_mod(exvkr_ctx *c) {
   morale_battle_resolve();
 
   if (kind == 1) {
-    // Active buff/debuff remaining turn adjustment
     if (p_get_buff_list && p_buff_count && p_buff_get && p_buff_id && p_buff_get_turn && p_buff_set_turn) {
       void *bl = p_get_buff_list(target);
       if (bl) {
@@ -1725,7 +1578,6 @@ static int morale_do_turn_mod(exvkr_ctx *c) {
         }
       }
     }
-    // Sync our tracked 1019 (buffId 5009) and 1017 (buffId 5001..5008) entries when referenced.
     if (!has_ids || morale_amp_contains(f3, l3, 5009)) {
       for (i = 0; i < MORALE_MAX_UNIT_SLOTS; i++) {
         if (g_heal_red[i].unit == target && g_heal_red[i].turns > 0) {
@@ -1749,7 +1601,6 @@ static int morale_do_turn_mod(exvkr_ctx *c) {
       }
     }
   } else {
-    // Skill cooldown (interval) adjustment
     if (!has_ids) {
       if (dir == 1 && p_dec_interval_cmd) p_dec_interval_cmd(target, turns);
     } else if (p_get_interval) {
@@ -1760,8 +1611,6 @@ static int morale_do_turn_mod(exvkr_ctx *c) {
         if (!morale_amp_int(f3, l3, i, &sid) || sid <= 0) continue;
         iv = p_get_interval(target, sid);
         if (iv) {
-          // Verified on both Android (0x136322c/0x13631f8) & iOS (0x10057b970/0x10057b988):
-          // SkillIntervalData::getRestTurn = vtable+0x20, setRestTurn = vtable+0x28.
           void **vt = *(void ***)iv;
           if (vt && vt[4] && vt[5]) {
             int cur = ((morale_int_p_fn)vt[4])(iv);
@@ -1779,7 +1628,6 @@ static int morale_do_turn_mod(exvkr_ctx *c) {
   return 1;
 }
 
-// 1027: 11-param conditional skill unlock (GL 0x1ba3ba0 -> JP native setBuff(203, 1, str, p2, p9, p10+i, nullptr)).
 static int morale_do_cond_unlock(exvkr_ctx *c) {
   const void *params = (const void *)(uintptr_t)c->x[2];
   void *target = (void *)(uintptr_t)c->x[4];
@@ -1808,7 +1656,6 @@ static int morale_do_cond_unlock(exvkr_ctx *c) {
   morale_csv_int(s, len, 10, &src_p10);
   turns = morale_clampi(turns, 1, 99);
 
-  // Target filter (p4 inc roles, p5 inc subcats, p6 exc subcats, p7 inc unit/series, p8 exc unit/series).
   {
     int need_f4 = morale_amp_has_nonzero(f4, l4);
     int need_f5 = morale_amp_has_nonzero(f5, l5);
@@ -1849,10 +1696,6 @@ static int morale_do_cond_unlock(exvkr_ctx *c) {
   return 1;
 }
 
-// 1016 ("base,dtype,stat,step,div,cap,mode") and 1024 ("base,0,100:0,step:0,div,cap,mode"):
-// Compute the exact morale-scaled power and pass a JP-compatible params string to JP 1 (physical),
-// JP 15 (magic), or JP 40 (hybrid).
-// Note: BattleUnit::procCommand reads params from c->x[2] (NOT p9, which is the hit-frame string).
 static int morale_do_damage(exvkr_ctx *c, uint64_t p9, int op) {
   const void *params = (const void *)(uintptr_t)c->x[2];
   void *caster = (void *)(uintptr_t)c->x[3];
@@ -1887,7 +1730,6 @@ static int morale_do_damage(exvkr_ctx *c, uint64_t p9, int op) {
   return morale_delegate_proc_str(c, p9, jp_op, buf);
 }
 
-// 1018 ("base_hp,step_hp,div,cap,mode,turns,flag") -> JP 127 ("<hp>,<turns>,1", BattleUnit::setBarrierBuff).
 static int morale_do_barrier(exvkr_ctx *c, uint64_t p9, int op) {
   const void *params = (const void *)(uintptr_t)c->x[2];
   void *caster = (void *)(uintptr_t)c->x[3];
@@ -1915,7 +1757,6 @@ static int morale_do_barrier(exvkr_ctx *c, uint64_t p9, int op) {
   return morale_delegate_proc_str(c, p9, MORALE_JP_BARRIER_OP, buf);
 }
 
-// 1003 ("0,100" / "0,20" / "0,50") -> JP 125 ("<val>,<val>", LB gauge recovery).
 static int morale_do_lb_charge(exvkr_ctx *c, uint64_t p9, int op) {
   const void *params = (const void *)(uintptr_t)c->x[2];
   int p0 = 0, p1 = 0, fill;
@@ -1932,7 +1773,6 @@ static int morale_do_lb_charge(exvkr_ctx *c, uint64_t p9, int op) {
   return morale_delegate_proc_str(c, p9, MORALE_JP_LB_OP, buf);
 }
 
-// ---- passive 10007 / 10002 / 10006 evaluation -------------------------------------------------------------
 static void morale_eval_unit_passives(void *unit) {
   int i, is_player, turn_seq;
   if (!unit || morale_unit_is_dead(unit)) return;
@@ -1940,8 +1780,6 @@ static void morale_eval_unit_passives(void *unit) {
   is_player = morale_unit_is_player(unit);
   turn_seq = is_player ? g_morale_turn_seq : g_morale_enemy_turn_seq;
 
-  // 10007: morale % threshold skill unlock -> JP native setBuff(203, 1, "0,2,<skill>,1", 1, 1, src, nullptr)
-  // Guarded per-slot by applied_turn == turn_seq so 60~120Hz BattleUnit::checkPassiveBuff never spams setBuff.
   if (g_morale_active && p_set_buff && g_npass_10007 > 0 &&
       (g_p10007_done_tp != g_morale_turn_seq || g_p10007_done_te != g_morale_enemy_turn_seq ||
        g_p10007_done_m != g_morale)) {
@@ -1973,7 +1811,6 @@ static void morale_eval_unit_passives(void *unit) {
     }
   }
 
-  // 10002: partner unit present -> auto-cast self skill once per battle
   if (g_pass_10002_pending > 0 && !g_morale_action_busy && p_ab_mst_shared && p_dict_obj_key && p_unit_auto_skill) {
     for (i = 0; i < g_npass_10002; i++) {
       morale_pass_10002_slot *p = &g_pass_10002[i];
@@ -2010,7 +1847,6 @@ static void morale_eval_unit_passives(void *unit) {
     }
   }
 
-  // 10006: passive buff grant ("buff1&buff2,value,turns,hp_pct,mode,cond")
   if (g_pass_10006_pending > 0 && p_set_buff) {
     for (i = 0; i < g_npass_10006; i++) {
       morale_pass_10006_slot *p = &g_pass_10006[i];
@@ -2035,7 +1871,6 @@ static void morale_eval_unit_passives(void *unit) {
   }
 }
 
-// ---- hooks ------------------------------------------------------------------------------------------------
 int exvkr_h_morale_battle_init(exvkr_ctx *c) {
   void *bmgr = (void *)(uintptr_t)c->x[0];
   void *scene = (void *)(uintptr_t)c->x[1];
@@ -2092,7 +1927,6 @@ int exvkr_h_morale_battle_init(exvkr_ctx *c) {
   g_nlogged = 0;
   memset(g_dead_seen, 0, sizeof g_dead_seen);
   g_dead_idx = 0;
-  // Detach (if still parented to MORALE_LAYER) and release any retained HUD nodes from a previous battle.
   morale_hud_clear();
   g_scene = scene;
   if (g_mission) morale_apply_party_ex_bonus();
@@ -2101,9 +1935,6 @@ int exvkr_h_morale_battle_init(exvkr_ctx *c) {
   return 0;
 }
 
-// CoW Fix #3A: Execute queued Enemy Despair skills safely inside BattleScene::loopBattle (at most ONE skill
-// per tick once DamageList::getCount()==0 && BishamonDataList::getCount(true)==0, matching GL 9.0.0 states
-// 0x60->0x61->0x08 and MoraleBarManager::useNextEnemySkill @ 0x239a768).
 static void morale_tick_enemy_despair(void) {
   int now_turn = 2, dmg_cnt = 0, bish_cnt = 0, state, cnt, idx, k;
   int32_t th[8];
@@ -2230,8 +2061,6 @@ int exvkr_h_morale_scene_dtor(exvkr_ctx *c) {
   return 0;
 }
 
-// Verified in JP 11.0.0 libgame.so: BattleParty::initTurn (0x13de850) is called at battle start
-// (BattleScene::initBattle 0x161cf9c) and on every turn transition (BattleManager::changeNextTurn 0x1423d2c).
 int exvkr_h_morale_init_turn(exvkr_ctx *c) {
   void *party = (void *)(uintptr_t)c->x[0];
   int is_enemy_party = 0;
@@ -2240,7 +2069,6 @@ int exvkr_h_morale_init_turn(exvkr_ctx *c) {
   morale_battle_resolve();
   if (g_mission && !g_ex_bonus_applied) morale_apply_party_ex_bonus();
 
-  // Finalize pending -> displayed (clears yellow preview bar)
   g_morale = g_morale_pending;
   g_hud_morale = -1;
   g_hud_ready_cnt = -1;
@@ -2271,17 +2099,14 @@ int exvkr_h_morale_init_turn(exvkr_ctx *c) {
     g_despair_wait_ticks = 0;
   }
 
-  // Tick down 1017/1019 turn counters for units on the party beginning its turn.
   morale_tick_unit_effects(!is_enemy_party);
 
-  // Tick down Player Will cooldowns on player turn start for BOTH CoW and non-CoW (GL default set).
   if (!is_enemy_party && g_morale_active) {
     int wcnt = 0;
     morale_get_wills(&wcnt);
     for (i = 0; i < (uint8_t)wcnt && i < 8; i++) {
       if (g_will_cd[i] > 0) g_will_cd[i]--;
     }
-    // Refresh morale-threshold 10007 unlocks for living player units on player turn start.
     if (g_npass_10007 > 0) {
       int k;
       for (k = 0; k < 6; k++) {
@@ -2292,8 +2117,6 @@ int exvkr_h_morale_init_turn(exvkr_ctx *c) {
     }
   }
 
-  // CoW Fix #3A: ONLY decrement Enemy Despair cooldowns and arm the per-turn loopBattle queue here
-  // (matching GL 9.0.0 MoraleBarManager::updateSkillTurn; GL NEVER fires Enemy Despair inside initTurn).
   if (g_mission && g_morale_active && is_enemy_party) {
     for (i = 0; i < g_mission->despair_cnt && i < 8; i++) {
       if (g_despair_cd[i] > 0) g_despair_cd[i]--;
@@ -2323,23 +2146,14 @@ int exvkr_h_morale_init_dead(exvkr_ctx *c) {
   return 0;
 }
 
-// BattleUnit::procCommand verified ABI (JP Android 0x13308e8; static member, no `this`):
-//   w0 = target_type (1..6), w1 = opcode (process_type_id),
-//   x2 = params std::string* (CSV Ha9G5sCS), x3 = caster BattleUnit*, x4 = target BattleUnit*,
-//   w5 = is_check bool, w6 = bool, w7 = int,
-//   [sp] = p9 std::string* (hit-frame/timing string, single 8-byte stack slot).
-// Standard JP opcodes (including op 140 ValidateCmdBNegateUnitBadStateResist) fall through (return 0)
-// so the stub restores [sp] and the original runs with p9 intact.
 int exvkr_h_morale_proc_command(exvkr_ctx *c) {
   int op = (int)c->x[1];
   int act = morale_op_action(op);
   uint64_t p9;
   if (act == MORALE_ACT_FALLTHROUGH) {
-    // Dispel (JP op 59) clears dispellable op 1019 healing reduction on target.
     if (op == 59) {
       morale_heal_red_dispel((void *)(uintptr_t)c->x[4]);
     }
-    // Evaluate F_MORALE_IN_BATTLE_RULE_MST (type 1 heal/MP, type 2 buff/debuff, type 3 ailment).
     if (g_mission && g_morale_active && !g_morale_action_busy) {
       int is_player = morale_unit_is_player((void *)(uintptr_t)c->x[3]);
       int rule_bid = morale_jp_op_to_rule_buff_id(op);
@@ -2353,16 +2167,11 @@ int exvkr_h_morale_proc_command(exvkr_ctx *c) {
       EXVKR_LOG("JP_MORALE jp-op=%d target=%d caster=%p params=%.*s", op, (int)c->x[0],
                 (void *)(uintptr_t)c->x[3], (int)(plen > 48 ? 48 : plen), pstr ? pstr : "");
     }
-    return 0;  // standard JP opcode: run the original (p9 stack slot intact)
+    return 0;
   }
-  // Dry-run check (w5 is_check == true): apply no side effects and fall through cleanly to original procCommand.
   if (c->x[5] & 1u) return 0;
 
-  // CoW Fix #3B: For non-delegated GL-only opcodes (>= 1000, verified above JP's max switch case 0xb0=176),
-  // return 0 after executing our handler so the original procCommand runs JP's harmless default case ->
-  // 0x1332888 BattleUnit::checkReserveState() epilogue with p9 intact. Delegated opcodes (1016/1024/1018/1003)
-  // already invoke orig_procCommand via morale_delegate_proc_str and return 1.
-  p9 = c->sp ? *(const uint64_t *)(uintptr_t)c->sp : 0;  // p9 std::string* at the site's [sp]
+  p9 = c->sp ? *(const uint64_t *)(uintptr_t)c->sp : 0;
   {
     int non_delegated_ret = morale_op_should_run_orig_epilogue(op) ? 0 : 1;
     switch (act) {
@@ -2393,8 +2202,6 @@ int exvkr_h_morale_proc_command(exvkr_ctx *c) {
       case MORALE_ACT_RESONANCE_A:
       case MORALE_ACT_RESONANCE_B:
       case MORALE_ACT_TIER_BUFF:
-        // JP 84 (Runic), 68 (Berserk), and 73 (skill-ID mod buff) have incompatible param layouts with GL
-        // 1022/1023/1028..1030; fall through with original op >= 1000 so JP's default epilogue runs safely.
         morale_note_active();
         if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE op=%d consumed safely (gl-only buff)", op);
         return non_delegated_ret;
@@ -2410,9 +2217,7 @@ int exvkr_h_morale_set_passive(exvkr_ctx *c) {
   int op = (int)c->x[2];
   const void *params = (const void *)(uintptr_t)c->x[3];
   int act = morale_passive_action(op);
-  if (act == MORALE_PASS_FALLTHROUGH) return 0;  // standard JP passive: run the original
-  // Only CoW / morale-enabled missions (g_mission != NULL) activate the Morale HUD; non-CoW battles keep
-  // g_morale_active = 0 while still translating GL passives/leader skills with 0 morale bonus.
+  if (act == MORALE_PASS_FALLTHROUGH) return 0;
   morale_note_active();
   switch (act) {
     case MORALE_PASS_TDH:
@@ -2516,18 +2321,14 @@ int exvkr_h_morale_check_passive(exvkr_ctx *c) {
   if (unit && (need_10007 || g_pass_10002_pending > 0 || g_pass_10006_pending > 0)) {
     morale_eval_unit_passives(unit);
   }
-  return 0;  // run the original passive buff/check pass
+  return 0;
 }
 
 int exvkr_h_morale_coeff_up(exvkr_ctx *c) {
   void *unit;
-  // Delegated 1016/1024/1018/1003 already baked morale scaling into their JP params; suppress any extra
-  // coefficient bonus when BattleCalc::calcAttack / calcMagic calls getCoefficientUp during delegation.
   if (g_morale_delegating > 0) return 0;
-  // c->x[0] is `this` (BattleUnit*) on entry, but exvkr_call_orig overwrites x0 with the int return value of
-  // getCoefficientUp. Save the unit pointer FIRST, then post-process the return in x0.
   unit = (void *)(uintptr_t)c->x[0];
-  exvkr_call_orig(c, morale_coeff_up);  // x0 <- int result of BattleUnit::getCoefficientUp
+  exvkr_call_orig(c, morale_coeff_up);
   if (g_morale_active) {
     int is_player = morale_unit_is_player(unit);
     int bonus = morale_coeff_bonus(g_morale_active, g_morale_delegating, g_morale, g_morale_max, is_player);
@@ -2536,7 +2337,6 @@ int exvkr_h_morale_coeff_up(exvkr_ctx *c) {
   return 1;
 }
 
-// Phase 3: BattleUnit::incHp(int64_t amount) attach hook — enforces op 1019 healing reduction.
 int exvkr_h_morale_inc_hp(exvkr_ctx *c) {
   void *unit = (void *)(uintptr_t)c->x[0];
   int64_t amt = (int64_t)c->x[1];
@@ -2549,8 +2349,6 @@ int exvkr_h_morale_inc_hp(exvkr_ctx *c) {
   return 0;
 }
 
-// Phase 3: BattleUnit::decHp(DamageData*) replace hook — enforces op 1017 elemental damage -> HP absorb
-// and evaluates F_MORALE_IN_BATTLE_RULE_MST type 4 (attacking enemy elemental weakness).
 int exvkr_h_morale_dec_hp(exvkr_ctx *c) {
   void *target = (void *)(uintptr_t)c->x[0];
   void *dd = (void *)(uintptr_t)c->x[1];
@@ -2560,7 +2358,6 @@ int exvkr_h_morale_dec_hp(exvkr_ctx *c) {
   if (!target || !dd) return 0;
   morale_battle_resolve();
 
-  // Check op 1017 element absorb first.
   mask = morale_elem_abs_get(target);
   if (mask != 0 && p_dd_is_elem && p_dd_get_dmg) {
     for (elem = 1; elem <= 8; elem++) {
@@ -2569,14 +2366,13 @@ int exvkr_h_morale_dec_hp(exvkr_ctx *c) {
         if (dmg > 0) {
           if (p_dd_set_dmg) p_dd_set_dmg(dd, 0);
           if (p_unit_inc_hp) p_unit_inc_hp(target, dmg);
-          return 1;  // absorbed as HP recovery; skip decHp completely
+          return 1;
         }
         break;
       }
     }
   }
 
-  // Evaluate F_MORALE_IN_BATTLE_RULE_MST type 4 (player hits enemy's elemental weakness).
   if (g_mission && g_morale_active && !g_morale_action_busy && !morale_unit_is_player(target) && p_dd_is_elem &&
       p_unit_elem_resist) {
     void *attacker = p_dd_get_act_unit ? p_dd_get_act_unit(dd) : NULL;
@@ -2590,10 +2386,9 @@ int exvkr_h_morale_dec_hp(exvkr_ctx *c) {
     }
   }
 
-  return 0;  // run original BattleUnit::decHp
+  return 0;
 }
 
-// ---- touch helpers & BattleScene modal popup / bar tap hooks ----------------------------------------------
 static void morale_stop_touch(void *event) {
   if (event && (uintptr_t)event > 0x10000) *(uint8_t *)((char *)event + 0x28) = 1;
 }
@@ -2608,7 +2403,6 @@ static void morale_touch_point(void *touch, float *x, float *y) {
   *y = *(const float *)((const char *)touch + 0x38);
 }
 
-// Accurate resolution/notch/ScrlLayer-aware node hit-test using JP/iOS CommonUtils::isTouchObject(Node*, 6f).
 static int morale_node_hit(int layer_id, void *node, void *touch) {
   float px, py, lx = 0.0f, ly = 0.0f;
   void *layer, *sl;
@@ -2635,7 +2429,6 @@ static int morale_bar_hit(void *touch) {
     if (morale_node_hit(MORALE_LAYER, g_fb_nodes[FB_PANEL], touch)) return 1;
     return 0;
   }
-  // Fallback bounding box if CommonUtils::isTouchObject symbol is unavailable.
   {
     float px, py, oy, bx, by, bw, bh;
     int wh = p_wh ? p_wh() : 1136;
@@ -2714,7 +2507,6 @@ int exvkr_h_morale_battle_touch_ended(exvkr_ctx *c) {
     return 1;
   }
 
-  // Popup is open: determine tapped row, close button, or outside panel.
   {
     int hit_row = -1;
     int hit_close = 0;
@@ -2768,7 +2560,6 @@ int exvkr_h_morale_battle_touch_ended(exvkr_ctx *c) {
             g_will_cd[idx] = act->cooldown;
             g_hud_ready_cnt = -1;
             if (p_play_ok_se) p_play_ok_se(scene, 1);
-            // "<skill_name> 발동!"
             snprintf(bmsg, sizeof bmsg, "%s \xEB\xB0\x9C\xEB\x8F\x99!",
                      (wt && wt->name_ko) ? wt->name_ko : "\xEC\x95\x84\xEA\xB5\xB0\xEC\x9D\x98 \xEC\x9D\x98\xEC\xA7\x80");
             morale_show_banner(bmsg);
@@ -2778,13 +2569,11 @@ int exvkr_h_morale_battle_touch_ended(exvkr_ctx *c) {
           }
         } else if (cd > 0) {
           char bmsg[64];
-          // "남은 쿨다운 N턴"
           snprintf(bmsg, sizeof bmsg, "\xEB\x82\xA8\xEC\x9D\x80 \xEC\xBF\xA8\xEB\x8B\xA4\xEC\x9A\xB4 %d\xED\x84\xB4", cd);
           morale_show_banner(bmsg);
         } else {
           char bmsg[64];
           int req_pct = morale_pct((int)act->threshold, g_morale_max);
-          // "사기 XX% 이상 필요"
           snprintf(bmsg, sizeof bmsg, "\xEC\x82\xAC\xEA\xB8\xB0 %d%% \xEC\x9D\xB4\xEC\x83\x81 \xED\x95\x84\xEC\x9A\x94",
                    req_pct);
           morale_show_banner(bmsg);
@@ -2798,9 +2587,6 @@ int exvkr_h_morale_battle_touch_ended(exvkr_ctx *c) {
   return 1;
 }
 
-// ---- F_MORALE_BONUS_RULE_MST passive stat bonus (+1% per +5% morale above 100%, up to +20% at 200%) -------
-// Base stat vtable offsets verified identical on Android JP 11.0.0 and iOS Mach-O:
-//   getBaseAtk = +0x910, getBaseDef = +0x918, getBaseIntl = +0x920, getBaseMnd = +0x928.
 static void morale_post_total_stat(exvkr_ctx *c, void *unit, int is_buff, size_t base_vtable_off) {
   int bonus_pct;
   int64_t total, base;

@@ -1,10 +1,6 @@
 [
-  {"handler": "vc_guard_update_object", "symbol": "_ZN22UserVisionCardInfoList12updateObjectEP18UserVisionCardInfo", "kind": "replace", "expect": "0xf81d0ff5",
-   "note": "jp_vc_guard.js:54 (A) replace, never runs the original"},
-  {"handler": "vc_guard_add_user_vc_object", "symbol": "_ZN22UserVisionCardInfoList15addUserVcObjectEP18UserVisionCardInfoRKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", "kind": "attach", "expect": "0xa9be4ff4",
-   "note": "jp_vc_guard.js:70 (B) onEnter retains args[1]"},
-  {"handler": "vc_guard_resp_ctor", "symbol": "_ZN26UserVisionCardInfoResponseC1Ev", "kind": "replace", "expect": "0xf81e0ff3",
-   "note": "jp_vc_guard.js:80 (C) onLeave -> replace + call_orig + write +0x24 = 1"},
-  {"handler": "vc_guard_set_layout_base_card", "symbol": "_ZN22VisionCardMixMainScene17setLayoutBaseCardEv", "kind": "attach", "expect": "0xd10643ff",
-   "note": "jp_vc_guard.js:92 (D) onEnter rebinds baseCard / restores its vptr"}
+  {"handler": "vc_guard_update_object", "symbol": "_ZN22UserVisionCardInfoList12updateObjectEP18UserVisionCardInfo", "kind": "replace", "expect": "0xf81d0ff5"},
+  {"handler": "vc_guard_add_user_vc_object", "symbol": "_ZN22UserVisionCardInfoList15addUserVcObjectEP18UserVisionCardInfoRKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE", "kind": "attach", "expect": "0xa9be4ff4"},
+  {"handler": "vc_guard_resp_ctor", "symbol": "_ZN26UserVisionCardInfoResponseC1Ev", "kind": "replace", "expect": "0xf81e0ff3"},
+  {"handler": "vc_guard_set_layout_base_card", "symbol": "_ZN22VisionCardMixMainScene17setLayoutBaseCardEv", "kind": "attach", "expect": "0xd10643ff"}
 ]

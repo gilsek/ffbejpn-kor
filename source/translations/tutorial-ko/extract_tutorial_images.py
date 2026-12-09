@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""JP FFBE 11.0.0 계열 패키지에서 튜토리얼 관련 이미지를 찾아 images_ja/ 로 복사한다.
-
-읽기 전용. 원본 패키지/폴더는 수정하지 않고, 새 파일은 translations/tutorial-ko/ 아래에만 쓴다.
-
-사용:
-    python -I translations/tutorial-ko/extract_tutorial_images.py
-    python -I translations/tutorial-ko/extract_tutorial_images.py --no-assetpack
-
-결과:
-    translations/tutorial-ko/images_ja/...            복사본
-    translations/tutorial-ko/images_manifest.csv      src_path,dst_name,width,height,md5,guess_menu_item
-"""
 import argparse
 import csv
 import hashlib
@@ -52,7 +40,6 @@ except Exception:  # pragma: no cover
 
 ROWS = []
 
-# ---------------------------------------------------------------- helpers
 
 
 def md5(data: bytes) -> str:
@@ -60,7 +47,6 @@ def md5(data: bytes) -> str:
 
 
 def image_size(data: bytes):
-    """PNG/JPEG 바이트에서 (w,h). 그 외/실패는 (0,0)."""
     if Image is not None:
         try:
             with Image.open(io.BytesIO(data)) as im:
@@ -160,7 +146,6 @@ def cpk_copy(c: cpk.Cpk, member: str, src_label: str, dst_rel: str, guess=None):
     return False
 
 
-# ---------------------------------------------------------------- atlas slicing
 
 ATLAS_TARGETS = [
     (
@@ -223,10 +208,6 @@ def slice_atlases():
             )
         print(f"  sliced {plist_member}")
 
-
-# ---------------------------------------------------------------- sources
-
-
 def do_apk_resources():
     print("[A] inputs/jp1100/base/assets/cpk/resources.cpk")
     c = cpk_load(APK_RESOURCES)
@@ -266,8 +247,6 @@ def do_assetcpack():
 
         targets = [
             ("/assets/uieffect1.cpk", ["tutorial_animation.png", "tutorial_animation.ssbp"], "assetpack_11_1_2/uieffect1"),
-            # tuto.cpk 는 user_string=CRI_CFATTR 로 암호화되어 있어(cricodecs가 복호화 못 함)
-            # tuto_close_btn.png 한 장뿐이므로 제외한다. SOURCES.md 참고.
         ]
         tmpdir = Path(tempfile.mkdtemp(prefix="tuto_cpk_"))
         try:

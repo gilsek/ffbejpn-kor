@@ -1,11 +1,3 @@
-"""영문판 APK 한국어 CPK(assets/cpk/ko/sd/resources/resources_pretutorial.cpk) 스프라이트 목록.
-
-usage: python -I -X utf8 tools/catalog_gl_ko_sprites.py [--jp-apk build/out/jp_shop/q1-apk/base.apk]
-입력: inputs/global900_ko_cpk/ (list_cpk.py로 푼 것, plist는 CRILAYLA 압축)
-출력: build/out/gl_ko/frames/<atlas>/<frame>.png, build/out/gl_ko/catalog.json,
-      build/out/gl_ko/sheet_<atlas>_<n>.png (번호 붙인 확인용 시트)
-catalog 항목: atlas, frame, size, jp(같은 이름 프레임의 JP 아틀라스·크기 목록), pinned(labels_manifest에 있음)
-"""
 import argparse, io, json, plistlib, sys, types, zipfile
 from pathlib import Path
 

@@ -1,52 +1,17 @@
-"""JP-only safe refusal answers for the awakening (★ / NV / NV+) and fusion (UnitMix) requests,
-installed from jp_compat.install() alongside jp_unit_fixes.
 
-Rules taken from the JP offline server (build/out/lapis_audit/cmp/lapis_full/lapis/server):
-  * handlers/unit.py:459 _refused_safely -- an awakening refusal must still carry the result node:
-    UnitEnhanceClassUpConnectScene::updateEvent runs the result scene whatever the answer, and it
-    crashed on a missing new unit (L gate 2026-10-14). The node names NO unit to remove
-    (og2GHy49 = ""), keeps the requested unit as the "new" one (5u7VYNEX), and the account's record
-    for that unit rides in the incremental group (8gSkPD6b) when the unit exists (unit.py:468-473).
-    The empty old id is what the client hook keys on to skip the scene (jp_stage20.js
-    classUpConnectEnd), so only that shape keeps a refused awakening from the old crash.
-  * handlers/unit.py:312 _restore -- the client takes every material of a fusion out of its own unit
-    list BEFORE it asks (UnitMixAutoSelectConnectScene::removeElemUnitInfo, from initialize), so a
-    refusal that does not give them back leaves them gone on the screen until the game is restarted
-    (tester report 2026-11-04). L answers a refused fusion with those records in 8gSkPD6b and with
-    the MessageState error -- M's envelope has NO MessageState field, so M answers with the same
-    "nothing changed" result node its success path reads (no Qic38SuC: unit_mix_keys MIX_LV_INFO is
-    only sent when a level changed, handlers/unit.py:302).
+CLASS_UP_REQUEST = 'zf49XKg8'
+NV_CLASS_UP_REQUEST = 'Pf5C8xjJ'
+NVP_CLASS_UP_REQUEST = 'V8GtMQ2q'
+VC_MIX_REQUEST = '5J14x3Qz'
 
-The engine (ffbe_offline_modfix upstream) is NOT edited. install(server) wraps:
-  * exvius_actions.HANDLERS['zf49XKg8']             UnitClassUpRequest   (★, tag sWc7EH69)
-  * exvius_actions[_shops].HANDLERS['Pf5C8xjJ']      UnitNvClassUpRequest (tag 6U5w20zk)
-  * exvius_actions[_shops].HANDLERS['V8GtMQ2q']      UnitNvpClassUpRequest(tag 6U5w20zk)
-  * ffbe_player / ffbe_pipeline .serve_unit_mix      UnitMixRequest       (tag f08du6EW)
+CLASS_UP_TAG = 'sWc7EH69'
+NV_CLASS_UP_TAG = '6U5w20zk'
+MIX_GROUP = 'f08du6EW'
+VC_MIX_TAG = 'oh5yce1m'
 
-A wrapper only fills what the engine left out: a reply that already carries its result tag is
-returned untouched, and NO refusal of ★ / UnitMix adds a player group -- a full B71MekS8 roster
-replacement is what freed the units a scene was holding on the conversion screen (device
-2026-11-16 10:43 and 15:08, see jp_unit_fixes). The NV/NV+ refusal reply already carries the full
-groups today (exvius_actions_shops._action -> _reply), the same shape its success path sends; that
-is left exactly as it was and only the missing result tag is added.
-"""
+UNIT_ADD_TAG = '8gSkPD6b'
+USER_INFO_TAG = 'LhVz6aD2'
 
-CLASS_UP_REQUEST = 'zf49XKg8'        # UnitClassUpRequest (m_handlers.txt:93)
-NV_CLASS_UP_REQUEST = 'Pf5C8xjJ'     # UnitNvClassUpRequest (m_handlers.txt:96)
-NVP_CLASS_UP_REQUEST = 'V8GtMQ2q'    # UnitNvpClassUpRequest (m_handlers.txt:97)
-VC_MIX_REQUEST = '5J14x3Qz'          # VisionCardMixRequest (exvius_actions_shops.py:1425)
-
-CLASS_UP_TAG = 'sWc7EH69'            # request AND result tag of the ★ awakening (class_up_keys REQ_TAG)
-NV_CLASS_UP_TAG = '6U5w20zk'         # request AND result tag of both NV awakenings (class_up_keys NV_REQ_TAG)
-MIX_GROUP = 'f08du6EW'               # UnitMixRequest / UnitMixResponse (unit_mix_keys REQ_TAG == MIX_TAG)
-VC_MIX_TAG = 'oh5yce1m'              # VisionCardMixRequest / VisionCardMixResponse
-
-UNIT_ADD_TAG = '8gSkPD6b'            # UserUnitInfoList updateObject: incremental unit records
-USER_INFO_TAG = 'LhVz6aD2'           # UserInfoResponse
-
-# MessageResponse (bCf65yoK) — triggers GameScene::checkResponseMessage() -> VisionCardMixConnectScene::
-# noticeOK(-4000) -> onErrorBack() (returns cleanly to VisionCardMixMainScene instead of entering
-# VisionCardMixDirectionScene with an empty UserVisionCardMixResult -> NULL SIGSEGV).
 MESSAGE_TAG = 'bCf65yoK'
 MSG_TYPE_FIELD = 'D8aznm56'
 MSG_CMD_FIELD = '5oHZM9zK'
@@ -55,20 +20,16 @@ MSG_URL_FIELD = '8o6GLMTw'
 MSG_TYPE_ERROR = '1'
 MSG_CMD_BACK = '2'
 
-# VisionCardMixRequest fields
 VC_BASE = 'gXb32xzQ'
 VC_MATERIALS = 'iUeA3z71'
 
-# UserUnitClassUpResult / UnitClassUpResponse fields (class_up_keys.py, mirrored by M's success rows:
-# exvius_actions.py:120, exvius_actions_shops.py:778)
-RES_UNIT = 'og2GHy49'                # setUserUnitId: the scene removes this unit
-RES_UNIT_NEW = '5u7VYNEX'            # setUserUnitIdNew: the awakened unit's id
-RES_ELEMS = 'KCk8u0am'               # setElemInfo (the materials used)
-RES_ELEM_UNITS = 'WbGYcN17'          # setElemUnitInfo (also UnitMixRequest's materials CSV)
-RES_ALT_ELEMS = '02CI3bpE'           # setAltElemInfo
-RES_ALL_KIGEN = 'p9Xj4Anc'           # setAllKigenUseFlg
+RES_UNIT = 'og2GHy49'
+RES_UNIT_NEW = '5u7VYNEX'
+RES_ELEMS = 'KCk8u0am'
+RES_ELEM_UNITS = 'WbGYcN17'
+RES_ALT_ELEMS = '02CI3bpE'
+RES_ALL_KIGEN = 'p9Xj4Anc'
 
-# UnitMixResponse fields (unit_mix_keys.py; M's own success row: ffbe_player.py:723-730)
 MIX_BASE = 'og2GHy49'
 MIX_MATERIALS = 'WbGYcN17'
 MIX_GIL = '7UR4J2SE'
@@ -86,11 +47,6 @@ def _note(message):
 
 
 def _class_up_refusal(out, req, tag):
-    """The engine's refusal reply plus the unchanged result node L's awakening scenes survive.
-
-    A reply that already carries `tag` (the success path, or an answer filled elsewhere) is
-    returned untouched. No player group is added: the refusal must not replace the roster.
-    """
     import exvius_actions as ea
     from ffbe_state import State
     if isinstance(out, dict) and out.get(tag):
@@ -98,14 +54,12 @@ def _class_up_refusal(out, req, tag):
     node = ea._node(req, tag) or {}
     old = str(node.get(RES_UNIT, '') or '')
     answer = dict(out) if isinstance(out, dict) else {}
-    # L _refused_safely (handlers/unit.py:459-475): name nothing to remove, keep the requested unit
-    # as the "new" one, no materials, all-kigen off.
     answer[tag] = [{RES_UNIT: '', RES_UNIT_NEW: old, RES_ELEMS: '', RES_ELEM_UNITS: '',
                     RES_ALT_ELEMS: '', RES_ALL_KIGEN: '0'}]
     player = State.player
     if player is not None and old:
         records = [row for row in player._unit_rows() if str(row.get(RES_UNIT)) == old]
-        if records:                        # L unit.py:468-473: only when the account holds it
+        if records:
             answer[UNIT_ADD_TAG] = records
     _note('unit-class-up refusal: %s answered with the unchanged result for unit %s'
           % (tag, old or '?'))
@@ -113,21 +67,11 @@ def _class_up_refusal(out, req, tag):
 
 
 def _mix_refusal(out, plaintext):
-    """The engine's refusal reply plus what L's _restore sends back (handlers/unit.py:312-328).
-
-    The client dropped the request's materials from its own unit list before asking, so the
-    records of the ones the account still holds go back through 8gSkPD6b (incremental, keeps the
-    rest of the list). The result node echoes the request with the zero fields so the reply is
-    never the empty `{}` that made the client show "Connection error (api call)".
-    """
     import exvius_actions as ea
     from ffbe_state import State
     if isinstance(out, dict) and out.get(MIX_GROUP):
-        return out                        # fused: the engine's own answer, untouched
+        return out
     req = ea._request(plaintext)
-    # serve_unit_mix is a pipeline step that runs for EVERY request; only a UnitMixRequest carries
-    # the f08du6EW group. Without this guard every reply (party edit, equip, ...) got a fake mix
-    # result and an empty 8gSkPD6b list (device 2026-11-17: party save in the unit screen failed).
     if not (isinstance(req, dict) and isinstance(req.get(MIX_GROUP), list) and req.get(MIX_GROUP)):
         return out
     node = ea._node(req, MIX_GROUP) or {}
@@ -144,8 +88,7 @@ def _mix_refusal(out, plaintext):
         if wanted:
             records = [row for row in player._unit_rows()
                        if str(row.get(RES_UNIT)) in wanted]
-    answer[UNIT_ADD_TAG] = records        # L _restore: the material records, empty list as a
-                                          # non-`{}` body when the request named nothing owned
+    answer[UNIT_ADD_TAG] = records
     _note('unit-mix refusal: answered %s with the unchanged result and %d material record(s)'
           % (base or '?', len(records)))
     return answer
@@ -203,13 +146,6 @@ def _active_deployed_uses_vc(player, mat_set):
 
 
 def _clear_offparty_ghost_vcs(player, mat_ids):
-    """Clear stale VC equip references ONLY on off-party roster units before 5J14x3Qz.
-
-    Just like Mugu weapons in jp_equip_grow.py, off-party roster entries hidden by per-deck
-    projection can keep stale `vision_card` values even though the client shows the card as
-    unequipped and never sends a UnitEquipRequest. Never strip any unit deployed in a party/
-    special party/arena/expedition/companion/DV deck or the Home display VC.
-    """
     import exvius_actions_shops as sh
     if player is None or player.mode == 'frozen' or not mat_ids:
         return []
@@ -285,15 +221,6 @@ def _vc_mix_refusal_message(player, base_id, mat_ids):
 
 
 def _vc_mix_wrap(original_vc_mix, spec, req):
-    """Wrap 5J14x3Qz (VisionCardMixRequest) so refusals never enter VisionCardMixDirectionScene.
-
-    Upstream `_action` pops `oh5yce1m` on `Refused` and returns HTTP 200 without `bCf65yoK`,
-    causing `VisionCardMixConnectScene::checkConnectResult` to advance into
-    `VisionCardMixDirectionScene` with an empty `UserVisionCardMixResult` -> NULL SIGSEGV
-    in `UserVisionCardInfo::getMst()+0x14`. Returning `bCf65yoK` (`D8aznm56=1`, `5oHZM9zK=2`)
-    makes `GameScene::checkResponseMessage()` display the Korean notice popup (-4000) and
-    return cleanly to `VisionCardMixMainScene` via `VisionCardMixConnectScene::onErrorBack()`.
-    """
     import exvius_actions as ea
     from ffbe_state import State
 
@@ -354,7 +281,7 @@ def _vc_mix_wrap(original_vc_mix, spec, req):
     return answer
 
 
-PARTY_DECK_GROUP = '5Eb0Rig6'  # ffbe_config.PARTY_DECK_GROUP (UserPartyDeckInfoResponse deck rows)
+PARTY_DECK_GROUP = '5Eb0Rig6'
 
 
 def _log_party_edit(plaintext):
@@ -400,9 +327,6 @@ def install(server):
         return
     _installed = True
 
-    # --- 1. the three awakening requests ----------------------------------------------------------
-    # The NV/NV+ engine handlers are @action-wrapped (Refused -> state rollback + _reply with the
-    # result tags popped); wrap THAT pair, the same objects HANDLERS holds.
     original_star = ea.HANDLERS.get(CLASS_UP_REQUEST) or ea.unit_class_up
     original_nv = sh.HANDLERS[NV_CLASS_UP_REQUEST]
     original_nvp = sh.HANDLERS[NVP_CLASS_UP_REQUEST]
@@ -421,10 +345,9 @@ def install(server):
     ea.HANDLERS[NVP_CLASS_UP_REQUEST] = nvp_class_up
     sh.HANDLERS[NV_CLASS_UP_REQUEST] = nv_class_up
     sh.HANDLERS[NVP_CLASS_UP_REQUEST] = nvp_class_up
-    sh.unit_nv_class_up = nv_class_up     # keep the module attributes on the live handler too
+    sh.unit_nv_class_up = nv_class_up
     sh.unit_nvp_class_up = nvp_class_up
 
-    # --- 2. UnitMixRequest ------------------------------------------------------------------------
     original_mix = fp.serve_unit_mix
 
     def unit_mix(spec, plaintext):
@@ -433,7 +356,6 @@ def install(server):
     fp.serve_unit_mix = unit_mix
     pl.serve_unit_mix = unit_mix
 
-    # --- 2b. VisionCardMixRequest (5J14x3Qz) ------------------------------------------------------
     original_vc_mix = sh.HANDLERS[VC_MIX_REQUEST]
 
     def vc_mix(spec, req):
@@ -443,9 +365,6 @@ def install(server):
     sh.HANDLERS[VC_MIX_REQUEST] = vc_mix
     sh.vision_card_mix = vc_mix
 
-    # --- 3. PartyDeckEditRequest diagnostics (2026-11-17) ---------------------------------------
-    # Tablet report: a saved party came back unchanged. The engine prints only the ACTIVE deck, and a
-    # row whose deck id the state does not hold is skipped silently, so log every row against the state.
     original_party = pl.apply_party_edit
 
     def party_edit(plaintext):

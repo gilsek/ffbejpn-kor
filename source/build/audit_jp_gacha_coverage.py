@@ -1,4 +1,3 @@
-"""Read-only banner/master audit; writes evidence, never regenerates the overlay."""
 import json
 import sys
 from collections import Counter

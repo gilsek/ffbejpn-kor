@@ -1,23 +1,3 @@
-"""JP + GL 次元の狭間 (Vortex / GateScene) 5x5 native sub-tab archive (v0.2.1).
-
-Replaces the legacy 4-tab + custom season dropdown with the native 5 main tabs
-(FFBE | FF 시리즈 | 콜라보 | 육성 | 강적) x 5 sub-tabs = 25 sub-tabs, serving all
-910 active areas (798 JP + 112 GL standalone) in a single cached pass.
-
-Wire code formula (matches Track 2 native jp_event_menu.c):
-  wire = 11 + 10 * main + sub   (main in 0..4, sub in 0..4 -> wire in 11..55)
-
-Data: `jp_event_groups.json` beside this file (generated from
-`build/out/v021_gl_events/vortex_5x5_manifest.json`). Each area entry carries:
-  - main (0..4), sub (0..4), wire (11..55), tab ('1'..'5')
-  - order (1..N contiguous cluster sort order for SpDungeonCondMst.3sv5cRfH)
-  - source ('JP' or 'GL'), raw_area_id, remapped, name (Korean title)
-
-Public interface kept backward-compatible with `event_archive` callers:
-  menu(player, selection='') -> {'groups', 'selected', 'area_ids', ...}
-  selected_area_ids(player)  -> all 910 active served area IDs
-  wire_for(area), order_for(area), tab_for(area), sub_for(area)
-"""
 import json
 from pathlib import Path
 
@@ -37,8 +17,8 @@ DEFAULT_TAB_LABELS = {
     '5': '강적',
 }
 DEFAULT_SHARED_GL_DUNGEONS = frozenset((
-    '90013', '90016', '90035',           # Area 899
-    '900001', '900101', '900102',        # Area 1199
+    '90013', '90016', '90035',
+    '900001', '900101', '900102',
 ))
 
 _DOCUMENT = None
@@ -46,16 +26,19 @@ _EVENTS_CACHE = None
 _ALL_IDS_CACHE = None
 _GL_IDS_CACHE = None
 _EXCLUDED_IDS_CACHE = None
+_LOCKED_IDS_CACHE = None
 _ORDER_CACHE = None
 _MENU_GROUPS_CACHE = None
 
 
 def _reset_caches():
-    global _EVENTS_CACHE, _ALL_IDS_CACHE, _GL_IDS_CACHE, _EXCLUDED_IDS_CACHE, _ORDER_CACHE, _MENU_GROUPS_CACHE
+    global _EVENTS_CACHE, _ALL_IDS_CACHE, _GL_IDS_CACHE, _EXCLUDED_IDS_CACHE, _LOCKED_IDS_CACHE
+    global _ORDER_CACHE, _MENU_GROUPS_CACHE
     _EVENTS_CACHE = None
     _ALL_IDS_CACHE = None
     _GL_IDS_CACHE = None
     _EXCLUDED_IDS_CACHE = None
+    _LOCKED_IDS_CACHE = None
     _ORDER_CACHE = None
     _MENU_GROUPS_CACHE = None
 
@@ -70,7 +53,6 @@ def document():
 
 
 def GROUPS():
-    """(id, label) in menu order; labels live in the JSON."""
     labels = document().get('groups') or DEFAULT_LABELS
     return tuple((key, str(labels.get(key) or DEFAULT_LABELS.get(key, key))) for key in GROUP_ORDER)
 
@@ -101,13 +83,11 @@ def events():
 
 
 def tab_labels():
-    """{tab id ('1'..'5'): label} for the 5 native GateScene main tabs."""
     labels = document().get('tabs') or DEFAULT_TAB_LABELS
     return {key: str(labels.get(key) or DEFAULT_TAB_LABELS[key]) for key in DEFAULT_TAB_LABELS}
 
 
 def main_for(area, default=None):
-    """0-based main tab index (0..4) for `area`, or `default` when unknown."""
     row = (document().get('areas') or {}).get(str(area))
     if not row:
         return default
@@ -118,7 +98,6 @@ def main_for(area, default=None):
 
 
 def tab_for(area, default=None):
-    """1-based semantic GateScene main tab id ('1'..'5') for `area`, or `default` when unknown."""
     row = (document().get('areas') or {}).get(str(area))
     if not row:
         return default
@@ -129,7 +108,6 @@ def tab_for(area, default=None):
 
 
 def sub_for(area):
-    """0-based sub-tab index (0..4) inside a main tab."""
     row = (document().get('areas') or {}).get(str(area)) or {}
     try:
         return max(0, min(4, int(row.get('sub') or 0)))
@@ -138,7 +116,6 @@ def sub_for(area):
 
 
 def wire_for(area, default=None):
-    """Native 5x5 wire tab code (`11 + 10*main + sub`, in '11'..'55') for `area`, or `default`."""
     row = (document().get('areas') or {}).get(str(area))
     if not row:
         return default
@@ -155,7 +132,6 @@ def wire_for(area, default=None):
 
 
 def order_for(area):
-    """1-based contiguous cluster sort order (SpDungeonCondMst.3sv5cRfH = 1..N) inside its sub-tab."""
     global _ORDER_CACHE
     doc = document()
     if _ORDER_CACHE is None:
@@ -169,7 +145,6 @@ def order_for(area):
 
 
 def gl_area_ids():
-    """Frozenset of all 112 GL standalone served area IDs."""
     global _GL_IDS_CACHE
     doc = document()
     if _GL_IDS_CACHE is None:
@@ -183,13 +158,11 @@ def is_gl_area(area):
 
 
 def gl_area_remap():
-    """Return (raw_to_served, served_to_raw) dicts for the 14 colliding GL areas."""
     rm = (document().get('gl_area_remap') or {})
     return dict(rm.get('raw_to_served') or {}), dict(rm.get('served_to_raw') or {})
 
 
 def raw_area_id(area):
-    """Original raw area ID (e.g. '9530' -> '7100'), or `str(area)` if not remapped."""
     row = (document().get('areas') or {}).get(str(area))
     if row and row.get('raw_area_id'):
         return str(row['raw_area_id'])
@@ -198,7 +171,6 @@ def raw_area_id(area):
 
 
 def shared_gl_dungeons():
-    """Frozenset of the 6 GL dungeon IDs hosted inside the 2 shared JP areas."""
     entries = document().get('shared_jp_areas_with_gl_dungeons') or ()
     out = set()
     for item in entries:
@@ -214,8 +186,6 @@ def shared_gl_dungeons():
 
 
 def excluded_area_ids():
-    """Frozenset of excluded area IDs (58 JP generic DV + non-colliding GL noise/dup/unbundled),
-    guaranteed disjoint from the 910 active served areas."""
     global _EXCLUDED_IDS_CACHE
     doc = document()
     if _EXCLUDED_IDS_CACHE is None:
@@ -231,6 +201,18 @@ def excluded_area_ids():
     return _EXCLUDED_IDS_CACHE
 
 
+def locked_area_ids():
+    global _LOCKED_IDS_CACHE
+    doc = document()
+    if _LOCKED_IDS_CACHE is None:
+        ids = set()
+        for row in doc.get('locked') or ():
+            if isinstance(row, dict) and row.get('area'):
+                ids.add(str(row['area']))
+        _LOCKED_IDS_CACHE = frozenset(ids)
+    return _LOCKED_IDS_CACHE
+
+
 def area_ids():
     global _ALL_IDS_CACHE
     doc = document()
@@ -240,7 +222,6 @@ def area_ids():
 
 
 def listings():
-    """One tile per archive row."""
     return [(row, []) for row in events()]
 
 
@@ -255,7 +236,6 @@ def group_area_ids(group):
 
 
 def always_open_area_ids():
-    """In v0.2.1 5x5 Vortex, all 960 active areas are always open (no season dropdown)."""
     return area_ids()
 
 
@@ -312,7 +292,6 @@ def menu(player, selection=''):
 
 
 def selected_area_ids(player=None):
-    """All 960 active served area IDs (5x5 native sub-tabs, no season gating)."""
     return area_ids()
 
 

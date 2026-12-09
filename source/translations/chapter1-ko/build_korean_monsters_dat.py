@@ -13,7 +13,6 @@ KEY = "UOz3hI2k"
 ZIP_PATH = ROOT / "downloads/release-2026.11.04.9/exvius-kira-r7.zip"
 CSV_PATH = ROOT / "artifacts/chapter1-ko/csv_exports/chapter1_monsters.csv"
 
-# Load monster translations from CSV: en -> ko, and monster_id -> ko
 en_to_ko = {}
 id_to_ko = {}
 
@@ -21,7 +20,6 @@ with open(CSV_PATH, "r", encoding="utf-8-sig") as fp:
     reader = csv.reader(fp)
     next(reader)
     for r in reader:
-        # id, monster_id, base_id, area, jp, en, ko
         mid = r[1]
         en = r[5].strip()
         ko = r[6].strip()
@@ -30,7 +28,6 @@ with open(CSV_PATH, "r", encoding="utf-8-sig") as fp:
         if mid and ko:
             id_to_ko[f"MST_MONSTER_NAME_{mid}"] = ko
 
-# Ensure Steel Bat
 en_to_ko["Steel Bat"] = "스틸 배트"
 
 print(f"Loaded {len(en_to_ko)} EN->KO monster names and {len(id_to_ko)} ID->KO mappings.")
@@ -56,7 +53,7 @@ for encrypted in lines_encrypted:
     text_lines = plain.decode("utf-8").splitlines(keepends=True)
     for idx, line in enumerate(text_lines):
         fields = line.rstrip("\r\n").split("^")
-        key_id = fields[0] # e.g. MST_MONSTER_NAME_102001000
+        key_id = fields[0]
         ending = line[len(line.rstrip("\r\n")):]
         
         ko_name = None

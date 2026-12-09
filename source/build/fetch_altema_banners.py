@@ -89,10 +89,7 @@ def fetch(img, expected, retries, local):
     if valid(target, expected):
         return img, 'cached', ''
     if not hasattr(local, 'session'):
-        # requests.Session is not thread-safe: one per worker thread.
         local.session = requests.Session()
-        # Plain */* -- a browser image Accept header makes the CDN serve WebP/AVIF, whose byte size
-        # does not match img_sizes.tsv and which is not what the game's PNG conversion wants.
         local.session.headers.update({'User-Agent': UA, 'Referer': 'https://altema.jp/',
                                       'Accept': '*/*'})
     session = local.session
@@ -111,7 +108,7 @@ def fetch(img, expected, retries, local):
                         os.replace(tmp, target)
                         return img, 'downloaded', ''
                     last = 'bad body (%d bytes, not a decodable image)' % tmp.stat().st_size
-        except Exception as exc:                    # network errors, timeouts
+        except Exception as exc:
             last = '%s: %s' % (type(exc).__name__, exc)
         finally:
             if tmp.exists():
@@ -141,7 +138,7 @@ def main():
     lock = threading.Lock()
 
     workers = max(1, min(args.workers, 4))
-    local = threading.local()          # one requests.Session per worker thread
+    local = threading.local()
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         jobs = {pool.submit(fetch, img, sizes.get(img), args.retries, local): img for img in images}

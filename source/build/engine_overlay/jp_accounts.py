@@ -1,4 +1,3 @@
-"""Multi-account slot manager, backup restorer, JSON export/import, and sync bridge."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -187,7 +186,6 @@ _PLAYING_MAP_EVENT_RE = re.compile(
 
 
 def _clear_playing_map_event(state_dir: Path) -> int:
-    """Clear UserDefault ``playing_map_event`` on Android (gamedata.xml) and iOS (.plist)."""
     cleared = 0
     bases = (state_dir.parent.parent.parent, state_dir.parent.parent)
     for base in bases:
@@ -387,7 +385,6 @@ def sync_active_to_slot(server) -> dict:
     idx = ensure_initialized(server)
     state_dir = _state_dir(server)
     active_id = idx['active_id']
-    # Flush in-memory player state if available so the slot has the latest state
     player = getattr(server.State, 'player', None)
     main_save = state_dir / 'campaign.json'
     if player is not None and main_save.is_file():
@@ -408,7 +405,6 @@ def sync_active_to_slot(server) -> dict:
 
 
 def on_new_game_created(server) -> None:
-    """Keep accounts index synced when the title '새 게임' button resets the active save."""
     global _LOGIN_STARTED
     _LOGIN_STARTED = False
     idx = ensure_initialized(server)
@@ -546,7 +542,6 @@ def _safe_filename(name: str) -> str:
 
 
 def _handle_sync_action(server, op: str, payload: dict) -> str | None:
-    """Handle network sync actions without holding server.STATE_LOCK during HTTP I/O."""
     if op == 'sync_configure':
         with server.STATE_LOCK:
             state_dir = _state_dir(server)
@@ -1102,16 +1097,16 @@ def schedule_auto_push(server, reason: str = 'checkpoint', immediate: bool = Fal
 
 
 BATTLE_END_TOKENS = (
-    'x5Unqg2d',  # MissionEndRequest (story / vortex / esper / quest)
-    'JiglLZx6',  # TfaEndRequest (item world)
-    'v51PM7wj',  # TfaRetireRequest
-    'BQG1rm3y',  # GloryMissionEndRequest (dark visions)
-    '3cuPF20R',  # SurvivalMissionEndRequest
-    '4cACW7y3',  # ParadeMissionEndRequest
-    'fBN47X2b',  # TowerEndRequest
-    'fyp10Rrc',  # RmEndRequest
-    'WaPC2T6i',  # RmDungeonEndRequest
-    'os4k7C0b',  # Arena RbEnd
+    'x5Unqg2d',
+    'JiglLZx6',
+    'v51PM7wj',
+    'BQG1rm3y',
+    '3cuPF20R',
+    '4cACW7y3',
+    'fBN47X2b',
+    'fyp10Rrc',
+    'WaPC2T6i',
+    'os4k7C0b',
 )
 
 

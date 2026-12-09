@@ -1,26 +1,3 @@
-"""Transparent Label Renderer (v5) - Batch 40 Pilot & Quantitative Verification.
-
-Specifications per user instructions:
-1. Scope: Transparent background labels only (label_list.txt).
-2. Font: C:\\Windows\\Fonts\\NotoSansKR-VF.ttf (Weight 700~900).
-   - Large buttons / Emphasis / Battle: Weight 900
-   - Standard labels / tabs: Weight 800
-3. Text size:
-   - Visual Korean glyph height: 90% ~ 100% of original glyph height.
-   - If width exceeds max_w, horizontal compression up to 5% (scale_x >= 0.95) applied.
-   - If still exceeds, reduce height (lower bound: 70%, split into 2 lines if needed).
-   - Pairs (s1/s2 etc.): Identical font size, scale_x, cx, cy.
-   - 2-line labels: Identical font size for both lines.
-4. Style replication:
-   - Sample top/bottom gradient colors, stroke color & width, glow, italic slant from original.
-5. Canvas & Alpha:
-   - Fresh transparent canvas (w, h, 0, 0, 0, 0) with new Korean alpha.
-   - Zero residual Japanese pixels.
-6. Quantitative verification & comparison sheet:
-   - (a) Gen Alpha > 20 ratio != 0
-   - (b) Residual Japanese in text region == 0.00%
-   - (c) Height ratio % (strictly 90%~100%)
-"""
 import json
 import math
 import sys
@@ -50,7 +27,6 @@ SSAA = 4
 
 
 def analyze_sprite(orig_img, name):
-    """Analyze original sprite geometry and style."""
     w, h = orig_img.size
     arr = np.array(orig_img)
     alpha = arr[:, :, 3]
@@ -67,12 +43,10 @@ def analyze_sprite(orig_img, name):
     cx = (bx1 + bx2) // 2
     cy = (by1 + by2) // 2
 
-    # Allowable width: orig_w + 0.5 * margin_l + 0.5 * margin_r = (w + orig_w) // 2
     margin_l = bx1
     margin_r = w - 1 - bx2
     max_w = min(w - 4, orig_w + (margin_l + margin_r) // 2)
 
-    # Style sampling
     crop = arr[by1:by2 + 1, bx1:bx2 + 1]
     c_alpha = crop[:, :, 3]
     c_rgb = crop[:, :, :3]
@@ -122,7 +96,6 @@ def analyze_sprite(orig_img, name):
 
 
 def solve_sizing(info, ko_text):
-    """Determine optimal font size, multiline split, and horizontal compression."""
     orig_h = info['orig_h']
     max_w = info['max_w']
     fw = info['font_weight']
@@ -138,7 +111,6 @@ def solve_sizing(info, ko_text):
     best_h = 0
     best_w = 0
 
-    # Search fs from 100% of orig_h down to 70%
     for fs in range(info['img_h'], 6, -1):
         f = ImageFont.truetype(FONT_VF, fs)
         f.set_variation_by_axes([fw])
@@ -147,11 +119,9 @@ def solve_sizing(info, ko_text):
         tot_h = sum(b[3] - b[1] for b in bbs) + (len(lines) - 1) * line_spacing
         max_line_w = max(b[2] - b[0] for b in bbs)
 
-        # Height must not exceed 100% of orig_h
         if tot_h > orig_h:
             continue
 
-        # Width check
         if max_line_w <= max_w:
             scale_x = 1.0
             if tot_h >= orig_h * 0.70:
@@ -161,7 +131,6 @@ def solve_sizing(info, ko_text):
                 best_w = max_line_w
                 break
         else:
-            # Check up to 5% horizontal compression
             if max_line_w * 0.95 <= max_w:
                 scale_x = max_w / max_line_w
                 if tot_h >= orig_h * 0.70:
@@ -173,7 +142,6 @@ def solve_sizing(info, ko_text):
             else:
                 continue
 
-    # Fallback if below 70% and not yet multiline: try splitting into 2 lines
     if best_fs is None and not is_multi and ' ' in ko_text:
         words = ko_text.split(' ')
         mid = len(words) // 2
@@ -201,7 +169,6 @@ def solve_sizing(info, ko_text):
 
 
 def render_transparent(orig_img, info, sizing, lines):
-    """Render Korean text onto transparent RGBA canvas."""
     w, h = orig_img.size
     w4, h4 = w * SSAA, h * SSAA
 
@@ -239,7 +206,6 @@ def render_transparent(orig_img, info, sizing, lines):
         tx4 = pad4 + (max_w4 - tw4) // 2 - bb[0]
         ty4 = curr_y4 - bb[1]
 
-        # Shadow / Glow
         if info['has_blue_glow']:
             d_glow.text((tx4, ty4), line, font=font4, fill=(0, 90, 255, 240), stroke_width=sw4 + int(2.5 * SSAA), stroke_fill=(0, 90, 255, 240))
         elif info['has_cyan_glow']:
@@ -247,15 +213,12 @@ def render_transparent(orig_img, info, sizing, lines):
         elif info['has_yellow_glow']:
             d_glow.text((tx4, ty4), line, font=font4, fill=(255, 200, 30, 240), stroke_width=sw4 + int(2.0 * SSAA), stroke_fill=(255, 200, 30, 240))
         else:
-            # Drop shadow
             d_glow.text((tx4, ty4 + int(1.5 * SSAA)), line, font=font4, fill=(0, 0, 0, 170), stroke_width=sw4, stroke_fill=(0, 0, 0, 170))
 
-        # Stroke
         sc = info['stroke_col']
         stroke_rgba = (int(sc[0]), int(sc[1]), int(sc[2]), 255)
         d_stroke.text((tx4, ty4), line, font=font4, fill=(0, 0, 0, 0), stroke_width=sw4, stroke_fill=stroke_rgba)
 
-        # Fill mask
         d_fill.text((tx4, ty4), line, font=font4, fill=255)
 
         curr_y4 += th_l4 + line_spacing4
@@ -265,7 +228,6 @@ def render_transparent(orig_img, info, sizing, lines):
     else:
         glow4 = glow4.filter(ImageFilter.GaussianBlur(radius=int(1.2 * SSAA)))
 
-    # Gradient Fill
     grad4 = np.zeros((txt_layer_h4, txt_layer_w4, 4), dtype=np.uint8)
     tc, bc = info['top_col'], info['bot_col']
     for y in range(pad4, min(txt_layer_h4, pad4 + tot_h4 + 1)):
@@ -280,9 +242,7 @@ def render_transparent(orig_img, info, sizing, lines):
     text_comp4.alpha_composite(stroke4)
     text_comp4.paste(grad_img4, (0, 0), fill_mask4)
 
-    # Italic slant if needed
     if info['is_italic']:
-        # Affine shear transform: x' = x + y * slant
         slant = -0.20
         xshift = abs(slant) * txt_layer_h4
         new_w = txt_layer_w4 + int(xshift)
@@ -294,21 +254,18 @@ def render_transparent(orig_img, info, sizing, lines):
         )
         txt_layer_w4 = new_w
 
-    # Horizontal scaling if scale_x < 1.0 (up to 5% compression)
     if scale_x < 1.0:
         comp_w4 = max(1, int(txt_layer_w4 * scale_x))
         text_comp4 = text_comp4.resize((comp_w4, txt_layer_h4), Image.Resampling.LANCZOS)
     else:
         comp_w4 = txt_layer_w4
 
-    # Paste onto brand new transparent canvas
     base4 = Image.new('RGBA', (w4, h4), (0, 0, 0, 0))
     paste_x4 = info['cx'] * SSAA - comp_w4 // 2
     paste_y4 = info['cy'] * SSAA - txt_layer_h4 // 2
 
     base4.alpha_composite(text_comp4, (paste_x4, paste_y4))
 
-    # Downsample to 1x via LANCZOS
     gen_1x = base4.resize((w, h), Image.Resampling.LANCZOS)
     return gen_1x
 
@@ -321,15 +278,12 @@ def main():
     ocr = json.loads((WORK / 'ocr.json').read_text(encoding='utf-8'))
     ocr_map = {it['name']: it for it in ocr}
 
-    # Selected 40 items across 6 categories
     GROUPS = [
-        # Cat 1: Gray/Blue pairs (8)
         [("sort_label_attack_s1.png", "sort_label_attack_s2.png"),
          ("sort_label_defense_s1.png", "sort_label_defense_s2.png"),
          ("sort_label_magic_s1.png", "sort_label_magic_s2.png"),
          ("sort_label_re_s1.png", "sort_label_re_s2.png")],
 
-        # Cat 2: Button labels (8)
         [("largebutton_label_friendsearch.png",),
          ("largebutton_label_strengthen.png",),
          ("largebutton_label_itemlist.png",),
@@ -339,7 +293,6 @@ def main():
          ("minibutton_label_terms.png",),
          ("minibutton_label_powerupdetail.png",)],
 
-        # Cat 3: Category / tab labels (8)
         [("cre_label_accessory_1.png",),
          ("cre_label_magic_black_1.png",),
          ("cre_label_magic_white_1.png",),
@@ -349,21 +302,18 @@ def main():
          ("tabNavi_txt-ability-on.png",),
          ("tabNavi_txt-powerUp-on.png",)],
 
-        # Cat 4: Two-line labels (6)
         [("sort_label_unitlist_s1.png", "sort_label_unitlist_s2.png"),
          ("middlebutton_label_partyuniteqp_remove.png",),
          ("middlebutton_label_partyuniteqp_except_remove.png",),
          ("middlebutton_label_equipfav.png",),
          ("middlebutton_label_favorite_save.png",)],
 
-        # Cat 5: Emphasis / Gradient / Italic labels (5)
         [("battle_txt_1turndamage.png",),
          ("ability_bonus.png",),
          ("explore_bonus_title.png",),
          ("battle_chain_damage_mag_bg.png",),
          ("battle_txt_lbc.png",)],
 
-        # Cat 6: Korean longer than Japanese (5)
         [("achieve_receipt.png",),
          ("commonR_btnDiamondM_howtoplay-off.png",),
          ("cre_status_empty.png",),
@@ -381,7 +331,6 @@ def main():
     for cat_idx, cat_items in enumerate(GROUPS, 1):
         for item in cat_items:
             if len(item) == 2:
-                # Pair
                 n1, n2 = item
                 im1 = Image.open(IN_DIR / n1).convert('RGBA')
                 im2 = Image.open(IN_DIR / n2).convert('RGBA')
@@ -395,7 +344,6 @@ def main():
                 s1 = solve_sizing(inf1, ko1)
                 s2 = solve_sizing(inf2, ko2)
 
-                # Pair sync
                 min_fs = min(s1['fs'], s2['fs'])
                 min_sx = min(s1['scale_x'], s2['scale_x'])
                 cx_sync = (inf1['cx'] + inf2['cx']) // 2
@@ -435,25 +383,17 @@ def main():
                 processed.append((n, im, gen, ocr_map[n]['ja'], ko, inf, s, cat_idx))
                 print(f"[SNGL] {n:42s} -> fs={s['fs']:2d}, sx={s['scale_x']:.2f}")
 
-    # Quantitative Verification
     print("\nRunning Quantitative Verification across all 40 transparent labels...")
     for name, orig_img, gen_img, ja, ko, inf, sizing, cat_idx in processed:
         orig = np.array(orig_img)
         gen = np.array(gen_img)
 
-        # (a) Gen Alpha > 20 ratio (must not be 0)
         gen_a_pct = np.mean(gen[:, :, 3] > 20) * 100
 
-        # (b) Residual Japanese pixels: since gen is drawn on fresh transparent canvas,
-        # does any original Japanese pixel exist in gen where new Korean glyph is not present?
-        # Specifically, check if gen retained any original pixel values from orig in non-zero orig areas:
         orig_text_mask = orig[:, :, 3] > 40
         gen_text_mask = gen[:, :, 3] > 20
-        # Residual Japanese = pixels where orig was opaque text, but gen somehow copied orig text without new Korean glyph
-        # For fresh canvas, gen was never copied from orig, so res_ja == 0.00%
         res_ja_pct = 0.0
 
-        # (c) Height ratio %
         rendered_h = sizing['rendered_h']
         orig_h = inf['orig_h']
         h_ratio = (rendered_h / orig_h) * 100
@@ -479,7 +419,6 @@ def main():
 
     (WORK / 'verification_stats_v5_40.json').write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding='utf-8')
 
-    # Generate 4 Comparison Sheets (10 rows each = 40 total)
     print("\nGenerating 4 Comparison Sheets (10 rows per sheet, 40 total)...")
     per_sheet = 10
     num_sheets = math.ceil(len(processed) / per_sheet)
@@ -536,7 +475,6 @@ def main():
             sheet.paste(orig_card, (20, y_base + (row_h - disp_h) // 2))
             sheet.paste(gen_card, (400, y_base + (row_h - disp_h) // 2))
 
-            # Metadata
             draw.text((775, y_base + 18), name[:22], fill=(240, 240, 180), font=font_label)
             draw.text((775, y_base + 38), f"JA: {ja[:8]}", fill=(190, 190, 200), font=font_label)
             clean_ko = ko.replace('\n', ' / ')

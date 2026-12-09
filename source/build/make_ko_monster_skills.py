@@ -1,4 +1,3 @@
-"""검증된 실제 적 기술 ID/원문에 한국어를 연결한다. 전체 게시본 우선."""
 import csv
 import hashlib
 import json
@@ -13,7 +12,6 @@ import name_coverage as N
 import item_common as I
 import battle_content as B
 
-# 실기기에서 확인된 기존 번역 누락. 실제 엔진 기본키와 원문을 함께 검증한다.
 REVIEWED_SKILLS={rid:{'source':'Megavolt','translation':'메가볼트'}
                  for rid in ('150040','160140','160670','216755','221912')}
 EFFECT_SEPARATOR=re.compile(r'([,@&])')
@@ -60,7 +58,6 @@ def main():
     known=[r for r in csvrows if N.HANGUL.search(r['korean']) and not I.JP.search(r['korean'])]
     candidates=defaultdict(set); matched=[]; missing=[]
     for r in known:
-        # 기존 생성기의 'ignores cover' 분기 순서 때문에 도발 불가까지 붙은 오역을 바로잡는다.
         ko='감싸기 불가 공격!' if r['japanese']=='かばう不可の攻撃！' else r['korean']
         if r['id'].startswith('SKILL_'):
             rid=r['id'].removeprefix('SKILL_'); actual=byid.get(rid)
@@ -77,7 +74,6 @@ def main():
         candidates[rid].add(I.clean(entry['translation']))
     conflicts={k:sorted(v) for k,v in candidates.items() if len(v)!=1}
     assert not missing,(missing[:10])
-    # 충돌하는 기존 번역을 임의 선택하지 않고 수동 검토하도록 중단한다.
     assert not conflicts,conflicts
     mapping={rid:{'source':byid[rid]['G4L0YIB2'],'translation':next(iter(v))} for rid,v in candidates.items()}
     full=ROOT/'translations/monster-skills-ko'

@@ -1,4 +1,3 @@
-"""효과 템플릿/이벤트 안내의 추출 → 검수 → 적용. 비표시 조건·보상은 보존한다."""
 import argparse
 from collections import Counter, defaultdict
 from functools import lru_cache
@@ -51,8 +50,6 @@ def parts(table,text):
     return re.split(r'(<[^>]+>)',text) if table in TEMPLATES else [text]
 
 def clean_markup(text):
-    # 원문에도 있는 font size="4" 등의 태그 속성은 보존한다.
-    # 본문에 새로 추가된 JSON 특수문자만 기존의 안전한 표기로 바꾼다.
     return ''.join(s if s.startswith('<') else C.clean(s) for s in re.split(r'(<[^>]+>)',text))
 
 @lru_cache(maxsize=1)
@@ -153,7 +150,6 @@ def qa(publish=False, only=None):
                 why.append('괄호 불균형');break
         if '超級' in source and '初級' not in source and re.search(r'(?<![가-힣])초급(?![가-힣])',text):
             why.append('초급/초월급 혼동')
-        # 보호한 숫자가 같아야 하며 한자 수사의 숫자 표기만 별도 검토한다.
         if Counter(C.raw_numbers(source))!=Counter(C.raw_numbers(text)):
             equiv=C.read(HERE/'number_equivalents.json') if (HERE/'number_equivalents.json').exists() else {}
             if equiv.get(ident)!={'source':source,'translation':text}:why.append('수치 변경')

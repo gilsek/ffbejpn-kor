@@ -1,9 +1,3 @@
-"""Rebuild the translated chapter 13 event CPKs with a valid CPK writer.
-
-The legacy CpkPatcher rewrote offsets manually and produced chunk headers that
-the game could not always read.  This script starts from the unmodified release
-CPK and uses cricodecs to replace only the translated text tables.
-"""
 
 from __future__ import annotations
 
@@ -143,7 +137,6 @@ def rebuild() -> list[dict[str, object]]:
         output_path = OUTPUT_DIR / f"{clean_stem}.cpk"
         archive_cpk.save(output_path)
 
-        # Reload from disk so verification exercises the same serialized bytes.
         verified = cpk.Cpk.load(output_path)
         for item in verified.file_infos():
             data = verified.file_bytes(item.toc_index)

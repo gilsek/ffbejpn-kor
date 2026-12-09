@@ -1,8 +1,3 @@
-// QoL hooks:
-//   1. Login Bonus scenes auto-dismiss after ~0.65s (TotalLoginBonusScene uses stage state machine).
-//   2. Battle dialogue respects UserConfigInfo Auto setting (manual wait when OFF, 3.0s Auto;
-//      battle speed pauses cleanly during dialogue and auto-releases when script ends).
-//   3. LibraryUnitBraveShiftCutinScene instant skip on tap / Android Back (restores zoomed GameLayer + BishamonData).
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +22,7 @@
 #define QOL_ESPER_ORE_ID_MAX   106211000
 #define QOL_ESPER_ORE_SELL_GIL       400
 #define QOL_BAG_SLOT_LIMIT         8000
+#define QOL_SHOP_BUY_MAX            999
 
 typedef int (*qol_lb_is_anim_fn)(void *);
 typedef void (*qol_lb_void_fn)(void *);
@@ -179,10 +175,6 @@ int exvkr_qol_btalk_active(void) {
   int64_t now = qol_now_ns();
   if (g_btalk_script_last_ns && (now - g_btalk_script_last_ns) < QOL_BTALK_STALE_NS) return 1;
   if (g_btalk_waiting) {
-    // loopBattleScript runs every frame while a battle script is active; if it stopped for >= 200ms
-    // (e.g. script exited or battle aborted without setTalkWindowCursorVisible(false)), report inactive
-    // without clearing g_btalk_waiting so a >=200ms frame hitch won't break Auto advance (cleanup is
-    // handled by script == NULL and setTalkWindowCursorVisible(false)).
     if ((now - g_btalk_t0) >= QOL_BTALK_STALE_NS) return 0;
     return 1;
   }
@@ -209,7 +201,6 @@ int exvkr_h_qol_btalk_loop(exvkr_ctx *c) {
 
   qol_resolve_btalk_cfg_syms();
   void *cfg = p_cfg_shared ? p_cfg_shared() : NULL;
-  // Auto OFF by default; do not force advance from getMessageSkipMode() (its default is 1).
   int auto_on = (cfg && p_cfg_auto_mode) ? (p_cfg_auto_mode(cfg) != 0) : 0;
   if (auto_on && !g_btalk_last_auto) {
     g_btalk_t0 = qol_now_ns();
@@ -260,8 +251,6 @@ int exvkr_h_qol_item_mst_read_param(exvkr_ctx *c) {
     }
   }
 
-  // picojson iterates keys via std::map (alphabetical order), so "bz6RS3pI" often runs before
-  // "tL6G9egd" when item+0x24 is still 0; also patch item+0x50 when "tL6G9egd" arrives.
   if (strcmp(key, "tL6G9egd") == 0) {
     int32_t col = (int32_t)(c->x[2] & 0xffffffffu);
     const char *self = (const char *)(uintptr_t)c->x[0];
@@ -293,12 +282,25 @@ int exvkr_h_qol_bag_limit_frame(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- LibraryUnitBraveShiftCutinScene instant skip (touchEnded / backScene) ----
-// Verified against JP 11.0.0 libgame.so (0x01b6a5a4..0x01b6bc60):
-//   +0x544 m_state: 1=initZoomIn, 2=loopZoomIn, 5=initZoomOut, 6=loopZoomOut,
-//                   7=initReleaseShift, 8=loopReleaseShift, 9=popScene(false, true)
-//   +0x558 m_edgeAnime (EdgeAnime*), +0x56c m_startLayer, +0x570 m_endLayer,
-//   +0x5b0 m_zoomDummyNode (GameSprite* / cocos2d::Node*).
+int exvkr_h_qol_shop_buy_max(exvkr_ctx *c) {
+  static const int32_t ids[] = {
+    905000102, 905000103, 905000104,
+    903001101, 903001102, 903001201, 903001202, 903001301, 903001302,
+    903001401, 903001402, 903001501, 903001502, 903001601, 903001602,
+  };
+  int32_t kind = (int32_t)(c->x[1] & 0xffffffffu);
+  int32_t item_id = (int32_t)(c->x[2] & 0xffffffffu);
+  exvkr_call_orig(c, qol_shop_buy_max);
+  if (kind != 10) return 1;
+  for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); i++) {
+    if (ids[i] != item_id) continue;
+    int32_t got = (int32_t)(c->x[0] & 0xffffffffu);
+    if (got < QOL_SHOP_BUY_MAX) c->x[0] = (uint32_t)QOL_SHOP_BUY_MAX;
+    break;
+  }
+  return 1;
+}
+
 typedef struct {
   float x;
   float y;
@@ -330,7 +332,6 @@ static void qol_resolve_bs_syms(void) {
   g_bs_syms_resolved = 1;
   p_gl_shared = (qol_shared_fn)exvkr_sym("_ZN9GameLayer6sharedEv");
   p_gl_get_layer = (qol_gl_get_layer_fn)exvkr_sym("_ZN9GameLayer8getLayerEi");
-  // ScrlLayer::setLayerPosition(cocos2d::Vec2) passes non-trivial Vec2 indirectly via pointer in x1.
   p_scrl_set_pos = (qol_scrl_set_pos_fn)exvkr_sym("_ZN9ScrlLayer16setLayerPositionEN7cocos2d4Vec2E");
   p_node_stop_all = (qol_node_void_fn)exvkr_sym("_ZN7cocos2d4Node14stopAllActionsEv");
   p_bdl_shared = (qol_shared_fn)exvkr_sym("_ZN16BishamonDataList6sharedEv");
@@ -348,17 +349,11 @@ static int qol_bs_cutin_skip(void *scene, const char *via) {
 
   qol_resolve_bs_syms();
 
-  // Stop zoom dummy actions if initZoomIn created it (+0x5b0).
   void *dummy = *(void **)((char *)scene + EXVKR_SCENE_OFF(0x5b0));
   if (dummy && p_node_stop_all) {
     p_node_stop_all(dummy);
   }
 
-  // Forward Brave Shift states 2..6 (after initZoomIn) modified GameLayer layers and BishamonData.
-  // (state 1 is before initZoomIn; states 7..8 are initReleaseShift/loopReleaseShift with no layer zoom.)
-  // 1) Replicate original loopZoomOut completion cleanup (0x01b6b174..0x01b6b228):
-  //    restore GameLayer anchor/scale/pos (0x01b6b174..0x01b6b1e0) and BishamonData::setIsChangeAlpha(0)
-  //    (0x01b6b1e4..0x01b6b224), followed by EdgeAnime::pauseAnime() at 0x01b6b228 below.
   if (state >= 2 && state <= 6) {
     int32_t start_layer = *(int32_t *)((char *)scene + EXVKR_SCENE_OFF(0x56c));
     int32_t end_layer = *(int32_t *)((char *)scene + EXVKR_SCENE_OFF(0x570));
@@ -397,9 +392,6 @@ static int qol_bs_cutin_skip(void *scene, const char *via) {
             qol_bd_set_change_alpha_fn set_ca = (qol_bd_set_change_alpha_fn)bd_vt[0x5a8 / sizeof(void *)];
             if (set_ca) set_ca(bd, 0);
           }
-          // 2) Additional manual reset for mid-action skip, based on BishamonData::updateOffsetPos
-          //    Android (0x015c9bb8): move_dummy +0x4d0, bmfw +0x460 (offset +0x38..+0x40 & alpha +0x50).
-          //    iOS     (0x1000ce2ac): move_dummy +0x440, bmfw +0x3d0 (-0x90 shift vs Android; bmfw fields identical).
 #if defined(__APPLE__)
           void *move_dummy = *(void **)((char *)bd + 0x440u);
 #else
@@ -413,7 +405,6 @@ static int qol_bs_cutin_skip(void *scene, const char *via) {
             char *bmfw = *(char **)((char *)bd + 0x460u);
 #endif
             if (bmfw) {
-              // Immediately overwritten by p_bdl_update_offset(bdl) below, which recomputes final offset (posX/-posY) and alpha.
               *(float *)(bmfw + 0x38) = 0.0f;
               *(float *)(bmfw + 0x3c) = 0.0f;
               *(float *)(bmfw + 0x40) = 0.0f;
@@ -428,8 +419,6 @@ static int qol_bs_cutin_skip(void *scene, const char *via) {
     }
   }
 
-  // Match original loopZoomOut (0x01b6b228) / loopReleaseShift (0x01b6b324) cleanup:
-  // only call EdgeAnime::pauseAnime(); do not call stopEdgeActions (removes child + nulls +0x378).
   void *edge = *(void **)((char *)scene + EXVKR_SCENE_OFF(0x558));
   if (edge && p_edge_pause) {
     p_edge_pause(edge);
@@ -454,16 +443,6 @@ int exvkr_h_qol_bs_cutin_back_scene(exvkr_ctx *c) {
   return 1;
 }
 
-// ---- MissionRepeat quadratic reward-inflation fix (v0.2.1-hotfix3, #118166) ----
-// During MissionRepeat, MissionEndScene skips ResultSummaryScene (which normally calls
-// ResultBaseScene::clearMissionInfo() -> MissionResultInfoBase::clear()) and jumps via
-// MissionRepeatEndScene::changeNextScene() -> MissionStartScene -> moveMapInit().
-// moveMapInit() clears MissionChallengeLog / MissionResumeInfo / Archieve*ResultInfo,
-// but omits MissionResultInfo::shared()->clear(), causing each repeat run's battle to
-// append on top of the previous run's MissionResultInfo (1x, 2x, 3x... = N(N+1)/2).
-// MissionResultResponse::readParam() already accumulates each run into MissionRepeatResultInfo
-// via addResult(), so clearing MissionResultInfo at moveMapInit() entry resets per-run
-// state cleanly without affecting MissionRepeatResultInfo.
 typedef void *(*qol_mri_shared_fn)(void);
 typedef void (*qol_mri_clear_fn)(void *);
 
@@ -490,16 +469,12 @@ int exvkr_h_qol_mission_start_move_map_init(exvkr_ctx *c) {
   return 0;
 }
 
-// Reset stale multi-action state after PlayerUnit::continueRevive().
-// BattleUnit::initParam() (called inside PlayerUnit::revive -> BattleUnit::revive) already clears
-// m_multiActionList (+0x1060), m_multiActionTargetList (+0x958), and SkillContinueParams (+0x550..0x558),
-// but leaves m_lastMultiActionList (+0x1068 Android / +0x1020 iOS) intact. Clear m_lastMultiActionList via
-// BattleUnit::clearLastMultiAction() and defensively re-clear BattleUnit::clearMultiAction() with
-// TBI-safe pointer guards (neither clear* nor __Array::removeAllObjects checks NULL).
 typedef void (*qol_unit_void_fn)(void *);
+typedef int (*qol_unit_int_fn)(void *);
 
 static qol_unit_void_fn p_bu_clear_multi_action;
-static qol_unit_void_fn p_bu_clear_last_multi_action;
+static qol_unit_void_fn p_bu_repeat_multi_action;
+static qol_unit_int_fn p_bu_get_repeat_multi_action_cnt;
 static int g_cont_revive_syms_resolved;
 
 static inline int qol_ptr_bad(uintptr_t p) {
@@ -511,7 +486,9 @@ static void qol_resolve_cont_revive_syms(void) {
   if (g_cont_revive_syms_resolved) return;
   g_cont_revive_syms_resolved = 1;
   p_bu_clear_multi_action = (qol_unit_void_fn)exvkr_sym("_ZN10BattleUnit16clearMultiActionEv");
-  p_bu_clear_last_multi_action = (qol_unit_void_fn)exvkr_sym("_ZN10BattleUnit20clearLastMultiActionEv");
+  p_bu_repeat_multi_action = (qol_unit_void_fn)exvkr_sym("_ZN10BattleUnit17repeatMultiActionEv");
+  p_bu_get_repeat_multi_action_cnt =
+      (qol_unit_int_fn)exvkr_sym("_ZN10BattleUnit23getRepeatMultiActionCntEv");
 }
 
 int exvkr_h_qol_player_continue_revive(exvkr_ctx *c) {
@@ -520,14 +497,14 @@ int exvkr_h_qol_player_continue_revive(exvkr_ctx *c) {
   if (qol_ptr_bad(unit_p)) return 1;
   qol_resolve_cont_revive_syms();
   const uint8_t *u = (const uint8_t *)unit_p;
-  if (p_bu_clear_multi_action &&
-      !qol_ptr_bad(*(const uintptr_t *)(u + EXVKR_NODE_OFF(0x1060))) &&
-      !qol_ptr_bad(*(const uintptr_t *)(u + EXVKR_NODE_OFF(0x958)))) {
+  int active_ok = !qol_ptr_bad(*(const uintptr_t *)(u + EXVKR_NODE_OFF(0x1060))) &&
+                  !qol_ptr_bad(*(const uintptr_t *)(u + EXVKR_NODE_OFF(0x958)));
+  int last_ok = !qol_ptr_bad(*(const uintptr_t *)(u + EXVKR_NODE_OFF(0x1068)));
+  if (active_ok && last_ok && p_bu_repeat_multi_action && p_bu_get_repeat_multi_action_cnt &&
+      p_bu_get_repeat_multi_action_cnt((void *)unit_p) >= 1) {
+    p_bu_repeat_multi_action((void *)unit_p);
+  } else if (active_ok && p_bu_clear_multi_action) {
     p_bu_clear_multi_action((void *)unit_p);
-  }
-  if (p_bu_clear_last_multi_action &&
-      !qol_ptr_bad(*(const uintptr_t *)(u + EXVKR_NODE_OFF(0x1068)))) {
-    p_bu_clear_last_multi_action((void *)unit_p);
   }
   return 1;
 }

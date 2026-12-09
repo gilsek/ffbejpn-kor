@@ -1,7 +1,3 @@
-// jp_seal_trace.js — 봉인의 방 진단(읽기 전용, 2026-11-12). 코드 패치 없음, 인자/반환값만 기록.
-// 1) GateScene 재구성 때 "common" 배치노드가 null이 되는 원인: getOrCreateSpriteBatchNode(key, file, ..., loader)
-//    와 TextureCache::addImage 실패를 기록.
-// 2) 하얀 신정석 아이콘: createGameSpriteByImage(const char* file, ...) 호출 파일명과 반환값 기록.
 (function () {
   const TAG = 'SEALTRACE';
   function log(s) { try { note(TAG + ' ' + s); } catch (e) { console.log(TAG + ' ' + s); } }

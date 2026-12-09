@@ -1,8 +1,3 @@
-"""twitter_verdict.jsonl 전체를 한 장짜리 HTML 시트로 만든다(배너 썸네일은 로컬 원본을 file:// 로 참조).
-
-usage: python -I -X utf8 build/make_twitter_verdict_sheet.py
-writes build/out/jp_offline/gacha_jp/twitter_verdict_sheet.html
-"""
 import json, os, sys
 from pathlib import Path
 

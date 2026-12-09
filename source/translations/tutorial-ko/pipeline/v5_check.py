@@ -1,15 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v5 4단계 — 후보 최종본 다시 읽기 + 대조(일본어 잔존·오자·비일본어 보존).
-
-  python -I -X utf8 pipeline/v5_check.py [--names a,b]
-
-v4와 다른 점
-  - 대상은 popup_ko_v5 가 아니라 work/v5/cand/<name>_<tag>.png 이다.
-  - 다시 읽기 요청에 비일본어 상자도 포함하고, 원본(work/v5/read 의 ja)과 대조해
-    비일본어(숫자, HP, LIMIT, 영어)가 바뀌었는지 기록한다. 바뀐 상자는 단독으로 다시 읽어 확인한다.
-  - 일본어 후보(가나/한자 잔존, 정규화 편집거리 2 이상)는 v4처럼 단독 확인한다.
-출력: work/v5/check/<name>_<tag>.json, work/v5/confirm/<name>_<tag>.json
-"""
 import argparse
 import json
 import re
@@ -113,7 +102,6 @@ def _reread_normal(name, image_path):
 
 
 def reread_all(items):
-    """items: [(name, tag, path)] → {(name,tag): {id: {text,is_japanese}}}"""
     reqs, meta = [], {}
     for n, tag, path in items:
         req, boxes = build_request(n, path)
@@ -147,7 +135,6 @@ def reread_all(items):
 
 
 def confirm_all(cands):
-    """cands: [(name, tag, path, bid, expected)] → {(name,tag,bid): {text,is_japanese,regen,reason}}"""
     reqs, meta, comps = [], {}, {}
     for n, tag, path, bid, exp in cands:
         ck = (n, tag)
@@ -192,7 +179,6 @@ def confirm_all(cands):
 
 
 def check_candidates(items):
-    """items: [(name, tag, path)] → {(name,tag): check dict}"""
     drawn = reread_all(items)
     checks, cands = {}, []
     for n, tag, path in items:

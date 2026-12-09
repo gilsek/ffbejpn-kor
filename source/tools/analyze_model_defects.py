@@ -5,7 +5,7 @@ import sys
 
 sys.stdout.reconfigure(encoding='utf-8')
 
-kana_pattern = re.compile(r'[\u3040-\u30ff]') # Hiragana and Katakana
+kana_pattern = re.compile(r'[\u3040-\u30ff]')
 tag_pattern = re.compile(r'<[^>]+>')
 
 defect_by_model = {}
@@ -36,15 +36,11 @@ for f in files:
                 stats['files_with_issues'].add(f)
                 continue
                 
-            # Check kana leak
-            # Ignore special punctuation like 「」・…
-            # Only match actual kana
             kanas = kana_pattern.findall(dst)
             if kanas:
                 stats['kana_leak'] += 1
                 stats['files_with_issues'].add(f)
                 
-            # Check tag mismatch
             src_tags = tag_pattern.findall(src)
             dst_tags = tag_pattern.findall(dst)
             if len(src_tags) != len(dst_tags):

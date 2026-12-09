@@ -1,4 +1,3 @@
-// Root-cause fixes & guards for client crashes captured by v0.1.18 crash telemetry.
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -8,19 +7,11 @@
 #include "exvkr.h"
 #include "exvkr_sites.h"
 
-// ---- 1. MissionResultUnitInfo UAF guard -----------------------------------------------------------------
-// ~MissionResultUnitInfo() removes this+0x1e0, 0x1e8, 0x1f8 from SS5PlayerList, but forgets this+0x228
-// (4th ss::Player* bound to playEndCallback). Track live instances via ctor/dtor hooks so playEndCallback
-// never dereferences a freed `this` (android offsets verified in libgame.so; no-op on iOS until matched).
-// Reject NULL, low pointers, and non-canonical high bits (48-bit user VA after stripping ARM64 TBI tag byte).
 static inline int cg_ptr_bad(uintptr_t p) {
   uintptr_t a = p & 0x00FFFFFFFFFFFFFFull;
   return a < 0x10000u || (a >> 48) != 0;
 }
 
-// ---- 2. MapDrawManager::loadAppendData NULL layer guard (Android + iOS) ----------------------------------
-// this+0x2540 (m_layer / m_mapData) is identical on both platforms (iOS Mach-O verified); guard it here so
-// the fix is compiled on iOS too instead of the old no-op stub.
 int exvkr_h_crash_guard_map_load_append(exvkr_ctx *c) {
   uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
   if (cg_ptr_bad((uintptr_t)self) || cg_ptr_bad((uintptr_t)c->x[1]) ||
@@ -82,9 +73,6 @@ int exvkr_h_crash_guard_mr_ctor(exvkr_ctx *c) {
 }
 
 int exvkr_h_crash_guard_mr_dtor(exvkr_ctx *c) {
-  // Never call GameLayer::removeChild here: during ResultUnitExpScene::~ResultUnitExpScene()
-  // layer_id (this+0x1d8) may be invalid or GameLayer already cleared. Removing `this` from
-  // g_mr_live is side-effect-free and prevents playEndCallback from ever touching a freed object.
   mr_live_del((uintptr_t)c->x[0]);
   return 0;
 }
@@ -110,7 +98,6 @@ int exvkr_h_crash_guard_mission_result_play_end(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 3. Arena party deck NULL defense-in-depth (primary fix in jp_arena.py) -----------------------------
 int exvkr_h_crash_guard_party_get_order(exvkr_ctx *c) {
   uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
   if (!self || !*(void *const *)(self + 0x28)) {
@@ -152,13 +139,6 @@ int exvkr_h_crash_guard_party_scrl_add(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 4. VcSceneTransitionManager::generateUnitDetailScene UAF root-cause fix ----------------------------
-// Verified in libgame.so disassembly:
-//   setBackToUnitDetailSceneInfo(this, info): stores info at [this+0x28]; caller populates *(info+0x0) first.
-//   generateUnitDetailScene(this): loads info=[this+0x28], unit=*(info+0x0), passes unit to setUnitInfo.
-//   clearInfos(this): frees [this+0x28] and sets [this+0x28]=NULL.
-// VisionCardMix updates UserUnitInfoList and frees the old UnitInfoBase*. Save its user_unit_id + info ptr
-// on setBackToUnitDetailSceneInfo, clear on clearInfos, and re-resolve fresh UnitInfoBase* before use.
 static char g_vc_back_uid[64];
 static void *g_vc_back_info = NULL;
 
@@ -224,10 +204,6 @@ int exvkr_h_crash_guard_vc_gen_unit_detail(exvkr_ctx *c) {
 }
 #endif
 
-// ---- 5. VisionCardGrowMst::getGrowthRate(maxlv, grow_type, lv) OOB guard (Android + iOS) ----------------
-// ShopExchangeItemListScene::pushItemDetailScene passes GachaSelectProductMst::targetLv (+0xe8), which can
-// be 0 (or exceed maxlv) for 3-field shop tuples or via GachaSelectProductMstList::getObjectWithExchangeID's
-// native bug (returns the last element on miss). getGrowthRate indexes arr[lv - 1] with no bounds check.
 int exvkr_h_crash_guard_vc_growth_rate(exvkr_ctx *c) {
   int32_t maxlv = (int32_t)(uint32_t)c->x[1];
   int32_t lv = (int32_t)(uint32_t)c->x[3];
@@ -242,11 +218,6 @@ int exvkr_h_crash_guard_vc_growth_rate(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 6. BattleCharacter LimitBurstLvMst NULL deref guard (Android + iOS) --------------------------------
-// BattleCharacter::setLimitBurstID(lb_id, lb_lv) leaves LimitBurstLvMst* NULL when LimitBurstLvMstList::
-// getObject(lb_id, lb_lv) misses (e.g. lb_lv == 0 or lb_lv > max_lv for that LB id). Subsequent
-// BattleCharacter::reserveLimitBurstAction(lb_id, flag) dereferences LimitBurstLvMst* + 0x28 unguarded
-// (captured on iOS v0.1.18-hotfix4 at game+0x8fee9c).
 #if defined(__APPLE__)
 #define BC_LB_MST_OFF    0x1110u
 #define BC_LB_LV_MST_OFF 0x1118u
@@ -269,9 +240,6 @@ int exvkr_h_crash_guard_bc_set_lb_id(exvkr_ctx *c) {
     c->x[2] = 1;
   }
   exvkr_call_orig(c, crash_guard_bc_set_lb_id);
-  // If original call used lb_lv > 1 and LimitBurstLvMst lookup missed (e.g. lb_lv > max_lv for
-  // that LB id), retry once with lb_lv = 1. (If lb_lv was already 1, repeating the same lookup
-  // cannot succeed; bc_reserve_lb below skips cleanly if lb_lv_mst remains NULL.)
   if (lb_id != 0 && lb_lv != 1) {
     void *lb_mst = *(void *const *)(self + BC_LB_MST_OFF);
     void *lb_lv_mst = *(void *const *)(self + BC_LB_LV_MST_OFF);
@@ -315,10 +283,6 @@ int exvkr_h_crash_guard_bc_reserve_lb(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 7. MonsterParty::entryMonsterGroup(int, bool) NULL group guard (Android + iOS) ---------------------
-// MonsterParty::entryMonsterGroup looks up BattleGroupMstList::shared()->objectForKey(groupId), logs on
-// miss, then falls through and dereferences [x20, #0x30] without returning (captured on Android v0.1.18-hf4
-// at game+0x13e6134). Skip cleanly when the group ID is missing from BattleGroupMstList.
 int exvkr_h_crash_guard_monster_entry_group(exvkr_ctx *c) {
   if ((uintptr_t)c->x[0] < 0x10000u) {
     c->x[0] = 0;
@@ -347,12 +311,6 @@ int exvkr_h_crash_guard_monster_entry_group(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 8. BattleCharacter::isPermitBraveShift() dangling UnitInfoBase* guard (Android + iOS) --------------
-// BattleCharacter::initializeStatus stores UnitInfoBase* raw without retain() at +0x1188 (Android) /
-// +0x1140 (iOS). If that UnitInfoBase* is freed before BattleCharacter::isPermitBraveShift() runs,
-// reading vtable+0x548 crashes (captured on iOS v0.1.18-hotfix4 at game+0x900768).
-// Validate both page mapping AND that vtbl lies in the game binary's vtable section and vtbl[+0x548]
-// lies in the game binary's __text/.text section (blocks reused-heap UAF where memory is still mapped).
 #if defined(__APPLE__)
 #define BC_UNIT_INFO_OFF 0x1140u
 #define CG_VTBL_LO       0x11fce20u
@@ -422,13 +380,6 @@ int exvkr_h_crash_guard_bc_permit_bs(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 9. BattleUnit equip "status resist death" NULL guard (Android + iOS) --------------------------------
-// BattleUnit::getTotalStatusResistDeath / getEquipStatusResistDeath sum the int16 death resist at +0x16e of
-// each equipped item's EquipItemMst. The mst pointer comes from a virtual getter (Android: blr [vtbl+0x728]
-// right before the read at 0x136bbb8 / 0x136bc84; iOS: EquipItemMst::getStatusResistDeath accessor, ldrh
-// [x8,#0x16e] at 0x10013e238) that returns NULL when an equip id has no EquipItemMst, and the +0x16e load
-// then faults (SIGSEGV game+0x136bbb8). Substitute a zero-filled fake mst only when the pointer is NULL so the
-// read yields 0; real equips are left untouched, preserving the resist math exactly.
 static const unsigned char g_zero_equip_mst[0x200];
 static int g_resist_death_null_logs = 0;
 
@@ -451,14 +402,6 @@ int exvkr_h_crash_guard_bu_resist_death_equip(exvkr_ctx *c) {
   return crash_guard_resist_death_ptr(c, "bu_resist_death_equip");
 }
 
-// ---- 10. VisionCardMixDirectionScene NULL baseCard / baseCardUI guard (Android + iOS) -------------------
-// Captured on Android v0.2.0 (fp=4f00f07c65d26611, PC=UserVisionCardInfo::getMst+0x14, x19==NULL):
-// VisionCardMixMainScene::requestConnect clears UserVisionCardMixResult before sending 5J14x3Qz. If a
-// refusal or empty result ever lets the client enter VisionCardMixDirectionScene, initialize() looks up
-// UserVisionCardInfoList::objectForKey("") -> NULL -> [this+0x550] = NULL, and setLayoutBaseCard() crashes
-// in UserVisionCardInfo::getMst(). Skipping setLayoutBaseCard alone would still leave [this+0x558]
-// (m_baseCardUI) NULL and crash 10 frames later in updateEvent()/setResult(). Guard initialize() +
-// setLayoutBaseCard() to abort layout cleanly and redirect to HomeScene (0x64) from updateEvent().
 #define VCMD_BASE_CARD_OFF    EXVKR_SCENE_OFF(0x550)
 #define VCMD_BASE_UI_OFF      EXVKR_SCENE_OFF(0x558)
 #define VCMD_PLAY_END_OFF     EXVKR_SCENE_OFF(0x570)
@@ -577,9 +520,6 @@ int exvkr_h_crash_guard_vc_mix_dir_update(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 11. UnitDetailScene::pushItemDetailScene NULL BaseItem* guard (Android + iOS) ----------------------
-// Captured on Android v0.1.19-hf3 (2x, fp=6cf03712e9b2c5da, PC=0x1703208 `ldr x8, [x22]` where x22=x1=NULL):
-// Tapping an unresolved/empty equipment slot can pass a NULL BaseItem* (x1). Return cleanly before deref.
 int exvkr_h_crash_guard_unit_detail_push_item(exvkr_ctx *c) {
   static unsigned hits;
   if ((uintptr_t)c->x[0] < 0x10000u || (uintptr_t)c->x[1] < 0x10000u) {
@@ -593,19 +533,13 @@ int exvkr_h_crash_guard_unit_detail_push_item(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 12. MapManager::updatePlayer NULL / OOB MapChipData* guard (Android + iOS) -------------------------
-// Captured on Android v0.1.19-hf2 (fp=83da5963f292f1d2, PC=0x15641c8 `ldr x8, [x20]` where x20==NULL):
-// MapManager::updatePlayer indexes m_mapData->getMapChipList()->data->arr[mapW * py + px] with no bounds
-// or NULL check on the resulting MapChipData*. Attached at `cbz x8, after_move_check` (Android 0x1564154,
-// iOS 0x100376de4) where x19 = MapManager*, x8 = m_mapData, and [x19+0x2738] = m_player on both platforms.
-// Clearing c->x[8] = 0 takes the function's own native skip branch to the safe tail update cleanly.
 #define MAPMGR_PLAYER_OFF 0x2738u
 #define CCARRAY_DATA_OFF  0x30u
 
 int exvkr_h_crash_guard_map_update_player_chip(exvkr_ctx *c) {
   static unsigned hits;
   uint8_t *map_data = (uint8_t *)(uintptr_t)c->x[8];
-  if (!map_data) return 0;  // native cbz x8 already skips
+  if (!map_data) return 0;
   uint8_t *self = (uint8_t *)(uintptr_t)c->x[19];
   if ((uintptr_t)self < 0x10000u || (uintptr_t)map_data < 0x10000u) {
     c->x[8] = 0;
@@ -690,14 +624,6 @@ int exvkr_h_crash_guard_map_update_player_chip(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 13. MissionUtil NULL RuleMst* guard (Android + iOS) ------------------------------------------------
-// Captured on Android v0.2.1 QA returning from Mugu (Area 786 -> Back -> GateScene::setLayoutList+2072):
-// MissionUtil::isBrokenPieceMission (and sibling helpers isStaticPartyMission, getRuleTypeByMission,
-// getRuleTypeCondList) call RuleMstList::shared()->getObject(&rule_id) and dereference RuleMst*+0x78
-// (m_condInfo std::string) or RuleMst*+0x28 (m_ruleType) without a NULL check. When a rule ID is missing
-// from F_RULE_MST or the client's 7s4egUBN.i index is stale, getObject() returns NULL and std::string
-// copy-ctor faults at 0x78. Substitute a zero-filled fake RuleMst (0xc0 bytes: ruleType=0, valid empty SSO
-// std::string at +0x78 on both Android __ndk1 and iOS __1; none of these callers touches vtbl or refcount).
 static _Alignas(16) const unsigned char g_zero_rule_mst[0xc0];
 static unsigned g_rule_mst_null_hits = 0;
 
@@ -727,24 +653,6 @@ int exvkr_h_crash_guard_rule_type_cond(exvkr_ctx *c) {
   return crash_guard_rule_mst_ptr(c, "rule_type_cond");
 }
 
-// ---- 14. BattleUnit::autoSkill / nvxSkill m_pExecSkill NULL fix + BattleUnitSkill::getSkillID guard -----
-// Captured on Android v0.2.0 (5x, fp=7990fc2b9e6608af, SIGSEGV pc=game+0x1328a6c lr=game+0x1333378):
-//   BattleUnit::startBattle() -> useAutoMagicAndSpecial() -> autoMagic() -> autoSkill(SkillMstBase*) ->
-//   BattleUnit::procCommand(3, ...) -> TURN_WAIT_PARAMS loads [attacker+0x360] (Android) / [attacker+0x318]
-//   (iOS), calls BattleUnitSkill::getSkillID() (NULL+0x24 fault), then immediately calls virtual
-//   BattleUnitSkill::getAttackType() ([vtable+0x80], another NULL deref). 15+ other opcodes inside
-//   procCommand also dereference [attacker + EXVKR_NODE_OFF(0x360)] unguarded.
-// Root cause: both BattleUnit::autoSkill and its sibling BattleUnit::nvxSkill allocate a fresh
-// BattleUnitSkill* (x20), populate it via BattleUtils::setSkillParams(x20, skillMst, x19), and invoke
-// BattleUnit::procCommand without binding [this + BU_EXEC_SKILL_OFF].
-// Fix:
-//   (a) Root cause: wrap autoSkill/nvxSkill to save/restore [unit + BU_EXEC_SKILL_OFF], and bind it to x20
-//       immediately after BattleUtils::setSkillParams returns (Android 0x133067c/0x1341fcc, iOS
-//       0x100554160/0x100562a20). Restoring on exit avoids leaving a dangling autoreleased pointer, and
-//       comparing against `bound_skill` preserves any external write as well as nested recursive calls.
-//   (b) Defense-in-depth: guard BattleUnitSkill::getSkillID() (Android 0x1328a6c, iOS 0x100036670; single
-//       4-byte `b stub` on `ldr w0,[x0,#0x24]`, leaving `ret` and following setSkillID untouched) so NULL
-//       `this` returns 0 safely from any other caller.
 #define BU_EXEC_SKILL_OFF EXVKR_NODE_OFF(0x360u)
 #define BU_AUTO_STACK_MAX 16
 
@@ -841,17 +749,6 @@ int exvkr_h_crash_guard_bus_get_skill_id(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 15. MapCharacter::updateAnime & MapEventData::update NULL / OOB MapChipData* guard (Android + iOS) -
-// Captured on Android v0.2.1-hotfix (D1 rowid 39, fp=34e80a6555cec9fb, PC=0x1574124 `ldr x8, [x0]`,
-// lr=0x15740f8, caller MapObjCommon::moveX -> tail-call MapCharacter::updateAnime):
-//   MapCharacter::updateAnime (Android 0x157403c / iOS 0x100805afc) and sibling MapEventData::update
-//   (Android 0x1577ae0 / iOS 0x10021ffd0) index m_mapData->getMapChipList()->data->arr[mapW * py + px]
-//   with px = floor(pos.x / 58.0f), py = floor(pos.y / 58.0f) and no bounds/NULL check. MapObjCommon::moveX
-//   leaves the clamp flag w21 unset, native clamping clamps to mapW/mapH (off-by-one) without < 0 or
-//   ccArray->num checks, and MapEventData::update does not even NULL-check m_mapData.
-// Fix: attach on the footprint-enable branch (`tbz w22, #0` / `cbz w22` in MapCharacter::updateAnime;
-//   `tbz w0, #0` / `cbz w0` in MapEventData::update) and clear the branch register to 0 whenever the
-//   resolved MapChipData* is NULL or OOB, taking each function's native skip branch cleanly.
 #define MAPMGR_MAPDATA_OFF 0x2540u
 #define MAPOBJ_POS_OFF     0x24u
 #define MAP_CHIP_TILE_PX   58.0f
@@ -898,7 +795,6 @@ static int map_obj_footprint_chip_valid(uint8_t *obj, uint8_t *map_data, const c
   memcpy(&pos_y, obj + MAPOBJ_POS_OFF + sizeof(float), sizeof(pos_y));
   float fx = pos_x / MAP_CHIP_TILE_PX;
   float fy = pos_y / MAP_CHIP_TILE_PX;
-  // Reject NaN, negative (fcvtms < 0), and huge coords; on [0, 100000) truncation matches floor/fcvtms.
   if (!(fx >= 0.0f && fx < 100000.0f) || !(fy >= 0.0f && fy < 100000.0f)) {
     if (exvkr_should_log(++(*hits))) {
       EXVKR_LOG("CRASH_GUARD %s skipped OOB/NaN pos (x=%.2f y=%.2f w=%d h=%d)",
@@ -940,10 +836,10 @@ static int map_obj_footprint_chip_valid(uint8_t *obj, uint8_t *map_data, const c
 int exvkr_h_crash_guard_map_char_update_anime_chip(exvkr_ctx *c) {
   static unsigned hits;
 #if defined(__APPLE__)
-  if ((uint32_t)c->x[22] == 0u) return 0;  // native cbz w22 already skips
+  if ((uint32_t)c->x[22] == 0u) return 0;
   uint8_t *map_data = (uint8_t *)(uintptr_t)c->x[0];
 #else
-  if ((c->x[22] & 1u) == 0u) return 0;     // native tbz w22, #0 already skips
+  if ((c->x[22] & 1u) == 0u) return 0;
   uint8_t *map_data = (uint8_t *)(uintptr_t)c->x[23];
 #endif
   uint8_t *self = (uint8_t *)(uintptr_t)c->x[19];
@@ -956,9 +852,9 @@ int exvkr_h_crash_guard_map_char_update_anime_chip(exvkr_ctx *c) {
 int exvkr_h_crash_guard_map_event_update_chip(exvkr_ctx *c) {
   static unsigned hits;
 #if defined(__APPLE__)
-  if ((uint32_t)c->x[0] == 0u) return 0;   // native cbz w0 already skips
+  if ((uint32_t)c->x[0] == 0u) return 0;
 #else
-  if ((c->x[0] & 1u) == 0u) return 0;      // native tbz w0, #0 already skips
+  if ((c->x[0] & 1u) == 0u) return 0;
 #endif
   typedef void *(*map_mgr_shared_fn_t)(void);
   static map_mgr_shared_fn_t s_map_mgr_shared = NULL;
@@ -977,13 +873,6 @@ int exvkr_h_crash_guard_map_event_update_chip(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 16. UnitDetailObj::setLayout NULL LimitBurstMst* guard (Android + iOS) -----------------------------
-// Captured on Android v0.2.1 (D1 rowid 42): UnitDetailObj::setLayout looks up LimitBurstMst* via
-// LimitBurstMstList::shared()->objectForKey(getLimitBurstID()) and copies SkillMstBase::getName() (+0x48)
-// into a stack std::string without checking for NULL. Material/NPC units with no LB (Cactuar, Trust Moogle,
-// etc.) return NULL so x25+0x48 (Android) / x21+0x48 (iOS) == 0x48 faults on string copy.
-// Substitute a 24-byte zero SSO std::string("") (valid empty string on both NDK std::__ndk1 and Apple libc++;
-// 16-byte aligned for iOS `ldr q0, [x0]` at 0x100692398). Neither platform touches LimitBurstMst* again.
 int exvkr_h_crash_guard_unit_detail_lb_name(exvkr_ctx *c) {
   static _Alignas(16) const uint64_t s_empty_std_str[3] = {0, 0, 0};
   static unsigned hits;
@@ -1007,22 +896,6 @@ int exvkr_h_crash_guard_unit_detail_lb_name(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 17. Monster Library / EdgeAnime missing CGG/CGS/Texture/ExplainMst NULL guards (Android + iOS) -----
-// LibraryMonsterDetailScene::setLayout() (Android 0x1b8bde0, iOS 0x100096a..0x1000978) calls:
-//   1. EdgeAnimeCgg::cggWithArray(CriFileLoader::getCsvArray("monster_cgg_<id>.csv"), false) -> EdgeAnimeCgg::read
-//      which dereferences [x1, #0x30] without NULL check when the CSV is missing (e.g., GL monster exposed in
-//      the monster library via QLfe23bu bitmask collision). Guarding EdgeAnimeCgg::read(__Array*, bool) returns
-//      a valid empty EdgeAnimeCgg* (0 groups, isBlend()==false, valid Ref).
-//   2. EdgeAnime::init(int, Texture2D*, EdgeAnimeCgg*, bool, bool) (Android 0x15c67b8, iOS 0x10011772c) appends
-//      tex into a __Array via ccArrayAppendObject -> Ref::retain(NULL) when monster_img_<id>.png is also missing.
-//      When tex or cgg is NULL, delegate to EdgeAnime::init(int, __Array*, EdgeAnimeCgg*, bool, bool) with a
-//      static empty __Array (ccArray->num == 0) and useBatch=false so SpriteBatchNode/cgg->isBlend are skipped.
-//   3. EdgeAnimeCgs::cgsWithArray(CriFileLoader::getCsvArray("monster_cgs_<id>_*.csv"), false) -> EdgeAnimeCgs::read
-//      which dereferences [x1, #0x30] without NULL check. Guarding EdgeAnimeCgs::read(__Array*, bool) returns a
-//      valid empty EdgeAnimeCgs* (0 frames; getCgsFrame(0)==NULL -> EdgeAnime::action exits cleanly).
-//   4. MonsterExplainMstList::getObject(int) (Android 0x1c85f74, iOS 0x1003d1d08; sole callers are both branches
-//      of LibraryMonsterDetailScene::setLayout()) returns NULL when a monster has no F_MONSTER_EXPLAIN_MST row,
-//      and setLayout immediately calls vtbl[+0x10]/[+0x20] unguarded. Return a static empty ExplainMst on miss.
 int exvkr_h_crash_guard_edge_cgg_read(exvkr_ctx *c) {
   static unsigned hits;
   const uint8_t *arr = (const uint8_t *)(uintptr_t)c->x[1];
@@ -1108,12 +981,12 @@ static const void *cg_empty_explain_get_str(void *self) {
 static void cg_empty_explain_noop(void *self) { (void)self; }
 
 static const void *const g_cg_empty_explain_vtbl[8] = {
-    (const void *)cg_empty_explain_noop,     // +0x00 ~ExplainMst D1
-    (const void *)cg_empty_explain_noop,     // +0x08 ~ExplainMst D0
-    (const void *)cg_empty_explain_get_str,  // +0x10 getExplainShort()
-    (const void *)cg_empty_explain_noop,     // +0x18 setExplainShort()
-    (const void *)cg_empty_explain_get_str,  // +0x20 getExplainLong()
-    (const void *)cg_empty_explain_noop,     // +0x28 setExplainLong()
+    (const void *)cg_empty_explain_noop,
+    (const void *)cg_empty_explain_noop,
+    (const void *)cg_empty_explain_get_str,
+    (const void *)cg_empty_explain_noop,
+    (const void *)cg_empty_explain_get_str,
+    (const void *)cg_empty_explain_noop,
     NULL,
     NULL,
 };
@@ -1143,9 +1016,6 @@ int exvkr_h_crash_guard_monster_explain_get(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 18. PartyDeckUtil::setPartyDeckLinkedInfo NULL arg guard (Android + iOS) ----------------------------
-// Android game+0x1534ff8 (pure args: x0=UserPartyDeck*, x1=UserBeastDeckInfo*) dereferences both without a
-// NULL check; void return, so skip the original by returning 1.
 int exvkr_h_crash_guard_party_deck_linked_info(exvkr_ctx *c) {
   static unsigned hits;
   if (cg_ptr_bad((uintptr_t)c->x[0]) || cg_ptr_bad((uintptr_t)c->x[1])) {
@@ -1158,12 +1028,9 @@ int exvkr_h_crash_guard_party_deck_linked_info(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- 19. LayoutCache::getPoint(cocos2d::Vec2 const&) NULL/low/non-canonical pointer guard (Android + iOS) -
-// Android game+0x1484580 returns Vec2 via x8 (sret: `str d0, [x8]`). If `this` or the Vec2* arg is bad, write
-// {0.0f, 0.0f} into the sret buffer when valid and skip the original. iOS sret ABI unverified -> no-op stub.
 int exvkr_h_crash_guard_layout_cache_get_point(exvkr_ctx *c) {
 #if defined(__APPLE__)
-  (void)c;  // shortcut: iOS LayoutCache::getPoint sret ABI unverified
+  (void)c;
   return 0;
 #else
   static unsigned hits;
@@ -1179,4 +1046,177 @@ int exvkr_h_crash_guard_layout_cache_get_point(exvkr_ctx *c) {
   }
   return 0;
 #endif
+}
+
+typedef int (*cg_scrl_count_t)(void *);
+typedef void *(*cg_scrl_get_t)(void *, int);
+
+static cg_scrl_count_t cg_scrl_counter(void) {
+  static cg_scrl_count_t fn;
+  if (!fn) fn = (cg_scrl_count_t)exvkr_sym("_ZN14ScrlObjectList8getCountEv");
+  return fn;
+}
+
+static cg_scrl_get_t cg_scrl_getter(void) {
+  static cg_scrl_get_t fn;
+  if (!fn) fn = (cg_scrl_get_t)exvkr_sym("_ZN14ScrlObjectList9getObjectEi");
+  return fn;
+}
+
+static int cg_scrl_count(void *list) {
+  cg_scrl_count_t fn = cg_scrl_counter();
+  if (!fn || cg_ptr_bad((uintptr_t)list)) return -1;
+  return fn(list);
+}
+
+static void *cg_scrl_object(void *list, int i) {
+  cg_scrl_get_t fn = cg_scrl_getter();
+  if (!fn || cg_ptr_bad((uintptr_t)list)) return NULL;
+  return fn(list, i);
+}
+
+int exvkr_h_crash_guard_scene_change_null(exvkr_ctx *c) {
+  static unsigned hits;
+  if (c->x[1] == 0 || cg_ptr_bad((uintptr_t)c->x[0])) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD scene_change skipped NULL scene (self=%p next=%p)",
+                (void *)(uintptr_t)c->x[0], (void *)(uintptr_t)c->x[1]);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}
+
+int exvkr_h_crash_guard_party_active_deck(exvkr_ctx *c) {
+  static unsigned hits;
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
+  int want = (int)(int32_t)c->x[1];
+  void *list;
+  int n;
+  if (cg_ptr_bad((uintptr_t)self)) {
+    c->x[0] = 0;
+    return 1;
+  }
+  list = *(void *const *)(self + EXVKR_SCENE_OFF(0x578));
+  if (cg_ptr_bad((uintptr_t)list)) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD party_active_deck skipped NULL list (self=%p)",
+                (void *)(uintptr_t)c->x[0]);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  {
+    n = cg_scrl_count(list);
+    if (n < 0 || !cg_scrl_getter()) return 0;
+    for (int i = 0; i < n; i++) {
+      void *obj = cg_scrl_object(list, i);
+      void *const *vt;
+      int id;
+      if (cg_ptr_bad((uintptr_t)obj)) continue;
+      vt = *(void *const *const *)obj;
+      if (cg_ptr_bad((uintptr_t)vt)) continue;
+      id = ((int (*)(void *))vt[0x578 / 8])(obj);
+      if (id == want) return 0;
+    }
+  }
+  if (exvkr_should_log(++hits)) {
+    EXVKR_LOG("CRASH_GUARD party_active_deck skipped missing deck id=%d (self=%p)",
+              want, (void *)(uintptr_t)c->x[0]);
+  }
+  c->x[0] = 0;
+  return 1;
+}
+
+int exvkr_h_crash_guard_party_get_count(exvkr_ctx *c) {
+  static unsigned hits;
+  if (cg_ptr_bad((uintptr_t)c->x[0])) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD party_get_count NULL/bad this=%p -> 0",
+                (void *)(uintptr_t)c->x[0]);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}
+
+int exvkr_h_crash_guard_party_slot_count(exvkr_ctx *c) {
+  static unsigned hits;
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[19];
+  int want;
+  int have;
+  void *list;
+  if (cg_ptr_bad((uintptr_t)self)) return 0;
+  list = *(void *const *)(self + EXVKR_SCENE_OFF(0x578));
+  want = (int)(int32_t)c->x[0];
+  have = cg_scrl_count(list);
+  if (have < 0 || want <= have) return 0;
+  if (exvkr_should_log(++hits)) {
+    EXVKR_LOG("CRASH_GUARD party_slot_count clamped %d -> %d (self=%p)",
+              want, have, (void *)(uintptr_t)self);
+  }
+  c->x[0] = (uint64_t)(uint32_t)have;
+  return 0;
+}
+
+int exvkr_h_crash_guard_convert_world_space(exvkr_ctx *c) {
+  static unsigned hits;
+  uintptr_t node = (uintptr_t)c->x[0];
+  uintptr_t pos = (uintptr_t)c->x[1];
+  uintptr_t out = (uintptr_t)c->x[8];
+  int bad = cg_ptr_bad(node) || cg_ptr_bad(pos);
+  if (!bad) bad = cg_ptr_bad(*(const uintptr_t *)node);
+  if (!bad) return 0;
+  if (!cg_ptr_bad(out)) *(uint64_t *)out = 0;
+  if (exvkr_should_log(++hits)) {
+    EXVKR_LOG("CRASH_GUARD convert_world_space skipped bad node=%p pos=%p",
+              (void *)node, (void *)pos);
+  }
+  c->x[0] = 0;
+  return 1;
+}
+
+int exvkr_h_crash_guard_area_map_mission(exvkr_ctx *c) {
+  static unsigned hits;
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
+  uintptr_t mst;
+  int id = 0;
+  if (cg_ptr_bad((uintptr_t)self)) {
+    c->x[0] = 0;
+    return 1;
+  }
+  mst = *(uintptr_t *)(self + EXVKR_SCENE_OFF(0x5b0));
+  if (!cg_ptr_bad(mst)) return 0;
+  {
+    typedef void *(*cg_shared_t)(void);
+    typedef void *(*cg_get_mst_t)(void *, int);
+    typedef void (*cg_retain_t)(void *);
+    cg_shared_t shared = (cg_shared_t)exvkr_sym("_ZN14MissionMstList6sharedEv");
+    cg_get_mst_t get_mst = (cg_get_mst_t)exvkr_sym("_ZN14MissionMstList13getMissionMstEi");
+#ifdef __APPLE__
+    id = (int)*(const int32_t *)EXVKR_PTR(0x15eda18);
+#else
+    uintptr_t idp = *(uintptr_t *)EXVKR_PTR(0x2e4d850);
+    if (!cg_ptr_bad(idp)) id = (int)*(int32_t *)idp;
+#endif
+    void *inst;
+    inst = shared ? shared() : NULL;
+    if (!cg_ptr_bad((uintptr_t)inst) && get_mst && id >= 1) {
+      void *found = get_mst(inst, id);
+      if (!cg_ptr_bad((uintptr_t)found)) {
+        cg_retain_t retain_fn = (cg_retain_t)exvkr_sym("_ZN7cocos2d3Ref6retainEv");
+        *(uintptr_t *)(self + EXVKR_SCENE_OFF(0x5b0)) = (uintptr_t)found;
+        if (retain_fn) retain_fn(found);
+        return 0;
+      }
+    }
+  }
+  if (exvkr_should_log(++hits)) {
+    EXVKR_LOG("CRASH_GUARD area_map skipped missing MissionMst id=%d (self=%p)",
+              id, (void *)(uintptr_t)c->x[0]);
+  }
+  c->x[0] = 0;
+  return 1;
 }

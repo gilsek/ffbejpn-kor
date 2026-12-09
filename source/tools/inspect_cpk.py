@@ -1,4 +1,3 @@
-"""Read-only inspection of plain CRI CPK localized story tables (no dependencies)."""
 import hashlib
 import json
 import struct

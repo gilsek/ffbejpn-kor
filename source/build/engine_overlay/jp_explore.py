@@ -1,10 +1,3 @@
-"""JP 11.0.0 Chocobo Exploration (探検チョコボ / 원정) server overlay.
-
-Implements the 5 JP-only Explore endpoints, UserExploreInfo (`2J1wCyhQ`),
-ExploreScheduleMst (`w46Zt1MT`), MissionResultResponse (`09HRWXDf`),
-ShopUseRequest shop 70 slot expansion (`L5Nj3cKE` / `73SD2aMR`), and
-deployed-unit protection.
-"""
 from __future__ import annotations
 
 from copy import deepcopy
@@ -12,12 +5,11 @@ from fractions import Fraction
 import random
 import time
 
-# --- JP 11.0.0 Explore endpoints (re/protocol.json) -----------------------------------------------
-ENTRY_REQUEST = 'Tnkz60cb'      # ExploreEntryRequest      (/actionSymbol/mr6DnTQV.php)
-SETTING_REQUEST = 'f8Q0BJVX'    # ExploreSettingRequest    (/actionSymbol/O4JRsPZU.php)
-START_REQUEST = 'FR4ISN7P'      # ExploreStartRequest      (/actionSymbol/0PIk8qdm.php)
-RETIRE_REQUEST = 't8Yd2Pcy'     # ExploreRetireRequest     (/actionSymbol/Gv0BZr4X.php)
-REWARD_REQUEST = 'XG3CwM1N'     # ExploreRewardGetRequest  (/actionSymbol/RhznNjzo.php)
+ENTRY_REQUEST = 'Tnkz60cb'
+SETTING_REQUEST = 'f8Q0BJVX'
+START_REQUEST = 'FR4ISN7P'
+RETIRE_REQUEST = 't8Yd2Pcy'
+REWARD_REQUEST = 'XG3CwM1N'
 EXPLORE_REQUESTS = frozenset({
     ENTRY_REQUEST, SETTING_REQUEST, START_REQUEST, RETIRE_REQUEST, REWARD_REQUEST,
 })
@@ -30,14 +22,13 @@ EXPLORE_ENDPOINTS = (
     ('ExploreRewardGetRequest', 'RhznNjzo', 'LaFmew85', REWARD_REQUEST),
 )
 
-# --- Wire tags & fields (Explore keys) -------------------------------------------------------------
 REQ_TAG = 'oeKTZh78'
 AREA_KEY = 'x5huPsU6'
 TIME_KEY = '9sE0nJPi'
 DECK_KEY = 'r21y0YzS'
 UNITS_KEY = '2A6fYiEC'
 
-INFO_TAG = '2J1wCyhQ'           # UserExploreInfo
+INFO_TAG = '2J1wCyhQ'
 INFO_RELEASE_END = 'zI5a9LPo'
 INFO_STATE = 'RBcpE27S'
 INFO_START = 'VjJQ51uG'
@@ -56,26 +47,25 @@ RETURN_GRACE = 10
 FIXED_TRUST_BONUS_DAYS = 6
 FIXED_TRUST_BONUS_MAG = Fraction(2)
 
-SCHEDULE_TAG = 'w46Zt1MT'       # ExploreScheduleMst
+SCHEDULE_TAG = 'w46Zt1MT'
 SC_ID, SC_NAME, SC_AREA = 'fK3W9qYA', 'G4L0YIB2', 'x5huPsU6'
 SC_FRAME, SC_TERM = 'FHk74LUd', '3HbFrqo5'
 SC_START, SC_END = 'VjJQ51uG', 'm8ivD4NX'
 SC_REWARDS, SC_NEW = 'dX6cor8j', 'uX54AqwV'
 
-RESULT_TAG = '09HRWXDf'         # MissionResultResponse
+RESULT_TAG = '09HRWXDf'
 RESULT_EXT = 'gdUu61HX'
 RESULT_LV_INFO = 'Qic38SuC'
 UNIT_ADD_TAG = '8gSkPD6b'
 
 SHOP_USE_REQUEST = '73SD2aMR'
-EXPAND_SHOP_ID = '70'           # F_SHOP_MST 70: 300 Lapis, 2,592,000 s (30 days)
+EXPAND_SHOP_ID = '70'
 DEFAULT_EXPAND_PRICE = 300
 DEFAULT_EXPAND_SECONDS = 2592000
 
 NORMAL, GREAT, SUPER = 1, 2, 3
 DAY_MINUTES = 1440
 
-# --- JP Areas & Durations (F_EXPLORE_AREA_MST Ver19 & F_EXPLORE_TIME_MST Ver21) -------------------
 TIMES_MINUTES = {10: 60, 20: 180, 30: 360, 40: 720, 50: 1440}
 ROLLS_BY_TIME = {10: 2, 20: 3, 30: 4, 40: 6, 50: 8}
 GIL_BY_TIME = {10: 500, 20: 1500, 30: 3000, 40: 6000, 50: 12000}
@@ -94,13 +84,10 @@ SUPER_CHANCE = 0.05
 GREAT_MULTIPLIER = 2
 SUPER_MULTIPLIER = 3
 EXP_PER_HOUR = 500
-TRUST_LOW = 10      # 1.0% / 24h (★1-3)
-TRUST_HIGH = 15     # 1.5% / 24h (★4+, NV)
+TRUST_LOW = 10
+TRUST_HIGH = 15
 TRUST_MULTIPLIER = 1
 
-# Verified JP F_ITEM_MST IDs:
-# Magicite shards/stones/megacites (107000100..107003400), Crysts/Megacrysts (201000100..201001600),
-# Ores (209000100, 215000300, 235027200), Star Quartz (106200100).
 AREAS = (
     {
         'id': 100, 'order': 1, 'name': '라티우스의 숲', 'switch': '10003300',
@@ -109,7 +96,7 @@ AREAS = (
         'uncommon': ('107001800', '201001400', '107001100', '201000900'),
         'rare': ('107002900', '107002700', '106200100'),
         'ore': '209000100',
-        'esper_ore': '106210200',  # 幻鉱
+        'esper_ore': '106210200',
     },
     {
         'id': 110, 'order': 2, 'name': '세이렌의 탑', 'switch': '10007400',
@@ -118,7 +105,7 @@ AREAS = (
         'uncommon': ('107001700', '201001200', '107001400', '201001500'),
         'rare': ('107002800', '107003000', '106200100'),
         'ore': '209000100',
-        'esper_ore': '106210400',  # 青幻鉱
+        'esper_ore': '106210400',
     },
     {
         'id': 120, 'order': 3, 'name': '염풍의 동굴', 'switch': '10015500',
@@ -127,7 +114,7 @@ AREAS = (
         'uncommon': ('107001600', '107001800', '201000900', '201001400'),
         'rare': ('107002700', '107002900', '106200100'),
         'ore': '209000100',
-        'esper_ore': '106210300',  # 赤幻鉱
+        'esper_ore': '106210300',
     },
     {
         'id': 130, 'order': 4, 'name': '자데르 사막', 'switch': '10032500',
@@ -136,7 +123,7 @@ AREAS = (
         'uncommon': ('107002500', '201001300', '107001600', '201000900'),
         'rare': ('107003300', '107002700', '106200100'),
         'ore': '209000100',
-        'esper_ore': '106210900',  # 橙幻鉱
+        'esper_ore': '106210900',
     },
     {
         'id': 140, 'order': 5, 'name': '란젤트 설산', 'switch': '10033400',
@@ -145,7 +132,7 @@ AREAS = (
         'uncommon': ('107001700', '107001900', '201001000', '201001200'),
         'rare': ('107002800', '107003000', '106200100'),
         'ore': '215000300',
-        'esper_ore': '106211000',  # 紫幻鉱
+        'esper_ore': '106211000',
     },
     {
         'id': 150, 'order': 6, 'name': '뇌명 울리는 정상', 'switch': '10043500',
@@ -154,7 +141,7 @@ AREAS = (
         'uncommon': ('107002400', '107001800', '201001100', '201001400'),
         'rare': ('107003200', '107002900', '106200100'),
         'ore': '215000300',
-        'esper_ore': '106210800',  # 黄幻鉱
+        'esper_ore': '106210800',
     },
     {
         'id': 160, 'order': 7, 'name': '마의 산', 'switch': '10059500',
@@ -163,7 +150,7 @@ AREAS = (
         'uncommon': ('107002000', '107002600', '201001600', '201000900'),
         'rare': ('107003100', '107003400', '106200100'),
         'ore': '215000300',
-        'esper_ore': '106210700',  # 黒幻鉱
+        'esper_ore': '106210700',
     },
     {
         'id': 170, 'order': 8, 'name': '카벙클의 숲', 'switch': '10078500',
@@ -172,7 +159,7 @@ AREAS = (
         'uncommon': ('107001900', '107001800', '201001500', '201001400'),
         'rare': ('107003000', '107002900', '106200100'),
         'ore': '235027200',
-        'esper_ore': '106210600',  # 白幻鉱
+        'esper_ore': '106210600',
     },
     {
         'id': 180, 'order': 9, 'name': '실프의 동굴', 'switch': '10153500',
@@ -181,7 +168,7 @@ AREAS = (
         'uncommon': ('107001800', '107002400', '201001400', '201001100'),
         'rare': ('107002900', '107003200', '106200100'),
         'ore': '235027200',
-        'esper_ore': '106210500',  # 緑幻鉱
+        'esper_ore': '106210500',
     },
     {
         'id': 190, 'order': 10, 'name': '초코보의 숲', 'switch': '20004072',
@@ -190,7 +177,7 @@ AREAS = (
         'uncommon': ('107001600', '107001700', '107001800', '107001900', '107002000'),
         'rare': ('107002700', '107002800', '107002900', '107003000', '107003100', '107005000', '106200100'),
         'ore': '235027200',
-        'esper_ore': '106210200',  # 幻鉱
+        'esper_ore': '106210200',
     },
 )
 AREA_BY_ID = {a['id']: a for a in AREAS}
@@ -240,7 +227,6 @@ def _explore_state(player, now: float | None = None) -> dict:
         if n == LAST_DECK and float(d.get('release_until') or 0.0) < now + DECK5_SECONDS // 2:
             d['release_until'] = float(now + DECK5_SECONDS)
             dirty = True
-        # Release expired bought slots that are idle.
         rel = float(d.get('release_until') or 0.0)
         if n in BUYABLE_DECKS and rel > 0.0 and rel <= now and int(d.get('state') or IDLE) == IDLE:
             if d.get('units'):
@@ -248,7 +234,6 @@ def _explore_state(player, now: float | None = None) -> dict:
                 dirty = True
             d['release_until'] = 0.0
             dirty = True
-        # Prune missing roster IDs.
         kept = [str(u) for u in (d.get('units') or []) if str(u) in roster_ids]
         if kept != list(d.get('units') or []):
             d['units'] = kept
@@ -467,7 +452,6 @@ def _apply_unit_growth(player, unit_ids: list[str], minutes: int, mag: Fraction)
         before = _lv_half(u)
         if exp_gain > 0:
             player.add_unit_exp(iid, exp_gain)
-        # Trust gain
         mst = unit_mst(u.get('master_id')) or {}
         trust, _ = player._unit_trust_info(u, 0)
         if trust and trust[3] > 0:
@@ -553,7 +537,6 @@ def install(server=None) -> None:  # noqa: ARG001
     import player_state as ps
     from ffbe_state import State, _note
 
-    # 1. Endpoint routing
     _register_endpoints(fs)
     if not getattr(fs.load_endpoints, '_jp_explore_wrapped', False):
         orig_load = fs.load_endpoints
@@ -571,7 +554,6 @@ def install(server=None) -> None:  # noqa: ARG001
         load_endpoints._jp_explore_wrapped = True
         fs.load_endpoints = load_endpoints
 
-    # 2. Request handlers
     def _explore_refuse(spec, reason: str, message: str = '탐험 요청을 처리할 수 없습니다.'):
         _note('explore: ' + str(reason))
         if isinstance(spec, dict) and spec:
@@ -745,7 +727,6 @@ def install(server=None) -> None:  # noqa: ARG001
     ea.HANDLERS[RETIRE_REQUEST] = handle_retire
     ea.HANDLERS[REWARD_REQUEST] = handle_reward
 
-    # 3. PlayerState.groups + apply_to_reply + apply_shop_use + drop_units
     if not getattr(ps.PlayerState.groups, '_jp_explore_wrapped', False):
         orig_groups = ps.PlayerState.groups
 

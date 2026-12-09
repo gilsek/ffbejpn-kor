@@ -7,7 +7,6 @@ sys.stdout.reconfigure(encoding='utf-8')
 
 dict_path = "artifacts/chapter1-ko/Dict/gpt_dict.txt"
 
-# 1. Read existing gpt_dict.txt
 existing_entries = {}
 existing_lines = []
 
@@ -22,7 +21,6 @@ print(f"Existing entries in gpt_dict.txt: {len(existing_entries)}")
 
 new_entries = {}
 
-# 2. Add Monsters from CH1_MONSTER_TRANSLATIONS
 sys.path.append("artifacts/chapter1-ko")
 try:
     from ch1_monster_dict import CH1_MONSTER_TRANSLATIONS
@@ -32,7 +30,6 @@ try:
 except Exception as e:
     print("Monster dict import error:", e)
 
-# 3. Add Magic / Spells / Abilities from export_chapter1_csvs.py SPELL_DICT
 SPELL_DICT = {
     'ファイア': '파이어', 'ファイラ': '파이라', 'ファイガ': '파이가',
     'ブリザド': '블리자드', 'ブリザラ': '블리자라', 'ブリザガ': '블리자가',
@@ -62,7 +59,6 @@ for jp, ko in SPELL_DICT.items():
     if jp not in existing_entries and jp not in new_entries:
         new_entries[jp] = (ko, "마법/어빌리티/환수 (공식 한글판 명칭)")
 
-# 4. Add Town and Facility Names from chapter1_town_npcs_and_shops.csv
 town_csv = "artifacts/chapter1-ko/csv_exports/chapter1_town_npcs_and_shops.csv"
 if os.path.exists(town_csv):
     with open(town_csv, "r", encoding="utf-8") as f:
@@ -75,7 +71,6 @@ if os.path.exists(town_csv):
                 if jp and ko and jp not in existing_entries and jp not in new_entries:
                     new_entries[jp] = (ko, f"{cat} (공식 한글판 명칭)")
 
-# 5. Add Battle Notice / Skill Names from chapter1_battle_skills.csv
 battle_csv = "artifacts/chapter1-ko/csv_exports/chapter1_battle_skills.csv"
 if os.path.exists(battle_csv):
     with open(battle_csv, "r", encoding="utf-8") as f:
@@ -83,7 +78,6 @@ if os.path.exists(battle_csv):
         for row in r:
             jp = row.get("japanese", "").strip()
             ko = row.get("korean", "").strip()
-            # Only add if korean is valid and not english copy
             if jp and ko and jp != ko:
                 has_hangul = any('\uac00' <= ch <= '\ud7a3' for ch in ko)
                 if has_hangul and len(jp) <= 20 and jp not in existing_entries and jp not in new_entries:
@@ -91,7 +85,6 @@ if os.path.exists(battle_csv):
 
 print(f"Total new unique entries to add: {len(new_entries)}")
 
-# 6. Safe Backup & Write Merged Dictionary
 backup_path = dict_path + ".bak_core80"
 if not os.path.exists(backup_path):
     import shutil

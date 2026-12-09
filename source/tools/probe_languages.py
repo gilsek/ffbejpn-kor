@@ -1,4 +1,3 @@
-"""Read-only, bounded CPK sampling from existing release ZIP indexes."""
 import binascii
 import concurrent.futures
 import json

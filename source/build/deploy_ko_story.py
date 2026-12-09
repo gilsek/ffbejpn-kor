@@ -1,12 +1,3 @@
-"""Put the Korean scene CPKs (build/apply_ko_story.py) on the device.
-
-1. tar build/out/ko_story/flat_ko -> /data/local/tmp/ffbe/flat_ko/ (originals in flat/ stay untouched;
-   jp_offline.js localize() prefers flat_ko/<name> when it exists, so scenes installed later come in Korean).
-2. Scenes the client already installed live in the app's files/<name>.cpk: overwrite those copies (run-as).
-   The original copies are recoverable from /data/local/tmp/ffbe/flat/.
-
-usage: python -I build/deploy_ko_story.py --serial <device-ip>:<port>
-"""
 import argparse, subprocess, tarfile
 from pathlib import Path
 

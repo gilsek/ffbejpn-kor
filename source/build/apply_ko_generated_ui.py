@@ -1,8 +1,3 @@
-"""검수된 image_gen 원본을 앱 프레임 크기로 정규화하고 고정 UI 목록에 연결한다.
-
-이미지 디자인 수정은 하지 않는다. PowerShell/System.Drawing은 배포용 크기 변환만 한다.
-실행: python -I -X utf8 build/apply_ko_generated_ui.py
-"""
 import hashlib
 import json
 from pathlib import Path
@@ -31,7 +26,6 @@ def main():
     manifest.write_text(json.dumps(fit, ensure_ascii=False, indent=1), encoding='utf-8')
     subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT/'tools/prepare_ko_generated_ui.ps1'),
                     '-Manifest', str(manifest)], check=True, cwd=ROOT)
-    # PIL은 출력 크기/알파 검사에만 사용하며 픽셀을 편집하지 않는다.
     from PIL import Image
     pin_path = KO / 'labels_manifest.json'
     pinned = json.loads(pin_path.read_text(encoding='utf-8'))

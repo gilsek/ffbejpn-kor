@@ -1,17 +1,4 @@
 # -*- coding: utf-8 -*-
-"""Nano Banana Pro 2차 시험(3장, Batch API). 1차 판독(work/pro/style_diff.md) 반영.
-
-  python -I -X utf8 pipeline/pro_v2.py
-
-1차와 다른 점
-  - 입력을 검정 배경에 합쳐 RGB로 보낸다(투명 여백이 흰색으로 바뀌던 문제).
-  - 최종본에서 원본 알파가 255 미만인 픽셀(여백·하단 그림자)은 원본 그대로 되돌린다.
-  - 줄마다 글자 높이(px)와 색(원본 픽셀에서 계산)을 지시문에 넣는다.
-  - 굵게 만들기·드롭섀도 추가·캡처 흐림·캡처 속 숫자/라벨 삭제를 명시적으로 금지한다.
-  - imageSize 2K(1K와 같은 가격), Batch API(실패 시 일반 호출로 넘어가지 않고 멈춘다).
-
-출력: work/pro2/raw/<name>.png, popup_ko_pro2/<name>.png. 이미 있는 raw는 다시 만들지 않는다.
-"""
 import json
 import sys
 from pathlib import Path

@@ -1,9 +1,3 @@
-"""Audit every patched story CPK in story_patch_payload.tar.
-
-Classifies the packaging defects that can make the game crash or display
-compressed bytes as story text.  Duplicate emulator paths are collapsed by
-content hash so each unique patched CPK is examined once.
-"""
 
 from __future__ import annotations
 

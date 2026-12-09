@@ -1,4 +1,3 @@
 [
-  {"kind": "patch", "name": "profile_hangul_lead_max", "offset": "0x14c3ef4", "expect": ["0x7100193f"], "words": ["0x7100293f"],
-   "note": "jp_profile_hangul.js:12 TextInputUtils::filterText cmp w9,#6 -> cmp w9,#10 (upper lead 0xE9 -> 0xED)"}
+  {"kind": "patch", "name": "profile_hangul_lead_max", "offset": "0x14c3ef4", "expect": ["0x7100193f"], "words": ["0x7100293f"]}
 ]

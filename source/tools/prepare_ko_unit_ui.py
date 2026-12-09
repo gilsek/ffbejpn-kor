@@ -1,8 +1,3 @@
-"""유닛 UI 전수 대조 및 검수한 글꼴 라벨 생성. 입력/공유 OCR 결과는 보존한다.
-
-python -I -X utf8 tools/prepare_ko_unit_ui.py [--pin]
---pin: 검수한 결과만 labels/와 고정 manifest에 연결한다. APK/기기는 변경하지 않는다.
-"""
 import argparse
 import hashlib
 import json
@@ -36,7 +31,6 @@ def source_path(name):
 
 
 def glyph(src, text, height=None, weight=450, fill=None):
-    """문자만 있는 투명 라벨을 글꼴에서 새로 생성한다. 아이콘 합성 라벨에는 쓰지 않는다."""
     a = np.asarray(src)
     ys, xs = np.where(a[..., 3] > 180)
     assert len(xs), text
@@ -61,7 +55,6 @@ def favorite(src, lines=('즐겨찾기','장비')):
 
 
 def panel(src, spec):
-    """검수한 문자 사각형만 교체한다. 테두리/아이콘/나머지 픽셀 보존을 검사한다."""
     out = src.copy()
     if spec['background'] == 'solid_black':
         blank = Image.new('RGBA',src.size,(0,0,0,255))

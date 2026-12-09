@@ -1,4 +1,3 @@
-"""설치 APK의 실제 미리 작성된 전투 응답을 읽어 전체 기술 연결을 검사한다."""
 import argparse
 import copy
 import hashlib

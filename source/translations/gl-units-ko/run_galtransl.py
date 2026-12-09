@@ -1,8 +1,3 @@
-"""Run GalTransl on translations/gl-units-ko with the shared galtransl skill runner.
-
-usage:
-  python -I translations/gl-units-ko/run_galtransl.py [--translator ForGal-markdown]
-"""
 import subprocess
 import sys
 from pathlib import Path

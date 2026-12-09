@@ -1,18 +1,3 @@
-"""All remaining Japanese master text -> Korean, in three steps (2026-11-10).
-
-  extract    every display string still in Japanese, from the effective masters (build/out/ko_names/mst_ko when the
-             table was patched before, else the JP original) -> translations/masters-ko/source.json
-  translate  gemini-3.8-flash-high via CLIProxy (start it first, see CLAUDE.md); --backend deepseek uses the
-             DeepSeek API (deepseek-flash) with the endpoint/key saved in build/out/battle_gt/config.yaml
-             (GalTransl dashboard line, 2026-11-10: Gemini quota ran out at 11,862 strings); resumable cache
-             translations/masters-ko/translated.json; a translation is kept only when its tags (<...>) and ASCII
-             commas match the source, it contains Hangul and no kana/kanji
-  apply      write the translations into build/out/ko_names/mst_ko (row count, field order and every non-target
-             field kept), report build/out/ko_masters/report.json (+ deploy token list)
-deploy: python -I -X utf8 build/deploy_ko_names.py --serial <adb> --only <report.json "tokens">
-
-Tables the game uses as internal keys are not touched (EXCLUDE); F_DEFINE_MST only its user message field.
-"""
 import argparse, concurrent.futures as cf, hashlib, json, re, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
@@ -37,13 +22,12 @@ def use_deepseek():
     line = (ROOT / 'build/out/battle_gt/config.yaml').read_text(encoding='utf-8').splitlines()[0]
     cfg = json.loads(base64.b64decode(line.split(':', 1)[1].strip()))
     URL, MODEL, TOKEN = cfg['endpoint'].rstrip('/') + '/chat/completions', cfg['model'], cfg['token']
-STRICT_JP = re.compile(r'[぀-ゟ゠-ヺヽ-ヿ一-鿿々〆]')          # kana (not ・ ー) and kanji
+STRICT_JP = re.compile(r'[぀-ゟ゠-ヺヽ-ヿ一-鿿々〆]')
 TAG = re.compile(r'<[^>]*>')
 EXCLUDE = {'F_AI_MST', 'F_URL_MST', 'F_SWITCH_TYPE_MST', 'F_ANIMATION_MST', 'F_EFFECT_MST', 'F_ICON_MST',
            'F_BANNER_MST', 'F_ENCOUNT_FIELD_MST', 'F_CLSM_ROUND_MST', 'F_MAP_OBJECT_MST', 'F_FOOTPRINT_MST',
            'F_STATIC_PARTY_DECK_MST', 'F_RB_AI_PATTERN_MST'}
 FIELD_ONLY = {'F_DEFINE_MST': {'YjIUDJ97'}}
-# translation order: what the player meets first
 PRIORITY = ['F_UNIT_EXPLAIN_MST', 'F_JOB_MST', 'F_UNIT_CHARACTER_MST', 'F_NV_EX_CLASS_UP_MST', 'F_RULE_MST',
             'F_MISSION_MST', 'F_CHALLENGE_MST', 'F_SP_CHALLENGE_MST', 'F_BEAST_MST', 'F_BEAST_SKILL_MST',
             'F_MONSTER_DICTIONARY_EXPLAIN_MST', 'F_SUBLIMATION_RECIPE_MST', 'F_CAPTURE_MST']
@@ -145,7 +129,7 @@ def translate(workers):
                 out = {}
                 for i, s in enumerate(batch):
                     ko = FIX.fix(str(res.get(str(i), '')).strip())
-                    if ',' not in TAG.sub('', s):    # no separators in the source: a comma the model added is prose
+                    if ',' not in TAG.sub('', s):
                         ko = ''.join(part if part.startswith('<') else part.replace(',', '‚') for part in re.split(r'(<[^>]*>)', ko))
                     if valid(s, ko):
                         out[s] = ko

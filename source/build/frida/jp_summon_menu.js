@@ -1,11 +1,3 @@
-// JP summon season chooser: the summon-only part of the Global Offline exvius/summon_menu.js (+ native_bridge.js),
-// ported to JP 11.0.0 (every symbol below verified in the JP libgame.so export table, 2026-11-08).
-// A button in the summon header opens a list of the engine's archive groups (standard, season1-5, collab);
-// choosing one asks LocalGameBridge.summonArchive(<group>) (engine: android_game.summon_archive ->
-// gacha_archive.menu, which stores the choice) and re-opens the summon list so the engine serves that group.
-// Device script = cat jp_summon_menu.js jp_offline.js > build/out/jp_offline/frida_script.js (pushed to /data/local/tmp).
-// ---- JNI bridge to com.exvius.local.LocalGameBridge (Global native_bridge.js); shared with jp_title_menu.js ----
-// Static String methods only: bridge('summonArchive', '(Ljava/lang/String;)Ljava/lang/String;', ['season1']).
 function makeLocalBridge(m) {
   const methodInfo = new NativeFunction(m.getExportByName('_ZN7cocos2d9JniHelper19getStaticMethodInfoERNS_14JniMethodInfo_EPKcS4_S4_'),
     'bool', ['pointer', 'pointer', 'pointer', 'pointer'], {exceptions: 'propagate'});
@@ -48,7 +40,6 @@ function installJpSummonMenu(m, note) {
     return result;
   };
 
-  // ---- drawing (Global summon_menu.js) ----
   const makeSprite = fn('_ZN16GameScale9Sprite25createWithSpriteFrameNameE' + strType + 'RKN7cocos2d4RectE', 'pointer', ['pointer', 'pointer']);
   const spriteSize = fn('_ZN16GameScale9Sprite7setSizeEff', 'void', ['pointer', 'float', 'float']);
   const setPosition = fn('_ZN7cocos2d4Node11setPositionEff', 'void', ['pointer', 'float', 'float']);
@@ -74,10 +65,7 @@ function installJpSummonMenu(m, note) {
   const caps = Memory.alloc(16).writeByteArray(new Uint8Array(16));
   const centre = Memory.alloc(8); centre.writeFloat(0.5); centre.add(4).writeFloat(0.5);
   const scenes = new Map(), layerId = 101, z = 29000, rowH = 34;
-  // Header row (戻る / 召喚): the empty right side. Design units, y from the top.
   const headerX = () => width() - 110, headerY = () => 188, headerW = 200, headerH = 50;
-  // JP draws these nodes lower than the touch point's design y (TB373FU, run32 screenshots vs adb taps):
-  // sprites/labels ~+48, GraphicUtils::fillRect boxes ~+35 design units. Hit boxes follow what is drawn.
   const DY_SPRITE = 48, DY_RECT = 35;
   let skin;
   function withString(value, action) {
@@ -91,21 +79,14 @@ function installJpSummonMenu(m, note) {
     }
     const r = action(s); if (buffer) buffer.isNull(); return r;
   }
-  // Unlike GL's MST_GACHA_NAME TextManager lookup, JP initSubHeader copies GachaMst+0x28
-  // directly (0x1ad468c..0x1ad4698). Frida HEADER trace: id=9, name="". Populate that
-  // owned C++ string using its setter; the same name is then available to the confirm dialog.
   const gachaId = fn('_ZNK8GachaMst10getGachaIdEv', 'int', ['pointer']);
   const detailName = fn('_ZNK14GachaDetailMst12getGachaNameEv', 'pointer', ['pointer']);
   const setGachaName = fn('_ZN8GachaMst12setGachaNameENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE',
     'void', ['pointer', 'pointer']);
   for (const [symbol, masterOffset, detailOffset] of [
     ['_ZN19GachaPayDetailScene13initSubHeaderEv', 0x5a0, 0x5b0],
-    // JP setSingleButtonLayout 0x1afb7c0 reads the primary detail at +0x558.
     ['_ZN16GachaDetailScene13initSubHeaderEv', 0x550, 0x558],
-    // JP setGachaDate at 0x1aed8d0 stores master/detail at +0x558/+0x560;
-    // box initSubHeader at 0x1aed6c0 copies that master's name.
     ['_ZN19GachaBoxDetailScene13initSubHeaderEv', 0x558, 0x560],
-    // Ticket confirm popup stores master/detail at +0x548/+0x550.
     ['_ZN23GachaTicketConfirmScene13initSubHeaderEv', 0x548, 0x550]
   ]) Interceptor.attach(exp(symbol), {
     onEnter(a) {
@@ -115,8 +96,6 @@ function installJpSummonMenu(m, note) {
         const id = String(gachaId(mst));
         let detail = a[0].add(detailOffset).readPointer();
         if (detail.isNull()) detail = a[0].add(detailOffset + 8).readPointer();
-        // The engine already sends G4L0YIB2 on the DETAIL row. GL's missing-text list
-        // omits shipped GL ids such as 9, even though JP has no corresponding text.
         let name = detail.isNull() ? '' : rstr(detailName(detail));
         if (!name) { if (!bannerNames[id]) readMenu(''); name = bannerNames[id]; }
         if (!name) { note('JP_GACHA_TITLE_MISSING id=' + id); return; }
@@ -125,7 +104,6 @@ function installJpSummonMenu(m, note) {
       } catch (e) { note('JP_GACHA_TITLE_ERROR ' + e); }
     }
   });
-  // Mark TagString::parse calls inside the narrow subheader bar so jp_talk_wrap fits long titles onto one line.
   const titleCallbacks = [];
   for (const cls of ['19GachaPayDetailScene', '16GachaDetailScene', '17GachaConfirmScene', '23GachaTicketConfirmScene']) {
     let originalTitle;
@@ -162,7 +140,7 @@ function installJpSummonMenu(m, note) {
     ui.nodes.push(node); return {x, y, w, h};
   }
   const hit = (b, p) => b && Math.abs(p.x - b.x) <= b.w / 2 && Math.abs(p.y - b.y) <= b.h / 2;
-  const touchPoint = t => ({x: t.add(0x34).readFloat(), y: t.add(0x38).readFloat()});   // cocos2d::Touch::_point
+  const touchPoint = t => ({x: t.add(0x34).readFloat(), y: t.add(0x38).readFloat()});
   function clear(ui) {
     for (const n of ui.nodes) removeChild(layer(), layerId, n);
     ui.nodes = []; for (const k of Array.from(ui.labels.keys())) label(ui, k, '', 0, 0);
@@ -190,9 +168,9 @@ function installJpSummonMenu(m, note) {
   function choose(ui, group) {
     ui.menu = readMenu(group.id);
     close(ui);
-    setTab(ui.scene, 0);                       // JP: every lapis banner is on the pay tab (有料召喚)
+    setTab(ui.scene, 0);
     for (let tab = 0; tab < 3; tab++) scrollPosition(700, tab, 0, 0);
-    refresh(ui.scene);                         // the original summon entry request reloads the chosen group
+    refresh(ui.scene);
     note('JP_SUMMON_GROUP_SELECTED ' + group.id);
   }
   Interceptor.attach(exp('_ZN13GachaTopScene13initSubHeaderEv'), {
@@ -205,10 +183,9 @@ function installJpSummonMenu(m, note) {
       } catch (e) { note('JP_SUMMON_GROUP_ERROR ' + e.stack); }
     }
   });
-  // ---- modal touches (Global summon_menu.js: claim the gesture before GameScene dispatches it) ----
   const claims = (scene, touch) => { const ui = scenes.get(scene.toString()); return ui && (ui.open || hit(ui.header, touchPoint(touch))) ? ui : null; };
   const owned = new Map(), tk = (s, t) => s.toString() + ':' + t.toString();
-  const stopTouch = e => { if (!e.isNull()) e.add(0x28).writeU8(1); };     // cocos2d::Event::_isStopped
+  const stopTouch = e => { if (!e.isNull()) e.add(0x28).writeU8(1); };
   let touchEnded, touchBegan, touchMoved, touchCancelled;
   const endGesture = (scene, touch, event) => {
     const g = owned.get(tk(scene, touch)); if (!g) return touchEnded(scene, touch, event);

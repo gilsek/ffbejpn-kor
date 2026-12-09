@@ -1,16 +1,3 @@
-"""Merge missing JP monster & part rows into the battle index TSV tables.
-
-Reads the baseline `F_MONSTER_MST.tsv` and `F_MONSTER_PARTS_MST.tsv` from
-`build/out/gl_offline/dec/assets/chaquopy/app.imy`, appends the supplementary
-rows from `build/out/ldplayer_logs/F_MONSTER*_supplement.tsv`, validates headers,
-column counts, primary keys, and row counts, and writes the merged TSVs (LF) to:
-  - build/engine_overlay/content/battle/
-  - build/out/seal_story/battle_idx/
-  - ffbe_offline_modfix/upstream/source/server/content/battle/
-
-Usage:
-    python -I -X utf8 build/merge_monster_supplement.py
-"""
 from __future__ import annotations
 
 import json
@@ -29,7 +16,6 @@ OUTPUT_DIRS = (
 
 
 def parse_index_tsv(raw: str, expected_table: str, expected_cols: int) -> tuple[dict, list[list[str]]]:
-    """Parse an index TSV string into (metadata_dict, row_cells_list)."""
     lines = [line for line in raw.splitlines() if line]
     if not lines or not lines[0].startswith('#'):
         raise ValueError(f'{expected_table}: missing provenance header line')
@@ -58,7 +44,6 @@ def merge_table(
     key_indices: tuple[int, ...],
     expected_cols: int,
 ) -> dict[str, int]:
-    """Merge baseline and supplement rows for one battle index table and write all targets."""
     with zipfile.ZipFile(APP_IMY) as zf:
         base_raw = zf.read(f'content/battle/{filename}').decode('utf-8')
     supp_raw = (SUPP_DIR / supp_filename).read_text(encoding='utf-8')

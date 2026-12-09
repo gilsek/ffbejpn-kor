@@ -1,7 +1,3 @@
-"""End-to-end tests for build/engine_overlay/jp_friends.py and jp_friend_catalog.json.
-
-Run: python -I -X utf8 build/test_jp_friends.py
-"""
 from __future__ import annotations
 
 import json
@@ -130,7 +126,7 @@ class TestJpFriends(unittest.TestCase):
         stale_ids = [str(900000000 + i) for i in range(1, 21)]
         rels = {fid: {'type': 1, 'favorite': 1} for fid in stale_ids}
         rels['401014627'] = {'type': 1, 'favorite': 1}
-        rels['401014527'] = {'type': 2, 'favorite': 0}  # pending non-type-1 should also be dropped
+        rels['401014527'] = {'type': 2, 'favorite': 0}
         ffbe_state.State.player.data['exvius_friends'] = {'relations': rels}
 
         cleaned = jf._state()
@@ -151,7 +147,6 @@ class TestJpFriends(unittest.TestCase):
         self.assertEqual(menu['selected_label'], 'NV+ 전체')
         self.assertEqual([(g['id'], g['count']) for g in menu['groups']], EXPECTED_CATEGORY_COUNTS)
 
-        # Accepted friend appears in BOOT_REPLIES
         ea.HANDLERS['j0A5vQd8']({}, _req('401014627'))
         out2 = jf.serve_friends({}, reply_id=boot_tag)
         self.assertEqual([r['m3Wghr1j'] for r in out2['56gJBnVh']], ['401014627'])
@@ -180,7 +175,7 @@ class TestJpFriends(unittest.TestCase):
 
         out = ea.HANDLERS['j0A5vQd8']({}, _req('401014627'))
         self.assertEqual(player.data['exvius_friends']['relations'], {'401014627': {'type': 1, 'favorite': 0}})
-        self.assertEqual(player.data['counts']['friend'], 2)  # Shop FriendCntAdd count must not be overwritten
+        self.assertEqual(player.data['counts']['friend'], 2)
 
         self.assertEqual(len(out['2vuhy0Ex']), 1)
         self.assertEqual(out['2vuhy0Ex'][0]['m3Wghr1j'], '401014627')
@@ -193,7 +188,6 @@ class TestJpFriends(unittest.TestCase):
         nvp_entry = next(g for g in menu['groups'] if g['id'] == 'nvp')
         self.assertEqual(nvp_entry['count'], 143)
 
-        # Verify _reinforce_row wire fields on pzf5se6V
         self.assertEqual(len(out['pzf5se6V']), 1)
         rrow = out['pzf5se6V'][0]
         self.assertEqual(rrow['f8vk4JrD'], '3')
@@ -215,7 +209,6 @@ class TestJpFriends(unittest.TestCase):
         self.assertEqual(vc_rows[vc_key]['Y58ENcB4'], '1')
         self.assertGreaterEqual(int(vc_rows[vc_key]['7wV3QZ80']), 1)
 
-        # Tabs 2..5 immediate propagation on friend_request (9Tp2fiyB + 2MKHk9cg)
         self.assertEqual(
             [(r['Y58ENcB4'], r['m3Wghr1j']) for r in out['9Tp2fiyB']],
             [('2', '401014627'), ('3', '401014627'), ('4', '401014627'), ('5', '401014627')],
@@ -231,7 +224,6 @@ class TestJpFriends(unittest.TestCase):
         self.assertEqual(esper_parts[2], 60)
         self.assertTrue(any(v > 0 for v in esper_parts[3:]))
 
-        # Brave Shift unit 401014627 must include dual-form equipment and abilities separated by '|'
         self.assertIn('|', rrow['93Y6evuT'])
         eq_norm, eq_bs = rrow['93Y6evuT'].split('|')
         self.assertEqual(len(eq_norm.split('@')), 6)
@@ -258,11 +250,9 @@ class TestJpFriends(unittest.TestCase):
             ea.HANDLERS['j0A5vQd8']({}, _req(fid))
         self.assertEqual(len(jf._state()['relations']), base)
 
-        # Reached rank capacity: next request is refused
         ea.HANDLERS['j0A5vQd8']({}, _req(fids[base]))
         self.assertEqual(len(jf._state()['relations']), base)
 
-        # Shop FriendCntAdd (+5) allows 5 more and leaves counts['friend'] == 5
         player.data['counts']['friend'] = 5
         self.assertEqual(jf._capacity(), base + 5)
         for fid in fids[base:base + 5]:
@@ -273,7 +263,6 @@ class TestJpFriends(unittest.TestCase):
         ea.HANDLERS['j0A5vQd8']({}, _req(fids[base + 5]))
         self.assertEqual(len(jf._state()['relations']), base + 5)
 
-        # Upper cap clamped to base + ext
         player.data['counts']['friend'] = ext + 50
         self.assertEqual(jf._capacity(), base + ext)
 
@@ -284,27 +273,23 @@ class TestJpFriends(unittest.TestCase):
 
         ea.HANDLERS['j0A5vQd8']({}, _req(target))
 
-        # Search
         s_ok = ea.HANDLERS['3siZRSU4']({}, _req(target))
         self.assertEqual(len(s_ok['2K05IxtX']), 1)
         self.assertEqual(s_ok['2K05IxtX'][0]['K3BV17gk'], '4')
         s_miss = ea.HANDLERS['3siZRSU4']({}, _req('999999999'))
         self.assertEqual(s_miss['2K05IxtX'], [])
 
-        # Favorite toggle
         fav_on = ea.HANDLERS['1oE3Fwn4']({}, _req(target, {'8zE6w9RP': '1'}))
         self.assertEqual(fav_on['2vuhy0Ex'][0]['8zE6w9RP'], '1')
         self.assertEqual(jf._state()['relations'][target]['favorite'], 1)
         fav_off = ea.HANDLERS['1oE3Fwn4']({}, _req(target, {'8zE6w9RP': '0'}))
         self.assertEqual(fav_off['2vuhy0Ex'][0]['8zE6w9RP'], '0')
 
-        # Detail category 1 (accepted) & category 5 (suggest candidate)
         det1 = ea.HANDLERS['7kG0JAvE']({}, _req(target, {'K3BV17gk': '1'}))
         self.assertEqual(det1['2vuhy0Ex'][0]['K3BV17gk'], '1')
         det5 = ea.HANDLERS['7kG0JAvE']({}, _req('401014527', {'K3BV17gk': '5'}))
         self.assertEqual(det5['2vuhy0Ex'][0]['K3BV17gk'], '5')
 
-        # FriendList & GetReinforcementInfo
         fl = ea.HANDLERS['u7Id4bMg']({}, {})
         self.assertEqual([r['m3Wghr1j'] for r in fl['56gJBnVh']], [target])
         self.assertEqual(fl['hZR64mDe'], [])
@@ -329,7 +314,6 @@ class TestJpFriends(unittest.TestCase):
         self.assertNotIn('2MKHk9cg', ri_tab1)
         self.assertEqual([(r['Y58ENcB4'], r['m3Wghr1j']) for r in ri_tab1['pzf5se6V']], [('1', target)])
 
-        # Delete restores unit to suggest pool & menu count while preserving counts['friend']
         d = ea.HANDLERS['a2d6omAy']({}, _req(target))
         self.assertEqual(d['I53AVzSo'][0]['0NVFk2fD'], target)
         self.assertEqual(d['56gJBnVh'], [])
@@ -345,7 +329,6 @@ class TestJpFriends(unittest.TestCase):
         self.assertEqual(nvp_entry['count'], 144)
 
     def test_10_friend_level_info_block(self):
-        # Threshold progression from F_SEASON_EVENT_GROUP_FRIEND_LV_MST (Ver39_v5aCt9ne.dat)
         expected_thresholds = [
             (0, '1'), (1, '1'), (2, '2'), (4, '3'), (6, '4'), (8, '5'),
             (10, '6'), (15, '7'), (20, '8'), (25, '9'), (30, '10'), (35, '10'),
@@ -365,40 +348,33 @@ class TestJpFriends(unittest.TestCase):
             self.assertEqual(rows[0]['Ey50pR6I'], expected_cnt)
             self.assertEqual(rows[0]['AH3JW1Ds'], expected_cnt)
 
-        # Fresh player (0 friends) must still receive Friend Lv 1 (never 0) across all endpoints
         boot_tag = next(iter(ff.BOOT_REPLIES))
         _assert_flv(jf.serve_friends({}, reply_id=boot_tag), '1', '0')
         _assert_flv(ea.HANDLERS['u7Id4bMg']({}, {}), '1', '0')
         _assert_flv(ea.HANDLERS['iAs67PhJ']({}, {}), '1', '0')
         _assert_flv(ea.HANDLERS['AJhnI37s']({}, {}), '1', '0')
 
-        # Adding 2 friends raises count 0 -> 1 -> 2 and Friend Lv 1 -> 2
         f1 = ea.HANDLERS['j0A5vQd8']({}, _req('401014627'))
         _assert_flv(f1, '1', '1')
         f2 = ea.HANDLERS['j0A5vQd8']({}, _req('401014527'))
         _assert_flv(f2, '2', '2')
         _assert_flv(ea.HANDLERS['u7Id4bMg']({}, {}), '2', '2')
 
-        # Deleting 1 friend lowers count 2 -> 1 and Friend Lv 2 -> 1
         d1 = ea.HANDLERS['a2d6omAy']({}, _req('401014527'))
         _assert_flv(d1, '1', '1')
         _assert_flv(jf.serve_friends({}, reply_id=boot_tag), '1', '1')
 
     def _setup_self_companion_roster(self):
-        """Seed player with NV/NV+ units, espers, vision cards, custom weapons, and sublimation data."""
         player = ffbe_state.State.player
         player.data['identity']['handle_name'] = 'Tester'
         player.data['rank']['level'] = 123
         player.data['profile']['player_emblem_id'] = 10201
 
-        # Grant two real espers (1=Siren, 2=Ifrit) with distinct boards
         player.grant_beast(1, rarity=3, level=60, board='7ffffffffffffff8', link_deck=0)
         player.grant_beast(2, rarity=3, level=50, board='a000000000000001')
 
-        # Story Party 1 esper slots must remain isolated from party_type '7'
         player.data['beast_decks']['0'] = [1, 0, 0, 0, 0]
 
-        # Grant 5 real units (using valid catalog master IDs)
         mids = ['401014627', '401014527', '401014427', '401014327', '401014227']
         units = []
         for idx, mid in enumerate(mids):
@@ -414,7 +390,6 @@ class TestJpFriends(unittest.TestCase):
             u['affinity_points'] = ['1000', '1000']
             units.append(u)
 
-        # Grant two real Vision Cards
         vc_table = ps._load_ndjson('F_VISION_CARD_MST.ndjson', '5giCMUd2')
         vc_ids = [vid for vid in sorted(vc_table) if not vid.startswith('9')][:2]
         player.data['vision_cards'] = [
@@ -422,7 +397,6 @@ class TestJpFriends(unittest.TestCase):
             {'user_vc_id': '770002', 'vc_id': vc_ids[1], 'level': 7, 'exp': 0, 'total_exp': 300},
         ]
 
-        # Seed Item World custom weapons
         player.data['exvius_equip_grow'] = {
             'selected': '',
             'custom_seq': 2,
@@ -444,7 +418,6 @@ class TestJpFriends(unittest.TestCase):
             'claimed_rewards': [],
         }
 
-        # Seed sublimation skills (1 ability + 1 magic) and slot bitmask on unit 0
         magic_id = next(iter(ps._load_ndjson('F_MAGIC_MST.ndjson', 'QV1HE7Wq')))
         player.data['exvius_sublimation'] = {
             'skills': {
@@ -459,7 +432,6 @@ class TestJpFriends(unittest.TestCase):
     def test_11_party_type_7_bugs_empty_clear_espers_projection_scrub(self):
         player, units, _vc_ids, _magic_id = self._setup_self_companion_roster()
 
-        # Bug D (scrub): stale unedited special['7'] whose members/espers diverged from story is wiped
         player.data['party'].setdefault('special', {})['7'] = {
             'decks': [{'id': 0, 'name': 'Party 1', 'members': [
                 {'member_type': 1, 'disp_order': 0, 'instance_id': units[0]['instance_id']},
@@ -471,17 +443,14 @@ class TestJpFriends(unittest.TestCase):
         grp_before = player.groups()
         self.assertEqual(player.data['party']['special']['7']['decks'][0]['members'], [])
         self.assertEqual(player.data['party']['special']['7']['beast_decks'], {})
-        # REbh19u0 emits 5 slots (not 6) for party_type '7'
         rebh = next(r for r in grp_before['REbh19u0'] if r['r21y0YzS'] == '0')
         self.assertEqual(rebh['XZ4Kh7Ic'], '0:0,1:0,2:0,3:0,4:0')
 
-        # Ensure special_party('8') still projects 6 esper slots (unaffected by party_type '7' fix)
         player.special_party('8')
         grp_with_8 = player.groups()
         qvx = next(r for r in grp_with_8['qVX5Lab8'] if r['r21y0YzS'] == '0')
         self.assertEqual(len(qvx['XZ4Kh7Ic'].split(',')), 6)
 
-        # Bug B & C: 5-slot esper edit in party_type '7' saves to special['7'] WITHOUT touching story Party 1
         story_beasts_before = list(player.data['beast_decks']['0'])
         fp.apply_party_edit(json.dumps({
             'CN92arJK': [{'xBi3L6yR': '7', 'r21y0YzS': '0'}],
@@ -496,12 +465,11 @@ class TestJpFriends(unittest.TestCase):
         sp7 = player.special_party('7')
         self.assertTrue(sp7.get('user_edited'))
         self.assertEqual(sp7['beast_decks']['0'], [2, 0, 1, 0, 0])
-        self.assertEqual(player.data['beast_decks']['0'], story_beasts_before)  # Story Party 1 UNTOUCHED!
+        self.assertEqual(player.data['beast_decks']['0'], story_beasts_before)
         grp_after = player.groups()
         rebh_after = next(r for r in grp_after['REbh19u0'] if r['r21y0YzS'] == '0')
         self.assertEqual(rebh_after['XZ4Kh7Ic'], '0:2,1:0,2:1,3:0,4:0')
 
-        # Bug A: Clearing all 5 companion slots (empty 2A6fYiEC) succeeds cleanly
         fp.apply_party_edit(json.dumps({
             'CN92arJK': [{'xBi3L6yR': '7', 'r21y0YzS': '0'}],
             '5Eb0Rig6': [{'r21y0YzS': '0', 'G4L0YIB2': 'Party 1', '2A6fYiEC': '', 'w1JG7i9j': ''}],
@@ -510,10 +478,9 @@ class TestJpFriends(unittest.TestCase):
         self.assertEqual(sp7['decks'][0]['members'], [])
         self.assertEqual(sp7['beast_decks']['0'], [0, 0, 0, 0, 0])
         self.assertTrue(sp7.get('user_edited'))
-        self.assertEqual(player.data['beast_decks']['0'], story_beasts_before)  # Still untouched
+        self.assertEqual(player.data['beast_decks']['0'], story_beasts_before)
         self.assertEqual(jf.self_companion_entries(player), [])
 
-        # Bug D (unit_equip): equipping a unit in party_type '7' sets user_edited = True
         sp7['user_edited'] = False
         player.grant_equipment(302000100, 2)
         ea.HANDLERS['pB3st6Tg']({}, {
@@ -555,7 +522,6 @@ class TestJpFriends(unittest.TestCase):
 
         e0 = entries[0]
         row = e0['row']
-        # 9Tbns0eI must be the last key (commit token)
         self.assertEqual(list(row.keys())[-1], '9Tbns0eI')
         self.assertEqual(row['9Tbns0eI'], '999990001')
         self.assertEqual(row['m3Wghr1j'], '999990001')
@@ -576,7 +542,6 @@ class TestJpFriends(unittest.TestCase):
         self.assertIn(f'1:{magic_id}:920002', row['7prvxi90'])
         self.assertEqual(row['w1JG7i9j'], '9999900011:1')
 
-        # 5-component stats include base, pots, doors, EX, exbonus
         hp_parts = [int(x) for x in row[ps.STAT_TOKENS[0]].split('-')]
         self.assertEqual(len(hp_parts), 5)
         self.assertGreater(hp_parts[0], 0)
@@ -584,26 +549,22 @@ class TestJpFriends(unittest.TestCase):
         self.assertEqual(hp_parts[2], 250)
         self.assertEqual(hp_parts[4], 100)
 
-        # Dual-form equipment & materia
         self.assertIn('|', row['93Y6evuT'])
         self.assertIn('1-1520000001', row['93Y6evuT'].split('|')[0])
         self.assertIn('1-1520000002', row['93Y6evuT'].split('|')[1])
         self.assertIn('|', row['80NUYFMJ'])
 
-        # Item World custom weapon abilities (deduplicated across normal & shift)
         self.assertEqual(
             row['7yPoWe4Z'],
             '1520000001:302000100:24@100090:24@108302:24@450800,1520000002:301001700:24@100125',
         )
 
-        # Esper & Esper Board (no i5pd8xr3)
         esper_parts = [int(x) for x in row['XZ4Kh7Ic'].split(',')]
         self.assertEqual(len(esper_parts), 9)
         self.assertEqual(esper_parts[:3], [2, 3, 50])
         self.assertEqual(row['Th31onuv'], 'a000000000000001')
         self.assertNotIn('i5pd8xr3', row)
 
-        # Dual-form Vision Cards with synthetic keys 999990001_0 and 999990001_1
         self.assertEqual(row['5giCMUd2'], vc_ids[0])
         self.assertEqual(row['nQ1iAGf3'], '0-999990001_0|0-999990001_1')
         vc_map = {v['gXb32xzQ']: v for v in e0['vc_rows']}
@@ -615,17 +576,14 @@ class TestJpFriends(unittest.TestCase):
         self.assertEqual(vc_map['999990001_1']['7wV3QZ80'], '7')
         self.assertEqual(vc_map['999990001_1']['Y58ENcB4'], '1')
 
-        # Self-companions never pollute relations or load_friends()
         self.assertEqual(jf._state()['relations'], {})
         self.assertEqual(jf.load_friends(), [])
 
     def test_13_five_tab_routing_zsq_guards_and_helper_validation(self):
         player, units, _vc_ids, _magic_id = self._setup_self_companion_roster()
-        # Accept 1 AI catalog friend
         ai_fid = '401014627'
         ea.HANDLERS['j0A5vQd8']({}, _req(ai_fid))
 
-        # Populate companion slots 0 (Tab 1), 1 (Tab 2), and 4 (Tab 5); leave Tabs 3 & 4 empty
         sp7 = player.special_party('7')
         sp7['user_edited'] = True
         sp7['decks'][0]['members'] = [
@@ -642,8 +600,6 @@ class TestJpFriends(unittest.TestCase):
 
         ai_vc_key = jf._vc_info_row(jf._load_catalog()['by_id'][ai_fid])['gXb32xzQ']
 
-        # Single-tab requests 1..5: self-companion (if assigned) FIRST, then accepted AI friend, matching Y58ENcB4;
-        # no 9Tp2fiyB / 2MKHk9cg, and 9iW4xAFL carries tab-matched VC rows without loss.
         expected_by_tab = {
             '1': (['999990001', ai_fid], {('1', '999990001_0'), ('1', ai_vc_key)}),
             '2': (['999990002', ai_fid], {('2', '999990002_0'), ('2', ai_vc_key)}),
@@ -660,11 +616,9 @@ class TestJpFriends(unittest.TestCase):
             self.assertTrue(all(r['Y58ENcB4'] == tab for r in rt['pzf5se6V']), f'tab={tab}')
             self.assertNotIn('9Tp2fiyB', rt, f'tab={tab}')
             self.assertNotIn('2MKHk9cg', rt, f'tab={tab}')
-            self.assertEqual([r['m3Wghr1j'] for r in rt['56gJBnVh']], [ai_fid])  # 56gJBnVh has AI friends ONLY
+            self.assertEqual([r['m3Wghr1j'] for r in rt['56gJBnVh']], [ai_fid])
             self.assertEqual({(v['Y58ENcB4'], v['gXb32xzQ']) for v in rt['9iW4xAFL']}, exp_vcs, f'tab={tab}')
 
-        # Full load (Y58ENcB4 == '-1' or missing):
-        # Tab 1 in pzf5se6V + 9iW4xAFL; Tabs 2..5 in 9Tp2fiyB + 2MKHk9cg (with lossless per-tab VC rows).
         expected_extra_rows = [
             ('2', '999990002'), ('2', ai_fid),
             ('3', ai_fid),
@@ -687,17 +641,14 @@ class TestJpFriends(unittest.TestCase):
             )
             self.assertEqual({(v['Y58ENcB4'], v['gXb32xzQ']) for v in rf['2MKHk9cg']}, expected_extra_vcs)
             self.assertEqual([r['m3Wghr1j'] for r in rf['56gJBnVh']], [ai_fid])
-            # Friend Lv counts ONLY accepted AI friends (1), not self-companions
             self.assertEqual(rf['UaPBS5H0'][0]['Ey50pR6I'], '1')
 
-        # ZSq2y7EX (ReinforcementSettingRequest) returns all 5 tabs + VCs + LhVz6aD2
         rz = ea.HANDLERS['ZSq2y7EX']({}, {})
         self.assertIn('LhVz6aD2', rz)
         self.assertEqual([(r['Y58ENcB4'], r['m3Wghr1j']) for r in rz['pzf5se6V']], [('1', '999990001'), ('1', ai_fid)])
         self.assertEqual([(r['Y58ENcB4'], r['m3Wghr1j']) for r in rz['9Tp2fiyB']], expected_extra_rows)
         self.assertEqual({(v['Y58ENcB4'], v['gXb32xzQ']) for v in rz['2MKHk9cg']}, expected_extra_vcs)
 
-        # Accepting a 2nd AI friend immediately updates Tab 1 AND Tabs 2..5 (rows + lossless VCs)
         ai_fid2 = '401014527'
         ai_vc_key2 = jf._vc_info_row(jf._load_catalog()['by_id'][ai_fid2])['gXb32xzQ']
         req2 = ea.HANDLERS['j0A5vQd8']({}, _req(ai_fid2))
@@ -722,13 +673,11 @@ class TestJpFriends(unittest.TestCase):
             {(v['Y58ENcB4'], v['gXb32xzQ']) for v in req2['2MKHk9cg']},
             expected_extra_vcs | {('2', ai_vc_key2), ('3', ai_vc_key2), ('4', ai_vc_key2), ('5', ai_vc_key2)},
         )
-        # Deleting 2nd friend immediately restores all 5 tabs + VCs to 1-friend state
         del2 = ea.HANDLERS['a2d6omAy']({}, _req(ai_fid2))
         self.assertEqual([(r['Y58ENcB4'], r['m3Wghr1j']) for r in del2['pzf5se6V']], [('1', '999990001'), ('1', ai_fid)])
         self.assertEqual([(r['Y58ENcB4'], r['m3Wghr1j']) for r in del2['9Tp2fiyB']], expected_extra_rows)
         self.assertEqual({(v['Y58ENcB4'], v['gXb32xzQ']) for v in del2['2MKHk9cg']}, expected_extra_vcs)
 
-        # Guards: detail returns row + VC, favorite & delete return harmless state without touching relations
         det = ea.HANDLERS['7kG0JAvE']({}, _req('999990001', {'K3BV17gk': '1'}))
         self.assertEqual(len(det['2vuhy0Ex']), 1)
         self.assertEqual(det['2vuhy0Ex'][0]['m3Wghr1j'], '999990001')
@@ -744,25 +693,21 @@ class TestJpFriends(unittest.TestCase):
         self.assertEqual([r['m3Wghr1j'] for r in dele['56gJBnVh']], [ai_fid])
         self.assertEqual(jf._state()['relations'], {ai_fid: {'type': 1, 'favorite': 0}})
 
-        # exvius_actions_modes._helper() validates synthetic self-companions without touching load_friends()
         self.assertEqual([f['friend_id'] for f in jf.load_friends()], [ai_fid])
         self.assertEqual(
             modes._helper({'dUX7Pt5i': '999990002', 'qLke7K8f': units[1]['master_id']}),
             '999990002',
         )
         with self.assertRaises(modes._Refused):
-            modes._helper({'dUX7Pt5i': '999990002', 'qLke7K8f': '100000102'})  # wrong master_id
+            modes._helper({'dUX7Pt5i': '999990002', 'qLke7K8f': '100000102'})
         with self.assertRaises(modes._Refused):
-            modes._helper({'dUX7Pt5i': '999990003', 'qLke7K8f': units[2]['master_id']})  # unassigned slot
-        # Normal catalog friend still works
+            modes._helper({'dUX7Pt5i': '999990003', 'qLke7K8f': units[2]['master_id']})
         self.assertEqual(modes._helper({'dUX7Pt5i': ai_fid, 'qLke7K8f': ai_fid}), ai_fid)
 
     def test_14_mission_start_to_end_companion_qLke7K8f_and_challenges(self):
         player, units, _vc_ids, _magic_id = self._setup_self_companion_roster()
-        # Active story party has 2 units (Lasswell + Rain)
         self.assertEqual(len(player.data['party']['decks'][0]['members']), 2)
 
-        # Assign self-companion unit[0] to slot 0
         sp7 = player.special_party('7')
         sp7['user_edited'] = True
         sp7['decks'][0]['members'] = [
@@ -770,7 +715,6 @@ class TestJpFriends(unittest.TestCase):
         ]
         comp_mid = units[0]['master_id']
 
-        # Find a real category tag on comp_mid and on starter units for conditions 170..173
         comp_cats = [c for c in str((ps.unit_mst(comp_mid) or {}).get('GPUkhv72') or '').split(',') if c.isdigit()]
         self.assertTrue(comp_cats)
         starter_cat_sets = [
@@ -779,45 +723,37 @@ class TestJpFriends(unittest.TestCase):
         ]
         shared_starter_cat = next(iter(starter_cat_sets[0] & starter_cat_sets[1]))
 
-        # 1) MissionStart (29JRaDbd) sends dUX7Pt5i + qLke7K8f
         ea.HANDLERS['29JRaDbd']({}, {
             'jQsE54Iz': [{'qo3PECw6': '1110101', 'dUX7Pt5i': '999990001', 'qLke7K8f': comp_mid}],
         })
         self.assertEqual(jm._state['helper_id'], '999990001')
         self.assertEqual(jm._state['helper_master'], comp_mid)
 
-        # 2) MissionEnd omits qLke7K8f (JP 11.0.0 client behavior): only dUX7Pt5i is sent
         end_body = json.dumps({
             'jQsE54Iz': [{'qo3PECw6': '1110101', 'dUX7Pt5i': '999990001'}],
             '2urzfX6d': [{'69ieJGhD': '1:1001:1'}],
         })
         ctx = fb.mission_result_from(end_body)
         self.assertEqual(ctx.get('helper_master'), comp_mid)
-        self.assertEqual(ctx['party_size'], 3)  # 2 story units + 1 companion
+        self.assertEqual(ctx['party_size'], 3)
 
-        # Challenge 35: party size <= N (3 units total -> <=3 True, <=2 False)
         self.assertTrue(fb.CONDITION_CHECKS['35'](ctx, '3'))
         self.assertFalse(fb.CONDITION_CHECKS['35'](ctx, '2'))
 
-        # Challenge 36: bring unit X (satisfied by self-companion!)
         self.assertTrue(fb.CONDITION_CHECKS['36'](ctx, comp_mid))
         self.assertFalse(fb.CONDITION_CHECKS['36'](ctx, '207000317'))
 
-        # Challenge 170 (all incl. companion in category) vs 171 (party excl. companion in category)
-        # & 172 (N party units excl. companion in category) & 173 (all incl. companion in any listed category)
         self.assertTrue(fb.CONDITION_CHECKS['171'](ctx, shared_starter_cat))
         self.assertTrue(fb.CONDITION_CHECKS['172'](ctx, f'2:{shared_starter_cat}'))
         self.assertTrue(fb.CONDITION_CHECKS['173'](ctx, f'{shared_starter_cat}:{comp_cats[0]}'))
         if shared_starter_cat not in comp_cats:
             self.assertFalse(fb.CONDITION_CHECKS['170'](ctx, shared_starter_cat))
 
-        # 3) Fallback resolution when MissionStart state was reset (e.g., resumed battle)
         jm._state.update(mission=None, helper_id=None, helper_master=None)
         ctx_fallback = fb.mission_result_from(end_body)
         self.assertEqual(ctx_fallback.get('helper_master'), comp_mid)
         self.assertEqual(ctx_fallback['party_size'], 3)
 
-        # 4) Departing without companion (no dUX7Pt5i / w40YsHIz) does NOT inject stale helper
         ea.HANDLERS['BSq28mwY']({}, {'jQsE54Iz': [{'qo3PECw6': '1110101'}]})
         end_no_helper = json.dumps({
             'jQsE54Iz': [{'qo3PECw6': '1110101'}],
@@ -832,7 +768,6 @@ class TestJpFriends(unittest.TestCase):
     def test_15_self_companion_edge_cases_non_nv_shift_only_vc_partial_deck_and_empty_helper_mid(self):
         player, units, vc_ids, _magic_id = self._setup_self_companion_roster()
 
-        # (a) Non-NV 3*~7* unit without Brave Shift (Rain 100000102)
         non_nv = player.grant_unit('100000102', instance_id='800000201')
         non_nv['level'] = 40
         non_nv['nv_ex_level'] = 0
@@ -842,13 +777,10 @@ class TestJpFriends(unittest.TestCase):
         non_nv['vision_card'] = ''
         non_nv['skin_id'] = '100000102'
 
-        # (b) NV unit with shift-only Vision Card (no normal VC, only shift_vision_card)
         shift_only_unit = units[1]
         shift_only_unit['equipment'] = {'1': '302000100', '2': '0', '3': '0', '4': '0', '5': '0', '6': '0'}
         shift_only_unit['materia'] = ['504201440', '0', '0', '0']
 
-        # (c) Unit with partial deck0_equips (only vision_card overridden -> equipment/materia/skin inherit from unit)
-        #     plus another unit explicitly unequipped in deck0_equips -> stays empty.
         partial_unit = units[0]
         partial_unit['equipment'] = {'1': '301001700', '2': '0', '3': '0', '4': '0', '5': '0', '6': '0'}
         partial_unit['materia'] = ['504201440', '0', '0', '0']
@@ -880,7 +812,6 @@ class TestJpFriends(unittest.TestCase):
         entries = {e['friend_id']: e for e in jf.self_companion_entries(player)}
         self.assertEqual(set(entries), {'999990001', '999990002', '999990003', '999990004'})
 
-        # Verify partial deck_equips merge (slot 0 -> 999990001)
         r_partial = entries['999990001']['row']
         self.assertIn('1-301001700', r_partial['93Y6evuT'])
         self.assertIn('1-504201440', r_partial['80NUYFMJ'])
@@ -888,13 +819,11 @@ class TestJpFriends(unittest.TestCase):
         self.assertEqual(r_partial['nQ1iAGf3'], '0-999990001_0')
         self.assertNotIn('|', r_partial['93Y6evuT'])
 
-        # Verify intentional unequip in deck_equips (slot 3 -> 999990004) stays empty
         r_un = entries['999990004']['row']
         self.assertEqual(r_un['93Y6evuT'], '1-0@2-0@3-0@4-0@5-0@6-0')
         self.assertNotIn('nQ1iAGf3', r_un)
         self.assertEqual(entries['999990004']['vc_rows'], [])
 
-        # Verify (a) non-NV 3*~7* unit without Brave Shift (slot 1 -> 999990002)
         r_non_nv = entries['999990002']['row']
         self.assertEqual(r_non_nv[ps.UNIT_KEY], '100000102')
         self.assertEqual(r_non_nv['f8vk4JrD'], '0')
@@ -906,7 +835,6 @@ class TestJpFriends(unittest.TestCase):
         self.assertNotIn('nQ1iAGf3', r_non_nv)
         self.assertEqual(entries['999990002']['vc_rows'], [])
 
-        # Verify (b) shift-only Vision Card (slot 2 -> 999990003)
         r_shift_vc = entries['999990003']['row']
         self.assertEqual(r_shift_vc['5giCMUd2'], vc_ids[1])
         self.assertEqual(r_shift_vc['nQ1iAGf3'], '0-0|0-999990003_1')
@@ -914,10 +842,8 @@ class TestJpFriends(unittest.TestCase):
         self.assertIn('1-302000100', r_shift_vc['93Y6evuT'].split('|')[0])
         self.assertEqual([v['gXb32xzQ'] for v in entries['999990003']['vc_rows']], ['999990003_1'])
 
-        # Verify (c) _helper called with dUX7Pt5i='999990001' and empty/missing qLke7K8f
         self.assertEqual(modes._helper({'dUX7Pt5i': '999990001'}), '999990001')
         self.assertEqual(modes._helper({'dUX7Pt5i': '999990001', 'qLke7K8f': ''}), '999990001')
-        # Non-empty mismatched qLke7K8f must still be refused
         with self.assertRaises(modes._Refused):
             modes._helper({'dUX7Pt5i': '999990001', 'qLke7K8f': '100000102'})
 

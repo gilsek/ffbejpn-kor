@@ -1,8 +1,3 @@
-"""Cloudflare Workers + D1 + R2 encrypted account sync client (pure stdlib).
-
-Works identically on Android (Chaquopy) and iOS (embedded Python) with zero
-third-party dependencies.
-"""
 from __future__ import annotations
 
 import base64

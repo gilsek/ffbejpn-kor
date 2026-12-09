@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""Render ALL pure-text KO UI button/panel labels (Steps 1-5: ~832 sprites) calibrated
-to each JP original's exact vertical ink bounds (y0..y1, height, and vertical center cy).
-
-Solves vertical position and height mismatches against JP layout slots:
-  - Steps 1-4 1-line button labels (295 items, regenerating Sheets 09-12)
-  - Group A 2-line button labels (16 items, regenerating Sheet 19, incl. 118->166 equipfav/takeout)
-  - Group B sort_label / tabNavi_txt / cre_label (298 items, Sheet 20 p1..p2, _l/_s split fixed)
-  - Group C pure status/rating/battle/equip_category labels (223 items, Sheet 21 p1..p3)
-
-Updates translations/ui-ko/sprites/labels/*.png + labels_manifest.json only.
-Does NOT rebuild CPK/APK or overwrite icon/plate/logo sprites.
-"""
 
 from __future__ import annotations
 
@@ -59,9 +47,6 @@ SKIP_SUB = (
     "campaign_override",
 )
 
-# ---------------------------------------------------------------------------
-# Group A: 16 Two-Line Button Labels
-# ---------------------------------------------------------------------------
 
 TWO_LINE_SPECS: list[tuple[str, str, str, bool]] = [
     ("Step1", "middlebutton_label_equipfav.png", "즐겨찾기\n장비", True),
@@ -84,9 +69,6 @@ TWO_LINE_SPECS: list[tuple[str, str, str, bool]] = [
 ]
 TWO_LINE_MAP = {name: (step, ko, stretch) for step, name, ko, stretch in TWO_LINE_SPECS}
 
-# ---------------------------------------------------------------------------
-# Group B: Sort / TabNavi / Cre Fixes & True 2-Line Wraps Only
-# ---------------------------------------------------------------------------
 
 GROUP_B_TEXT_OVERRIDES: dict[str, str] = {
     "cre_label_strecovery_1.png": "상태 이상\n회복",
@@ -109,14 +91,12 @@ GROUP_B_TEXT_OVERRIDES: dict[str, str] = {
     "sort_label_status_auxiliary_s2.png": "능력치\n보조",
     "sort_label_unitlist_s1.png": "유닛\n목록",
     "sort_label_unitlist_s2.png": "유닛\n목록",
-    # 1-line in JP (98x40): keep 1 line so height matches JP y=8..31
     "sort_label_exability1_s1.png": "EX 어빌리티 1",
     "sort_label_exability1_s2.png": "EX 어빌리티 1",
     "sort_label_exability2_s1.png": "EX 어빌리티 2",
     "sort_label_exability2_s2.png": "EX 어빌리티 2",
     "sort_label_limitover_release_s1.png": "EX Lv 해제",
     "sort_label_limitover_release_s2.png": "EX Lv 해제",
-    # Vocabulary fixes
     "sort_label_body_s1.png": "몸",
     "sort_label_body_s2.png": "몸",
     "sort_label_warehouse_s1.png": "보관함",
@@ -145,9 +125,6 @@ PURE_STAR_NAMES = {
     "sort_label_rare9_s2.png",
 }
 
-# ---------------------------------------------------------------------------
-# Group C: Pure-Text Transparent Labels + 15 unit_equip_category_*
-# ---------------------------------------------------------------------------
 
 GROUP_C_EXPLICIT_APURE = [
     "ability_bonus.png",
@@ -282,7 +259,6 @@ GROUP_C_TEXT_OVERRIDES: dict[str, str] = {
     "ability_bonus.png": "어빌리티\nBONUS!",
     "friend_bonus.png": "친구\nBONUS!",
     "friendlv_exevo_bonus.png": "EX 각성\nBONUS!!",
-    # 1-line in JP (y=20..44 h=25): keep 1 line
     "unit_ffbewotv.png": "FFBE 환영전쟁",
     "battle_txt_lbc.png": "LB 사용 횟수",
     "battle_txt_wac.png": "약점 속성 공격 횟수",
@@ -315,12 +291,8 @@ UNIT_EQUIP_KOREAN = {
 }
 
 
-# ---------------------------------------------------------------------------
-# JP Vertical Box & Pair-Key Measurement Helpers
-# ---------------------------------------------------------------------------
 
 def pair_key_for_group_b(name: str) -> str:
-    """Pair key preserving _l vs _s size variants while grouping _1/_2 and -off/-on."""
     return re.sub(
         r"(?:_([sl]?)[12]|-on|-off|_on|_off)(?=\.png$)",
         lambda m: f"_{m.group(1)}" if m.group(1) else "",
@@ -329,7 +301,6 @@ def pair_key_for_group_b(name: str) -> str:
 
 
 def measure_jp_vertical_box(im: Image.Image, thresh: int = 60) -> tuple[int, int, int, float]:
-    """Return exact (y0, y1, height, cy) of visible JP ink/stroke rows."""
     a = np.array(im.convert("RGBA"))[..., 3]
     for t in (thresh, 25, 5):
         ys = np.where(a.max(axis=1) > t)[0]
@@ -341,7 +312,6 @@ def measure_jp_vertical_box(im: Image.Image, thresh: int = 60) -> tuple[int, int
 
 
 def measure_jp_two_band_heights(jp_im: Image.Image) -> tuple[int, int] | None:
-    """If jp_im clearly splits near vertical center into 2 bands, return (h1, h2)."""
     a = np.array(jp_im.convert("RGBA"))[..., 3]
     _, _, jh, _ = measure_jp_vertical_box(jp_im, thresh=60)
     for t in (120, 150, 180):
@@ -364,7 +334,6 @@ def measure_jp_two_band_heights(jp_im: Image.Image) -> tuple[int, int] | None:
 
 
 def mask_bounds(mask: Image.Image, thresh: int = 60) -> tuple[int, int, int, int]:
-    """Return (x0, y0, x1, y1) inclusive bounds where mask > thresh."""
     arr = np.array(mask)
     ys, xs = np.where(arr > thresh)
     if len(ys) == 0:
@@ -374,16 +343,12 @@ def mask_bounds(mask: Image.Image, thresh: int = 60) -> tuple[int, int, int, int
     return int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
 
 
-# ---------------------------------------------------------------------------
-# Exact Vertical-Box Single-Line & Two-Line Fitters
-# ---------------------------------------------------------------------------
 
 def vertical_gradient_over_fill(
     fill_mask: Image.Image,
     top_rgb: tuple[int, int, int],
     bot_rgb: tuple[int, int, int],
 ) -> Image.Image:
-    """Create RGBA layer with top->bottom gradient mapped strictly across opaque fill rows."""
     m = np.array(fill_mask, dtype=np.uint8)
     h, w = m.shape
     rows = np.where(m.max(axis=1) > 40)[0]
@@ -404,7 +369,6 @@ def make_glow_layer(
     radius: float,
     alpha_scale: float,
 ) -> Image.Image:
-    """Create isotropic outer glow RGBA layer from an L-mode mask."""
     blurred = mask.filter(ImageFilter.GaussianBlur(radius=max(0.5, radius)))
     arr = np.array(blurred, dtype=np.float32) / 255.0
     mx = float(arr.max())
@@ -427,7 +391,6 @@ def composite_layer_with_effects(
     glow: tuple[tuple[int, int, int], float, float] | None = None,
     shadow: tuple[tuple[int, int, int], int, float] | None = None,
 ) -> Image.Image:
-    """Composite optional glow, drop shadow, outline stroke, and gradient fill."""
     layers: list[Image.Image] = []
     core_m = stroke_m if stroke_m is not None else fill_m
     if glow is not None:
@@ -455,7 +418,6 @@ def _calibrate_unclipped_masks(
     spec: dict,
     min_squeeze_x: float = 0.66,
 ) -> tuple[Image.Image, Image.Image | None]:
-    """Render (fill_m, stroke_m) calibrated so alpha>60 core height == target_core_h."""
     est_work_w = max(int(max_w * 3.0) + 120, int(len(text) * target_core_h * 2.0) + 120, 480)
     work_h = max(int(target_core_h * 2.6) + 40, 140)
     eff_stroke = stroke_px
@@ -508,7 +470,6 @@ def _calibrate_unclipped_masks(
 
 
 def _safe_alpha_composite_at(dst: Image.Image, src: Image.Image, dx: int, dy: int) -> None:
-    """Alpha-composite src onto dst at possibly negative (dx, dy) without ValueError."""
     sx0 = max(0, -dx)
     sy0 = max(0, -dy)
     sx1 = min(src.width, dst.width - dx)
@@ -536,7 +497,6 @@ def fit_single_line_to_jp_box(
     target_cx: float | None = None,
     spec: dict = FONT_SPEC,
 ) -> Image.Image:
-    """Render one line calibrated strictly to JP height target_jp_h and center target_jp_cy."""
     max_w = max(8.0, target_w * max_width_ratio)
     fm, sm = _calibrate_unclipped_masks(
         text, target_jp_h, max_w, stroke_px, tracking_px, spec,
@@ -553,7 +513,6 @@ def fit_single_line_to_jp_box(
     dx = int(round(cx_dest - (rx0 + rx1) / 2.0))
     dy = int(round(target_jp_cy - (ry0 + ry1) / 2.0))
 
-    # Only prevent hard edge clipping if core text overflows [0..target_h-1]
     if ry0 + dy < 0:
         dy = -ry0
     elif ry1 + dy >= target_h:
@@ -584,7 +543,6 @@ def fit_two_lines_to_jp_box(
     tracking_px: float = -0.6,
     spec: dict = FONT_SPEC,
 ) -> Image.Image:
-    """Render two lines independently calibrated to (h1, h2) and stacked at exact target_jp_cy."""
     max_w = max(8.0, target_w * max_width_ratio)
     fm1, sm1 = _calibrate_unclipped_masks(line1, h1, max_w, stroke_px, tracking_px, spec)
     fm2, sm2 = _calibrate_unclipped_masks(line2, h2, max_w, stroke_px, tracking_px, spec)
@@ -624,7 +582,6 @@ def fit_two_lines_to_jp_box(
 
 
 def compute_two_line_split(jp_im: Image.Image, target_jp_h: int) -> tuple[int, int, int]:
-    """Compute (h1, h2, gap_px) so h1 + gap_px + h2 == target_jp_h cleanly."""
     gap = 2 if target_jp_h <= 34 else (3 if target_jp_h <= 62 else 4)
     avail = max(14, target_jp_h - gap)
     bands = measure_jp_two_band_heights(jp_im)
@@ -647,9 +604,6 @@ def composite_centered(base_im: Image.Image, fg_im: Image.Image) -> Image.Image:
     return out
 
 
-# ---------------------------------------------------------------------------
-# Group Renderers (Steps 1-4 1-Line, Group A 2-Line, Group B, Group C)
-# ---------------------------------------------------------------------------
 
 def render_step1to4_single_line(
     name: str,
@@ -657,7 +611,6 @@ def render_step1to4_single_line(
     jp_im: Image.Image,
     outlined: bool,
 ) -> Image.Image:
-    """Render one of the 295 1-line button labels from Steps 1-4 matched to JP vertical box."""
     w, h = jp_im.size
     _, _, jp_h, jp_cy = measure_jp_vertical_box(jp_im, thresh=60)
 
@@ -691,7 +644,6 @@ def render_step1to4_single_line(
 
 
 def render_group_a_twoline(name: str, ko_text: str, jp_im: Image.Image, stretch_118: bool) -> Image.Image:
-    """Render one of the 16 fixed two-line button labels matched to JP vertical box."""
     w, h = jp_im.size
     logical_w = 118 if stretch_118 else w
     l1, l2 = ko_text.split("\n", 1)
@@ -744,7 +696,6 @@ def is_group_b_active(name: str) -> bool:
 
 
 def render_group_b_item(name: str, text: str, jp_im: Image.Image, ref_jp: Image.Image) -> Image.Image:
-    """Render a Group B sprite matched strictly to ref_jp (_1/-off) vertical bounds."""
     w, h = jp_im.size
     active = is_group_b_active(name)
     is_tab_red = name.startswith("tabNavi_txt-") and active
@@ -785,7 +736,6 @@ def render_group_b_item(name: str, text: str, jp_im: Image.Image, ref_jp: Image.
 
 
 def render_unit_equip_category(name: str, ko_text: str, jp_im: Image.Image) -> Image.Image:
-    """Replace ONLY [21, 3, 94, 19] inside unit_equip_category_* while preserving icons/borders 100%."""
     x0, y0, x1, y1 = UNIT_EQUIP_BOX
     out = jp_im.copy()
     is_ex = name in ("unit_equip_category_ex1.png", "unit_equip_category_ex2.png")
@@ -823,7 +773,6 @@ def render_unit_equip_category(name: str, ko_text: str, jp_im: Image.Image) -> I
 
 
 def measure_c2_style(jp_im: Image.Image) -> dict:
-    """Measure fill gradient, outline, and glow from a pure-text JP sprite."""
     arr = np.array(jp_im.convert("RGBA"))
     a = arr[..., 3]
     text_mask = a > 12
@@ -891,7 +840,6 @@ def render_group_c2_item(
     jp_im: Image.Image,
     pair_ref: Image.Image | None = None,
 ) -> Image.Image:
-    """Render a Group C pure-text sprite matched strictly to JP vertical box."""
     if name.startswith("unit_btn9_text_"):
         return render_group_b_item(name, ko_text, jp_im, pair_ref or jp_im)
 
@@ -967,9 +915,6 @@ def render_group_c2_item(
     )
 
 
-# ---------------------------------------------------------------------------
-# Saving & Manifest Sync
-# ---------------------------------------------------------------------------
 
 def save_sprite_and_record(name: str, im: Image.Image, ko_text: str, manifest: dict) -> str:
     out_p = LABELS_DIR / name
@@ -1004,9 +949,6 @@ def verify_all_manifest_hashes(manifest: dict) -> tuple[int, list[str]]:
     return len(manifest), mismatches
 
 
-# ---------------------------------------------------------------------------
-# Button Base Finders & Sheet Generators (19, 20, 21)
-# ---------------------------------------------------------------------------
 
 def find_button_bases() -> dict[str, Image.Image]:
     def _load(p: Path | None) -> Image.Image | None:
@@ -1334,12 +1276,8 @@ def build_sheet_21_group_c(
     return out_paths
 
 
-# ---------------------------------------------------------------------------
-# Alignment Audit Helper
-# ---------------------------------------------------------------------------
 
 def report_alignment_stats(tag: str, pairs: list[tuple[str, Image.Image, Image.Image]]) -> tuple[int, float, float]:
-    """Print summary alignment stats (max |dh|, max |dcy|, outlier count) for a batch."""
     outliers = []
     max_dh = 0
     max_dcy = 0.0
@@ -1358,9 +1296,6 @@ def report_alignment_stats(tag: str, pairs: list[tuple[str, Image.Image, Image.I
     return len(outliers), float(max_dh), max_dcy
 
 
-# ---------------------------------------------------------------------------
-# Main Pipeline
-# ---------------------------------------------------------------------------
 
 def main() -> int:
     LABELS_DIR.mkdir(parents=True, exist_ok=True)
@@ -1375,10 +1310,8 @@ def main() -> int:
     ocr_map = S1.load_ocr_map(S1.OCR_PATH)
     bases = find_button_bases()
 
-    # Track updated images across Steps 1-4 + Group A + Group B + Group C
     all_rendered: dict[str, tuple[Image.Image, Image.Image, Image.Image, str]] = {}
 
-    # 1. Render Group A (16 2-line button labels)
     group_a_records: list[dict] = []
     for step_tag, name, ko_text, stretch in TWO_LINE_SPECS:
         jp_im = R.resolve_jp_image(name, cat_by_name.get(name))
@@ -1393,7 +1326,6 @@ def main() -> int:
             "jp_im": jp_im, "before_im": before_im, "after_im": after_im,
         })
 
-    # 2. Render Steps 1-4 1-line button labels (295 items, regenerating Sheets 09-12)
     step1_entries = {
         e["name"]: e for e in catalog
         if e.get("source") in ("common.cpk", "resources.cpk")
@@ -1431,7 +1363,6 @@ def main() -> int:
         s14_1line_pairs.append((name, jp_im, after_im))
         return jp_im, before_im, after_im
 
-    # Build Sheet 09 (Step 1)
     s1_records: list[dict] = []
     for name in sorted(step1_entries):
         entry = step1_entries[name]
@@ -1448,7 +1379,6 @@ def main() -> int:
         })
     S1.build_contact_sheet(s1_records, {})
 
-    # Build Sheet 10 (Step 2)
     s2_records: list[dict] = []
     for name in sorted(step2_entries):
         entry = step2_entries[name]
@@ -1478,7 +1408,6 @@ def main() -> int:
         wide_mode=False,
     )
 
-    # Build Sheet 11 (Step 3)
     s3_records: list[dict] = []
     for name in sorted(step3_entries):
         entry = step3_entries[name]
@@ -1504,7 +1433,6 @@ def main() -> int:
         wide_mode=True,
     )
 
-    # Build Sheet 12 (Step 4)
     s4_items = (
         [("M", n, TWO_LINE_MAP[n][1] if n in TWO_LINE_MAP else t, False) for n, t in sorted(S4.GROUP_M.items())]
         + [("S", n, TWO_LINE_MAP[n][1] if n in TWO_LINE_MAP else t, False) for n, t in sorted(S4.GROUP_S.items())]
@@ -1536,7 +1464,6 @@ def main() -> int:
         wide_mode=True,
     )
 
-    # 3. Render Group B (298 items: sort_label_ 266 + tabNavi_txt- 6 + cre_label_ 26)
     step1to4 = R.get_step1_to_4_names(catalog)
     rem_text = [
         r for r in catalog
@@ -1572,10 +1499,8 @@ def main() -> int:
             "jp_im": jp_im, "before_im": before_im, "after_im": after_im,
         })
         if name not in PURE_STAR_NAMES:
-            # Measure active items against paired inactive ref_jp (core geometry reference)
             gb_pairs_for_stats.append((name, ref_jp, after_im))
 
-    # 4. Render Group C (223 items: 15 unit_equip_category_ + 208 pure/partial-icon)
     c_status = sorted({
         *(n for n in ocr_by_name if n.startswith("unit_status_label_")),
         *(n for n in manifest if n.startswith("unit_status_label_")),
@@ -1627,7 +1552,6 @@ def main() -> int:
             "jp_im": jp_im, "before_im": before_im, "after_im": after_im,
         })
 
-    # Verify manifest SHA-256
     total_keys, mismatches = verify_all_manifest_hashes(manifest)
     assert not mismatches, f"Manifest SHA mismatches: {mismatches[:10]}"
     if isinstance(manifest_raw, dict) and "entries" in manifest_raw:
@@ -1636,12 +1560,10 @@ def main() -> int:
     else:
         MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    # Build sheets 19, 20, 21
     s19 = build_sheet_19_twoline_on_buttons(group_a_records, bases)
     s20_list = build_sheet_20_group_b(group_b_records, bases)
     s21_list = build_sheet_21_group_c(group_c_records, bases)
 
-    # Alignment checks across all groups
     ga_pairs = [
         (
             r["name"],

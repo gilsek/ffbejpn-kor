@@ -1,18 +1,10 @@
 [
-  {"handler": "stepup_pay_type", "symbol": "_ZN8GachaMst9isPayTypeEv", "kind": "replace",
-   "note": "jp_stepup_tab.js:27-30 type 1 only; caller 0x1ab49d8 (pay list ticket box) -> 0"},
-  {"handler": "stepup_free_type", "symbol": "_ZN8GachaMst10isFreeTypeEv", "kind": "replace",
-   "note": "jp_stepup_tab.js:31-35 type 2/0/7; caller 0x1ab4c50 (free list ticket box) -> 0"},
-  {"handler": "stepup_exchange_type", "symbol": "_ZN8GachaMst14isExchangeTypeEv", "kind": "replace",
-   "note": "jp_stepup_tab.js:36-40 type 3/5/6/8; caller 0x1ab5254 (list badge) -> 0"},
-  {"handler": "stepup_right_btn", "offset": "0x1ad89e4", "kind": "attach", "expect": "0x910003e0",
-   "note": "jp_stepup_tab.js:41-45 x1 = 'gacha_pay_summon_right_btn' (0x25e0bc4)"},
-  {"handler": "stepup_ticket_only", "symbol": "_ZN14GachaDetailMst17isTicketOnlyGachaEv", "kind": "replace",
-   "note": "jp_stepup_tab.js:46-57 onLeave: 1 when called from 0x1b03a84 (ticket confirm layout)"},
-  {"handler": "stepup_ex_ticket_limit", "symbol": "_ZN9DefineMst11getIntValueEPKc", "kind": "replace",
-   "note": "jp_stepup_tab.js:59-68 onLeave: 'GACHA_EX_TICKET_USE_LIMIT' -> 11"},
-  {"handler": "stepup_footer_update_badge", "symbol": "_ZN8UIFooter11updateBadgeEii", "kind": "attach",
-   "note": "jp_stepup_tab.js:69-79 second arg = 0 (hide gacha footer badge)"},
-  {"handler": "stepup_footer_need_badge", "symbol": "_ZN8UIFooter15needUpdateBadgeEii", "kind": "attach",
-   "note": "jp_stepup_tab.js:69-79 second arg = 0 (hide gacha footer badge)"}
+  {"handler": "stepup_pay_type", "symbol": "_ZN8GachaMst9isPayTypeEv", "kind": "replace"},
+  {"handler": "stepup_free_type", "symbol": "_ZN8GachaMst10isFreeTypeEv", "kind": "replace"},
+  {"handler": "stepup_exchange_type", "symbol": "_ZN8GachaMst14isExchangeTypeEv", "kind": "replace"},
+  {"handler": "stepup_right_btn", "offset": "0x1ad89e4", "kind": "attach", "expect": "0x910003e0"},
+  {"handler": "stepup_ticket_only", "symbol": "_ZN14GachaDetailMst17isTicketOnlyGachaEv", "kind": "replace"},
+  {"handler": "stepup_ex_ticket_limit", "symbol": "_ZN9DefineMst11getIntValueEPKc", "kind": "replace"},
+  {"handler": "stepup_footer_update_badge", "symbol": "_ZN8UIFooter11updateBadgeEii", "kind": "attach"},
+  {"handler": "stepup_footer_need_badge", "symbol": "_ZN8UIFooter15needUpdateBadgeEii", "kind": "attach"}
 ]

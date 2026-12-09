@@ -1,14 +1,3 @@
-// Summon banner art the JP CPKs do not have — moved from build/frida/jp_offline.js:339-472 (sites/jp_ui_override.json).
-//
-// JP draws banner art through CRI: criFsBinder_Find(name) -> CRI load -> cocos2d::Image::initWithImageData(bytes).
-// files/exvius/jp_banner_art.json (build/make_jp_banners.py; copied into files/exvius/ by the JP engine patch) maps
-// stand-in JP image names -> Global PNG path + the stand-in's byte size. Byte size is shared with unrelated files, so
-// the swap also verifies the decoded PNG's IHDR against jp_art_dims.json and the criFsBinder_Find file name.
-//
-// Hi-res stand-ins: cocos draws a texture at 1 texel per point, so a 1280-wide banner would be twice the tile.
-// Sprite scaling does not stick (the game re-applies its own), so instead the texture reports the 640-wide size:
-// after Texture2D::initWithImage, rewrite _pixelsWide/_pixelsHigh (int pair) and _contentSize (float pair) to the
-// banner size. Texture coords are rect / pixelsWide, so the sprite still samples the whole 1280-wide GL texture.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,12 +15,8 @@
 
 #define ART_BANNER_W 640
 
-// Guards the lazily built art/dims tables and the g_acache file cache against uiovr_art_reset.
 static pthread_mutex_t g_art_lock = PTHREAD_MUTEX_INITIALIZER;
 
-// ---- safe game-memory access -------------------------------------------------------------------------------
-// The Frida script would throw from readS32/readFloat on an unmapped page; in C that is a SIGSEGV. Every read of a
-// game object checks the pages first (mincore fails with ENOMEM on an unmapped range).
 static size_t page_size(void) {
   static size_t p;
   if (!p) p = (size_t)sysconf(_SC_PAGESIZE);
@@ -83,13 +68,12 @@ static int64_t now_ms(void) {
 #endif
 }
 
-// ---- jp_banner_art.json ------------------------------------------------------------------------------------
 typedef struct { int64_t size; const char *key; const char *path; } art_size_ent;
 
 static exvkr_json *g_art_json;
 static art_size_ent *g_by_size;
 static int g_by_n, g_by_cap;
-static int g_art_state;  // 0 = retry on the next decode (file may appear after Chaquopy copies it), 1 = loaded
+static int g_art_state;
 
 static int art_load(void) {
   const char *dir;
@@ -143,9 +127,6 @@ done:
   return ok;
 }
 
-// JS `bySize[size] = ...` over an object: a later key with the same size wins.
-// Take g_art_lock so a concurrent art_reset_tables() cannot tear g_by_size/g_by_n. Safe for re-entry: this is
-// only called from uiovr_art_decode() with the lock released, and it never calls another locking helper.
 static const art_size_ent *art_by_size(int n) {
   const art_size_ent *hit = NULL;
   pthread_mutex_lock(&g_art_lock);
@@ -155,9 +136,6 @@ static const art_size_ent *art_by_size(int n) {
   return hit;
 }
 
-// ---- jp_art_dims.json --------------------------------------------------------------------------------------
-// {"dims":{name:{w,h}}, "by_size":{size:{w,h}}} — the stand-in's real PNG size, used to reject a same-byte-length
-// image that is not the stand-in (build/out/summon_sprite/rain_lasswell.md).
 typedef struct { const char *name; int w, h; } art_dim_ent;
 
 static exvkr_json *g_dims_json;
@@ -225,8 +203,6 @@ done:
   return ok;
 }
 
-// JS `artDims[key]`: the by_size block is assigned after dims, so the last entry with that key wins.
-// Take g_art_lock for the same reset-race reason as art_by_size(); it never re-enters another locking helper.
 static const art_dim_ent *art_dim(const char *name) {
   const art_dim_ent *hit = NULL;
   if (!name) return NULL;
@@ -237,8 +213,6 @@ static const art_dim_ent *art_dim(const char *name) {
   return hit;
 }
 
-// ---- PNG IHDR ----------------------------------------------------------------------------------------------
-// PNG IHDR width/height; 0 when the decode is not a plain PNG.
 static int art_png_size(const void *p, int n, int *w, int *h) {
   const unsigned char *b = (const unsigned char *)p;
   uint32_t ww, hh;
@@ -252,7 +226,6 @@ static int art_png_size(const void *p, int n, int *w, int *h) {
   return 1;
 }
 
-// ---- criFsBinder_Find name (set by uiovr_binder_find, read by the decode) -----------------------------------
 static char g_find_name[192];
 static int g_find_tid;
 static int64_t g_find_at;
@@ -262,17 +235,12 @@ typedef struct { int64_t size; int64_t at_ms; char name[192]; } art_found_ent;
 static art_found_ent g_art_found[ART_FOUND_MAX];
 static int g_art_found_n;
 
-// Two or more different basenames resolved to the same extract_size before the decodes (the game batches Find
-// calls and decodes later, so the "last Find" says nothing about which file is decoding): refuse banner swaps for
-// ALL pending decodes of that length (`rem` starts at 2 on collision, +1 per additional Find while pending, -1 per
-// decode until drained or TTL expires so an undecoded size probe cannot permanently poison the length).
 #define ART_AMB_MAX 16
 #define ART_AMB_TTL_MS 5000
 typedef struct { int64_t size; int rem; int64_t at_ms; } art_amb_ent;
 static art_amb_ent g_art_amb[ART_AMB_MAX];
 static int g_art_amb_n;
 
-// Helpers below are called with g_art_lock held.
 static void art_amb_remove_at(int i) {
   memmove(&g_art_amb[i], &g_art_amb[i + 1], (size_t)(g_art_amb_n - i - 1) * sizeof g_art_amb[0]);
   g_art_amb_n--;
@@ -349,24 +317,21 @@ void uiovr_art_note_found(int64_t size, const char *base) {
   now = now_ms();
   pthread_mutex_lock(&g_art_lock);
   if (art_amb_bump_if_active(size, now)) {
-    // Another Find of an already-ambiguous length before pending decodes drain: extend the guard.
     pthread_mutex_unlock(&g_art_lock);
     return;
   }
   for (int i = 0; i < g_art_found_n; i++) {
     if (g_art_found[i].size != size) continue;
     if (now && g_art_found[i].at_ms && now - g_art_found[i].at_ms > ART_AMB_TTL_MS) {
-      // Stale decode-less Find probe expired: drop it and record the new Find cleanly.
       memmove(&g_art_found[i], &g_art_found[i + 1], (size_t)(g_art_found_n - i - 1) * sizeof g_art_found[0]);
       g_art_found_n--;
       break;
     }
-    if (strcmp(g_art_found[i].name, base) == 0) {  // the same file Find-ed twice: keep the license
+    if (strcmp(g_art_found[i].name, base) == 0) {
       g_art_found[i].at_ms = now;
       pthread_mutex_unlock(&g_art_lock);
       return;
     }
-    // A different file with the same length: neither pending decode of this length is attributable.
     memmove(&g_art_found[i], &g_art_found[i + 1], (size_t)(g_art_found_n - i - 1) * sizeof g_art_found[0]);
     g_art_found_n--;
     art_amb_add(size, 2, now);
@@ -384,7 +349,6 @@ void uiovr_art_note_found(int64_t size, const char *base) {
   pthread_mutex_unlock(&g_art_lock);
 }
 
-// 1 = the single Find for this size (out filled), 0 = nothing known, -1 = two names shared the size.
 static int art_found_take(int n, char *out, size_t cap) {
   int hit = 0;
   int64_t now = now_ms();
@@ -410,8 +374,6 @@ static int art_found_take(int n, char *out, size_t cap) {
   return hit;
 }
 
-// ---- texture bookkeeping -----------------------------------------------------------------------------------
-// hiresImg: Image* -> the stand-in's real [w,h] until the texture built from it is resized.
 typedef struct { void *img; int w, h; } hires_ent;
 #define HIRES_MAX 8
 static hires_ent g_hires[HIRES_MAX];
@@ -428,7 +390,7 @@ static void hires_set(void *img, int w, int h) {
     g_hires_n++;
     return;
   }
-  memmove(&g_hires[0], &g_hires[1], (HIRES_MAX - 1) * sizeof g_hires[0]);  // drop the oldest
+  memmove(&g_hires[0], &g_hires[1], (HIRES_MAX - 1) * sizeof g_hires[0]);
   g_hires[HIRES_MAX - 1].img = img;
   g_hires[HIRES_MAX - 1].w = w;
   g_hires[HIRES_MAX - 1].h = h;
@@ -453,13 +415,10 @@ static void hires_drop(void *img) {
   }
 }
 
-// ---- banner PNG files --------------------------------------------------------------------------------------
 typedef struct { char rel[256]; char *buf; size_t len; } art_file;
 static art_file *g_acache;
 static int g_acache_n, g_acache_cap;
 
-// jp_banner_art.json paths are relative to the app files dir ("exvius/..."); exvkr_exvius_dir() already ends in
-// "exvius/", so strip that prefix (assets outside the pack stay relative to files/).
 static void art_rel_path(const char *dir, const char *rel, char *out, size_t cap) {
   if (strncmp(rel, "exvius/", 7) == 0) snprintf(out, cap, "%s%s", dir, rel + 7);
   else snprintf(out, cap, "%s%s", dir, rel);
@@ -477,7 +436,6 @@ static const art_file *art_file_get(const char *rel, const char *path) {
     char *buf;
     art_file *f;
 #ifdef __APPLE__
-    // Never block the art lock on a network fetch/resource miss.
     if (!exvkr_file_exists(path)) exvkr_ios_fetch_resource(rel, path);
 #endif
     buf = exvkr_read_file(path, &len);
@@ -493,7 +451,7 @@ static const art_file *art_file_get(const char *rel, const char *path) {
     if (g_acache_n >= g_acache_cap) {
       int nc = g_acache_cap ? g_acache_cap * 2 : 16;
       art_file *nd = (art_file *)realloc(g_acache, (size_t)nc * sizeof *nd);
-      if (!nd) { free(buf); pthread_mutex_unlock(&g_art_lock); return NULL; }  // never hand out a buffer we could not track
+      if (!nd) { free(buf); pthread_mutex_unlock(&g_art_lock); return NULL; }
       g_acache = nd;
       g_acache_cap = nc;
     }
@@ -506,8 +464,6 @@ static const art_file *art_file_get(const char *rel, const char *path) {
   }
 }
 
-// ---- entry points used by jp_ui_override.c ---------------------------------------------------------------
-// Image::initWithImageData onEnter (after the criFsBinder_Find of this decode). 1 = buffer replaced.
 int uiovr_art_decode(exvkr_ctx *c, int n) {
   const art_size_ent *hit;
   const art_dim_ent *want;
@@ -533,21 +489,19 @@ int uiovr_art_decode(exvkr_ctx *c, int n) {
   pthread_mutex_lock(&g_art_lock);
   if (g_find_at && g_find_tid == cur_tid() && now_ms() - g_find_at < 500 && g_find_name[0])
     snprintf(named, sizeof named, "%s", g_find_name);
-  g_find_at = 0;  // one Find authorizes one decode; never let it license a later same-size load
+  g_find_at = 0;
   pthread_mutex_unlock(&g_art_lock);
-  if (found < 0) {  // two different files were Find-ed with this length before this decode
+  if (found < 0) {
     if (skipped++ < 10) EXVKR_LOG("BANNER_ART skip n=%d ambiguous same-size Find", n);
     return 0;
   }
-  // An exact CRI (extract_size, name) pair that contradicts hit->key is a same-size different banner (e.g. GL CoW).
   name_mismatch = found_name[0] && strcmp(found_name, hit->key) != 0;
   dims_ok = want && have_px && pxw == want->w && pxh == want->h;
-  // exact name match plus banner-sized width (some JP banners are 637 wide; unit sheets are 1000+)
   {
     const char *eff = found_name[0] ? found_name : named;
     name_ok = eff[0] && strcmp(eff, hit->key) == 0 && have_px && pxw >= 400 && pxw < 1000;
   }
-  if (name_mismatch || !(dims_ok || name_ok)) {  // never swap a contradicted CRI filename or unrelated sprite sheet
+  if (name_mismatch || !(dims_ok || name_ok)) {
     if (skipped++ < 10) {
       const char *log_name = found_name[0] ? found_name : (named[0] ? named : "-");
       char pxs[24] = "?", wants[24] = "?";
@@ -571,7 +525,6 @@ int uiovr_art_decode(exvkr_ctx *c, int n) {
   return 1;
 }
 
-// Texture2D::initWithImage onEnter/onLeave: returns 1 when this Image is a hi-res stand-in (dims filled in).
 int uiovr_art_hires_take(void *img, int *w, int *h) {
   if (!img) return 0;
   return hires_take(img, w, h);
@@ -581,15 +534,7 @@ void uiovr_art_hires_drop(void *img) {
   if (img) hires_drop(img);
 }
 
-// LoginScene::changeNextScene: loadArtMap() can run on splash images before Chaquopy starts and copies the updated
-// jp_banner_art.json from app.imy, so drop the cached tables when leaving LoginScene. The decoded PNG buffers stay
-// (cocos may still hold a pointer into them), exactly like bytesCache in the Frida script.
 static void art_reset_tables(void) {
-  // Do NOT free g_by_size/g_dims/g_art_json/g_dims_json: art_by_size()/art_dim() hand back interior pointers
-  // that a decode on a native render thread may still be reading after the lock is released, and the entries'
-  // key/path strings live inside the JSON. Freeing them here would be a use-after-free. This runs at most a
-  // couple of times per app run, so intentionally leak the small one-shot allocations and only drop the
-  // index/counters; the next decode reloads them from disk.
   g_by_size = NULL;
   g_by_n = g_by_cap = 0;
   g_art_json = NULL;
@@ -600,14 +545,9 @@ static void art_reset_tables(void) {
   g_dims_state = 0;
 }
 
-// Full purge for the iOS updater: drop the JSON tables and the decoded PNG file cache so the next engine start
-// reloads banner art from the freshly installed files. Runs before mark_ready (engine not yet using the buffers).
 void uiovr_art_reset(void) {
   pthread_mutex_lock(&g_art_lock);
   art_reset_tables();
-  // Do NOT free the decoded PNG cache: a native thread may still hold an art_file* (or its buf) that
-  // art_file_get() returned earlier. Leak this small one-shot allocation and only drop the index; the next
-  // decode reloads from the freshly installed files.
   g_acache = NULL;
   g_acache_n = g_acache_cap = 0;
   g_art_found_n = 0;
@@ -618,8 +558,6 @@ void uiovr_art_reset(void) {
   EXVKR_LOG("BANNER_ART reset on data install");
 }
 
-// LoginScene exit: drop the JSON tables so a copied jp_banner_art.json reloads, but keep the decoded PNG buffers
-// (cocos may still hold a pointer into them), exactly like bytesCache in the Frida script.
 static void uiovr_art_reset_tables(void) {
   pthread_mutex_lock(&g_art_lock);
   art_reset_tables();
@@ -627,19 +565,17 @@ static void uiovr_art_reset_tables(void) {
   EXVKR_LOG("BANNER_ART reset on login exit");
 }
 
-// ---- handlers ----------------------------------------------------------------------------------------------
-// Texture2D::initWithImage (replace + call_orig): after the original builds the texture, report the 640-wide size.
 int exvkr_h_uiovr_tex_init(exvkr_ctx *c) {
   void *tex = (void *)(uintptr_t)c->x[0];
   void *img = (void *)(uintptr_t)c->x[1];
   int w = 0, h = 0;
   int have = uiovr_art_hires_take(img, &w, &h);
   static unsigned fixed;
-  exvkr_call_orig(c, uiovr_tex_init);  // clobbers x0/x1/q0~q3, tex/img copied above
+  exvkr_call_orig(c, uiovr_tex_init);
   if (!have || !tex || w <= 0 || h <= 0) return 1;
   {
     int nw = ART_BANNER_W;
-    int nh = (int)(((int64_t)h * ART_BANNER_W + w / 2) / w);  // Math.round(h * 640 / w)
+    int nh = (int)(((int64_t)h * ART_BANNER_W + w / 2) / w);
     int ip = -1, fp = -1;
     if (!mem_ok(tex, 0x110)) {
       EXVKR_LOG("BANNER_ART hires fields unreadable tex=%p", tex);
@@ -664,7 +600,6 @@ int exvkr_h_uiovr_tex_init(exvkr_ctx *c) {
   return 1;
 }
 
-// Image::~Image: forget a stand-in that never reached a texture.
 int exvkr_h_uiovr_image_dtor(exvkr_ctx *c) {
   uiovr_art_hires_drop((void *)(uintptr_t)c->x[0]);
   return 0;
@@ -836,7 +771,6 @@ int exvkr_h_uiovr_mst_load(exvkr_ctx *c) {
 }
 #endif
 
-// LoginScene::changeNextScene: invalidate the art tables (W5 owns this symbol).
 int exvkr_h_uiovr_login_next(exvkr_ctx *c) {
   (void)c;
 #ifndef __APPLE__
@@ -850,7 +784,6 @@ int exvkr_h_uiovr_login_next(exvkr_ctx *c) {
   return 0;
 }
 
-// ShopBannerScrlList::addBanner(BannerMst*, int): skip duplicate imageName banners in ShopTopScene carousel.
 #define SHOP_BNR_MAX 32
 int exvkr_h_uiovr_shop_banner_add(exvkr_ctx *c) {
   static void *last_self;

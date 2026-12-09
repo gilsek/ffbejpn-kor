@@ -1,18 +1,4 @@
 # -*- coding: utf-8 -*-
-"""안내 팝업 3장의 한국어 합성 v2 — 상자 단위 대신 문단/블록 단위로 바꾼다.
-
-  PYTHONIOENCODING=utf-8 python -I translations/tutorial-ko/pipeline/composite_v2.py
-
-v1(pilot_nb.py)은 is_japanese 상자 +4px 안만 Nano Banana 결과로 교체해서
-경계 색 이음매와 상자 밖으로 넘친 한국어 잘림이 생겼다.
-v2는 블록(문단) 단위로 넓혀 그 두 문제를 없앤다.
-
-입력(읽기 전용): popup_dec/<name>.png, work/nb_raw/<name>.png,
-                 work/boxes/<name>.json, work/read/<name>.json, popup_ko/<name>.png(v1)
-출력: popup_ko_v2/<name>.png, work/mask_v2/<name>.png, work/mask_v2/metrics_v2.json,
-      sheets/pilot_nb21_v2.png
-popup_ko/와 기존 시트는 건드리지 않는다. 외부 API 호출 없음(로컬 처리만).
-"""
 import json
 import sys
 from pathlib import Path
@@ -36,25 +22,16 @@ FONT_F = Path('C:/Windows/Fonts/malgun.ttf')
 
 NAMES = ['tuto1000_1', 'tuto6100_1', 'tutoLB1']
 
-# ---- 마스크 수치 (측정 결과로 조정한 값) -----------------------------------
-#  지시문 출발점 대비 바꾼 것:
-#   - 넘친 글자(2): 상자 24px 이내 차이>40 이라도 블록과 끊긴 고립 차이는 제외
-#     (Nano Banana가 그림 전체를 다시 그려서 생기는 잡음이 이중 노출을 만든다).
-#   - 보호 예외(4): 둘레(ring) 0.6 이상뿐 아니라 상자 안쪽이 이미 0.5 이상
-#     마스크로 덮인 경우도 예외. 그리고 예외 상자는 +block_grow 로 통째로 채운다
-#     (일부만 덮이면 원본 일본어가 비쳐 이중 노출이 된다).
-#   - 페더(3): 가우시안 6px 후, 경계에서 6px 안쪽은 alpha=255로 고정
-#     (얇은 글자 줄에서 꼬리가 글자까지 끌어내려 원본이 비치는 것을 막는다).
 P = {
-    'block_grow': 10,        # is_japanese 상자 사방 확장 px
-    'block_close': 15,       # 같은 문단의 줄끼리 붙이는 closing 커널
-    'overflow_near': 24,     # 일본어 상자에서 이 거리 안의 nb 차이 픽셀을 포함
-    'overflow_diff': 40,     # 채널 최대 차이 임계
-    'overflow_grow': 3,      # 차이 픽셀 팽창 px
-    'final_close': 15,       # 최종 마스크 구멍 메우기
-    'feather': 6,            # 가장자리 가우시안 페더 px
-    'protect_embed': 0.60,   # 비일본어 상자 둘레가 이 비율 이상 마스크면 보호 예외
-    'protect_inner': 0.50,   # 상자 안쪽이 이미 이 비율 이상 마스크면 보호 예외(구멍 방지)
+    'block_grow': 10,
+    'block_close': 15,
+    'overflow_near': 24,
+    'overflow_diff': 40,
+    'overflow_grow': 3,
+    'final_close': 15,
+    'feather': 6,
+    'protect_embed': 0.60,
+    'protect_inner': 0.50,
 }
 SHEET_MAX_W = 2400
 
@@ -63,7 +40,6 @@ def log(*a):
     print(*a, flush=True)
 
 
-# ---------------------------------------------------------------- 도형 도우미
 def _box_ranges(b, shape, grow=0):
     h, w = shape
     x0 = max(0, int(b['x']) - grow)
@@ -117,13 +93,10 @@ def load_boxes(name):
     return out
 
 
-# ---------------------------------------------------------------- 마스크 v2
 def build_mask_v2(shape, boxes, diff_map):
-    """(alpha u8, hard bool, 정보 dict) 반환."""
     ja = [b for b in boxes if b['is_japanese']]
     other = [b for b in boxes if not b['is_japanese']]
 
-    # 1) 블록 영역: 일본어 상자 사방 확장 후 closing
     block = np.zeros(shape, np.uint8)
     ja_raw = np.zeros(shape, np.uint8)
     for b in ja:
@@ -131,10 +104,6 @@ def build_mask_v2(shape, boxes, diff_map):
         ja_raw = np.maximum(ja_raw, rect_mask(shape, b, 0))
     block = close_bin(block, P['block_close'])
 
-    # 2) 넘친 글자 포함: 상자 24px 이내 + 차이>40 → 3px 팽창
-    #    Nano Banana가 그림 전체를 다시 그리므로, 24px 안이라도 블록과 끊긴
-    #    고립된 차이(주변 글자·그림 재작화)는 넣지 않는다. 블록에 이어진 차이만
-    #    '넘친 글자'로 본다.
     near = dilate(ja_raw, P['overflow_near']) > 0
     cand = ((diff_map > P['overflow_diff']) & near).astype(np.uint8)
     joined = np.maximum(cand, (block > 0).astype(np.uint8))
@@ -149,10 +118,8 @@ def build_mask_v2(shape, boxes, diff_map):
     n_block = int((block > 0).sum())
     n_over = int((mask.sum() - n_block))
 
-    # 3) 최종 closing — 구멍 메우기
     mask = close_bin(mask, P['final_close']) > 0
 
-    # 4) 비일본어 보호: 상자 안쪽은 원본 유지. 블록 한가운데 끼인 상자는 예외.
     exceptions = []
     protect = np.zeros(shape, bool)
     for b in other:
@@ -165,9 +132,6 @@ def build_mask_v2(shape, boxes, diff_map):
         inner = rect_mask(shape, b, 0) > 0
         inner_cov = float((inner & mask).sum()) / max(1, int(inner.sum()))
         if ratio >= P['protect_embed'] or inner_cov >= P['protect_inner']:
-            # 둘레·안쪽이 이미 대부분 마스크 → 빼면 오히려 구멍/이음매. 보호하지 않는다.
-            # 일부만 덮여 있으면 원본이 반투명하게 비쳐 이중 노출이 된다.
-            # 문단에 붙은 상자는 통째로 넣어야 한다.
             mask |= rect_mask(shape, b, P['block_grow']) > 0
             exceptions.append({'id': b.get('id'), 'ring': round(ratio, 3),
                                'inner_cov': round(inner_cov, 3),
@@ -181,8 +145,6 @@ def build_mask_v2(shape, boxes, diff_map):
     if P['feather'] > 0:
         alpha = np.asarray(Image.fromarray(alpha, 'L').filter(
             ImageFilter.GaussianBlur(P['feather'])), dtype=np.uint8)
-        # 가우시안 꼬리가 마스크 안쪽 글자까지 끌어내려 원본이 비치는 것을 막는다.
-        # 경계에서 feather px 안쪽은 완전 교체.
         core = erode(hard.astype(np.uint8), P['feather']) > 0
         alpha = np.where(core, 255, alpha).astype(np.uint8)
 
@@ -193,7 +155,6 @@ def build_mask_v2(shape, boxes, diff_map):
     return alpha, hard, info
 
 
-# ---------------------------------------------------------------- 합성
 def composite_v2(orig, nb_rgba, alpha):
     a = (alpha.astype(np.float32) / 255.0)[..., None]
     o = np.asarray(orig.convert('RGBA'), dtype=np.float32)
@@ -204,7 +165,6 @@ def composite_v2(orig, nb_rgba, alpha):
     if orig.mode == 'RGBA':
         return out_rgba, out_rgba
 
-    # P 모드: 마스크 밖은 원본 인덱스 그대로, 안쪽만 원본 팔레트로 양자화
     pal = orig.getpalette() or []
     pal_img = Image.new('P', orig.size)
     pal_img.putpalette(pal + [0] * (768 - len(pal)) if len(pal) < 768 else pal[:768])
@@ -220,7 +180,6 @@ def composite_v2(orig, nb_rgba, alpha):
     return out, out_rgba
 
 
-# ---------------------------------------------------------------- 지표
 def luma(rgb):
     r = rgb[..., 0].astype(np.float32)
     g = rgb[..., 1].astype(np.float32)
@@ -229,7 +188,6 @@ def luma(rgb):
 
 
 def seam_metric(comp_rgb, hard, band=2):
-    """마스크 경계 band px 띠에서 안쪽/바깥쪽 평균 밝기 차이."""
     m = hard.astype(np.uint8)
     if m.sum() == 0:
         return None
@@ -246,10 +204,6 @@ def seam_metric(comp_rgb, hard, band=2):
 
 
 def clip_metric(diff_map, hard, protect=None, near=None):
-    """차이>40 픽셀이 마스크 경계를 가로질러 바깥으로 이어지는 곳의 수.
-
-    보호한 비일본어 상자(원본 유지가 의도된 곳)는 세지 않는다.
-    """
     m = hard.astype(np.uint8)
     if m.sum() == 0:
         return {'spots': 0, 'outside_px': 0, 'boundary_hit': 0.0}
@@ -258,7 +212,6 @@ def clip_metric(diff_map, hard, protect=None, near=None):
         out &= ~protect
     outside = out.astype(np.uint8)
     n = int(outside.sum())
-    # 경계 길이 대비 '바깥으로 이어진' 경계 픽셀 비율 — 분할에 영향받지 않는 지표
     border = ((dilate(m, 1) > 0) & (m == 0))
     bn = int(border.sum())
     hit = float(((diff_map > P['overflow_diff']) & border).sum()) / bn if bn else 0.0
@@ -268,7 +221,6 @@ def clip_metric(diff_map, hard, protect=None, near=None):
     nlab, lab = cv2.connectedComponents(outside, connectivity=8)
     bl = lab[border]
     touch = np.unique(bl[bl > 0])
-    # 진짜 '경계를 가로지르는' 차이: 바깥 차이 픽셀의 안쪽 이웃도 차이>40
     dd = (diff_map > P['overflow_diff'])
     ins = dd & (m > 0)
     cross = (out & (dilate(ins.astype(np.uint8), 1) > 0)).astype(np.uint8)
@@ -288,7 +240,6 @@ def clip_metric(diff_map, hard, protect=None, near=None):
 
 
 def outside_match(out_rgba_img, orig, alpha):
-    """페더 영역 제외(alpha==0) 픽셀이 원본과 같은지."""
     a = np.asarray(orig.convert('RGBA'), dtype=np.uint8)
     b = np.asarray(out_rgba_img.convert('RGBA'), dtype=np.uint8)
     sel = (alpha == 0)
@@ -299,7 +250,6 @@ def outside_match(out_rgba_img, orig, alpha):
     return {'checked': n, 'mismatch': mm}
 
 
-# ---------------------------------------------------------------- 시트
 def step_sheet(rows):
     SHEETS_D.mkdir(parents=True, exist_ok=True)
     gap = 8
@@ -343,7 +293,6 @@ def step_sheet(rows):
     log('  sheet: %s %s' % (out, sheet.size))
 
 
-# ---------------------------------------------------------------- main
 def main():
     MASK_D.mkdir(parents=True, exist_ok=True)
     KO_V2_D.mkdir(parents=True, exist_ok=True)
@@ -378,14 +327,12 @@ def main():
             save_kw['transparency'] = orig.info['transparency']
         out_img.save(KO_V2_D / (name + '.png'), format='PNG', **save_kw)
 
-        # 저장본 재확인
         saved = Image.open(KO_V2_D / (name + '.png'))
         saved.load()
         same_size = saved.size == orig.size and saved.mode == orig.mode
         comp_rgb = np.asarray(saved.convert('RGB'), dtype=np.uint8)
         om = outside_match(saved, orig, alpha)
 
-        # v1 마스크/지표
         v1 = Image.open(KO_V1_D / (name + '.png'))
         v1.load()
         v1_hard = np.zeros(shape, np.uint8)

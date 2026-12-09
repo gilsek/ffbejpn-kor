@@ -1,5 +1,3 @@
-"""2026-11-10. Draw Korean dictionary-button labels on an empty transparent canvas, with the exact style of the installed
-아이템 label (largebutton_label_dic_item): same font, size, weight, colours, outline, line centre."""
 import sys, json
 from pathlib import Path
 ROOT = Path(r'C:\Users\USER\Documents\Projects\exvius-offline-ko')
@@ -18,7 +16,7 @@ W = ROOT / 'build/out/sprite_work'; OUT = ROOT / 'build/out/dic_buttons/tpl'; OU
 ref = Image.open(W / 'in/largebutton_label_dic_item.png').convert('RGBA')
 a = np.array(ref)[..., 3]; boxes = det_boxes(ref)
 text = L.text_components(a, boxes, np.array(ref)[..., :3]); lines = L.lines_from(text, boxes, a); st = L.style_of(ref, text)
-size, weight = 29.5, 800          # the installed 아이템 label (ko_render report: size 29.5, weight 800)
+size, weight = 29.5, 800
 gmin = min(l['y1'] - l['y0'] for l in lines); st['ow'] = min(st['ow'], max(0.8, 0.08 * gmin))
 ln = lines[0]; cy = (ln['y0'] + ln['y1']) / 2; CX = (ln['x0'] + ln['x1']) / 2
 targets = {'largebutton_label_dic_item.png': '아이템', 'largebutton_label_dic_ability.png': '어빌리티', 'largebutton_label_dic_recipe.png': '레시피',
@@ -34,4 +32,3 @@ for n, ko in targets.items():
     canvas.alpha_composite(L.render_line(src.size, ko, size, weight, q, cx, cy, st))
     canvas.save(OUT / n); print(n, src.size, 'width', round(w, 1), 'squeeze', round(q, 3))
 
-# usage: python -I -X utf8 tools/render_ko_dic_buttons.py -> build/out/dic_buttons/tpl/

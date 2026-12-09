@@ -1,15 +1,4 @@
 # -*- coding: utf-8 -*-
-"""튜토리얼 안내 팝업 PNG 264장을 접촉 시트(contact sheet) PNG로 만든다.
-
-- 입력: popup_dec/*.png (수정하지 않음), popup_manifest.csv (file,cpk,group,page,...)
-- 정렬: group 숫자순(tuto1000, tuto2000, ...) 뒤 숫자 없는 그룹은 알파벳순,
-        같은 group 안에서는 page 순.
-- 배치: 6열 x 5행 = 시트당 30장, 이미지 폭 240px, 칸 여백 8px, 흰 배경,
-        칸 아래 파일 이름(확장자 제외) 검은 글씨 14px 이상.
-- 출력: sheets/popup_sheet_NN.png (각 3MB 이하)
-
-사용: python -I make_popup_sheets.py
-"""
 import csv
 import os
 import re
@@ -67,7 +56,6 @@ def load_entries():
 
 
 def fit_label(draw, text):
-    """폭 240 안에 들어가는 가장 큰 글씨(>=14px). 안 들어가면 14px에서 말줄임."""
     size = LABEL_SIZE
     font = load_font(size)
     while size > LABEL_MIN_SIZE and draw.textlength(text, font=font) > CELL_W:
@@ -84,7 +72,6 @@ def build_sheet(entries, index, total_sheets):
     n = len(entries)
     rows = (n + COLS - 1) // COLS
 
-    # 칸 높이는 이 시트 이미지들의 최대 축소 높이로 통일
     images = []
     cell_img_h = 0
     for e in entries:
@@ -126,7 +113,6 @@ def build_sheet(entries, index, total_sheets):
 def save_sheet(sheet, path):
     sheet.save(path, "PNG", optimize=True)
     if os.path.getsize(path) > MAX_BYTES:
-        # 색 수를 줄여 크기를 확보한다(3MB 초과 방지)
         sheet.convert("P", palette=Image.ADAPTIVE, colors=256).save(
             path, "PNG", optimize=True)
     return os.path.getsize(path)

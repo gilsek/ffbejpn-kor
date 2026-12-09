@@ -1,23 +1,3 @@
-"""CPK 루트에 넣은 파일(add_item_icons.py)을 TOC 정렬 위치로 옮기고 APK를 다시 서명한다. (2026-11-12, e9)
-
-usage:
-  python -I -X utf8 build/sort_cpk_root_files.py \
-      --source build/out/jp_shop/e8-apk --out build/out/jp_shop/e9-apk
-
-왜:
-  * CPK 헤더 Sorted=1. TOC 행은 전체 경로 순으로 정렬돼 있고, 게임의 이름 검색
-    (criFsBinder_Find -> cpkCore_GetGroupFileInfoWithFilename)은 그 순서를 전제로 한다.
-  * add_item_icons.py 는 image/test_thums.png, image/tex_test.png 행(34/35)을 루트 파일
-    raid_king_mog.png / item_8224.png 로 바꿨다. 행 위치가 image/ 사이 그대로라 정렬이 깨져
-    기기에서 existsFile -> 0 (logcat5: loaderFetch "raid_king_mog.png" -> 0x0).
-  * 같은 CPK 의 원래 루트 파일(common.cpk fill.png 행 22, 'edge/..' 와 'font/..' 사이)은 찾아진다.
-
-동작:
-  * DirName=='' 인 행 중 이웃과 순서가 어긋난 행만 정렬 위치로 옮긴다(나머지 행 상대 순서 불변).
-  * TOC 행 전체(이름/크기/오프셋/ID/CRC)를 같이 옮기고, GTOC Fdata 의 Child(노드->행)는
-    새 행 번호로 바꾸고 SortFlink(k) = node_of_row[k-1] 불변식을 다시 맞춘다. Next 체인은 그대로.
-  * TOC/GTOC 바이트 크기는 바뀌지 않아야 한다(아니면 중단). 본문 데이터는 손대지 않는다.
-"""
 import argparse
 import shutil
 import struct
@@ -42,7 +22,7 @@ def path_of(toc, r):
 
 
 def key(p):
-    return p.upper().encode()   # 원본 위반 사례(dictionary < dic_, windowR < window_)는 대문자 비교에서만 정렬됨
+    return p.upper().encode()
 
 
 def write_table(d, off, t, size, enc):
@@ -71,7 +51,7 @@ def sort_roots(cpk_bytes):
             misplaced.append(r)
     if not misplaced:
         return bytes(d), []
-    order = [r for r in range(n) if r not in misplaced]           # 새 순서의 옛 행 번호
+    order = [r for r in range(n) if r not in misplaced]
     for r in misplaced:
         k = key(paths[r])
         pos = next((i for i, o in enumerate(order) if key(paths[o]) > k), len(order))
@@ -92,12 +72,10 @@ def sort_roots(cpk_bytes):
     node_of_row = {fd.value(k, 'Child'): k for k in range(1, n + 1)}
     for k in range(1, n + 1):
         fd.set(k, 'SortFlink', node_of_row[k - 1] if k - 1 in node_of_row else fd.value(k, 'SortFlink'))
-    # 노드 0 의 SortFlink 는 노드 수(N)라 그대로 둔다(원본 common 321/resources 236)
     fraw = fd.build()
     if len(fraw) != old_len:
         raise SystemExit(f'Fdata 크기 변경 {old_len} -> {len(fraw)}')
     ref = gt.data_ref(0, 'Fdata') if hasattr(gt, 'data_ref') else gt.value(0, 'Fdata')
-    # Fdata 는 GTOC 테이블 데이터 영역 안의 원시 바이트: 같은 크기로 제자리 교체
     gdata = bytes(d[goff:goff + 16 + gsize])
     plain = C._crypt(gdata[16:]) if genc else gdata[16:]
     old_f = gt.data(0, 'Fdata')

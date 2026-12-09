@@ -1,4 +1,3 @@
-"""gemini로 일본어만 지운 뒤(원본 크기·알파 유지) 한글을 폰트로 직접 그린다."""
 import sys, io, base64, json
 from pathlib import Path
 import numpy as np

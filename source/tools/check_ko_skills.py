@@ -1,4 +1,3 @@
-"""기술 표 전 행에서 ID/전투 명령/수치와 아이템 번역 보존을 검사한다."""
 from collections import defaultdict
 import hashlib
 import json

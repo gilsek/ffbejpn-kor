@@ -1,9 +1,3 @@
-"""Item World (EquipGrow / 武具強化イベント) overlay for the JP offline server.
-
-Self-contained overlay storing all run state and forged custom equipment inside
-``player.data['exvius_equip_grow']``, orb stamina in ``player.data['orbs']['equip_grow']``,
-and the dedicated 5-unit party in ``player.data['party']['special']['4']``.
-"""
 from __future__ import annotations
 
 import copy
@@ -17,13 +11,10 @@ import urllib.parse
 from collections import Counter
 from html import escape
 
-# Raised from JP 11.0.0's 1,000,000,000 to official GL 9.0.0's 1,520,000,000 (0x5a995c00)
-# so ported GL equipment IDs (1100000022..1100000838) are treated as ordinary equipment.
 CUSTOM_OFFSET = 1_520_000_000
 LEGACY_CUSTOM_MIN = 1_000_000_000
-LEGACY_CUSTOM_MAX = 1_100_000_000  # GL equipment starts at 1,100,000,022 (zero overlap)
-LEGACY_CUSTOM_DELTA = CUSTOM_OFFSET - LEGACY_CUSTOM_MIN  # 520_000_000
-# The shipped exvius_actions_shops.item_sell, kept by install() before the custom-id guard replaces it.
+LEGACY_CUSTOM_MAX = 1_100_000_000
+LEGACY_CUSTOM_DELTA = CUSTOM_OFFSET - LEGACY_CUSTOM_MIN
 _ORIG_ITEM_SELL = None
 EQUIP_TYPE = 21
 ABILITY_TYPE = 24
@@ -48,8 +39,6 @@ _SEASON_IDS_CACHE = None
 
 ALL_CATEGORIES = tuple(range(1, 17)) + (30, 31, 40, 41, 50, 51, 52, 53, 60)
 CATEGORY_CSV = ','.join(str(c) for c in ALL_CATEGORIES)
-WEAPON_CATEGORIES = tuple(range(1, 17))
-WEAPON_CATEGORY_CSV = ','.join(str(c) for c in WEAPON_CATEGORIES)
 
 POTION_ITEM_TYPE = 23
 POTION_ITEM_ID = 270
@@ -70,7 +59,6 @@ HOWTO_URL_SUFFIX = '/howtoplay_bugukyouka.html'
 HOWTO_LEGACY_PATH = '/exvius/equipment-enhancement.html'
 REWARD_URL_SUFFIX = '/arms_reward.php'
 
-# Canonical Korean reward names for event 70001 (from translations/items-ko & jp_unit_names_ko.json).
 REWARD_KO_NAMES = {
     '23:50': '레어 소환 티켓',
     '23:70': '★4・★5・NV 소환 티켓',
@@ -123,7 +111,6 @@ REWARD_KO_NAMES = {
     '23:160': 'EX 소환 티켓',
 }
 
-# 70 F_ABILITY_MST ids verified present in JP masters (108302 replaces GL-only 108300).
 NORMAL, RARE, UNIQUE = 0, 1, 2
 KILLERS = (108102, 108105, 108108, 108111, 108114, 108117,
            108120, 108123, 108126, 108129, 108132, 108135)
@@ -148,10 +135,6 @@ POOL = {
         450840, 450940, 450860, 450910, 450850, 450890, 451110,
     ),
     'value_weights': {10: 5, 15: 10, 20: 25, 30: 35, 40: 25},
-    # Offline balance weights (JP server drop table is not published): (NORMAL, RARE, UNIQUE) per 1000
-    # across floors 1-4 / 5-7 / 8-10. Plain stats stay as a light 20%/10%/0% filler (weighted toward
-    # +20~40%) while RARE (30 abilities) and UNIQUE (15 abilities) keep a 2:1 ratio (~45% each per 10F run,
-    # ~20% for both a specific RARE + specific UNIQUE in one run).
     'odds': ((200, 535, 265), (100, 600, 300), (0, 665, 335)),
     'last_floor_special': True,
 }
@@ -162,7 +145,6 @@ _POTION_USE_RE = re.compile(r'^([0-9]+):([0-9]+):([0-9]+)$')
 
 
 def all_pool_ids() -> list[int]:
-    """Return every ability id configured in the Item World pool."""
     plain = [i for vals in POOL['stats'].values() for i in vals.values()]
     return plain + list(POOL['rare']) + list(POOL['unique'])
 
@@ -213,7 +195,6 @@ def _is_gl_equip_id(value) -> bool:
 
 
 def _remap_legacy_custom_id(value, id_map: dict[int, int] | None = None):
-    """Shift a legacy custom equip ID in [1_000_000_000, 1_100_000_000) via id_map or +520_000_000."""
     if not _is_legacy_custom_id(value):
         return value, False
     old_int = int(str(value))
@@ -222,7 +203,6 @@ def _remap_legacy_custom_id(value, id_map: dict[int, int] | None = None):
 
 
 def _remap_wire_equip_str(raw: str, id_map: dict[int, int] | None = None) -> tuple[str, int]:
-    """Remap legacy custom equip IDs inside a 93Y6evuT wire string (`iid:1-<id>@2-<id>|...`)."""
     hits = 0
 
     def _sub(m: re.Match) -> str:
@@ -238,7 +218,6 @@ def _remap_wire_equip_str(raw: str, id_map: dict[int, int] | None = None) -> tup
 
 
 def _remap_equip_fields(container, id_map: dict[int, int] | None = None) -> int:
-    """Remap legacy custom equip IDs inside a unit/loadout dict's equipment & shift_equipment."""
     if not isinstance(container, dict):
         return 0
     changed = 0
@@ -266,7 +245,6 @@ def _remap_id_keyed_dict(mapping, id_map: dict[int, int] | None = None) -> int:
     if not legacy_keys:
         return 0
     changed = 0
-    # Normalize existing non-legacy keys to str so int/str keys merge cleanly on collision.
     for k in list(mapping):
         if not _is_legacy_custom_id(k) and not isinstance(k, str):
             val = mapping.pop(k)
@@ -293,17 +271,11 @@ def _remap_id_keyed_dict(mapping, id_map: dict[int, int] | None = None) -> int:
 
 
 def migrate_legacy_custom_ids(data: dict) -> int:
-    """Idempotently migrate legacy Item World custom equip IDs from [1.0e9, 1.1e9) to +520M (>= 1.52e9).
-
-    GL ported equipment IDs start at 1,100,000,022, so [1_000_000_000, 1_100_000_000) has zero overlap
-    with GL equipment and is safe to remap unconditionally across all equipment-ID containers.
-    """
     if not isinstance(data, dict):
         return 0
     changed = 0
     id_map: dict[int, int] = {}
 
-    # 1) exvius_equip_grow: custom map, active run, selected weapon, custom_seq
     eg = data.get('exvius_equip_grow')
     if isinstance(eg, dict):
         customs = eg.get('custom')
@@ -345,11 +317,9 @@ def migrate_legacy_custom_ids(data: dict) -> int:
                 eg['selected'] = new_val
                 changed += 1
 
-    # 2) Roster units
     for unit in data.get('roster') or []:
         changed += _remap_equip_fields(unit, id_map)
 
-    # 3) Party & special party deck_equips (story, arena, equip_grow, DV, etc.)
     party_root = data.get('party')
     if isinstance(party_root, dict):
         parties = [party_root] + [
@@ -362,7 +332,6 @@ def migrate_legacy_custom_ids(data: dict) -> int:
                 for loadout in d_map.values():
                     changed += _remap_equip_fields(loadout, id_map)
 
-    # 4) Saved party register slots (both structured loadouts and wire 93Y6evuT/Na7YM2v4 strings)
     party_reg = data.get('exvius_party_register')
     if isinstance(party_reg, dict):
         for slot_rec in (party_reg.get('slots') or {}).values():
@@ -382,7 +351,6 @@ def migrate_legacy_custom_ids(data: dict) -> int:
                     slot_rec['Na7YM2v4'] = new_val
                     changed += 1
 
-    # 5) Companion / arena / friend unit loadouts if present
     for key in ('companions', 'exvius_companions'):
         comp = data.get(key)
         if isinstance(comp, list):
@@ -392,7 +360,6 @@ def migrate_legacy_custom_ids(data: dict) -> int:
             for entry in comp.values():
                 changed += _remap_equip_fields(entry, id_map)
 
-    # 6) Inventory equipment bag & optional top-level equip_items
     inv = data.get('inventory')
     if isinstance(inv, dict) and isinstance(inv.get('equipment'), list):
         eq_list = inv['equipment']
@@ -441,7 +408,6 @@ def migrate_legacy_custom_ids(data: dict) -> int:
                     equip_items[idx] = new_val
                     changed += 1
 
-    # 7) Equipment favourites (inventory_favourites['K8pR0Fvb'] and optional favourites container)
     inv_fav = data.get('inventory_favourites')
     if isinstance(inv_fav, dict):
         changed += _remap_id_keyed_dict(inv_fav.get('K8pR0Fvb'), id_map)
@@ -510,7 +476,6 @@ def _shop_table(ps) -> dict:
 
 
 def _area_floors(ps, area_id: str = ACTIVE_AREA) -> tuple[str, list[dict]]:
-    """Return ``(first_dungeon_id, sorted_floor_missions)`` for ``area_id``."""
     by_dungeon: dict[str, list[dict]] = {}
     for row in _mission_table(ps).values():
         if str(row.get('uv60hgDW') or '') == str(area_id) and str(row.get('gQR24kST') or '') == SUBTYPE:
@@ -526,7 +491,6 @@ def _area_floors(ps, area_id: str = ACTIVE_AREA) -> tuple[str, list[dict]]:
 
 
 def _locate_floor(ps, mission_id: str) -> tuple[str, int, int, dict] | None:
-    """Return ``(dungeon_id, floor_no, max_floor, row)`` for area ``786`` missions."""
     dungeon_id, floors = _area_floors(ps, ACTIVE_AREA)
     mid = str(mission_id or '')
     for idx, row in enumerate(floors, 1):
@@ -564,7 +528,6 @@ def _fmt_dt(ts: int) -> str:
 
 
 def advance_season(ps, player, now: int | None = None) -> tuple[str, int, int, int, int]:
-    """Advance Item World to the next 700xx season, resetting points and claimed tiers."""
     seasons = _all_season_ids(ps)
     t = int(time.time() if now is None else now)
     if player is None or getattr(player, 'mode', None) == 'frozen':
@@ -590,7 +553,6 @@ def advance_season(ps, player, now: int | None = None) -> tuple[str, int, int, i
 
 
 def ensure_season(ps, player, now: int | None = None) -> tuple[str, int, int, int, int]:
-    """Ensure active 7-day season exists on player state; auto-advance if expired."""
     seasons = _all_season_ids(ps)
     t = int(time.time() if now is None else now)
     if player is None:
@@ -646,7 +608,6 @@ def _empty_eg_state() -> dict:
 
 
 def _read_eg_state(player) -> dict:
-    """Read Item World state without mutating ``player.data`` (safe when frozen)."""
     raw = player.data.get('exvius_equip_grow')
     if not isinstance(raw, dict):
         return _empty_eg_state()
@@ -660,7 +621,6 @@ def _read_eg_state(player) -> dict:
 
 
 def eg_state(player) -> dict:
-    """Return mutable Item World state sub-document on ``player.data``."""
     raw = player.data.get('exvius_equip_grow')
     if not isinstance(raw, dict):
         raw = _empty_eg_state()
@@ -677,7 +637,6 @@ def eg_state(player) -> dict:
 
 
 def owned_custom_ids(player) -> set[str]:
-    """Custom equipment ids owned and outside any active mid-run lock."""
     st = _read_eg_state(player)
     run = st.get('run')
     running_cid = str(run['custom_id']) if isinstance(run, dict) and run.get('custom_id') else None
@@ -685,7 +644,6 @@ def owned_custom_ids(player) -> set[str]:
 
 
 def custom_records(player) -> list[dict]:
-    """Build ``UserCustomEquipItemInfoResponse`` (``uRZxw78i``) rows."""
     st = _read_eg_state(player)
     run = st.get('run')
     running_cid = str(run['custom_id']) if isinstance(run, dict) and run.get('custom_id') else None
@@ -706,7 +664,6 @@ def custom_records(player) -> list[dict]:
 
 
 def parse_slots(text: str) -> list[int]:
-    """Parse ``ExLearn`` text ``24:<id>,...`` into ``SLOTS`` ints (0 = empty)."""
     out: list[int] = []
     for token in str(text or '').split(',')[:SLOTS]:
         kind, _, ident = token.partition(':')
@@ -715,7 +672,6 @@ def parse_slots(text: str) -> list[int]:
 
 
 def format_slots(slots) -> str:
-    """Format ability slots back into ``ExLearn`` string without trailing blanks."""
     items = [('%d:%d' % (ABILITY_TYPE, a) if a else '') for a in list(slots)[:SLOTS]]
     while items and not items[-1]:
         items.pop()
@@ -723,7 +679,6 @@ def format_slots(slots) -> str:
 
 
 def apply_pick(slots, gain: int | None, remove: int | None) -> list[int]:
-    """Apply picked ability into replaced slot ``remove`` or first free slot."""
     out = list(slots)
     if not gain or gain in out:
         return out
@@ -735,7 +690,6 @@ def apply_pick(slots, gain: int | None, remove: int | None) -> list[int]:
 
 
 def parse_fix(node: dict) -> tuple[int | None, int | None, bool, bool]:
-    """Parse ``EquipGrowAbilityFixRequest`` node -> ``(gain, remove, finish, keep_before)``."""
     gain = remove = None
     tokens = str((node or {}).get('1Zsh27mS') or '').split(',')
     first = tokens[0].split(':') if tokens and tokens[0] else []
@@ -783,7 +737,6 @@ def _pick_one(rng: random.Random, odds, taken: set[int], taken_stats: set[str]):
 
 
 def draw(seed: str, floor_no: int, max_floor: int, held) -> list[tuple[int, int]]:
-    """Deterministically draw up to 3 ``(rarity, ability_id)`` candidates."""
     rng = random.Random(seed)
     odds = POOL['odds'][_third(floor_no, max_floor)]
     taken = {int(h) for h in held if h}
@@ -807,18 +760,15 @@ def draw(seed: str, floor_no: int, max_floor: int, held) -> list[tuple[int, int]
 
 
 def candidates_text(picks) -> str:
-    """Format candidates as ``rarity:24:ability_id,...`` for ``5yLD4dYI``."""
     return ','.join('%d:%d:%d' % (r, ABILITY_TYPE, aid) for r, aid in picks)
 
 
 def offered(text: str, ability_id: int) -> bool:
-    """Return True if ``ability_id`` is present in ``candidates_text``."""
     target = str(int(ability_id))
     return any(part.split(':')[-1] == target for part in str(text or '').split(',') if part)
 
 
 def kill_count(text: str) -> int:
-    """Sum knocked-down monsters from ``<monster_id>:<count>,...`` CSV."""
     return sum(
         int(m.group(2))
         for m in (_KILL_PAIR.fullmatch(e.strip()) for e in str(text or '').split(','))
@@ -880,14 +830,6 @@ def _clear_item_from_loadout(loadout, item_id: str, need_reduce: int) -> int:
 
 
 def _strip_excess_equip(player, item_id: str, max_keep: int) -> bool:
-    """Strip excess worn references of ``item_id`` across decks and roster so worn <= ``max_keep``.
-
-    Why: the client's ``UnitEquipUtil::removeUnitEquipFromAllPartyTypeWithRequest`` loops party types
-    0..10 (skipping 3 and never reaching party type 11), and off-party ``roster`` entries hidden as
-    empty by per-deck projection can still retain stale references even when the client displays the
-    weapon as unequipped. Auto-unequipping excess references (non-members first) keeps server/client
-    coherence intact instead of spuriously refusing Item World entry.
-    """
     target = str(item_id)
     cap = max(0, int(max_keep))
     changed = False
@@ -1011,7 +953,7 @@ def _event_info_record(ps, player) -> dict:
             diff = str(m.get('52KBR9qV') or '0')
             playing = '%s,%s,%d,%d,%s,0' % (run['dungeon_id'], m['qo3PECw6'], nf, mf, diff)
     return {
-        'h3N2ZU5Q': WEAPON_CATEGORY_CSV,
+        'h3N2ZU5Q': CATEGORY_CSV,
         'qhMKRz81': '0@%s' % first_mission,
         'J1YX9kmM': growing,
         'aXqD3i9J': playing,
@@ -1022,7 +964,6 @@ def _event_info_record(ps, player) -> dict:
 
 
 def run_tags(ps, player, custom_deleted: bool = False) -> dict:
-    """Build Item World response tags reflecting the current run & inventory."""
     st = _read_eg_state(player)
     run = st.get('run')
     pending = isinstance(run, dict) and run.get('phase') == 'pick'
@@ -1045,7 +986,6 @@ def run_tags(ps, player, custom_deleted: bool = False) -> dict:
 
 
 def _finish_run(player, keep_before: bool) -> bool:
-    """Complete/cancel the active run. Return True when an empty custom item was deleted."""
     if player is None or getattr(player, 'mode', None) == 'frozen':
         return False
     st = eg_state(player)
@@ -1114,7 +1054,6 @@ def _refresh_reply(ea, ps, spec, extra: dict | None = None) -> dict:
 
 
 def _season_reward_rows(ps, event_id: str = REWARD_EVENT_ID) -> list[dict]:
-    """Return sorted ``F_SEASON_EVENT_REWARD_MST`` rows for ``event_id``."""
     raw = ps._load_ndjson('F_SEASON_EVENT_REWARD_MST.ndjson').get('__rows__', [])
     rows = [r for r in raw if isinstance(r, dict) and str(r.get('pvS5A4kE') or '') == str(event_id)]
     rows.sort(key=lambda r: (
@@ -1136,7 +1075,6 @@ def _parse_reward_spec(text: str) -> tuple[int, int, int] | None:
 
 
 def reward_label(ps, kind: int, iid: int) -> str:
-    """Return canonical Korean label for an Item World point reward."""
     if kind == 30:
         return '길'
     key = '%d:%d' % (kind, iid)
@@ -1156,7 +1094,6 @@ def reward_label(ps, kind: int, iid: int) -> str:
 
 
 def credit_point_rewards(ps, player, event_id: str | None = None) -> list[str]:
-    """Deliver newly reached milestone rewards and auto-advance season when all tiers are claimed."""
     if player is None or player.mode == 'frozen':
         return []
     active_sid, _, _, _, _ = ensure_season(ps, player)
@@ -1237,7 +1174,6 @@ def _wrap_html_doc(title: str, body: str) -> str:
 
 
 def _summary_and_ladder_html(ps, player, event_id: str | None = None, switched: bool = False) -> tuple[str, str]:
-    """Build shared Korean status card, season rotation bar, and 62-tier milestone table HTML."""
     sid, s_idx, s_total, _, s_end = ensure_season(ps, player)
     target_eid = str(event_id or sid)
     st = _read_eg_state(player) if player is not None else _empty_eg_state()
@@ -1312,7 +1248,6 @@ def _summary_and_ladder_html(ps, player, event_id: str | None = None, switched: 
 
 
 def equip_grow_howto_page(ps, player, event_id: str | None = None, switched: bool = False) -> str:
-    """Render the Korean guide + live point/potion summary + reward ladder for EquipGrowTopScene."""
     summary_html, table_html = _summary_and_ladder_html(ps, player, event_id, switched=switched)
     guide_html = (
         '<div class="card"><h2>무구강화 이벤트 안내 (단철성 멜피키아)</h2><ul>'
@@ -1329,13 +1264,11 @@ def equip_grow_howto_page(ps, player, event_id: str | None = None, switched: boo
 
 
 def equip_grow_reward_page(ps, player, event_id: str | None = None, switched: bool = False) -> str:
-    """Render the Korean achievement reward ladder page for banner 62014 (arms_reward.php)."""
     summary_html, table_html = _summary_and_ladder_html(ps, player, event_id, switched=switched)
     return _wrap_html_doc('무구강화 달성 상황', '<h1>무구강화 달성 보상 현황</h1>' + summary_html + table_html)
 
 
 def _install_web_routes(server, ps, fp) -> None:
-    """Serve EquipGrow WebView pages and normalize double-slash arms_reward paths."""
     import contextlib
     import sys
 
@@ -1425,11 +1358,6 @@ def _refuse_reply(eae, eam, ea, ps, spec, message: str) -> dict:
 
 
 def _inspect_custom_state(ps, data) -> tuple[set[str], list[str], list[str]]:
-    """Inspect ``exvius_equip_grow`` custom weapons and active run against JP masters.
-
-    Returns ``(valid_cids, bad_cids, issues)`` so preload normalisation and coherence audit
-    share one definition.
-    """
     issues: list[str] = []
     valid_cids: set[str] = set()
     bad_cids: list[str] = []
@@ -1508,11 +1436,6 @@ def _vc_part_tokens(part: str) -> set[str]:
 
 
 def _scrub_vc_value(val, owned_vc_uids: set[str]) -> tuple[str, bool]:
-    """Return ``(cleaned_value, changed)`` by removing only unowned VC parts.
-
-    Preserves owned parts in ``@``-joined or ``|``-joined multi-VC strings while keeping
-    simple single-value behavior identical (unowned single value -> ``''``).
-    """
     text = str(val or '').strip()
     if not text:
         return '', False
@@ -1563,11 +1486,6 @@ def _vc_value_is_unowned(val, owned_vc_uids: set[str]) -> bool:
 
 
 def scrub_unowned_vision_cards(data: dict, *, allow_empty: bool = False) -> int:
-    """Scrub unowned vision_card/shift_vision_card refs across roster, decks, and party register.
-
-    Runs only when `vision_cards` is present as a non-corrupt list of dicts (and non-empty
-    unless `allow_empty=True` so uninitialized/missing `vision_cards` saves never wipe slots).
-    """
     if not isinstance(data, dict) or 'vision_cards' not in data:
         return 0
     raw_vcs = data.get('vision_cards')
@@ -1641,7 +1559,6 @@ def scrub_unowned_vision_cards(data: dict, *, allow_empty: bool = False) -> int:
 
 
 def install_preload() -> None:
-    """Install save-load normalisation, custom-equip coherence, and orb rate BEFORE LocalGame loads state."""
     global _EQUIP_TABLE_SIG
     import player_state as ps
 
@@ -1662,15 +1579,6 @@ def install_preload() -> None:
     orig_equip_item_rows = ps.PlayerState.equip_item_rows
 
     def equip_item_rows(self) -> list:
-        # Keep OWNED worn custom ids in this server-side ownership list so upstream internal checks
-        # (_retain_owned_equipment -> party_load gear_left, inventory_favourite, etc.) treat custom
-        # equipment worn by units outside a loaded slot as owned instead of stripping them to '0'.
-        # On the wire, MBPCGT84 MUST NOT contain custom ids (>= CUSTOM_OFFSET, 1.52e9): UnitEquipUtil::getEquipItemNum
-        # (0x151cf98) and getUserEquipItemInfo (0x151cf28) dispatch id >= EQUIP_ITEM_ID_USER_CUSTOM_OFFSET
-        # exclusively to UserCustomEquipItemInfoList (uRZxw78i), while EquipGrowEquipListScene::
-        # getEquipItemListBase (0x181815c) concatenates MBPCGT84 + uRZxw78i (creating ghost duplicates).
-        # Wire filtering happens at projection boundaries (PlayerState.groups() and jp_login_bonus).
-        # The plain inventory bag stays clean via retain_owned_equipment() below.
         rows = orig_equip_item_rows(self)
         customs = owned_custom_ids(self)
         out = [r for r in rows
@@ -1715,8 +1623,6 @@ def install_preload() -> None:
         out = orig_normalise(data)
         if not isinstance(out, dict):
             return out
-        # Migrate legacy [1.0e9, 1.1e9) custom equip IDs to +520M (>= 1.52e9) BEFORE coherence inspection
-        # so existing Item World weapons & active runs survive the offset raise cleanly.
         migrate_legacy_custom_ids(out)
         valid_cids, bad_cids, _ = _inspect_custom_state(ps, out)
         eg = out.get('exvius_equip_grow')
@@ -1793,7 +1699,6 @@ def install_preload() -> None:
         valid_cids, _, eg_issues = _inspect_custom_state(ps, data)
         issues.extend(eg_issues)
 
-        # Allow known custom equip ids on roster units without weakening unknown-item detection.
         filtered: list[str] = []
         for msg in issues:
             marker = ' equips unknown item '
@@ -1820,7 +1725,6 @@ def install_preload() -> None:
 
 
 def install(server=None) -> None:  # noqa: ARG001
-    """Wire all Item World handlers, state projections, and gate schedules."""
     import player_state as ps
     import ffbe_player as fp
     import ffbe_battle as fb
@@ -1832,8 +1736,6 @@ def install(server=None) -> None:  # noqa: ARG001
     import exvius_repeat as er
 
     install_preload()
-    # If a save was already loaded before install_preload() ran, migrate legacy custom equip IDs in memory
-    # (including frozen mode so no unmigrated 1000000001 ID is ever projected to the client).
     _active_player = getattr(fp.State, 'player', None)
     if _active_player is not None and isinstance(getattr(_active_player, 'data', None), dict):
         if migrate_legacy_custom_ids(_active_player.data):
@@ -1903,7 +1805,6 @@ def install(server=None) -> None:  # noqa: ARG001
     def groups(self) -> dict:
         out = orig_groups(self)
         if isinstance(out.get('MBPCGT84'), list):
-            # Wire MBPCGT84 carries plain equipment only; custom equipment (>= CUSTOM_OFFSET, 1.52e9) rides uRZxw78i.
             out['MBPCGT84'] = [r for r in out['MBPCGT84'] if not _is_custom_id((r or {}).get('J1YX9kmM'))]
         special4 = (self.data.get('party') or {}).get('special', {}).get('4')
         if special4 is not None:
@@ -1955,7 +1856,6 @@ def install(server=None) -> None:  # noqa: ARG001
 
     ps.PlayerState.apply_to_reply = apply_to_reply
 
-    # --- ShopUse orb recovery (shop 24 potions, shop 23 lapis) ---
     orig_apply_shop_use = ps.PlayerState.apply_shop_use
 
     def apply_shop_use(self, spec, reply_id=None, plaintext=None):
@@ -1989,7 +1889,6 @@ def install(server=None) -> None:  # noqa: ARG001
             out['3oU9Ktb7'] = [self._team_row()]
             out['Md0N5abE'] = self.important_item_rows()
             return out
-        # SHOP_ORB_LAPIS ('23'): refill via lapis only when orbs are below cap.
         if point < cap and self.mode != 'frozen':
             shop_row = _shop_table(ps).get(SHOP_ORB_LAPIS) or {}
             try:
@@ -2011,7 +1910,6 @@ def install(server=None) -> None:  # noqa: ARG001
 
     ps.PlayerState.apply_shop_use = apply_shop_use
 
-    # --- Party deck edit for party type '4' + resilient beast_decks (49rQB3fP) ---
     orig_apply_party_edit = fp.apply_party_edit
 
     def _apply_beast_rows(req, kind, state, player):
@@ -2146,7 +2044,6 @@ def install(server=None) -> None:  # noqa: ARG001
     fp.apply_party_edit = apply_party_edit
     fpipe.apply_party_edit = apply_party_edit
 
-    # --- Event gate & Home banner 64017 ---
     orig_serve_event_gate = fp.serve_event_gate
 
     def _notice_row() -> dict:
@@ -2276,7 +2173,6 @@ def install(server=None) -> None:  # noqa: ARG001
     fp.serve_event_gate = serve_event_gate
     fpipe.serve_event_gate = serve_event_gate
 
-    # --- Item World request handlers ---
     def handle_entry(spec, req):  # noqa: ARG001
         player = fp.State.player
         if player is None:
@@ -2330,7 +2226,6 @@ def install(server=None) -> None:  # noqa: ARG001
     except ImportError:
         pass
 
-    # --- PartyRegisterSlotUpdateRequest (RQ5BjDE0): record selected Item World weapon ---
     orig_party_update = ea.HANDLERS.get('RQ5BjDE0') or eae.party_update
 
     def party_update(spec, req):
@@ -2348,7 +2243,6 @@ def install(server=None) -> None:  # noqa: ARG001
     eae.HANDLERS['RQ5BjDE0'] = party_update
     ea.HANDLERS['RQ5BjDE0'] = party_update
 
-    # --- MissionWaveStart / TfaMissionStart (BSq28mwY) ---
     orig_tfa_start = ea.HANDLERS.get('BSq28mwY') or eam.tfa_start
 
     def tfa_start(spec, req):
@@ -2401,10 +2295,9 @@ def install(server=None) -> None:  # noqa: ARG001
             if not isinstance(equip_row, dict):
                 return _refuse_reply(eae, eam, ea, ps, spec, '선택한 장비를 사용할 수 없습니다.')
             raw_cat = str(equip_row.get('8DZGF4Nn') or '').strip()
-            if not (raw_cat.isascii() and raw_cat.isdigit() and 1 <= int(raw_cat) <= 16):
+            if not (raw_cat.isascii() and raw_cat.isdigit() and int(raw_cat) in ALL_CATEGORIES):
                 return _refuse_reply(eae, eam, ea, ps, spec, '선택한 장비를 사용할 수 없습니다.')
 
-        # Deduct orbs BEFORE stripping/taking equipment so orb failure cannot leave worn gear stripped.
         prev_orb = copy.deepcopy((player.data.get('orbs') or {}).get('equip_grow')) if charge else None
         prev_dirty = player.dirty
         if charge and not player.spend_orbs('equip_grow', 1):
@@ -2471,7 +2364,6 @@ def install(server=None) -> None:  # noqa: ARG001
     eam.HANDLERS['BSq28mwY'] = tfa_start
     ea.HANDLERS['BSq28mwY'] = tfa_start
 
-    # --- MissionEndRequest (x5Unqg2d via credit_mission_rewards) ---
     orig_credit = fb.credit_mission_rewards
 
     def credit_mission_rewards(plaintext, spec=None):
@@ -2526,7 +2418,6 @@ def install(server=None) -> None:  # noqa: ARG001
     fb.credit_mission_rewards = credit_mission_rewards
     fpipe.credit_mission_rewards = credit_mission_rewards
 
-    # --- MissionRetire (v51PM7wj) & MissionContinueRetire (V3CiWT0r) ---
     orig_tfa_retire = ea.HANDLERS.get('v51PM7wj') or eam.tfa_retire
     orig_continue_retire = ea.HANDLERS.get('V3CiWT0r')
 
@@ -2568,13 +2459,8 @@ def install(server=None) -> None:  # noqa: ARG001
     ea.HANDLERS['v51PM7wj'] = tfa_retire
     ea.HANDLERS['V3CiWT0r'] = continue_retire
 
-    # --- UnitEquip (pB3st6Tg): custom gear ids & party type '4' ---
     orig_unit_equip = ea.HANDLERS.get('pB3st6Tg') or ea.unit_equip
 
-    # equip_item_rows() keeps worn custom ids for server-side ownership checks (e.g. party_load gear_left),
-    # and the engine's _retain_owned_equipment() tops up inventory.equipment from that list -- which would
-    # land synthetic ids in the plain bag. Custom equipment lives only in player.data['exvius_equip_grow']['custom'],
-    # so drop its rows from inventory.equipment while returning the full owned list to callers like party_load.
     orig_retain_owned = eae._retain_owned_equipment
 
     def retain_owned_equipment():
@@ -2597,7 +2483,6 @@ def install(server=None) -> None:  # noqa: ARG001
                 if segs[0] and segs[0] != '0':
                     ids.append(segs[0])
             elif len(segs) == 2:
-                # '0-0' or '1-0' (<slot>-0) means unequipped.
                 if segs[1] and segs[1] != '0':
                     ids.append(segs[1])
             else:
@@ -2807,7 +2692,6 @@ def install(server=None) -> None:  # noqa: ARG001
             print(f'unit-equip: refused invalid equipment update ({exc})', flush=True)
             return _refresh_reply(ea, ps, spec)
 
-        # Custom Item World gear uniqueness check scoped per (party_type, deck_id)
         for (ptype, did), bucket_updates in updates_by_bucket.items():
             target_party = _resolve_party_for_type(player, ptype)
             existing_map = (target_party.get('deck_equips') or {}).get(did) if isinstance(target_party, dict) else None
@@ -2896,7 +2780,6 @@ def install(server=None) -> None:  # noqa: ARG001
         _equip_rows_single_vc._jp_vc_single_slot_wrapped = True
         ps.PlayerState._equip_rows = _equip_rows_single_vc
 
-    # --- Party save / load: support party types '2' (Arena) & '4' (Equip Grow) and per-deck equipment ---
     orig_party_save = ea.HANDLERS.get('CE98eghN') or eae.party_save
     orig_party_load = ea.HANDLERS.get('Q7jV6pno') or eae.party_load
 
@@ -3075,7 +2958,6 @@ def install(server=None) -> None:  # noqa: ARG001
             eae._put('party_register', block)
             return eae._out(eae._refresh(spec), **{'0wV1vDmK': [eae._slot_row(slot)]})
 
-        # Regular party load: preserve owned custom gear and vision cards against upstream filters.
         player = fp.State.player
         before_custom = {}
         intended_vcs = {}
@@ -3172,11 +3054,6 @@ def install(server=None) -> None:  # noqa: ARG001
     eae.HANDLERS['Q7jV6pno'] = party_load
     ea.HANDLERS['Q7jV6pno'] = party_load
 
-    # --- ItemSell & EquipItemFavorite custom-id guards ---
-    # `exvius_actions.item_sell` (ea.HANDLERS['d9Si7TYm']) imports `exvius_actions_shops.item_sell` AT CALL TIME,
-    # and the swap below replaces that module attribute, so delegating to the handler made every non-custom sale
-    # recurse here -> RecursionError. Hold the shipped function itself, captured before the swap (module-level so
-    # a second install() keeps the pristine one instead of the previous wrapper).
     global _ORIG_ITEM_SELL
     if globals().get('_ORIG_ITEM_SELL') is None:
         _ORIG_ITEM_SELL = eas.item_sell
@@ -3209,7 +3086,6 @@ def install(server=None) -> None:  # noqa: ARG001
 
     ea.HANDLERS['cVRHU84e'] = equip_fav
 
-    # --- CraftExe (PKDhIN34): strip '0' tokens and allow custom Item World gear as upgrade material ---
     orig_craft_exe = eas.HANDLERS.get('PKDhIN34') or eas.craft_exe
     if not getattr(orig_craft_exe, '_jp_equip_grow_wrapped', False):
         def craft_exe_wrapped(spec, req):

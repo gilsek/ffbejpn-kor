@@ -408,7 +408,6 @@ def main() -> int:
     target_names = sorted(selected_by_name.keys())
     print(f"Selected {len(target_names)} Step-1 middlebutton sprites.")
 
-    # Pick a template entry for any previously-unmanifested sprites
     template_entry: dict = {}
     for v in manifest_map.values():
         if isinstance(v, dict):
@@ -447,7 +446,6 @@ def main() -> int:
 
         if "\n" in ko_text:
             new_im, eff_ink_h = render_two_line(ko_text, w, h, cy)
-            # Measure composite ink height only on first line or full alpha bounds for logging
             new_ink_h = float(eff_ink_h)
         else:
             if h >= 48:
@@ -457,12 +455,10 @@ def main() -> int:
             new_im, measured_h = render_single_line(ko_text, w, h, target_ink_h, cy)
             new_ink_h = float(measured_h)
 
-        # Save RGBA PNG
         out_path = LABELS_DIR / name
         new_im.save(out_path, format="PNG")
         new_sha = hashlib.sha256(out_path.read_bytes()).hexdigest()
 
-        # Update manifest entry cleanly
         manifest_trans = ko_text.replace("\n", " / ")
         if name in manifest_map and isinstance(manifest_map[name], dict):
             manifest_map[name]["translation"] = manifest_trans

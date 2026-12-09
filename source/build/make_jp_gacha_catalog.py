@@ -1,15 +1,3 @@
-"""Phase 1 of the JP-original summon rebuild: a read-only catalogue of JP gachas from JP client data.
-
-Sources (all JP, nothing Global):
-  * F_BANNER_MST type 4 rows: target (1X65WPLU) = JP gacha id, name, home rotation banner (2017-03 .. 2022-03)
-  * F_TICKET_MST: ticket group id == gacha id for per-banner pickup groups (50xxx/72xxx/77xxx ...)
-  * F_GACHA_EFFECT_PATTERN_MST: gacha ids that carry their own summon effect rows
-  * build/jp_gacha_art.json: art files shipped in the JP client CPKs (gacha1..6, banner1/2/home1)
-  * F_UNIT_MST: JP unit names, for featured-unit guesses from the banner name
-
-usage: python -I -X utf8 build/make_jp_gacha_catalog.py
-writes build/out/jp_offline/gacha_jp/catalog.json and report.md (no engine/device change).
-"""
 import collections, io, json, re, sys
 from pathlib import Path
 
@@ -18,14 +6,13 @@ ROOT = Path(__file__).resolve().parents[1]
 MST = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
 OUT = ROOT / 'build/out/jp_offline/gacha_jp'
 ART = json.loads((ROOT / 'build/jp_gacha_art.json').read_text(encoding='utf-8'))
-TYPE4_END = '20220318'          # last dated type-4 gacha link in F_BANNER_MST
+TYPE4_END = '20220318'
 
 
 def load(name):
     return [json.loads(l) for l in (MST / name).read_text(encoding='utf-8').splitlines() if l.strip()]
 
 
-# id // 1000 -> kind. Families outside this table are events/shops (2xxx-6xxx, 1400xxx-1600xxx) and are skipped.
 FAMILY = {11: 'friend', 41: 'free', 42: 'free', 43: 'free', 44: 'free', 50: 'lapis', 51: 'lapis',
           60: 'box', 61: 'step', 71: 'raid', 72: 'special', 77: 'gift', 78: 'box'}
 RERUN = re.compile(r'復刻')
@@ -48,12 +35,10 @@ def date_of(*texts):
         m = re.search(r'(20\d{6})', t or '')
         if m:
             return m.group(1)
-    # bnr_2021210_* / 2021217 / 2021228: 2021-12의 '1'이 하나 빠진 7자리 표기(이웃 gid 61381/61388/61394의 날짜와 일치).
     for t in texts:
         m = re.search(r'(?<!\d)2021(2\d\d)(?!\d)', t or '')
         if m:
             return '20211' + m.group(1)
-    # 8자리가 없으면 월 단위 표기(SP召喚チケット2020/9 등)를 YYYYMM으로 쓴다. 이 값은 일 단위가 아니다.
     for t in texts:
         m = re.search(r'(20\d{2})/(\d{1,2})(?!\d)', t or '')
         if m:
@@ -77,7 +62,6 @@ def main():
     def ticket_name(t):
         return (imp if t['89EvGKHx'] == '23' else items).get(t['tL6G9egd'], '')
 
-    # JP unit names (collectible, base rarity >= 5) for featured guesses; longest names first.
     fam_min = {}
     for u in units:
         if str(u.get('A86KwrGh', '1')) == '0' or not str(u.get('9fW0TePj', '')).isdigit():
@@ -90,8 +74,6 @@ def main():
             name_units[nm].add(uid[:-1])
     names_sorted = sorted(name_units, key=len, reverse=True)
 
-    # 짧은 이름(イド/リース/ナル 등)은 카타카나 단어 안에 든 경우를 뺀다: レイド召喚, リリース記念, ファイナル.
-    # 긴 이름은 앞뒤 경계를 보지 않는다(NVクリスマスシャルロット 같은 붙은 표기를 살리려고).
     KANA = 'ァ-ヶー'
     def featured(text):
         hits, rest = [], text
@@ -105,7 +87,7 @@ def main():
                 rest = rx.sub('\0', rest)
         return hits
 
-    jp_list_art = collections.defaultdict(list)     # date -> JP gacha_* art files
+    jp_list_art = collections.defaultdict(list)
     for f in ART:
         d = date_of(f) if f.startswith('gacha_') else ''
         if d:
@@ -134,15 +116,12 @@ def main():
                     'effect_rows': gid in effect_ids,
                     'featured_names': featured(name)})
 
-    # Per-banner ticket groups that no type-4 row names (mostly after 2022-03): the group's own pickup ticket
-    # names the banner (e.g. 50247 = FFVIIピックアップ召喚チケット).
     for gid, rows in sorted(groups.items()):
         if gid in seen or gid < 50000:
             continue
         own = [ticket_name(t) for t in rows]
         own = [n for n in own if n and not re.match(r'^(レア|★)', n)] or own
         name = own[-1] if own else ''
-        # 아이템 종류 20만으로 된 그룹: 71=레이드, 72/77=SP召喚(스페셜). 예전엔 72/77도 raid로 찍혔다(SP召喚チケット 62개).
         only20 = all(t['89EvGKHx'] == '20' for t in rows)
         tk_kind = 'lapis'
         if only20 and gid // 1000 == 71:
@@ -157,9 +136,6 @@ def main():
                     'featured_names': featured(name)})
         seen.add(gid)
 
-    # After the type-4 links end: one entry per JP list-art theme (gacha_<date>_<theme>_top.png).
-    # 같은 날 '<테마>_single' / '<테마>_1500'은 같은 배너의 다른 뽑기 방식으로 보고 '<테마>'에 합친다(기본 테마가 있을 때만).
-    # '_NN ren'(11연/22연 등)은 대상 유닛 구성이 달라서 합치지 않는다.
     raw = []
     for f in sorted(ART):
         m = re.match(r'gacha_(20\d{6})_(.+?)_top\.png$', f)
@@ -175,7 +151,6 @@ def main():
             t = base
         themes.setdefault((d, t), []).append(f)
     for (d, theme), files in themes.items():
-        # 정확한 테마 이름만 본다(예전 `_{theme} in x`는 xeno_exchange_crown이 crown02까지 잡았다). 합친 _single/_1500과 _last 판도 포함.
         sib_rx = re.compile(rf'gacha_{d}_{re.escape(theme)}(_single|_1500)?_top(_last)?\.png$')
         sib = sorted(x for x in jp_list_art[d] if sib_rx.match(x))
         cat.append({'gacha_id': None, 'source': 'jp_art', 'name_ja': theme, 'kind': 'step' if 'stepup' in theme.lower()
@@ -186,7 +161,6 @@ def main():
 
     (OUT / 'catalog.json').write_text(json.dumps(cat, ensure_ascii=False, indent=1), encoding='utf-8')
 
-    # ---- report ----
     by_src = collections.Counter(c['source'] for c in cat)
     by_kind = collections.Counter((c['source'], c['kind']) for c in cat)
     by_year = collections.Counter((c['date'][:4] or '????', c['source']) for c in cat)

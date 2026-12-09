@@ -1,10 +1,3 @@
-"""
-High-speed batch story patcher:
-1. Matches emulator story CPKs with gt_output/*.json (3,433 translated scenes).
-2. Reads base CPKs directly from local release zips (downloads/release-2026.11.04.9/*.zip).
-3. Patches text and teller files using BatchStoryPatcher.exe.
-4. Packages patched CPKs and deploys to LDPlayer via single tar stream.
-"""
 from __future__ import annotations
 
 import io
@@ -24,8 +17,7 @@ PATCHER_EXE = WORKSPACE / "artifacts/chapter1-ko/BatchStoryPatcher.exe"
 STAGE_DIR = WORKSPACE / "artifacts/chapter1-ko/patched_staging"
 
 def collect_emulator_targets():
-    # Read both emulator cpk lists
-    targets = {} # clean_stem -> list of emulator full paths
+    targets = {}
     
     for list_file in [
         WORKSPACE / "artifacts/chapter1-ko/emulator_cpk_list.txt",
@@ -48,7 +40,6 @@ def collect_emulator_targets():
     return targets
 
 def index_release_zips():
-    # clean_stem -> (zip_path, entry_name)
     zip_index = {}
     for zpath in RELEASE_DIR.glob("*.zip"):
         with zipfile.ZipFile(zpath, "r") as z:
@@ -80,7 +71,6 @@ def run_batch():
     patched_count = 0
     skipped_count = 0
     
-    # We will build a tar archive directly: tar_data mapping emu_path -> patched_bytes
     tar_path = WORKSPACE / "artifacts/chapter1-ko/story_patch_payload.tar"
     if tar_path.exists():
         tar_path.unlink()
@@ -96,14 +86,12 @@ def run_batch():
             zpath, entry_name = zip_index[stem]
             json_path = gt_files[stem]
             
-            # Extract orig cpk bytes
             with zipfile.ZipFile(zpath, "r") as z:
                 orig_bytes = z.read(entry_name)
                 
             temp_in.write_bytes(orig_bytes)
             temp_out = STAGE_DIR / f"{stem}.cpk"
             
-            # Run patch-one
             cmd = [str(PATCHER_EXE), "patch-one", str(temp_in), str(json_path), str(temp_out)]
             res = subprocess.run(cmd, capture_output=True, text=True)
             if res.returncode != 0 or not temp_out.exists():
@@ -114,9 +102,7 @@ def run_batch():
             patched_bytes = temp_out.read_bytes()
             temp_out.unlink()
             
-            # Add to tar for every emulator destination path
             for emu_path in targets[stem]:
-                # Tar entry path: relative path without leading slash
                 rel_tar_path = emu_path.lstrip("/")
                 ti = tarfile.TarInfo(name=rel_tar_path)
                 ti.size = len(patched_bytes)
@@ -137,18 +123,15 @@ def run_batch():
     print(f"  Patched scenes: {patched_count} / {len(to_patch)}")
     print(f"==========================================")
     
-    # Deploy to emulator via ADB
     print("\nDeploying payload tar to LDPlayer (emulator-5558)...")
     cmd_push = ["adb", "-s", "emulator-5558", "push", str(tar_path), "/data/local/tmp/story_patch.tar"]
     subprocess.run(cmd_push, check=True)
     print("  -> Uploaded tar to /data/local/tmp/story_patch.tar")
     
-    # Extract tar in emulator root directory
     cmd_untar = ["adb", "-s", "emulator-5558", "shell", "su -c 'tar -xf /data/local/tmp/story_patch.tar -C / && rm -f /data/local/tmp/story_patch.tar'"]
     subprocess.run(cmd_untar, check=True)
     print("  -> Extracted all patched CPKs into game directories!")
     
-    # Restart FFBE app
     print("\nRestarting FFBE app...")
     subprocess.run(["adb", "-s", "emulator-5558", "shell", "am force-stop com.exvius.memorial.korean"], check=True)
     subprocess.run(["adb", "-s", "emulator-5558", "shell", "am start -n com.exvius.memorial.korean/com.square_enix.ffbejpn.Lapis"], check=True)

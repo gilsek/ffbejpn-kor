@@ -1,12 +1,3 @@
-"""Tests for build/engine_overlay/jp_unit_refusals.py.
-
-Runs the engine modules in-process against the JP decoded masters and a fake live player.
-Run:  python -I -X utf8 build/test_jp_unit_refusals.py   (PYTHONIOENCODING=utf-8)
-
-Every refusal case asserts (a) the reply carries the result tag L's safe-refusal body carries and
-(b) player.data is byte-identical before and after. Every success case asserts the wrapped reply
-and state equal the ORIGINAL handler's (time frozen: renewed instance ids are epoch-ms based).
-"""
 import copy
 import json
 import os
@@ -14,7 +5,6 @@ import site
 import sys
 import time as _time_mod
 
-# `python -I` hides the user site, where the engine's PyYAML lives; the test needs it.
 sys.path.append(site.getusersitepackages())
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -32,7 +22,6 @@ import exvius_actions as ea            # noqa: E402
 import exvius_actions_shops as sh      # noqa: E402
 import ffbe_player as fp               # noqa: E402
 
-# The ORIGINAL handlers, saved before the install wraps them.
 ORIG_STAR = ea.HANDLERS['zf49XKg8']
 ORIG_NV = sh.HANDLERS['Pf5C8xjJ']
 ORIG_NVP = sh.HANDLERS['V8GtMQ2q']
@@ -47,8 +36,6 @@ RESULTS = []
 STAR_KEYS = {'og2GHy49', '5u7VYNEX', 'KCk8u0am', 'WbGYcN17', '02CI3bpE', 'p9Xj4Anc'}
 MIX_KEYS = {'og2GHy49', 'WbGYcN17', '7UR4J2SE', 'B6H34Mea', 'UDMIFB72', '1dT7ha9H', 'E90oBqct'}
 
-# Renewed instance ids are int(time.time() * 1000) + 1 (player_state.renew_unit_instance), and
-# progress audit rows carry _mail_time(): freeze both so two runs are byte-comparable.
 _REAL_TIME = _time_mod.time
 _REAL_MAIL = player_state._mail_time
 
@@ -97,7 +84,6 @@ def check_state(name, before):
 
 
 def check_no_roster_replace(name, out, reply_id):
-    """The refusal must not hand the client a full B71MekS8 roster replacement."""
     answered = player().apply_to_reply(copy.deepcopy(out), reply_id=reply_id)
     check(name + ': no full roster in reply', 'B71MekS8' not in answered, repr(sorted(answered)))
 
@@ -106,10 +92,9 @@ if not os.path.isdir(MST):
     print('SKIP: JP masters not found at ' + MST)
     raise SystemExit(2)
 
-# --- install wiring -----------------------------------------------------------------------------
 check('install: pipeline rebound to the wrapper', pl.serve_unit_mix is fp.serve_unit_mix)
 before_reinstall = ea.HANDLERS['zf49XKg8']
-jp_unit_refusals.install(None)          # second call must be a no-op
+jp_unit_refusals.install(None)
 check('install: idempotent', ea.HANDLERS['zf49XKg8'] is before_reinstall)
 star_handler = ea.HANDLERS['zf49XKg8']
 nv_handler = ea.HANDLERS['Pf5C8xjJ']
@@ -117,7 +102,6 @@ nvp_handler = ea.HANDLERS['V8GtMQ2q']
 check('install: NV handlers registered in exvius_actions',
       sh.HANDLERS['Pf5C8xjJ'] is nv_handler and sh.HANDLERS['V8GtMQ2q'] is nvp_handler)
 
-# --- 1a. ★ refusal: unit not owned ---------------------------------------------------------------
 fresh_player()
 before = snapshot()
 out = star_handler(None, {'sWc7EH69': [{'og2GHy49': '999999999'}]})
@@ -130,7 +114,6 @@ check('★ unowned: no unit record group', '8gSkPD6b' not in out, repr(sorted(ou
 check_state('★ unowned', before)
 check_no_roster_replace('★ unowned', out, 'zf49XKg8')
 
-# --- 1b. ★ refusal: gil/materials missing -------------------------------------------------------
 fresh_player()
 add_unit('100000106', 900000101)
 player().data.setdefault('inventory', {})['items'] = []
@@ -148,7 +131,6 @@ check('★ poor: unit not awakened',
 check_state('★ poor', before)
 check_no_roster_replace('★ poor', out, 'zf49XKg8')
 
-# --- 1c. ★ success: the wrapper changes nothing --------------------------------------------------
 def star_setup():
     add_unit('100000106', 900000101)
     player().data.setdefault('inventory', {})['items'] = []
@@ -173,7 +155,6 @@ check('★ success: reply identical to the original', out_wrap == out_orig,
       '%r vs %r' % (out_wrap, out_orig))
 check('★ success: state identical to the original', state_wrap == state_orig)
 
-# --- 2a. NV refusal: unit not owned --------------------------------------------------------------
 fresh_player()
 before = snapshot()
 out = nv_handler(None, {'6U5w20zk': [{'og2GHy49': '999999999'}]})
@@ -181,14 +162,11 @@ node = (out.get('6U5w20zk') or [{}])[0]
 check('NV unowned: result node present', set(node) == STAR_KEYS, repr(sorted(node)))
 check('NV unowned: requested unit as new', node.get('5u7VYNEX') == '999999999',
       repr(node.get('5u7VYNEX')))
-# _reply may attach a sublimation-flag delta under 8gSkPD6b (engine behaviour); the REFUSAL fill
-# must not invent a record for the unowned unit.
 check('NV unowned: no record invented for the unowned unit',
       not any(r.get('og2GHy49') == '999999999' for r in out.get('8gSkPD6b') or []),
       repr(out.get('8gSkPD6b'))[:200])
 check_state('NV unowned', before)
 
-# --- 2b. NV refusal: preconditions not met (a 7-star below the caps) -------------------------------
 fresh_player()
 add_unit('100000107', 900000102)
 before = snapshot()
@@ -200,12 +178,10 @@ check('NV preconditions: unchanged unit as new', node.get('5u7VYNEX') == '900000
 check('NV preconditions: unit not awakened',
       (player().roster_row('900000102') or {}).get('master_id') == '100000107')
 check_state('NV preconditions', before)
-# The @action refusal reply already carries the player groups (existing M behaviour, untouched here).
 answered = player().apply_to_reply(copy.deepcopy(out), reply_id='Pf5C8xjJ')
 check('NV refusal: full roster already present (existing behaviour, unchanged)',
       'B71MekS8' in answered, repr(sorted(answered)))
 
-# --- 2c. NV+ refusal: wrong destination (a ★5's class-up row is not Neo Vision) --------------------
 fresh_player()
 add_unit('100000102', 900000103)
 before = snapshot()
@@ -218,7 +194,6 @@ check('NV+ destination: unit not awakened',
       (player().roster_row('900000103') or {}).get('master_id') == '100000102')
 check_state('NV+ destination', before)
 
-# --- 2d. NV+ success: the wrapper changes nothing -------------------------------------------------
 STEP_NVP = steps()['100031507']
 NVP_MAT = str(STEP_NVP.get('KCk8u0am') or '')
 NVP_GIL = int(str(STEP_NVP.get('7UR4J2SE') or '0'))
@@ -250,7 +225,6 @@ check('NV+ success: reply identical to the original', out_wrap == out_orig,
       '%r vs %r' % (out_wrap, out_orig))
 check('NV+ success: state identical to the original', state_wrap == state_orig)
 
-# --- 3a. fusion refusal: the client dropped the material, the answer gives it back -----------------
 fresh_player()
 add_unit('100000106', 900000105)
 before = snapshot()
@@ -269,7 +243,6 @@ check('mix unowned base: material record returned',
 check_state('mix unowned base', before)
 check_no_roster_replace('mix unowned base', out, 'UiSC9y8R')
 
-# --- 3b. fusion refusal: no owned material at all --------------------------------------------------
 fresh_player()
 add_unit('100000106', 900000106)
 before = snapshot()
@@ -283,7 +256,6 @@ check('mix no material: empty record list, key present', out.get('8gSkPD6b') == 
 check_state('mix no material', before)
 check_no_roster_replace('mix no material', out, 'UiSC9y8R')
 
-# --- 3c. fusion success: the wrapper changes nothing -----------------------------------------------
 def mix_setup():
     add_unit('100000106', 900000107)
     add_unit('100000106', 900000108)
@@ -309,7 +281,6 @@ check('mix success: reply identical to the original', out_wrap == out_orig,
       '%r vs %r' % (out_wrap, out_orig))
 check('mix success: state identical to the original', state_wrap == state_orig)
 
-# --- summary ---------------------------------------------------------------------------------------
 failed = [name for name, ok, _ in RESULTS if not ok]
 print('\n%d/%d passed' % (len(RESULTS) - len(failed), len(RESULTS)))
 if failed:

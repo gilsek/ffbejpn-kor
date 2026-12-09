@@ -1,4 +1,3 @@
-"""전체 아이템 행의 암호문·필드·번역 원문 계약을 검사한다."""
 from collections import Counter
 import hashlib
 import json

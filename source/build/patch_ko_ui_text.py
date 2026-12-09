@@ -1,4 +1,3 @@
-"""현재 설치 APK 사본의 UI 텍스트만 갱신하고 그림·엔진·split을 보존한다."""
 import argparse, hashlib, json, re, shutil, zipfile, sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -55,7 +54,7 @@ def main():
             assert old.read(name)==new.read(name),name
             report['unchanged_base_entries']+=1
     for path in a.source.glob('split_*.apk'):shutil.copyfile(path,a.out/path.name)
-    for path in [a.source/'base.apk',*a.source.glob('split_*.apk')]:   # skip intermediate *-unsigned.apk
+    for path in [a.source/'base.apk',*a.source.glob('split_*.apk')]:
         report['output'][path.name]=sha((a.out/path.name).read_bytes())
         if path.name!='base.apk':assert report['output'][path.name]==sha(path.read_bytes())
     (a.out/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=1)+'\n',encoding='utf-8')

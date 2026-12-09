@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Generate a button-label font showcase sheet comparing KO_OFFICIAL and 9 Korean font candidates.
-
-Every candidate is ink-height normalized at 4x supersampling so stroke weights,
-character proportions, and readability can be compared 1:1 on real FFBE button plates.
-"""
 
 from __future__ import annotations
 
@@ -44,7 +39,6 @@ def measure_tracked_text(
     tracking_hr: float,
     fake_bold_hr: int = 0,
 ) -> tuple[list[tuple[str, float]], tuple[int, int, int, int], int, int]:
-    """Measure exact pixel ink bounding box of tracked single-line text."""
     advs: list[tuple[str, float]] = []
     cur_x = 0.0
     for idx, ch in enumerate(text):
@@ -80,7 +74,6 @@ def render_mask_by_ink_h(
     y_center_ratio: float = 0.471,
     stroke_px: float = 0.0,
 ) -> tuple[Image.Image, Image.Image | None]:
-    """Iteratively fit font size to match exact target pixel ink height at 4x supersampling."""
     S = SUPERSAMPLE
     w_hr, h_hr = target_w * S, target_h * S
     target_h_hr = target_ink_h * S
@@ -212,7 +205,6 @@ def main() -> int:
 
     rows: list[dict] = []
 
-    # Row 0: KO_OFFICIAL baseline
     off_buy = Image.open(B.find_first(CUR_DIR, "middlebutton_label_buy.png")).convert("RGBA")
     off_can = Image.open(B.find_first(CUR_DIR, "middlebutton_label_cancellation.png")).convert("RGBA")
     off_ret = Image.open(B.find_first(CUR_DIR, "middlebutton_label_return.png")).convert("RGBA")

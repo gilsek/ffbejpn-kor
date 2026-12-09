@@ -1,22 +1,3 @@
-// JP 次元の狭間 (Vortex / GateScene) season chooser — the JP port of the archive picker in the Global
-// exvius/summon_menu.js (event part). A box in the gate sub-header shows the chosen season; tapping it drops a
-// list of the groups that LocalGameBridge.eventArchive serves, and choosing one stores it and re-requests the
-// gate rows so the server's new selection reaches GateScene::setLayoutList.
-//
-// JP 11.0.0 libgame.so (sha256 54ef0fe9…): GateScene has no setListLayout/setTab/refreshLayout (Global-only),
-// so nothing here filters a client array. Instead:
-//   * initSubHeader 0x1bdf2e8 / setLayoutSubHeaderArea 0x1bdc980  -> draw and anchor the box
-//   * todo: GateScene::setLayoutList 0x1bdd4a8 -> marks the re-request as consumed
-//   * refresh = what GateScene::checkRoutineConnect (0x1bdfda8) does: _Znwm(0x30) -> RoutineWorldUpdateRequest
-//     ctor (0x1e14db4) -> GameScene::accessPhp (0x1a2c2e8). The engine's own updateEvent (0x1bdf524) rebuilds
-//     the list when scene+0x548 == 1 (verified: clearLayoutList -> setLayoutList -> slideInListLayer).
-//   * touch: GameScene::onTouchBegan/Ended/onTouches* are already replaced by jp_summon_menu.js, so this script
-//     does NOT replace them. It replaces GateScene's own touchBegan/Moved/Ended (reached through the original;
-//     a claimed touch skips GateScene's handlers) and GameScene::buttonTouchEnded (untouched by other scripts)
-//     so a claimed gesture cannot switch a tab or open a banner underneath the box or the dropdown.
-// Device script = python build/deploy_jp_frida.py (concatenates jp_event_menu.js with the other hooks).
-// ---- JNI bridge to com.exvius.local.LocalGameBridge (same as jp_summon_menu.js, kept local so this file can
-// load on its own) ----
 function makeEventBridge(m) {
   const methodInfo = new NativeFunction(m.getExportByName('_ZN7cocos2d9JniHelper19getStaticMethodInfoERNS_14JniMethodInfo_EPKcS4_S4_'),
     'bool', ['pointer', 'pointer', 'pointer', 'pointer'], {exceptions: 'propagate'});
@@ -55,7 +36,6 @@ function installJpEventMenu(m, note) {
   const strType = 'RKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE';
   const bridge = makeEventBridge(m);
 
-  // ---- drawing (same helpers as jp_summon_menu.js) ----
   const makeLabel = fn('_ZN9GameScene14setStringLabelEi' + strType + 'ffRKN7cocos2d7Color3BEiii', 'pointer',
     ['pointer', 'int', 'pointer', 'float', 'float', 'pointer', 'int', 'int', 'int']);
   const layer = fn('_ZN9GameLayer6sharedEv', 'pointer', []);
@@ -70,12 +50,8 @@ function installJpEventMenu(m, note) {
   const popupBackground = color(0, 17, 38), popupBorder = color(90, 135, 180), popupSelected = color(22, 64, 105);
   const centre = Memory.alloc(8); centre.writeFloat(0.5); centre.add(4).writeFloat(0.5);
   const scenes = new Map(), anchors = new Map(), layerId = 101, z = 29000, rowH = 28;
-  // JP renders these nodes lower than the touch point's design y (jp_summon_menu.js measured on TB373FU):
-  // sprites/labels ~+48, fillRect boxes ~+35 design units. Hit boxes follow what is drawn.
   const DY_SPRITE = 48, DY_RECT = 35;
   const HEADER_W = 92, HEADER_H = 28, LIST_W = 150;
-  // Title bar (gate sub-header) ends ~166 design units left of the seal icon centre; the box sits inside the
-  // bar's empty right end, after the '차원의 틈새' title, clear of the icon (TB373FU screenshot 2026-11-12).
   const BAR_END_FROM_ICON = 166;
 
   function withString(value, action) {
@@ -95,17 +71,14 @@ function installJpEventMenu(m, note) {
     ui.labels.set(key, withString(text, s => makeLabel(ui.scene, layerId, s, x, y, white, 1, size, depth)));
   }
   const hit = (b, p) => b && Math.abs(p.x - b.x) <= b.w / 2 && Math.abs(p.y - b.y) <= b.h / 2;
-  const touchPoint = t => ({x: t.add(0x34).readFloat(), y: t.add(0x38).readFloat()});   // cocos2d::Touch::_point
-  const stopTouch = e => { if (e.compare(ptr(0x10000)) > 0) e.add(0x28).writeU8(1); };   // skip null/garbage                  // cocos2d::Event::_isStopped
+  const touchPoint = t => ({x: t.add(0x34).readFloat(), y: t.add(0x38).readFloat()});
+  const stopTouch = e => { if (e.compare(ptr(0x10000)) > 0) e.add(0x28).writeU8(1); };
   function clear(ui) {
     for (const n of ui.nodes) removeChild(layer(), layerId, n);
     ui.nodes = []; for (const k of Array.from(ui.labels.keys())) label(ui, k, '', 0, 0);
   }
-  // The sub-header anchor is the gate_seal_area_icon layout centre (setLayoutSubHeaderArea). The season box is
-  // placed to its LEFT so the seal-room icon stays tappable. Fallback: top-right of the design area.
   function headerBox(ui) {
     const a = anchors.get(ui.key);
-    // Right edge stops 6 units left of the seal-room icon (its layout width), so the icon is never covered.
     const cx = a ? a.x - BAR_END_FROM_ICON - 4 - HEADER_W / 2 : width() - 120;
     const cy = a ? a.y - 4 : 80;
     return {x: cx, y: cy, w: HEADER_W, h: HEADER_H};
@@ -114,7 +87,6 @@ function installJpEventMenu(m, note) {
     ui.header = headerBox(ui);
     const b = ui.header;
     ui.nodes.push(rectangle(layerId, b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, popupBackground, z + 5, 230, 0));
-    // One line, vertically centred on the box (labels draw DY_SPRITE lower, boxes DY_RECT lower).
     label(ui, 'pick', (ui.menu && ui.menu.selected ? ui.menu.selected.label : '시즌 1') + ' ▼',
       b.x - b.w / 2 + 10, b.y - (DY_SPRITE - DY_RECT), 17, z + 6);
     ui.hit = {x: b.x, y: b.y + DY_RECT, w: b.w + 16, h: b.h + 24};
@@ -141,9 +113,6 @@ function installJpEventMenu(m, note) {
     note('JP_EVENT_MENU_OPEN x=' + b.x + ' y=' + b.y + ' rows=' + groups.length);
   }
 
-  // ---- gate re-request (same calls as GateScene::checkRoutineConnect) ----
-  // Resolved lazily: if one of these symbols is missing, the menu and label still work and only the refresh
-  // degrades (logged), instead of failing the whole installer.
   let refreshApi = null;
   function api() {
     if (refreshApi) return refreshApi;
@@ -168,26 +137,17 @@ function installJpEventMenu(m, note) {
       note('JP_EVENT_REFRESH_ERROR ' + e.stack);
     }
   }
-  // The response normally flips scene+0x548 and the scene's own update loop rebuilds the list. If no rebuild
-  // arrived within 4 s, force the same flag and call updateEvent once (verified state offset/actions above).
   setInterval(() => {
     for (const [key, item] of Array.from(pending.entries())) {
       if (Date.now() < item.until) continue;
       pending.delete(key);
       if (!scenes.has(key)) continue;
       try {
-        // Only raise the flag; the scene's own update loop rebuilds on the game thread (calling updateEvent
-        // from this timer thread was not thread-safe).
         item.scene.add(0x54c).writeU8(1);
         note('JP_EVENT_REFRESH_FORCED scene=' + key);
       } catch (e) { note('JP_EVENT_REFRESH_FORCE_ERROR ' + e); }
     }
   }, 500);
-  // First visit after launch showed an empty list (device trace 2026-11-12): GateScene sets scene+0x548=1 and
-  // rebuilds the list (setLayoutList) right after it SENDS the routine request, i.e. from the data it had before
-  // the reply; checkConnectResult then stores the reply but never asks for another rebuild. Later visits looked
-  // fine only because the first reply was cached by then. Raising the same flag after the reply makes the
-  // scene's own update loop (game thread) rebuild from the fresh rows.
   const relistAt = new Map();
   Interceptor.attach(exp('_ZN9GateScene18checkConnectResultEv'), {
     onEnter(a) {
@@ -195,9 +155,6 @@ function installJpEventMenu(m, note) {
       this.wasZero = !this.scene.isNull() && this.scene.add(0x544).readS32() === 0;
     },
     onLeave(ret) {
-      // 0x548 only re-runs setLayoutList over the old area array (1 tile on first visit). scene+0x54c (bool)
-      // makes the next updateEvent run updateLayoutList -> getInSessionAreaList, i.e. recompute the area
-      // array from the fresh rows (first_entry_and_art.md §3.2/§5).
       try {
         if (!this.wasZero || ret.isNull() || ret.toInt32() === 0) return;
         const k = this.scene.toString(), now = Date.now();
@@ -208,10 +165,6 @@ function installJpEventMenu(m, note) {
       } catch (e) { note('JP_EVENT_RELIST_ERROR ' + e); }
     }
   });
-  // Suppress automatic GateScene / SealAreaListScene routine polling once SpDungeonCondMstList is populated
-  // (2026-11-15): GateScene::checkRoutineConnect (0x1bdfda8) runs every frame, sends RoutineWorldUpdateRequest
-  // + RoutineEventUpdateRequest back-to-back, and prematurely sets scene+0x54c=1 before the reply arrives,
-  // showing an unnecessary loading spinner on entry and tangling slideInListLayer rebuilds.
   try {
     const spCondShared = fn('_ZN20SpDungeonCondMstList6sharedEv', 'pointer', []);
     const refreshWaitPtr = m.findExportByName('_ZN9GateScene13m_refreshWaitE');
@@ -265,7 +218,6 @@ function installJpEventMenu(m, note) {
       + ' selected=' + (menu.selected ? menu.selected.id : '?'));
   }
 
-  // ---- sub-header anchor + header draw ----
   const getLayouts = fn('_ZN9GameScene18getLayoutCacheListEv', 'pointer', ['pointer']);
   const getLayout = fn('_ZN15LayoutCacheList9getObjectE' + strType, 'pointer', ['pointer', 'pointer']);
   const layoutX = fn('_ZNK13LayoutControl4getXEv', 'float', ['pointer']);
@@ -313,26 +265,18 @@ function installJpEventMenu(m, note) {
     }
   });
 
-  // ---- gestures ----
-  // Only GateScene's own handlers are hooked (GameScene's are owned by jp_summon_menu.js). A claimed touch is
-  // remembered so GameScene::buttonTouchEnded can be suppressed for that release.
   const owned = new Map(), tk = (s, t) => s.toString() + ':' + t.toString();
   const claims = (scene, touch) => {
     const ui = scenes.get(scene.toString());
     if (!ui) return null;
     return ui.open || hit(ui.hit, touchPoint(touch)) ? ui : null;
   };
-  // A claimed touch must NOT reach GateScene's own handlers: touchBegan (0x1bdff00) starts the list scroll /
-  // button press and touchEnded (0x1bdff80, 3.4 KB) switches main/sub tabs and opens banners, so merely
-  // stopping the event let a tap on the box or a dropdown row also hit the tab/banner underneath (tablet
-  // 2026-11-13). The three handlers are replaced; unclaimed touches go to the originals unchanged.
-  // touchBegan returns true for a claimed touch so GameScene keeps delivering its moves/release.
   const sig = n => '_ZN9GateScene' + n + 'EPN7cocos2d5TouchEPNS0_5EventE';
   let gateBegan, gateMoved, gateEnded;
   const gateBeganCb = new NativeCallback((scene, touch, event) => {
     try {
       const key = tk(scene, touch);
-      owned.delete(key);            // a reused Touch pointer: drop any claim left by an unobserved release
+      owned.delete(key);
       if (claims(scene, touch)) { owned.set(key, {ui: scenes.get(scene.toString())}); stopTouch(event); return 1; }
     } catch (e) { note('JP_EVENT_TOUCH_ERROR ' + e); }
     return gateBegan(scene, touch, event) ? 1 : 0;
@@ -372,7 +316,6 @@ function installJpEventMenu(m, note) {
   buttonEnded = new NativeFunction(Interceptor.replaceFast(
     exp('_ZN9GameScene16buttonTouchEndedEPN7cocos2d5TouchEPNS0_5EventEb'), buttonEndedCallback),
     'bool', ['pointer', 'pointer', 'pointer', 'bool'], {exceptions: 'propagate'});
-  // Drop stale claims on a new touch / scene exit so a cancelled gesture cannot eat the next tap.
   const forget = scene => {
     const key = scene.toString();
     for (const k of owned.keys()) if (k.startsWith(key + ':')) owned.delete(k);
@@ -382,13 +325,6 @@ function installJpEventMenu(m, note) {
   };
   Interceptor.attach(exp('_ZN9GateScene16onSceneInvisibleEv'), { onEnter(a) { forget(a[0]); } });
   Interceptor.attach(exp('_ZN9GateSceneD1Ev'), { onEnter(a) { forget(a[0]); } });
-  // ---- raid menu: ask the server on EVERY raid entry (2026-11-14) ----
-  // GateMissionScene::initConnect (0x1bc46fc): for a raid scene (+0x610 == 1) it sends
-  // RoutineRaidMenuUpdateRequest(dungeon = [+0x558]+0x24) only when the scene flag +0x69c
-  // (setRaidMenuUpdateRequestFlg, 0x199c5c0) is set or UpdateInfo::isNeedRaidMenuUpdate() is true. Live JP had
-  // one raid at a time, so after the first reply the RaidMenuInfo singleton (title/HP/level/background) was
-  // reused for every other raid: opening 6070 after 6260 showed 6260's title and art. Setting the flag makes
-  // each raid entry fetch its own menu info.
   try {
     Interceptor.attach(exp('_ZN16GateMissionScene11initConnectEv'), {
       onEnter(a) {
@@ -397,12 +333,6 @@ function installJpEventMenu(m, note) {
     });
   } catch (e) { note('JP_RAID_MENU_REFRESH_FAILED ' + e); }
   globalThis.__jpEventMenuKeep = [buttonEndedCallback, gateBeganCb, gateMovedCb, gateEndedCb];
-  // ---- JP-absent tile art: crash guard + diagnosis (build/out/vortex_season/crash_analysis.md 4.2/4.3) ----
-  // Gate rows can carry `event_<area>.png` (the GL raid archive's menu_background). JP ships none of them:
-  // LayoutUtils::getOrCreateSpriteBatchNode then returns a null SpriteBatchNode and GameLayer::addChild
-  // forwards it to Node::addChildHelper, whose Ref::retain(child) reads child+8 -> SIGSEGV. jp_compat now
-  // rewrites those names (registered stand-ins / the default plate), but a null child must never kill the
-  // scene through any path. Symbols are JP 11.0.0 dynsym entries (see the report's addresses).
   function readStdString(p) {
     try {
       if (p.isNull()) return '<null>';
@@ -419,8 +349,6 @@ function installJpEventMenu(m, note) {
   const nullChildren = new Set();
   let addChildOrig;
   try {
-    // replaceFast returns a trampoline for the original (same pattern as GameScene::buttonTouchEnded above);
-    // Interceptor.replace would make addChildOrig re-enter the replacement.
     addChildOrig = new NativeFunction(Interceptor.replaceFast(
       exp('_ZN9GameLayer8addChildEiiPN7cocos2d4NodeE'),
       new NativeCallback(function (layer, id, depth, node) {
@@ -432,21 +360,10 @@ function installJpEventMenu(m, note) {
       }, 'void', ['pointer', 'int', 'int', 'pointer'])), 'void',
       ['pointer', 'int', 'int', 'pointer'], {exceptions: 'propagate'});
   } catch (e) { note('JP_EVENT_NULL_GUARD_FAILED ' + e.stack); }
-  // ---- empty / JP-absent tile art: make getOrCreateSpriteBatchNode never return null ----
-  // GateDungeonScene::setListLayout+0x38c/+0x3b0 (0x1bc03ec/0x1bc040c) calls the 5-parameter overload
-  //   LayoutUtils::getOrCreateSpriteBatchNode(string const&, CriFileLoader*, int, int, unsigned)   0x154709c
-  // with IconMstList::getFileName(DungeonMst.iconId). JP F_DUNGEON_MST has 16 rows with 0HUPxDf1="0" and
-  // F_ICON_MST has no id 0, so getFileName returns "" (0x1cafec0), the texture load fails, and the body hands
-  // a null node to GameLayer::addChild(2,3,null) (Ref::retain(null) = SIGSEGV) and to createGameSpriteByImage
-  // at 0x1bc0570, so suppressing addChild only delays the crash. Replacing the return value is the only guard
-  // that holds: normal art is untouched (only null results are substituted) and every caller funnels through
-  // this overload (the 4-arg one at 0x1547050 tail-calls it). The old diagnostic was attached to that 4-arg
-  // symbol and could never fire for this scene, so it moved here (build/out/vortex_season/dungeon_crash.md).
   const GOSBN6 = '_ZN11LayoutUtils26getOrCreateSpriteBatchNodeERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEP13CriFileLoaderiij';
-  const FALLBACK_NAME = 'image/ui/common/common.png';   // this same scene loads it at 0x1bc00cc (layer 2, depth 5)
-  // libc++ (__ndk1) std::string long form: [0..7] capacity (bit 0 set = long), [8..15] size, [16..23] data.
+  const FALLBACK_NAME = 'image/ui/common/common.png';
   function longString(name) {
-    const cap = name.length % 2 === 0 ? name.length + 1 : name.length + 2;   // odd and >= size+1
+    const cap = name.length % 2 === 0 ? name.length + 1 : name.length + 2;
     const data = Memory.alloc(cap);
     data.writeUtf8String(name);
     const buf = Memory.alloc(24);
@@ -457,7 +374,6 @@ function installJpEventMenu(m, note) {
     return buf;
   }
   const fallbackName = longString(FALLBACK_NAME);
-  // The UICacheList key is always "common", so the engine's own log cannot name the missing image; this does.
   const artMiss = new Set();
   const iconSubs = new Map(), iconSubNoted = new Set();
   let gosbn6;
@@ -469,8 +385,6 @@ function installJpEventMenu(m, note) {
           const node = gosbn6(key, loader, layer, depth, flag);
           if (!node.isNull()) return node;
         }
-        // JP-absent dungeon/area banner icon -> the same area's JP-shipped banner (build/make_jp_icon_fallback.py).
-        // A common.png stand-in avoided the crash but left the whole GateDungeonScene list blank (711, 2026-11-14).
         const sub = (globalThis.__jpIconFallback || {})[name];
         if (sub) {
           let subKey = iconSubs.get(sub);
@@ -492,7 +406,6 @@ function installJpEventMenu(m, note) {
     globalThis.__jpEventMenuKeep.push(guard);
   } catch (e) {
     note('JP_EVENT_BATCH_GUARD_FAILED ' + e.stack);
-    // Diagnostic-only path (no replacement): the same 5-parameter symbol, with layer/depth.
     try {
       Interceptor.attach(exp(GOSBN6), {
         onEnter(a) { this.key = a[0]; this.layer = a[2].toInt32(); this.depth = a[3].toInt32(); },
@@ -506,9 +419,6 @@ function installJpEventMenu(m, note) {
       });
     } catch (e2) { note('JP_EVENT_ART_TRACE_FAILED ' + e2.stack); }
   }
-  // Suppress the meaningless '99 attempts remaining' Moogle overlay on Fragment Trial tiles
-  // (GateScene::setLayoutList 0x1bddcc4: tbz w0, #0, #0x1bdde3c after isBrokenPieceMission;
-  // leaves GateScene::touchEnded 0x1be0768 untouched so entry still works).
   try {
     Interceptor.attach(m.base.add(0x1bddcc4), {
       onEnter() {
@@ -516,8 +426,6 @@ function installJpEventMenu(m, note) {
       }
     });
   } catch (e) { note('JP_BROKEN_PIECE_OVERLAY_SKIP_FAILED ' + e); }
-  // 4-tab Vortex layout (이벤트, 육성 [육성/브레이브], 강적 [강림·보스/무기/강화], 스페셜 [다크 비전즈/크로니클/캐릭터·기타]):
-  // skip already static-patched words.
   const TAB4_PATCHES = [
     [0x257e9dc, [0x00000000, 0x00000001, 0x00000001, 0x00000002, 0x00000002, 0x00000005, 0x00000003, 0x00000003, 0x00000004, 0x00000004],
                 [0x00000000, 0x00000001, 0x00000001, 0x00000005, 0x00000002, 0x00000003, 0x00000003, 0x00000004, 0x00000004, 0x00000004]],
@@ -579,8 +487,6 @@ function installJpEventMenu(m, note) {
   note('JP_EVENT_MENU_INSTALLED');
 }
 
-// Self-install: jp_offline.js only calls the installers it knows, and it must not be edited for this feature.
-// Running the wait here mirrors jp_seal_guard.js.
 (function () {
   const TAG = 'JPEVENT';
   if (globalThis.__jpEventMenuBooted) return;

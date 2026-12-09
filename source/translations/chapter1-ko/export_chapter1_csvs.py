@@ -1,9 +1,3 @@
-"""
-Export Chapter 1 (Grandshelt Isles: 111*, 112*, 113*) script-driven in-game text
-into 5 purpose-separated, cleanly structured CSV spreadsheets with:
-- id, category/context, japanese, english, korean
-UTF-8 BOM (utf-8-sig) encoded for direct opening in Excel and Google Sheets.
-"""
 
 import os
 import sys
@@ -27,9 +21,6 @@ def clean_tags(text):
     t = re.sub(r'<br\s*/?>', '\n', text, flags=re.IGNORECASE)
     return t.strip()
 
-# -------------------------------------------------------------------------
-# Spell & Ability Dictionary for Challenges
-# -------------------------------------------------------------------------
 SPELL_DICT = {
     'ファイア': '파이어', 'ファイラ': '파이라', 'ファイガ': '파이가',
     'ブリザド': '블리자드', 'ブリザラ': '블리자라', 'ブリザガ': '블리자가',
@@ -68,9 +59,6 @@ def translate_elem(m_str):
     ko_parts = [ELEMENT_DICT.get(p, p) for p in parts]
     return '・'.join(ko_parts)
 
-# -------------------------------------------------------------------------
-# 1. Export: chapter1_story_dialogue.csv
-# -------------------------------------------------------------------------
 def export_story_dialogue():
     print("=== [1/5] Exporting chapter1_story_dialogue.csv ===")
     meta_path = ROOT / "artifacts/chapter1-ko/chapter1_meta.json"
@@ -121,9 +109,6 @@ def export_story_dialogue():
             
     print(f"Exported {count} rows to {out_file.name}")
 
-# -------------------------------------------------------------------------
-# 2. Export: chapter1_battle_missions.csv
-# -------------------------------------------------------------------------
 def export_battle_missions(rel):
     print("=== [2/5] Exporting chapter1_battle_missions.csv ===")
     
@@ -353,7 +338,6 @@ def export_battle_missions(rel):
         if en_text in exact_map:
             return exact_map[en_text]
 
-        # Multi-element and element patterns
         m = re.match(r'(.+?)属性で各(\d+)回以上敵にダメージを与える', src)
         if m:
             elem = translate_elem(m.group(1))
@@ -371,7 +355,6 @@ def export_battle_missions(rel):
             elem = translate_elem(m.group(1))
             return f"{elem} 속성으로 대미지 주기"
 
-        # Espers
         m = re.match(r'幻獣を(\d+)回以上召喚してクリア', src)
         if m:
             return f"환수를 {m.group(1)}회 이상 소환하고 클리어"
@@ -381,7 +364,6 @@ def export_battle_missions(rel):
             esp_ko = SPELL_DICT.get(esp, esp)
             return f"「{esp_ko}」을(를) 소환하고 클리어"
 
-        # Party composition
         m = re.match(r'(.+?)をパーティに編成（同行者含む）', src)
         if m:
             pname = m.group(1).strip('「」')
@@ -451,7 +433,6 @@ def export_battle_missions(rel):
             turns = m.group(2)
             return f"「{tgt_ko}」전을 {turns}턴 이내로 클리어"
 
-        # English-based fallbacks
         if en_text:
             m_en = re.match(r'Defeat (.+?) with a limit burst', en_text, re.IGNORECASE)
             if m_en:
@@ -533,9 +514,6 @@ def export_battle_missions(rel):
 
     print(f"Exported {count} rows to {out_file.name}")
 
-# -------------------------------------------------------------------------
-# 3. Export: chapter1_monsters.csv
-# -------------------------------------------------------------------------
 def export_monsters(rel):
     print("=== [3/5] Exporting chapter1_monsters.csv ===")
     
@@ -602,9 +580,6 @@ def export_monsters(rel):
             
     print(f"Exported {count} rows to {out_file.name}")
 
-# -------------------------------------------------------------------------
-# 4. Export: chapter1_battle_skills.csv
-# -------------------------------------------------------------------------
 def export_battle_skills(rel):
     print("=== [4/5] Exporting chapter1_battle_skills.csv ===")
     
@@ -756,9 +731,6 @@ def export_battle_skills(rel):
 
     print(f"Exported {count} rows to {out_file.name}")
 
-# -------------------------------------------------------------------------
-# 5. Export: chapter1_town_npcs_and_shops.csv
-# -------------------------------------------------------------------------
 def export_town_npcs_and_shops(rel):
     print("=== [5/5] Exporting chapter1_town_npcs_and_shops.csv ===")
     
@@ -912,9 +884,6 @@ def export_town_npcs_and_shops(rel):
 
     print(f"Exported {count} rows to {out_file.name}")
 
-# -------------------------------------------------------------------------
-# Main runner
-# -------------------------------------------------------------------------
 def main():
     print("Loading release assets...")
     rel = Release(ROOT / "downloads/release-2026.11.04.9")

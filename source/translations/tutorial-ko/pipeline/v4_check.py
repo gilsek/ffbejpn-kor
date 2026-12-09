@@ -1,16 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v4 5단계 — 자동 점검: 글자 간격 검사 + 다시 읽어 대조(엄격한 재생성 조건).
-
-  python -I -X utf8 pipeline/v4_check.py [--names a,b]
-  python -I -X utf8 pipeline/v4_check.py --selftest
-
-v3와 다른 점
-  - 다시 읽기도 상자 모음 그림 1장으로 한다(그림 입력 2장).
-  - 비교 전 정규화: 공백·줄바꿈 제거, NFKC(전각/반각), 부호 변형 접기.
-  - 재생성 후보는 (a) 가나/한자 잔존 또는 (b) 정규화 편집거리 2 이상일 때만.
-  - 후보는 그 상자만 여유 6px로 잘라 단독으로 다시 읽고, 거기서도 (a)/(b)일 때만 최종 재생성.
-출력: work/v4/check/<name>.json, work/v4/confirm/<name>.json
-"""
 import argparse
 import json
 import re
@@ -45,7 +33,6 @@ CONFIRM_PROMPT = (
     'Reply ONLY with a JSON array with one object: [{"id":%d,"ja":"...","is_japanese":false}].'
 )
 
-# 부호 변형은 뜻이 아니라 표기 차이이므로 비교에서만 접는다.
 PUNCT_FOLD = str.maketrans({
     '・': '·', 'ㆍ': '·', '•': '·', '‧': '·',
     '！': '!', '？': '?', '、': ',', '。': '.', '：': ':', '；': ';',
@@ -64,7 +51,6 @@ def norm(s):
 
 
 def need_regen(expected, drawn):
-    """(a) 가나/한자 잔존, (b) 정규화 편집거리 2 이상 — 둘 중 하나면 True."""
     if C.JA_RE.search(drawn or ''):
         return True, 'ja'
     if C.levenshtein(norm(expected), norm(drawn)) >= 2:
@@ -125,7 +111,6 @@ def _parse_drawn(text):
 
 
 def reread_all(names):
-    """다시 읽기를 한 배치로. 반환: {name: {id: {text,is_japanese}}}"""
     reqs, meta = [], {}
     for n in names:
         req, boxes, mont = build_request(n)
@@ -158,9 +143,6 @@ def reread_all(names):
 
 
 def confirm_all(cands):
-    """cands: [(name, id, expected, drawn)]. 후보 상자만 여유 6px로 단독 재읽기(배치).
-
-    반환: {(name,id): {'text','is_japanese','regen','reason'}}"""
     reqs, meta = [], {}
     comps = {}
     for n, bid, exp, drawn in cands:

@@ -1,15 +1,3 @@
-"""Generate build/engine_overlay/jp_part_ai_fixes.json for JP battle AI & action-count fixes.
-
-Fixes three classes of monster-part AI defects without mutating upstream TSVs:
-  A) 4 original JP parts whose AiID is missing from JP F_AI_MST.ndjson.
-  B) 276 ordered-slot (duplicate-slot) supplemented bosses that were assigned generic AI=1/5
-     instead of JP 3-digit turn-table template AIs (104/109/112/116/134) + proper 4Y2DGP7m.
-  C) 54 non-ordered supplemented parts with generic AI=1/5 (no turn_end) and 4Y2DGP7m >= 8
-     (would spam 18-50 attacks per turn).
-
-Usage:
-    python -I -X utf8 build/make_jp_part_ai_fixes.py
-"""
 from __future__ import annotations
 
 import json
@@ -96,7 +84,6 @@ def choose_template(r: dict[str, str], sids: list[str], sk_by_id: dict[str, dict
             fy = '50,50' if cur_4y == '50,50' else '20,20'
             return '116', fy, f'stride5_fallback_act{n}'
 
-    # Both b3 == 0 and b5 == 0 (or no announcement pairs)
     if n > 50:
         return '134', '50,50', f'len_gt50_act{n}'
     if n > 15:
@@ -124,12 +111,10 @@ def main() -> None:
     fixes: dict[str, dict[str, str]] = {}
     counts = {'A_missing_orig': 0, 'B_ordered_template': 0, 'C_spam_cap': 0}
 
-    # Category A: 4 original JP parts with missing AiID
     for pid, spec in MISSING_ORIG_AI_FIXES.items():
         fixes[pid] = dict(spec)
         counts['A_missing_orig'] += 1
 
-    # Category B & C: supplemented parts with generic AI=1/5
     for r in supp_rows:
         pid = r['xqartN26']
         if pid in fixes or r.get('8a6gAwN9') not in ('1', '5'):
@@ -166,7 +151,6 @@ def main() -> None:
                 }
                 counts['C_spam_cap'] += 1
 
-    # Strict invariant checks
     for pid, spec in fixes.items():
         ai = spec['8a6gAwN9']
         fy = spec['4Y2DGP7m']

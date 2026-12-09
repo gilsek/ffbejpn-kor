@@ -1,4 +1,3 @@
-"""1단계: 일본어 지우기(제미나이) -> 한글 폰트 렌더. 글자 크기는 그룹별로 통일."""
 import sys, io, base64, json
 from pathlib import Path
 import numpy as np
@@ -7,7 +6,6 @@ from _common import *
 from PIL import ImageDraw, ImageFont
 FONT = str(Path('../../ko_font/ko_game_font.ttf').resolve())
 DARK = ((255, 255, 255), (30, 30, 40)); BAN = ((255, 255, 255), (20, 70, 140))
-# name: (group, [(ja, ko, y0frac, y1frac)], style)
 B = {
  'home_icon_news.png': ('icon', [('お知らせ', '공지', .55, 1)], DARK),
  'home_submenu_mail_off.png': ('icon', [('メール', '메일', .6, 1)], DARK),

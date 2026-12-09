@@ -1,12 +1,3 @@
-"""Verification suite for the v0.2.0 GL-unit porter (Track A).
-
-Validates the artifacts produced by ``build/port_gl_units.py`` against
-``docs/plans/v020-gl-port-full-spec.md``.  Run after a full (non-pilot) build::
-
-    python -I -X utf8 build/test_port_gl_units.py
-
-Every check prints PASS/FAIL; the process exits 1 if anything fails.
-"""
 
 from __future__ import annotations
 
@@ -136,7 +127,6 @@ CPK_TOC_COLUMNS = ["DirName", "FileName", "FileSize", "ExtractSize",
 
 
 def parse_cpk_tables(raw):
-    """Return (header, toc_rows, toc_columns) after CRI XOR unmasking."""
     data = bytearray(raw)
     P._cpk_unmask(data, 0)
     header = P.utf_table(data, 16)[0]
@@ -147,7 +137,6 @@ def parse_cpk_tables(raw):
 
 
 def datapack_allows(name):
-    """Mirror DataPack.destination() (build/android_runtime/.../DataPack.java)."""
     return datapack_target(name) is not None
 
 
@@ -157,7 +146,6 @@ RES_PREFIX = ""
 
 
 def datapack_target(name):
-    """Return the destination-relative path DataPack.destination() maps to."""
     if "\\" in name or name.startswith("/") or "../" in name:
         return None
     if name.startswith("static/"):
@@ -180,7 +168,6 @@ def datapack_target(name):
 
 
 def import_cricodecs():
-    """Load the vendored cricodecs extension (disabled by ``-I`` isolation)."""
     try:
         from cricodecs import cpk as cri_cpk  # noqa: F401
         return cri_cpk
@@ -199,7 +186,6 @@ def import_cricodecs():
 
 
 def jp_preserved(table):
-    """Every JP-origin row is present in the merged output (multiset-safe)."""
     from collections import Counter
 
     def canon(r):
@@ -241,7 +227,6 @@ def main():
           all(re.match(r"Ver1_LBMovie\d{9}_common\.cpk$", n)
               for n in summary["lb_movies"]))
     eq("re-encoded .dat count", len(summary["dat_files"]), len(P.PORT_TABLES))
-    # ability remap is contiguous from 9900001
     remap = summary["ability_remap"]
     eq("ability remap count matches", summary["ability_remap_count"], len(remap))
     new_vals = sorted(int(v) for v in remap.values())
@@ -250,7 +235,6 @@ def main():
     check("ability remap ids contiguous",
           new_vals == list(range(new_vals[0], new_vals[0] + len(new_vals))))
 
-    # artifact hashes recorded in summary
     bad_art = []
     for rel, meta in summary["artifacts"].items():
         p = OUT / rel
@@ -332,7 +316,6 @@ def main():
         residue = any(
             old_abl_ids.intersection(tokens_of(v)) for r in ported for v in r.values())
         check(f"{table}: 0 old-ability-id residue in GL rows", not residue)
-    # new ability ids are actually referenced where expected
     for table in ("F_ABILITY_EXPLAIN_MST", "F_UNIT_SERIES_LV_ACQUIRE_MST",
                   "F_EQUIP_ITEM_MST", "F_SUBLIMATION_RECIPE_MST",
                   "F_LIMITBURST_MST", "F_MATERIA_MST"):
@@ -382,8 +365,6 @@ def main():
                 if re.search(r"(?<!\d)" + p + r"\d{0,2}(?!\d)", name))
         renamed += n
         check(f"unit32 contains renamed files for {p}", n > 0)
-    # 272 unique files across the 7 prefixes (304 source occurrences: the
-    # 4010142/143 bundles ship 32 byte-different duplicates, resolved above).
     eq("unit32 renamed files total (7 prefixes)", renamed, 272)
     old_files = [name for name in names
                  if any(re.search(r"(?<!\d)" + o + r"\d{0,2}(?!\d)", name)
@@ -411,7 +392,6 @@ def main():
     series_names = {m["name"] for m in series_members}
     eq("series_gl member count", len(series_members), 3)
 
-    # CRI header / TOC / masking / alignment, per finding HIGH #1 + MEDIUM #2
     cri_cpk = import_cricodecs()
     check("cricodecs vendored extension available", cri_cpk is not None)
     for label, raw_bytes, cpk_members, expect_crilayla in (
@@ -431,7 +411,6 @@ def main():
         eq(f"{label}: Align", header["Align"], 2048)
         eq(f"{label}: Sorted", header["Sorted"], 1)
         eq(f"{label}: TOC columns", toc_cols, CPK_TOC_COLUMNS)
-        # HIGH #1: Sorted=1 must follow the CRI uppercase dir/file key, strictly
         upper_keys = [P._cri_toc_key(r.get("DirName", ""), r["FileName"])
                       for r in toc_rows]
         descending = [i for i in range(len(upper_keys) - 1)
@@ -458,7 +437,6 @@ def main():
         check(f"{label}: ExtractSize matches stored body",
               not bad_extract, f"({len(bad_extract)} mismatches)")
 
-        # LOW #4(c): a representative sample of CRILAYLA/PNG members must read back cleanly via cricodecs.
         if cri_cpk is None:
             check(f"{label}: cricodecs member readback", False,
                   "cricodecs unavailable")
@@ -504,11 +482,10 @@ def main():
     all_item_files = jp_icon_files | item_names
     all_series_files = jp_icon_files | series_names
 
-    # Explicit Elena (GL) regression check for the 3 abilities reported blank in battle
     elena_expected = {
-        "912567": "global_ability_10076.png",  # 블로섬 아츠
-        "912580": "global_ability_10077.png",  # 오로라 아츠
-        "912569": "global_ability_10075.png",  # 크리스탈의 검
+        "912567": "global_ability_10076.png",
+        "912580": "global_ability_10077.png",
+        "912569": "global_ability_10075.png",
     }
     elena_bad = [
         (iid, icon_map.get(iid), fn)
@@ -544,7 +521,6 @@ def main():
               not miss_mst and not miss_png,
               f"miss_mst={miss_mst[:3]}, miss_png={miss_png[:3]}")
 
-    # All ported Vision Cards (exact 108 rows, no ghost 401020301) have 5/5 art+icon files and [GL] suffix
     jp_vc_k = {P.row_key("F_VISION_CARD_MST", r) for r in src_rows("F_VISION_CARD_MST")}
     vc_out_all = out_rows("F_VISION_CARD_MST")
     ported_vc_rows = [r for r in vc_out_all if P.row_key("F_VISION_CARD_MST", r) not in jp_vc_k]
@@ -569,7 +545,6 @@ def main():
           not bad_gl_vc_names, str(bad_gl_vc_names[:5]))
     check("F_VISION_CARD_MST: all 252 JP VCs untouched (no ' [GL]' suffix)",
           len(jp_vc_rows_out) == 252 and not any(str(r.get("G4L0YIB2", "")).endswith(" [GL]") for r in jp_vc_rows_out))
-    # EX reward regressions: 401015607 EX+3 keeps JP 401008701, 401020407..707 EX+2 remap STMR moogle 1401020407..707
     ex_by_grp_lv = {(str(r.get("JPW8Vs40")), str(r.get("f8vk4JrD"))): str(r.get("dX6cor8j", ""))
                     for r in out_rows("F_NV_EX_CLASS_UP_MST")}
     check("F_NV_EX_CLASS_UP_MST: 401015607 EX+3 keeps JP VC 27:401008701 (no ghost 401020301)",
@@ -598,7 +573,6 @@ def main():
     check(f"F_VISION_CARD_MST: all {len(ported_vc_rows)} ported VCs have 5/5 art+icon files in visioncard_gl.cpk",
           not miss_vc_files, str(miss_vc_files[:5]))
 
-    # All 427 ported units have core icon/ills/anime/cgg files in unit32.cpk
     u32_name_set = set(names)
     unit_core_tpls = (
         "unit_icon_{uid}.png", "unit_ills_{uid}.png",
@@ -613,7 +587,6 @@ def main():
     check(f"F_UNIT_MST: all {len(ported_units)} ported units have icon/ills/anime/cgg in unit32.cpk",
           not miss_unit_files, str(miss_unit_files[:5]))
 
-    # F_RESOURCE_MST registers item_gl.cpk under 'item' and series_gl.cpk under 'series'
     res_by_fn = {str(r.get("pJ56sAEo")): r for r in out_rows("F_RESOURCE_MST")}
     check("F_RESOURCE_MST registers item_gl.cpk in category 'item'",
           res_by_fn.get("item_gl.cpk", {}).get("3LHdc6Qa") == "item"
@@ -687,13 +660,11 @@ def main():
                    if not re.search(r"[가-힣]", str(ab_by_id.get(aid, "")))]
     check("F_ABILITY_MST: all 9 EX+2 linked abilities localized to Korean", not untr_ex2_ab, str(untr_ex2_ab))
 
-    # JP Korean base preservation spot-check (unit rows must stay Korean, not Japanese)
     jp_unit_by_id = {str(r.get("3HriTp6B")): r.get("G4L0YIB2", "") for r in unit_out if P.row_key("F_UNIT_MST", r) in jp_unit_keys}
     jp_ko_count = sum(1 for name in jp_unit_by_id.values() if re.search(r"[가-힣]", name))
     check("F_UNIT_MST: JP base preserved in Korean (>2500 Hangul unit names)",
           jp_ko_count > 2500, f"(got {jp_ko_count})")
 
-    # F_NV_EX_CLASS_UP_MST q4mpoKz2 clean normalization + 100% Korean
     jp_ex_keys = {P.row_key("F_NV_EX_CLASS_UP_MST", r) for r in src_rows("F_NV_EX_CLASS_UP_MST")}
     ported_ex = [r for r in out_rows("F_NV_EX_CLASS_UP_MST") if P.row_key("F_NV_EX_CLASS_UP_MST", r) not in jp_ex_keys]
     bad_ex_q = [r.get("q4mpoKz2") for r in ported_ex
@@ -702,7 +673,6 @@ def main():
     check("F_NV_EX_CLASS_UP_MST: q4mpoKz2 normalized cleanly", len(ported_ex) >= 200 and not bad_ex_q,
           f"(rows={len(ported_ex)}, bad={bad_ex_q[:3]})")
 
-    # Full-table Korean localization coverage assertions across all 18 GL text tables
     ko_specs = [
         ("F_UNIT_MST", ["G4L0YIB2"], 0.99),
         ("F_JOB_MST", ["G4L0YIB2"], 0.98),
@@ -740,7 +710,6 @@ def main():
               ne > 0 and ratio >= min_ratio,
               f"(ko={ko}, ne={ne}, ratio={ratio:.4f})")
 
-    # Elena (401008407) LB, 4 core abilities + Aurora Blossom Arts Korean text check
     lb_by_id = {str(r.get("PR2HIc71")): r for r in out_rows("F_LIMITBURST_MST")}
     ae_by_id = {str(r.get("Ga5V42LZ")): r.get("T7aEx3Mj", "") for r in out_rows("F_ABILITY_EXPLAIN_MST")}
     elena_lb = lb_by_id.get("401008407", {})
@@ -763,7 +732,6 @@ def main():
     print("=" * 72)
     print("7c. v0.2.0 master audit tables + 155-unit TMR/STMR + 100% ability explain")
     print("=" * 72)
-    # 1) All 155 GL characters (427 unit rows) TMR/STMR integrity + itemType=21 ID < 1,520,000,000
     eq_by_id = {str(r.get("J1YX9kmM")): r for r in out_rows("F_EQUIP_ITEM_MST")}
     eq_ex_by_id = {str(r.get("J1YX9kmM")): r for r in out_rows("F_EQUIP_ITEM_EXPLAIN_MST")}
     mat_by_id = {str(r.get("H5jBL0Vf")): r for r in out_rows("F_MATERIA_MST")}
@@ -814,7 +782,6 @@ def main():
     check(f"155 GL chars (427 rows): 100% TMR/STMR resolvable + Korean + icons ({tmr_stmr_checked} refs)",
           tmr_stmr_checked >= 427 and not tmr_stmr_bad, str(tmr_stmr_bad[:5]))
 
-    # Explicit Kaito (401013107) & Elena (401008407) TMR/STMR spot checks
     unit_by_uid = {str(r.get("3HriTp6B")): r for r in ported_units}
     for spot_uid, label in (("401013107", "Kaito"), ("401008407", "Elena")):
         u = unit_by_uid.get(spot_uid, {})
@@ -831,7 +798,6 @@ def main():
         check(f"{label} ({spot_uid}) TMR & STMR resolve in Korean with valid IDs",
               ok_tmr and ok_stmr, f"(TMR={u.get('9mu4boy7')}, STMR={u.get('C74EmZ1I')})")
 
-    # 2) F_ITEM_MST + F_ITEM_EXPLAIN_MST (123 GL rows, JP preserved, 100% FK coverage)
     for tbl in ("F_ITEM_MST", "F_ITEM_EXPLAIN_MST", "F_VISION_CARD_EXP_PATTERN_MST",
                 "F_VISION_CARD_GROW_MST", "F_FIELD_EFFECT_MST", "F_PROCESS_TYPE_MST",
                 "F_PROCESS_PASSIVE_TYPE_MST", "F_OVER_DRIVE_MST"):
@@ -879,7 +845,6 @@ def main():
           and item_by_id.get("310000400", {}).get("G4L0YIB2") == "엘레나의 휘원"
           and item_by_id.get("1209002041", {}).get("G4L0YIB2") == "푸른 구슬")
 
-    # 3) F_VISION_CARD_EXP_PATTERN_MST & F_VISION_CARD_GROW_MST (pattern 1002 + 100% ported VC coverage)
     vc_exp_out = out_rows("F_VISION_CARD_EXP_PATTERN_MST")
     vc_grow_out = out_rows("F_VISION_CARD_GROW_MST")
     eq("F_VISION_CARD_EXP_PATTERN_MST: +2 rows (pattern 1002)",
@@ -895,7 +860,6 @@ def main():
           "1002" in vc_exp_pats and ("2", "1002") in vc_grow_keys and not miss_vc_exp and not miss_vc_grow,
           f"(miss_exp={miss_vc_exp[:3]}, miss_grow={miss_vc_grow[:3]})")
 
-    # 4) F_FIELD_EFFECT_MST (30 GL rows, 100% Korean, 100% process_type=160 coverage)
     fe_out = out_rows("F_FIELD_EFFECT_MST")
     fe_by_id = {str(r.get("Kj4V1iGe")): r for r in fe_out}
     eq("F_FIELD_EFFECT_MST: +30 GL field effects", len(fe_out), len(src_rows("F_FIELD_EFFECT_MST")) + 30)
@@ -913,7 +877,6 @@ def main():
     check("F_FIELD_EFFECT_MST: 100% process_type=160 field effect refs resolve",
           not miss_fe_refs, str(miss_fe_refs[:5]))
 
-    # 5) F_PROCESS_TYPE_MST & F_PROCESS_PASSIVE_TYPE_MST (23 active + 6 passive, 100% 2kq0BpnD coverage)
     pt_out = out_rows("F_PROCESS_TYPE_MST")
     ppt_out = out_rows("F_PROCESS_PASSIVE_TYPE_MST")
     eq("F_PROCESS_TYPE_MST: +23 GL active process types",
@@ -934,13 +897,11 @@ def main():
     check("F_PROCESS_TYPE_MST + F_PROCESS_PASSIVE_TYPE_MST: 100% 2kq0BpnD coverage",
           not miss_pts, str(sorted(miss_pts)[:5]))
 
-    # 5b) Strict JP 11.0.0 libgame.so AbilityDetailUtil tag grammar check on ported process types
     jp_pt_ids = {str(r.get("apws18uk")) for r in src_rows("F_PROCESS_TYPE_MST")}
     jp_ppt_ids = {str(r.get("NEG80AtH")) for r in src_rows("F_PROCESS_PASSIVE_TYPE_MST")}
     ported_pt_rows = [r for r in pt_out if str(r.get("apws18uk")) not in jp_pt_ids]
     ported_ppt_rows = [r for r in ppt_out if str(r.get("NEG80AtH")) not in jp_ppt_ids]
 
-    # Verified directly from JP 11.0.0 libgame.so AbilityDetailUtil::{getReplaceStr,checkCond,getColorReplaceStr}
     jp_allowed_tags = {
         "br", "hr", "t", "/color", "font", "/font", "arg", "/arg",
         "hit", "var", "resist_badstate", "param", "tribe", "equip", "beast",
@@ -1045,7 +1006,6 @@ def main():
           all("<target>" in pt_by_id.get(pid, "") for pid in ("1005", "1012", "1017")),
           str({pid: "<target>" in pt_by_id.get(pid, "") for pid in ("1005", "1012", "1017")}))
 
-    # 5c) All ported unit prisms (~의 휘원) and fragments (~의 조각) match exact F_UNIT_MST Korean names
     unit_ko_clean = {
         (str(r.get("G4L0YIB2", ""))[:-5] if str(r.get("G4L0YIB2", "")).endswith(" (GL)") else str(r.get("G4L0YIB2", "")))
         for r in unit_out
@@ -1062,7 +1022,6 @@ def main():
           len(prism_items) == 57 and len(frag_items) == 61 and not bad_pf,
           f"(prisms={len(prism_items)}, frags={len(frag_items)}, bad={bad_pf[:5]})")
 
-    # 6) F_OVER_DRIVE_MST (Wilhelm 401016607 + abilities 918680/918681)
     od_out = out_rows("F_OVER_DRIVE_MST")
     od_src = src_rows("F_OVER_DRIVE_MST")
     eq("F_OVER_DRIVE_MST: +2 GL rows (Wilhelm 401016607)", len(od_out), len(od_src) + 2)
@@ -1079,7 +1038,6 @@ def main():
               and bool(hangul_re.search(ae_by_id.get(od_aid, ""))),
               f"(name={ab_by_id.get(od_aid)!r}, desc={ae_by_id.get(od_aid)!r})")
 
-    # 7) 100% F_ABILITY_EXPLAIN_MST coverage for all ported abilities (incl. synthesized 911768 & 911835)
     ported_ab_ids = {str(r.get("Ga5V42LZ")) for r in ported_abl}
     miss_ae = sorted(ported_ab_ids - set(ae_by_id))
     empty_ae = [aid for aid in sorted(ported_ab_ids) if not str(ae_by_id.get(aid, "")).strip()]
@@ -1135,7 +1093,6 @@ def main():
         fam_k = str(r.get("woghJa61") or uid_s)
         return fam_k != uid_s or fam_min_all.get(fam_k, 7) < 7
 
-    # gacha pools receive one base summonable representative id per GL character
     by_prefix = {}
     for r in ported_units:
         uid = str(r.get("3HriTp6B"))
@@ -1153,7 +1110,6 @@ def main():
     check("gacha: 99200000 contains 0 NVA duplicates", not any(_is_nva(u) for u in all_bp_ids))
     eq("gacha: 99100014 FP banner has 26 units", len(out_by["99100014"]["banner_pool"]), 26)
 
-    # Category banner partition, NVA removal + 0-Base-NV guard, rates, rarities, previews
     cat_rare_uids = set()
     dup_cat_uids = []
     bad_rates = []
@@ -1223,7 +1179,6 @@ def main():
     eq("gacha: GL base rarity distribution {3:10, 4:26, 5:63, 7:56}",
        gl_rar_dist, {3: 10, 4: 26, 5: 63, 7: 56})
 
-    # Evicted GL collabs routed to 99920023 (JC3/DeusEx) and 99920009 (Addison Rae), NOT 99100011
     season_ids = {str(p.get("unit_id")) for p in out_by["99100011"]["banner_pool"]}
     action_ids = {str(p.get("unit_id")) for p in out_by["99920023"]["banner_pool"]}
     artist_ids = {str(p.get("unit_id")) for p in out_by["99920009"]["banner_pool"]}
@@ -1245,7 +1200,6 @@ def main():
           jc_dx_ids <= action_ids and addison_ids <= artist_ids
           and not ((jc_dx_ids | addison_ids) & season_ids))
 
-    # jp_banner_art.json overlay & gacha_restructure_manifest.json
     ba_out_path = OUT / "overlay" / "jp_banner_art.json"
     manifest_path = OUT / "gacha_restructure_manifest.json"
     check("overlay: jp_banner_art.json exists", ba_out_path.is_file())
@@ -1281,7 +1235,6 @@ def main():
     eq("manifest: rare_families == 1211", manifest_doc.get("rare_families"), 1211)
     eq("manifest: season_art_entries == 118", manifest_doc.get("season_art_entries"), 118)
 
-    # jp_unit_names_ko.json overlay: base 3,512 (preferring worktree KO patches) + GL 427 = 3,939
     base_names_path = P.ROOT / "build" / "engine_overlay" / "jp_unit_names_ko.json"
     if not base_names_path.exists():
         base_names_path = P._ENGINE_OVERLAY / "jp_unit_names_ko.json"
@@ -1300,7 +1253,6 @@ def main():
               and str(out_names.get(str(r.get("3HriTp6B")), "")).endswith(" (GL)")
               for r in ported_units))
 
-    # jp_gacha.rates_page(): verify Korean (GL) rendering + F_UNIT_MST runtime fallback + sorting
     import types as _types
     import jp_gacha as _jg
 
@@ -1308,10 +1260,10 @@ def main():
         "id": "99999999",
         "name": "GL 테스트 배너",
         "pool": [
-            {"unit_id": "100005805", "rarity": 5, "rate": 0.25},  # JP: 마리
-            {"unit_id": "401009907", "rarity": 7, "rate": 0.25},  # GL NV: 성광의 엘레나 (GL)
-            {"unit_id": "401004005", "rarity": 5, "rate": 0.25},  # GL ★5: 리코 로드리게즈 (GL)
-            {"unit_id": "401004203", "rarity": 3, "rate": 0.25},  # GL ★3: 아니카 스벤슨 (GL)
+            {"unit_id": "100005805", "rarity": 5, "rate": 0.25},
+            {"unit_id": "401009907", "rarity": 7, "rate": 0.25},
+            {"unit_id": "401004005", "rarity": 5, "rate": 0.25},
+            {"unit_id": "401004203", "rarity": 3, "rate": 0.25},
         ],
     }
     mst_by_uid = {str(r.get("3HriTp6B")): r for r in unit_out}
@@ -1327,7 +1279,6 @@ def main():
     try:
         sys.modules["ffbe_gacha"] = fake_fg
         sys.modules["player_state"] = fake_ps
-        # (a) With merged overlay jp_unit_names_ko.json
         _jg._NAMES_KO = dict(out_names)
         _jg._UNIT_SERIES = None
         _jg._UNIT_NAMES_MST = None
@@ -1340,7 +1291,6 @@ def main():
               and "401009907" not in html_overlay
               and "401004005" not in html_overlay
               and "401004203" not in html_overlay)
-        # (b) With JP-only _NAMES_KO (fallback to F_UNIT_MST.ndjson) + alphabetical sort check
         _jg._NAMES_KO = dict(base_names)
         _jg._UNIT_NAMES_MST = None
         html_fallback = _jg.rates_page("99999999")
@@ -1352,7 +1302,6 @@ def main():
               and "401009907" not in html_fallback
               and "401004005" not in html_fallback
               and "401004203" not in html_fallback)
-        # In ★5 tier: '리코 로드리게즈 (GL)' ('ㄹ') must come before '마리' ('ㅁ')
         check("rates_page (MST fallback): sorts by resolved Korean display name",
               html_fallback is not None
               and html_fallback.find("리코 로드리게즈 (GL)") < html_fallback.find("마리"))
@@ -1403,7 +1352,6 @@ def main():
               for uid, info in base_nv_units.items()
               if uid not in ported_unit_ids))
     ported_in_nv = {uid: info for uid, info in nv["units"].items() if uid in ported_unit_ids}
-    # Only rarity==7 NV/NV+/NVA ported units may appear in nv_vision_cards.json (0 non-NV pollution)
     non_nv_polluted = [
         uid for uid in ported_in_nv
         if ported_rarity_by_uid.get(uid) != 7
@@ -1423,15 +1371,15 @@ def main():
               for info in ported_in_nv.values()
           ))
     canonical_nv_expected = {
-        "401009907": "401000401",  # 성광의 엘레나 -> 푸른 힘의 계승자 (JP VC)
-        "401015107": "401007801",  # 비술 학자 키르 -> 불타는 서고 [GL]
-        "401015607": "401008701",  # 효우&판테라 울티무스 -> 결전! 빙인의 베리어스 (JP VC)
-        "401015907": "401009501",  # 운명의 사슬 미레이 -> 제비의 비상 [GL]
-        "401016407": "401011001",  # 펀더멘털 포스 -> 무지개 크리스탈의 전사 [GL]
-        "401016507": "401011101",  # 에이스네 -> 어둠을 품은 자 [GL]
-        "401016707": "401011701",  # 블레이드 브레이커 에스더 -> 에스더의 짧은 휴식 [GL]
-        "401014807": "401006901",  # 불멸의 빛 엘레나 -> EX+1 우선 (401006901)
-        "401009127": "338000101",  # 킹 브래드레이 NVA -> 진리의 문 (base_nv 폴백)
+        "401009907": "401000401",
+        "401015107": "401007801",
+        "401015607": "401008701",
+        "401015907": "401009501",
+        "401016407": "401011001",
+        "401016507": "401011101",
+        "401016707": "401011701",
+        "401014807": "401006901",
+        "401009127": "338000101",
         "401020407": "401005501", "401020417": "401005501",
         "401020507": "401005701", "401020517": "401005701",
         "401020607": "401006201", "401020617": "401006201",
@@ -1506,8 +1454,6 @@ def main():
             eq("zip has 16 ui_ko/*.png overrides + merged ui_ko/index.txt",
                zip_ui_ko_root, expected_ui_ko_root)
 
-            # Verify ui_ko/index.txt is a 100% superset of rev10 jpkr-data-018.zip (1,135 lines)
-            # + all ui_ko/ assets shipped in jpkr-gl-units-r1.zip (10 morale/* + 4 gacha_button_*).
             base_data018 = P.ROOT / "build" / "out" / "release" / "rev10" / "jpkr-data-018.zip"
             if not base_data018.is_file():
                 base_data018 = P._DEFAULT_MAIN / "build" / "out" / "release" / "rev10" / "jpkr-data-018.zip"
@@ -1544,7 +1490,6 @@ def main():
                       f"missing={missing_assets[:5]}")
                 check("zip ui_ko/index.txt matches OUT/ui_ko/index.txt byte-for-byte",
                       raw_zip_idx == (OUT / "ui_ko" / "index.txt").read_bytes())
-                # Verify patched gacha_banner_normal.png and 4 ticket buttons are exact matches
                 check("zip gacha_banner_normal.png matches patched 640x392 (80,769 B, a5f91699...)",
                       z.read("ui_ko/gacha_banner_normal.png") == (OUT / "legacy_640x392" / "gacha_banner_normal.png").read_bytes()
                       and P.sha256_bytes(z.read("ui_ko/gacha_banner_normal.png")).startswith("a5f91699"))
@@ -1568,11 +1513,9 @@ def main():
             want_total = 2 * n_tables + 10 + len(expected_ui_ko_root) + len(expected_season_art) + len(required)
             eq(f"zip has {want_total} total entries", len(names), want_total)
 
-            # finding HIGH #3: every entry must pass DataPack.destination()
             forbidden = [n for n in names if not datapack_allows(n)]
             check("every zip entry accepted by DataPack.destination()",
                   not forbidden, str(forbidden[:5]))
-            # LOW #4(d): no two entries may collapse to the same destination target
             targets = {}
             for n in names:
                 t = datapack_target(n)
@@ -1585,7 +1528,6 @@ def main():
                   not any(n.startswith("overlay/") or n == "metadata/gl_port_summary.json"
                           for n in names))
 
-            # finding MEDIUM #4: no dangling F_RESOURCE_MST rows
             jp_res_ids = {str(r.get("9ZCEWn0z")) for r in src_rows("F_RESOURCE_MST")}
             new_res = [r for r in out_rows("F_RESOURCE_MST")
                        if str(r.get("9ZCEWn0z")) not in jp_res_ids]
@@ -1625,7 +1567,6 @@ def main():
         eq("jp_korean: truncated tail line rejected as 'mismatch'",
            jp_korean._patch_one_dat(trunc, unit_spec), "mismatch")
 
-        # Full apply_mst_ko_patch test with 20 files (6 extended + 14 base ok)
         native_files = td / "files"
         state_dir = native_files / "exvius" / "state"
         ffbe_ko = native_files / "ffbe" / "mst_ko"
@@ -1639,26 +1580,22 @@ def main():
         class _DummyServer:
             st = _DummySt()
 
-        # Case A1: empty directory (present_count == 0) -> stamp MUST NOT be written
         jp_korean.apply_mst_ko_patch(_DummyServer())
         stamp_file = native_files / "exvius" / "mst_ko_patch.stamp"
         check("jp_korean: stamp NOT written when present_count == 0",
               not stamp_file.exists())
 
-        # Case A2: present file is corrupted (verified < present_count) -> stamp MUST NOT be written
         (native_files / "Ver1355_SsidX62G.dat").write_bytes(ext_unit_dat.read_bytes() + b"CORRUPT!!!\n")
         jp_korean.apply_mst_ko_patch(_DummyServer())
         check("jp_korean: stamp NOT written when verified < present_count (corrupt present file)",
               not stamp_file.exists())
 
-        # Case A3: partial-present valid directory (1 valid extended file) -> stamp IS written
         shutil.copyfile(ext_unit_dat, native_files / "Ver1355_SsidX62G.dat")
         jp_korean.apply_mst_ko_patch(_DummyServer())
         check("jp_korean: stamp written when verified == present_count (partial valid dir)",
               stamp_file.is_file())
         stamp_partial = stamp_file.read_text(encoding="utf-8").strip()
 
-        # Case B: populate all 20 files (extended from OUT/mst, others from KO_MST) + stale .i caches
         for bname, spec in patch_doc["files"].items():
             ext_cand = OUT / "mst" / bname
             if ext_cand.is_file():
@@ -1687,7 +1624,6 @@ def main():
         check("jp_korean: modified table .i cleared while unrelated .i preserved",
               not stale_unit_i.exists() and stale_other_i.exists())
 
-        # Case C: r1 -> r2 update (append one valid line, preserving mtime!) triggers resync & surgical .i cleanup
         orig_st = (native_files / "Ver1355_SsidX62G.dat").stat()
         unit_bytes = (native_files / "Ver1355_SsidX62G.dat").read_bytes()
         r2_bytes = unit_bytes + raw_lines[0] + b"\n"
@@ -1704,7 +1640,6 @@ def main():
               and jp_korean._sha256_file(ffbe_ko / "Ver1355_SsidX62G.dat")
               == jp_korean._sha256_file(native_files / "Ver1355_SsidX62G.dat"))
 
-        # Case D: subsequent boot with no changes hits stamp cache and keeps fresh .i untouched
         stale_icon_i = native_files / "LM1APs6u.i"
         stale_icon_i.write_bytes(b"fresh-icon")
         jp_korean.apply_mst_ko_patch(_DummyServer())

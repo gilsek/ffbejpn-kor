@@ -1,21 +1,3 @@
-"""Draw the Korean text on sprites whose Japanese text was erased locally (LaMa, OCR-box masks) (2026-11-10).
-
-Inputs (build/out/sprite_work):
-  in/<name>                      original sprite (Japanese)
-  ocrmask_all/final_local/<name> erased sprite (tools/lama_erase.py with tools/ocr_text_mask.py masks)
-  ocrmask_all/report.json        OCR text boxes per sprite
-  ocr.json                       Korean text ("ko")
-Style (fill gradient, outline, glow, weight) is measured from the pixels the erase changed (= the Japanese glyphs),
-with the functions of tools/render_ko_labels.py; the line centre and glyph height follow the Japanese line, the width
-is limited to the erased span (shrink, then <= 12 % squeeze). _1/_2, btn1/btn2 ... pairs share one layout.
-
-out: ocrmask_all/ko/<name>.png, ko/_report.json, ko/_sheet_<n>.png (original | Korean)
---clear: transparent text-only labels. No LaMa: the text pixels (OCR stroke mask ocrmask_all/masks, grown 2 px, inside
-the text boxes) are made transparent and the Korean is drawn with its own alpha.
---scale F: Korean glyph height = F x Japanese glyph height (default 0.85; 1.0 looked oversized on buttons, 2026-11-10).
-Tilted text: the angle of the OCR box (top edge) is applied to the drawn line (rotation about the line centre).
-usage: python -I -X utf8 tools/render_ko_erased.py [--list FILE] [--names a.png,b.png] [--clear] [--scale 0.85] [--out DIR]
-"""
 import argparse, json, re, sys
 from pathlib import Path
 
@@ -44,7 +26,6 @@ def cleared(name, src, boxes):
 
 
 def angle_of(boxes, cy):
-    """tilt (degrees, PIL counter-clockwise) of the OCR box nearest to the line centre y; 0 when under 5 degrees."""
     import math
     if not boxes:
         return 0.0
@@ -52,7 +33,6 @@ def angle_of(boxes, cy):
     (x0, y0), (x1, y1), (x2, y2) = q[0], q[1], q[2]
     w, h = math.hypot(x1 - x0, y1 - y0), math.hypot(x2 - x1, y2 - y1)
     ang = -math.degrees(math.atan2(y1 - y0, x1 - x0))
-    # the detector's box angle is noisy on short words: only clear tilts on boxes at least twice as wide as tall
     return ang if 5 <= abs(ang) <= 45 and w >= 2 * h else 0.0
 
 
@@ -109,7 +89,7 @@ def process(name, ko, layouts, boxes, clear=False, scale=0.85):
             layer = layer.rotate(ang, resample=Image.BICUBIC, center=(cx, cy))
         out.alpha_composite(layer)
     if not clear:
-        res = np.array(out); res[..., 3] = a                      # keep the original alpha exactly
+        res = np.array(out); res[..., 3] = a
         out = Image.fromarray(res, 'RGBA')
     return out, {'name': name, 'status': 'ok', 'lines': len(use), 'ko': ko, 'size': round(lay['size'], 1),
                  'squeeze': round(lay['squeeze'], 3), 'weight': lay['weights'][0] if lay['weights'] else None,
@@ -132,7 +112,7 @@ def main():
         ko = re.sub(r'\s*[\n/]\s*', ' / ', (ocr.get(n) or {}).get('ko', '').strip())
         try:
             img, info = process(n, ko, layouts, boxes[n]['boxes'], a.clear, a.scale) if ko else (None, {'name': n, 'status': 'no_translation'})
-        except Exception as ex:                                  # report and go on
+        except Exception as ex:
             img, info = None, {'name': n, 'status': f'error {ex!r}'[:200]}
         report.append(info)
         if img is not None:

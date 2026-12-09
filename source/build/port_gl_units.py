@@ -1,34 +1,3 @@
-"""Exvius KR v0.2.0 -- Track A: GL 155-unit / CPK / pack porter.
-
-Ports all 155 Global-exclusive characters (427 F_UNIT_MST rows), their whole
-dependency closure (LBs, series, sublimation, class-up, VCs, equips, materias,
-leader skills, effects, abilities), packs the unit / vision-card CPKs, copies
-the GL CG-LB movies, re-encodes the JP master ``.dat`` files, updates the
-banner / valid-id / vision-card overlays and assembles the incremental
-``jpkr-gl-units-r1.zip`` pack following ``build/build_release_data_jp.py``
-entry conventions.
-
-Design contract (see ``docs/plans/v020-gl-port-full-spec.md``):
-
-* every ported unit name gets a ``" (GL)"`` suffix (all 155);
-* the 7 colliding 7-digit unit/LB prefixes are remapped to 4010201~4010207 on
-  GL-origin rows only (never on JP rows) -- enforced with a 0-residue assert;
-* every GL ability that collides with JP ``F_ABILITY_MST`` (same id, different
-  content) is remapped to ``9900001+`` and every reference is rewritten --
-  enforced with a 0-residue assert;
-* ``F_ABILITY_MST`` schema alignment (drop 4 GL cols, inject JP ``c8UAx3HX``),
-  ``F_UNIT_SUB_CATEGORY_MST`` +10 CW rows, ``F_GAME_TITLE_MST`` id merge +3;
-* CPKs are CpkMode=1 CRI CPKs (Filename TOC only, no GTOC -- matching the GL
-  reference ``sd/unit`` bundles, 156/157 of which use CpkMode=1) with
-  2048-byte aligned TOC/content, masked header+TOC @UTF tables, true CRILAYLA
-  ``ExtractSize`` values and a ``Sorted=1`` TOC ordered by the CRI uppercase
-  path key; they parse with ``tools/list_cpk.py`` and the native CRI reader;
-* every re-encoded ``.dat`` round-trips on decode with exact row counts.
-
-usage:
-  python -I -X utf8 build/port_gl_units.py            # full 155 units
-  python -I -X utf8 build/port_gl_units.py --pilot    # 3 pilot units
-"""
 
 from __future__ import annotations
 
@@ -54,9 +23,6 @@ try:
 except ImportError as exc:  # pragma: no cover - required to slice GL morale UI atlases
     raise SystemExit("Pillow is required (pip install pillow): " + str(exc))
 
-# --------------------------------------------------------------------------- #
-# Paths
-# --------------------------------------------------------------------------- #
 ROOT = Path(__file__).resolve().parents[1]
 _DEFAULT_MAIN = Path(r"C:\Users\USER\Documents\Projects\exvius-offline-ko")
 _DEFAULT_OUT = ROOT / "build" / "out" / "v020_gl_port"
@@ -76,9 +42,6 @@ sys.path.insert(0, str(ROOT / "build"))
 from inspect_cpk import utf_table  # noqa: E402
 import gacha_restructure as GR  # noqa: E402
 
-# --------------------------------------------------------------------------- #
-# Constants from the spec / audit
-# --------------------------------------------------------------------------- #
 PREFIX_REMAP = {
     "4010085": "4010201",
     "4010086": "4010202",
@@ -94,31 +57,30 @@ GAME_TITLE_REMAP = {
     "90003": "20023",
     "90008": "20023",
     "90006": "20031",
-    "90007": "90004",   # Just Cause 4 fused into the new Just Cause 3 title (spec: JC 4명)
+    "90007": "90004",
     "90010": "20042",
 }
 NEW_GAME_TITLES = ("90004", "90005", "90009")
 
-# title id -> authored banner id (existing 79 banners, no new banner)
 TITLE_BANNER = {
-    "10004": "99210004",   # FFIV
-    "10012": "99210012",   # FFXII
-    "11010": "99211010",   # WOTV
-    "20003": "99920003",   # Brave Frontier
-    "20010": "99920010",   # NieR
-    "20012": "99920012",   # Seiken 3
-    "20018": "99920048",   # Star Ocean 3
-    "20032": "99920032",   # Fullmetal Alchemist
-    "90001": "99920009",   # Ariana Grande
-    "90002": "99920021",   # King's Knight
-    "90003": "99920023",   # Lara Croft
-    "90008": "99920023",   # Tomb Raider (NV)
-    "90006": "99920031",   # Katy Perry
-    "90010": "99920042",   # Parasite Eve
+    "10004": "99210004",
+    "10012": "99210012",
+    "11010": "99211010",
+    "20003": "99920003",
+    "20010": "99920010",
+    "20012": "99920012",
+    "20018": "99920048",
+    "20032": "99920032",
+    "90001": "99920009",
+    "90002": "99920021",
+    "90003": "99920023",
+    "90008": "99920023",
+    "90006": "99920031",
+    "90010": "99920042",
 }
-UNMATCHED_TITLES = {"90004", "90005", "90007", "90009"}  # JC3 / DeusEx / Addison (JC4 dupe)
+UNMATCHED_TITLES = {"90004", "90005", "90007", "90009"}
 SUMMER_PREFIXES = {"4010053", "4010054", "4010055", "4010056", "4010135"}
-SEASON_SPECIAL = {"4010020", "4010137"}  # Grim Lord Sakura, Midnight Queen Lilith
+SEASON_SPECIAL = {"4010020", "4010137"}
 SEASONAL_NAME = re.compile(
     r"halloween|ハロウィン|santa|サンタ|christmas|クリスマス|caroler|winter|valentine|"
     r"cupid|バレンタイン|easter|イースター|lunar|新春|正月|festival|cleome",
@@ -132,7 +94,6 @@ BANNER_ORIG_II = "99100013"
 
 PILOT_PREFIXES = {"4010011", "4010138", "4010085"}
 
-# tables ported by the pipeline; value = column holding the (first) primary key
 PORT_TABLES = {
     "F_UNIT_MST": "3HriTp6B",
     "F_UNIT_EXPLAIN_MST": "3HriTp6B",
@@ -177,14 +138,6 @@ PORT_TABLES = {
     "F_OVER_DRIVE_MST": "woghJa61",
     "F_RULE_MST": "Nd1B6ioG",
 }
-# Note: F_EFFECT_GROUP_MST is intentionally NOT ported. The 1,286 GL-only rows
-# reference 981 F_EFFECT_MST rows of which 228 .bmb VFX files are absent from
-# JP CPKs, while libgame.so safely null-checks EffectGroupMst* via CBZ in
-# BattleUnit::playBattleEffect (0x1341760) and BattleFieldEffect::createEffect
-# (0x13fce4c). Skipping F_EFFECT_GROUP_MST prevents missing-.bmb hangs/crashes.
-#
-# leaf dependency tables (resolved via explicit FK edges so numbers inside
-# description text or unrelated medal-exchange rows never percolate into BFS).
 LEAF_DEP_TABLES = {
     "F_JOB_MST", "F_EQUIP_ITEM_EXPLAIN_MST", "F_MAGIC_EXPLAIN_MST", "F_ICON_MST",
     "F_ITEM_MST", "F_ITEM_EXPLAIN_MST",
@@ -192,7 +145,6 @@ LEAF_DEP_TABLES = {
     "F_FIELD_EFFECT_MST", "F_PROCESS_TYPE_MST", "F_PROCESS_PASSIVE_TYPE_MST",
     "F_RULE_MST",
 }
-# tables where any of the 155 target prefixes seeds a GL row
 FULL_PREFIX_SEED = {
     "F_UNIT_MST", "F_UNIT_EXPLAIN_MST", "F_LIMITBURST_MST", "F_LIMITBURST_LV_MST",
     "F_UNIT_SERIES_LV_ACQUIRE_MST", "F_SUBLIMATION_RECIPE_MST", "F_NV_EX_CLASS_UP_MST",
@@ -200,29 +152,19 @@ FULL_PREFIX_SEED = {
     "F_GACHA_SELECT_UNIT_MST", "F_UNIT_CHARACTER_MST",
     "F_OVER_DRIVE_MST",
 }
-# Vision Card tables are seeded strictly by explicit GL-only VC IDs (never by
-# unit prefix, which would falsely pull in JP VC 401008701 and create ghost 401020301).
 VC_SEED_TABLES = {
     "F_VISION_CARD_MST", "F_VISION_CARD_EXPLAIN_MST",
     "F_VISION_CARD_ABILITY_ACT_COND_MST", "F_VISION_CARD_LV_ACQUIRE_MST",
 }
-# content tables: only the 7 collision prefixes are scanned for the remap proof
 COLLISION_SCAN = {"F_MEDAL_EXCHANGE_MST", "F_CHALLENGE_MST"}
-# tables whose GL-origin rows carry ability-id references (spec §2-2).  The
-# ability remap is applied ONLY here: other tables reuse the same numeric ranges
-# (e.g. resource id 101040), so a blanket token rewrite would corrupt them.
 ABILITY_REF_TABLES = {
     "F_ABILITY_MST", "F_ABILITY_EXPLAIN_MST", "F_UNIT_MST",
     "F_UNIT_SERIES_LV_ACQUIRE_MST", "F_LIMITBURST_MST", "F_EQUIP_ITEM_MST",
     "F_MATERIA_MST", "F_VISION_CARD_MST", "F_LEADER_SKILL_MST",
     "F_SUBLIMATION_RECIPE_MST", "F_OVER_DRIVE_MST",
 }
-# identity tables are seeded only from the target unit ids / prefixes.  Following
-# their reference tokens during the BFS would pull in every foreign unit that
-# shares an ability/LB (the graph percolates), so they are never BFS targets.
 SEED_ONLY_TABLES = set(FULL_PREFIX_SEED) | set(VC_SEED_TABLES) | set(COLLISION_SCAN)
 DEPENDENCY_TABLES = set(PORT_TABLES) - SEED_ONLY_TABLES - LEAF_DEP_TABLES
-# composite / non-trivial primary keys
 TABLE_KEYS = {
     "F_LIMITBURST_LV_MST": ["PR2HIc71", "7wV3QZ80", "7LIoPpG9"],
     "F_UNIT_SERIES_LV_ACQUIRE_MST": ["woghJa61", "2EusAP6T", "7wV3QZ80", "i6kc1jN0", "1Zsh27mS"],
@@ -235,12 +177,10 @@ TABLE_KEYS = {
     "F_VISION_CARD_GROW_MST": ["aU3o2D4t", "uk6Wh8mw", "7wV3QZ80"],
     "F_OVER_DRIVE_MST": ["woghJa61", "8o5xdsY4", "f8vk4JrD"],
 }
-# GL jobs referenced by ported units but absent even from GL F_JOB_MST
 MISSING_GL_JOBS_EN_FALLBACK = {
     "9079": "Winged Officer",
     "9080": "Warrior of Crystal",
 }
-# columns treated as localised text when comparing ability identity
 ABILITY_TEXT_COLS = {"G4L0YIB2", "6p90IFnC", "T7aEx3Mj"}
 GL_ABILITY_ONLY_COLS = ["2QoE3PtB", "DQ87jGPz", "LNjKzg51", "oL6zdpD0"]
 JP_ABILITY_EXTRA_COL = "c8UAx3HX"
@@ -253,9 +193,6 @@ BLANK_TOKENS = {"", "<blank>", "none", "None", "null", "NULL"}
 IV = b"dZMjkk8gFDzKHlsx"
 
 
-# --------------------------------------------------------------------------- #
-# Small helpers
-# --------------------------------------------------------------------------- #
 def log(msg):
     print(msg, flush=True)
 
@@ -305,14 +242,10 @@ def row_key(table, row):
     return (str(row.get(PORT_TABLES[table], "")),)
 
 
-# --------------------------------------------------------------------------- #
-# Prefix / ability / title remapping (token aware)
-# --------------------------------------------------------------------------- #
 _PREFIX_PATTERNS = [
     (re.compile(r"(?<!\d)" + re.escape(old) + r"(?!\d)"), new)
     for old, new in PREFIX_REMAP.items()
 ]
-# 7-digit prefix + 0 or 2 trailing digits (unit / LB ids are 9 digits, bare prefix 7)
 _PREFIX_ID_PATTERNS = [
     (re.compile(r"(?<!\d)" + re.escape(old) + r"(\d{0,2})(?!\d)"), new)
     for old, new in PREFIX_REMAP.items()
@@ -323,7 +256,6 @@ _REV_PREFIX_ID_PATTERNS = [
     (re.compile(r"(?<!\d)" + re.escape(new) + r"(\d{0,2})(?!\d)"), old)
     for old, new in PREFIX_REMAP.items()
 ]
-# 10-digit STMR moogle unit refs ('1' + 9-digit unit id, e.g. 1401014207 -> 1401020407)
 _STMR_MOOGLE_PATTERNS = [
     (re.compile(r"^1" + re.escape(old) + r"(\d{2})$"), "1" + new)
     for old, new in PREFIX_REMAP.items()
@@ -341,13 +273,6 @@ def remap_prefix_value(value):
 
 
 def remap_reward_value(value, jp_vc_ids=None):
-    """Remap collision prefixes in comma-separated reward strings (e.g. ``dX6cor8j``).
-
-    * Protects ``27:<vc_id>`` when ``vc_id`` is an existing JP Vision Card
-      (e.g. ``27:401008701`` stays JP's official VC instead of ghost ``401020301``).
-    * Remaps 10-digit STMR moogle unit IDs (``1<old7><2digits>`` ->
-      ``1<new7><2digits>``) in ``10:906000103:...:1401014207``.
-    """
     if not isinstance(value, str) or not value:
         return value
     jp_vcs = jp_vc_ids or ()
@@ -379,13 +304,11 @@ def remap_reward_value(value, jp_vc_ids=None):
 
 
 def format_gl_vc_name(name):
-    """Ensure a ported GL-only Vision Card display name ends with exactly ``' [GL]'``."""
     base = re.sub(r"\s*(?:\(GL\)|\[GL\])$", "", str(name or "")).strip()
     return (base + " [GL]") if base else ""
 
 
 def extract_ex_non9000_vcs(reward_str):
-    """Return non-9000* Vision Card IDs (kind 27) from a ``dX6cor8j`` reward string."""
     vcs = []
     for part in str(reward_str or "").split(","):
         segs = part.strip().split(":")
@@ -416,7 +339,6 @@ def remap_title_value(value):
     return GAME_TITLE_REMAP.get(str(value), value)
 
 
-# Clean Korean text (G4L0YIB2, 6uvHX2JG, rmhN3X5F) for GL-exclusive Vision Card F_RULE_MST rows
 GL_RULE_KO_TEXT = {
     "9501": (
         "【시리즈】FFBE·FFBE 환영전쟁",
@@ -467,7 +389,6 @@ GL_RULE_KO_TEXT = {
 
 
 def remap_rule_condition(value):
-    """Rewrite series/unit IDs inside F_RULE_MST.Pzn5h0Ga (e.g. 1003:0:90008 -> 1003:0:20023)."""
     if not isinstance(value, str) or not value:
         return value
     clauses = []
@@ -482,12 +403,6 @@ def remap_rule_condition(value):
 
 
 def make_token_replacer(mapping):
-    """Return a fast standalone-integer-token replacer for ``mapping``.
-
-    A maximal ``\\d+`` run is looked up in a dict (O(1)); this is exactly
-    equivalent to matching ``(?<!\\d)old(?!\\d)`` per key, but avoids the
-    O(keys) regex scan that made the first pilot run hang on ~9k mappings.
-    """
     if not mapping:
         return lambda v: v
     table = {str(k): str(v) for k, v in mapping.items()}
@@ -500,9 +415,6 @@ def make_token_replacer(mapping):
     return repl
 
 
-# --------------------------------------------------------------------------- #
-# Blowfish-free AES-CBC master codec (ffbe_crypto compatible)
-# --------------------------------------------------------------------------- #
 def key16(token):
     raw = token.encode("utf-8")[:16]
     return raw + b"\x00" * (16 - len(raw))
@@ -567,9 +479,6 @@ def encode_dat(rows, key, double):
     return ("\n".join(out) + "\n").encode("ascii")
 
 
-# --------------------------------------------------------------------------- #
-# CRI CPK (plain, uncompressed) reader / writer
-# --------------------------------------------------------------------------- #
 def _cpk_unmask(buf, off):
     size = struct.unpack_from("<Q", buf, off + 8)[0]
     if bytes(buf[off + 16:off + 20]) == b"@UTF":
@@ -581,12 +490,6 @@ def _cpk_unmask(buf, off):
 
 
 def read_cpk(raw, want=None):
-    """Return (header, [member dicts], base) for a plain CPK byte string.
-
-    ``want`` is an optional ``predicate(name, dir)``; only matching members have
-    their body bytes materialised, which avoids copying hundreds of MB of
-    sprite data from bundles that mostly hold other units.
-    """
     data = bytearray(raw)
     _cpk_unmask(data, 0)
     header = utf_table(data, 16)[0]
@@ -612,7 +515,6 @@ def read_cpk(raw, want=None):
 
 
 def _make_utf(columns, rows):
-    """Serialise a CRI @UTF table. ``columns``: [(name, kind)] kind in str/u32/u64."""
     kind_size = {"str": 4, "u32": 4, "u64": 8}
     kind_id = {"str": 10, "u32": 4, "u64": 6}
     ncols = len(columns)
@@ -658,8 +560,6 @@ def _make_utf(columns, rows):
     total_size = 32 + schema_size + len(body) + len(pool)
 
     out = bytearray(b"@UTF")
-    # CRI stores the payload length (total minus the 8-byte magic+size prefix),
-    # not the full table length; the native reader validates this exactly.
     out += struct.pack(">I", total_size - 8)
     out += struct.pack(">I", rows_rel)
     out += struct.pack(">I", strings_rel)
@@ -678,11 +578,10 @@ def _make_utf(columns, rows):
     return bytes(out)
 
 
-# CRI CPK layout constants matching the JP ``unit1.cpk`` header.
 CPK_ALIGN = 2048
 CPK_VERSION = 7
 CPK_REVISION = 14
-CPK_CPKMODE = 1  # Filename TOC only, no GTOC (GL sd/unit reference: 156/157)
+CPK_CPKMODE = 1
 CPK_TVERS = "CPKMC2.49.30, DLL3.24.00"
 CPK_HEADER_COLS = [
     ("UpdateDateTime", "u64"), ("FileSize", "u64"), ("ContentOffset", "u64"),
@@ -709,7 +608,6 @@ CPK_TOC_COLS = [
 
 
 def mask_table(raw):
-    """Apply CRI's position-keyed XOR mask (m=0x655f, t=0x4115) to a @UTF table."""
     buf = bytearray(raw)
     m, t = 0x655F, 0x4115
     for i in range(len(buf)):
@@ -719,12 +617,6 @@ def mask_table(raw):
 
 
 def _cri_upper_key(raw):
-    """Uppercase ASCII a-z only, matching ``jp_story_patch._cri_upper_key``.
-
-    The native CRI ``criFsBinder_Find`` binary search compares the uppercased
-    ``dir/file`` path bytes, so a TOC declared ``Sorted=1`` must be ordered by
-    this key (not by the raw lowercase bytes).
-    """
     return bytes(b - 32 if 0x61 <= b <= 0x7A else b for b in raw)
 
 
@@ -734,14 +626,6 @@ def _cri_toc_key(dir_name, file_name):
 
 
 def build_cpk(files):
-    """Build a CpkMode=1 CRI CPK matching the GL ``sd/unit`` bundles.
-
-    ``files``: ``[(dir_name, file_name, body, extract_size)]``.  The TOC is
-    sorted by the CRI uppercase ``dir/file`` key and flagged ``Sorted=1`` so the
-    native binary search matches; both @UTF tables are XOR-masked, the TOC sits
-    at a 2048-byte aligned ``TocOffset`` and every payload is 2048-byte aligned,
-    so the archive parses with ``tools/list_cpk.py`` and the native CRI reader.
-    """
     align_to = CPK_ALIGN
     files = sorted(files, key=lambda f: _cri_toc_key(f[0], f[1]))
     for dir_name, file_name, body, extract_size in files:
@@ -764,8 +648,6 @@ def build_cpk(files):
         "DirName": d, "FileName": n, "FileSize": len(b), "ExtractSize": es,
         "FileOffset": 0, "ID": i, "UserString": "",
     } for i, (d, n, b, es) in enumerate(files)])
-    # TocSize is the 2048-byte aligned chunk slot (the CRI reader checks that
-    # the 16-byte chunk prefix plus the table payload fit inside it).
     toc_slot = align(16 + len(probe_toc), align_to)
     content_off = toc_off + toc_slot
 
@@ -824,15 +706,11 @@ def build_cpk(files):
     return bytes(out)
 
 
-# --------------------------------------------------------------------------- #
-# GL asset extraction (inner unit / vision-card CPK bundles)
-# --------------------------------------------------------------------------- #
 def inner_cpk_members(raw, want=None):
     return read_cpk(raw, want)[1]
 
 
 def scan_unit_assets(prefixes):
-    """Scan data-006..010 unit bundles and return member manifest for prefixes."""
     manifest = []
     id_re = re.compile(r"(\d{9})")
 
@@ -877,7 +755,6 @@ def scan_unit_assets(prefixes):
 
 
 def cpk_toc_names(path):
-    """Return the set of TOC filenames in a CPK without copying member bodies."""
     data = bytearray(Path(path).read_bytes())
     _cpk_unmask(data, 0)
     header = utf_table(data, 16)[0]
@@ -887,7 +764,6 @@ def cpk_toc_names(path):
 
 
 def jp_existing_icon_files():
-    """Return all icon filenames shipped in JP's item/series/skill CPKs."""
     names = set()
     for cpk_name in ("item1.cpk", "item2.cpk", "series1.cpk", "skill1.cpk"):
         p = _JP_DATA / cpk_name
@@ -897,7 +773,6 @@ def jp_existing_icon_files():
 
 
 def scan_gl_icon_assets(wanted_item, wanted_series):
-    """Extract missing GL item/ability/equip/materia and series title icon PNGs."""
     item_sources = (
         ("exvius-data-003.zip", "native/common_lang/sd/item/Ver141_item1_sg_common.cpk"),
         ("exvius-data-003.zip", "native/common_lang/sd/item/Ver167_item1_common.cpk"),
@@ -967,11 +842,6 @@ _VER_PREFIX = re.compile(r"^Ver\d+_(.+)$")
 
 
 def scan_bgm_assets(names):
-    """Resolve GL BGM resource filenames to their ``Ver*_<name>.acb`` bodies.
-
-    JP master rows reference a bare ``<name>.acb``; the GL release ships it as
-    ``Ver<N>_<name>.acb`` under ``native/common_lang/sound/bgm/android/``.
-    """
     wanted = set(names)
     found = {}
     if not wanted:
@@ -1011,9 +881,6 @@ def scan_lb_movies(prefixes):
     return out
 
 
-# --------------------------------------------------------------------------- #
-# GL 9.0.0 Morale Bar UI assets (sprites sliced from tfa atlases + BMFonts)
-# --------------------------------------------------------------------------- #
 _MORALE_ATLAS_SPECS = (
     (
         "exvius-data-010.zip",
@@ -1048,7 +915,6 @@ _PLIST_NUM_RE = re.compile(r"-?\d+")
 
 
 def crilayla_decompress(src):
-    """Decompress a CRILAYLA-packed CPK member (no-op for uncompressed bytes)."""
     if src[:8] != b"CRILAYLA":
         return src
     usize, csize = struct.unpack_from("<II", src, 8)
@@ -1101,7 +967,6 @@ def crilayla_decompress(src):
 
 
 def _slice_plist_sprite(atlas_img, frame_meta):
-    """Crop a single Cocos2d-x TexturePacker frame from an RGBA atlas image."""
     rect_str = frame_meta.get("frame") or frame_meta.get("textureRect")
     x, y, w, h = [int(v) for v in _PLIST_NUM_RE.findall(rect_str)[:4]]
     rotated = bool(frame_meta.get("rotated") or frame_meta.get("textureRotated"))
@@ -1115,7 +980,6 @@ def _slice_plist_sprite(atlas_img, frame_meta):
 
 
 def _patch_bmfont_fnt(face, raw_fnt, png_bytes):
-    """Ensure Cocos2d-x BMFontConfiguration info/common headers are present."""
     with Image.open(io.BytesIO(png_bytes)) as img:
         scale_w, scale_h = img.size
     text = raw_fnt.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
@@ -1144,11 +1008,6 @@ def _patch_bmfont_fnt(face, raw_fnt, png_bytes):
 
 
 def extract_morale_ui_assets():
-    """Extract the 10 GL 9.0.0 Morale Bar UI assets directly from GL release CPKs.
-
-    Returns ``{filename: bytes}`` for the 6 sliced sprites + 2 BMFont PNGs +
-    2 header-patched BMFont ``.fnt`` files (no dependency on temp folders).
-    """
     assets = {}
     cpk_cache = {}
 
@@ -1168,7 +1027,6 @@ def extract_morale_ui_assets():
         _, members, _ = read_cpk(cpk_cache[key], want)
         return {(m["dir"], m["name"]): crilayla_decompress(m["body"]) for m in members}
 
-    # 1. Slice the 6 sprites from tfa.plist/png and tfa_ngauge.plist/png
     for zname, inner, folder, plist_name, png_name, sprite_names in _MORALE_ATLAS_SPECS:
         found = read_gl_cpk_members(zname, inner, [(folder, plist_name), (folder, png_name)])
         plist_raw = found.get((folder, plist_name))
@@ -1183,7 +1041,6 @@ def extract_morale_ui_assets():
                     raise SystemExit(f"sprite {sp_name} not found in {plist_name}")
                 assets[sp_name] = _slice_plist_sprite(rgba, frames[sp_name])
 
-    # 2. Extract and patch the 2 BMFonts (blue + red)
     zname, inner, folder, faces = _MORALE_FONT_SPEC
     want_fonts = [(folder, f"{face}.{ext}") for face in faces for ext in ("fnt", "png")]
     found = read_gl_cpk_members(zname, inner, want_fonts)
@@ -1199,9 +1056,6 @@ def extract_morale_ui_assets():
     return assets
 
 
-# --------------------------------------------------------------------------- #
-# GL master token manifest (filename lookup for .dat round-trip)
-# --------------------------------------------------------------------------- #
 _TRIPLET = re.compile(rb"(F_[A-Z0-9_]+)\x00([A-Za-z0-9]{8})\x00([A-Za-z0-9]{8})\x00")
 
 
@@ -1223,9 +1077,6 @@ def jp_dat_files():
     return files
 
 
-# --------------------------------------------------------------------------- #
-# Master tables
-# --------------------------------------------------------------------------- #
 class Masters:
     def __init__(self, decoded_dir):
         self.decoded = decoded_dir
@@ -1241,16 +1092,7 @@ class Masters:
 
 
 def compute_closure(gl_by_table, target_prefixes, target_unit_ids, collision_prefixes, vc_ids):
-    """BFS reference closure restricted to the real dependency tables.
-
-    Seeds are taken from the identity tables only (the 427 target unit rows,
-    their prefix-linked LB/series/class-up rows, the 92 GL VCs and the 7
-    collision prefixes).  The BFS then follows numeric tokens into dependency
-    tables only (abilities, effects, equips, ...), never back into another
-    unit's identity rows.  Without this restriction the graph percolates into
-    thousands of foreign units (and broke the ``ported == selected`` assert).
-    """
-    pk_index = defaultdict(list)  # token -> [(dep-table, row)]
+    pk_index = defaultdict(list)
     for table in DEPENDENCY_TABLES:
         col = PORT_TABLES[table]
         for row in gl_by_table.get(table, []):
@@ -1310,17 +1152,6 @@ def compute_closure(gl_by_table, target_prefixes, target_unit_ids, collision_pre
         for tok in tokens:
             for table2, row2 in pk_index.get(tok, ()):
                 add(table2, row2)
-        # Follow short-ID and leaf-table foreign keys explicitly without
-        # lowering the global 5..12 digit filter or scanning free-text numbers:
-        #   F_UNIT_MST.rZhG3M4b -> F_NV_SHIFT_MST (4-digit GL NV shift ids 9000..9004)
-        #   F_UNIT_MST.0W7g6YXS -> F_UNIT_EXP_PATTERN_MST (2-digit Katy Perry pattern '99')
-        #   F_UNIT_MST.IWv3u1xX -> F_JOB_MST (4-digit GL job ids 9001..9078)
-        #   F_EQUIP_ITEM_MST.J1YX9kmM -> F_EQUIP_ITEM_EXPLAIN_MST
-        #   F_MAGIC_MST.QV1HE7Wq -> F_MAGIC_EXPLAIN_MST
-        #   F_VISION_CARD_MST -> F_VISION_CARD_EXP_PATTERN_MST, F_VISION_CARD_GROW_MST
-        #   Skill tables -> F_FIELD_EFFECT_MST, F_PROCESS_TYPE_MST, F_PROCESS_PASSIVE_TYPE_MST
-        # (F_ITEM_MST + F_ITEM_EXPLAIN_MST are resolved post-merge in step [6/9]
-        # from actual ported non-JP rows so JP-duplicate rows never leak items.)
         if table == "F_UNIT_MST":
             for fk_col, fk_table in (
                 ("rZhG3M4b", "F_NV_SHIFT_MST"),
@@ -1384,7 +1215,6 @@ def compute_closure(gl_by_table, target_prefixes, target_unit_ids, collision_pre
 
 
 def merge_table(table, gl_by_table, reached, jp_rows, ability_map, text_gl=True, jp_vc_ids=None):
-    """Return (merged_rows, added, skipped_dup) for a non-ability table."""
     jp_keys = {row_key(table, r) for r in jp_rows}
     align_to_jp = bool(jp_rows) and (table in LEAF_DEP_TABLES or table == "F_OVER_DRIVE_MST")
     jp_cols = list(jp_rows[0].keys()) if align_to_jp else None
@@ -1428,7 +1258,6 @@ def align_ability_row(gl_row, jp_cols, new_id=None):
     out[JP_ABILITY_EXTRA_COL] = "0"
     if new_id is not None:
         out["Ga5V42LZ"] = new_id
-    # preserve JP column order exactly
     ordered = {}
     for col in jp_cols:
         ordered[col] = out.get(col, "0" if col == JP_ABILITY_EXTRA_COL else "")
@@ -1443,10 +1272,6 @@ def ability_identity(row, jp_cols):
 
 
 def merge_abilities(gl_rows, jp_rows, reached_ids, jp_cols):
-    """Port GL-only abilities + remap colliding shared abilities.
-
-    Returns (merged_rows, old_to_new, ported_new, remapped, reused, explain_rows_lookup)
-    """
     jp_by_id = {}
     for r in jp_rows:
         jp_by_id[str(r.get("Ga5V42LZ"))] = r
@@ -1491,9 +1316,6 @@ def merge_abilities(gl_rows, jp_rows, reached_ids, jp_cols):
     return merged, old_to_new, len(ported), remapped, reused
 
 
-# --------------------------------------------------------------------------- #
-# JP Korean base loader (mst_ko + jp_mst_ko_patch.json) & GL text/KO overlay
-# --------------------------------------------------------------------------- #
 GL_FTEXT_FILES = (
     "F_TEXT_UNITS_NAME.ndjson",
     "F_TEXT_JOB_NAME.ndjson",
@@ -1550,12 +1372,6 @@ def clean_internal_suffix(name):
 
 
 def safe_master_text(text, is_param_msg=False):
-    """Sanitize master string values to match apply_ko_names.safe() + native JSON reader.
-
-    Replaces ASCII double quotes with curly quotes, backslashes with fullwidth
-    reverse solidus, and raw line breaks with ``<br>``. When ``is_param_msg``
-    is True, also escapes ``Ha9G5sCS`` delimiter characters (``, : @ &``).
-    """
     if not isinstance(text, str):
         return ""
     s = text.replace("\xa0", " ").replace("\uf8f0", " ")
@@ -1583,11 +1399,6 @@ def make_rid(category, source):
 
 
 def load_jp_base_tables(tables, masters, ko_mst_dir, patch_path, tokens):
-    """Load JP base tables preferring Korean ``mst_ko/Ver*_<token>.dat`` + ``jp_mst_ko_patch.json``.
-
-    Falls back to ``mst_decoded/<table >.ndjson`` only for non-text tables absent
-    from ``mst_ko``.
-    """
     ko_dats = {}
     if ko_mst_dir and ko_mst_dir.is_dir():
         for p in ko_mst_dir.glob("Ver*_*.dat"):
@@ -1639,7 +1450,6 @@ def load_jp_base_tables(tables, masters, ko_mst_dir, patch_path, tokens):
 
 
 def load_ftext_bundle(text_dir):
-    """Load GL ``F_TEXT_*.ndjson`` files for official English normalization."""
     ft = {}
     if not text_dir or not text_dir.is_dir():
         raise SystemExit(f"GL F_TEXT directory not found: {text_dir}")
@@ -1661,15 +1471,6 @@ def load_ftext_bundle(text_dir):
 
 
 def load_ko_overlay(ko_dir):
-    """Load GL Korean translation overlay bundle from ``ko_dir``.
-
-    Merges in order:
-    1. ``glossary_ko.json`` (missing jobs, param msgs, VC conds, titles, categories)
-    2. ``pretranslated_ko.json`` (tables, placeholder_clears, by_translation_id)
-    3. ``names_shard*_ko.json`` (by_en / tables / by_translation_id)
-    4. ``desc_shard*_ko.json`` (by_en / tables / by_translation_id; lore shard4 last)
-    5. ``translated_ko.json`` (unified full merge; highest priority)
-    """
     overlay = {
         "loaded_files": [],
         "glossary": {},
@@ -1763,12 +1564,6 @@ def load_ko_overlay(ko_dir):
 
 
 def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_enabled=True):
-    """Normalize GL-origin rows via ``F_TEXT_*.ndjson`` and apply optional KO overlay.
-
-    Never touches JP-origin rows. Returns ``(en_unit_names, stats)`` where
-    ``en_unit_names[final_uid]`` is the clean official English unit name used
-    for seasonal banner classification.
-    """
     ab_new_to_old = {str(new): str(old) for old, new in ability_old_to_new.items()}
     glossary = ko_overlay.get("glossary") or {}
     table_ko = ko_overlay.get("tables") or {}
@@ -1862,7 +1657,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
                 continue
             yield row, ":".join(rk_tuple)
 
-    # 1. F_UNIT_MST
     for row, final_rk in gl_rows_of("F_UNIT_MST"):
         final_uid = str(row["3HriTp6B"])
         orig_uid = unmap_prefix_value(final_uid)
@@ -1876,7 +1670,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
         if "cnLF6Cz1" in row:
             row["cnLF6Cz1"] = safe_master_text(re.sub(r"\s*\(GL\)$", "", val))
 
-    # 2. F_UNIT_EXPLAIN_MST
     ue_specs = (
         ("fYhnz5N9", "F_TEXT_UNIT_DESCRIPTION.ndjson", "MST_UNIT_EXPLAIN_DESCRIPTION_"),
         ("J5QKLzW7", "F_TEXT_UNIT_FUSION.ndjson", "MST_UNIT_EXPLAIN_FUSION_"),
@@ -1893,7 +1686,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
             en_val = resolve_ftext(ft_file, pref + orig_uid, row.get(col, ""))
             row[col] = pick_value("F_UNIT_EXPLAIN_MST", final_rk, col, en_val, "lore_quotes")
 
-    # 3. F_JOB_MST
     for row, final_rk in gl_rows_of("F_JOB_MST"):
         jid = str(row["IWv3u1xX"])
         en_val = resolve_ftext("F_TEXT_JOB_NAME.ndjson", "MST_JOB_NAME_" + jid, row.get("G4L0YIB2", ""))
@@ -1908,7 +1700,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
                 continue
         row["G4L0YIB2"] = pick_value("F_JOB_MST", final_rk, "G4L0YIB2", en_val, "jobs")
 
-    # 4. F_EQUIP_ITEM_MST & F_EQUIP_ITEM_EXPLAIN_MST
     for row, final_rk in gl_rows_of("F_EQUIP_ITEM_MST"):
         eid = str(row["J1YX9kmM"])
         en_val = resolve_ftext("F_TEXT_ITEM_EQUIP_NAME.ndjson", "MST_EQUIP_ITEM_NAME_" + eid, row.get("G4L0YIB2", ""))
@@ -1928,7 +1719,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
             en_val = resolve_ftext(ft_file, pref + eid, row.get(col, ""))
             row[col] = pick_value("F_EQUIP_ITEM_EXPLAIN_MST", final_rk, col, en_val, "items_vc")
 
-    # 5. F_MATERIA_MST
     for row, final_rk in gl_rows_of("F_MATERIA_MST"):
         mid = str(row["H5jBL0Vf"])
         en_val = resolve_ftext("F_TEXT_MATERIA_NAME.ndjson", "MST_MATERIA_NAME_" + mid, row.get("G4L0YIB2", ""))
@@ -1937,7 +1727,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
         if "cnLF6Cz1" in row:
             row["cnLF6Cz1"] = val
 
-    # 6. F_MAGIC_MST & F_MAGIC_EXPLAIN_MST
     for row, final_rk in gl_rows_of("F_MAGIC_MST"):
         mid = str(row["QV1HE7Wq"])
         en_val = resolve_ftext("F_TEXT_MAGIC_NAME.ndjson", "MST_MAGIC_NAME_" + mid, row.get("G4L0YIB2", ""))
@@ -1948,7 +1737,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
         en_val = resolve_ftext("F_TEXT_MAGIC_EXPLAIN_SHORT.ndjson", "MST_MAGIC_SHORTDESCRIPTION_" + mid, row.get("T7aEx3Mj", ""))
         row["T7aEx3Mj"] = pick_value("F_MAGIC_EXPLAIN_MST", final_rk, "T7aEx3Mj", en_val, "mechanics")
 
-    # 7. F_ABILITY_MST & F_ABILITY_EXPLAIN_MST (lookup F_TEXT using pre-remap orig_aid!)
     for row, final_rk in gl_rows_of("F_ABILITY_MST"):
         final_aid = str(row["Ga5V42LZ"])
         orig_aid = ab_new_to_old.get(final_aid, final_aid)
@@ -1963,7 +1751,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
         en_val = resolve_ftext("F_TEXT_ABILITY_EXPLAIN_SHORT.ndjson", "MST_ABILITY_SHORTDESCRIPTION_" + orig_aid, row.get("T7aEx3Mj", ""))
         row["T7aEx3Mj"] = pick_value("F_ABILITY_EXPLAIN_MST", final_rk, "T7aEx3Mj", en_val, "mechanics")
 
-    # 8. F_LIMITBURST_MST & F_LIMITBURST_LV_MST
     for row, final_rk in gl_rows_of("F_LIMITBURST_MST"):
         orig_lbid = unmap_prefix_value(str(row["PR2HIc71"]))
         en_name = resolve_ftext("F_TEXT_LIMIT_BURST_NAME.ndjson", "MST_LIMITBURST_NAME_" + orig_lbid, row.get("G4L0YIB2", ""))
@@ -1978,7 +1765,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
         if "Ha9G5sCS" in row:
             row["Ha9G5sCS"] = resolve_param_msgs("F_LIMITBURST_LV_MST", final_rk, row["Ha9G5sCS"])
 
-    # 9. F_NV_EX_CLASS_UP_MST
     for row, final_rk in gl_rows_of("F_NV_EX_CLASS_UP_MST"):
         orig_id = unmap_prefix_value(str(row["JPW8Vs40"]))
         lv = str(row["f8vk4JrD"])
@@ -1986,7 +1772,29 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
             en_val = resolve_ftext("F_TEXT_NV_UNIT_CLASS_UP.ndjson", f"MST_NV_CLASS_UP_{orig_id}_{lv}", row.get("q4mpoKz2", ""))
             row["q4mpoKz2"] = pick_value("F_NV_EX_CLASS_UP_MST", final_rk, "q4mpoKz2", en_val, "lore_quotes")
 
-    # 10. F_VISION_CARD_MST, F_VISION_CARD_EXPLAIN_MST, F_VISION_CARD_ABILITY_ACT_COND_MST
+    ex_lines = {}
+    for row in merged.get("F_NV_EX_CLASS_UP_MST", []):
+        uid = str(row.get("JPW8Vs40") or "").strip()
+        lv = str(row.get("f8vk4JrD") or "").strip()
+        text = row.get("q4mpoKz2")
+        if uid and lv and isinstance(text, str) and text.strip():
+            ex_lines.setdefault(uid, {})[lv] = text
+    unit_forms = {str(r.get("3HriTp6B") or "").strip(): r for r in merged.get("F_UNIT_MST", [])}
+    evo_filled = 0
+    for row, _ in gl_rows_of("F_UNIT_EXPLAIN_MST"):
+        if str(row.get("SAh4cnW2") or "").strip():
+            continue
+        uid = str(row.get("3HriTp6B") or "").strip()
+        form = unit_forms.get(uid) or {}
+        for key in (uid, str(form.get("JPW8Vs40") or "").strip(), str(form.get("woghJa61") or "").strip()):
+            lines = ex_lines.get(key) or {}
+            text = next((lines[lv] for lv in ("3", "2", "1") if lines.get(lv)), "")
+            if text:
+                row["SAh4cnW2"] = text
+                evo_filled += 1
+                break
+    stats["unit_explain_evo_filled"] = evo_filled
+
     gl_vc_final_names = {}
     for row, final_rk in gl_rows_of("F_VISION_CARD_MST"):
         final_vid = str(row["5giCMUd2"])
@@ -2047,19 +1855,33 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
             row["6uvHX2JG"] = safe_master_text(e_ko)
             row["rmhN3X5F"] = safe_master_text(s_ko)
 
-    # 11. F_SUBLIMATION_RECIPE_MST
+    explain_by_id = {}
+    for row in merged.get("F_ABILITY_EXPLAIN_MST", []):
+        text = row.get("T7aEx3Mj")
+        if isinstance(text, str) and text.strip():
+            explain_by_id.setdefault(str(row.get("Ga5V42LZ") or "").strip(), text)
+    for row in merged.get("F_MAGIC_EXPLAIN_MST", []):
+        text = row.get("T7aEx3Mj")
+        if isinstance(text, str) and text.strip():
+            explain_by_id.setdefault(str(row.get("QV1HE7Wq") or "").strip(), text)
+    sub_filled = {"oV3yjI6u": 0, "47s39AqP": 0}
     for row, final_rk in gl_rows_of("F_SUBLIMATION_RECIPE_MST"):
         orig_sid = unmap_prefix_value(str(row["SJ56uhz2"]))
-        for col, pref in (
-            ("oV3yjI6u", "MST_SUBLIMATION_BEFORE_EXPLAIN_"),
-            ("47s39AqP", "MST_SUBLIMATION_AFTER_EXPLAIN_"),
+        for col, pref, id_col in (
+            ("oV3yjI6u", "MST_SUBLIMATION_BEFORE_EXPLAIN_", "hxu12ZFS"),
+            ("47s39AqP", "MST_SUBLIMATION_AFTER_EXPLAIN_", "Q1n9iYgz"),
         ):
             if col not in row:
                 continue
             en_val = resolve_ftext("F_TEXT_SUBLIMATION_EXPLAIN.ndjson", pref + orig_sid, row.get(col, ""))
             row[col] = pick_value("F_SUBLIMATION_RECIPE_MST", final_rk, col, en_val, "mechanics")
+            if not str(row[col] or "").strip():
+                fallback = explain_by_id.get(str(row.get(id_col) or "").strip())
+                if fallback:
+                    row[col] = fallback
+                    sub_filled[col] += 1
+    stats["sublimation_filled"] = sub_filled
 
-    # 12. F_GAME_TITLE_MST & F_UNIT_SUB_CATEGORY_MST
     for row, final_rk in gl_rows_of("F_GAME_TITLE_MST"):
         tid = str(row["taQ69cIx"])
         en_val = resolve_ftext("F_TEXT_GAME_TITLE_NAME.ndjson", "MST_GAME_TITLE_NAME_" + tid, row.get("G4L0YIB2", ""))
@@ -2074,7 +1896,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
             en_val = sub_cats_gloss[cid].get("en", "")
         row["G4L0YIB2"] = pick_value("F_UNIT_SUB_CATEGORY_MST", final_rk, "G4L0YIB2", en_val, "system")
 
-    # 13. F_ITEM_MST & F_ITEM_EXPLAIN_MST
     for row, final_rk in gl_rows_of("F_ITEM_MST"):
         iid = str(row["tL6G9egd"])
         en_val = resolve_ftext("F_TEXT_ITEM_NAME.ndjson", "MST_ITEM_NAME_" + iid, row.get("G4L0YIB2", ""))
@@ -2091,7 +1912,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
             en_val = resolve_ftext(ft_file, pref + iid, row.get(col, ""))
             row[col] = pick_value("F_ITEM_EXPLAIN_MST", final_rk, col, en_val, "items_vc")
 
-    # 14. F_FIELD_EFFECT_MST
     for row, final_rk in gl_rows_of("F_FIELD_EFFECT_MST"):
         fid = str(row["Kj4V1iGe"])
         for col, ft_file, pref in (
@@ -2103,7 +1923,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
             en_val = resolve_ftext(ft_file, pref + fid, row.get(col, ""))
             row[col] = pick_value("F_FIELD_EFFECT_MST", final_rk, col, en_val, "mechanics")
 
-    # 15. F_PROCESS_TYPE_MST & F_PROCESS_PASSIVE_TYPE_MST
     for row, final_rk in gl_rows_of("F_PROCESS_TYPE_MST"):
         pid = str(row["apws18uk"])
         en_val = resolve_ftext("F_TEXT_PROCESS_TYPE_EXPLAIN_LONG.ndjson", "MST_PROCESS_TYPE_EXPLAIN_LONG_" + pid, row.get("VC9F3eJn", ""))
@@ -2119,7 +1938,6 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
 
 
 def _check_updater_destination(name):
-    """Mirror Android DataPack.destination() and iOS ios_updater.m exv_zip_destination()."""
     if not name or "\\" in name or name.startswith("/") or ":" in name:
         return False
     parts = name.split("/")
@@ -2152,15 +1970,11 @@ def _updater_target_path(name):
     return None
 
 
-# --------------------------------------------------------------------------- #
-# Banner / overlay updates
-# --------------------------------------------------------------------------- #
 def classify_banner(prefix, title, name):
     return GR.classify_gl_banner(prefix, title, name)
 
 
 def update_gacha(base, banner_units, rarity_by_uid=None):
-    """Append ported units to banner pools (79 banners preserved)."""
     import copy
 
     gacha = copy.deepcopy(base)
@@ -2240,9 +2054,6 @@ def update_nv_cards(base, mapping):
     return out
 
 
-# --------------------------------------------------------------------------- #
-# Main pipeline
-# --------------------------------------------------------------------------- #
 def main():
     ap = argparse.ArgumentParser(description="Port GL 155 units into the JP offline client")
     ap.add_argument("--pilot", action="store_true", help="port only the 3 pilot units")
@@ -2299,7 +2110,6 @@ def main():
     masters = Masters(decoded)
     tokens = token_manifest()
 
-    # ---- load GL / JP tables (JP prefers Korean mst_ko + jp_mst_ko_patch.json)
     log("[1/9] loading GL + JP master tables (JP base: mst_ko + jp_mst_ko_patch.json)")
     gl = {table: masters.rows(table, gl=True) for table in PORT_TABLES}
     jp, jp_sources = load_jp_base_tables(PORT_TABLES, masters, ko_mst_dir, patch_path, tokens)
@@ -2308,7 +2118,6 @@ def main():
     log(f"      JP bases: {ko_base_cnt} from mst_ko, {nd_base_cnt} from mst_decoded (total {len(PORT_TABLES)})")
     log("      " + ", ".join(f"{t}:{len(gl[t])}/{len(jp[t])}" for t in list(PORT_TABLES)[:6]) + " ...")
 
-    # ---- GL-only Vision Card ids (all 108 in full mode; pilot units' official VCs in pilot mode)
     vc_gl = {str(r.get("5giCMUd2")) for r in gl["F_VISION_CARD_MST"]}
     vc_jp = {str(r.get("5giCMUd2")) for r in jp["F_VISION_CARD_MST"]}
     all_gl_only_vcs = vc_gl - vc_jp
@@ -2323,7 +2132,6 @@ def main():
         gl_only_vcs = set(all_gl_only_vcs)
     log(f"[2/9] GL-only vision cards: {len(gl_only_vcs)} (all id-diff {len(all_gl_only_vcs)})")
 
-    # ---- closure ------------------------------------------------------------
     log("[3/9] computing dependency closure")
     reached = compute_closure(gl, selected_prefixes, selected_unit_ids,
                               set(collision_prefixes), gl_only_vcs)
@@ -2332,7 +2140,6 @@ def main():
               "F_VISION_CARD_MST"):
         log(f"      reached {t}: {len(reached.get(t, ()))}")
 
-    # ---- ability remap ------------------------------------------------------
     log("[4/9] resolving ability PK collisions")
     jp_ability_cols = list(jp["F_ABILITY_MST"][0].keys())
     reached_ability_ids = set()
@@ -2342,7 +2149,6 @@ def main():
     merged_ability, ability_old_to_new, ability_ported, ability_remapped, ability_reused = \
         merge_abilities(gl["F_ABILITY_MST"], jp["F_ABILITY_MST"], reached_ability_ids, jp_ability_cols)
     ability_map = make_token_replacer(ability_old_to_new)
-    # rewrite ability references inside the ported ability rows themselves
     jp_ability_keys = {row_key("F_ABILITY_MST", r) for r in jp["F_ABILITY_MST"]}
     merged_ability = [
         (dict(r) if row_key("F_ABILITY_MST", r) in jp_ability_keys
@@ -2353,7 +2159,6 @@ def main():
     log(f"      abilities reached={len(reached_ability_ids)} ported={ability_ported} "
         f"remapped={ability_remapped} reused={ability_reused}")
 
-    # ---- merge non-ability tables ------------------------------------------
     log("[5/9] merging dependency tables")
     merged = {}
     merge_stats = {}
@@ -2367,9 +2172,6 @@ def main():
         merged[table] = rows
         merge_stats[table] = {"added": added, "skipped": skipped, "rows": len(rows)}
 
-    # ability explain table follows the ability remap; synthesize rows for any
-    # ported GL ability absent from GL raw F_ABILITY_EXPLAIN_MST (e.g. 911768,
-    # 911835) so localize_gl_tables populates them via F_TEXT_ABILITY_EXPLAIN_SHORT.
     explain_jp_cols = list(jp["F_ABILITY_EXPLAIN_MST"][0].keys()) if jp["F_ABILITY_EXPLAIN_MST"] else ["Ga5V42LZ", "T7aEx3Mj"]
     explain_by_id = {str(r.get("Ga5V42LZ")): r for r in gl["F_ABILITY_EXPLAIN_MST"]}
     ability_explain_new = []
@@ -2405,7 +2207,6 @@ def main():
                                             "synthesized": synth_ability_explains,
                                             "rows": len(merged["F_ABILITY_EXPLAIN_MST"])}
 
-    # ---- schema alignment: F_UNIT_SUB_CATEGORY_MST / F_GAME_TITLE -------------
     log("[6/9] schema alignment (sub-category + game-title)")
     sub_jp_cols = list(jp["F_UNIT_SUB_CATEGORY_MST"][0].keys())
     sub_default = "0"
@@ -2428,7 +2229,6 @@ def main():
     merged["F_UNIT_SUB_CATEGORY_MST"] = sub_rows
     merge_stats["F_UNIT_SUB_CATEGORY_MST"] = {"added": sub_added, "rows": len(sub_rows)}
 
-    # game titles: remap/merge + add referenced new titles
     title_jp_cols = list(jp["F_GAME_TITLE_MST"][0].keys()) if jp["F_GAME_TITLE_MST"] else ["taQ69cIx", "G4L0YIB2", "z2q6CaZt", "0HUPxDf1"]
     title_rows = list(jp["F_GAME_TITLE_MST"])
     title_have = {str(r.get("taQ69cIx")) for r in title_rows}
@@ -2452,7 +2252,6 @@ def main():
     merged["F_GAME_TITLE_MST"] = title_rows
     merge_stats["F_GAME_TITLE_MST"] = {"added": title_added, "rows": len(title_rows)}
 
-    # F_JOB_MST: synthesize rows for GL jobs missing even from GL F_JOB_MST (9079, 9080)
     job_jp_cols = list(jp["F_JOB_MST"][0].keys()) if jp["F_JOB_MST"] else ["IWv3u1xX", "G4L0YIB2"]
     job_rows = list(merged["F_JOB_MST"])
     job_have = {str(r.get("IWv3u1xX")) for r in job_rows}
@@ -2478,8 +2277,6 @@ def main():
     merge_stats["F_JOB_MST"]["rows"] = len(job_rows)
     assert ported_job_refs <= job_have, f"unresolved F_JOB_MST refs: {sorted(ported_job_refs - job_have)}"
 
-    # F_ITEM_MST & F_ITEM_EXPLAIN_MST: port GL-only items referenced by actual ported
-    # (non-JP) rows in sacrifice/EX-class-up/class-up/sublimation/unit tables.
     item_jp_cols = list(jp["F_ITEM_MST"][0].keys())
     item_ex_jp_cols = list(jp["F_ITEM_EXPLAIN_MST"][0].keys())
     item_rows = list(jp["F_ITEM_MST"])
@@ -2535,7 +2332,6 @@ def main():
     merge_stats["F_ITEM_MST"] = {"added": item_added, "rows": len(item_rows)}
     merge_stats["F_ITEM_EXPLAIN_MST"] = {"added": item_ex_added, "rows": len(item_ex_rows)}
 
-    # F_ICON_MST: port every GL icon row referenced by 0HUPxDf1 across all ported tables
     icon_jp_cols = list(jp["F_ICON_MST"][0].keys()) if jp["F_ICON_MST"] else ["0HUPxDf1", "G4L0YIB2", "qtkvrS60"]
     icon_rows = list(jp["F_ICON_MST"])
     icon_have = {str(r.get("0HUPxDf1")) for r in icon_rows}
@@ -2577,7 +2373,6 @@ def main():
         f"F_MAGIC_EXPLAIN_MST: +{merge_stats['F_MAGIC_EXPLAIN_MST']['added']}, "
         f"F_ICON_MST: +{icon_added} (refs={len(needed_icon_ids)})")
 
-    # ---- GL official English normalization (F_TEXT) + KO translation overlay
     log("[6b/9] normalizing GL text (F_TEXT) + applying KO overlay")
     ftext = load_ftext_bundle(text_dir)
     ko_overlay = load_ko_overlay(args.ko_dir) if ko_enabled else load_ko_overlay(None)
@@ -2586,9 +2381,10 @@ def main():
     )
     log(f"      loaded KO files: {loc_stats['loaded_files'] or '(none)'}")
     log(f"      ko_fields={loc_stats['ko_fields_applied']}, en_normalized={loc_stats['en_fields_normalized']}, "
-        f"placeholders_cleared={loc_stats['placeholders_cleared']}, param_msgs={loc_stats['param_msgs_resolved']}")
+        f"placeholders_cleared={loc_stats['placeholders_cleared']}, param_msgs={loc_stats['param_msgs_resolved']}, "
+        f"evo_filled={loc_stats['unit_explain_evo_filled']}, "
+        f"sublimation_filled={loc_stats['sublimation_filled']}")
 
-    # ---- F_RESOURCE_MST: register new CPKs ---------------------------------
     log("[7/9] packing CPK assets and registering resources")
     unit_files = scan_unit_assets(selected_prefixes)
     unit_files.sort(key=lambda m: _cri_toc_key(m["dir"], remap_prefix_value(m["name"])))
@@ -2597,10 +2393,6 @@ def main():
     def remap_filename(name):
         return remap_prefix_value(name)
 
-    # Resolve duplicate target names.  The 32 collisions are all the 4010142
-    # (Abigail GL) files shipped twice: an older `Ver2_*` bundle and a newer
-    # `Ver51_*_sg_*` bundle.  Keep the newer/larger body so the CPK is unique
-    # and carries the current art (never the stale stub).
     unit_source_files = len(unit_files)
     unit_by_name = {}
     unit_order = []
@@ -2629,9 +2421,6 @@ def main():
     ]
     assert not missing_unit_icons, f"missing unit icon/ills in unit32.cpk: {missing_unit_icons[:5]}"
 
-    # Vision cards: scan ALL ported F_VISION_CARD_MST rows' pre-remap art IDs and
-    # rename collision prefixes (4010085/86/87 -> 4010201/02/03) so filenames
-    # match the remapped efb6J8AZ values in F_VISION_CARD_MST.
     jp_vc_keys = {row_key("F_VISION_CARD_MST", r) for r in jp["F_VISION_CARD_MST"]}
     ported_vc_rows = [r for r in merged["F_VISION_CARD_MST"]
                       if row_key("F_VISION_CARD_MST", r) not in jp_vc_keys]
@@ -2672,7 +2461,6 @@ def main():
     log(f"      vision card members: {len(vc_pack)} "
         f"({sum(len(t[2]) for t in vc_pack)/1e6:.1f} MB)")
 
-    # GL icon CPKs (item_gl.cpk for ability/equip/materia/magic, series_gl.cpk for game title logos)
     icon_fn_by_id = {str(r.get("0HUPxDf1")): str(r.get("qtkvrS60", ""))
                      for r in merged["F_ICON_MST"]}
     jp_icon_files = jp_existing_icon_files()
@@ -2701,7 +2489,6 @@ def main():
         (out / "flat" / m["name"]).write_bytes(m["body"])
     log(f"      CG LB movie cpks: {len(lb_movies)}")
 
-    # GL 9.0.0 Morale Bar UI assets (ui_ko/morale/ + flat/ui_ko/morale/)
     morale_ui_assets = extract_morale_ui_assets()
     morale_ui_dir = out / "ui_ko" / "morale"
     morale_flat_dir = out / "flat" / "ui_ko" / "morale"
@@ -2713,7 +2500,6 @@ def main():
     log(f"      morale UI assets: {len(morale_ui_assets)} files "
         f"({sum(len(b) for b in morale_ui_assets.values()) / 1024:.1f} KB)")
 
-    # register resources
     res_rows = list(merged.get("F_RESOURCE_MST", jp["F_RESOURCE_MST"]))
     res_have = {str(r.get("pJ56sAEo")) for r in res_rows}
     unit_ids_res = [int(r["9ZCEWn0z"]) for r in res_rows if str(r.get("9ZCEWn0z", "")).isdigit()]
@@ -2756,9 +2542,6 @@ def main():
     for m in lb_movies:
         add_resource(m["name"], 101524, "unit")
 
-    # BGM rows reached through the closure (e.g. 9000543 bgm_pe1_Kyrie.acb) must
-    # ship their .acb or they become dangling resources.  Pull the GL release
-    # copy; if a file is absent, drop the row and clear its VC explain ref.
     jp_res_ids = {str(r.get("9ZCEWn0z")) for r in jp["F_RESOURCE_MST"]}
     new_bgm_names = sorted({
         str(r.get("pJ56sAEo")) for r in res_rows
@@ -2787,7 +2570,6 @@ def main():
     res_stat["added"] = res_stat.get("added", 0) + res_added
     res_stat["rows"] = len(res_rows)
 
-    # ---- assertions: no residue -------------------------------------------
     log("[8/9] verifies (prefix / ability / text residue, JP preservation)")
     ported_tables = set(PORT_TABLES)
     old_prefix_residue = []
@@ -2801,7 +2583,7 @@ def main():
         check_ability = table in ABILITY_REF_TABLES
         for row in merged.get(table, []):
             if row_key(table, row) in jp_keys:
-                continue  # untouched JP-origin row
+                continue
             for col, value in row.items():
                 if not isinstance(value, str) or not value:
                     continue
@@ -2810,7 +2592,7 @@ def main():
                     for part in value.split(","):
                         segs = part.split(":")
                         if len(segs) >= 2 and segs[0].strip() == "27" and segs[1].strip() in vc_jp:
-                            continue  # JP official VC id (e.g. 27:401008701) must stay unremapped
+                            continue
                         ptoks = NUM_RE.findall(part)
                         if any(
                             (len(t) in (7, 8, 9) and t[:7] in PREFIX_REMAP)
@@ -2840,7 +2622,6 @@ def main():
     log(f"      prefix residue=0, ability residue=0, placeholder=0, MST_key=0, "
         f"unsafe_chars=0, ability remaps={len(ability_old_to_new)}")
 
-    # verify GL-only VCs: exact count, no ghost 401020301, [GL] suffix consistent across MST & EXPLAIN
     vc_ids_merged = {str(r.get("5giCMUd2")) for r in merged["F_VISION_CARD_MST"]}
     assert "401020301" not in vc_ids_merged, "ghost remapped JP VC 401020301 leaked into F_VISION_CARD_MST"
     assert len(ported_vc_rows) == len(gl_only_vcs), (
@@ -2866,7 +2647,6 @@ def main():
     ]
     assert not bad_vce_names, f"GL VC name mismatch in F_VISION_CARD_EXPLAIN_MST: {bad_vce_names[:5]}"
 
-    # every selected unit id present as a ported GL row with clean (GL) suffix
     jp_unit_keys = {row_key("F_UNIT_MST", r) for r in jp["F_UNIT_MST"]}
     ported_unit_rows = [r for r in merged["F_UNIT_MST"]
                         if row_key("F_UNIT_MST", r) not in jp_unit_keys]
@@ -2880,7 +2660,6 @@ def main():
     ]
     assert not bad_unit_names, f"internal unit suffix residue: {bad_unit_names[:5]}"
 
-    # verify 0 dangling refs for the 3 newly added tables
     merged_job_ids = {str(r.get("IWv3u1xX")) for r in merged["F_JOB_MST"]}
     dangling_jobs = {
         str(r.get("IWv3u1xX", "")).strip() for r in ported_unit_rows
@@ -2917,7 +2696,6 @@ def main():
             f"missing VC grow ({r.get('aU3o2D4t')}, {r.get('uk6Wh8mw')}) for {r.get('5giCMUd2')}"
         )
 
-    # ---- write merged ndjson ----------------------------------------------
     static_out = out / "static" / "mst_decoded"
     written_tables = []
     for table in PORT_TABLES:
@@ -2927,7 +2705,6 @@ def main():
         dump_ndjson(static_out / (table + ".ndjson"), rows)
         written_tables.append(table)
 
-    # ---- re-encode master .dat files --------------------------------------
     dat_files = jp_dat_files()
     mst_out = out / "mst"
     encoded = []
@@ -2954,7 +2731,6 @@ def main():
                                 "sha256": sha256_bytes(data)}
     log(f"      re-encoded {len(encoded)} .dat masters (all round-trip exact)")
 
-    # ---- translation source ------------------------------------------------
     log("[9/9] writing overlays + translation source + pack")
     text_fields = {
         "F_UNIT_MST": ["G4L0YIB2"],
@@ -2998,7 +2774,6 @@ def main():
     (out / "gl_ko_translation_source.json").write_text(
         json.dumps(tr, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    # ---- overlays -----------------------------------------------------------
     base_gacha = json.loads((_ENGINE_OVERLAY / "gacha_authored.json").read_text(encoding="utf-8"))
     base_banner_art_path = _ENGINE_OVERLAY / "jp_banner_art.json"
     if not base_banner_art_path.exists():
@@ -3011,7 +2786,6 @@ def main():
         nv_src = _ENGINE_OVERLAY / "nv_vision_cards.json"
     base_nv = json.loads(nv_src.read_text(encoding="utf-8")) if nv_src.exists() else {"_meta": {}, "units": {}}
 
-    # unit names map: base JP 3,512 (prefer worktree overlay for latest KO patches) + ported GL 427
     names_src = ROOT / "build" / "engine_overlay" / "jp_unit_names_ko.json"
     if not names_src.exists():
         names_src = _ENGINE_OVERLAY / "jp_unit_names_ko.json"
@@ -3026,8 +2800,6 @@ def main():
     (out / "overlay" / "jp_unit_names_ko.json").write_text(
         json.dumps(merged_unit_names, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    # per-character classification (ported GL rows only; the JP rows already
-    # sit in the authored banners and must not be re-added)
     orig_title_by_uid = {}
     for row in gl["F_UNIT_MST"]:
         uid = remap_prefix_value(str(row.get("3HriTp6B")))
@@ -3052,7 +2824,6 @@ def main():
     banner_units = defaultdict(set)
     for p, info in unit_char.items():
         banner = classify_banner(p, info["title"], info["en_name"])
-        # Base summonable unit id (lowest rarity / lowest id, matching JP gacha_authored.json)
         rep_id = min(info["ids"], key=lambda u: (rarity_by_uid.get(u, 99), u))
         banner_units[banner].add(rep_id)
         banner_units[BANNER_ALL].add(rep_id)
@@ -3076,9 +2847,6 @@ def main():
         f"nva_removed={gacha_manifest['nva_removed_category_count']}, "
         f"season_art={gacha_manifest['season_art_entries']}")
 
-    # Collect active ko/season_art/*.png files referenced by jp_banner_art.json (118 files = 59 pairs)
-    # so jpkr-gl-units-r1.zip delivers every new/updated banner PNG directly to
-    # files/exvius/data/static/client/files/ko/season_art/ via DataPack.destination().
     season_art_prefix = GR.DEVICE_SEASON_ART_REL + "/"
     season_art_files = sorted({
         str(v["path"])[len(season_art_prefix):]
@@ -3099,10 +2867,6 @@ def main():
             raise SystemExit(f"invalid PNG header in season_art/{fn}")
     log(f"      season_art PNGs: {len(season_art_files)} verified in {season_art_dir}")
 
-    # Collect v0.2.0 ui_ko/*.png overrides (2 legacy 640x392 detail banners + 10 40x22 role plates +
-    # 4 198x88 ticket summon popup gold buttons). Because gacha_button_{single,multi}_{1,2}.png are
-    # newly added and absent from rev10 jpkr-data-018.zip's 1,135-line ui_ko/index.txt, generate a
-    # strict superset ui_ko/index.txt (baseline 1,135 lines + morale/* 10 lines + new 4 lines = 1,149).
     legacy_dir = out / "legacy_640x392"
     if not legacy_dir.is_dir():
         legacy_dir = _DEFAULT_OUT / "legacy_640x392"
@@ -3140,7 +2904,6 @@ def main():
             raise SystemExit(f"unexpected dimensions for ui_ko/{fname}: {wh}, expected {exp_wh}")
         ui_ko_override_files.append((src, fname))
 
-    # Build strict-superset ui_ko/index.txt matching jp_ui_override.c parser (bare/rel names, LF, <=2048).
     base_data018 = ROOT / "build" / "out" / "release" / "rev10" / "jpkr-data-018.zip"
     if not base_data018.is_file():
         base_data018 = args.main_root / "build" / "out" / "release" / "rev10" / "jpkr-data-018.zip"
@@ -3181,7 +2944,6 @@ def main():
         f"(baseline {len(base_uiko_lines)} + {len(merged_uiko_index) - len(base_uiko_lines)} added)"
     )
 
-    # valid ids: use the post-remap ids of every ported unit/item/equip/materia/VC row
     kind10 = sorted({str(r.get("3HriTp6B")) for r in ported_unit_rows})
     kind20 = []
     kind21 = []
@@ -3192,7 +2954,6 @@ def main():
             rid = str(row.get(PORT_TABLES[table]))
             if rid not in jp_ids:
                 kind.append(rid)
-    # rebuild conflict list deterministically from the original ids
     new_conflict = []
     for uid in base_valid.get("conflict_units", []):
         v = uid
@@ -3210,10 +2971,6 @@ def main():
     (out / "overlay" / "jp_valid_ids.json").write_text(
         json.dumps(valid_out, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    # nv vision cards: preserve all non-ported JP entries verbatim from base_nv,
-    # and map ported GL rarity==7 (NV/NV+/NVA) units canonically from GL
-    # F_NV_EX_CLASS_UP_MST.dX6cor8j (non-9000* 27:<vc>, EX+1 priority then EX+3),
-    # falling back to base_nv for NVA units such as King Bradley (401009127).
     gl_ex_by_grp = defaultdict(dict)
     for r in gl["F_NV_EX_CLASS_UP_MST"]:
         grp = str(r.get("JPW8Vs40") or "").strip()
@@ -3265,7 +3022,6 @@ def main():
     (out / "overlay" / "nv_vision_cards.json").write_text(
         json.dumps(nv_out, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    # ---- summary ------------------------------------------------------------
     summary = {
         "mode": "pilot" if args.pilot else "full",
         "prefixes": sorted(selected_prefixes),
@@ -3323,7 +3079,6 @@ def main():
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1),
                                       encoding="utf-8")
 
-    # ---- incremental pack ---------------------------------------------------
     if not args.no_zip:
         zpath = out / "jpkr-gl-units-r1.zip"
         text_ext = (".json", ".ndjson", ".xml", ".csv", ".txt", ".py", ".fnt")
@@ -3371,10 +3126,6 @@ def main():
             for table in written_tables:
                 add_entry(z, static_out / (table + ".ndjson"),
                           "static/mst_decoded/" + table + ".ndjson")
-            # overlay/*.json and summary.json stay outside the pack: the device
-            # DataPack.destination() allowlist does not accept them (they belong
-            # to the engine bundle integration).
-        # integrity check
         with zipfile.ZipFile(zpath) as z:
             bad = z.testzip()
             if bad is not None:

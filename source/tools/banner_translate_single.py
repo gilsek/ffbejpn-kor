@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Single-banner translation following the banner-translate skill (style.json + layout_map + Nano Banana 2.1)."""
 
 from __future__ import annotations
 
@@ -36,9 +35,9 @@ NATIVE_KO_DIR = ROOT / "translations/banners-ko/native_cpk_ko"
 ARTIFACT_DIR = Path(r"C:\Users\USER\.gemini\antigravity\brain\4a2391b3-41dd-4218-842e-18ee621bfb02")
 JP_RE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 
-CANVAS_W, CANVAS_H = 1280, 720  # 16:9
-PASTE_W, PASTE_H = 1152, 432    # 1.80x oversampling of 640x240
-PASTE_X, PASTE_Y = (CANVAS_W - PASTE_W) // 2, (CANVAS_H - PASTE_H) // 2  # 64, 144
+CANVAS_W, CANVAS_H = 1280, 720
+PASTE_W, PASTE_H = 1152, 432
+PASTE_X, PASTE_Y = (CANVAS_W - PASTE_W) // 2, (CANVAS_H - PASTE_H) // 2
 
 JRPG_TONE_GUIDE = """Korean Localization Tone Guide (STRICT):
 - Use official Japanese mobile RPG (FFBE) Korean localization style: preserve Sino-Korean game terms instead of paraphrasing into casual everyday Korean (e.g., 最終日 -> 최종일, NOT 마지막 날; 高難易度 -> 고난이도; 降臨 -> 강림; 探索 -> 탐색; 期間限定 -> 기간 한정; 限定 -> 한정).
@@ -263,7 +262,6 @@ def _ko_line_em_width(line: str) -> float:
 
 
 def _ko_display_em_width(line: str, tracking: float = 0.06, stroke_margin: float = 0.35) -> float:
-    """Display game-logo Hangul em width including display tracking and heavy stroke/glow margin."""
     s = line.strip()
     base = max(1.5, _ko_line_em_width(s))
     n_gaps = max(0, len(s) - 1)
@@ -305,11 +303,6 @@ def _clamp(val: float, lo: float, hi: float) -> float:
 
 
 def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = None) -> dict:
-    """Reorganize an EN->KO banner spec from raw Latin bboxes to optical Hangul CJK layout.
-
-    Idempotent: preserves original English erase spans in `t["src_bbox"]` and recalculates
-    compact optical Korean `t["bbox"]` from `src_bbox` on every call.
-    """
     import copy
 
     out = copy.deepcopy(spec)
@@ -317,14 +310,13 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
     canvas = lm.get("canvas") or {}
     bw = float(ow or canvas.get("width") or 640)
     bh = float(oh or canvas.get("height") or 240)
-    aspect = bh / bw  # 0.375 for 640x240
+    aspect = bh / bw
 
     texts = lm.get("texts") or []
     if not texts:
         lm["layout_mode"] = "en2ko"
         return out
 
-    # Step 1: Normalize src_bbox & src_align for every item (idempotent anchor)
     src_boxes: list[dict[str, float]] = []
     src_aligns: list[str] = []
     for t in texts:
@@ -336,7 +328,6 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
         src_boxes.append(sb)
         src_aligns.append(sa)
 
-    # Identify pills & logos for horizontal adjacency detection
     pill_boxes: list[dict[str, float]] = []
     for t, sb in zip(texts, src_boxes):
         en_l = _src_text(t, "en").lower()
@@ -354,13 +345,11 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
 
     has_bottom_cta = any(sb["y"] >= 64.0 and sb["h"] <= 18.0 for sb in src_boxes)
 
-    # Check if main title stack is explicitly left-aligned next to a left character (e.g. A Frosty / Offensive!)
     left_aligned_stack = sum(
         1 for sa, sb in zip(src_aligns, src_boxes)
         if sa == "left" and sb["x"] >= 30.0 and sb["y"] >= 28.0 and sb["y"] < 68.0
     ) >= 2
 
-    # Step 2: Classify role and compute optical (h_ko, w_ko, x_ko, y_ko)
     roles: list[str] = []
     for idx, (t, sb, orig_align) in enumerate(zip(texts, src_boxes, src_aligns)):
         en = _src_text(t, "en")
@@ -369,7 +358,6 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
         tid_l = str(t.get("id", "")).lower()
         k_opt = 0.87 if _is_all_caps_en(en) else 0.78
 
-        # Role classification
         is_event_pill = en_l == "event" and sb["w"] <= 26.0 and sb["y"] < 40.0
         is_corner = (
             (
@@ -382,8 +370,6 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
         )
         is_bottom_cta = sb["y"] >= 64.0 and sb["h"] <= 18.0 and not is_corner
         is_top_cat = sb["y"] < 32.0 and sb["h"] <= 22.0 and not is_event_pill and not is_corner and len(texts) > 1
-        # Keep prominent 2-line hero titles starting at y=15..25 (like Dangerous Woman Tour, Craft Material Quest,
-        # Tomb Raider: The Great Pyramid, The Formidable Engels 2022, Halloween) as main_title, not category_ribbon.
         if is_top_cat and sb["h"] >= 19.5 and ("chamber" not in en_l and "event" not in en_l and "battle" not in en_l):
             is_top_cat = False
         is_mid_sub = (
@@ -409,7 +395,6 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
         elif is_bottom_cta or is_mid_sub:
             role = "subtitle_or_cta"
         else:
-            # Main title: decide solo_title vs 1-line vs 2-line
             ko_lines = [ln.strip() for ln in ko.splitlines() if ln.strip()] or [ko]
             if len(ko_lines) >= 2:
                 role = "main_title_2line"
@@ -426,7 +411,6 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
         roles.append(role)
         t["role"] = role
 
-        # Check horizontal adjacency to event_pill or left-side keep_logo
         adj_left_anchor = False
         if role == "category_ribbon":
             for pb in pill_boxes:
@@ -503,7 +487,6 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
                 h_line = _clamp((sh / max(1, n_lines)) * k_opt, 7.5, 9.0)
                 pad = 1.06
                 w_nat = em_max * h_line * aspect * pad
-                # Never overwrite right-side boss/reward icons if original box ended before 76%
                 right_limit = min(94.0, sx + sw + 4.0) if (sx + sw < 76.0) else 94.0
                 left_limit = max(4.0, sx - 4.0) if (sx > 18.0) else 4.0
                 w_max = max(sw, min(right_limit - left_limit, max(sw * 1.25, 64.0)))
@@ -517,7 +500,6 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
                 res_align = "center"
                 frel = round(h_line / 100.0, 3)
             else:
-                # Mid-banner secondary subtitle: strictly compact 7.5-9.0% for 2.5-2.7:1 Hero:Sub hierarchy
                 h_ko = _clamp(sh * k_opt, 7.5, 9.0)
                 w_nat = em_max * h_ko * aspect * 1.08
                 w_max = max(sw, min(86.0, sw * 1.15))
@@ -535,7 +517,6 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
                 frel = round(h_ko / 100.0, 3)
 
         elif role == "solo_title":
-            # v2 Solo Title Banner (1 text block, e.g. Clash of Wills): preserve centerpiece grandeur
             h_ko = _clamp(sh * 1.14, 28.5, 31.0)
             em_disp = _ko_display_em_width(ko, tracking=0.06, stroke_margin=0.25)
             w_nat = em_disp * h_ko * aspect * 1.00
@@ -547,7 +528,6 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
             frel = round(h_ko / 100.0, 3)
 
         elif role == "main_title_2line":
-            # v2 Stacked Hero 2-Line: ~19.0-21.0% per line (~42-45% total), min width 40%
             lines = _split_balanced_two_lines(ko)
             if "\n" not in ko and len(lines) >= 2:
                 t["ko"] = "\n".join(lines)
@@ -580,9 +560,7 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
             y_ko = cy - h_ko / 2.0
             frel = round(h_line / 100.0, 3)
 
-        else:  # main_title_1line
-            # v2 Stacked Hero 1-Line: 20.5-23.0% height (matching JP seal_room_ko 20-23.5%),
-            # display logo width factor 1.20x + 0.06em tracking + stroke margin -> 54-78% width
+        else:
             h_ko = _clamp(sh * (0.98 if _is_all_caps_en(en) else 0.94), 20.5, 23.0)
             em_disp = _ko_display_em_width(ko, tracking=0.06, stroke_margin=0.35)
             w_nat = em_disp * h_ko * aspect * 1.20
@@ -620,7 +598,6 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
         t["align"] = res_align
         t["font_size_rel"] = frel
 
-    # Step 3: Vertical breathing room enforcement between top_band, main_title, and bot_band
     top_idxs = [i for i, r in enumerate(roles) if r in ("event_pill", "category_ribbon")]
     mid_idxs = [i for i, r in enumerate(roles) if r in ("solo_title", "main_title_1line", "main_title_2line")]
     bot_idxs = [
@@ -635,7 +612,6 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
         mrole = roles[mi]
         top_lim = max((texts[i]["bbox"]["y"] + texts[i]["bbox"]["h"] for i in top_idxs), default=8.0)
         bot_lim = min((texts[i]["bbox"]["y"] for i in bot_idxs), default=92.0)
-        # Only adjust if there isn't a mid-banner secondary subtitle sitting directly below main_title
         mid_subs = [
             i for i, r in enumerate(roles)
             if r == "subtitle_or_cta" and texts[i]["bbox"]["y"] < 62.0 and texts[i]["bbox"]["y"] > mb["y"]
@@ -670,7 +646,6 @@ def reorganize_en2ko_layout(spec: dict, ow: int | None = None, oh: int | None = 
                 pad_v = 3.5 if mrole == "main_title_2line" else 4.0
                 mb["y"] = round(_clamp(ideal_y, top_lim + pad_v, max(top_lim + pad_v, bot_lim - mb["h"] - pad_v)), 2)
 
-    # Step 4: Annotate style.06_typography with v2 display-art preservation guardrail (idempotent)
     style = out.get("style")
     if isinstance(style, dict):
         typo = str(style.get("06_typography") or "").strip()
@@ -789,7 +764,6 @@ def build_single_prompt(
             + extra_line
         )
 
-    # jp2ko mode — byte-for-byte identical to the proven JP->KO pipeline
     lock_lines = []
     for t in layout_map.get("texts", []):
         cb = _to_canvas_pct_bbox(t["bbox"], ow=ow, oh=oh)
@@ -889,7 +863,6 @@ def run_single(banner_name: str, out_dir: Path) -> Path:
     bap._atomic_write_json(out_dir / f"{stem}_style.json", style)
     bap._atomic_write_json(out_dir / f"{stem}_layout_map.json", layout_map)
 
-    # Prepare 16:9 padded input
     orig_rgba = Image.open(ROOT / info["src_path"]).convert("RGBA")
     ow, oh = orig_rgba.size
     canvas = Image.new("RGBA", (CANVAS_W, CANVAS_H), (*btb.BG_RGB, 255))
@@ -1001,7 +974,6 @@ def cmd_analyze_wave(wave: str, batch_size: int = 4, model: str = "gemini-flash"
             for sub_i in range(0, len(infos), 2):
                 res.update(analyze_banners_batch(infos[sub_i : sub_i + 2], model=model))
 
-        # Retry any single missing file individually
         for n in chunk:
             if n not in res or "style" not in res[n] or "layout_map" not in res[n]:
                 res.update(analyze_banners_batch([inv[n]], model=model))
@@ -1009,7 +981,6 @@ def cmd_analyze_wave(wave: str, batch_size: int = 4, model: str = "gemini-flash"
         bap._atomic_write_json(specs_path, specs)
         print(f"[ANALYZE] {min(i + batch_size, len(pending))}/{len(pending)} done (total cached={len(specs)}/{len(files)})")
 
-    # Build glossary candidates from all analyzed texts
     ja_counts: Counter[str] = Counter()
     ja_to_ko: dict[str, Counter[str]] = defaultdict(Counter)
     for n in files:
@@ -1050,7 +1021,7 @@ class ProfileBlockedError(RuntimeError):
 def _classify_gflow_error(text: str) -> str | None:
     low = text.lower()
     if "project-not-found" in low or "/404" in low:
-        return None  # Flow migrated-host occasionally glitches 404 on a valid project; allow transient retry
+        return None
     if any(
         tok in low
         for tok in ("auth", "credit", "configurationerror", "insufficient", "login", "session expired", "not logged in")
@@ -1185,7 +1156,6 @@ def _generate_one_single(
     ko_im = btb._preserve_outer_border(orig_rgba, ko_raw)
     bap._atomic_save_png(ko_im, out_png_path)
 
-    # Deterministic untranslated check on layout_map bboxes
     jp_arr = np.array(orig_rgba.convert("RGB"), dtype=np.float32)
     ko_arr = np.array(ko_im.convert("RGB"), dtype=np.float32)
     mads = []

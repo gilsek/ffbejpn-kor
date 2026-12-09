@@ -1,13 +1,3 @@
-"""홈 「월드」 버튼의 시즌별 그림 homeBanner_02_w<월드번호>.png (166x112) 을 만든다 (2026-11-14).
-
-일판 자료에 홈용 원본이 있는 것은 4시즌 1부(homeBanner_02.png)와 5시즌(homeBanner_02_FFBE5th.png)뿐이다.
-- w5: 기존 한국어 homeBanner_02.png 그대로.
-- w7: homeBanner_02_FFBE5th.png 에서 「ワールド」만 제미나이로 지우고 「월드」를 그린다(make_home_banners.py 와 같은 글자).
-- w1/w3/w4/w6: Select World 버튼(world2.cpk new1st/new2nd/new3rd/new4th2 _off)의 시즌 글자를 제미나이로 지우고,
-  인물 쪽 166x112 를 그대로 잘라(확대 없음) 아래에 홈 배너와 같은 어두운 띠 + 「월드」를 그린다(사용자 결정).
-원본은 기기 덤프 build/out/world_icon/raw/ (build/frida/jp_cpk_dump.js). 지운 결과는 build/out/world_icon/er/ 에 남겨 다시
-부르지 않는다. usage: python -I translations/ui-ko/sprites/campaign_ui/make_world_icons.py
-"""
 import sys, io, base64, json, hashlib
 from pathlib import Path
 import numpy as np
@@ -19,8 +9,7 @@ H = Path(__file__).resolve().parent
 ROOT = H.parents[3]
 RAW, ER, OUT = ROOT / 'build/out/world_icon/raw', ROOT / 'build/out/world_icon/er', ROOT / 'build/out/world_icon'
 FONT = str(Path.home() / 'AppData/Local/Microsoft/Windows/Fonts/GmarketSansBold.otf')
-SIZE, SW, W, HT, BAND = 18, 2, 166, 112, 82          # 글자 크기·외곽선은 make_home_banners.py 와 같게, 띠는 y>=82
-# 월드 번호 -> (원본, 지울 글자, 잘라낼 왼쪽 위 좌표 또는 None=홈 배너 원본)
+SIZE, SW, W, HT, BAND = 18, 2, 166, 112, 82
 SRC = {1: ('new1st_off.png', '1st season ラピス編', (69, 7)), 3: ('new2nd_off.png', '2nd season パラデイア編', (69, 7)),
        4: ('new3rd_off.png', '3rd season 異界編', (69, 11)), 6: ('new4th2_off.png', '4th season リヴォーニア編 -2-', (159, 7)),
        7: ('homeBanner_02_FFBE5th.png', 'ワールド', None)}
@@ -44,7 +33,6 @@ def erase(name, ja):
 
 
 def band(img):
-    """홈 배너 아래 띠: y>=BAND 를 어둡게(원본 4시즌 배너 실측: 위 177 -> 띠 76 안팎), 띠 위에 2px 그라데이션."""
     a = np.array(img.convert('RGB')).astype(float)
     k = np.ones(HT); k[BAND + 1:] = 0.42; k[BAND - 1], k[BAND] = 0.80, 0.55
     dark = np.array([18.0, 18.0, 26.0])
@@ -66,7 +54,7 @@ def label(img):
 
 
 def main():
-    base = Image.open(RAW / 'homeBanner_02.png').convert('RGBA')        # 투명도(모서리) 기준
+    base = Image.open(RAW / 'homeBanner_02.png').convert('RGBA')
     made = {5: Image.open(H / 'homeBanner_02.png').convert('RGBA')}
     for w, (name, ja, crop) in SRC.items():
         e = erase(name, ja)

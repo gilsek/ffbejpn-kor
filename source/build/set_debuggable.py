@@ -1,11 +1,3 @@
-"""base.apk 매니페스트의 android:debuggable 값만 바꾼 APK 세트를 만든다.
-
-usage: python -I -X utf8 build/set_debuggable.py --source build/out/jp_shop/k1-apk --out build/out/jp_shop/k1nd-apk --value false
-- 플레이용: false. 영문판 Offline과 같다. debuggable이면 ART가 CheckJNI·디버그 모드로 돌아
-  로그인→홈 마스터 로딩(LoginScene::procStateMstLoad)이 18.1초, false면 8.5~8.9초(2026-11-10 실기기).
-- 개발용: true. run-as(표·세이브 복사)가 필요할 때. 같은 키로 서명하므로 install-multiple -r로 오가도 데이터가 남는다.
-바이너리 AndroidManifest.xml의 속성 값(4바이트)만 바꾸고, 다른 base 항목·split은 그대로인지 확인한다.
-"""
 import argparse, shutil, struct, sys, zipfile
 from pathlib import Path
 
@@ -20,9 +12,9 @@ def flip(m, value):
     pos, resmap, hits = 8, [], 0
     while pos < len(m):
         typ, _, size = struct.unpack_from('<HHI', m, pos)
-        if typ == 0x0180:                       # resource map
+        if typ == 0x0180:
             resmap = list(struct.unpack_from('<%dI' % ((size - 8) // 4), m, pos + 8))
-        elif typ == 0x0102:                     # start element
+        elif typ == 0x0102:
             astart, asize, acount = struct.unpack_from('<HHH', m, pos + 24)
             for k in range(acount):
                 a = pos + 16 + astart + k * asize

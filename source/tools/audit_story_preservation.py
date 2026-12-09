@@ -1,4 +1,3 @@
-"""Inspect story dialogue separately from speaker names and generic UI text."""
 import collections
 import csv
 import hashlib
@@ -65,7 +64,6 @@ def run(folder):
     for table, field in (('F_MAP_EVENT_MST', 'q4f9IdMs'),
                          ('F_MAP_EXT_RESOURCE_MST', 'Y4PER0gB')):
         for row in release.table(table):
-            # Types 1 and 3 are mission and dungeon. Type 2 is not assumed.
             entity = {'1': missions, '3': dungeons}.get(row['Lxj5u3WB'], {}).get(row['6uIYE15X'])
             add(entity, row.get(field, ''), table)
     for entity in list(missions.values()) + list(dungeons.values()):
@@ -129,7 +127,6 @@ def run(folder):
         all_results.append(record)
         if number % 1000 == 0:
             print(json.dumps({'scanned': number, 'total': len(targets), 'seconds': round(time.monotonic()-started)}), flush=True)
-    # Chapter links are explicitly many-to-many. Never sum them as unique totals.
     chapters = []
     chapter_ids = set(chapter_names) | set().union(*dungeon_chapters.values())
     for cid in sorted(chapter_ids, key=int):

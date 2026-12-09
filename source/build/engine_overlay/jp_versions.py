@@ -1,12 +1,8 @@
-"""JP는 버전 응답을 다운로드 지시로 해석하므로 미적용 버전만 응답한다."""
 import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 
-# 클라이언트 사본을 다시 받게 할 마스터: {표 이름: 새 버전}. 플레이용 빌드는 run-as가 안 돼 files/ 사본을 직접
-# 못 바꾸므로, 버전을 올려 클라이언트가 mst/Ver<새 버전>_<token>.dat 를 다시 받게 한다(기기 mst_ko/ 에 그 이름으로 둔다).
-# F_RESOURCE_MAP_MST 766 = 장면 없는 Rm 노드의 대체 장면 행(build/make_jp_noscene_stub.py, 2026-11-14).
 VERSION_BUMP = {'F_RESOURCE_MAP_MST': 766, 'F_MISSION_MST': 2029}
 
 
@@ -44,14 +40,13 @@ def pending_versions(spec, prefs_path, registry_path=None):
         return spec
     prefs = _load_installed_prefs(prefs_path, registry_path=registry_path)
     if prefs is None:
-        return spec  # 저장값을 읽지 못하면 원래 설치 절차 유지.
+        return spec
     rows = []
     for row in spec['c1qYg84Q']:
         if not isinstance(row, dict):
             rows.append(row)
             continue
         name, version = row.get('a4hXTIm0'), row.get('wM9AfX6I')
-        # parent 버전은 다운로드 파일이 아니라 전체 버전 메타데이터다.
         if (name in ('F_RSC_VERSION', 'F_MST_VERSION') or not isinstance(name, str)
                 or version is None or prefs.get('key' + name) != str(version)):
             rows.append(row)

@@ -1,113 +1,87 @@
-"""JP 차원의 틈새 서바이벌 이벤트 진입: SurvivalMissionEntryRequest (`cH9DnW03` = iAL25ka3.php).
-
-Installed from jp_compat.install() by ONE line (`jp_survival.install(server)`), after install_events().
-
-WHY THE CLIENT SHOWED 「로컬 게임 데이터를 불러올 수 없습니다」
-------------------------------------------------------------
-JP 11.0.0 SurvivalEntryScene::initConnect (libgame.so 0x1c571e0) builds `SurvivalMissionEntryRequest`
-and calls `GameScene::accessPhp`; the scene's `updateEvent` (0x1c57260) then opens InitialDownloadScene
-with `SurvivalResourceCommon::getDownloadMapResourceList` (0x1c575b8) and `changeNextScene` (0x1c57370)
-switches to the area scene (scene id 0x6591).  The request's reply has NO `responses.json` entry, and the
-English engine's survival step is gated by `SURVIVAL` (default "0"), so the reply spec stayed `None`:
-capture_server sends an EMPTY body and the client reports the connection error.  The shape below is the
-English engine's `ffbe_player.serve_survival` (written and verified against the English client), which
-answers exactly this request with the SurvivalEventInfo list that is the ONLY writer of the client's
-`SurvivalEventInfoList` -- the list `SurvivalUtil::isPlayingSurvivalMission(areaId)` (JP 0x1db8e84 /
-getObjectWithAreaId) reads.
-
-THE WIRE KEYS ARE THE SAME IN JP 11.0.0 (read from the JP libgame.so, not copied from Global)
-----------------------------------------------------------------------------------------------
-Every group below was checked against the JP 11.0.0 reader's own strcmp token list:
-
-  SurvivalEventInfoResponse::readParam   JP 0x1dfd2dc (0x608 B), 16 tokens:
-      pvS5A4kE, L9IAY8iW, L84eYzxv, uv60hgDW, pAwU2R6W, VjJQ51uG, m8ivD4NX, BGFw7qi4, 2oL4dNFy,
-      uwHx3jk0, XY5ZfS0w, 0dh7yRIN, 4yT7FUqj, fSxqkF10, td06MKEX, Z0EN6jSh
-  UserSurvivalInfoResponse::readParam    JP 0x1dfd964 (0x128 B), 4 tokens:
-      pvS5A4kE, 52ibRBqw, 7SPHKY1j, UbQ26oH4
-  SurvivalBattleUnitStateResponse::readParam JP 0x1dfcddc (0x290 B), token 3KJpzuC5 + the flat block
-  UserBreakThroughProgressInfoResponse::readParam JP 0x1dfdb0c (0x2f8 B), 12 tokens:
-      pvS5A4kE, L9IAY8iW, IRca7hx9, M43f8qUV, CMg9aYh2, ncDi5Hu4, eGy7QdD1, hN57axnr, Tkeh4Ly5,
-      8QfZ6NIK, m3Wghr1j, Y58ENcB4
-
-The request table is identical too (translations/reports/request_tables.json: jp1100 `cH9DnW03` /
-`nUfp8v2y` / `iAL25ka3.php` == g900), so the client-side dispatch ID already matches the engine's.
-
-WHAT IS DERIVED AND WHAT IS AUTHORED
-------------------------------------
-DERIVED: the area list. JP F_MISSION_MST has 30 missions with `gQR24kST == 13` (survival) spread over
-areas 1000..1007; each area also has F_DUNGEON_MST rows. The list is READ at install time, not typed
-(the English code's "the family, not an instance"). Area 1006 = 門松の塔NORMAL (the user's example).
-AUTHORED (no shipped table carries them): the event id/pair (11002 / 1 -- a pair the engine's own
-`ofp9t72b` SeasonEventScheduleMst reply in responses.json already serves, and 11002 is a real JP
-F_SEASON_EVENT_REWARD_MST id), the open window, and the two "no ladder" / "no banner" zeroes (legal
-empty per the English notes).
-
-WHY THE GATE ROWS ARE **NOT** SERVED HERE
------------------------------------------
-`serve_survival` also appends `0xkoNP8U` (SpDungeonCondMst) tiles. On the JP build the event archive
-(jp_event_archive / jp_compat.install_events, serve_event_gate) ALREADY serves a tile for these areas
-(e.g. 1006 is group `season1`, tab 4), and serve_event_gate runs AFTER serve_survival in the pipeline
-(ffbe_pipeline.py steps 278 vs 327). Serving our own tile would put TWO rows for the same area id in the
-replace-on-read list. The entry reply (`cH9DnW03`) never carried a gate row on the English side either
-(it is not in SURVIVAL_COND_CARRIERS), so this module serves only event/user/break/state -- exactly the
-four groups the entry reply needs, and no art name, so no null sprite-batch crash risk.
-
-CARRIERS (same set the English step used)
------------------------------------------
-  event + user lists : lEHBdOEf (boot), 6H1R9WID (routine world update), MTf2j9aK (vortex entry),
-                       cH9DnW03 (this entry request)
-  break list         : 6H1R9WID, cH9DnW03          (destroyed on arrival -> its own carrier set)
-  party state        : 6H1R9WID, cH9DnW03          (destroyed on arrival, un-gated)
-The event/user lists are re-sent in full on every carrier because the client clears them on read.
-
-NEXT STEPS IN THE SAME FAMILY (already handled by the shared engine, see build/out/survival/survival.md)
--------------------------------------------------------------------------------------------------------
-SurvivalMissionStartRequest 67tFRKyo / End 3cuPF20R / Restart p02YN1JA / Retire yW35iC40 /
-Return Ge2ZLDC1 are wired in exvius_actions_modes.HANDLERS (survival_start/end/restart/retire/return).
-They are generic: they read the same F_MISSION_MST rows (`gQR24kST == 13`), so the JP masters drive them.
-No JP overlay is installed for them; JP behaviour was NOT verified on a device (see the doc's 미확인 사항).
-"""
 import os
 
-# --- request ids -----------------------------------------------------------------------------------
-ENTRY_REQUEST = 'cH9DnW03'          # SurvivalMissionEntryRequest (JP == GL, endpoints.json)
-LIST_CARRIERS = ('lEHBdOEf', '6H1R9WID', 'MTf2j9aK', ENTRY_REQUEST)
-BREAK_CARRIERS = ('6H1R9WID', ENTRY_REQUEST)
+ENTRY_REQUEST = 'cH9DnW03'
+EVENT_LIST_REQUEST = '4kA1Ne05'
+HOME_REQUEST = 'Daud71Hn'
+START_REQUEST = '67tFRKyo'
+MISSION_START_IDS = ('29JRaDbd',)
+MISSION_START_GROUP, MISSION_START_KEY = 'JR7jZci2', 'ja07xgLF'
+END_REQUEST = '3cuPF20R'
+RESTART_REQUEST = 'p02YN1JA'
+RETIRE_REQUEST = 'yW35iC40'
+RETURN_REQUEST = 'Ge2ZLDC1'
+GATE_CARRIERS = ('lEHBdOEf', '6H1R9WID', 'MTf2j9aK', EVENT_LIST_REQUEST, HOME_REQUEST)
+TOWER_CARRIERS = (ENTRY_REQUEST, END_REQUEST, RESTART_REQUEST, RETIRE_REQUEST)
+LIST_CARRIERS = TOWER_CARRIERS
+BREAK_CARRIERS = GATE_CARRIERS + TOWER_CARRIERS + (RETURN_REQUEST,)
 STATE_CARRIERS = ('6H1R9WID', ENTRY_REQUEST)
 
-# --- response groups --------------------------------------------------------------------------------
-EVENT_TAG = 'NsC8t4Qr'              # SurvivalEventInfoResponse   (DESTRUCTIVE list)
-USER_TAG = '65cMLkuQ'               # UserSurvivalInfoResponse    (DESTRUCTIVE list)
-BREAK_TAG = 'in6Fpa2y'              # UserBreakThroughProgressInfoResponse (DESTRUCTIVE list)
-STATE_TAG = '2w9Iyeaq'              # SurvivalBattleUnitStateResponse      (DESTRUCTIVE, un-gated)
-STATE_TOKEN = '3KJpzuC5'            # its one and only token
+EVENT_TAG = 'NsC8t4Qr'
+USER_TAG = '65cMLkuQ'
+BREAK_TAG = 'in6Fpa2y'
+STATE_TAG = '2w9Iyeaq'
+STATE_TOKEN = '3KJpzuC5'
+DECK_TAG = '5Eb0Rig6'
 
-# --- authored values --------------------------------------------------------------------------------
-EVENT_ID = os.environ.get('JP_SURVIVAL_EVENT', '11002')     # pvS5A4kE: shipped F_SEASON_EVENT_REWARD_MST id
-EVENT_PAIR = os.environ.get('JP_SURVIVAL_PAIR', '1')        # L9IAY8iW: the `ofp9t72b` schedule row key
-EVENT_KIND = '1'                                            # Z0EN6jSh: +0x100 1/2 selector (1 = name the tile)
-SUMALLY = '0'                                               # L84eYzxv: 0 = no reward ladder (legal empty)
-BANNER = '0'                                                # fSxqkF10: 0 = no reward banner (legal empty)
-WINDOW_START = '1577836800'                                 # VjJQ51uG 2020-01-01Z (evergreen)
-# m8ivD4NX 2037-12-31 23:59:59Z. 2100-01-01Z (4102444800) overflows the client's 32-bit date read
-# (SpDungeonCondMst::getRestTime 0x1c89088 `ldr w8,[x19,#0x60]`), same fix as jp_compat.JP_GATE_WINDOW_END.
-WINDOW_END = '2145916799'                                   # 2037-12-31 23:59:59Z
-assert int(WINDOW_START) < int(WINDOW_END) < 2 ** 31 - 1   # must fit the client's ldr w8 (signed 32-bit)
-BREAK_GATE = '1'                                            # hN57axnr (+0x40) early-return gate != 0
-BREAK_PROGRESS = '1'                                        # IRca7hx9 (+0x2c) fallback gate > 0
-BREAK_CLAMPED = '2'                                         # Y58ENcB4: +0x64 is clamped to 2..5, min in range
-STATE_VERSION = '1'                                         # SEND_DATA_FORMAT_VERSION
-SUMMON_GAUGE = '0'                                          # authored: no shipped table carries it
+TOWERS = (
+    ('191001', '1000', '1001'),
+    ('191002', '1004', '1005'),
+    ('191003', '1002', '1003'),
+    ('191004', '1006', '1007'),
+)
+EVENT_ID = os.environ.get('JP_SURVIVAL_EVENT', TOWERS[0][0])
+EVENT_PAIR = os.environ.get('JP_SURVIVAL_PAIR', '1')
+HARD_PAIR = '2'
+EVENT_KIND = '1'
+HARD_KIND = '2'
+SUMALLY = '0'
+BANNER = '0'
+TOWER_BANNERS = {
+    '1000': ('1120001', 'spd_bn_top_hero.png'),
+    '1002': ('1120011', 'spd_bn_top_00004.png'),
+    '1004': ('1120006', 'spd_bn_top_hero5th.png'),
+    '1006': ('1120016', 'spd_bn_top_kadomatu.png'),
+}
+WINDOW_START = '2020-01-01 00:00:00'
+WINDOW_END = '2099-12-31 23:59:59'
+BREAK_GATE = '0'
+BREAK_PROGRESS = '0'
+BREAK_CLAMPED = '2'
+STATE_VERSION = '1'
+RULES_VERSION = '2'
+SUMMON_GAUGE = '0'
+AREAS_KEY = 'exvius_survival_areas'
 
 _AREAS = None
 _AREA_ERROR = None
+_PHASE_WAVES = None
+_INSTALLED = False
+
+
+def locked_tower_areas():
+    try:
+        import jp_event_archive as archive
+        return frozenset(str(area) for area in archive.locked_area_ids())
+    except Exception:                # noqa: BLE001 - the lock must never break a reply
+        return frozenset()
+
+
+def area_locked(area):
+    return str(area) in locked_tower_areas()
+
+
+def tower_locked(area):
+    area = str(area)
+    locked = locked_tower_areas()
+    if area in locked:
+        return True
+    for _event, normal, hard in TOWERS:
+        if area in (normal, hard):
+            return normal in locked
+    return False
 
 
 def survival_areas():
-    """The JP survival areas, derived from F_MISSION_MST (`gQR24kST == 13`), in numeric order.
-
-    `JP_SURVIVAL_AREAS` (comma separated) overrides, for a bisect build.
-    """
     override = os.environ.get('JP_SURVIVAL_AREAS')
     if override:
         return tuple(x for x in (s.strip() for s in override.split(',')) if x)
@@ -129,12 +103,138 @@ def survival_areas():
     return _AREAS
 
 
-def area_facts():
-    """[(area, first_dungeon, first_mission)] per survival area, READ from the shipped tables.
+def tower_areas():
+    return tuple(area for _event, normal, hard in TOWERS for area in (hard, normal))
 
-    "First" is FILE ORDER: the client's list accessors take the first element of each vector. An area
-    without a dungeon row is skipped (nothing can be served for it).
-    """
+
+def tower_order():
+    ordered = list(tower_areas())
+    known = set(ordered)
+    ordered.extend(area for area in survival_areas() if area not in known)
+    return tuple(ordered)
+
+
+def area_event(area):
+    area = str(area)
+    for event_id, normal, hard in TOWERS:
+        if area == normal:
+            return event_id, EVENT_PAIR, EVENT_KIND
+        if area == hard:
+            return event_id, HARD_PAIR, HARD_KIND
+    return EVENT_ID, EVENT_PAIR, EVENT_KIND
+
+
+def tower_banner(area):
+    area = str(area)
+    for _event, normal, hard in TOWERS:
+        if area in (normal, hard):
+            return TOWER_BANNERS.get(normal, (BANNER, ''))
+    return TOWER_BANNERS.get(area, (BANNER, ''))
+
+
+def area_missions(area):
+    import player_state as ps
+    try:
+        missions = ps._load_ndjson('F_MISSION_MST.ndjson')['__rows__']
+    except (OSError, KeyError, ValueError):
+        return []
+    rows = [row for row in missions
+            if str(row.get('uv60hgDW')) == str(area) and str(row.get('gQR24kST')) == '13']
+    rows.sort(key=lambda row: (int(str(row.get('Z0EN6jSh') or 0)), str(row.get('qo3PECw6') or '')))
+    return [str(row.get('qo3PECw6')) for row in rows if row.get('qo3PECw6')]
+
+
+def first_floor(area):
+    rows = area_missions(area)
+    return rows[0] if rows else ''
+
+
+def next_floor(area, mission):
+    rows = area_missions(area)
+    if mission not in rows:
+        return ''
+    pos = rows.index(mission) + 1
+    return rows[pos] if pos < len(rows) else ''
+
+
+def _cleared():
+    import ffbe_player as fp
+    player = getattr(fp.State, 'player', None)
+    data = getattr(player, 'data', None) or {}
+    progress = data.get('progress') or {}
+    return {str(mid) for mid in progress.get('cleared_missions') or ()}
+
+
+def _area_state(area):
+    import ffbe_player as fp
+    player = getattr(fp.State, 'player', None)
+    data = getattr(player, 'data', None) or {}
+    current = data.get('exvius_survival')
+    if isinstance(current, dict) and str(current.get('area') or '') == str(area):
+        return current
+    store = data.get(AREAS_KEY) or {}
+    state = store.get(str(area))
+    return state if isinstance(state, dict) else {}
+
+
+def _tower_run_area(active):
+    if not isinstance(active, dict):
+        return ''
+    area = str(active.get('area') or '')
+    if area:
+        return area
+    mission = str(active.get('mission') or '')
+    if not mission:
+        return ''
+    try:
+        import player_state as ps
+        row = ps.mission_row(mission)
+    except Exception:            # noqa: BLE001 - the guard must never break a reply
+        return ''
+    return str((row or {}).get('uv60hgDW') or '') if isinstance(row, dict) else ''
+
+
+def release_stale_tower(data):
+    tower = data.get('exvius_tower') if isinstance(data, dict) else None
+    active = tower.get('active') if isinstance(tower, dict) else None
+    if not isinstance(active, dict) or not active:
+        return ''
+    area = _tower_run_area(active)
+    if area not in locked_tower_areas():
+        return ''
+    mission = str(active.get('mission') or '')
+    tower['active'] = None
+    print('JP survival: released the abandoned tower run %s (area %s)'
+          % (mission or '?', area), flush=True)
+    return mission
+
+
+def _release_live_tower_run(server):
+    state = getattr(server, 'State', None)
+    player = getattr(state, 'player', None)
+    if player is None or state is None:
+        return
+    if release_stale_tower(getattr(player, 'data', None)):
+        state.state_dirty = True
+
+
+def _install_tower_run_release():
+    import player_state as ps
+    original = getattr(ps, '_normalise', None)
+    if not callable(original) or getattr(original, '_jp_survival_tower_wrapped', False):
+        return
+
+    def _normalise(data):
+        out = original(data)
+        if isinstance(out, dict):
+            release_stale_tower(out)
+        return out
+
+    _normalise._jp_survival_tower_wrapped = True
+    ps._normalise = _normalise
+
+
+def area_facts():
     import player_state as ps
     try:
         missions = ps._load_ndjson('F_MISSION_MST.ndjson')['__rows__']
@@ -155,21 +255,71 @@ def area_facts():
     return out
 
 
+def _phase_wave_counts():
+    global _PHASE_WAVES
+    if _PHASE_WAVES is not None:
+        return _PHASE_WAVES
+    counts = {}
+    try:
+        import battle_content as bc
+        rows = bc._default_index_source().load('F_MISSION_PHASE_MST')
+    except Exception as exc:            # noqa: BLE001
+        print('JP survival: phase table unavailable (%r)' % (exc,), flush=True)
+        _PHASE_WAVES = counts
+        return counts
+    for row in rows:
+        if str(row.get('gou39JeI')) != '2':
+            continue
+        mid = str(row.get('qo3PECw6') or '')
+        if mid:
+            counts[mid] = counts.get(mid, 0) + 1
+    _PHASE_WAVES = counts
+    return counts
+
+
+def aligned_wave_count(mission_id, declared):
+    import player_state as ps
+    if declared is None:
+        return None
+    row = ps.mission_row(mission_id)
+    if not isinstance(row, dict) or str(row.get('gQR24kST')) != '13':
+        return declared
+    phases = _phase_wave_counts().get(str(mission_id))
+    if phases is None or phases <= 0 or phases >= declared:
+        return declared
+    return phases
+
+
+def install_wave_alignment(server):
+    original = server.mission_wave_count
+    if getattr(original, '_jp_survival_aligned', False):
+        return
+
+    def mission_wave_count(mission_id):
+        return aligned_wave_count(mission_id, original(mission_id))
+
+    mission_wave_count._jp_survival_aligned = True
+    server.mission_wave_count = mission_wave_count
+    import ffbe_battle as fb
+    fb.mission_wave_count = mission_wave_count
+    print('JP survival: survival wave count follows the original combat phases', flush=True)
+
+
 def event_row(area):
-    """One SurvivalEventInfoResponse row: exactly the 16 tokens the JP reader strcmp()s."""
+    event_id, pair, kind = area_event(area)
+    banner_id, banner_art = tower_banner(area)
     return {
-        'pvS5A4kE': EVENT_ID,
-        'L9IAY8iW': EVENT_PAIR,
+        'pvS5A4kE': event_id,
+        'L9IAY8iW': pair,
         'L84eYzxv': SUMALLY,
-        'uv60hgDW': str(area),          # SubRegionId: THE key isPlayingSurvivalMission matches
-        'fSxqkF10': BANNER,
+        'uv60hgDW': str(area),
+        'fSxqkF10': banner_id,
         'VjJQ51uG': WINDOW_START,
         'm8ivD4NX': WINDOW_END,
-        'Z0EN6jSh': EVENT_KIND,
+        'Z0EN6jSh': kind,
         'pAwU2R6W': '0',
         'td06MKEX': '0',
-        # the five strings with no reader located in the English client; empty so no raw key is drawn
-        '4yT7FUqj': '',
+        '4yT7FUqj': banner_art,
         'BGFw7qi4': '',
         '2oL4dNFy': '',
         'uwHx3jk0': '',
@@ -178,64 +328,202 @@ def event_row(area):
     }
 
 
-def user_row():
-    """UserSurvivalInfoResponse: the four tokens the JP reader reads."""
-    return {'pvS5A4kE': EVENT_ID, '52ibRBqw': '0', '7SPHKY1j': '0', 'UbQ26oH4': '0'}
+def user_rows():
+    seen = []
+    for event_id, _normal, _hard in TOWERS:
+        if event_id not in seen:
+            seen.append(event_id)
+    return [{'pvS5A4kE': event_id, '52ibRBqw': '0', '7SPHKY1j': '0', 'UbQ26oH4': '0'}
+            for event_id in seen]
 
 
-def break_row():
-    """UserBreakThroughProgressInfoResponse: 12 tokens. `L9IAY8iW` must equal the EVENT row's pair.
+def tower_rows(area):
+    area = str(area)
+    for _event, normal, hard in TOWERS:
+        if area in (normal, hard):
+            return [event_row(normal), event_row(hard)]
+    return [event_row(area)]
 
-    The client's lookup (getObjectWithAreaId) reaches the event list THROUGH the area and then matches
-    the two shared fields with the pair SWAPPED (event +0x24/+0x28 vs row +0x28/+0x24), so sourcing
-    `L9IAY8iW` from the area id instead is silently inert.
-    """
+
+def challenge_rows(req):
+    from exvius_actions import _node
+    mid = str((_node(req, 'jQsE54Iz') or {}).get('qo3PECw6') or '')
+    player = _player()
+    data = getattr(player, 'data', None) or {}
+    store = (data.get('progress') or {}).get('cleared_challenges') or {}
+    ids = sorted({str(i) for i in (store.get(mid) or ())})
+    if not mid or not ids:
+        return []
+    return [{'qo3PECw6': mid, 'qdhWF7z9': ','.join(ids), 'wf5Toh4k': ''}]
+
+
+def tower_id(area):
+    area = str(area)
+    for event_id, normal, hard in TOWERS:
+        if area in (normal, hard):
+            return event_id
+    return ''
+
+
+def _int(value):
+    try:
+        return int(str(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _settled_rows(state):
+    rows = state.get('settled') if isinstance(state, dict) else None
+    if not isinstance(rows, list):
+        return []
+    out = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        try:
+            out.append((int(str(row.get('sequence') or 0)), str(row.get('mission') or '')))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def _settled_laps(state, area):
+    missions = area_missions(area)
+    last = missions[-1] if missions else ''
+    if not last:
+        return 0
+    return sum(1 for _sequence, mission in _settled_rows(state) if mission == last)
+
+
+def _laps(state, area):
+    if not isinstance(state, dict):
+        return 0
+    laps = max(_int(state.get('lap')), _settled_laps(state, area))
+    if not laps:
+        missions = area_missions(area)
+        if missions and all(mid in _cleared() for mid in missions):
+            laps = 1
+    return laps
+
+
+def _open_expedition(area):
+    state = _area_state(area)
+    active = state.get('active') if isinstance(state, dict) else None
+    return str((active or {}).get('mission') or '') if isinstance(active, dict) else ''
+
+
+def break_row(area):
+    event_id, pair, _kind = area_event(area)
+    state = _area_state(area)
+    state = state if isinstance(state, dict) else {}
+    mission = _open_expedition(area)
+    if not mission:
+        mission = str(state.get('mission') or '')
     return {
-        'L9IAY8iW': EVENT_PAIR, 'pvS5A4kE': EVENT_ID,
-        'hN57axnr': BREAK_GATE, 'IRca7hx9': BREAK_PROGRESS,
+        'L9IAY8iW': pair, 'pvS5A4kE': event_id,
+        'hN57axnr': mission or BREAK_GATE,
+        'IRca7hx9': str(_laps(state, area)),
         'M43f8qUV': '0', 'CMg9aYh2': '0', 'ncDi5Hu4': '0', 'eGy7QdD1': '0', 'Tkeh4Ly5': '0',
         '8QfZ6NIK': '', 'm3Wghr1j': '0', 'Y58ENcB4': BREAK_CLAMPED,
     }
 
 
-def state_block(player):
-    """`<version>@<summonGauge>(@<pos>|<hp>|<mp>|<lb>|||||)*` for the player's current party.
+def break_rows(area=None):
+    target = tower_id(area) if area else ''
+    rows = []
+    for other in tower_order():
+        row = break_row(other)
+        if not target or tower_id(other) != target:
+            row['hN57axnr'] = BREAK_GATE
+        elif str(other) != str(area) and not _open_expedition(other):
+            row['hN57axnr'] = BREAK_GATE
+        rows.append(row)
+    return rows
 
-    The client's parser needs (1) a non-empty value, (2) at least two `@`-blocks, and (3) `<pos>` equal
-    to the live `BattleUnit::getPartyPosition()`, i.e. the party slot index. Falls back to the legal
-    empty party `1@0` when the state cannot be built (an exception here would fail the whole reply).
-    """
-    try:
-        import player_state as ps
-        parts = [STATE_VERSION, SUMMON_GAUGE]
-        for pos, iid in enumerate(player.party_instance_ids()):
-            row = player.roster_row(iid) or {}
-            stats = ps.unit_stats(row.get('master_id'), int(row.get('level') or 1))
-            parts.append('|'.join([str(pos), str(stats[0] or 0), str(stats[1] or 0),
-                                   str(row.get('lb_level') or 0), '', '', '', '', '']))
-        if len(parts) < 3:              # no party: `1@0` is the client's own empty form
-            return STATE_VERSION + '@' + SUMMON_GAUGE
-        return '@'.join(parts)
-    except Exception as exc:            # noqa: BLE001 - the reply must survive a bad party row
-        print('JP survival: party state unavailable (%r); serving the empty party' % (exc,), flush=True)
-        return STATE_VERSION + '@' + SUMMON_GAUGE
+
+def _has_party(block):
+    parts = str(block or '').split('@')
+    return len(parts) > 2 and any(block_part.strip() for block_part in parts[2:])
+
+
+def _saved_party(state):
+    groups = state.get('groups') if isinstance(state, dict) else None
+    rows = groups.get(STATE_TAG) if isinstance(groups, dict) else None
+    row = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else None
+    return str((row or {}).get(STATE_TOKEN) or '')
+
+
+def _request_party(req):
+    from exvius_actions import _node
+    row = _node(req, STATE_TAG) or {}
+    block = str((row or {}).get(STATE_TOKEN) or '')
+    return block if _has_party(block) else ''
+
+
+def state_block(player, area=None):
+    if area is None:
+        current = player.data.get('exvius_survival') if isinstance(getattr(player, 'data', None), dict) else None
+        area = str(current.get('area') or '') if isinstance(current, dict) else ''
+    state = _area_state(area) if area else {}
+    if not (_open_expedition(area) or str(state.get('mission') or '')):
+        return ''
+    saved = _saved_party(state)
+    return saved if _has_party(saved) else ''
+
+
+def _snapshot_party(state, player, block=None):
+    block = block or _saved_party(state)
+    if not _has_party(block):
+        return
+    state.setdefault('groups', {})[STATE_TAG] = [{STATE_TOKEN: block}]
+
+
+def _drop_party(state):
+    groups = state.get('groups')
+    if isinstance(groups, dict):
+        groups.pop(STATE_TAG, None)
+
+
+def _keep_party(state, block):
+    if not _has_party(block):
+        return
+    state.setdefault('groups', {})[STATE_TAG] = [{STATE_TOKEN: block}]
+
+
+def _advance_cursor(state, area):
+    last = state.get('last_end') or {}
+    sequence = _int(last.get('sequence'))
+    if sequence <= _int(state.get('cursor_sequence')):
+        return False
+    state['cursor_sequence'] = str(sequence)
+    mission = str(last.get('mission') or '')
+    if mission not in area_missions(area):
+        return False
+    following = next_floor(area, mission)
+    if following:
+        state['mission'] = following
+        return False
+    state['mission'] = ''
+    state['lap'] = str(max(_int(state.get('lap')), _settled_laps(state, area) - 1) + 1)
+    _drop_party(state)
+    return True
 
 
 def payload(reply_id):
-    """The groups this carrier should carry, or None when the request is not a survival carrier."""
-    if reply_id not in LIST_CARRIERS:
+    if (reply_id not in LIST_CARRIERS and reply_id not in BREAK_CARRIERS
+            and reply_id not in STATE_CARRIERS):
         return None
-    groups = {EVENT_TAG: [event_row(area) for area, _d, _m in area_facts()],
-              USER_TAG: [user_row()]}
+    groups = {USER_TAG: user_rows()}
+    if reply_id in LIST_CARRIERS:
+        groups[EVENT_TAG] = [event_row(area) for area in tower_order()]
     if reply_id in BREAK_CARRIERS:
-        groups[BREAK_TAG] = [break_row()]
+        groups[BREAK_TAG] = break_rows()
     if reply_id in STATE_CARRIERS:
         groups[STATE_TAG] = [{STATE_TOKEN: state_block(_player())}]
     return groups
 
 
 def serve(spec, reply_id):
-    """serve_survival replacement: attach the survival groups; other requests pass through untouched."""
     groups = payload(reply_id) if _player() is not None else None
     if groups is None:
         return spec
@@ -249,18 +537,270 @@ def _player():
     return getattr(fp.State, 'player', None)
 
 
+def _area_for(req):
+    from exvius_actions import _node
+    import player_state as ps
+    area = str((_node(req, 'V3oXMq9f') or {}).get('uv60hgDW') or '')
+    if area:
+        return area
+    mission = str((_node(req, 'jQsE54Iz') or {}).get('qo3PECw6') or '')
+    if not mission:
+        return ''
+    row = ps.mission_row(mission)
+    return str((row or {}).get('uv60hgDW') or '') if isinstance(row, dict) else ''
+
+
+def _normalise_state(state, area):
+    if not isinstance(state, dict) or str(state.get('rules') or '') == RULES_VERSION:
+        return
+    state['rules'] = RULES_VERSION
+    rows = _settled_rows(state)
+    if rows:
+        sequence, _last = max(rows)
+        if sequence > _int(state.get('cursor_sequence')):
+            state['cursor_sequence'] = str(sequence)
+    active = state.get('active')
+    if isinstance(active, dict) and str(active.get('mission') or ''):
+        state['mission'] = str(active.get('mission'))
+        return
+    mission = str(state.get('mission') or '')
+    if not rows:
+        return
+    if not mission:
+        state['mission'] = next_floor(area, max(rows)[1])
+        return
+    if mission == first_floor(area) and _int(state.get('lap')) >= 1:
+        state['mission'] = ''
+        return
+    last = state.get('last_end') if isinstance(state.get('last_end'), dict) else {}
+    if str(last.get('mission') or '') and mission == next_floor(area, str(last.get('mission') or '')):
+        return
+    if mission not in {mid for _sequence, mid in rows}:
+        return
+    state['mission'] = next_floor(area, mission)
+
+
+def _enter_area(area):
+    player = _player()
+    if player is None:
+        return
+    data = player.data
+    store = data.setdefault(AREAS_KEY, {})
+    current = data.get('exvius_survival')
+    if isinstance(current, dict):
+        previous = str(current.get('area') or '')
+        if previous and previous != str(area):
+            store[previous] = current
+    state = store.get(str(area))
+    state = dict(state) if isinstance(state, dict) else {}
+    state['area'] = str(area)
+    _normalise_state(state, area)
+    state.setdefault('mission', '')
+    state['lap'] = str(_laps(state, area))
+    event_id = area_event(area)[0]
+    groups = state.setdefault('groups', {})
+    if '65cMLkuQ' not in groups:
+        groups['65cMLkuQ'] = [{'pvS5A4kE': event_id, '52ibRBqw': '0',
+                               '7SPHKY1j': '0', 'UbQ26oH4': '0'}]
+    data['exvius_survival'] = state
+
+
+def _leave_area(area):
+    player = _player()
+    if player is None:
+        return
+    data = player.data
+    store = data.setdefault(AREAS_KEY, {})
+    current = data.get('exvius_survival')
+    if isinstance(current, dict):
+        store[str(current.get('area') or area)] = current
+
+
+def handle_entry(spec, req):
+    area = _area_for(req if isinstance(req, dict) else {})
+    player = _player()
+    if not area or player is None or tower_locked(area):
+        return spec
+    release_stale_tower(player.data)
+    _enter_area(area)
+    out = dict(spec) if isinstance(spec, dict) else {}
+    out[EVENT_TAG] = tower_rows(area)
+    out[BREAK_TAG] = break_rows(area)
+    out[STATE_TAG] = [{STATE_TOKEN: state_block(player, area)}]
+    out[DECK_TAG] = player._deck_rows()
+    _leave_area(area)
+    return out
+
+
+def _after_area(kind, area, out, keep=None, departure=False):
+    if not isinstance(out, dict):
+        return
+    if kind != 'return':
+        out[EVENT_TAG] = tower_rows(area)
+    player = _player()
+    if player is None:
+        return
+    state = player.data.get('exvius_survival')
+    if not isinstance(state, dict) or '1Ke2wFgm' not in out:
+        out[STATE_TAG] = [{STATE_TOKEN: state_block(player, area)}]
+        return
+    if kind == 'start':
+        if departure:
+            _drop_party(state)
+        else:
+            _snapshot_party(state, player, keep)
+    elif kind == 'end':
+        if not _advance_cursor(state, area):
+            _keep_party(state, keep)
+    elif kind == 'restart':
+        _keep_party(state, keep)
+    elif kind == 'return':
+        state['mission'] = ''
+        _drop_party(state)
+    out[BREAK_TAG] = break_rows(area if kind != 'return' else None)
+    out[STATE_TAG] = [{STATE_TOKEN: state_block(player, area)}]
+
+
+def _wrap_area(base, kind=None, clear_active=False):
+    def handler(spec, req):
+        area = _area_for(req if isinstance(req, dict) else {})
+        if not area:
+            return base(spec, req)
+        if kind == 'start' and tower_locked(area):
+            return spec
+        _enter_area(area)
+        player = _player()
+        departure = False
+        if kind == 'start' and player is not None:
+            release_stale_tower(player.data)
+        if kind == 'start' and player is not None:
+            state = player.data.get('exvius_survival')
+            departure = isinstance(state, dict) and not str(state.get('mission') or '')
+        if clear_active and player is not None:
+            data = player.data
+            state = data.get('exvius_survival')
+            if not isinstance(state, dict):
+                state = {}
+            state['area'] = area
+            active = state.get('active')
+            if active:
+                print('JP survival: return clears the active mission of area %s (%s)'
+                      % (area, active.get('mission')), flush=True)
+                state['active'] = None
+            data['exvius_survival'] = state
+        try:
+            keep = None
+            if kind in ('start', 'end', 'restart') and player is not None:
+                keep = (_request_party(req if isinstance(req, dict) else {})
+                        or _saved_party(_area_state(area))
+                        or (state_block(player, area) if kind == 'start' else None))
+            out = base(spec, req)
+            _after_area(kind, area, out, keep, departure)
+            if kind == 'end' and isinstance(out, dict):
+                rows = challenge_rows(req if isinstance(req, dict) else {})
+                if rows:
+                    out['TQ5AJd2K'] = rows
+            return out
+        finally:
+            _leave_area(area)
+    return handler
+
+
+def _install_mission_start_guard():
+    import exvius_actions as ea
+    bases = dict(ea._all_handlers())
+    for rid in MISSION_START_IDS:
+        base = bases.get(rid)
+        if base is None:
+            continue
+
+        def handler(spec, req, _base=base):
+            if _locked_start_mission(req):
+                return spec
+            return _base(spec, req)
+        ea.HANDLERS[rid] = handler
+
+
+def _locked_start_mission(req):
+    rows = req.get(MISSION_START_GROUP) if isinstance(req, dict) else None
+    if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+        return False
+    mid = str(rows[0].get(MISSION_START_KEY) or '')
+    if not mid:
+        return False
+    try:
+        import player_state as ps
+        row = ps.mission_row(mid)
+        area = str((row or {}).get('uv60hgDW') or '')
+    except Exception:                # noqa: BLE001 - the guard must never break a reply
+        return False
+    if not area or not tower_locked(area):
+        return False
+    print('JP survival: refused mission start %s in locked area %s' % (mid, area), flush=True)
+    return True
+
+
+def install_area_state():
+    global _INSTALLED
+    if _INSTALLED:
+        return
+    import exvius_actions as ea
+    import exvius_actions_modes as am
+    for token, kind in ((START_REQUEST, 'start'), (END_REQUEST, 'end'),
+                        (RESTART_REQUEST, 'restart'), (RETIRE_REQUEST, 'retire')):
+        base = am.HANDLERS.get(token)
+        if base is None:
+            continue
+        wrapped = _wrap_area(base, kind)
+        am.HANDLERS[token] = wrapped
+        if token in ea.HANDLERS:
+            ea.HANDLERS[token] = wrapped
+    base = am.HANDLERS.get(RETURN_REQUEST)
+    if base is not None:
+        wrapped = _wrap_area(base, 'return', clear_active=True)
+        am.HANDLERS[RETURN_REQUEST] = wrapped
+        if RETURN_REQUEST in ea.HANDLERS:
+            ea.HANDLERS[RETURN_REQUEST] = wrapped
+    ea.HANDLERS[ENTRY_REQUEST] = handle_entry
+    _install_mission_start_guard()
+    _INSTALLED = True
+    print('JP survival: %d towers -> events %s, per-area progress'
+          % (len(TOWERS), ','.join(event for event, _n, _h in TOWERS)), flush=True)
+
+
+def _install_entry_deck_guard():
+    import player_state as ps
+    if getattr(ps.PlayerState.apply_to_reply, '_jp_survival_deck_wrapped', False):
+        return
+    orig_apply_to_reply = ps.PlayerState.apply_to_reply
+
+    def apply_to_reply(self, spec, reply_id=None):
+        if str(reply_id) == ENTRY_REQUEST and isinstance(spec, dict):
+            return dict(spec)
+        return orig_apply_to_reply(self, spec, reply_id=reply_id)
+
+    apply_to_reply._jp_survival_deck_wrapped = True
+    ps.PlayerState.apply_to_reply = apply_to_reply
+
+
 def install(server=None):
-    """Rebind the engine's survival step on ffbe_player AND ffbe_pipeline (one line from jp_compat)."""
     import ffbe_player as fp
     import ffbe_pipeline as pl
+    if server is None:
+        import capture_server as server
+    install_wave_alignment(server)
+    install_area_state()
+    _install_tower_run_release()
+    _release_live_tower_run(server)
+    _install_entry_deck_guard()
     if getattr(fp, '_jp_survival_installed', False):
         return
     missing = [n for n in ('serve_survival', 'State') if not hasattr(fp, n)]
     if missing:
         raise RuntimeError('jp survival: engine layout changed, missing ' + ','.join(missing))
     fp.serve_survival = serve
-    pl.serve_survival = serve            # ffbe_pipeline holds its own name (ffbe_pipeline.py:50)
+    pl.serve_survival = serve
     fp._jp_survival_installed = True
-    print('JP survival: entry %s -> %s (lazy areas); event %s pair %s'
+    print('JP survival: entry %s -> %s (lazy areas); events %s'
           % (ENTRY_REQUEST, ', '.join((EVENT_TAG, USER_TAG, BREAK_TAG, STATE_TAG)),
-             EVENT_ID, EVENT_PAIR), flush=True)
+             ','.join(event for event, _n, _h in TOWERS)), flush=True)

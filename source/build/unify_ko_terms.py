@@ -1,15 +1,3 @@
-"""Unify Korean spellings that drifted between translation passes (2026-11-10).
-
-土の神殿 = 「땅의 신전」 (translations/pilot-ko/shared_gpt_dict.txt: official name, never 「흙의 신전」).
-Rewrites, in place:
-  1. translation sources: masters-ko/translated.json, events-ko/{patches,translated,manifest}.json,
-     map-ko/{map_text_ko,map_teller_ko}.json, quests-ko/translated.json (values only)
-  2. the already patched masters in build/out/ko_names/mst_ko (every string field; row count/field order kept)
-     -> prints the tokens to deploy: python -I -X utf8 build/deploy_ko_names.py --serial <adb> --only <tokens>
-Then rebuild the maps: python -I -X utf8 build/apply_ko_map.py and deploy the changed ones.
-
-usage: python -I -X utf8 build/unify_ko_terms.py
-"""
 import json, sys
 from pathlib import Path
 
@@ -19,7 +7,8 @@ sys.path.insert(0, str(ROOT / 'translations/items-ko'))
 import name_coverage as N                                   # noqa: E402
 from ffbe_crypto import cbc_decrypt, cbc_encrypt, key16     # noqa: E402
 
-TERMS = {'흙의 신전': '땅의 신전', '대지의 신전': '땅의 신전', '토의 신전': '땅의 신전'}
+TERMS = {'흙의 신전': '땅의 신전', '대지의 신전': '땅의 신전', '토의 신전': '땅의 신전',
+         '악스타': '엑스타'}
 SOURCES = ['translations/masters-ko/translated.json', 'translations/events-ko/patches.json',
            'translations/events-ko/translated.json', 'translations/events-ko/manifest.json',
            'translations/map-ko/map_text_ko.json', 'translations/map-ko/map_teller_ko.json',

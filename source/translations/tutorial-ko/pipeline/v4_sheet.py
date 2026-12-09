@@ -1,11 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v4 7단계 — 비교 시트(원본 | v4 최종).
-
-  python -I -X utf8 pipeline/v4_sheet.py
-
-출력: sheets/pilot_v4.png (12줄 전체), 길어서 읽기 어려우면 pilot_v4_a.png(1~6),
-      pilot_v4_b.png(7~12)도 만든다. 폭이 1400px을 넘으면 축소한다.
-"""
 import sys
 from pathlib import Path
 
@@ -65,7 +58,6 @@ def render(names, out_path):
 def step_sheet():
     names = [n for n in C.NAMES if (C.KO_V4 / (n + '.png')).exists()]
     out = render(names, C.SHEETS_D / 'pilot_v4.png')
-    # 12줄은 세로로 길어 읽기 어려우므로 6장씩 두 장으로도 나눈다.
     if len(names) >= 8:
         render(names[:6], C.SHEETS_D / 'pilot_v4_a.png')
         render(names[6:], C.SHEETS_D / 'pilot_v4_b.png')

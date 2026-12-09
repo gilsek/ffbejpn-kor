@@ -1,11 +1,3 @@
-"""교환 확인·완료 문구(F_EMBED_MESSAGE_MST)만 조사 없는 문장으로 바꾼 표 파일을 만든다(2026-11-21).
-
-"200라피스을 소비하여 ...와 교환합니다"처럼 받침에 맞지 않는 조사가 나오던 문제. 번역 원본
-translations/masters-ko/translated.json 은 이미 고쳤고, 이 스크립트는 배포된 한국어 표
-build/out/ko_names/mst_ko/Ver12_QH70YTbz.dat 의 해당 행만 새 번역으로 다시 암호화해 build/out/ko_fix/ 에 쓴다.
-다른 행은 암호문 그대로 둔다. 결과는 데이터 묶음 data-013에 res/mst/ 로 넣는다(build_release_data_jp.py --extra-file).
-python -I -X utf8 build/fix_exchange_confirm.py
-"""
 import hashlib, json, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,7 +9,7 @@ TABLE = 'F_EMBED_MESSAGE_MST'
 KEYS = ['<color=255:255:0><param=point></color>を消費して<br><color=255:255:0><param=item_name></color>と交換します。<br>よろしいですか？',
         '<param=point>を<br><param=item_name>と交換しました。']
 OLD = ['<color=255:255:0><param=point></color>을 소비하여<br><color=255:255:0><param=item_name></color>와 교환합니다.<br>괜찮으신가요？',
-       '<param=point>을(를)<br><param=item_name>와(과) 교환했습니다.']     # same order as KEYS
+       '<param=point>을(를)<br><param=item_name>와(과) 교환했습니다.']
 
 def main():
     tr = json.loads(K.CACHE.read_text(encoding='utf-8'))

@@ -1,4 +1,3 @@
-"""Shared mobile HTML/CSS/JS UI for the Account Manager (Android WebView & iOS WKWebView)."""
 
 _HTML = r"""<!doctype html>
 <html lang="ko">

@@ -1,19 +1,3 @@
-"""JP 한국어 오프라인 데이터 팩 생성기 (GitHub 릴리스용 zip + latest.json).
-
-영문 Exvius Offline 의 build_release_data.py 구조를 따른다. 입력은 JP 원본 리소스
-(D:/Downloads/ffbejpdata/ffbejpdata) 위에 한국어 대체본(맵/스토리/마스터)을 같은 이름으로
-덮은 최종 세트, 엔진 static, UI 그림, gamedata.xml 에서 만든 registry 다.
-
-zip 엔트리 규칙(앱과의 약속, 바꾸지 말 것):
-  res/mst/<이름>      마스터 .dat (게임이 lapis/resource/mst/... 로 요청)
-  res/flat/<이름>     그 밖의 원본 리소스(cpk/acb/usm 등)
-  static/<경로>       엔진 static 사본
-  ui_ko/<경로>        한국어 UI 그림 대체
-  metadata/registry.json
-
-사용 예:
-  python -I -X utf8 build/build_release_data_jp.py --min-app-version-code 194
-"""
 
 import argparse
 from datetime import date
@@ -59,7 +43,6 @@ def is_text(name):
 
 
 def check_name(name, violations):
-    """zip 엔트리 경로 규칙: '/', 상대 경로, '..'·절대경로·드라이브 문자 금지."""
     if name.startswith('/') or name.startswith('\\') or ':' in name:
         violations.append(name)
     if '\\' in name:
@@ -89,7 +72,6 @@ def file_entry(path):
 
 
 def build_plan(source):
-    """최종 엔트리 목록과 점검용 통계를 만든다."""
     errors = []
     duplicates = []
     violations = []
@@ -118,7 +100,6 @@ def build_plan(source):
             continue
         originals[name] = path
 
-    # 한국어 대체본. zip 안에서는 원본과 같은 이름/자리를 차지한다.
     overrides = {}
     sources = (
         ('map', KO_MAP, '.cpk', 'res/flat/'),
@@ -134,7 +115,6 @@ def build_plan(source):
                 replaced_missing.append(str(path))
                 continue
             if name in overrides and overrides[name][0] != category:
-                # 지금은 겹침이 없지만, 생기면 수정 시각이 새 것을 쓰고 크게 알린다.
                 old = overrides[name][1]
                 newer = path if path.stat().st_mtime_ns > old.stat().st_mtime_ns else old
                 keep = 'story' if newer == path else 'map'
@@ -145,8 +125,6 @@ def build_plan(source):
             overrides[name] = (category, path)
             replaced[category] += 1
 
-    # 개발판 기기(/data/local/tmp/ffbe/mst_ko, flat_ko)에만 있던 덮어쓰기·추가 파일(버전 올린 마스터, 대체 장면 등).
-    # 기기에서 받아 둔 사본이 가장 우선이고, 원본에 없는 새 이름도 넣는다(없으면 게임이 그 파일을 찾다 멈춘다).
     for sub, suffix in (('mst_ko', '.dat'), ('flat_ko', '.cpk')):
         folder = DEV_OVERLAY / sub
         if not folder.is_dir():
@@ -160,8 +138,6 @@ def build_plan(source):
 
     entries = []
     seen = set()
-    # 앱은 res/mst/... 와 res/flat/... 를 기기 files/ 한 폴더에 평면으로 푼다.
-    # 그러므로 res/ 전체에서 basename 이 겹치면 서로 덮어써 오류다.
     res_names = {}
     collisions = []
     for name in sorted(originals):
@@ -179,9 +155,6 @@ def build_plan(source):
         size, sig = file_entry(path)
         add_entry(entries, seen, duplicates, entry_name, path, size, sig)
 
-    # 게임은 버전을 올린 마스터·대체 장면을 '새로 받을 파일'로 요청하고, jp_offline.js localize()는
-    # 그것을 files/ffbe/{mst_ko,flat_ko}/ 에서 복사해 온다(개발판 /data/local/tmp/ffbe/ 와 같은 구조).
-    # 그래서 같은 파일을 그 경로에도 둔다. 기존 팩 경계를 흔들지 않게 pack_plan 이 맨 뒤 별도 팩으로 뺀다.
     for sub, suffix in (('mst_ko', '.dat'), ('flat_ko', '.cpk')):
         for path in sorted((DEV_OVERLAY / sub).iterdir()):
             if path.is_file() and path.suffix.lower() == suffix:
@@ -190,10 +163,9 @@ def build_plan(source):
                 size, sig = file_entry(path)
                 add_entry(entries, seen, duplicates, name, path, size, sig)
 
-    # 개발판은 /data/local/tmp/ffbe/art/<basename> 이 배너 그림을 이긴다(jp_offline.js ART_DEV_OVERRIDE). 같은 규칙.
     dev_art = {p.name: p for p in (DEV_OVERLAY / 'art').iterdir() if p.is_file()} if (DEV_OVERLAY / 'art').is_dir() else {}
     for path in iter_files(STATIC):
-        if path.name.endswith('.global'):  # apply_jp_masters.py 가 남긴 영문 원본 백업, 엔진은 읽지 않음
+        if path.name.endswith('.global'):
             continue
         name = 'static/' + path.relative_to(STATIC).as_posix()
         if path.name in dev_art and path.suffix.lower() == '.png':
@@ -202,8 +174,6 @@ def build_plan(source):
         size, sig = file_entry(path)
         add_entry(entries, seen, duplicates, name, path, size, sig)
 
-    # jp_ui_override.js reads ui_ko/index.txt + the images it lists (same set as deploy_ko_ui_override.py);
-    # generator scripts and manifest.json in that folder are not shipped.
     ui_manifest = json.loads((UI / 'manifest.json').read_text(encoding='utf-8'))
     ui_index = ROOT / 'build/out/release/ui_ko_index.txt'
     ui_index.write_text(''.join(n + '\n' for n in ui_manifest), encoding='utf-8')
@@ -213,7 +183,6 @@ def build_plan(source):
         size, sig = file_entry(path)
         add_entry(entries, seen, duplicates, name, path, size, sig)
 
-    # registry: gamedata.xml 의 keyF_* 만 (영문 생성기와 같은 형식).
     root = ET.parse(GAMEDATA).getroot()
     registry = {}
     for row in root:
@@ -242,7 +211,6 @@ def build_plan(source):
 
 
 def pack_plan(entries, limit):
-    """static/metadata 먼저, 그 뒤 res. 영문처럼 팩 상한에서 4MiB 를 남긴다."""
     extra = sorted((row for row in entries if row['name'].startswith('ffbe/')), key=lambda row: row['name'])
     ordered = sorted((row for row in entries if not row['name'].startswith('ffbe/')),
                      key=lambda row: (not row['name'].startswith(('static/', 'metadata/')), row['name']))
@@ -260,7 +228,7 @@ def pack_plan(entries, limit):
         raw += row['size']
     if current:
         packs.append(current)
-    if extra:  # 별도 팩(기존 팩 sha 유지). 69MB 수준이라 분할하지 않는다.
+    if extra:
         if sum(row['size'] for row in extra) > limit - PACK_RESERVE:
             raise SystemExit('ffbe/ 별도 팩이 팩 크기를 넘습니다')
         packs.append(extra)
@@ -321,11 +289,11 @@ def _attach_app_metadata(manifest, args, base):
         manifest['iosApp'] = ios_app
 
 
-UK_NAMES_MAX = 2048         # build/static_patch/src/jp_ui_override.c (expanded 1024 -> 2048 in v0.1.18-hotfix4 / 229)
-UK_NAMES_LEGACY_MAX = 1024  # versionCode < 229 truncates ui_ko/index.txt at 1024 lines
+UK_NAMES_MAX = 2048
+UK_NAMES_LEGACY_MAX = 1024
 UK_NAMES_2048_MIN_VC = 229
-UK_NAME_MAX = 128           # jp_ui_override.c UK_NAME_MAX (includes NUL terminator -> len < 128)
-REV5_MIN_BASE_INDEX_LINES = 270  # data-013 (rev5) carries 7 base + 263 tutorial popups
+UK_NAME_MAX = 128
+REV5_MIN_BASE_INDEX_LINES = 270
 BASE_ZIP_DIRS = (
     ROOT / 'build/out/release/rev5_final',
     ROOT / 'build/out/release/v0.1.0',
@@ -334,7 +302,6 @@ BASE_ZIP_DIRS = (
 
 
 def _check_updater_destination(name, *, allow_ui_ko=True):
-    """Verify zip entry matches Android DataPack.java and iOS ios_updater.m exv_zip_destination."""
     parts = name.split('/')
     if name == 'metadata/registry.json':
         return True
@@ -358,8 +325,6 @@ def _min_expected_base_index_lines(base_manifest, override=None):
 
 
 def _find_base_ui_index(base_manifest, base_zip=None, min_lines=1):
-    """기준선의 최신 ui_ko/index.txt 를 찾는다. packs 를 뒤(최신)에서부터 순회해 기준선 sha 와
-    일치하고 min_lines 이상인 zip 만 채택한다. --base-zip 도 기준선 manifest sha256 을 필수 대조한다."""
     packs = base_manifest.get('packs') or []
     pack_sha_by_name = {
         str(pack.get('url', '')).rsplit('/', 1)[-1]: pack.get('sha256')
@@ -417,7 +382,6 @@ def _find_base_ui_index(base_manifest, base_zip=None, min_lines=1):
                 stale_hits.append(f'{target.name}({len(lines)}줄)')
                 continue
             return lines, f'zip: {target}'
-    # 7줄짜리 초기 레거시 파일 폴백은 data-013 이전(revision <= 4) 기준선에만 허용한다.
     if int(base_manifest.get('revision') or 0) <= 4 and min_lines <= 7:
         fallback = ROOT / 'build/out/release/ui_ko_index.txt'
         if fallback.is_file():
@@ -432,7 +396,6 @@ def _find_base_ui_index(base_manifest, base_zip=None, min_lines=1):
 
 
 def _load_base_pack_names(base_manifest):
-    """로컬에 기준선 팩 zip 전체가 있으면 모든 엔트리 이름 집합을 반환하고, 일부라도 없으면 None."""
     packs = base_manifest.get('packs') or []
     all_names = set()
     for pack in packs:
@@ -455,8 +418,6 @@ def _load_base_pack_names(base_manifest):
 
 
 def _load_extra_ui(ui_dir, auto_manifest_out=None):
-    """--extra-ui-ko 폴더의 그림 목록을 로드한다. manifest.json 이 있으면 크기·sha256 을 검증하고,
-    없으면 폴더 내 *.png 를 정렬 스캔해 manifest.json 사본을 auto_manifest_out 에 기록한다."""
     manifest_path = ui_dir / 'manifest.json'
     rows = []
     if manifest_path.is_file():
@@ -503,8 +464,6 @@ def _load_extra_ui(ui_dir, auto_manifest_out=None):
 
 
 def _collect_extra_dirs(specs, expect_existing, rows, seen_names, violations, base_names=None):
-    """--extra-dir / --extra-dir-replace <zip_prefix>=<local_dir> 의 파일들을 rows 에 추가한다.
-    업데이터 허용 경로 계약(DataPack.java / ios_updater.m)과 base 팩 존재 여부를 검증한다."""
     added = 0
     flag_name = '--extra-dir-replace' if expect_existing else '--extra-dir'
     for spec in specs or []:
@@ -551,7 +510,6 @@ def _collect_extra_dirs(specs, expect_existing, rows, seen_names, violations, ba
 
 
 def build_extra(args):
-    """기준선 manifest 를 그대로 두고 새 증분 팩 하나만 덧붙인다(원본 폴더/기존 팩 생성 경로를 타지 않는다)."""
     base_path = args.base_manifest
     if not base_path.is_file():
         raise SystemExit(f'기준선 manifest 가 없습니다: {base_path}')
@@ -618,7 +576,6 @@ def build_extra(args):
                          'sig': f'f:{row["size"]}:{row["sha256"]}'})
             seen_names.add(name)
 
-    # 기존 팩의 파일을 고친 판으로 덮어쓰는 추가 파일(예: res/mst/Ver12_QH70YTbz.dat).
     for spec in args.extra_file or []:
         name, _, path = spec.partition('=')
         path = Path(path)
@@ -638,7 +595,6 @@ def build_extra(args):
         seen_names.add(name)
         replaced += 1
 
-    # 신규 디렉터리 추가 (--extra-dir) 및 기존 팩 파일 덮어쓰기 디렉터리 (--extra-dir-replace).
     extra_dir_new = _collect_extra_dirs(args.extra_dir, False, rows, seen_names, violations, base_names=base_names)
     extra_dir_rep = _collect_extra_dirs(args.extra_dir_replace, True, rows, seen_names, violations, base_names=base_names)
     replaced += extra_dir_rep
@@ -689,9 +645,8 @@ def build_extra(args):
                 'minAppVersionCode': min_vc, 'packs': packs}
     manifest['downloadBytes'] = sum(pack.get('size', 0) for pack in packs)
     manifest['installedBytes'] = base_manifest.get('installedBytes', 0) + unpacked
-    manifest['files'] = base_manifest.get('files', 0) + len(rows) - replaced   # 덮어쓰는 파일은 개수에서 뺀다
+    manifest['files'] = base_manifest.get('files', 0) + len(rows) - replaced
 
-    # 주지 않은 쪽은 기준선 항목을 그대로 둔다.
     if args.app_apk or args.app_url:
         app = build_app_metadata(args.app_apk, args.app_version, args.app_version_code,
                                  args.app_version_name, args.app_url, base_url, 'APK',
@@ -770,7 +725,6 @@ def _update_latest_keep_packs(output, args, base):
 
 def build(args):
     if args.base_manifest:
-        # 기준선 고정 + 추가 팩 모드: 원본 폴더·기존 팩 생성 경로를 타지 않는다.
         return build_extra(args)
     if args.min_app_version_code is None:
         raise SystemExit('--min-app-version-code 가 필요합니다 (--base-manifest 모드에서는 생략 가능).')
@@ -789,7 +743,6 @@ def build(args):
     output.mkdir(parents=True, exist_ok=True)
 
     entries, stats, duplicates, violations, errors = build_plan(args.source)
-    # 계획 단계에서 확정된 오류는 15GB 를 쓰기 전에 멈춘다. check.json 은 남긴다.
     plan_problems = (stats['resourceNameCollisions'] + stats['replacedMissing']
                      + sorted(set(duplicates)) + sorted(set(violations)))
     if plan_problems:
@@ -850,7 +803,6 @@ def build(args):
 
     _attach_app_metadata(manifest, args, base)
 
-    # 자동 점검: 다시 열어 엔트리 수·unpackedSize·sha256 을 매니페스트와 대조.
     mismatches = []
     for pack, meta in zip(manifest['packs'], check_packs):
         target = output / pack['url'].rsplit('/', 1)[-1]

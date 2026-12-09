@@ -1,12 +1,4 @@
 # -*- coding: utf-8 -*-
-"""Nano Banana Pro(gemini-3-pro-image) 3장 시험. 사용자 승인(11-20) 3장 한정.
-
-  python -I -X utf8 pipeline/pro_test.py
-
-입력: popup_dec/<name>.png, work/v5/trans/<name>.json(v5 번역 그대로)
-출력: work/pro/raw/<name>.png(모델 원본), popup_ko_pro/<name>.png(원본 크기·알파 복사)
-이미 있는 raw는 다시 만들지 않는다(중복 과금 방지). 호출 상한 3회.
-"""
 import json
 import sys
 from pathlib import Path

@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-"""비교 시트(원본 | Pro 1차 | Pro 2차). 출력 sheets/pilot_pro2.png"""
 import sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent

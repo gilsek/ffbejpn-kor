@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "revision": 16,
-  "version": "2026.12.08.16",
-  "minAppVersionCode": 240,
+  "revision": 17,
+  "version": "2026.12.09.17",
+  "minAppVersionCode": 241,
   "packs": [
     {
       "id": "data-001",
@@ -83,10 +83,10 @@
     },
     {
       "id": "gl-units-r1",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.0/jpkr-gl-units-r1.zip",
-      "size": 432852434,
-      "unpackedSize": 525538472,
-      "sha256": "7296a622ac88a27e47d86f750f3c9ca4164c65a963d4f44a3249013af51dd2bd"
+      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+      "size": 433295074,
+      "unpackedSize": 526250910,
+      "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
     },
     {
       "id": "ui-ko-r2",
@@ -103,23 +103,23 @@
       "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
     }
   ],
-  "downloadBytes": 15570421876,
-  "installedBytes": 16012701291,
+  "downloadBytes": 15570864516,
+  "installedBytes": 16013413729,
   "files": 15566,
   "app": {
-    "version": "0.2.2",
-    "versionName": "0.2.2",
-    "versionCode": 240,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/ExviusKR-v0.2.2.apk",
-    "size": 205770649,
-    "sha256": "2ef25466987419d7431d3c66ed52162aadd34ed9f6b9418c4ed045c98dc3ecb6"
+    "version": "0.2.3",
+    "versionName": "0.2.3",
+    "versionCode": 241,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/ExviusKR-v0.2.3.apk",
+    "size": 208002969,
+    "sha256": "c940f1dffae02e6e8da09eb9d024fd09b2036210da42f36c621df25bd28400c1"
   },
   "iosApp": {
-    "version": "0.2.2",
-    "versionName": "0.2.2",
-    "versionCode": 240,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/ExviusKR-v0.2.2.ipa",
-    "size": 250921759,
-    "sha256": "6e66cd23b95e3fc0763549777a917e666b81ef007bde0d4ac4ce0134b7cda810"
+    "version": "0.2.3",
+    "versionName": "0.2.3",
+    "versionCode": 241,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/ExviusKR-v0.2.3.ipa",
+    "size": 253542882,
+    "sha256": "3619f7934e6318fb68d2b44ac55b4f79ce036a11ef53ce9f1f7f15620eea804f"
   }
 }

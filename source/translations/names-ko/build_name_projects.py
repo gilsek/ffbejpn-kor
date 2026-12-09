@@ -1,14 +1,3 @@
-"""GalTransl projects for the master NAMES with no Korean (tools/name_coverage.py -> missing_names.json).
-
-Pass 1 (build/out/names_gt1): every missing name except missions — units, speakers, places, dungeons, monsters ...
-Pass 2 (build/out/names_gt2): mission names, after pass 1 is merged into the glossary (they are "place・detail").
-Pass 3 (build/out/names_gt3): anything still missing in any table (e.g. names whose Memorial value was half Japanese).
-Each project: gt_input/<table>_<n>.json (rows {ffbe_id, message}), Dict/gpt_dict.txt = Memorial glossary + every
-known JP->KO name (Memorial sources, and for pass 2 the pass-1 results), config.yaml/name table copied from
-the story-gap project (Gemini 3.8 via the local proxy).
-
-usage: python -I translations/names-ko/build_name_projects.py --pass 1|2
-"""
 import argparse, json, shutil, sys
 from pathlib import Path
 
@@ -37,7 +26,7 @@ def main():
     seen, n_rows = set(), 0
     for table, names in missing.items():
         if args.p in (1, 2) and (table == 'F_MISSION_MST') != (args.p == 2):
-            continue   # pass 3: whatever is still missing, any table
+            continue
         rows = []
         for name in names:
             base = name.split('＠')[0].strip()

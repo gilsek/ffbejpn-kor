@@ -53,7 +53,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / 'build/out/static_patch'
 GEN = OUT / 'gen'
-ONLY = None  # --only
+ONLY = None
 ORIG_SPLIT = ROOT / 'build/out/jp_offline/orig/split_config.arm64_v8a.apk'
 LIBGAME_SHA256 = '54ef0fe9a5c160254654a741bd8a3791e83bac80f7ece8c806af589e8fa1184e'
 NDK_BIN = Path.home() / 'AppData/Local/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/bin'
@@ -62,48 +62,40 @@ DEBUG_KS = Path.home() / '.android/debug.keystore'
 RELEASE_KS = Path('D:/Util/exvius-kr-release/exvius-kr-release.jks')
 RELEASE_ALIAS = 'exvius-kr'
 
-# libgame.so 11.0.0 layout
-NOTE_OFFSET = 0x200          # .note.gnu.build-id PT_NOTE -> becomes the cave PT_LOAD
-CAVE_VA = 0x30c0000          # above the RW segment; file offset is chosen with the same 64 KiB alignment
+NOTE_OFFSET = 0x200
+CAVE_VA = 0x30c0000
 RW_END_OLD = 0x30b7f28
 RW_END_NEW = 0x30b8000
-SLOT_FN = 0x30b7f30          # resolved exvkr_dispatch
-SLOT_FAIL = 0x30b7f38        # 1 = shim could not be loaded
+SLOT_FN = 0x30b7f30
+SLOT_FAIL = 0x30b7f38
 GOT_DLOPEN = 0x2e11240
 GOT_DLSYM = 0x2e29ce8
 CTX_SIZE = 0x320
 
-# Built-in libgame.so 11.0.0 data/instruction patches always applied alongside sites/*.json.
-# GL 9.0.0 equipment IDs (TMR/STMR, 1100000022..1100000838) exceed JP 11.0.0's default
-# UserEquipItemMstList::EQUIP_ITEM_ID_USER_CUSTOM_OFFSET = 1,000,000,000 (0x3b9aca00), causing
-# JP libgame.so to misroute GL equipment to UserCustomEquipItemInfoList (blank white box + NULL
-# BaseItem* SIGSEGV in UnitDetailScene::pushItemDetailScene on tap). Raising the threshold to
-# GL 9.0.0's 1,520,000,000 (0x5a995c00) across the .rodata symbol (read via GOT 0x2e44d28 by all
-# 16 external callers) and the two same-TU inlined immediates fixes every lookup cleanly.
 BUILTIN_PATCHES = (
     {
         'kind': 'patch',
         'name': 'equip_custom_offset_rodata',
         'file': 'build_static_patch.py',
-        'va': 0x25fe698,  # _ZN20UserEquipItemMstList32EQUIP_ITEM_ID_USER_CUSTOM_OFFSETE (file_off == va)
-        'expect_words': [0x3b9aca00],  # 1,000,000,000
-        'new_words': [0x5a995c00],     # 1,520,000,000 (official GL 9.0.0 value)
+        'va': 0x25fe698,
+        'expect_words': [0x3b9aca00],
+        'new_words': [0x5a995c00],
     },
     {
         'kind': 'patch',
         'name': 'equip_custom_offset_objectForKey',
         'file': 'build_static_patch.py',
-        'va': 0x1d2f95c,  # _ZN20UserEquipItemMstList12objectForKeyEi+0xc
-        'expect_words': [0x52994008, 0x72a77348],  # mov w8, #0xca00; movk w8, #0x3b9a, lsl #16
-        'new_words': [0x528b8008, 0x72ab5328],     # mov w8, #0x5c00; movk w8, #0x5a99, lsl #16
+        'va': 0x1d2f95c,
+        'expect_words': [0x52994008, 0x72a77348],
+        'new_words': [0x528b8008, 0x72ab5328],
     },
     {
         'kind': 'patch',
         'name': 'equip_custom_offset_getObject',
         'file': 'build_static_patch.py',
-        'va': 0x1d2f9bc,  # _ZN20UserEquipItemMstList9getObjectEi+0xc
-        'expect_words': [0x52994008, 0x72a77348],  # mov w8, #0xca00; movk w8, #0x3b9a, lsl #16
-        'new_words': [0x528b8008, 0x72ab5328],     # mov w8, #0x5c00; movk w8, #0x5a99, lsl #16
+        'va': 0x1d2f9bc,
+        'expect_words': [0x52994008, 0x72a77348],
+        'new_words': [0x528b8008, 0x72ab5328],
     },
 )
 
@@ -150,9 +142,6 @@ def load_sites(dynsym):
                 if 'expect' not in s:
                     raise ValueError(f'{path.name} {h}: offset sites need "expect"')
             sites.append(dict(s, va=va, file=path.name, id=len(sites) + 1))
-    # Several scripts may hook the SAME function (e.g. jp_battle_speed and jp_morale both attach to
-    # BattleManager::initialize / ~BattleScene). Those are chained into one stub (see cave_source). Byte patches,
-    # however, must stay disjoint from each other and from every hook site.
     patch_vas = [p['va'] + 4 * i for p in patches for i in range(len(p['new_words']))]
     if len(set(patch_vas)) != len(patch_vas):
         raise ValueError('two byte patches overlap')
@@ -215,8 +204,6 @@ def cave_source(sites, words):
     qload = '\n'.join(f'    ldp q{i}, q{i + 1}, [x2, #{i * 16:#x}]' for i in range(0, 32, 2))
     body, absolutes = [], set()
     defsyms = dict(SLOT_FN=SLOT_FN, SLOT_FAIL=SLOT_FAIL, GOT_DLOPEN=GOT_DLOPEN, GOT_DLSYM=GOT_DLSYM)
-    # Group sites that share a VA: only one instruction can be displaced, so chain every handler in the group
-    # through the same stub (they all see the same [sp]/registers; each hook_common sees the previous one's result).
     groups, order = {}, []
     for s in sites:
         if s['va'] not in groups:
@@ -242,7 +229,7 @@ stub_{i}:
     str x30, [sp, #0xf0]""")
         for s in grp:
             body.append(f'    mov x0, #{s["id"]}')
-            body.append('    bl hook_common')  # returns with x0/x1 = ctx values; x30 = return into this stub
+            body.append('    bl hook_common')
         body.append('    ldr x30, [sp, #0xf0]')
         if primary['kind'] == 'replace':
             body.append(f"""    ldr x16, [sp, #0x108]
@@ -254,7 +241,6 @@ stub_{i}:
         body.append(f'orig_{i}:')
         body += disp
         defsyms[f'site_L{i}_next'] = va + 4
-    # absolute addresses are linker symbols (--defsym): adrp/b need relocations, not assembler constants
     defsyms.update({f'A_{a:x}': a for a in absolutes})
     return defsyms, f"""// generated by build_static_patch.py — do not edit
     .text
@@ -356,7 +342,7 @@ def build_cave(sites, words):
     with open(elf, 'rb') as f:
         symtab = ELFFile(f).get_section_by_name('.symtab')
         addr = lambda n: symtab.get_symbol_by_name(n)[0]['st_value']
-        primary = {}  # va -> first site id (the group's stub_/orig_ label)
+        primary = {}
         for s in sites:
             primary.setdefault(s['va'], s['id'])
         stubs = {s['id']: addr(f"stub_{primary[s['va']]}") for s in sites}
@@ -391,7 +377,7 @@ def run_datagen():
 def build_shim():
     out = OUT / 'libexvkr.so'
     srcs = sorted((HERE / 'src').glob('*.c')) + sorted((HERE / 'src').glob('*.S'))
-    if ONLY is not None:  # shared sources (no sites/<stem>.json) + the selected scripts' src/<stem>.c, src/<stem>_*.c
+    if ONLY is not None:
         stems = {p.stem for p in (HERE / 'sites').glob('*.json')}
         owner = lambda f: next((t for t in stems if f.stem == t or f.stem.startswith(t + '_')), None)
         srcs = [f for f in srcs if owner(f) is None or owner(f) in ONLY]
@@ -421,7 +407,7 @@ def patch_libgame(orig, sites, blob, stubs, patches=()):
             note = o
     assert rw and rw[1] + rw[2] == RW_END_OLD, 'unexpected RW PT_LOAD'
     assert note is not None, 'build-id PT_NOTE not found'
-    struct.pack_into('<Q', d, rw[0] + 40, RW_END_NEW - rw[1])                       # RW p_memsz
+    struct.pack_into('<Q', d, rw[0] + 40, RW_END_NEW - rw[1])
     file_off = (len(d) + 0xffff) & ~0xffff
     assert file_off % 0x10000 == CAVE_VA % 0x10000
     struct.pack_into('<IIQQQQQQ', d, note, 1, 5, file_off, CAVE_VA, CAVE_VA, len(blob), len(blob), 0x1000)
@@ -433,7 +419,7 @@ def patch_libgame(orig, sites, blob, stubs, patches=()):
     return bytes(d), file_off
 
 
-BUNDLE = 'lib/arm64-v8a/libexviustest.js.so'  # Frida gadget script embedded in release APKs (build_release_apk.py)
+BUNDLE = 'lib/arm64-v8a/libexviustest.js.so'
 
 
 def release_bundle():
@@ -446,7 +432,6 @@ def release_bundle():
     import deploy_jp_frida
     data = deploy_jp_frida.build_bundle(release=True).encode('utf-8')
     print('Frida bundle', deploy_jp_frida.bundle_names(release=True), len(data), 'bytes')
-    # empty is expected once every release script is in ported.txt: the gadget then runs an empty script
     return data
 
 
@@ -511,7 +496,7 @@ def patch_apk_unsigned(src_apk, dst_apk, libgame=None, shim=None):
                 continue
             zout.writestr(info, zin.read(info.filename))
         files = [('lib/arm64-v8a/libgame.so', libgame), ('lib/arm64-v8a/libexvkr.so', shim)]
-        if BUNDLE in zin.namelist():  # release APK: the embedded Frida bundle loses the scripts the patch replaces
+        if BUNDLE in zin.namelist():
             files.append((BUNDLE, release_bundle()))
         for name, data in files:
             zout.writestr(zipfile.ZipInfo(name), data, compress_type=zipfile.ZIP_STORED)

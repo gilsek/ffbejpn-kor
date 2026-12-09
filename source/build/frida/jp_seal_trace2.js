@@ -1,12 +1,3 @@
-// trace2.js — 봉인의 방 → GateScene 재진입 크래시 확정용 읽기 전용 훅 초안 (2026-11-12)
-// 코드/메모리 수정 없음. jp_seal_trace.js와 같은 형식(note(TAG+...), 앵커 확인).
-// 확인하려는 것:
-//  1) 0x154717c(6인자)에서 배치노드 생성이 어떤 키/파일로 실패하는지
-//  2) 전역 CriFileLoader*(0x2e810620) 경로: vtable[0x30]=0x15dd2bc → 0x15dcf54의 어느 단계에서 null이 되는지
-//     (existsFile 0x15d711c / getFileSize 0x15d700c / 텍스처 생성 0x15d6910)
-//  3) 봉인의 방 loadFiles(0x199e578)가 호출하는 manager→0x15dc894(로더 캐시 정리)와 0x15a27b4(등록) 순서
-//  4) isExist 경로: 0x15a2874 → CriFileLoader::isExist 0x15ddafc → 0x15d711c, 그리고 아이콘 이름 문자열
-//  5) null child가 addChildHelper로 들어오는지(크래시 직전)
 (function () {
   const TAG = 'SEALTRACE2';
   let armed = false;
@@ -22,7 +13,6 @@
   function cstr(p) { try { return p.isNull() ? '<null>' : p.readUtf8String(); } catch (e) { return '<err>'; } }
   function hx(p) { try { return p.toString(); } catch (e) { return '?'; } }
 
-  // libgame 원본 오프셋(빌드마다 base만 이동). 앵커는 export로 검증.
   const OFF = {
     batch6: 0x154717c, batch5: 0x154709c, batch4: 0x1547050,
     createWT: 0x2135c00, initWT: 0x2135ce0,
@@ -57,7 +47,6 @@
       catch (e) { log('hook fail ' + name + ' ' + e); }
     }
 
-    // 1) 배치노드 생성 계층
     hook(OFF.batch4, 'batch4', function (args) { this.k = stdstr(args[0]); },
       function (r) { log('batch4 key="' + this.k + '" -> ' + hx(r)); });
     hook(OFF.batch5, 'batch5', function (args) { this.k = stdstr(args[0]); this.l = args[1]; },
@@ -67,16 +56,13 @@
       function (r) {
         log('batch6 key="' + this.k + '" file="' + this.f + '" w=' + this.w.join(',') + ' loader=' + hx(this.l) + ' -> ' + hx(r));
       });
-    // getBatchNode 결과(0x15471b8 직후) / createWithTexture 결과(0x15471ec 직후)
 
-    // 2) CriFileLoader 텍스처 취득 경로
     hook(OFF.loaderGetTex, 'loaderGetTex',
       function (args) { this.name = cstr(args[1]); },
       function (r) { log('loaderGetTex name="' + this.name + '" -> ' + hx(r)); });
     hook(OFF.loaderFetch, 'loaderFetch',
       function (args) { this.s = stdstr(args[1]); this.name = cstr(args[4]); this.w2 = args[2].toInt32(); this.w3 = args[3].toInt32(); },
       function (r) { log('loaderFetch prefix="' + this.s + '" file="' + this.name + '" w2=' + this.w2 + ' w3=' + this.w3 + ' -> ' + hx(r)); });
-    // 존재 확인 직후(0x15dcfb4: exists 반환값 비교 전) / 실패 분기들
     hook(OFF.existsWrap, 'existsWrap',
       function (args) { this.b = args[0]; this.p = cstr(args[1]); },
       function (r) { log('existsWrap binder=' + hx(this.b) + ' path="' + this.p + '" -> ' + r.toInt32()); });
@@ -86,7 +72,6 @@
     hook(OFF.mkTex, 'mkTex', function (args) { this.name = cstr(args[4]); },
       function (r) { log('mkTex file="' + this.name + '" -> ' + hx(r)); });
 
-    // 3) 봉인의 방에서 전역 로더 캐시 건드리는 지점
     hook(OFF.mgrGet, 'mgrGet', null, function (r) { log('mgrGet -> ' + hx(r)); });
     hook(OFF.mgrClear, 'mgrClear(0x15dc894)', function (args) { this.l = args[0]; },
       function () { log('mgrClear(0x15dc894) loader=' + hx(this.l) + ' done'); });
@@ -101,7 +86,6 @@
         }
         mgrAddN++;
       });
-    // 4) 봉인의 방 흐름
     function sceneHook(off, name) {
       hook(off, name, function () { log(name + ' enter this=' + hx(this.context.x0)); },
         function () { log(name + ' leave'); });
@@ -111,15 +95,12 @@
     sceneHook(OFF.sealInvisible, 'SealAreaListScene::onSceneInvisible');
     sceneHook(OFF.sealDtor, 'SealAreaListScene::~SealAreaListScene');
 
-    // 5) isExist(아이콘) 경로
     hook(OFF.isExistWrap, 'isExistWrap',
       function (args) { this.l = args[0]; this.s = stdstr(args[1]); },
       function (r) { log('isExistWrap loader=' + hx(this.l) + ' name="' + this.s + '" -> ' + r.toInt32()); });
-    // 0x15a2874가 std::string을 c_str로 바꿔 0x15ddafc(loader, char const*)로 꼬리호출한다.
     hook(OFF.isExist, 'CriFileLoader::isExist', function (args) { this.s = cstr(args[1]); },
       function (r) { log('isExist path="' + this.s + '" -> ' + r.toInt32()); });
 
-    // 6) 크래시 직전 null child 확인
     hook(OFF.addChildHelper, 'addChildHelper',
       function (args) {
         const child = args[1];

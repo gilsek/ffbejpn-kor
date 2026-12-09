@@ -1,6 +1,3 @@
-"""Build ONE test JP gacha banner (FF11 collab, JP art, fair rates) on top of the engine's gacha_authored.json.
-usage: python -I build/make_jp_test_banner.py <out_dir>   -> <out_dir>/gacha_authored.json, gacha_only.txt
-"""
 import io, json, sys, zipfile
 from pathlib import Path
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')

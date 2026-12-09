@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-"""본 실행 비교 시트: (원본 | Pro) 2쌍씩 3줄 = 장당 6쌍. 사용: full_sheet.py <시작> <개수> <출력 접두>"""
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont

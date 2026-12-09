@@ -1,10 +1,3 @@
-// jp_raid_result_scroll.js — raid result list scrolls to the last row in repeat (周回) results (2026-11-17).
-//
-// Raid repeat result (「1주년 고마워 쿠포·특급 x10周」) list stopped ~1 row past the top: more items below were unreachable.
-// The list's scroll length comes from getDropItemCount (virtual). ResultSummaryScene::getDropItemCount counts the
-// scene's own result info (ResultBaseScene::getMissionResultInfo, the summed repeat result), but the override
-// RaidResultSummaryScene::getDropItemCount counts MissionResultInfo::shared() (one battle) instead.
-// Return the larger of the two: a single battle gives the same count, a repeat summary gets its full length.
 (function () {
   const TAG = 'RAIDSCROLL';
   function log(s) { try { note(TAG + ' ' + s); } catch (e) { console.log(TAG + ' ' + s); } }

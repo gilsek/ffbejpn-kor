@@ -1,8 +1,3 @@
-// 빠진 소리 기록 (2026-11-09). deploy_jp_frida.py --sound-check 일 때만 jp_offline.js 뒤에 붙는다. 읽기 전용.
-// 재생을 시작한 cue마다 250ms 뒤 상태를 보고, 처음 본 cue와 실패한 cue를 앱 폴더 파일에 남긴다(logcat은 금방 밀려 사라짐).
-//   files/exvius/sound_check.log  (탭 구분: 시각, 판정, acb 크기, cue id, cue 이름, cue 길이 ms, 플레이어 상태, 재생 상태)
-// 판정: FAIL_ERROR = 플레이어 상태 4(ERROR). FAIL_EARLY = 250ms 안에 재생이 끝났는데 cue 길이가 600ms 넘거나 루프(-1).
-//       OK = 그 밖. 분석: python -I tools/sound_check_report.py
 (function () {
   const OUT = '/data/data/com.exvius.jpkorean.app/files/exvius/sound_check.log';
   const libc = Process.getModuleByName('libc.so');
@@ -26,9 +21,9 @@
     const info = Memory.alloc(1024);
     const at = (n, cb) => { const a = m.findExportByName(n); if (a) Interceptor.attach(a, cb); else write(stamp() + '\tNO_SYMBOL\t' + n); };
 
-    const acbSize = new Map();   // handle -> data size (파일 이름은 분석 스크립트가 크기로 찾는다)
-    const cueOf = new Map();     // player -> {acb, id, name}
-    const seen = new Map();      // acb|cue -> 마지막 판정
+    const acbSize = new Map();
+    const cueOf = new Map();
+    const seen = new Map();
     at('criAtomExAcb_LoadAcbData', { onEnter(a) { this.n = a[1].toInt32(); }, onLeave(r) { if (!r.isNull()) acbSize.set(r.toString(), this.n); } });
     at('criAtomExPlayer_SetCueId', { onEnter(a) { cueOf.set(a[0].toString(), { acb: a[1], id: a[2].toInt32(), name: null }); } });
     at('criAtomExPlayer_SetCueName', { onEnter(a) { cueOf.set(a[0].toString(), { acb: a[1], id: null, name: cstr(a[2]) }); } });
@@ -50,9 +45,9 @@
         const len = Number(length);
         let verdict = 'OK';
         if (ps === 4) verdict = 'FAIL_ERROR';
-        else if (bs === 3 && (len === -1 || len > 600)) verdict = 'FAIL_EARLY';  // 3 = REMOVED(끝남)
+        else if (bs === 3 && (len === -1 || len > 600)) verdict = 'FAIL_EARLY';
         const key = size + '|' + (cue.id !== null ? cue.id : name);
-        if (verdict === 'OK' && seen.get(key) === 'OK') return;  // 성공은 cue마다 한 번만
+        if (verdict === 'OK' && seen.get(key) === 'OK') return;
         seen.set(key, verdict);
         write([stamp(), verdict, size, cue.id === null ? '-' : cue.id, name, length, ps, bs].join('\t'));
       }, 250);

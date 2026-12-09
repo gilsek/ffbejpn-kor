@@ -1,8 +1,3 @@
-"""Privacy-safe native + Python crash reporter for Exvius KR (opt-out, default ON).
-
-Strict whitelist only: never reads or transmits campaign.json, exvkr.log, user_id,
-sync_key, pin, or request/response bodies.
-"""
 from __future__ import annotations
 
 from collections import deque
@@ -426,7 +421,6 @@ def _sanitize_load_target(raw: str) -> str:
     s = _strip_fs_prefix(s)
     if not s:
         return ''
-    # Drop any whitespace-separated trailing body/junk and enforce strict whitelist.
     s = s.split()[0] if s.split() else ''
     s = re.sub(r'[^A-Za-z0-9_.:/@-]+', '', s).strip('/')[:120]
     if not s or not _SAFE_TARGET_RE.match(s):

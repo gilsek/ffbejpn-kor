@@ -1,4 +1,3 @@
-"""Build GalTransl input JSON files for the untranslated source scenes."""
 
 from __future__ import annotations
 

@@ -1,9 +1,3 @@
-"""Tests for the Friend Lv quest GIL / unit EXP bonus (jp_friends.friend_bonus_pct +
-jp_battle_growth's MissionEnd credit/reply patch).
-
-Runs the engine modules in-process against the JP decoded masters and a fake live player.
-Run:  PYTHONIOENCODING=utf-8 python -I build/test_jp_friend_bonus.py
-"""
 import copy
 import json
 import os
@@ -32,13 +26,12 @@ import exvius_repeat                   # noqa: E402
 import jp_friends as jf                # noqa: E402
 import jp_battle_growth as bg          # noqa: E402
 
-MID = '1110405'                        # cost 15, waves 1
+MID = '1110405'
 RESULTS = []
 ORIG_CREDIT = fb._credit_mission_rewards
 
 
 class FakeRng:
-    """Deterministic: never triggers TMR (0.99 >= 0.30) and never a bonus drop."""
 
     def random(self):
         return 0.99
@@ -143,15 +136,12 @@ def main():
     bg.install(None)
     check('install: wrapped credit', fb._credit_mission_rewards is not ORIG_CREDIT)
 
-    # 0 friends -> Friend Lv 1: gil +10%, unit EXP +5%.
     run_case('lv1/0friends', 0, exp_pct=5, gil_pct=10,
              gil=55, per_unit=105, iid1=920000001, iid2=920000002)
 
-    # 30 friends -> Friend Lv 10: gil +60%, unit EXP +50% (cap).
     run_case('lv10/30friends', 30, exp_pct=50, gil_pct=60,
              gil=80, per_unit=150, iid1=920000011, iid2=920000012)
 
-    # Sanity: applied only once (no double multiplication) and only via MissionEnd.
     fresh_player()
     set_friends(30)
     u1 = add_unit('100000115', 920000021)

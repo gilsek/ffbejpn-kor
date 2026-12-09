@@ -1,14 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v3 1단계 — 팝업 6장의 일본어 원문 읽기.
-
-  python -I -X utf8 pipeline/v3_read.py [--names a,b] [--force]
-
-- 모델 gemini-3.5-flash-lite, thinkingLevel low(400이면 빼고 재호출).
-- 한 요청에 (1) 번호 덧그린 전체 그림(work/overlay), (2) 상자마다 'box id=N' 텍스트 바로 뒤에
-  그 상자를 사방 4px 여유로 잘라 낸 그림을 순서대로 넣는다(상자 번호 오짝짓기 방지).
-- 응답 [{id, ja, is_japanese}] → work/v3/read/<name>.json
-- 의심(상자 폭 대비 지나치게 긴 ja) 상자는 그 상자 그림 하나만 보내 다시 읽는다.
-"""
 import argparse
 import json
 import sys
@@ -68,14 +58,13 @@ def read_page(name, force=False):
                   'is_japanese': bool(it.get('is_japanese'))}
     items = [got.get(i, {'id': i, 'ja': '', 'is_japanese': False}) for i in ids]
 
-    # ---- 의심 상자: 상자 폭 대비 너무 긴 ja → 그 상자만 다시 읽기
     box_by_id = {b['id']: b for b in boxes}
     suspicious = []
     for it in items:
         b = box_by_id.get(it['id'])
         if not b or b['h'] <= 0:
             continue
-        fit = b['w'] / (b['h'] * 0.6)          # 들어갈 글자 수 추정
+        fit = b['w'] / (b['h'] * 0.6)
         if it['ja'] and len(it['ja']) > 2.0 * fit:
             suspicious.append({'id': it['id'], 'len': len(it['ja']), 'fit': round(fit, 1),
                                'w': b['w'], 'h': b['h'], 'ja': it['ja']})

@@ -1,11 +1,3 @@
-"""Run GalTransl on the story-gap project with the shared runner (galtransl skill).
-
-The shared runner lives in ~/.claude/skills/galtransl/scripts/run_galtransl.py: it starts the GalTransl 8.5.0 backend
-(D:/Util), injects the LiteLLM gateway key into a temporary config.runtime.yaml when config.yaml has the GATEWAY_KEY
-placeholder, opens the Mac mini tunnel if needed, and waits for the job.
-
-usage: python -I translations/story-gap-ko/run_galtransl.py [--project build/out/story_gap_gt] [--translator ForGal-markdown]
-"""
 import subprocess, sys
 from pathlib import Path
 

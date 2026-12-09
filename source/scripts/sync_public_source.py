@@ -1,8 +1,3 @@
-"""Sync public source files from the local workspace to D:\\Release\\ffbejpn-kor\\source\\.
-
-Usage:
-  python -I -X utf8 scripts/sync_public_source.py [--dry-run] [--dst PATH]
-"""
 import argparse
 from pathlib import Path
 import re
@@ -23,11 +18,11 @@ EXCLUDE_EXTS = {
     '.webp', '.acb', '.awb', '.ttf', '.otf', '.db', '.sqlite', '.env',
 }
 
-MAX_FILE_BYTES = 25 * 1024 * 1024  # 25 MB safety guard (GitHub limit 100 MB)
+MAX_FILE_BYTES = 25 * 1024 * 1024
 
 PRESERVE_REL = {'LICENSE', 'README.md'}
 EXCLUDE_REL = {
-    'translations/chapter1-ko/test_deepseek.py',  # hardcoded test API key; never publish
+    'translations/chapter1-ko/test_deepseek.py',
     'tools/sync_worker/.env',
 }
 
@@ -69,34 +64,22 @@ def _collect_sources() -> list[Path]:
             if p.suffix.lower() in exts:
                 files.append(p)
 
-    # 1. build/ top-level scripts/configs
     add_tree('build', {'.py', '.json', '.ps1'}, recursive=False)
-    # 2. build/engine_overlay
     add_tree('build/engine_overlay', {'.py', '.json', '.yaml', '.txt', '.md'})
-    # 3. build/static_patch (src, sites, datagen, tests, top-level)
     add_tree('build/static_patch', {'.py', '.c', '.h', '.S', '.json', '.txt', '.md'})
-    # 4. build/ios (exclude dylib/o/a via EXCLUDE_EXTS)
     add_tree('build/ios', {'.py', '.m', '.mm', '.h', '.c', '.json', '.txt', '.md'})
-    # 5. build/android_runtime
     add_tree('build/android_runtime', {'.java', '.kt', '.md', '.txt'})
-    # 6. build/java
     add_tree('build/java', {'.java', '.kt', '.md'})
-    # 7. build/frida
     add_tree('build/frida', {'.js', '.md', '.txt'})
-    # 8. tools/ (upstream_ref excluded by EXCLUDE_DIRS)
     add_tree('tools', {'.py', '.ps1', '.md', '.txt'})
-    # 9. scripts/
     add_tree('scripts', {'.py', '.ps1', '.sh', '.md'})
-    # 10. server/
     add_tree('server', {'.py', '.md'})
-    # 11. translations/ (.py, .ps1 + glossaries only; bulk outputs excluded)
     add_tree('translations', {'.py', '.ps1'})
     for g in ('translations/chapter1-ko/Dict/gpt_dict.txt', 'translations/monster-skills-ko/canonical_terms.json'):
         gp = ROOT / g
         if gp.is_file():
             files.append(gp)
 
-    # Deduplicate and sort
     return sorted(set(files), key=lambda p: str(p.relative_to(ROOT)))
 
 
@@ -161,7 +144,6 @@ def sync(dst: Path, dry_run: bool = False) -> tuple[int, int, int]:
         if not dry_run:
             target = dst / rel_str
             target.unlink(missing_ok=True)
-            # Clean empty parent dirs up to dst
             cur = target.parent
             while cur != dst and cur.exists():
                 try:

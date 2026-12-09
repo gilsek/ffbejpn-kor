@@ -1,4 +1,3 @@
-"""List/extract a plain CRI CPK (read-only analysis). usage: list_cpk.py cpk [outdir]"""
 import sys, struct, collections
 from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8')

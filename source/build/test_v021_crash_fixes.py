@@ -1,8 +1,3 @@
-"""Standalone unit tests for v0.2.1 crash fixes (5J14x3Qz VisionCardMix refusal + native guard metadata).
-
-Run:
-    python -I -X utf8 build/test_v021_crash_fixes.py -v
-"""
 from __future__ import annotations
 
 import json
@@ -108,7 +103,7 @@ class TestVisionCardMixRefusal(unittest.TestCase):
 
     def test_02_active_party_equipped_vc_refused_with_popup_and_no_strip(self):
         p, _ = _fresh_player(gil=50000)
-        p.data['roster'][0]['vision_card'] = '0-9002'  # active party unit
+        p.data['roster'][0]['vision_card'] = '0-9002'
         out = ea.HANDLERS['5J14x3Qz']({}, _vc_mix_req('9001', ['9002']))
         self.assertNotIn('oh5yce1m', out)
         self.assertIn('bCf65yoK', out)
@@ -116,7 +111,6 @@ class TestVisionCardMixRefusal(unittest.TestCase):
         self.assertEqual(msg['D8aznm56'], '1')
         self.assertEqual(msg['5oHZM9zK'], '2')
         self.assertIn('장착', msg['Wk1v6upb'])
-        # Active unit's equipped VC and card inventory remain completely untouched.
         self.assertEqual(p.data['roster'][0]['vision_card'], '0-9002')
         self.assertEqual({str(c['user_vc_id']) for c in p.data['vision_cards']}, {'9001', '9002', '9003'})
         self.assertEqual(p.currencies['gil'], 50000)
@@ -136,7 +130,6 @@ class TestVisionCardMixRefusal(unittest.TestCase):
 
     def test_04_offparty_ghost_vc_autocleared_and_mix_succeeds(self):
         p, vc_mst = _fresh_player(gil=50000)
-        # Off-party bench unit holds stale ghost VC equip (client never shows it or unequips it).
         p.data['roster'][1]['vision_card'] = f'{vc_mst}-9002'
         p.data['roster'][1]['shift_vision_card'] = f'{vc_mst}-9002'
         out = ea.HANDLERS['5J14x3Qz']({}, _vc_mix_req('9001', ['9002']))
@@ -157,14 +150,13 @@ class TestVisionCardMixRefusal(unittest.TestCase):
         self.assertEqual(msg['D8aznm56'], '1')
         self.assertEqual(msg['5oHZM9zK'], '2')
         self.assertIn('길', msg['Wk1v6upb'])
-        # Ghost VC and dirty flag restored on refusal (zero mutation).
         self.assertEqual(p.data['roster'][1]['vision_card'], f'{vc_mst}-9002')
         self.assertFalse(p.dirty)
         self.assertEqual({str(c['user_vc_id']) for c in p.data['vision_cards']}, {'9001', '9002', '9003'})
 
     def test_06_inconsistent_exp_and_frozen_mode_refused_with_popup(self):
         p, _ = _fresh_player(gil=50000)
-        p.data['vision_cards'][0]['total_exp'] = 999999  # inconsistent with level=1, exp=0
+        p.data['vision_cards'][0]['total_exp'] = 999999
         out = ea.HANDLERS['5J14x3Qz']({}, _vc_mix_req('9001', ['9002']))
         self.assertNotIn('oh5yce1m', out)
         self.assertIn('bCf65yoK', out)
@@ -180,7 +172,7 @@ class TestVisionCardMixRefusal(unittest.TestCase):
 
     def test_07_active_deployed_shift_vc_refused_with_popup_and_preserved(self):
         p, vc_mst = _fresh_player(gil=50000)
-        p.data['roster'][0]['shift_vision_card'] = f'{vc_mst}-9002'  # active party unit BS form
+        p.data['roster'][0]['shift_vision_card'] = f'{vc_mst}-9002'
         out = ea.HANDLERS['5J14x3Qz']({}, _vc_mix_req('9001', ['9002']))
         self.assertNotIn('oh5yce1m', out)
         self.assertIn('bCf65yoK', out)
@@ -223,7 +215,6 @@ class TestVisionCardMixRefusal(unittest.TestCase):
         self.assertIn('oh5yce1m', out)
         self.assertNotIn('bCf65yoK', out)
         self.assertEqual({str(c['user_vc_id']) for c in p.data['vision_cards']}, {'9001', '9003'})
-        # All consumed 9002 refs scrubbed to "", while owned 9001 & 9003 refs remain intact.
         self.assertEqual(p.data['party']['deck_equips'][deck0_id]['990001']['vision_card'], f'{vc_mst}-9001')
         self.assertEqual(p.data['party']['deck_equips'][deck0_id]['990002']['vision_card'], '')
         self.assertEqual(p.data['party']['deck_equips'][deck0_id]['990002']['shift_vision_card'], '')
@@ -237,7 +228,6 @@ class TestVisionCardMixRefusal(unittest.TestCase):
         self.assertEqual(reg_loadouts['990001']['shift_vision_card'], '0-9003')
         self.assertEqual(reg_loadouts['990002']['vision_card'], '')
         self.assertEqual(reg_loadouts['990002']['shift_vision_card'], f'{vc_mst}-9001')
-        # Projected equip rows in the 5J14x3Qz reply itself must carry no dangling 9002.
         for tag in ('TJ9eL80N', 'DW7uH6Mn'):
             for row in out.get(tag, []):
                 self.assertNotIn('9002', str(row.get('nQ1iAGf3', '')))
@@ -246,7 +236,6 @@ class TestVisionCardMixRefusal(unittest.TestCase):
         import copy
         p, vc_mst = _fresh_player(gil=50000)
         p.special_party('7')
-        # Drop 9002 from vision_cards (same master vc_id as owned 9001/9003) and simulate save reload.
         raw = copy.deepcopy(p.data)
         raw['vision_cards'] = [c for c in raw['vision_cards'] if str(c['user_vc_id']) != '9002']
         raw['roster'][0]['vision_card'] = f'{vc_mst}-9001'
@@ -299,8 +288,6 @@ class TestVisionCardMixRefusal(unittest.TestCase):
             '0-9003',
         )
 
-        # Missing, empty, or corrupt vision_cards must NOT wipe existing vision_card fields
-        # across roster, deck_equips, or party_register (including via ps._upgrade and PlayerState.load).
         raw_missing = copy.deepcopy(p.data)
         raw_missing.pop('vision_cards', None)
         raw_missing['roster'][0]['vision_card'] = f'{vc_mst}-9001'
@@ -420,7 +407,6 @@ class TestNativeCrashGuardMetadata(unittest.TestCase):
 
 
 class TestVisionCardLiveSync(unittest.TestCase):
-    """Verify live 4hPYneL3 projection, unique user_vc_id allocation, and post-restart parity."""
 
     @staticmethod
     def _call_pipeline(spec, reply_id: str, plaintext: str = '{}'):
@@ -477,7 +463,6 @@ class TestVisionCardLiveSync(unittest.TestCase):
         new_row = next(r for r in rows if r['gXb32xzQ'] != '5550001')
         self.assertEqual(new_row['5giCMUd2'], expected_vc)
         self.assertEqual(new_row['7wV3QZ80'], '1')
-        # eb2ANT1m and 8schfem9 must reference the deduplicated user_vc_id
         gnode = out['5yLD4dYI'][0]
         self.assertIn(f'27:{expected_vc}:{new_row["gXb32xzQ"]}', gnode.get('eb2ANT1m', ''))
         self.assertIn(f'{new_row["gXb32xzQ"]}:', gnode.get('8schfem9', ''))
@@ -519,7 +504,6 @@ class TestVisionCardLiveSync(unittest.TestCase):
         self.assertIn('4hPYneL3', out)
         self.assertIn('900020101', [r['5giCMUd2'] for r in out['4hPYneL3']])
         self._assert_restart_parity(self, p, out['4hPYneL3'])
-        # Also verify level > 1 preservation & _card_progress compatibility via wrapped _grant
         esc._grant([{'kind': 27, 'id': int(vc_mst), 'count': 1, 'level': 2}])
         lv2_card = p.data['vision_cards'][-1]
         self.assertEqual(lv2_card['level'], 2)
@@ -546,7 +530,6 @@ class TestVisionCardLiveSync(unittest.TestCase):
     def test_05_non_projecting_endpoints_inject_4hPYneL3_and_ap9do2GX(self):
         p, vc_mst = _fresh_player(gil=100000)
         p.data['vision_cards'] = []
-        # 5a. _project_reward_groups_to_reply handles kind 27 directly
         p._grant_items([{'kind': 27, 'id': int(vc_mst), 'count': 1, 'level': 1}])
         direct_out = jp_compat._project_reward_groups_to_reply(
             p, [{'kind': 27, 'id': int(vc_mst), 'count': 1}], {},
@@ -554,8 +537,6 @@ class TestVisionCardLiveSync(unittest.TestCase):
         self.assertIn('4hPYneL3', direct_out)
         self.assertEqual(len(direct_out['4hPYneL3']), 1)
 
-        # 5b. An endpoint (e.g. daily quest / CoW / battle drop / field treasure) that grants kind 27
-        #     without emitting any player group in its own reply still gets 4hPYneL3 + ap9do2GX live!
         p.data['vision_cards'] = []
         custom_rid = 'ZZ_VC_TEST_NOPROJ'
 
@@ -581,12 +562,10 @@ class TestVisionCardLiveSync(unittest.TestCase):
         req = json.dumps(_vc_mix_req('9001', ['9002']))
         out = self._call_pipeline({}, '5J14x3Qz', req)
         self.assertIn('4hPYneL3', out)
-        # Mode 1 mix preserves surviving cards (base updated, consumed 9002 omitted from 4hPYneL3)
         self.assertEqual([r['gXb32xzQ'] for r in out['4hPYneL3']], ['9001', '9003'])
         self.assertNotIn('2Xi0wuGA', out)
         self._assert_restart_parity(self, p, out['4hPYneL3'])
 
-        # Even an action returning an empty dict {} after mutating vision_cards gets live 4hPYneL3 + ap9do2GX
         p, _ = _fresh_player(gil=50000)
         p.data['vision_cards'] = []
         custom_rid = 'ZZ_VC_TEST_EMPTY'
@@ -625,7 +604,6 @@ class TestVisionCardLiveSync(unittest.TestCase):
         self.assertEqual(len(out_warn['4hPYneL3']), 1)
         self._assert_restart_parity(self, p, out_warn['4hPYneL3'])
 
-        # Pure deletion without oh5yce1m/2Xi0wuGA injects destructive 2Xi0wuGA live
         p2, _ = _fresh_player(gil=50000)
         rid_del = 'ZZ_VC_TEST_PURE_DELETE'
 
@@ -648,7 +626,6 @@ class TestVisionCardLiveSync(unittest.TestCase):
 
 
 class TestKnownModifiedMstTokens(unittest.TestCase):
-    """Regression tests for jp_korean._KNOWN_MODIFIED_MST_TOKENS coverage & first_run invalidation."""
 
     def test_01_union_covers_jp_patch_v020_and_v021_including_0EvyjKh8(self):
         import re
@@ -672,12 +649,13 @@ class TestKnownModifiedMstTokens(unittest.TestCase):
             '0EvyjKh8', '0vf1STU2', '1Bj4oy5Q', '1CUX0Qwr', '1jVfJ6CB', '1ks9q4Pj', '1r6jb9wB',
             '24Eka6wL', '27pGMZDm', '2p79TmkL', '2qDEnLF9', '35SAR4Ui', '4b6NcpLo', '4vVe2hpL',
             '60FtuAhp', '65fHqgnT', '6J8jwSDW', '6ucn8IZ4', '7FGj2bCh', '7s4egUBN', '7zEc85n1',
-            '8i9R2qUY', '8qbVQUx5', '91D3CfxA', '9uqRjwS6', 'Af46DrVW', 'B7LnP2TH', 'B9K8ULHc',
+            '8i9R2qUY', '8qbVQUx5', '8TtR1ezF', '91D3CfxA', '94diC1bt', '9uqRjwS6', '9Zdr5ap0',
+            'Af46DrVW', 'B7LnP2TH', 'B9K8ULHc',
             'DQ71KBSd', 'Da62x85q', 'E7YMdK3P', 'Eb5ewi87', 'F2mQ87Wt', 'F4iU3HVM', 'Fvix6V0n',
-            'G9K8kLXz', 'GL9t6cMF', 'HfRPdg65', 'LM1APs6u', 'M9K0SJgR', 'Nny6xD90', 'P3raZX89',
+            'G9K8kLXz', 'GL9t6cMF', 'HfRPdg65', 'JQ1c6DCd', 'LM1APs6u', 'M9K0SJgR', 'Nny6xD90', 'P3raZX89',
             'PCm9K3no', 'QH70YTbz', 'RU2MH9o5', 'S67QEJsz', 'Snj41EiQ', 'SsidX62G', 'SuM2XA05',
             'Svq1K0rh', 'T46RpNZH', 'TK61DudV', 'WbK40XqE', 'Y3H1q2XS', 'Y9yix20c', 'ZQqB38Ns',
-            'b2VdS9Pv', 'bqR4p8SN', 'c5T4PIyL', 'gd74jWQn', 'hJRV5oB0', 'i7STtbw8', 'jTGeKc87',
+            'b2VdS9Pv', 'bqR4p8SN', 'c5T4PIyL', 'cf29diuR', 'gd74jWQn', 'hJRV5oB0', 'i7STtbw8', 'jTGeKc87',
             'jqv20D3o', 'kMnY10ry', 'psuJ5VE2', 'qRb73JSY', 'sT9k7wLE', 'sd1a2bPL', 'utBeD01i',
             'v5aCt9ne', 'vdeSoq61', 'w5JFGPh3', 'y8G2PKDk', 'yu5rvEI3',
         ))
@@ -685,7 +663,6 @@ class TestKnownModifiedMstTokens(unittest.TestCase):
         known = jp_korean._KNOWN_MODIFIED_MST_TOKENS
         self.assertEqual(known, EXPECTED_KNOWN_MODIFIED_TOKENS)
 
-        # 0EvyjKh8 (F_LIMITBURST_LV_MST), RU2MH9o5 (raid734), P3raZX89 (login bonus), and v020_gl_port tables.
         for must_have in ('0EvyjKh8', '0vf1STU2', '2p79TmkL', 'Eb5ewi87', 'P3raZX89', 'RU2MH9o5', 'sT9k7wLE', 'y8G2PKDk'):
             self.assertIn(must_have, known)
 
@@ -702,7 +679,6 @@ class TestKnownModifiedMstTokens(unittest.TestCase):
             mst_dir.mkdir(parents=True, exist_ok=True)
 
             now = time.time()
-            # Modified v020_gl_port table: .i is newer than .dat so only _KNOWN_MODIFIED_MST_TOKENS triggers unlink.
             mod_dat = mst_dir / 'Ver1001_0EvyjKh8.dat'
             mod_idx = mst_dir / '0EvyjKh8.i'
             mod_dat.write_bytes(b'modified-v020-dat')
@@ -710,7 +686,6 @@ class TestKnownModifiedMstTokens(unittest.TestCase):
             os.utime(mod_dat, (now - 100, now - 100))
             os.utime(mod_idx, (now, now))
 
-            # Untouched base JP table: not in _KNOWN_MODIFIED_MST_TOKENS and .i is newer than .dat -> preserved.
             base_dat = mst_dir / 'Ver1001_ZZZZ9999.dat'
             base_idx = mst_dir / 'ZZZZ9999.i'
             base_dat.write_bytes(b'untouched-base-dat')
@@ -728,27 +703,22 @@ class TestKnownModifiedMstTokens(unittest.TestCase):
 
 
 class TestLoginBurstGroupsCacheSafety(unittest.TestCase):
-    """Regression tests for jp_compat login-burst PlayerState.groups() cache safety."""
 
     @staticmethod
     def _settled_clean_player(gil: int = 50000):
-        """Return a player whose one-time lazy groups() state (jp_explore, arena party) is already saved."""
         p, vc_mst = _fresh_player(gil=gil)
-        # Simulate a persisted save: run groups() once outside burst, then mark clean as after save().
         p.groups()
         p.dirty = False
         p._jp_groups_cache = None
         return p, vc_mst
 
     def test_01_dirty_true_bypasses_and_does_not_populate_cache(self):
-        # 1a. Uninitialized player where orig_groups() itself flips dirty=True must NOT populate cache.
         p_raw, _ = _fresh_player(gil=50000)
         p_raw.dirty = False
         p_raw.apply_to_reply({'LhVz6aD2': [{}]}, reply_id='X07iYtp5')
         self.assertTrue(p_raw.dirty)
         self.assertIsNone(getattr(p_raw, '_jp_groups_cache', None))
 
-        # 1b. Settled clean player populates cache during readonly burst, then dirty=True bypasses it.
         p, _ = self._settled_clean_player(gil=50000)
         p.data['currencies']['lapis_free'] = 100
         p.dirty = False
@@ -757,20 +727,17 @@ class TestLoginBurstGroupsCacheSafety(unittest.TestCase):
         self.assertEqual(r1['J3pAG0I5'][0]['T7sah9rc'], '100')
         self.assertIsNotNone(getattr(p, '_jp_groups_cache', None))
 
-        # Setting dirty=True after direct mutation must bypass AND clear cache without populating it.
         p.data['currencies']['lapis_free'] = 7777
         p.dirty = True
         r2 = p.apply_to_reply({'LhVz6aD2': [{}]}, reply_id='2eK5Vkr8')
         self.assertEqual(r2['J3pAG0I5'][0]['T7sah9rc'], '7777')
         self.assertIsNone(getattr(p, '_jp_groups_cache', None))
 
-        # Subsequent call while still dirty also bypasses and leaves cache unpopulated.
         p.data['currencies']['lapis_free'] = 8888
         r3 = p.apply_to_reply({'LhVz6aD2': [{}]}, reply_id='4rjw5pnv')
         self.assertEqual(r3['J3pAG0I5'][0]['T7sah9rc'], '8888')
         self.assertIsNone(getattr(p, '_jp_groups_cache', None))
 
-        # Once clean again, burst call populates cache cleanly.
         p.dirty = False
         r4 = p.apply_to_reply({'LhVz6aD2': [{}]}, reply_id='AJhnI37s')
         self.assertEqual(r4['J3pAG0I5'][0]['T7sah9rc'], '8888')
@@ -793,63 +760,51 @@ class TestLoginBurstGroupsCacheSafety(unittest.TestCase):
         def burst(rid='X07iYtp5'):
             return p.apply_to_reply({'LhVz6aD2': [{}]}, reply_id=rid)
 
-        # Warm cache.
         r0 = burst('X07iYtp5')
         self.assertIsNotNone(getattr(p, '_jp_groups_cache', None))
         self.assertEqual(r0['J3pAG0I5'][0]['cb3WmiD0'], '0')
 
-        # 1. lapis_paid
         p.data['currencies']['lapis_paid'] = 1234
         self.assertEqual(burst('2eK5Vkr8')['J3pAG0I5'][0]['cb3WmiD0'], '1234')
 
-        # 2. nrg & team profile fields
         p.data['rank']['nrg'] = 19
         p.data['profile']['message'] = 'cache-test-msg'
         r_team = burst('4rjw5pnv')
         self.assertEqual(r_team['3oU9Ktb7'][0]['B6kyCQ9M'], '19')
         self.assertEqual(r_team['3oU9Ktb7'][0]['Wk1v6upb'], 'cache-test-msg')
 
-        # 3. roster in-place content change (same length)
         p.data['roster'][0]['level'] = 55
         self.assertEqual(burst('AJhnI37s')['B71MekS8'][0]['7wV3QZ80'], '55')
 
-        # 4. bag item (type 20) in-place count change (same length)
         p.data['inventory']['items'][0]['count'] = 99
         bag = {r['tL6G9egd']: r['Qy5EvcK1'] for r in burst('X07iYtp5')['0dNXQa3R']}
         self.assertEqual(bag['1000001'], '99')
 
-        # 5. important item (type 23) in-place count change
         p.data['inventory']['items'][1]['count'] = 17
         imp = {r['2dfixko3']: r['Qy5EvcK1'] for r in burst('2eK5Vkr8')['Md0N5abE']}
         self.assertEqual(imp['2300001'], '17')
 
-        # 6. materia (type 22) in-place count change
         p.data['inventory']['items'][2]['count'] = 4
         mat = {r['H5jBL0Vf']: r['Qy5EvcK1'] for r in burst('4rjw5pnv')['rL81fVUI']}
         self.assertEqual(mat['2200001'], '4')
 
-        # 7. equipment in-place count change
         p.data['inventory']['equipment'][0]['count'] = 6
         eq = {r['J1YX9kmM']: r['Qy5EvcK1'] for r in burst('AJhnI37s')['MBPCGT84']}
         self.assertEqual(eq['3000001'], '6')
 
-        # 8. deck name & active_deck change
         p.data['party']['decks'][0]['name'] = 'RenamedDeck'
         p.data['party']['active_deck'] = 3
         r_deck = burst('X07iYtp5')
         self.assertEqual(r_deck['5Eb0Rig6'][0]['G4L0YIB2'], 'RenamedDeck')
         self.assertEqual(r_deck['8PEB5o7G'][0]['r21y0YzS'], '3')
 
-        # 9. vision_cards in-place level change (same length)
         p.data['vision_cards'][0]['level'] = 7
         vcs = {r['gXb32xzQ']: r['7wV3QZ80'] for r in burst('2eK5Vkr8')['4hPYneL3']}
         self.assertEqual(vcs['9001'], '7')
 
-        # 10. quests in-place content change (same length)
         p.data['exvius_map']['quests']['q1']['state'] = '2'
         self.assertEqual(burst('4rjw5pnv')['hQKAwj18'][0]['state'], '2')
 
-        # 11. id(data) swap invalidates cache
         prev_key = p._jp_groups_cache[0]
         p.data = copy.deepcopy(p.data)
         burst('AJhnI37s')
@@ -863,27 +818,25 @@ class TestLoginBurstGroupsCacheSafety(unittest.TestCase):
 
         p._jp_in_readonly_burst = True
         try:
-            g1 = p.groups()  # populates cache
+            g1 = p.groups()
             self.assertIsNotNone(getattr(p, '_jp_groups_cache', None))
             cached_rows = p._jp_groups_cache[1]
             self.assertIsNot(g1['J3pAG0I5'][0], cached_rows['J3pAG0I5'][0])
 
-            # Mutate returned inner dicts and outer lists from populating call.
             g1['J3pAG0I5'][0]['T7sah9rc'] = 'CORRUPTED_1'
             g1['B71MekS8'][0]['og2GHy49'] = 'CORRUPTED_UNIT'
             g1['B71MekS8'].append({'og2GHy49': 'INJECTED'})
 
-            g2 = p.groups()  # served from cache
+            g2 = p.groups()
             self.assertEqual(g2['J3pAG0I5'][0]['T7sah9rc'], '500')
             self.assertEqual(g2['B71MekS8'][0]['og2GHy49'], '990001')
             self.assertEqual(len(g2['B71MekS8']), len(p.data['roster']))
             self.assertIsNot(g2['J3pAG0I5'][0], cached_rows['J3pAG0I5'][0])
 
-            # Mutate returned inner dicts from cache-hit call.
             g2['J3pAG0I5'][0]['T7sah9rc'] = 'CORRUPTED_2'
             g2['3oU9Ktb7'][0]['B6kyCQ9M'] = '9999'
 
-            g3 = p.groups()  # second cache hit must remain completely clean
+            g3 = p.groups()
             self.assertEqual(g3['J3pAG0I5'][0]['T7sah9rc'], '500')
             self.assertEqual(g3['3oU9Ktb7'][0]['B6kyCQ9M'], '33')
             self.assertIsNot(g3['J3pAG0I5'][0], g2['J3pAG0I5'][0])
@@ -906,7 +859,6 @@ class TestV021RewardParseAndClaimFixes(unittest.TestCase):
         self.assertEqual(by_qid['9100402']['dX6cor8j'], '10:902000405:5:100:1')
         self.assertEqual(by_qid['9100403']['dX6cor8j'], '10:902000405:5:100:1')
 
-        # Every reward string across all 553 rows & all group full_clear_rewards must parse cleanly.
         for r in rows:
             qid = str(r['V36ygRYs'])
             raw = str(r.get('dX6cor8j') or '')
@@ -926,7 +878,6 @@ class TestV021RewardParseAndClaimFixes(unittest.TestCase):
             if fc:
                 self.assertTrue(jp_compat._parse_sp_reward_string(fc), f"empty full_clear on {g['group_id']}")
 
-        # Exercise real claim_sp_challenge (2G7ZVs4A) across all 553 v021 SP challenges with 0 exceptions.
         p, _ = _fresh_player(gil=50000)
         roster_902_before = sum(1 for u in p.data['roster'] if str(u.get('master_id')) == '902000405')
         nodes = [
@@ -942,8 +893,6 @@ class TestV021RewardParseAndClaimFixes(unittest.TestCase):
             out = fp.claim_sp_challenge({}, fp.SP_CHALLENGE_CLAIM_REQUEST, plaintext)
 
         self.assertIsInstance(out, dict)
-        # Specifically confirm the two previously crashing Rookie Panel IV quests (9100402, 9100403)
-        # were actually claimed and granted 5 + 5 = 10 Mini Tough Pots (902000405).
         self.assertTrue(p.progress_value(fp._progress_key('claimed', '91004', '9100402')))
         self.assertTrue(p.progress_value(fp._progress_key('claimed', '91004', '9100403')))
         roster_902_after = sum(1 for u in p.data['roster'] if str(u.get('master_id')) == '902000405')
@@ -973,12 +922,10 @@ class TestV021RewardParseAndClaimFixes(unittest.TestCase):
     def test_03_runtime_defense_in_depth_non_100_rate_and_zero_count(self):
         import exvius_rewards as er
 
-        # Exact live v0.2.1 crash input: 10:902000405:5:0:1 (fields[3] == '0')
         expected_pot = [{'kind': 10, 'id': 902000405, 'count': 5, 'level': 1}]
         self.assertEqual(er.parse('10:902000405:5:0:1'), expected_pot)
         self.assertEqual(jp_compat._parse_sp_reward_string('10:902000405:5:0:1'), expected_pot)
 
-        # Other non-100 rate forms seen in JP/GL tables (0, 1, 124, empty '')
         multi = '10:900020401:5:0:1,20:106307100:5000:124,10:214000203:1::1'
         parsed_multi = er.parse(multi)
         self.assertEqual(len(parsed_multi), 3)
@@ -986,23 +933,19 @@ class TestV021RewardParseAndClaimFixes(unittest.TestCase):
         self.assertEqual(parsed_multi[1], {'kind': 20, 'id': 106307100, 'count': 5000})
         self.assertEqual(parsed_multi[2], {'kind': 10, 'id': 214000203, 'count': 1, 'level': 1})
 
-        # Generic Trust Moogle pattern mapping still works when fields[3] == '0'
         mog = er.parse('10:904000105:1:0:1:0:100000006')
         self.assertEqual(len(mog), 1)
         self.assertEqual(mog[0]['affinity_points'], ['1000', ''])
 
-        # Zero / negative count inputs must never raise ValueError
         for zero_raw in ('10:902000405:0:100:1', '10:902000405:0:0:1', '20:101000400:0', '10:902000405:-2:0:1'):
             self.assertEqual(er.parse(zero_raw), [])
             self.assertEqual(jp_compat._parse_sp_reward_string(zero_raw), [])
 
-        # Mixed valid + zero-count tokens keep valid entries and drop zero-count entries
         mixed = '50:1:500,10:902000405:0:0:1,10:902000405:5:0:1'
         expected_mixed = [{'kind': 50, 'id': 1, 'count': 500}, {'kind': 10, 'id': 902000405, 'count': 5, 'level': 1}]
         self.assertEqual(er.parse(mixed), expected_mixed)
         self.assertEqual(jp_compat._parse_sp_reward_string(mixed), expected_mixed)
 
-        # _parse_sp_reward_string also skips 2-field zero count & malformed tokens without raising
         self.assertEqual(
             jp_compat._parse_sp_reward_string('30:0,50:1:100,not_a_reward'),
             [{'kind': 50, 'id': 1, 'count': 100}],
@@ -1030,7 +973,6 @@ class TestV021RewardParseAndClaimFixes(unittest.TestCase):
     def test_05_jp_moogle_parse_two_field_currency_shorthand_and_malformed_tokens(self):
         import exvius_rewards as er
 
-        # Direct er.parse call with 2-field currency shorthand + rate=0 unit token
         parsed = er.parse('30:30000,10:902000405:5:0:1')
         self.assertEqual(parsed, [
             {'kind': 30, 'id': 0, 'count': 30000},
@@ -1040,7 +982,6 @@ class TestV021RewardParseAndClaimFixes(unittest.TestCase):
             {'kind': 51, 'id': 0, 'count': 1000},
             {'kind': 50, 'id': 0, 'count': 500},
         ])
-        # Zero-count 2-field & malformed tokens are skipped cleanly without raising ValueError
         self.assertEqual(er.parse('30:0,51:1000,bad_token,99:10'), [
             {'kind': 51, 'id': 0, 'count': 1000},
         ])
@@ -1054,20 +995,17 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
         orig_player = fb.State.player
         try:
             spec = {fb.RESULT_TAG: [{'qo3PECw6': '1110101'}], '8J1R5PXG': []}
-            # 1) fb.State.player is None
             fb.State.player = None
             out_none = pl.serve_switches(spec, reply_id='x5Unqg2d')
             self.assertIsInstance(out_none, dict)
             self.assertIn('8J1R5PXG', out_none)
 
-            # 2) player.data['exvius_repeat'] is None
             p, _ = _fresh_player()
             fb.State.player = p
             p.data['exvius_repeat'] = None
             out_rep_none = pl.serve_switches(spec, reply_id='x5Unqg2d')
             self.assertIsInstance(out_rep_none, dict)
 
-            # 3) player.data['exvius_repeat']['attempt'] is None
             p.data['exvius_repeat'] = {'attempt': None}
             out_att_none = pl.serve_switches(spec, reply_id='x5Unqg2d')
             self.assertIsInstance(out_att_none, dict)
@@ -1083,7 +1021,6 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
         import jp_accounts
         import jp_crash_report
 
-        # 1) Payload validation matching worker.js validateCrashPayload rules
         dirty_target = (
             '/var/mobile/Containers/Data/Application/12345678-1234-1234-1234-1234567890AB/'
             'Library/Application Support/Lapis/ffbe/mst/Ver1001_0EvyjKh8.dat?user_id=555&token=abc123'
@@ -1115,14 +1052,12 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
             self.assertNotIn('pin=', fr)
             self.assertNotIn('sync_key', fr)
 
-        # Windows path & JSON body sanitization
         self.assertEqual(
             jp_crash_report._sanitize_load_target(r'C:\Users\Alice\secret\map_common.cpk?foo=bar'),
             'map_common.cpk',
         )
         self.assertEqual(jp_crash_report._sanitize_load_target('{"user_id":"123"}'), '')
 
-        # 2) Opt-out (crash_report=False) blocks sending immediately
         with tempfile.TemporaryDirectory() as td:
             state_dir = pathlib.Path(td)
             state_file = state_dir / 'campaign.json'
@@ -1137,14 +1072,12 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
                 self.assertFalse(ok)
                 self.assertEqual(jp_crash_report._SESSION_LOAD_REPORT_COUNT, 0)
                 self.assertEqual(sent, [])
-                # Fail-closed when state_dir cannot be resolved (server=None or missing STATE_FILE)
                 self.assertFalse(jp_crash_report.report_local_load_error(None, 'asset_404', target='flat/test.cpk'))
                 self.assertFalse(
                     jp_crash_report.report_local_load_error(types.SimpleNamespace(st=None), 'asset_404', target='flat/test.cpk')
                 )
                 self.assertEqual(sent, [])
 
-            # 2b) Win32 guard blocks crash reports unless EXVKR_ALLOW_WIN_CRASH_REPORT=1 is set
             jp_account_sync.set_crash_report(state_dir, True)
             with mock.patch.object(jp_crash_report.sys, 'platform', 'win32'), \
                  mock.patch.dict(os.environ, {}, clear=False):
@@ -1154,7 +1087,6 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
                 self.assertFalse(jp_crash_report.report_local_load_error(srv, 'asset_404', target='flat/win.cpk'))
                 self.assertFalse(jp_crash_report.report_python_exception(srv, RuntimeError('win test'), req_id='Test'))
 
-            # 3) Opt-in: cooldown + separate MAX_SESSION_LOAD_REPORTS=4 budget + non-blocking handle_action
             jp_account_sync.set_crash_report(state_dir, True)
             orig_thread = jp_crash_report.threading.Thread
 
@@ -1189,9 +1121,7 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
                 self.assertEqual(sent[0]['detail']['exc_type'], 'LocalLoad:cri_missing')
                 self.assertIn('notice=-3997', sent[0]['detail']['frames'])
 
-                # Same fingerprint within cooldown is dropped
                 self.assertFalse(jp_crash_report.report_local_load_error(srv, 'cri_missing', target='flat/111010100.cpk'))
-                # Fill remaining 3 of 4 load budget slots, then 5th is blocked
                 self.assertTrue(jp_crash_report.report_local_load_error(srv, 'asset_404', target='flat/a.cpk'))
                 self.assertTrue(jp_crash_report.report_local_load_error(srv, 'asset_404', target='flat/b.cpk'))
                 self.assertTrue(jp_crash_report.report_local_load_error(srv, 'asset_404', target='flat/c.cpk'))
@@ -1237,7 +1167,6 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
                 st=types.SimpleNamespace(STATE_FILE=str(pathlib.Path(td) / 'campaign.json')),
             )
             jp_crash_report._wrap_handler_class(_FakeHandler, srv)
-            # Re-wrapping must be idempotent
             wrapped_cdn = _FakeHandler._cdn_fetch
             jp_crash_report._wrap_handler_class(_FakeHandler, srv)
             self.assertIs(_FakeHandler._cdn_fetch, wrapped_cdn)
@@ -1248,39 +1177,33 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
                 'report_local_load_error',
                 side_effect=lambda s, sub, target='', extra_frames=None, req_id=None: calls.append((sub, target, extra_frames, req_id)) or True,
             ):
-                # UI image probes (.png/.jpg/.jpeg/.webp) 404 MUST be ignored
                 for ext in ('.png', '.jpg', '.jpeg', '.webp'):
                     _FakeHandler(f'/lapis/resource/banner/missing{ext}?v=1', status=404)._cdn_fetch()
                 self.assertEqual(calls, [])
 
-                # Core resource (.cpk/.dat) 404 MUST be reported as asset_404
                 _FakeHandler('/lapis/resource/flat/999000100.cpk?v=9', status=404)._cdn_fetch()
                 self.assertEqual(len(calls), 1)
                 self.assertEqual(calls[0][0], 'asset_404')
                 self.assertEqual(calls[0][1], 'flat/999000100.cpk')
 
-                # Action symbol 404 (missing_battle) reported
                 jp_crash_report._TL.last_mid = None
                 _FakeHandler('/actionSymbol/jnw49dUq.php', status=404, body=b'')._handle()
                 self.assertEqual(len(calls), 2)
                 self.assertEqual(calls[1][0], 'missing_battle')
                 self.assertEqual(calls[1][1], 'jnw49dUq')
 
-                # Action symbol 200 with empty qrVcDe48 reported as empty_cipher
                 empty_env = json.dumps({'t7n6cVWf': {'qrVcDe48': ''}}).encode('utf-8')
                 _FakeHandler('/actionSymbol/X07iYtp5.php', status=200, body=empty_env)._handle()
                 self.assertEqual(len(calls), 3)
                 self.assertEqual(calls[2][0], 'empty_cipher')
                 self.assertEqual(calls[2][1], 'X07iYtp5')
 
-                # Normal encrypted reply does NOT trigger a report
                 ok_env = json.dumps({'t7n6cVWf': {'qrVcDe48': 'QUJDRA=='}}).encode('utf-8')
                 _FakeHandler('/actionSymbol/X07iYtp5.php', status=200, body=ok_env)._handle()
                 self.assertEqual(len(calls), 3)
 
 
 class TestDungeonUpgradePrune(unittest.TestCase):
-    """Verify v0.2.1 -> v0.2.1-hotfix on-device F_DUNGEON_MST (Ver1339_1Bj4oy5Q.dat) upgrade pruning."""
 
     @staticmethod
     def _encrypt_dungeon_rows(rows: list[dict]) -> bytes:
@@ -1318,7 +1241,6 @@ class TestDungeonUpgradePrune(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
-            # Populate Android live (files/), Android mirror (ffbe/mst_ko/), and iOS live (ffbe/mst/)
             targets = [
                 root / 'Ver1339_1Bj4oy5Q.dat',
                 root / 'ffbe' / 'mst_ko' / 'Ver1339_1Bj4oy5Q.dat',
@@ -1341,27 +1263,23 @@ class TestDungeonUpgradePrune(unittest.TestCase):
             self.assertFalse(res1['cached'])
             self.assertEqual(res1['scanned'], 3)
             self.assertEqual(res1['modified'], 3)
-            self.assertEqual(res1['removed_rows'], 18)  # 6 removed rows x 3 copies
+            self.assertEqual(res1['removed_rows'], 18)
             self.assertGreaterEqual(res1['unlinked'], 4)
 
-            # All stale .i indexes must be removed
             for idx in idx_files:
                 self.assertFalse(idx.exists(), f'stale index not unlinked: {idx}')
 
-            # Every copy must retain ONLY valid rows 90901 and 953001
             for t in targets:
                 lines = t.read_bytes().decode('ascii').splitlines()
                 objs = [jp_korean._decrypt_dat_line(l, '1Bj4oy5Q') for l in lines]
                 ids = [o['U9iHsau3'] for o in objs]
                 self.assertEqual(ids, ['90901', '953001'], f'unexpected remaining rows in {t}')
 
-            # Second call hits fast-path stamp cache with zero decryption/writes
             res2 = jp_korean.prune_removed_dungeons(root)
             self.assertTrue(res2['cached'])
             self.assertEqual(res2['modified'], 0)
             self.assertEqual(res2['removed_rows'], 0)
 
-            # Subsequent invalidate_stale_mst_indexes cleanly stamps updated files
             inv = jp_korean.invalidate_stale_mst_indexes(root)
             self.assertEqual(inv['scanned'], 3)
 
@@ -1373,7 +1291,6 @@ class TestDungeonUpgradePrune(unittest.TestCase):
 
 
 class TestMissingJpEndpointsRoundtrip(unittest.TestCase):
-    """E2E AES HTTP/pipeline tests for DeleteUser, UltimaniaCodeIssue, and UserUnitStorageNameUpdate (D1 rowid 40)."""
 
     @staticmethod
     def _post_encrypted(url_token: str, req_id: str, enc_key: str, payload: dict) -> tuple[int, dict, dict]:
@@ -1407,7 +1324,6 @@ class TestMissingJpEndpointsRoundtrip(unittest.TestCase):
         dec_obj = {}
         if resp_ct:
             dec_raw = fc.cbc_decrypt(fc.key16(enc_key), resp_ct)
-            # capture_server uses FFBE double PKCS#7 padding; strip inner pad if present.
             if dec_raw and 1 <= dec_raw[-1] <= 16 and dec_raw.endswith(bytes([dec_raw[-1]]) * dec_raw[-1]):
                 dec_raw = dec_raw[:-dec_raw[-1]]
             dec_obj = json.loads(dec_raw.decode('utf-8'))
@@ -1438,7 +1354,6 @@ class TestMissingJpEndpointsRoundtrip(unittest.TestCase):
     def test_02_delete_user_encrypted_roundtrip_returns_korean_notice_without_mutation(self):
         import copy
         p, _ = _fresh_player(gil=50000)
-        # Settle one-time lazy pipeline/groups initialization before snapshotting.
         cs.reply_pipeline({'LhVz6aD2': [{}]}, reply_id='4kA1Ne05', plaintext='{}', mid=None, spec_key='4kA1Ne05')
         p.dirty = False
         before = copy.deepcopy(p.data)
@@ -1483,7 +1398,6 @@ class TestMissingJpEndpointsRoundtrip(unittest.TestCase):
 
 
 class TestPartyLoadRefusalAndEndpointSweep(unittest.TestCase):
-    """Verify D1 rowid 41 (Q7jV6pno / 2y4BVhyj) Korean refusal and zero empty_cipher across all 230 requests."""
 
     @staticmethod
     def _ensure_endpoints_and_replies():
@@ -1505,7 +1419,6 @@ class TestPartyLoadRefusalAndEndpointSweep(unittest.TestCase):
         uid_drop = p.data['roster'][1]['instance_id']
         deck0_id = str(p.data['party']['decks'][0]['id'])
 
-        # Save party slot 0:1 containing both units.
         save_payload = {
             'b7Ay4Ju8': [{
                 'YLi31qam': '1',
@@ -1534,7 +1447,6 @@ class TestPartyLoadRefusalAndEndpointSweep(unittest.TestCase):
             }],
         }
 
-        # Case A: second unit moved to unit storage warehouse (storage_state = 1)
         p.data['roster'][1]['storage_state'] = 1
         status_w, env_w, dec_w = TestMissingJpEndpointsRoundtrip._post_encrypted(
             '2y4BVhyj', 'Q7jV6pno', '7zcaE16T', load_payload
@@ -1549,7 +1461,6 @@ class TestPartyLoadRefusalAndEndpointSweep(unittest.TestCase):
         self.assertEqual(msg_w['5oHZM9zK'], '2')
         self.assertIn('보관함', msg_w['Wk1v6upb'])
 
-        # Case B: second unit sold / fused / removed completely from roster
         p.data['roster'] = [u for u in p.data['roster'] if str(u['instance_id']) != str(uid_drop)]
         status_r, env_r, dec_r = TestMissingJpEndpointsRoundtrip._post_encrypted(
             '2y4BVhyj', 'Q7jV6pno', '7zcaE16T', load_payload
@@ -1564,7 +1475,6 @@ class TestPartyLoadRefusalAndEndpointSweep(unittest.TestCase):
         self.assertEqual(msg_r['5oHZM9zK'], '2')
         self.assertIn('보유하지 않거나', msg_r['Wk1v6upb'])
 
-        # Case C: empty body ("") and missing slot also return non-empty Korean refusal without B71MekS8
         out_empty = cs.reply_pipeline(None, 'Q7jV6pno', '', '1', None)
         self.assertIsInstance(out_empty, dict)
         self.assertIn('bCf65yoK', out_empty)
@@ -1572,7 +1482,6 @@ class TestPartyLoadRefusalAndEndpointSweep(unittest.TestCase):
         self.assertNotIn('B71MekS8', out_empty)
         self.assertEqual(out_empty['bCf65yoK'][0]['5oHZM9zK'], '2')
 
-        # Case D: CE98eghN (PartyRegisterSlotSave) refusal also carries bCf65yoK (cmd=2) and omits B71MekS8
         out_save_refuse = cs.reply_pipeline(None, 'CE98eghN', json.dumps(save_payload), '1', None)
         self.assertIsInstance(out_save_refuse, dict)
         self.assertIn('bCf65yoK', out_save_refuse)
@@ -1583,14 +1492,14 @@ class TestPartyLoadRefusalAndEndpointSweep(unittest.TestCase):
     def test_02_refusal_fallback_carries_bCf65yoK_without_B71MekS8_and_preserves_empty_dict_acks(self):
         self._ensure_endpoints_and_replies()
         refused_rids = (
-            'dZA90j5s',  # TowerStartRequest
-            'eHY7X8Nn',  # RbStartRequest
-            '4uCSA3ko',  # ClsmStartRequest
-            'oj76TPS2',  # GloryMissionStartRequest
-            '7tWdn9zH',  # SacrificeRequest
-            'x94MnujU',  # NvSacrificeRequest
-            'Q7jV6pno',  # PartyRegisterSlotLoadRequest
-            'CE98eghN',  # PartyRegisterSlotSaveRequest
+            'dZA90j5s',
+            'eHY7X8Nn',
+            '4uCSA3ko',
+            'oj76TPS2',
+            '7tWdn9zH',
+            'x94MnujU',
+            'Q7jV6pno',
+            'CE98eghN',
         )
         for rid in refused_rids:
             _fresh_player(gil=50000)
@@ -1601,13 +1510,11 @@ class TestPartyLoadRefusalAndEndpointSweep(unittest.TestCase):
                 self.assertEqual(res['bCf65yoK'][0]['5oHZM9zK'], '2', f'{rid} ({pt!r}) cmd must be "2"')
                 self.assertNotIn('B71MekS8', res, f'{rid} ({pt!r}) refusal must NOT project B71MekS8')
 
-        # Intentional {} acks (capture_server encrypts json.dumps({}) -> non-empty qrVcDe48) must NOT be intercepted
         for ack_rid in ('pC3a2JWU', '2G7ZVs4A'):
             _fresh_player(gil=50000)
             res = cs.reply_pipeline(None, ack_rid, '{}', '1', None)
             self.assertEqual(res, {}, f'{ack_rid} intentional empty-dict ack must stay {{}}')
 
-        # Direct _safe_refuse (eae/eaa) and jp_explore refusal must NOT call apply_to_reply / project B71MekS8
         import exvius_actions_arena as eaa
         import exvius_actions_expedition as eae
         _fresh_player(gil=50000)

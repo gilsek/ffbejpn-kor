@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Step 3: Generate iOS ARM64 trampoline cave, patch FF EXVIUS Mach-O, and insert
-LC_LOAD_DYLIB (@executable_path/Frameworks/libexvkr_ios.dylib).
-
-Outputs under build/out/ios_static_patch/:
-  FF EXVIUS              patched Mach-O binary
-  report.json            details of active sites, patches, cave size, skipped handlers
-  gen/                   cave.S, cave.o, cave.elf, cave.bin, exvkr_sites.h,
-                         exvkr_table.c, exvkr_ios_syms.h, exvkr_icon_fallback.h,
-                         exvkr_rm_noscene.h
-"""
 import argparse
 import hashlib
 import json
@@ -51,8 +41,8 @@ NDK_BIN = Path.home() / 'AppData/Local/Android/Sdk/ndk/28.2.13676358/toolchains/
 IBASE = 0x100000000
 CAVE_VA = 0x1011f1800
 CAVE_FILE_OFF = 0x11f1800
-CAVE_MAX_SIZE = 0x1011f4000 - CAVE_VA  # 0x2800 = 10,240 bytes inside __TEXT tail gap
-SLOT_FN_VA = 0x1015f6a60               # inside __DATA zero-fill tail gap (0x1015f6a50..0x1015f8000)
+CAVE_MAX_SIZE = 0x1011f4000 - CAVE_VA
+SLOT_FN_VA = 0x1015f6a60
 SLOT_FN_OFF = SLOT_FN_VA - IBASE
 CTX_SIZE = 0x320
 DYLIB_PATH = '@executable_path/Frameworks/libexvkr_ios.dylib'
@@ -66,6 +56,7 @@ CORE_STEMS = (
     'jp_seal_guard',
     'jp_rm_noscene',
     'jp_raid_result_scroll',
+    'jp_gate_lock',
 )
 
 ANDROID_ONLY_STEMS = frozenset()
@@ -75,12 +66,10 @@ IOS_EXTRA_PATCHES = (
         'name': 'base64_trailing_whitespace_outlen_fix',
         'file': 'ios_only',
         'va': 0x100403fb4,
-        'expect_words': [0x54000283],  # b.lo #0x100404004
-        'new_words': [0x54000323],     # b.lo #0x100404018
+        'expect_words': [0x54000283],
+        'new_words': [0x54000323],
     },
     {
-        # Raise UserEquipItemMstList::EQUIP_ITEM_ID_USER_CUSTOM_OFFSET from 1,000,000,000 (0x3b9aca00)
-        # to 1,520,000,000 (0x5a995c00) to match Android jp_offline.json (v0.2.0 GL custom equip IDs 1.5B..1.51B).
         'name': 'equip_custom_offset_rodata',
         'file': 'jp_offline.json',
         'va': 0x1010513a4,
@@ -88,12 +77,11 @@ IOS_EXTRA_PATCHES = (
         'new_words': [0x5a995c00],
     },
     {
-        # UserEquipItemMstList::objectForKey(int) inline 0x3b9aca00 threshold (getObject tail-calls objectForKey).
         'name': 'equip_custom_offset_objectForKey',
         'file': 'jp_offline.json',
         'va': 0x1008ac7e4,
-        'expect_words': [0x52994008, 0x72a77348],  # mov w8, #0xca00; movk w8, #0x3b9a, lsl #16
-        'new_words': [0x528b8008, 0x72ab5328],     # mov w8, #0x5c00; movk w8, #0x5a99, lsl #16
+        'expect_words': [0x52994008, 0x72a77348],
+        'new_words': [0x528b8008, 0x72ab5328],
     },
 )
 
@@ -120,7 +108,7 @@ def parse_macho_segs(raw):
     code_sig_off = None
     for _ in range(ncmds):
         cmd, cmdsize = struct.unpack_from('<II', raw, off)
-        if cmd == 0x19:  # LC_SEGMENT_64
+        if cmd == 0x19:
             segname = raw[off + 8:off + 24].rstrip(b'\x00').decode('latin-1')
             vmaddr, vmsize, fileoff, filesize, _, _, nsects, _ = struct.unpack_from('<QQQQIIII', raw, off + 24)
             segs.append((segname, vmaddr, vmaddr + filesize, fileoff))
@@ -130,7 +118,7 @@ def parse_macho_segs(raw):
                 if foff and (min_sec_fileoff is None or foff < min_sec_fileoff):
                     min_sec_fileoff = foff
                 soff += 80
-        elif cmd == 0x1d:  # LC_CODE_SIGNATURE
+        elif cmd == 0x1d:
             code_sig_off = (off, cmdsize)
         off += cmdsize
     return ncmds, sizeofcmds, min_sec_fileoff, code_sig_off, segs
@@ -151,7 +139,6 @@ def b_insn(src_va, dst_va):
 
 
 def relocate(word, va, label):
-    """Assembly for the displaced instruction at `va`, valid inside cave, ending in branch to va+4."""
     insn = next(CS.disasm(struct.pack('<I', word), va))
     m, ops = insn.mnemonic, insn.operands
     nxt = f'site_{label}_next'
@@ -298,9 +285,6 @@ def load_ios_targets(only_stems, addr_map, orig_raw, segs):
     for ep in IOS_EXTRA_PATCHES:
         patches.append(dict(ep, file_off=va_to_off(segs, ep['va'])))
 
-    # Several site files may hook the same function (e.g. jp_battle_speed and jp_morale both attach to
-    # BattleManager::initialize / ~BattleScene); cave_source chains them into one stub. Byte patches must stay
-    # disjoint from each other and from every hook site.
     patch_vas = [p['va'] + 4 * i for p in patches for i in range(len(p['new_words']))]
     if len(set(patch_vas)) != len(patch_vas):
         raise ValueError('Duplicate byte patch VA detected!')

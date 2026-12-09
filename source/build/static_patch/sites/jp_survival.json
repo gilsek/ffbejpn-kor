@@ -1,0 +1,17 @@
+[
+  {"kind": "patch", "name": "gate_survival_tile_skip", "offset": "0x1bdd920",
+   "expect": ["0x3707f548"],
+   "words":  ["0xd503201f"]},
+  {"kind": "patch", "name": "gate_survival_tap_area_always", "offset": "0x1be07c0",
+   "expect": ["0x9a800294"],
+   "words":  ["0xd503201f"]},
+  {"kind": "patch", "name": "date_weekday_kanji", "offset": "0x257e898",
+   "expect": ["0x97e6003d", "0x9ce600a5", "0x81e70088", "0xb0e600ab", "0x9ce600b4", "0x87e900a8", "0x9ce50091", "0x2820009f"],
+   "words":  ["0x9dec003d", "0x9bec00bc", "0x99ed0094", "0x88ec0094", "0xaaeb0098", "0xb8ea00a9", "0x86ed0088", "0x282000a0"]},
+  {"kind": "patch", "name": "date_year_month_kanji", "offset": "0x257e97c",
+   "expect": ["0x20b4b9e5", "0x889ce600", "0x633c0020"],
+   "words":  ["0x208485eb", "0x949bec00", "0x633c0020"]},
+  {"kind": "patch", "name": "tower_lap_keep_deck", "offset": "0x1c432e8",
+   "expect": ["0x97d34806"],
+   "words":  ["0xd503201f"]}
+]

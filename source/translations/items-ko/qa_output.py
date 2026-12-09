@@ -1,4 +1,3 @@
-"""아이템 번역의 ID·보호 표식·태그·수치·일본어 잔존을 검사한다."""
 import argparse
 from collections import Counter
 import json
@@ -18,7 +17,6 @@ def problems(source, text):
     if Counter(C.VARIABLE.findall(source)) != Counter(C.VARIABLE.findall(text)): issues.append('치환 변수 변경')
     required = Counter(C.raw_numbers(source))
     actual = Counter(C.raw_numbers(text))
-    # 원래 아라비아 숫자는 필수다. 한자 수사를 숫자로 바꾼 경우는 원문에 같은 값이 있어야 한다.
     if required != actual:
         natural = Counter(C.numbers(source)) - required
         actual = Counter(C.numbers(text))
@@ -26,7 +24,6 @@ def problems(source, text):
     else:
         mismatch = False
     if mismatch:
-        # 한자/자연어 수사의 아라비아 숫자 번역은 원문·번역 쌍을 직접 검토한 경우만 허용.
         reviewed = C.HERE/'number_equivalents.json'
         equivalent = C.read(reviewed).get(C.rid(source)) if reviewed.exists() else None
         if not equivalent or equivalent['source'] != source or equivalent['translation'] != text:
@@ -72,7 +69,6 @@ def main():
             translations[rid] = C.restore(text, rec['tokens'])
         if len(issues) == before:
             passed.append(src.name)
-    # 수정은 명시적 ID→최종 번역 파일에 보존하며 원본/번역 캐시는 직접 고치지 않는다.
     if manual:
         for rid, text in manual.items():
             if rid not in records: raise ValueError('알 수 없는 수정 ID: '+rid)

@@ -40,17 +40,12 @@ DECODED = os.path.join(ROOT, 'build', 'out', 'jp_offline', 'engine', 'static', '
 OUT = os.path.join(ROOT, 'build', 'engine_overlay', 'jp_glance_castle_monsters.json')
 
 MISSIONS = ('7640101', '7640102')
-DIFFICULTY_LEVEL = {95: 99, 15: 16}       # round(99 * difficulty / 95), hard-capped at 99
-# Published HARD HP (Japanese wiki). Only these two values come from outside the JP master.
+DIFFICULTY_LEVEL = {95: 99, 15: 16}
 BOSS_HP = {'301141000': 3600000, '301141001': 3600000,
            '305241000': 4000000, '305241001': 4000000}
 BOSSES = set(BOSS_HP)
-# The five-body Imp formation's aggregate HP is constrained to its tier's Chimera budget
-# (the guide calls the Imps unusually durable; a per-body median cannot be recovered).
 IMP_BUDGET_SOURCE = {'7640101': '301141001', '7640102': '301141000'}
 STAT_TOKENS = ('fh31sk7B', 'PC97pWQj', '9NBV1XCS', 'Pn5w9dfh', '84FJM3PD', 'T8xMDAZ4')
-# Regular calibration excludes non-combat gimmick rows: HP 1,000..500,000, each main stat 1..2,000,
-# single body, no MonsterBreak. Boss calibration uses the reference script's 1M..8M HP band.
 REGULAR_HP = (1000, 500000)
 BOSS_HP_RANGE = (1000000, 8000000)
 REGULAR_STAT_CAP = 2000
@@ -97,7 +92,6 @@ def collect() -> dict:
         parts_by.setdefault(row['xqartN26'], []).append(row)
     mon_by = {row['xqartN26']: row for row in monsters}
 
-    # Which actors each mission's own group prefix references (len(mid)+2 = the group row ids).
     actors_by_mission: dict[str, list[dict]] = {}
     actor_tiers: dict[str, set[str]] = {}
     for mid in MISSIONS:
@@ -168,7 +162,6 @@ def collect() -> dict:
         return all(sid in skills
                    for sid in (entry.get('7qxLC5hP') or '').split(',') if sid.strip())
 
-    # Per-actor calibration (nothing is written yet; EASY boss scaling needs the regular medians).
     plans: dict[str, dict] = {}
     for pid in actors:
         tiers = actor_tiers[pid]
@@ -194,7 +187,6 @@ def collect() -> dict:
     def regular_median_hp(race: str, level: int) -> int:
         return scaled(cohort(race, level, False), level)['fh31sk7B']
 
-    # Published / constrained HP overrides.
     for pid, plan in plans.items():
         if pid not in BOSSES:
             continue
@@ -220,8 +212,6 @@ def collect() -> dict:
                             'budget (%d / 5); guide calls the Imps unusually durable and no per-body '
                             'retail row survives' % budget)
 
-    # Parts rows. Presentation/resist/AI fields are copied from the calibration template; the
-    # identity, level, race and stats are overwritten.
     part_rows: dict[str, dict] = {}
     monster_rows: dict[str, dict] = {}
     provenance: dict[str, dict] = {}
@@ -243,9 +233,6 @@ def collect() -> dict:
             row[token] = str(value)
         if 'hp_override' in plan:
             row['fh31sk7B'] = str(plan['hp_override'])
-        # Combat behaviour: the Imps have no surviving own-species action data, so they get the
-        # generic basic attack. Every other actor borrows the calibration template's AI/skill set
-        # when the entire set resolves against the JP skill master; otherwise basic attack only.
         ai, skill_set = template.get('8a6gAwN9', '1'), template.get('A5x02C6a', '0')
         if pid.startswith('1040610'):
             ai, skill_set = '1', '0'
@@ -296,7 +283,6 @@ def collect() -> dict:
             'combat_basis': combat_basis,
         }
 
-    # Sanity: every group slot resolves, and each mission's actor set is fully covered.
     for mid, rows in actors_by_mission.items():
         missing = sorted({row['xqartN26'] for row in rows} - set(part_rows), key=int)
         if missing:

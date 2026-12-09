@@ -1,5 +1,3 @@
-"""Refine OCR results with strict filtering and precise UI dictionary matching.
-"""
 import csv
 import json
 import re
@@ -20,7 +18,6 @@ PAIR_SUFFIXES = [
     '_dis.png', '_active.png', '_normal.png', '-on.png', '-off.png'
 ]
 
-# Obvious non-text prefixes/patterns that are purely graphics or numbers
 EXCLUDE_PREFIXES = [
     'direction_', 'item_frame', 'minimap_', 'virtualpad_', 'charastand_',
     'wavebg_', 'battlenum_', 'cursor_', 'sys_signal', 'sys_battery',
@@ -31,7 +28,6 @@ EXCLUDE_PREFIXES = [
     'colosseum_btn_normal', 'Button_harf_rankingbattle'
 ]
 
-# Manual corrections for OCR-distorted text on genuine UI sprites
 CORRECTIONS = {
     'arena_party_icon1.png': ('アリーナパーティ', '아레나 파티'),
     'arena_party_icon2.png': ('アリーナパーティ', '아레나 파티'),
@@ -246,7 +242,6 @@ def main():
     items = []
     seen = set()
 
-    # 1. Corrections
     for fname, (ja, ko) in CORRECTIONS.items():
         if (WORK_DIR / 'in' / fname).exists():
             items.append({
@@ -257,7 +252,6 @@ def main():
             })
             seen.add(fname)
 
-    # 2. Ground Truth records
     for fname, (ja, ko) in records_map.items():
         if fname not in seen:
             items.append({
@@ -268,13 +262,11 @@ def main():
             })
             seen.add(fname)
 
-    # 3. New candidates from cache
     for f in all_in:
         fname = f.name
         if fname in seen:
             continue
 
-        # Exclude pure graphic / number prefixes
         if any(fname.startswith(pfx) for pfx in EXCLUDE_PREFIXES):
             continue
 
@@ -290,11 +282,9 @@ def main():
         if not raw_text:
             continue
 
-        # Filter out pure ASCII / symbols / numbers
         if NON_JP_RE.match(raw_text):
             continue
 
-        # Must have Japanese characters
         if not JP_CHAR_RE.search(raw_text):
             continue
 
@@ -302,12 +292,10 @@ def main():
         if not text or NON_JP_RE.match(text):
             continue
 
-        # Check exact translation
         ko = master_dict.get(text, '')
         uncertain = False
 
         if not ko:
-            # Only allow close-length substring match (avoid 1 char matching long phrases)
             for j_term, k_term in master_dict.items():
                 if j_term and len(j_term) >= 2:
                     if text == j_term:
@@ -330,7 +318,6 @@ def main():
         })
         seen.add(fname)
 
-    # 4. Unify pairs
     grouped_by_base = {}
     for it in items:
         base, sfx = get_pair_base(it['name'])
@@ -356,7 +343,6 @@ def main():
                 it['ko'] = best_it['ko']
                 it['uncertain'] = best_it['uncertain']
 
-    # 5. Consistency
     ja_final_map = dict(master_dict)
     for it in items:
         if it['ko'] and it['ja'] not in ja_final_map:

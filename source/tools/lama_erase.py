@@ -1,16 +1,3 @@
-"""LaMa(로컬 GPU)로 스프라이트 속 글자를 지운다. 한글 그리기는 하지 않음.
-
-실행(가상환경 필수):
-  build/out/lama_venv/Scripts/python.exe -I tools/lama_erase.py --in DIR --out DIR [--mask DIR] [--auto-mask]
-
-- 마스크: <mask>/<이름>.png (흰색=지울 영역). 없으면 --auto-mask 로 자동 생성.
-- 투명 픽셀은 어두운 배경에 얹어 처리하고, 결과에 원본 알파를 그대로 다시 적용한다.
-- 작은 스프라이트는 짧은 변이 --target-size(기본 192) 이상이 되도록 정수배 확대 후 축소.
-- 마스크 영역만 결과로 교체(경계는 살짝 페더링)해서 나머지 픽셀은 원본과 동일.
-- v2: (1) --siblings: 같은 아틀라스·같은 크기이면서 글자 밖 배경이 일치하는 형제 스프라이트의
-  실제 픽셀로 먼저 채움 (2) --border N: 가장자리 N px(테두리 장식)은 마스크에서 제외
-  (3) --prefill rowmedian|rowblend: 가로창 평균으로 채워 그라데이션·광택 복원. patch: 같은 행 내부 질감 패치 복사.
-"""
 import argparse
 import json
 import sys
@@ -21,13 +8,11 @@ import cv2
 import numpy as np
 from PIL import Image
 
-BG = (32, 32, 32)  # 투명부 임시 배경
+BG = (32, 32, 32)
 DEFAULT_MANIFEST = Path(__file__).resolve().parent.parent / "build/out/sprite_work/manifest.json"
 
 
 def auto_mask(rgba, grow=3, thr=40, white_min=190, border=6, inset_frac=0.0):
-    """글자 획+외곽선 마스크. 밝은 무채색 + 국소 대비가 큰 픽셀을 잡고 grow px 팽창.
-    border px(불투명 bbox 기준) 안쪽만 허용 → 테두리 장식 제외."""
     rgb, alpha = rgba[:, :, :3], rgba[:, :, 3]
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     h, w = gray.shape
@@ -64,8 +49,6 @@ def composite(rgba):
 
 
 def row_median_prefill(comp, mask, bad, alpha, border):
-    """마스크 영역을 '가로로 긴 창(±15px x ±2행)'의 비마스크·불투명·내부 픽셀 평균(정규화 컨볼루션)으로 채움.
-    세로 그라데이션과 좌우 명암을 살린다. 가중치가 부족하면 창을 키워 반복."""
     h, w = mask.shape
     good = (~bad) & (alpha > 250)
     if border > 0:
@@ -92,10 +75,6 @@ def row_median_prefill(comp, mask, bad, alpha, border):
 
 
 def patch_fill(comp, mask, alpha, border, grow_excl=2):
-    """같은 스프라이트 안의 테두리·마스크 밖 내부 질감을 같은 행에서 가져와 마스크를 메운다.
-    행마다 마스크 구간 [a,b]의 왼쪽/오른쪽 유효 띠를 구멍 경계에서 거울 반사로 타일링하고(경계 연속),
-    구멍 안 위치에 따라 좌→우 선형 가중으로 섞어 이음매를 부드럽게 한다. 같은 행(y)에서만 가져오므로
-    세로 그라데이션이 유지된다. 양쪽 띠가 모두 없는 행은 못 채움(→LaMa). 반환 (이미지, 채운 bool)"""
     h, w = mask.shape
     m = mask > 127
     excl = cv2.dilate(m.astype(np.uint8), np.ones((2 * grow_excl + 1,) * 2, np.uint8)) > 0
@@ -108,9 +87,8 @@ def patch_fill(comp, mask, alpha, border, grow_excl=2):
     filled = np.zeros((h, w), bool)
 
     def mirror(row_valid, row_img, edge, step, xs):
-        """edge에서 step 방향으로 연속된 유효 띠를 찾아 xs 위치별 반사 소스 반환(없으면 None)."""
         x = edge
-        for _ in range(10):  # 이웃 행 마스크 팽창에 막힌 가장자리를 건너뛰어 첫 유효 픽셀을 찾음
+        for _ in range(10):
             if 0 <= x < w and not row_valid[x]:
                 x += step
         edge = x
@@ -120,10 +98,10 @@ def patch_fill(comp, mask, alpha, border, grow_excl=2):
             x += step
         if n < 3:
             return None
-        k = np.abs(xs)                       # 구멍 경계로부터의 거리(0부터)
+        k = np.abs(xs)
         per = 2 * n
         r = k % per
-        r = np.where(r >= n, per - 1 - r, r)  # 반사
+        r = np.where(r >= n, per - 1 - r, r)
         return row_img[edge + step * r]
 
     for y in range(h):
@@ -148,9 +126,6 @@ def patch_fill(comp, mask, alpha, border, grow_excl=2):
 
 
 def sibling_fill(t_rgba, t_mask, sibs, tol, sib_grow=3):
-    # 형제 마스크는 이미 grow 만큼 부풀려 있으므로 채울 픽셀은 tm & ~sm 로 충분
-    """형제 스프라이트(rgba, mask)에서 배경이 일치하는 것의 실제 픽셀로 마스크를 채운다.
-    반환: (채운 RGBA 배열, 채움 여부 bool 배열, 사용한 형제 수)"""
     h, w = t_mask.shape
     tm = t_mask > 127
     out = t_rgba.copy()
@@ -159,7 +134,6 @@ def sibling_fill(t_rgba, t_mask, sibs, tol, sib_grow=3):
     cands = []
     for s_rgba, s_mask in sibs:
         sm = s_mask > 127
-        # 일치 검사는 두 마스크를 sib_grow 만큼 더 부풀린 바깥(글자 글로우 배제)에서만 한다
         both = cv2.dilate((tm | sm).astype(np.uint8), ker) > 0
         common = ~both
         if common.sum() < 0.3 * h * w:
@@ -181,7 +155,6 @@ def sibling_fill(t_rgba, t_mask, sibs, tol, sib_grow=3):
 
 
 def erase(lama, rgba, mask, target=192, feather=2, prefill="none", border=6, sibs=None, tol=4):
-    """rgba: HxWx4 uint8, mask: uint8 HxW(255=지움). (RGBA PIL, 통계 dict) 반환."""
     h, w = rgba.shape[:2]
     stats = {"mask_px": int((mask > 127).sum()), "sib_px": 0, "sib_used": 0, "outside_diff": 0, "residual": 0.0,
              "bright_before": 0, "bright_after": 0}
@@ -204,7 +177,7 @@ def erase(lama, rgba, mask, target=192, feather=2, prefill="none", border=6, sib
         inp = comp
         if prefill in ("rowmedian", "rowblend"):
             pre = row_median_prefill(comp, remask, rem | (mask > 127), work[:, :, 3], border)
-            if prefill == "rowmedian":  # 채운 값을 바탕으로 이음매 링만 LaMa로 다듬기
+            if prefill == "rowmedian":
                 ring = cv2.dilate(remask, np.ones((7, 7), np.uint8)) & ~cv2.erode(remask, np.ones((5, 5), np.uint8))
                 inp, remask, comp = pre, ring, pre
         s = min(6, max(1, int(np.ceil(target / min(h, w)))))
@@ -214,37 +187,31 @@ def erase(lama, rgba, mask, target=192, feather=2, prefill="none", border=6, sib
         out = np.array(lama(Image.fromarray(big), Image.fromarray(mbig)))[: h * s, : w * s]
         if s > 1:
             out = cv2.resize(out, (w, h), interpolation=cv2.INTER_AREA)
-        # 하드 합성: 마스크 밖 가중치 0, 마스크 안쪽 1px 링만 50% 페더링, 나머지 100%
         mk = (remask > 127)
-        inner = cv2.erode((mask > 127).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0  # 전체 마스크의 안쪽
+        inner = cv2.erode((mask > 127).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
         soft = np.where(mk, np.where(inner, 1.0, 0.5 if feather > 0 else 1.0), 0.0).astype(np.float32)
         soft = soft[:, :, None]
-        if prefill == "rowblend":  # LaMa 결과와 행 평균 채움을 50:50 혼합
+        if prefill == "rowblend":
             out = ((out.astype(np.float32) + pre.astype(np.float32)) / 2)
         comp = (out.astype(np.float32) * soft + comp.astype(np.float32) * (1 - soft))
         comp = np.clip(comp, 0, 255).astype(np.uint8)
     m = mask > 127
-    result = rgba.copy()          # 마스크 밖은 원본 RGBA 바이트 그대로
-    result[m, :3] = comp[m]       # 마스크 안만 RGB 교체, 알파는 원본 유지
+    result = rgba.copy()
+    result[m, :3] = comp[m]
     stats["outside_diff"] = int((result[~m] != rgba[~m]).any(axis=1).sum())
     bb = bright_text(rgba)[m]
-    ba = bright_text(result)[m] & bb   # 원본 글자색이던 픽셀이 여전히 밝은 무채색인 것만
+    ba = bright_text(result)[m] & bb
     stats["bright_before"], stats["bright_after"] = int(bb.sum()), int(ba.sum())
     stats["residual"] = float(ba.sum() / max(1, bb.sum()))
     return Image.fromarray(result, "RGBA"), stats
 
 
 def bright_text(rgba):
-    """밝은 무채색(흰 글자색) 픽셀."""
     rgb = rgba[:, :, :3].astype(np.int16)
     return (rgb.min(axis=2) >= 190) & ((rgb.max(axis=2) - rgb.min(axis=2)) <= 40) & (rgba[:, :, 3] > 16)
 
 
 def is_text_only_label(rgba, panel_ratio=0.45, left_ratio=0.30):
-    """투명 배경 글자뿐인 라벨 판정(둘 다 만족해야 라벨 → 제외):
-    (1) 불투명(alpha>128) 영역의 가장 큰 연결 덩어리가 bbox 면적의 panel_ratio 미만(= 단단한 패널/버튼 면 없음)
-    (2) 글자 마스크(border=0, grow=3)를 뺀 불투명 영역이 bbox 면적의 left_ratio 미만(= 글자 밖에 지울 배경이 없음)
-    반환 (라벨여부, 큰덩어리비율, 글자밖불투명비율)"""
     op = (rgba[:, :, 3] > 128).astype(np.uint8)
     ys, xs = np.where(op > 0)
     if len(xs) == 0:
@@ -257,7 +224,6 @@ def is_text_only_label(rgba, panel_ratio=0.45, left_ratio=0.30):
 
 
 def make_sheets(src, res, mdir, sdir, names, per=12):
-    """원본|마스크|결과 행 12개씩 시트. 배경은 녹색 체커 대신 단색."""
     from PIL import ImageDraw
     sdir.mkdir(parents=True, exist_ok=True)
     for k in range(0, len(names), per):

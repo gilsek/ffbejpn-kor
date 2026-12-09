@@ -1,4 +1,3 @@
-"""Audit JP cost IDs/wire and isolated engine deductions; never writes a player save."""
 import copy
 import importlib.util
 import json
@@ -49,7 +48,6 @@ def main():
             state.grant_item(P.cost_numeric_kind(kind), int(item), balance)
             before = copy.deepcopy(state.data)
             if b.get('selection'):
-                # Selection uses a separate endpoint, not roll_gacha; test its storage deduction only.
                 response = {} if state.spend_item(P.cost_numeric_kind(kind), int(item), amount) else None
                 entry['test_operation'] = 'spend_item_only; selection endpoint not exercised'
             elif b.get('boxes'):

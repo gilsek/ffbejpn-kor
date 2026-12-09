@@ -1,40 +1,3 @@
-"""아이템 아이콘을 CPK 루트 파일로 넣고 APK를 새로 서명한다. (2026-11-12, e7)
-
-usage:
-  python -I -X utf8 build/add_item_icons.py \
-      --source build/out/jp_shop/e6p-apk --out build/out/jp_shop/e7-apk \
-      --icons inputs/item_icons/white_purecryst
-
-왜 아틀라스(item.plist)가 아니라 CPK 파일인가 (libgame.orig.so 근거):
-  * SealAreaListScene 의 아이콘 갱신 코드(0x199ef9c~0x199f064):
-      itemId = SealUtil::getRequiredItemIdWithTabIndex(tab)
-      name   = GameUtils::getItemIconImageName(itemId, 20, true)   # 0x1486d60
-               -> GameUtils::getItemMst(id,20) -> ItemMst::getIconId()
-               -> IconMstList::getFileName(iconId)               # "item_8224.png"
-      if (TextureUtil::isExist(name))                                 # 0x15a2874
-          LayoutUtils::createGameSpriteByImage(name, ...)             # 0x1547c18
-  * TextureUtil::isExist 는 CriFs 쪽 0x15ddafc 로 들어가며(내부 0x15d711c),
-    결국 criFsBinder_Find(0x1fb8e7c -> 코어 0x1124ea0=cpkCore_GetGroupFileInfoWithFilename)
-    로 간다. 즉 SpriteFrameCache/plist 프레임이 아니라 **CPK 안의 파일 이름**을 찾는다.
-    크기(20)는 ImageMst 종류일 뿐 아이콘마다 경로가 붙지 않는다(이름이 그대로 파일명).
-  * 게임이 마운트하는 CPK 는 assets/cpk/{common,resources,layout,spritestudio}.cpk 네 개뿐이고
-    (0x15d4934 생성자, 0x258d604/613/625/634 경로 문자열), 이 JP 판에는 item_*.png 파일이 없다.
-    그래서 흰 사각형이 뜬다.
-
-동작:
-  * --source 폴더는 읽기만 한다. base.apk 의 assets/cpk/resources.cpk 에서 아이콘 PNG 를
-    **CPK 루트 이름 그대로**(예: item_8224.png) 넣는다.
-  * CPK 의 TOC 행 수/ID/GTOC/ETOC 는 건드리지 않는다. 이름 없는 테스트 자산
-    (기본 image/tex_test.png, --placeholder 로 변경) 한 줄을 재사용해
-    DirName='' + FileName=아이콘 파일명 + 본문(끝에 정렬 추가)으로 바꾼다.
-    GTOC Flink(Next/Child/SortFlink)는 TOC 행 인덱스만 참조하므로 그대로 유효하고,
-    이름 비교는 TOC 의 DirName/FileName 을 읽으므로 새 루트 이름으로 검색된다.
-  * EnableFileCrc/EnableTocCrc 가 켜진 CPK 면 거부한다(CRC 재계산 안 함).
-  * base.apk 의 META-INF 서명만 걷어내 zipalign + apksigner 로 다시 서명한다.
-    AndroidManifest(debuggable=false)는 손대지 않는다. split 3개는 그대로 복사한다.
-
-재실행: 같은 --out 폴더가 있으면 지우고 새로 만든다(원본 --source 는 불변).
-"""
 import argparse
 import hashlib
 import shutil
@@ -54,7 +17,6 @@ CPK_ENTRY = 'assets/cpk/resources.cpk'
 PARTS = ('base', 'split_config.arm64_v8a', 'split_config.ja', 'split_config.xhdpi')
 SIGNATURE_SUFFIX = {'MF', 'SF', 'RSA', 'DSA', 'EC'}
 
-# 이름이 게임 코드/레이아웃 CSV 어디에서도 참조되지 않는 테스트 자산
 DEFAULT_PLACEHOLDERS = ('image/tex_test.png', 'image/test_thums.png')
 
 
@@ -71,7 +33,6 @@ def _norm(v):
 
 
 def put_root_file(cpk_bytes, png, name, placeholder):
-    """TOC 행 하나를 루트 파일로 재사용한다. (TOC/GTOC/ETOC 구조 불변)"""
     d = bytearray(cpk_bytes)
     hdr, hsize, henc = C._table(d, 0)
     if hdr.value(0, 'EnableFileCrc'):
@@ -118,7 +79,6 @@ def put_root_file(cpk_bytes, png, name, placeholder):
 
 
 def verify_cpk(old, new, icons):
-    """CPK: 아이콘 외 모든 엔트리/구조 불변."""
     from cricodecs import cpk, utf
     ho, so, eo = C._table(old, 0)
     hn, sn, en = C._table(new, 0)
@@ -154,7 +114,6 @@ def verify_cpk(old, new, icons):
     assert added == set(by_name), (added, set(by_name))
     assert len(removed) == len(icons)
 
-    # 기존 엔트리는 CPK 안의 원시 바이트(압축 포함)까지 같아야 한다
     same = 0
     for p in sorted(set(idx_o) - removed):
         assert co.file_bytes(idx_o[p].toc_index) == cn.file_bytes(idx_n[p].toc_index), p
@@ -167,7 +126,6 @@ def verify_cpk(old, new, icons):
     assert new[e:e + ho.value(0, 'EtocSize')] == old[e:e + ho.value(0, 'EtocSize')], 'ETOC 변경'
     assert new[16 + sn:toff] == old[16 + so:toff], '헤더 뒤 패딩 변경'
 
-    # GTOC Flink 불변식(원본 그대로)
     ga, gs, ge = C._table(old, g)
     fd = utf.Utf.load_bytes(ga.data(0, 'Fdata'))
     rows = [(fd.value(i, 'Next'), fd.value(i, 'Child'), fd.value(i, 'SortFlink'))

@@ -1,4 +1,3 @@
-"""Regression tests for v0.1.13 Session 3 fixes (units, equip-grow, gacha)."""
 from __future__ import annotations
 
 import copy
@@ -161,7 +160,6 @@ class Session3RegressionTests(unittest.TestCase):
         import jp_compat
         jp_compat.install(cs)
         p = _fresh_player(mode='live')
-        # Pick an EXTRA_TICKETS entry with a restricted banner allow-list.
         restricted_tid = next(
             tid for tid, row in jp_gacha.EXTRA_TICKETS.items()
             if row[3] is not None

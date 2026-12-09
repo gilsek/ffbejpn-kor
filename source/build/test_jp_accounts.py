@@ -1,4 +1,3 @@
-"""Unit tests for jp_accounts.py, jp_account_sync.py, and jp_account_ui.py."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
@@ -203,7 +202,6 @@ class TestJpAccounts(unittest.TestCase):
         self.assertIn('https://ffbekr.gilsek.me', res['html'])
 
     def test_migration_create_clone_rename_switch_delete(self):
-        # Legacy backup file
         backups = self.state_dir / 'backups'
         backups.mkdir()
         shutil.copyfile(self.state_file, backups / 'campaign-1000.json')
@@ -215,27 +213,22 @@ class TestJpAccounts(unittest.TestCase):
         self.assertEqual(lst['accounts'][0]['lapis'], 12345)
         self.assertEqual(len(lst['backups']), 1)
 
-        # Create fresh slot
         created = self._call({'op': 'create', 'label': '부계정'})
         self.assertTrue(created['ok'])
         self.assertEqual(len(created['accounts']), 2)
         second_id = created['created_id']
 
-        # Rename
         renamed = self._call({'op': 'rename', 'id': second_id, 'label': '부계정2'})
         self.assertTrue(renamed['ok'])
         self.assertEqual([a['label'] for a in renamed['accounts'] if a['id'] == second_id][0], '부계정2')
 
-        # Clone
         cloned = self._call({'op': 'clone', 'id': 'acc_default', 'label': '복제계정'})
         self.assertTrue(cloned['ok'])
         self.assertEqual(len(cloned['accounts']), 3)
 
-        # Cannot delete active account
         del_active = self._call({'op': 'delete', 'id': 'acc_default'})
         self.assertFalse(del_active['ok'])
 
-        # Switch to second_id -> verifies startup switches and restart_required
         switched = self._call({'op': 'switch', 'id': second_id})
         self.assertTrue(switched['ok'])
         self.assertTrue(switched['restart_required'])
@@ -245,12 +238,10 @@ class TestJpAccounts(unittest.TestCase):
             if pos:
                 self.assertIn(pos[1], self.game.server.State.player.switches.get(pos[0], set()))
 
-        # Delete inactive account
         deleted = self._call({'op': 'delete', 'id': 'acc_default'})
         self.assertTrue(deleted['ok'])
         self.assertEqual(len(deleted['accounts']), 2)
 
-        # Restore backup
         restored = self._call({'op': 'switch', 'backup_file': 'campaign-1000.json'})
         self.assertTrue(restored['ok'])
         self.assertTrue(restored['restart_required'])
@@ -265,12 +256,10 @@ class TestJpAccounts(unittest.TestCase):
         self.assertTrue(imp['ok'])
         self.assertEqual(len(imp['accounts']), 2)
 
-        # Raw campaign.json import
         raw_imp = self._call({'op': 'import', 'content': self.state_file.read_text(encoding='utf-8')})
         self.assertTrue(raw_imp['ok'])
         self.assertEqual(len(raw_imp['accounts']), 3)
 
-        # Invalid JSON rejected
         bad = self._call({'op': 'import', 'content': '{"not": "a save"}'})
         self.assertFalse(bad['ok'])
 
@@ -303,7 +292,6 @@ class TestJpAccounts(unittest.TestCase):
             self.assertTrue(push['ok'])
             self.assertEqual(len(push['remote_slots']), 1)
 
-            # Pull into a fresh game state
             tmp2 = Path(tempfile.mkdtemp(prefix='exv_acc_test2_'))
             try:
                 sf2 = tmp2 / 'state' / 'campaign.json'
@@ -364,7 +352,6 @@ class TestJpAccounts(unittest.TestCase):
                 p2.save(str(sf2), force=True)
                 g2 = _FakeGame(sf2)
 
-                # Wrong PIN fails without burning the code
                 bad = json.loads(jp_accounts.handle_action(g2, json.dumps({
                     'op': 'sync_pair_claim',
                     'server_url': base,
@@ -374,7 +361,6 @@ class TestJpAccounts(unittest.TestCase):
                 })))
                 self.assertFalse(bad['ok'])
 
-                # Right PIN claims, recovers sync_key, and burns the code
                 ok = json.loads(jp_accounts.handle_action(g2, json.dumps({
                     'op': 'sync_pair_claim',
                     'server_url': base,
@@ -385,7 +371,6 @@ class TestJpAccounts(unittest.TestCase):
                 self.assertTrue(ok['ok'])
                 self.assertEqual(ok['sync']['sync_key'], cfg['sync']['sync_key'])
 
-                # Reusing burned code fails
                 again = json.loads(jp_accounts.handle_action(g2, json.dumps({
                     'op': 'sync_pair_claim',
                     'server_url': base,
@@ -418,13 +403,11 @@ class TestJpAccounts(unittest.TestCase):
             self.assertTrue(cfg['ok'])
             self.assertTrue(cfg['sync']['auto_sync'])
 
-            # Background push uploads active slot once, then dedups identical content
             bg1 = self._call({'op': 'sync_background_push'})
             self.assertTrue(bg1['ok'] and bg1['pushed'])
             bg2 = self._call({'op': 'sync_background_push'})
             self.assertTrue(bg2['ok'] and not bg2['pushed'])
 
-            # Toggle auto_sync off -> background push skips
             off = self._call({'op': 'sync_set_auto', 'enabled': False})
             self.assertTrue(off['ok'] and not off['sync']['auto_sync'])
             self.game.server.State.player.data['currencies']['lapis_free'] = 55555
@@ -432,7 +415,6 @@ class TestJpAccounts(unittest.TestCase):
             bg_off = self._call({'op': 'sync_background_push'})
             self.assertTrue(bg_off['ok'] and not bg_off['pushed'])
 
-            # Device B with older local timestamp auto-pulls on startup
             tmp2 = Path(tempfile.mkdtemp(prefix='exv_acc_auto_'))
             try:
                 sf2 = tmp2 / 'state' / 'campaign.json'
@@ -455,7 +437,6 @@ class TestJpAccounts(unittest.TestCase):
 
                 self.assertTrue(jp_accounts.auto_pull_on_startup(g2.server))
                 self.assertEqual(g2.server.State.player.data['currencies']['lapis_free'], 12345)
-                # Second startup pull skips when timestamps match
                 self.assertFalse(jp_accounts.auto_pull_on_startup(g2.server))
             finally:
                 shutil.rmtree(tmp2, ignore_errors=True)
@@ -465,13 +446,11 @@ class TestJpAccounts(unittest.TestCase):
 
     def test_backup_dedup_cap_and_unique_user_ids(self):
         state_dir = self.state_file.parent
-        # Default placeholder 100000001 is migrated to a unique 9-digit user_id in 500000001..999999999
         res_list = self._call({'op': 'list'})
         self.assertTrue(res_list['ok'])
         uid1 = res_list['accounts'][0]['user_id']
         self.assertRegex(uid1, r'^[5-9]\d{8}$')
 
-        # Creating and cloning accounts yields distinct 9-digit user_ids
         res_create = self._call({'op': 'create', 'label': 'Slot2'})
         self.assertTrue(res_create['ok'])
         uid2 = next(a['user_id'] for a in res_create['accounts'] if a['id'] == res_create['created_id'])
@@ -484,13 +463,11 @@ class TestJpAccounts(unittest.TestCase):
         self.assertEqual(len(uids), 3)
         self.assertEqual(len(set(uids)), 3)
 
-        # Consecutive identical saves do not create duplicate backups
         b1 = jp_accounts._backup_current_save(state_dir)
         self.assertIsNotNone(b1)
         b2 = jp_accounts._backup_current_save(state_dir)
         self.assertIsNone(b2)
 
-        # Backups are capped at MAX_BACKUPS
         for i in range(jp_accounts.MAX_BACKUPS + 5):
             self.game.server.State.player.data['currencies']['lapis_free'] = 1000 + i
             self.game.server.State.player.save(str(self.state_file), force=True)
@@ -516,14 +493,12 @@ class TestJpAccounts(unittest.TestCase):
             self.assertTrue(cfg['ok'])
             self.assertTrue(self._call({'op': 'sync_push', 'id': 'acc_default'})['ok'])
 
-            # Lower local lapis & timestamp so a normal pull would overwrite it
             self.game.server.State.player.data['currencies']['lapis_free'] = 777
             self.game.server.State.player.save(str(self.state_file), force=True)
             idx = jp_accounts.ensure_initialized(self.game.server)
             idx['accounts'][0]['updated_at'] = '2020-01-01T00:00:00Z'
             jp_accounts._save_index(self.state_dir, idx)
 
-            # Simulate user entering home/login before background pull completes
             jp_accounts.maybe_auto_push_for_request(self.game.server, '/action/4kA1Ne05')
             self.assertTrue(jp_accounts._LOGIN_STARTED)
             self.assertFalse(
@@ -543,7 +518,6 @@ class TestJpAccounts(unittest.TestCase):
         self.assertTrue(created['ok'])
         second_id = created['created_id']
 
-        # Prepare remote bundle that would set lapis_free = 99999
         remote_campaign = json.loads(self.state_file.read_text(encoding='utf-8'))
         remote_campaign['currencies']['lapis_free'] = 99999
         bundle_bytes = json.dumps({
@@ -572,7 +546,6 @@ class TestJpAccounts(unittest.TestCase):
             }
 
             def _pull_and_switch(sd, slot_id, timeout=6):
-                # User switches to second_id while pull is in flight
                 self._call({'op': 'switch', 'id': second_id})
                 return {'label': 'RemoteAcc1'}, bundle_bytes
 
@@ -672,25 +645,21 @@ class TestJpAccounts(unittest.TestCase):
                 self.cancelled = True
 
         with mock.patch.object(jp_accounts.threading, 'Timer', side_effect=_FakeTimer):
-            # Home (4kA1Ne05) never triggers auto-push even without cooldown
             jp_accounts._LAST_AUTO_PUSH_AT = 0.0
             jp_accounts.maybe_auto_push_for_request(self.game.server, '/action/4kA1Ne05')
             self.assertEqual(len(created_timers), 0)
             jp_accounts._LAST_AUTO_PUSH_AT = time.monotonic()
 
-            # Story/battle end bypasses 60s cooldown and schedules immediate 2.0s push
             jp_accounts.maybe_auto_push_for_request(self.game.server, '/action/x5Unqg2d')
             self.assertEqual(len(created_timers), 1)
             self.assertEqual(created_timers[0].delay, 2.0)
             self.assertTrue(created_timers[0].started)
 
-            # Duplicate story-ending MissionEnd cancels first timer and debounces into 1 push
             jp_accounts.maybe_auto_push_for_request(self.game.server, '/action/x5Unqg2d')
             self.assertEqual(len(created_timers), 2)
             self.assertTrue(created_timers[0].cancelled)
             self.assertFalse(created_timers[1].cancelled)
 
-            # Other battle end tokens (item world, arena) also trigger immediate push
             for tok in ('JiglLZx6', 'os4k7C0b', 'BQG1rm3y'):
                 before = len(created_timers)
                 jp_accounts.maybe_auto_push_for_request(self.game.server, f'/action/{tok}')
@@ -716,7 +685,6 @@ class TestJpAccounts(unittest.TestCase):
                 'device_name': 'DeviceA',
             })
             self.assertTrue(cfg['ok'])
-            # Device A pushes rank 1 / lapis 12345
             bg1 = self._call({'op': 'sync_background_push'})
             self.assertTrue(bg1['ok'] and bg1['pushed'])
 
@@ -741,16 +709,13 @@ class TestJpAccounts(unittest.TestCase):
                 idx['accounts'][0]['updated_at'] = '2020-01-01T00:00:00Z'
                 jp_accounts._save_index(tmp2 / 'state', idx)
 
-                # 1) Newer local mtime blocks auto-pull
                 self.assertFalse(jp_accounts.auto_pull_on_startup(g2.server))
                 self.assertEqual(g2.server.State.player.data['currencies']['lapis_free'], 99999)
 
-                # 2) Even if mtime is set to 2020, higher local rank/progress blocks auto-pull
                 os.utime(sf2, (1577836800, 1577836800))
                 self.assertFalse(jp_accounts.auto_pull_on_startup(g2.server))
                 self.assertEqual(g2.server.State.player.data['currencies']['lapis_free'], 99999)
 
-                # 3) Unpushed local change (last_pushed_sha256 mismatch) blocks auto-pull
                 p2.data['rank'] = {'level': 1, 'exp': 0}
                 p2.save(str(sf2), force=True)
                 os.utime(sf2, (1577836800, 1577836800))
@@ -766,7 +731,6 @@ class TestJpAccounts(unittest.TestCase):
             srv.server_close()
 
     def test_parse_iso_ts_manual_push_sha_and_auto_push_conflict_guard(self):
-        # 1) Millisecond vs second timestamp parsing
         self.assertGreater(
             jp_accounts._parse_iso_ts('2026-11-24T12:19:59.362Z'),
             jp_accounts._parse_iso_ts('2026-11-24T12:19:59Z'),
@@ -788,7 +752,6 @@ class TestJpAccounts(unittest.TestCase):
             })
             self.assertTrue(cfg['ok'])
 
-            # 2) Manual sync_push sets last_pushed_sha256 == _active_bundle_sha256 (without exported_at)
             p = self._call({'op': 'sync_push'})
             self.assertTrue(p['ok'])
             idx = jp_accounts.ensure_initialized(self.game.server)
@@ -796,7 +759,6 @@ class TestJpAccounts(unittest.TestCase):
             scfg = jp_account_sync.load_config(self.state_dir)
             self.assertEqual(scfg['last_pushed_sha256'], jp_accounts._active_bundle_sha256(self.state_dir, acc))
 
-            # Device B connects, does manual sync_pull, then Device A pushes newer save -> Device B auto-pulls cleanly
             tmp2 = Path(tempfile.mkdtemp(prefix='exv_acc_ms_'))
             try:
                 sf2 = tmp2 / 'state' / 'campaign.json'
@@ -815,23 +777,19 @@ class TestJpAccounts(unittest.TestCase):
                     'slot_id': 'acc_default',
                 })))
                 self.assertTrue(pulled['ok'])
-                # Simulate Device B having older timestamp before Device A pushes
                 idx2 = jp_accounts.ensure_initialized(g2.server)
                 idx2['accounts'][0]['updated_at'] = '2026-11-20T00:00:00Z'
                 idx2['accounts'][0]['synced_remote_at'] = '2026-11-20T00:00:00Z'
                 jp_accounts._save_index(tmp2 / 'state', idx2)
                 os.utime(sf2, (1795132800, 1795132800))
 
-                # Device A advances and pushes
                 self.game.server.State.player.data['currencies']['lapis_free'] = 77777
                 self.game.server.State.player.save(str(self.state_file), force=True)
                 self._call({'op': 'sync_push'})
 
-                # Device B should NOT be blocked by exported_at hash mismatch and should auto-pull 77777
                 self.assertTrue(jp_accounts.auto_pull_on_startup(g2.server))
                 self.assertEqual(g2.server.State.player.data['currencies']['lapis_free'], 77777)
 
-                # 3) Auto-push skips when remote is newer than Device B's last synced timestamp
                 idx2 = jp_accounts.ensure_initialized(g2.server)
                 idx2['accounts'][0]['updated_at'] = '2020-01-01T00:00:00Z'
                 idx2['accounts'][0]['synced_remote_at'] = '2020-01-01T00:00:00Z'
@@ -846,7 +804,6 @@ class TestJpAccounts(unittest.TestCase):
             srv.server_close()
 
     def test_auto_push_then_auto_pull_hash_consistency(self):
-        """S2-H1: auto-push saved sha256 must match _active_bundle_sha256 so another device can auto-pull later."""
         _MockSyncHandler.store = {'groups': {}, 'slots': {}}
         srv = HTTPServer(('127.0.0.1', 0), _MockSyncHandler)
         t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -869,10 +826,8 @@ class TestJpAccounts(unittest.TestCase):
             expected_sha = jp_accounts._active_bundle_sha256(self.state_dir, active_acc)
             self.assertEqual(scfg['last_pushed_sha256'], expected_sha)
 
-            # Simulate remote advancing from another device while local stays clean at the auto-pushed state
             self.game.server.State.player.data['currencies']['lapis_free'] = 55555
             self.game.server.State.player.save(str(self.state_file), force=True)
-            # Push from a second device first
             tmp2 = Path(tempfile.mkdtemp(prefix='exv_acc_h1_'))
             try:
                 sf2 = tmp2 / 'state' / 'campaign.json'
@@ -889,13 +844,11 @@ class TestJpAccounts(unittest.TestCase):
                     'pin': '4321',
                 })))
                 self.assertTrue(jp_accounts._run_auto_push_now(g2.server, reason='battle_end'))
-                # Device A had an older timestamp and clean local state -> must auto-pull 88888
                 idx_a = jp_accounts.ensure_initialized(self.game.server)
                 idx_a['accounts'][0]['updated_at'] = '2020-01-01T00:00:00Z'
                 idx_a['accounts'][0]['synced_remote_at'] = '2020-01-01T00:00:00Z'
                 jp_accounts._save_index(self.state_dir, idx_a)
                 os.utime(self.state_file, (1577836800, 1577836800))
-                # Restore Device A's last_pushed_sha256 to match its actual local state
                 scfg['last_pushed_sha256'] = jp_accounts._active_bundle_sha256(self.state_dir, idx_a['accounts'][0])
                 jp_account_sync.save_config(self.state_dir, scfg)
                 self.assertTrue(jp_accounts.auto_pull_on_startup(self.game.server))
@@ -907,7 +860,6 @@ class TestJpAccounts(unittest.TestCase):
             srv.server_close()
 
     def test_skipped_auto_push_does_not_bump_updated_at(self):
-        """S2-H2: reading list or skipping auto-push when remote is newer must not bump local updated_at."""
         _MockSyncHandler.store = {'groups': {}, 'slots': {}}
         srv = HTTPServer(('127.0.0.1', 0), _MockSyncHandler)
         t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -940,18 +892,15 @@ class TestJpAccounts(unittest.TestCase):
                 idx2['accounts'][0]['updated_at'] = '2020-01-01T00:00:00Z'
                 jp_accounts._save_index(tmp2 / 'state', idx2)
                 jp_accounts.sync_active_to_slot(g2.server)
-                # Modify local, sync to slot once, then pin updated_at to 2020 to simulate older synced state
                 g2.server.State.player.data['currencies']['lapis_free'] = 22222
                 g2.server.State.player.save(str(sf2), force=True)
                 jp_accounts.sync_active_to_slot(g2.server)
                 idx2 = jp_accounts.ensure_initialized(g2.server)
                 idx2['accounts'][0]['updated_at'] = '2020-01-01T00:00:00Z'
                 jp_accounts._save_index(tmp2 / 'state', idx2)
-                # Calling list (no new save change) must NOT bump updated_at
                 json.loads(jp_accounts.handle_action(g2, json.dumps({'op': 'list'})))
                 idx2_after = jp_accounts.ensure_initialized(g2.server)
                 self.assertEqual(idx2_after['accounts'][0]['updated_at'], '2020-01-01T00:00:00Z')
-                # Both first and second auto-push must skip because remote is newer
                 self.assertFalse(jp_accounts._run_auto_push_now(g2.server, reason='battle_end'))
                 self.assertFalse(jp_accounts._run_auto_push_now(g2.server, reason='battle_end'))
                 self.assertEqual(jp_accounts.ensure_initialized(g2.server)['accounts'][0]['updated_at'], '2020-01-01T00:00:00Z')
@@ -962,7 +911,6 @@ class TestJpAccounts(unittest.TestCase):
             srv.server_close()
 
     def test_inactive_slot_pull_does_not_clobber_active_sha(self):
-        """S2-H3: pulling a non-active slot must not overwrite active slot's last_pushed_sha256."""
         _MockSyncHandler.store = {'groups': {}, 'slots': {}}
         srv = HTTPServer(('127.0.0.1', 0), _MockSyncHandler)
         t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -982,7 +930,6 @@ class TestJpAccounts(unittest.TestCase):
             active_sha = jp_account_sync.load_config(self.state_dir)['last_pushed_sha256']
             self.assertTrue(active_sha)
 
-            # Pull the inactive sub_id slot -> active_sha must remain unchanged
             pulled = self._call({'op': 'sync_pull', 'slot_id': sub_id})
             self.assertTrue(pulled['ok'])
             self.assertFalse(pulled['restart_required'])
@@ -992,7 +939,6 @@ class TestJpAccounts(unittest.TestCase):
             srv.server_close()
 
     def test_account_ui_no_inline_label_onclick(self):
-        """S2-H4: rendered HTML must not interpolate label/id into inline onclick JS strings."""
         import jp_account_ui
         html = jp_account_ui.render_html()
         self.assertNotIn('onclick="renameSlot', html)
@@ -1015,9 +961,7 @@ class TestJpAccounts(unittest.TestCase):
         orig_sched = jp_accounts.schedule_auto_push
         jp_accounts.schedule_auto_push = lambda srv, reason='checkpoint', immediate=False: scheduled.append((reason, immediate))
         try:
-            # Login/home tokens set _LOGIN_STARTED = True without scheduling a push
             jp_accounts.maybe_auto_push_for_request(self.game.server, '/lapis/app/php/gme/actionSymbol/4kA1Ne05.php')
-            # Non-battle request after login (e.g. mission claim / equip) schedules debounced push
             jp_accounts.maybe_auto_push_for_request(self.game.server, '/lapis/app/php/gme/actionSymbol/MissionClaimDummy.php')
             self.assertEqual(scheduled, [('save', False)])
         finally:
@@ -1042,14 +986,12 @@ class TestJpAccounts(unittest.TestCase):
                 'device_name': 'DeviceA',
             })
             self.assertTrue(cfg['ok'])
-            # Device A has higher rank (10) and pushes
             self.game.server.State.player.data['rank'] = {'level': 10, 'exp': 500}
             self.game.server.State.player.data['currencies']['lapis_free'] = 77777
             self.game.server.State.player.save(str(self.state_file), force=True)
             bg1 = self._call({'op': 'sync_background_push'})
             self.assertTrue(bg1['ok'] and bg1['pushed'])
 
-            # Device B has lower rank (2), unpushed local changes (sha mismatch), AND newer file mtime
             tmp2 = Path(tempfile.mkdtemp(prefix='exv_acc_ahead_'))
             try:
                 sf2 = tmp2 / 'state' / 'campaign.json'
@@ -1074,7 +1016,6 @@ class TestJpAccounts(unittest.TestCase):
                 scfg['last_pushed_sha256'] = 'deadbeef'
                 jp_account_sync.save_config(tmp2 / 'state', scfg)
 
-                # Remote rank 10 > local rank 2 -> auto-pull must succeed despite unpushed sha and newer mtime
                 self.assertTrue(jp_accounts.auto_pull_on_startup(g2.server))
                 self.assertEqual(g2.server.State.player.data['currencies']['lapis_free'], 77777)
                 self.assertEqual(g2.server.State.player.data['rank']['level'], 10)
@@ -1085,7 +1026,6 @@ class TestJpAccounts(unittest.TestCase):
             srv.server_close()
 
     def test_sync_active_to_slot_does_not_pollute_synced_remote_at(self):
-        """sync_active_to_slot bumping local updated_at must not overwrite synced_remote_at."""
         _MockSyncHandler.store = {'groups': {}, 'slots': {}}
         srv = HTTPServer(('127.0.0.1', 0), _MockSyncHandler)
         t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -1103,7 +1043,6 @@ class TestJpAccounts(unittest.TestCase):
             self.assertTrue(cfg['ok'])
             self.assertTrue(jp_accounts._run_auto_push_now(self.game.server, reason='battle_end'))
 
-            # Backdate synced_remote_at to simulate older sync, then mutate local save & call sync_active_to_slot
             idx = jp_accounts.ensure_initialized(self.game.server)
             idx['accounts'][0]['synced_remote_at'] = '2020-01-01T00:00:00Z'
             jp_accounts._save_index(self.state_dir, idx)
@@ -1112,9 +1051,7 @@ class TestJpAccounts(unittest.TestCase):
             jp_accounts.sync_active_to_slot(self.game.server)
             idx_after = jp_accounts.ensure_initialized(self.game.server)
             self.assertEqual(idx_after['accounts'][0]['synced_remote_at'], '2020-01-01T00:00:00Z')
-            # Push must still be blocked because remote is newer than synced_remote_at
             self.assertFalse(jp_accounts._run_auto_push_now(self.game.server, reason='save'))
-            # Startup auto-pull with clean sha must see remote > synced_remote_at (not blocked by bumped updated_at)
             scfg = jp_account_sync.load_config(self.state_dir)
             scfg['last_pushed_sha256'] = jp_accounts._active_bundle_sha256(self.state_dir, idx_after['accounts'][0])
             jp_account_sync.save_config(self.state_dir, scfg)
@@ -1124,7 +1061,6 @@ class TestJpAccounts(unittest.TestCase):
             srv.server_close()
 
     def test_action_symbol_login_chain_resolved_via_by_token(self):
-        """actionSymbol URLs must resolve via server.State.by_token so login requests do not schedule auto-push."""
         _MockSyncHandler.store = {'groups': {}, 'slots': {}}
         srv = HTTPServer(('127.0.0.1', 0), _MockSyncHandler)
         t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -1166,7 +1102,6 @@ class TestJpAccounts(unittest.TestCase):
             srv.server_close()
 
     def test_title_init_does_not_block_startup_pull_and_login_waits(self):
-        """InitializeRequest must not set _LOGIN_STARTED, and GetUserInfoRequest waits for background pull."""
         _MockSyncHandler.store = {'groups': {}, 'slots': {}}
         srv = HTTPServer(('127.0.0.1', 0), _MockSyncHandler)
         t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -1206,11 +1141,9 @@ class TestJpAccounts(unittest.TestCase):
                     'u7sHDCg4': [{'request_id': 'X07iYtp5', 'class': 'GetUserInfoRequest'}],
                 }
                 jp_accounts._LOGIN_STARTED = False
-                # Title boot sends InitializeRequest BEFORE/DURING background pull -> must NOT set _LOGIN_STARTED
                 jp_accounts.maybe_auto_push_for_request(g2.server, '/lapis/app/php/gme/actionSymbol/fSG1eXI9.php')
                 self.assertFalse(jp_accounts._LOGIN_STARTED)
 
-                # Background pull starts and GetUserInfoRequest waits for it
                 self.assertTrue(jp_accounts.auto_pull_on_startup(g2.server, background=True))
                 jp_accounts.wait_for_startup_pull_if_login(g2.server, '/lapis/app/php/gme/actionSymbol/u7sHDCg4.php')
                 self.assertEqual(g2.server.State.player.data['currencies']['lapis_free'], 99999)
@@ -1222,7 +1155,6 @@ class TestJpAccounts(unittest.TestCase):
             srv.server_close()
 
     def test_auto_push_fail_closed_and_remote_rank_guard(self):
-        """Auto-push must fail-closed if list_remote errors and must not overwrite a higher remote rank."""
         _MockSyncHandler.store = {'groups': {}, 'slots': {}}
         srv = HTTPServer(('127.0.0.1', 0), _MockSyncHandler)
         t = threading.Thread(target=srv.serve_forever, daemon=True)
@@ -1238,12 +1170,10 @@ class TestJpAccounts(unittest.TestCase):
                 'device_name': 'DeviceA',
             })
             self.assertTrue(cfg['ok'])
-            # Higher rank on remote
             self.game.server.State.player.data['rank'] = {'level': 20, 'exp': 0}
             self.game.server.State.player.save(str(self.state_file), force=True)
             self.assertTrue(jp_accounts._run_auto_push_now(self.game.server, reason='battle_end'))
 
-            # Lower rank local save with synced_remote_at cleared must still be blocked by remote_rank > local_rank
             self.game.server.State.player.data['rank'] = {'level': 1, 'exp': 0}
             self.game.server.State.player.save(str(self.state_file), force=True)
             idx = jp_accounts.ensure_initialized(self.game.server)
@@ -1251,7 +1181,6 @@ class TestJpAccounts(unittest.TestCase):
             jp_accounts._save_index(self.state_dir, idx)
             self.assertFalse(jp_accounts._run_auto_push_now(self.game.server, reason='save'))
 
-            # Network error on list_remote -> fail-closed
             orig_list = jp_account_sync.list_remote
             try:
                 def _boom(*a, **kw):
@@ -1265,7 +1194,6 @@ class TestJpAccounts(unittest.TestCase):
             srv.server_close()
 
     def test_manual_sync_push_and_pull_update_synced_remote_at(self):
-        """Manual sync_push and sync_pull must both update synced_remote_at."""
         _MockSyncHandler.store = {'groups': {}, 'slots': {}}
         srv = HTTPServer(('127.0.0.1', 0), _MockSyncHandler)
         t = threading.Thread(target=srv.serve_forever, daemon=True)

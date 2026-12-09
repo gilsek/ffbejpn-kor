@@ -1,25 +1,10 @@
-"""JP-only unit fixes, installed from jp_compat.install(): unit conversion (convert / 変身), EX
-awakening's no-change success, and the unit warehouse (storage move + rename).
-
-Rules taken from the JP offline server (build/out/lapis_audit/cmp/lapis_full/lapis/server):
-  * handlers/nv.py + sacrifice.py + nv_keys.py -- conversion rewards by exeType, the five-field
-    SacrificeResponse node, and EX awakening's Unitchanged answer.
-  * handlers/storage.py + storage_keys.py -- the warehouse answer carries the moved unit records;
-    the rename request is answered with the same node it sent and the name is kept on the account.
-
-The engine (ffbe_offline_modfix upstream) is NOT edited. install(server) swaps handlers:
-  * exvius_actions.HANDLERS['7tWdn9zH' / 'x94MnujU']  unit conversion
-  * exvius_actions_shops.HANDLERS['k6NI9Tm1']         EX awakening (wraps the engine handler)
-  * ffbe_player / ffbe_pipeline .serve_unit_storage   warehouse move (wraps the engine step)
-  * exvius_actions.HANDLERS['1ghJ8WpG']               warehouse rename (engine has no handler)
-"""
 
 import copy
 SACRIFICE_REQUEST = '7tWdn9zH'
 NV_SACRIFICE_REQUEST = 'x94MnujU'
-SWITCH_REQUEST = 'mRPo5n2j'    # UpdateSwitchInfoRequest: must not carry decks, equip, or beast decks
-EQUIP_REQUEST = 'pB3st6Tg'     # UnitEquipRequest: must not carry decks or beast decks
-PARTY_EDIT_REQUEST = 'TS5Dx9aZ'  # PartyDeckEditRequest: must not carry equipment/VC lists
+SWITCH_REQUEST = 'mRPo5n2j'
+EQUIP_REQUEST = 'pB3st6Tg'
+PARTY_EDIT_REQUEST = 'TS5Dx9aZ'
 
 DECK_TAGS = ('5Eb0Rig6', 'fqTUI1z6', 'GV7Ej6n0', 'zeucwm6H', 'm9n5WfZC', 'UC91b2Vj')
 EQUIP_TAGS = ('TJ9eL80N', 'DW7uH6Mn', 'VE7KZ8CY', 'wc8vSHPS', '2Vpt4r6j', 'IqkX0gV1')
@@ -27,11 +12,11 @@ BEAST_DECK_TAGS = ('49rQB3fP', 'REbh19u0', 'qVX5Lab8', 'g8ZuTVvQ', 'XHDGT97W', '
 SAC_TAG = '6kvFj2Kw'
 NV_SAC_TAG = '4Ncra9DF'
 
-SAC_UNIT = 'og2GHy49'        # setUserUnitID
-SAC_EXE = 'ijEey5f7'         # exeType
-SAC_SHINE_ITEM = 'tL6G9egd'  # setItemId: the 輝源 item (exeType 0 only)
-SAC_ITEMS = '1swM3H4T'       # setItemInfo: what was granted, "20:<item>:<count>,..."
-SAC_MOOGLE = 'T85HmdKB'      # setMoguUserUnitId: a granted moogle ("" = none)
+SAC_UNIT = 'og2GHy49'
+SAC_EXE = 'ijEey5f7'
+SAC_SHINE_ITEM = 'tL6G9egd'
+SAC_ITEMS = '1swM3H4T'
+SAC_MOOGLE = 'T85HmdKB'
 
 SM_KEY = 'woghJa61'
 SM_MIN_RARITY = 'jBVop84T'
@@ -57,8 +42,8 @@ FAV_INFO_TAG = 'F2pYJGt5'
 FAV_UNIT_KEY = 'og2GHy49'
 UNIT_COMMIT_KEY = '9Tbns0eI'
 
-UNIQUE_CROWN_KEY = 'Ew8e6BAc'   # F_UNIT_MST column: the unit's dedicated master-crown item
-UNIVERSAL_CROWN_ID = 235037700  # the generic crown every sublimation-skill recipe costs
+UNIQUE_CROWN_KEY = 'Ew8e6BAc'
+UNIVERSAL_CROWN_ID = 235037700
 
 EXE_SHINE = 0
 EXE_PIECE = 1
@@ -79,36 +64,39 @@ NAME_REQUEST = '1ghJ8WpG'
 NAME_TAG = 'n0uA2hzR'
 NAME_USER = '9Tbns0eI'
 NAME_FIELD = 'G4L0YIB2'
-NAME_NUMBER = 'QHFU1k43'      # the warehouse number in the unit record / rename node
+NAME_NUMBER = 'QHFU1k43'
 NAME_MAX = 40
 STORAGE_NAMES_KEY = 'unit_storage_names'
-UNIT_ADD_TAG = '8gSkPD6b'    # UserUnitInfoList updateObject (incremental unit records)
+UNIT_ADD_TAG = '8gSkPD6b'
 
-EXBONUS_NOTICE_TAG = 'Sbwxyu75'   # UserUnitExbonusNoticeInfoResponse (woghJa61, upv38FtD)
-EXBONUS_UPDATE_REQ = 'HaJp14F6'   # ExbonusUpdateRequest
+EXBONUS_NOTICE_TAG = 'Sbwxyu75'
+EXBONUS_UPDATE_REQ = 'HaJp14F6'
 EXBONUS_UPDATE_NODE = 'N7LA1tUj'
 
-TRUST_COIN_REQUEST = 'Vgi7j68T'   # ShopExchangeUnitRequest
-SUBLIMATION_SKILL_REQUEST = 's48Qzvhd'  # SublimationSkillRequest
-UNIT_SUBLIMATION_REQUEST = 'a54L9CKY'   # UnitSublimationRequest
-IMPORTANT_TAG = 'Md0N5abE'        # UserImportantItemInfoResponse (full list)
-IMPORTANT_ADD_TAG = 'y2BFGc4i'    # UserImportantItemInfoResponse(1) (adds/updates)
-TRUST_COIN_ITEM_ID = '300'        # F_IMPORTANT_ITEM_MST: Trust Coin
+TRUST_COIN_REQUEST = 'Vgi7j68T'
+SUBLIMATION_SKILL_REQUEST = 's48Qzvhd'
+UNIT_SUBLIMATION_REQUEST = 'a54L9CKY'
+IMPORTANT_TAG = 'Md0N5abE'
+IMPORTANT_ADD_TAG = 'y2BFGc4i'
+TRUST_COIN_ITEM_ID = '300'
 IMPORTANT_ID_KEY = '2dfixko3'
 
 CLASS_UP_REQUEST = 'zf49XKg8'
 
-ADD_LV_TAG = '4ixEZ1Pt'          # UserUnitAddLvInfoResponse (full sync in PlayerState.groups)
-ADD_LV_UPDATE_TAG = 'IJwN0yW3'   # UserUnitAddLvInfoResponse (Over-Level UnitMix reply)
-OVER_LV_ROLE_RAISE = 14          # UnitMst::isLimitExLvUnit (902000405, 902000605)
-OVER_LV_ROLE_RESET = 15          # UnitMst::isLimitExLvDeleteUnit (902000505)
-EMPEROR_UNIT_ID = '902000405'    # Cactuar Emperor (refunded on reset)
+ADD_LV_TAG = '4ixEZ1Pt'
+ADD_LV_UPDATE_TAG = 'IJwN0yW3'
+OVER_LV_ROLE_RAISE = 14
+OVER_LV_ROLE_RESET = 15
+EMPEROR_UNIT_ID = '902000405'
 UNIQUE_EX_MATERIALS = frozenset({'902000605'})
 OVER_LV_DEFAULT_MAX = 10
 _OVER_LV_MAX = None
 CLASS_UP_TAG = 'sWc7EH69'
 CLASS_UP_ALL_KIGEN = 'p9Xj4Anc'
 DEFAULT_ALL_KIGEN_ITEM_ID = '900000001'
+SUPER_AFFINITY_REWARD_UNIT_ID = 904000105
+SUPER_AFFINITY_REWARD_POINTS = 500
+SUPER_AFFINITY_REWARD_KEY = 'sp:904000105'
 _SHINE_IDS_CACHE = None
 _ALL_KIGEN_ID_CACHE = None
 
@@ -146,7 +134,6 @@ def _shine_item_ids():
 
 
 def _exbonus_series_of(master_id):
-    """Return the base unit's series ID (matching ExbonusUtil::getUnitSeries), or ''."""
     import player_state as ps
     master = ps.unit_mst(master_id) or {}
     base_id = master.get(UM_NV_SERIES)
@@ -161,14 +148,6 @@ def _num(value, default=None):
 
 
 def _pay_with_master_crowns(materials, gil, unit, units_table):
-    """Pay a sublimation-skill cost, spending the unit's dedicated master crown before the universal one.
-
-    JP recipes list only the universal crown (235037700), but the client lets the target unit's own
-    master crown (F_UNIT_MST column Ew8e6BAc) satisfy the cost first (FFBE rule). Split every universal
-    crown row so the dedicated crown is consumed first and only the shortfall stays universal. Other
-    materials and units without a dedicated crown pass through unchanged, and sh._pay still raises
-    Refused('insufficient unequipped materials') when the combined total is short.
-    """
     import exvius_actions_shops as sh
     from ffbe_state import State
 
@@ -201,7 +180,6 @@ def _csv_ids(raw):
 
 
 def _reward_rows(items_text):
-    """'20:<item>:<count>,...' -> [{'kind':20,'id':...,'count':...}] (engine reward rows)."""
     rows = []
     for entry in str(items_text or '').split(','):
         parts = [p.strip() for p in entry.split(':')]
@@ -219,17 +197,14 @@ def _is_nv(master):
 
 
 def _pure_nv(master):
-    """UnitInfoBase::isPureNeoVision: an NV that was not sublimated from a ★7."""
     return _is_nv(master) and str((master or {}).get(UM_NV_SUBLIMATION, '0')) != '1'
 
 
 def _request_tag(master, exe):
-    """The group the client sends the conversion in (SACRIFICE for 輝源 and pure-NV 欠片)."""
     return SAC_TAG if exe == EXE_SHINE or _pure_nv(master) else NV_SAC_TAG
 
 
 def _plan(master, exe, rows):
-    """What converting `master` with `exe` grants, or None when it cannot be converted that way."""
     if not master:
         return None
     rarity = _num(master.get(UM_RARITY), 0)
@@ -254,7 +229,6 @@ def _note(message):
 
 
 def _over_level_max():
-    """Return max Over-Level (EX Lv) from F_DEFINE_MST (LV_OVERLIMIT / LV_OVER_LIMIT_NV_PLUS)."""
     global _OVER_LV_MAX
     if _OVER_LV_MAX is not None:
         return _OVER_LV_MAX
@@ -289,7 +263,6 @@ def _unit_roles(master):
 
 
 def _over_level_kind(mat_master_ids, mst_fn):
-    """Return 'raise' if all materials have role 14, 'reset' if all have role 15, else None."""
     if not mat_master_ids:
         return None
     role_sets = [_unit_roles(mst_fn(mid)) for mid in mat_master_ids]
@@ -301,7 +274,6 @@ def _over_level_kind(mat_master_ids, mst_fn):
 
 
 def _add_lv_rows(player, extra_ids=()):
-    """Build UserUnitAddLvInfoResponse rows for all EX-leveled units (plus any extra_ids, e.g. reset base)."""
     if player is None:
         return []
     uid = str(((player.data.get('identity') or {}).get('user_id')) or '0')
@@ -324,7 +296,6 @@ def _add_lv_rows(player, extra_ids=()):
 
 
 def _unit_lv_half(unit):
-    """One 15-field Qic38SuC half from a roster row (with LimitExLvNum at index 1)."""
     from ffbe_battle import _lv_half
     from player_state import owned_unit_stats
     if unit is None:
@@ -345,7 +316,6 @@ _ENRICHED_SACRIFICE_TABLES = set()
 
 
 def _enrich_sacrifice_rows(rows):
-    """Fill empty non-story NV/NVA fragment columns in-memory from F_UNIT_MST + F_NV_EX_CLASS_UP_MST."""
     if not isinstance(rows, dict) or id(rows) in _ENRICHED_SACRIFICE_TABLES:
         return rows
     from player_state import _load_ndjson
@@ -409,7 +379,6 @@ def _enrich_sacrifice_rows(rows):
 
 
 def _scrub_special_parties(player):
-    """Prune deleted unit references in special parties and clear unedited story-deck clones."""
     party = player.data.get('party') or {}
     special = party.get('special')
     if not isinstance(special, dict) or not special:
@@ -451,7 +420,6 @@ _SUBLIMATION_JPW_CACHE: tuple[int, dict[str, list[tuple[str, str]]]] | None = No
 
 
 def _unit_sublimation_family(master_id: str, units_table: dict) -> set[str]:
-    """Return all form/series IDs (base, series, Brave Shift, NV+) belonging to `master_id`."""
     global _SUBLIMATION_JPW_CACHE
     tid = id(units_table)
     if _SUBLIMATION_JPW_CACHE is None or _SUBLIMATION_JPW_CACHE[0] != tid:
@@ -489,7 +457,6 @@ def install(server):
     from ffbe_state import State
     from player_state import unit_mst
 
-    # --- 1. unit conversion (SacrificeRequest / NvSacrificeRequest) ---------------------------------
     def sacrifice(spec, req, tag=SAC_TAG):
         player = State.player
         nodes = req.get(tag) if isinstance(req, dict) else None
@@ -508,8 +475,6 @@ def install(server):
                     or exe not in (EXE_SHINE, EXE_PIECE)):
                 return ea._refresh(spec)
             plan = _plan(master, exe, rows)
-            # The client chooses the request by the same rule; a unit sent in the wrong group is refused.
-            # An empty plan would consume the unit for nothing, so it is refused too.
             if not plan or _request_tag(master, exe) != tag:
                 return ea._refresh(spec)
             if any(not player._can_credit(reward) for reward in plan):
@@ -522,7 +487,6 @@ def install(server):
                            SAC_MOOGLE: ''})
         if len(ids) >= len(player.data['roster']):
             return ea._refresh(spec)
-        # Aggregate reward counts across all sacrificed units before mutating so _can_credit checks total capacity.
         agg = {}
         for r in rewards:
             k = (r['kind'], r['id'])
@@ -567,16 +531,8 @@ def install(server):
             ea.HANDLERS[TRUST_COIN_REQUEST] = shop_exchange_unit_wrapped
         sh.shop_exchange_unit = shop_exchange_unit_wrapped
 
-    # The conversion scene keeps the selected units and removes them itself (GameUtils::removeUserUnit, lapis
-    # handlers/nv.py). The engine's full-roster projection (B71MekS8 replaces UserUnitInfoList) freed those
-    # objects under the scene -> SIGSEGV jumping into libgame data (device 2026-11-16 10:43 and 15:08, both
-    # right after "unit-convert: granted"). Same cause as the engine's own 68RQ9GwN / Q7jV6pno exceptions:
-    # answer the conversion with the result list and item counts only, no unit or deck groups.
     import player_state as ps
 
-    # Client UnitInfoBase+0x2a1 (isNeoVision / sublimation / LB flag) stays uninitialized unless
-    # k9GFaWm1, AfzP5D0K, and f8vk4JrD are sent explicitly for every NV unit, hiding Pure NVs / NVAs
-    # from the fragment conversion picker. Keep 9Tbns0eI last because readParam commits on it.
     if not getattr(ps.PlayerState._unit_rows, '_jp_unit_fixes_wrapped', False):
         orig_unit_rows = ps.PlayerState._unit_rows
 
@@ -711,7 +667,6 @@ def install(server):
                 )
                 if isinstance(entry, dict):
                     if special == '7' and isinstance(req, dict):
-                        # Bug A: allow clearing all 5 companion slots on deck 0 (empty 2A6fYiEC).
                         deck_rows = req.get('5Eb0Rig6')
                         if isinstance(deck_rows, list):
                             for row in deck_rows:
@@ -726,7 +681,6 @@ def install(server):
                                         deck0['members'] = []
                                         deck0.pop('brave_shift', None)
                                         State.player.dirty = True
-                        # Bug B: ReinforcementSettingScene sends 5 esper slots ('0:x..4:x') for party_type '7'.
                         beast_rows = req.get('49rQB3fP')
                         if isinstance(beast_rows, list):
                             owned_beasts = {str(b.get('esper_id')) for b in (State.player.data.get('beasts') or [])}
@@ -764,18 +718,15 @@ def install(server):
         original_apply = ps.PlayerState.apply_to_reply
         _PLAYER_GROUP_TAGS = frozenset((
             'LhVz6aD2',
-            # player_state.PlayerState.groups()
             'B71MekS8', 'TJ9eL80N', '5Eb0Rig6', 'gP9TW2Bf', '1S8P2u9f', '49rQB3fP',
             '8PEB5o7G', '3oU9Ktb7', 'J3pAG0I5', 'Md0N5abE', '0dNXQa3R', 'MBPCGT84',
             '4hPYneL3', 'rL81fVUI', 'ZrDPm3j5', 'R5kozET8', 'hQKAwj18', 'dEA91X0o',
             '5moIRSz6', 'Za8XDQi7', 'j0e1xIv9',
-            # special_party_groups (2, 4, 7, 8, 11)
             'UC91b2Vj', 'IqkX0gV1', 'Bin1S0Wc',
             'm9n5WfZC', '2Vpt4r6j', 'XHDGT97W',
             'fqTUI1z6', 'DW7uH6Mn', 'REbh19u0',
             'GV7Ej6n0', 'VE7KZ8CY', 'qVX5Lab8',
             'zeucwm6H', 'wc8vSHPS', 'g8ZuTVvQ',
-            # overlay groups (jp_compat, jp_equip_grow, jp_explore, jp_unit_fixes)
             'nE7pV2wr', 'uRZxw78i', '81kzGcgF', '2J1wCyhQ', 'w46Zt1MT', '4ixEZ1Pt',
         ))
         _SPECIAL_APPLY_REPLY_IDS = frozenset((
@@ -791,8 +742,6 @@ def install(server):
                 out = {tag: rows for tag, rows in spec.items() if tag not in groups}
                 out.pop(ea.UNIT_GROUP, None)
                 out['0dNXQa3R'] = groups['0dNXQa3R']
-                # lapis also sends the granted items through UserItemInfo's add/update group (4pYnBMw7) with their new
-                # counts; the result screen showed no items with the full list alone (user, 2026-11-16 15:16).
                 granted = set()
                 for node in (spec.get(SAC_TAG) or []) + (spec.get(NV_SAC_TAG) or []):
                     granted.update(str(r['id']) for r in _reward_rows(node.get(SAC_ITEMS)))
@@ -815,8 +764,6 @@ def install(server):
                     out[IMPORTANT_ADD_TAG] = [dict(tc_row)]
                 return out
             if rid_s in (SUBLIMATION_SKILL_REQUEST, UNIT_SUBLIMATION_REQUEST):
-                # SublimationPlayScene keeps a raw UserUnitInfo* across the request; returning B71MekS8
-                # triggers UserUnitInfoList::removeAllObjects() and frees that unit (Use-After-Free crash).
                 groups = self.groups()
                 out = {tag: rows for tag, rows in spec.items() if tag not in groups}
                 out.pop(ea.UNIT_GROUP, None)
@@ -831,28 +778,15 @@ def install(server):
                     elif 'j0e1xIv9' in spec:
                         out['j0e1xIv9'] = spec['j0e1xIv9']
                 return out
-            # Fast-path: upstream PlayerState.apply_to_reply calls self.groups() (~1.6s on device)
-            # before checking whether spec actually contains LhVz6aD2 or any player group tag.
             if rid_s not in _SPECIAL_APPLY_REPLY_IDS and not any(tag in spec for tag in _PLAYER_GROUP_TAGS):
                 return spec
             out = original_apply(self, spec, reply_id)
-            # Any reply carrying the full unit list (B71MekS8) must also carry F2pYJGt5 when the roster has
-            # favourited units so the client's UserFavoriteInfoList stays synchronized across refreshes.
             if isinstance(out, dict) and ea.UNIT_GROUP in out and FAV_INFO_TAG not in out:
                 favs = self.favourite_ids()
                 if favs:
                     if out is spec:
                         out = dict(spec)
                     out[FAV_INFO_TAG] = [{FAV_UNIT_KEY: ','.join(favs)}]
-            # UpdateSwitchInfoRequest (mRPo5n2j) carries LhVz6aD2, so the engine projects every player group into it,
-            # 5Eb0Rig6 included. The client sends a switch right before PartyDeckEditRequest when a party edit is
-            # confirmed; UserPartyDeckInfoResponse::onReadStarted clears and rebuilds the deck list, so the pending
-            # edit was replaced by the old deck and the edit arrived unchanged (changed=false, device 2026-11-18
-            # 10:17/10:22, LDPlayer 09:30/09:33/09:40). Same drop as the engine's own UnitEquip (pB3st6Tg) exception.
-            # The equipment groups (TJ9eL80N, special parties DW7uH6Mn/VE7KZ8CY/wc8vSHPS) go too: leaving the unit
-            # menu's equipment screen sends this switch right before UnitEquipRequest, UnitEquipResponse clears and
-            # rebuilds UserUnitEquipInfoList, and the request is serialized from that list, so a removed weapon came
-            # back and was saved as equipped (emulator 2026-11-20 19:49:01, req 0011/0012).
             if isinstance(out, dict) and out is not spec:
                 rid = str(reply_id)
                 if rid == SWITCH_REQUEST:
@@ -869,7 +803,6 @@ def install(server):
         apply_to_reply._jp_unit_fixes_wrapped = True
         ps.PlayerState.apply_to_reply = apply_to_reply
 
-    # Emit per-(party, deck_id) equipment rows so each deck keeps independent gear across party switches.
     if not getattr(ps.PlayerState._equip_rows, '_jp_all_deck_equip_wrapped', False):
         orig_equip_rows = ps.PlayerState._equip_rows
 
@@ -954,13 +887,6 @@ def install(server):
         _equip_rows_per_deck._jp_all_deck_equip_wrapped = True
         ps.PlayerState._equip_rows = _equip_rows_per_deck
 
-    # Super trust (STMR) from ★5/★6 duplicates (user feedback 2026-11-21: "슈퍼 트러스트 보상이 안 받아짐").
-    # JP F_UNIT_MST gives every ★4-6 row the SAME STMR descriptor as its ★7 row with mix 500 (50%), e.g.
-    # 100000315/316 '21:408003400:1:1000:0:0:500' vs 100000317 '...:1000'. The engine's _plan_trust_fusion
-    # follows the Global rule and skips any channel-1 material below ★7, so those duplicates added 0 and the
-    # gauge never filled. JP rule (lapis trust.py counts/_adds, libgame UserUnitInfo::getMixTrustPoint): a
-    # duplicate with the same reward item donates its master mix plus its own points. The base must still be
-    # ★7 (or a super trust moogle) for channel 1; everything else is the engine's logic unchanged.
     if not getattr(ps.PlayerState._plan_trust_fusion, '_jp_unit_fixes_wrapped', False):
         def _plan_trust_fusion(self, base, materials):
             points = [int(p) if str(p).isdigit() else 0 for p in (base.get('affinity_points') or ['', ''])]
@@ -993,12 +919,18 @@ def install(server):
                 if points[channel] == target[3] and target[0] not in (70, 71) and key not in claimed:
                     rewards.append(dict(zip(('kind', 'id', 'count'), target[:3])))
                     claimed.append(key)
+                if (channel == 1 and gain > 0 and target[3] >= 2 and
+                        points[1] >= target[3] // 2 and SUPER_AFFINITY_REWARD_KEY not in claimed and
+                        not str(base['master_id']).startswith('906') and
+                        _num((unit_mst(base['master_id']) or {}).get(UM_RARITY, 0), 0) >= 7):
+                    rewards.append({'kind': 10, 'id': SUPER_AFFINITY_REWARD_UNIT_ID, 'count': 1,
+                                    'affinity_points': [str(SUPER_AFFINITY_REWARD_POINTS), '']})
+                    claimed.append(SUPER_AFFINITY_REWARD_KEY)
             return list(map(str, points)), claimed, rewards
 
         _plan_trust_fusion._jp_unit_fixes_wrapped = True
         ps.PlayerState._plan_trust_fusion = _plan_trust_fusion
 
-    # --- 2. EX awakening: a refusal must still name the unit (the effect scene dereferences it) ------
     original_ex = sh.HANDLERS.get('k6NI9Tm1')
     if not getattr(original_ex, '_jp_unit_fixes_wrapped', False):
         def unit_ex_class_up(spec, req):
@@ -1008,7 +940,7 @@ def install(server):
             if not isinstance(out, dict):
                 return out
             if out.get(EX_TAG):
-                return out                    # the engine changed something and built its own answer
+                return out
             out = dict(out)
             half = _unit_lv_half(State.player.roster_row(sent_id) if State.player else None)
             out[EX_TAG] = [{EX_UNIT: sent_id, EX_ELEMS: str(node.get(EX_ELEMS, '')),
@@ -1022,7 +954,6 @@ def install(server):
         ea.HANDLERS['k6NI9Tm1'] = unit_ex_class_up
         sh.unit_ex_class_up = unit_ex_class_up
 
-    # --- 2a. Sublimation skill: allow magic (yjY4GK3X == '1') and BS/NV+ form recipes -------------
     orig_sublimation_skill = sh.HANDLERS.get(SUBLIMATION_SKILL_REQUEST)
     if orig_sublimation_skill is not None and not getattr(orig_sublimation_skill, '_jp_unit_fixes_wrapped', False):
         @sh._action
@@ -1087,9 +1018,6 @@ def install(server):
         ea.HANDLERS[SUBLIMATION_SKILL_REQUEST] = jp_sublimation_skill
         sh.sublimation_skill = jp_sublimation_skill
 
-    # --- 2b. ★7 -> NV awakening: JP 11.0.0 does not require Lv 120 or STMR 100% -------------------
-    # Upstream exvius_actions_shops._awaken_unit(plus=False) enforces GL's max_level and STMR 100%
-    # preconditions, while JP UnitEnhanceClassUpContents::isEnableClassUp only checks materials & gil.
     if not getattr(sh.HANDLERS.get('Pf5C8xjJ'), '_jp_unit_fixes_wrapped', False):
         @sh._action
         def jp_unit_nv_class_up(spec, req):
@@ -1135,7 +1063,6 @@ def install(server):
         ea.HANDLERS['Pf5C8xjJ'] = jp_unit_nv_class_up
         sh.unit_nv_class_up = jp_unit_nv_class_up
 
-    # --- 3a. warehouse move: the JP client does not apply the move itself ---------------------------
     original_storage = fp.serve_unit_storage
 
     def unit_storage_update(spec, plaintext):
@@ -1156,7 +1083,6 @@ def install(server):
     fp.serve_unit_storage = unit_storage_update
     pl.serve_unit_storage = unit_storage_update
 
-    # --- 3b. warehouse rename: the engine has no handler for this request --------------------------
     def unit_storage_rename(spec, req):
         player = State.player
         node = ea._node(req, NAME_TAG) or {}
@@ -1179,7 +1105,6 @@ def install(server):
 
     ea.HANDLERS[NAME_REQUEST] = unit_storage_rename
 
-    # --- 4. EX bonus unlock notice persistence (Sbwxyu75 + HaJp14F6) ------------------------------
     import copy as _copy
     import exvius_actions_expedition as eae
 
@@ -1238,20 +1163,16 @@ def install(server):
     eae.HANDLERS[EXBONUS_UPDATE_REQ] = exbonus_update_persist
     ea.HANDLERS[EXBONUS_UPDATE_REQ] = exbonus_update_persist
 
-    # --- 5. Generic Trust Moogle pattern IDs (exvius_rewards.parse) + auto-repair existing saves --
-    # Upstream exvius_rewards.parse assumed 100000001..100000008 encoded `(id - 100000000)%`, which
-    # turned ★4 ALL 5% (100000001) into 1%, ★5 ALL 10% (100000002) into 2%, ★5 ALL 100% (100000006)
-    # into 6%, etc. Official JP F_LOGIN_BONUS_SP_REWARD_MST / F_RB_SS_REWARD_MST pattern mapping:
     JP_MOOGLE_PATTERN_POINTS = {
-        100000000: 0,     # すっぴん (빈 모그리, 0%)
-        100000001: 50,    # ★4 ALL 5%
-        100000002: 100,   # ★5 ALL 10%
-        100000004: 300,   # ★5 ALL 30%
-        100000005: 10,    # ★1 ALL 1%
-        100000006: 1000,  # ★5 ALL 100%
-        100000007: 400,   # ★5 ALL 40%
-        100000008: 500,   # ★5 ALL 50%
-        100000011: 50,    # ★4 ALL 5% (탐색 보상)
+        100000000: 0,
+        100000001: 50,
+        100000002: 100,
+        100000004: 300,
+        100000005: 10,
+        100000006: 1000,
+        100000007: 400,
+        100000008: 500,
+        100000011: 50,
     }
     BROKEN_GENERIC_MOOGLE_POINTS = {
         '904000104': {'10': '50'},
@@ -1352,10 +1273,6 @@ def install(server):
 
     _repair_broken_moogles(getattr(State, 'player', None))
 
-    # --- 6. ★ awakening with ALL輝源 / Omniprism (p9Xj4Anc == '1') ----------------------------------
-    # Upstream exvius_actions.unit_class_up only checks F_UNIT_CLASS_UP_MST.KCk8u0am (e.g. unit-specific
-    # 輝源 300005800/300005900 for story Rain/Lasswell) and ignores p9Xj4Anc='1', causing it to refuse
-    # and jp_unit_refusals to return the unit unchanged at ★6.
     orig_class_up = ea.HANDLERS.get(CLASS_UP_REQUEST) or ea.unit_class_up
     if not getattr(orig_class_up, '_jp_all_kigen_wrapped', False):
         def unit_class_up_with_omniprism(spec, req):
@@ -1419,7 +1336,6 @@ def install(server):
         ea.HANDLERS[CLASS_UP_REQUEST] = unit_class_up_with_omniprism
         ea.unit_class_up = unit_class_up_with_omniprism
 
-    # --- 7. Cactuar Over-Level (EX Lv 120->130 raise role 14 / reset role 15) -------------------------
     import ffbe_player as fp
     import ffbe_pipeline as pl
     mix_tag = getattr(fp, 'MIX_GROUP', 'f08du6EW')
@@ -1522,13 +1438,49 @@ def install(server):
         fp.serve_unit_mix = serve_unit_mix_with_over_level
         pl.serve_unit_mix = serve_unit_mix_with_over_level
 
+    if not getattr(ps.PlayerState.mix_units, '_jp_sp_reward_wrapped', False):
+        orig_mix_units_sp = ps.PlayerState.mix_units
+
+        def mix_units_with_sp_reward(self, base_id, material_ids):
+            self._jp_sp_reward = False
+            res = orig_mix_units_sp(self, base_id, material_ids)
+            if isinstance(res, dict):
+                for reward in res.get('trust_rewards') or []:
+                    if (isinstance(reward, dict) and int(reward.get('kind', 0) or 0) == 10
+                            and int(reward.get('id', 0) or 0) == SUPER_AFFINITY_REWARD_UNIT_ID):
+                        self._jp_sp_reward = True
+                        break
+            return res
+
+        mix_units_with_sp_reward._jp_sp_reward_wrapped = True
+        ps.PlayerState.mix_units = mix_units_with_sp_reward
+
+    if not getattr(fp.serve_unit_mix, '_jp_sp_reward_wrapped', False):
+        orig_serve_mix_sp = fp.serve_unit_mix
+
+        def serve_unit_mix_with_sp_reward(spec, plaintext=None):
+            player = State.player
+            if player is not None:
+                player._jp_sp_reward = False
+            out = orig_serve_mix_sp(spec, plaintext)
+            if (player is not None and getattr(player, '_jp_sp_reward', False) and isinstance(out, dict)):
+                rows = out.get(mix_tag)
+                if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+                    rows[0]['E90oBqct'] = '1'
+            if player is not None:
+                player._jp_sp_reward = False
+            return out
+
+        serve_unit_mix_with_sp_reward._jp_sp_reward_wrapped = True
+        fp.serve_unit_mix = serve_unit_mix_with_sp_reward
+        pl.serve_unit_mix = serve_unit_mix_with_sp_reward
+
     print('JP unit fixes: conversion (exeType rules, five-key node), EX unchanged answer, '
           'warehouse records + rename, EX-bonus notice persistence, trust-coin Vgi7j68T reply, '
           'moogle pattern IDs + save repair, all-kigen ★ awakening, over-level EX Lv', flush=True)
 
 
 def apply_deck_brave_shift(plaintext=None):
-    """Persist per-deck Brave Shift flags (`5Eb0Rig6[].w1JG7i9j`) from PartyDeckEditRequest."""
     import exvius_actions as ea
     from ffbe_state import State
 
@@ -1594,7 +1546,6 @@ def apply_deck_brave_shift(plaintext=None):
 
 
 def install_brave_shift_persistence():
-    """Keep Brave Shift form selection across PartyDeckEditRequest, _deck_rows, and party_load."""
     import exvius_actions as ea
     import ffbe_player as fp
     import ffbe_pipeline as pl

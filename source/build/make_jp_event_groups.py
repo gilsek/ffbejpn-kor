@@ -62,13 +62,11 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MASTERS = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
 DEFAULT_ALTEMA = ROOT / 'build/out/vortex_season/altema/eventlist.tsv'
 DEFAULT_OUT = ROOT / 'build/engine_overlay/jp_event_groups.json'
-# Former 복각 sub-tab proposal (6..10 = イベント/獲得/覚醒/武器/強化); 7/8 route to 육성(5), 9/10 route to 강적(3).
 DEFAULT_REPRINT_SUB = ROOT / 'build/out/vortex_season/reprint_subtab_proposal.tsv'
 TRAIN_SUB_NAMES = ('육성', '브레이브')
 STRONG_SUB_NAMES = ('강림·보스', '무기', '강화')
 SPECIAL_SUB_NAMES = ('다크 비전즈', '크로니클', '캐릭터·기타')
 
-# JP main-story part starts (see the docstring for the evidence of each date).
 SEASON_BOUNDARIES = (
     ('2015-10-22', 'season1'),
     ('2017-02-01', 'season2'),
@@ -83,63 +81,41 @@ for _i, (_date, _key) in enumerate(SEASON_BOUNDARIES, 1):
     GROUP_LABELS[_key] = '시즌 %d' % _i
 GROUPS = tuple((key, GROUP_LABELS[key]) for key in GROUP_KEYS)
 DEFAULT_GROUP = 'season1'
-AREA_FILTER = {'9Pb24aSy': '2', 'Esxe71j3': '21'}   # F_AREA_MST world 2 / sp-dungeon subtype 21
+AREA_FILTER = {'9Pb24aSy': '2', 'Esxe71j3': '21'}
 
-# GateScene 4 main tabs (`qnUhs32P`): display order is 이벤트(1), 육성(5), 강적(3), 스페셜(4).
 TABS = {'1': '이벤트', '3': '강적', '4': '스페셜', '5': '육성'}
 TAB_EVENT, TAB_STRONG, TAB_SPECIAL, TAB_TRAIN = '1', '3', '4', '5'
 TAB_PINNED = {'734': TAB_EVENT}
 
-# Identical clone/reprint areas and stub/transition/banner placeholders:
-# keep one canonical representative area per identical set and omit the redundant duplicates.
 DUPLICATE_CLONE_AREAS = frozenset({
-    # 晶石の洞窟 (permanent training, keep 3047)
     '3066', '3073', '3089', '3101', '3115', '3138', '3157', '3166', '3185', '3214',
-    # モーグリ王の秘密特訓 (keep 305)
     '307',
-    # 非情は七色 (keep 796)
     '866',
-    # 全ての始まりにして終わりなる者 (keep 824)
     '874',
-    # 真紅のゼノギアス (keep 825)
     '875',
-    # ダークビジョンズ identical clones (keep 920)
     '922', '924',
-    # ドラゴンクエスト ダイの大冒険 (keep 957)
     '975',
-    # 英雄の塔NORMAL 1~4層+天頂 identical clone (keep 1000)
-    '1002',
-    # season4/5 identical reprints (keep original 4270, 4460, 4510, 4530, 4600, 4670, 4690, 6280, 6420, 6520)
     '4790', '4791', '4800', '4801', '4810', '4811', '4820', '4821', '6600', '6610',
-    # 挑戦の間 subsets (115 missions each; strict subsets of 902..905)
     '930', '931', '932', '933',
-    # 復刻ストイベ (empty/redundant wrappers)
     '403', '404',
-    # ROAD TO GLORY / story banner / transition stubs
     '2202', '2203', '2204', '2205', '2206',
     '5112', '5121', '5131', '5141', '5151',
     '901', '3292', '3293', '3294',
-    # identical reprint areas (keep original exploration/quest)
     '6304', '4472', '4292', '4312', '6275', '6263',
-    # 武具強化イベント duplicates (jp_equip_grow.py exposes only 786)
     '3032', '3055', '3076', '3094', '3110', '3127',
-    # reward- and enemy-identical reprints
-    '843',                           # 超大型機械生命体破壊指令 (keep 757)
-    '4334',                          # みんなdeチョイス (keep 4283)
-    '4723', '6505', '6573',          # 9/9.5周年 1日1回 (keep 4613)
-    '3092', '3093',                  # 鳴らせ！除夜の鐘！2019 (keep 3081)
-    '3256', '3257',                  # 鳴らせ！除夜の鐘！2020 (keep 3255)
-    '3285',                          # 鳴らせ！除夜の鐘！2022/2023 (keep 3280)
-    # 0-enemy / 0-reward transition and exchange stubs
+    '843',
+    '4334',
+    '4723', '6505', '6573',
+    '3092', '3093',
+    '3256', '3257',
+    '3285',
     '919', '1201', '2201', '3062',
-    # 欠片の試練 category-locked duplicates (keep 950 universal hall)
     '3288', '3298', '3300',
-    # system / world-map transition / playback dummy areas (not real events)
     '211', '600', '700', '1391', '1397', '1398', '1399', '1400',
 })
 
-# External IPs. `FFBE` and numbered FF titles are NOT collaborations; external-IP collaborations without a
-# token in their JP area title are pinned in MANUAL_COLLAB_AREAS.
+TOWER_HARD_AREAS = frozenset({'1001', '1003', '1005', '1007'})
+
 COLLAB_TOKENS = (
     'コラボ', 'SINoALICE', 'シノアリス', 'ファミリーマート', 'ファミマ', 'ドラゴンクエスト', 'DQMSL', 'ロトの紋章',
     'LoM', '聖剣', 'ゼノギアス', 'クロノ', 'サガ', 'マナ', 'NieR', 'ニーア', 'ペルソナ', 'バイオハザード',
@@ -201,7 +177,6 @@ TAB_TRAIN_TOKENS = (
     'ジャボテン砂漠', 'ギルガメ洞窟', '夢幻の間', '強化クエスト', '欠片のアニバーサリー',
     'モーグリ王の失われた地図',
 )
-# altema category -> (GateScene tab, sub_tab_index, sub_rule)
 ALTEMA_TAB = (
     ('真クラウンクエスト', TAB_STRONG, 2, 'strong-sub:강화'),
     ('武具強化', TAB_TRAIN, 0, ''),
@@ -536,8 +511,6 @@ def main():
         if hit:
             altema_hits[area_id] = hit
 
-    # Evidence per area: the JP master date wins (the area's own banner, then F_BANNER_MST's area link); the
-    # altema event date is the fallback. Disagreements are kept on the record.
     direct = {}
     evidence = {}
     for area_id in areas:
@@ -558,8 +531,6 @@ def main():
             evidence[area_id] = {'date': hit['date'], 'date_rule': 'altema-' + hit['how'],
                                  'altema_cat': hit['cat']}
 
-    # JP-master anchored dates only (banner/banner-link) are used to sanity-check an altema-only date; the
-    # altema dates are not allowed to vouch for each other.
     anchors = {area: info['date'] for area, info in evidence.items()
                if info.get('date') and info.get('date_rule') in ('banner', 'banner-link')}
     pearls = pearl_area_ids(masters)
@@ -579,7 +550,7 @@ def main():
         if area_id in chambers:
             skipped_chambers += 1
             continue
-        if area_id in DUPLICATE_CLONE_AREAS:
+        if area_id in DUPLICATE_CLONE_AREAS or area_id in TOWER_HARD_AREAS:
             skipped_clones += 1
             continue
         name = str(areas[area_id].get('G4L0YIB2') or '')
@@ -591,10 +562,6 @@ def main():
                                                           and month_gap(block[0], block[2]) <= 3) else 0
         if 'date' in info and info['date_rule'].startswith('altema') and older >= 18 \
                 and (info['date'][:7] < block[1][:7]):
-            # The wiki lists reprints too, so a name can resolve to its original run while the JP area sits in
-            # a much later id/mission block (area ids are issued in chronological batches). Only an altema
-            # date OLDER than the block is overridden (a newer one is a Vision World/event that reused an old
-            # id range); both values are kept.
             info['altema_date'] = info['date']
             info['altema_cat'] = info.get('altema_cat') or (hit or {}).get('cat') or ''
             info['date'] = block[1]

@@ -1,13 +1,3 @@
-"""Apply the difficulty-grade decisions to every built Korean master and the engine monster-name dictionary,
-in place (re-running build/apply_ko_names.py would drop Korean that later scripts wrote into the same files).
-Grade decisions (user, 2026-11-11; Namu Wiki has no Korean names for them):
-  超級 -> 특급  (Gemini/Memorial mixed 특급/초특급/최상급/슈퍼급/초월급/초급/상급; 초급 collides with 初級)
-  獄級 -> 지옥급 (only ジエ・リヴォース討伐・獄級; never in the same quest series as 地獄級)
-Each Korean string field is paired with the same row/field of the Japanese original (build/out/ko_names/mst_ko
-rows are in source order); only fields whose Japanese has the grade are touched, and a variant is kept when the
-Japanese also has the word it legitimately translates (初級 초급, 上級 상급, 最上級 최상급).
-Unchanged rows stay byte-identical.
-usage: python -I translations/names-ko/apply_grade_fix.py  -> prints the master tokens to deploy"""
 import json, re, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,7 +40,7 @@ def main():
         n = 0
         for i, jl in zip(body, jp_lines):
             if lines[i] == jl:
-                continue  # untranslated row
+                continue
             jr = json_record(cbc_decrypt(k16, jl))
             if not any(isinstance(v, str) and ('超級' in v or '獄級' in v) for v in jr.values()):
                 continue

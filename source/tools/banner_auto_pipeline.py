@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Automated 3-stage dungeon banner translation & QA pipeline (Spec -> gflow 1x3 -> QA/Repair)."""
 
 from __future__ import annotations
 
@@ -340,7 +339,6 @@ def cmd_stage_spec(wave: str, limit: int | None = None) -> Path:
             continue
         pending.append((bid, chunk_names))
 
-    # Pack 2 batches (up to 6 banners) per keyrouter call to conserve RPD
     for i in range(0, len(pending), 2):
         group = pending[i : i + 2]
         merged_infos = [inv[n] for _, names in group for n in names]
@@ -360,7 +358,6 @@ def _check_banner_metrics(jp_rgba: Image.Image, ko_raw_rgba: Image.Image, spec: 
     h, w, _ = jp_rgb.shape
     b = 8 if h < 200 else 10
 
-    # Outer border drift only on opaque JP border pixels (ignore transparent outer margins)
     top_m, bot_m = jp_a[:b, :], jp_a[h - b :, :]
     top_mad = float(np.mean(np.abs(jp_rgb[:b, :][top_m] - ko_arr[:b, :][top_m]))) if np.any(top_m) else 0.0
     bot_mad = float(np.mean(np.abs(jp_rgb[h - b :, :][bot_m] - ko_arr[h - b :, :][bot_m]))) if np.any(bot_m) else 0.0
@@ -531,7 +528,6 @@ def _qa_compare_sheets_group(group: list[tuple[str, list[dict], Path]]) -> dict[
     expected_lines = []
     idx_global = 0
     for s_idx, (bid, items, cmp_p) in enumerate(group, 1):
-        # Send ONLY the KO (right half) crop to prevent left-side JP text from causing false katakana hallucinations
         cmp_im = Image.open(cmp_p).convert("RGB")
         cw, ch = cmp_im.size
         ko_only = cmp_im.crop((cw // 2, 0, cw, ch))

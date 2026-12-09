@@ -1,11 +1,3 @@
-"""Serve build/out/release over HTTP with Range support for the local download test.
-
-usage: python -I build/serve_release_local.py [--port 8000] [--drop-after-mib N]
-Writes build/out/release/latest_local.json (pack URLs -> http://127.0.0.1:<port>/v0.1.0/...).
-Use with `adb reverse tcp:<port> tcp:<port>` and a test APK built with
-  --manifest-url http://127.0.0.1:<port>/latest_local.json --assets-prefix http://127.0.0.1:<port>/
---drop-after-mib cuts the FIRST full (non-Range) response after N MiB to exercise resume.
-"""
 import argparse, json, os, re, threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path

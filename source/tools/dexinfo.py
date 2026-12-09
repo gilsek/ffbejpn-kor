@@ -1,7 +1,6 @@
-"""Minimal read-only DEX parser: class list + method ids (class, name, proto)."""
 import struct, sys
 def mutf8(d, off):
-    while d[off] & 0x80: off += 1   # uleb128 length
+    while d[off] & 0x80: off += 1
     off += 1; e = d.index(0, off); return d[off:e].decode('utf-8', 'replace')
 def parse(path):
     d = open(path, 'rb').read()

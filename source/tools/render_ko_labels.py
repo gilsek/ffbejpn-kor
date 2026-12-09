@@ -1,18 +1,3 @@
-"""Re-draw the Japanese text of transparent UI label sprites in Korean (Pillow), keeping icons untouched.
-
-For each sprite in build/out/sprite_work/label_list.txt (alpha mostly transparent: the glyphs are the sprite):
-  1. text lines   : RapidOCR detection boxes (det only) on the sprite over grey, x3.
-  2. text pixels  : connected components of the alpha mask that lie mostly inside the boxes. Everything else
-                    (icons, frames) is kept byte for byte.
-  3. style        : measured from those pixels - fill colour (top/bottom gradient), outline colour + width,
-                    soft glow colour/radius/strength, per-line glyph height and centre.
-  4. draw         : Noto Sans KR (variable weight) at 4x, glow -> outline -> fill, downscale; same centre and
-                    glyph height as the Japanese line; width limited to the free space (shrink, then <=12% squeeze).
-  5. pairs        : _s1/_s2, _l1/_l2, _1/_2, -on/-off, _on/_off, btn1/btn2 share the layout of the first one.
-
-out : build/out/sprite_work/ko_render/<name>.png, ko_render/_report.json, ko_render/_sheet_<n>.png
-usage: python -E -P tools/render_ko_labels.py [--names a.png,b.png] [--list FILE] [--limit N]
-"""
 import argparse, json, re, sys
 from pathlib import Path
 import numpy as np
@@ -23,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 W = ROOT / 'build/out/sprite_work'
 OUT = W / 'ko_render'
 FONT = 'C:/Windows/Fonts/NotoSansKR-VF.ttf'
-SS = 4  # supersampling
+SS = 4
 
 _ocr = None
 
@@ -49,7 +34,6 @@ def det_boxes(rgba):
 
 
 def text_components(a, boxes, rgb=None):
-    """alpha array -> bool mask of components that are text (>=55% inside a det box)."""
     m = (a > 8).astype(np.uint8)
     n, lab = cv2.connectedComponents(m, connectivity=8)
     inbox = np.zeros_like(m, bool)
@@ -67,8 +51,6 @@ def text_components(a, boxes, rgb=None):
         text |= c
     if rgb is None:
         return text
-    # an icon inside the detection box (often joined to the word by its glow): among the opaque pieces,
-    # a chunky, colourful piece at the left/right end that is taller than the typical glyph
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
     colour = (hsv[..., 1] > 90) & (hsv[..., 2] > 80)
     sub = (text & (a > 100)).astype(np.uint8)
@@ -89,7 +71,6 @@ def text_components(a, boxes, rgb=None):
 
 
 def lines_from(text, boxes, a):
-    """lines = clusters of det boxes by vertical position; extent of each line = opaque text pixels in its band."""
     opq = text & (a > 200)
     if opq.sum() < 10:
         opq = text & (a > 100)
@@ -134,12 +115,10 @@ def style_of(rgba, text):
     med = lambda m: np.median(rgb[m], 0) if m.sum() else np.median(rgb[hi], 0)
     fill_top, fill_bot = med(top), med(bot)
     outline = med(lo) if lo.sum() else np.array([20, 20, 30], np.float32)
-    # outline width: distance of opaque non-fill pixels to the fill core
     core = (hi).astype(np.uint8)
     dist = cv2.distanceTransform((1 - core).astype(np.uint8), cv2.DIST_L2, 3)
     ring = op & ~hi
     ow = float(np.percentile(dist[ring], 70)) if ring.sum() > 5 else 1.0
-    # glow: semi transparent text pixels outside the opaque body
     body = (op).astype(np.uint8)
     gd = cv2.distanceTransform((1 - body).astype(np.uint8), cv2.DIST_L2, 3)
     soft = text & (a > 12) & (a < 160) & (gd >= 1.5)
@@ -147,7 +126,6 @@ def style_of(rgba, text):
     if soft.sum() > 0.15 * op.sum():
         glow = {'color': np.median(rgb[soft], 0).tolist(), 'radius': float(np.percentile(gd[soft], 85)),
                 'alpha': float(np.percentile(a[soft], 80)) / 255}
-    # stroke weight of the fill: core area / skeleton-ish length -> ratio to glyph height
     dcore = cv2.distanceTransform(core, cv2.DIST_L2, 3)
     stroke = 2 * float(np.percentile(dcore[core > 0], 90)) if core.sum() else 2.0
     return {'fill_top': fill_top.tolist(), 'fill_bot': fill_bot.tolist(), 'outline': outline.tolist(),
@@ -158,7 +136,6 @@ _wcal = {}
 
 
 def weight_for(stroke, gh):
-    """Noto weight whose fill stroke (same measure) matches the original at glyph height gh."""
     key = int(round(gh))
     if key not in _wcal:
         cal = {}
@@ -190,7 +167,6 @@ def ink_box(text, size, weight):
 
 
 def fit_size(text, target_h, max_w, weight):
-    """font size whose ink height == target_h; shrink (and allow <=12% squeeze) to fit max_w."""
     size = target_h * 1.3
     for _ in range(3):
         b = ink_box(text, size * SS, weight); h = (b[3] - b[1]) / SS
@@ -218,7 +194,6 @@ def split_two(ko):
 
 
 def render_line(canvas_size, text, size, weight, squeeze, cx, cy, st):
-    """returns RGBA layer (canvas size) with the line drawn centred at (cx, cy) (ink centre)."""
     Wd, Ht = canvas_size
     f = font(size * SS, weight)
     b = ink_box(text, size * SS, weight)
@@ -246,7 +221,6 @@ def render_line(canvas_size, text, size, weight, squeeze, cx, cy, st):
     over(np.array(st['outline'], np.float32)[None, None, :].repeat(th, 0).repeat(tw, 1), outm)
     ys = np.linspace(0, 1, th, dtype=np.float32)[:, None, None]
     top, bot = np.array(st['fill_top'], np.float32), np.array(st['fill_bot'], np.float32)
-    # gradient over the ink rows only
     rows = np.where(fillm.max(1) > 0.5)[0]
     if len(rows):
         t = np.clip((np.arange(th) - rows.min()) / max(1, rows.max() - rows.min()), 0, 1)[:, None, None]
@@ -257,10 +231,9 @@ def render_line(canvas_size, text, size, weight, squeeze, cx, cy, st):
     tile_rgba = Image.fromarray(np.dstack([np.clip(rgba[..., :3], 0, 255), np.clip(rgba[..., 3:] * 255, 0, 255)]).astype(np.uint8), 'RGBA')
     small = tile_rgba.resize((max(1, round(tile_rgba.width / SS)), max(1, round(tile_rgba.height / SS))), Image.LANCZOS)
     layer = Image.new('RGBA', canvas_size, (0, 0, 0, 0))
-    # ink centre in the small tile
     ink_cx = (pad + iw / 2) * (squeeze if squeeze < 0.999 else 1) / SS
     ink_cy = (pad + ih / 2) / SS
-    layer.paste(small, (int(round(cx - ink_cx)), int(round(cy - ink_cy))))  # empty layer: copy RGBA as is
+    layer.paste(small, (int(round(cx - ink_cx)), int(round(cy - ink_cy))))
     return layer
 
 
@@ -272,7 +245,6 @@ def pair_key(name):
 
 
 def process(name, ko, layouts, ocr_ja=''):
-    # bands / speech balloons / plates carry a filled shape: erasing the text mask erases the shape too
     if re.search(r'ballon|balloon|plate|header|title|band|ribbon|banner', name, re.I):
         return None, {'name': name, 'status': 'shape_background'}
     src = Image.open(W / 'in' / name).convert('RGBA')
@@ -283,8 +255,6 @@ def process(name, ko, layouts, ocr_ja=''):
     text = text_components(a, boxes, np.array(src)[..., :3])
     if text.sum() < 10:
         return None, {'name': name, 'status': 'no_text_pixels'}
-    # text drawn on a filled shape (ribbon, plate): the merged component reaches far outside the text boxes,
-    # and erasing it would erase the shape too -> leave for manual work
     grown = np.zeros_like(text)
     for x0, y0, x1, y1 in boxes:
         m = 0.25 * (y1 - y0)
@@ -320,7 +290,6 @@ def process(name, ko, layouts, ocr_ja=''):
     if lines:
         gmin = min(l['y1'] - l['y0'] for l in lines)
         st['ow'] = min(st['ow'], max(0.8, 0.08 * gmin))
-    # free horizontal space: sprite width minus kept (non-text) opaque pixels on the text rows
     keep = (a > 8) & ~text
     base = np.array(src).copy(); base[text] = 0
     out = Image.fromarray(base, 'RGBA')
@@ -339,7 +308,6 @@ def process(name, ko, layouts, ocr_ja=''):
         hrows = np.where(st['hi'][ln['y0']:ln['y1']].any(1))[0]
         gh = (hrows.max() - hrows.min() + 1) if len(hrows) >= 3 else ln['y1'] - ln['y0'] - 2 * st['ow']
         cx = (ln['x0'] + ln['x1']) / 2; cy = (ln['y0'] + ln['y1']) / 2
-        # free span on these rows
         band = keep[ln['y0']:ln['y1']].any(0)
         left = ln['x0']; right = ln['x1']
         while left > 0 and not band[left - 1]:
@@ -354,7 +322,6 @@ def process(name, ko, layouts, ocr_ja=''):
         plan.append((txt, max(4, gh), max_w, weight, cx, cy))
     if lay is None:
         sizes = [fit_size(t, gh, mw, wt) for t, gh, mw, wt, _, _ in plan]
-        # all lines of one label share one size (smallest)
         s = min(x[0] for x in sizes) if sizes else 0; q = min(x[1] for x in sizes) if sizes else 1
         lay = {'size': s, 'squeeze': q, 'centres': [(cx, cy) for *_, cx, cy in plan], 'weights': [p[3] for p in plan]}
         layouts[key] = lay

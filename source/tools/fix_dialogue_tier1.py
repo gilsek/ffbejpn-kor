@@ -1,15 +1,3 @@
-"""Tier 1 대사집 기계 일괄 정리 스크립트.
-
-기능:
-  1. 확정 고유명사 9종 + 소수 오타 12종 일괄 통일 (단어 경계/원문 검증 포함)
-  2. 스토리 message 선두의 중복 <name=...>/<invalid_touchwait> 태그 제거
-  3. hyou_candidates.md 추출 (원문 ヒョウ 포함 행 중 본문 '효' 단독 표기 후보)
-  4. tier1_report.md 생성 (치환 통계, 샘플, 베리아스/베리어스 빈도, 구조/일본어 잔존 상세)
-
-사용법:
-  python -I -X utf8 tools/fix_dialogue_tier1.py --dry-run
-  python -I -X utf8 tools/fix_dialogue_tier1.py
-"""
 from __future__ import annotations
 
 import argparse
@@ -30,7 +18,6 @@ import audit_dialogue_ko as A  # noqa: E402
 ARCH = Path('D:/Downloads/ffbejpdata/ffbejpdata')
 OUT_DIR = ROOT / 'build/out/dialogue_audit'
 
-# 1. 무조건 안전 치환 (긴 패턴 우선)
 SAFE_REPLACES = [
     ('팜 왕국', '파름 왕국'),
     ('팔름', '파름'),
@@ -71,7 +58,6 @@ PAGE_RE = re.compile(r'<page>', re.IGNORECASE)
 
 
 def load_story_jp_map() -> dict[tuple[str, str], str]:
-    """CPK에서 (scene_stem, ffbe_id) -> 원문 body 맵을 만든다."""
     jp_map: dict[tuple[str, str], str] = {}
     story_stems = set()
     for d in (ROOT / 'translations/chapter1-ko/gt_output', ROOT / 'translations/story-gap-ko/gt_output'):
@@ -153,7 +139,6 @@ def main():
         verias_counts['베리어스'] += text.count('베리어스')
         return text
 
-    # 1. 스토리 (chapter1-ko, story-gap-ko)
     for src_name, src_dir in (
         ('chapter1-ko', ROOT / 'translations/chapter1-ko/gt_output'),
         ('story-gap-ko', ROOT / 'translations/story-gap-ko/gt_output'),
@@ -171,7 +156,6 @@ def main():
                 jp_clean = re.sub(r'<[^>]+>', '', S.NAME_TAG.sub('', jp_raw)).strip()
                 loc = f'{src_name}/{f.name}:{fid}'
 
-                # name 필드
                 if r.get('name'):
                     nm = r['name']
                     new_nm = apply_safe_replaces(nm, counts)
@@ -188,10 +172,8 @@ def main():
                         r['name'] = new_nm
                         changed = True
 
-                # message 필드
                 msg = r.get('message', '')
                 new_msg = msg
-                # 중복 태그 제거
                 m_tag = DUP_TAG_RE.match(new_msg)
                 if m_tag:
                     stripped = DUP_TAG_RE.sub('', new_msg, count=1).lstrip()
@@ -208,7 +190,6 @@ def main():
                     r['message'] = new_msg
                     changed = True
 
-                # 구조/일본어 잔존 기록 (원본 CPK에 존재하는 행 기준)
                 if (stem, fid) in jp_story_map:
                     if not new_msg.strip():
                         struct_details['empty'].append((loc, jp_clean, new_msg))
@@ -224,7 +205,6 @@ def main():
                 if not args.dry_run:
                     f.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
-    # 2. 전투 (battle-ko)
     for f in sorted((ROOT / 'translations/battle-ko/gt_output').glob('*.json')):
         rows = json.loads(f.read_text(encoding='utf-8-sig'))
         changed = False
@@ -262,7 +242,6 @@ def main():
             if not args.dry_run:
                 f.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
-    # 3. 맵 (map-ko/map_text_ko.json)
     map_path = ROOT / 'translations/map-ko/map_text_ko.json'
     map_data = json.loads(map_path.read_text(encoding='utf-8'))
     map_changed = False
@@ -276,7 +255,6 @@ def main():
         if not args.dry_run:
             map_path.write_text(json.dumps(map_data, ensure_ascii=False, indent=0, sort_keys=True), encoding='utf-8')
 
-    # 리포트 작성
     rep = [f"# Tier 1 기계 정리 리포트 ({'DRY-RUN' if args.dry_run else 'APPLIED'})\n"]
     rep.append(f'- 변경 파일 수: {files_changed}')
     rep.append(f'- `베리아스` vs `베리어스` 빈도(참고): 베리아스={verias_counts["베리아스"]}, 베리어스={verias_counts["베리어스"]}\n')

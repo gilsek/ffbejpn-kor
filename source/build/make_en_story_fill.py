@@ -1,27 +1,3 @@
-"""Fill the four map-type event areas that have no story files in the JP data (861/883/888/893)
-with the Global offline release's map/scene CPKs, replacing the base text files with the release's
-official Korean column, and add the missing map/scene ids to a copy of the JP F_RESOURCE_MAP_MST.
-
-Why: JP 11.0.0 has the ids of these areas only as metadata (F_MISSION_MST.q4f9IdMs); the CPKs and the
-F_RESOURCE_MAP_MST rows are absent. The Global offline release (release-2026.11.04.9) still ships all
-74 map+scene CPKs, and their `*_text_sg.txt` files carry an official Korean column. The JP client has no
-multilingual layer, so only the base file (`*_event_text.txt`, `*_event_teller.txt`, `map_text.txt`,
-`map_teller.txt`) is read: we rewrite its rows from the Korean column and keep the JP client's format.
-
-Outputs (re-runnable, deterministic):
-  build/out/en_story_fill/flat_ko/<file>.cpk          patched CPKs (images/bins byte-identical)
-  build/out/en_story_fill/mst/Ver765_B7LnP2TH.dat     JP master + the added rows (existing rows byte-identical)
-  build/out/en_story_fill/resource_map_add.ndjson     the added rows, decoded
-  build/out/en_story_fill/report.md                   per-area numbers and the self-check result
-Does NOT touch build/out/jp_offline/engine/static/mst_decoded/ (the engine master is applied by hand).
-
-CPK writing reuses tools/cpk_inplace.patch (the same function apply_ko_story.py uses for map_common.cpk);
-rebuilding with cricodecs cpk.create drops the ID table and breaks the client, so the CPK layout is kept.
-Row text handling reuses apply_ko_story.split_rows/join_rows/COMMA (rows are `id,text` and the client
-splits on every ASCII comma, so Korean commas are written as '‚').
-
-usage: PYTHONIOENCODING=utf-8 python -X utf8 build/make_en_story_fill.py
-"""
 from __future__ import annotations
 
 import argparse
@@ -52,14 +28,12 @@ STATIC = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
 OUT = ROOT / 'build/out/en_story_fill'
 JP_PACK = Path(r'D:\Downloads\ffbejpdata\ffbejpdata')
 RESOURCE_TABLE = 'F_RESOURCE_MAP_MST'
-ID_KEY = 'Nnb20keZ'          # ResourceMapMst.id
-KIND_KEY = 'dX0SkK3j'        # 200 = map, 300 = event scene
-FILE_KEY = 'pJ56sAEo'        # cpk file name
-AREA_KEY = 'uv60hgDW'        # MissionMst.areaId
-IDS_KEY = 'q4f9IdMs'         # MissionMst resource id list (2xxxxx map, 3xxxxxxxx scene, 4xxxxx bgm)
+ID_KEY = 'Nnb20keZ'
+KIND_KEY = 'dX0SkK3j'
+FILE_KEY = 'pJ56sAEo'
+AREA_KEY = 'uv60hgDW'
+IDS_KEY = 'q4f9IdMs'
 VER = re.compile(r'^Ver\d+_')
-# Korean base text of the user's own memorial build (com.exvius.memorial.korean, files/side_stories/), used
-# only for rows whose official `_sg` Korean cell is empty (all of 893). Copied 2026-11-13.
 MEMORIAL = ROOT / 'translations/story-en-fill/memorial_ko'
 HANGUL = re.compile(r'[가-힣]')
 TAG = re.compile(r'<([A-Za-z_]+)(?:=[^>]*)?>')
@@ -75,7 +49,6 @@ def raw_ndjson(path):
 
 
 def release_index(release):
-    """cpk file name (Ver<N>_ prefix stripped) -> [(zip name, member name, size)]."""
     index = collections.defaultdict(list)
     for z in sorted(release.glob('exvius-data-*.zip')):
         with zipfile.ZipFile(z) as zf:
@@ -86,7 +59,6 @@ def release_index(release):
 
 
 def read_release_cpk(release, index, name):
-    """Read one cpk from the release zips; common_lang wins, then the largest copy."""
     candidates = index.get(name)
     if not candidates:
         return None, None
@@ -101,8 +73,6 @@ def parse_sg(data):
 
 
 def detect_ko_column(sg_texts):
-    """The release's `_sg` row is id^en^zh-TW^ko^fr^de^es^en^id. Detect the Korean column from the data:
-    per file pick the column with the most Hangul, then take the majority across files."""
     votes = collections.Counter()
     for rows in sg_texts:
         width = max((len(r) for r in rows), default=0)
@@ -122,7 +92,6 @@ def text_kind(filename):
 
 
 def memorial_rows(name):
-    """{base text file: {row id: body}} of the memorial copy of a cpk, Hangul rows only."""
     path = MEMORIAL / name
     if not path.exists():
         return {}
@@ -136,7 +105,6 @@ def memorial_rows(name):
 
 
 def patch_cpk(orig, ko_column, fallback=None):
-    """Rewrite every base text file from its `_sg` Korean column. Returns (new bytes, stats)."""
     package = cpk.Cpk.load_bytes(orig, encoding='utf-8')
     infos = list(package.file_infos())
     by_name = {info.filename: info for info in infos}
@@ -179,7 +147,6 @@ def patch_cpk(orig, ko_column, fallback=None):
                 out.append(line)
                 stats[kind + '_kept'] += 1
                 continue
-            # Same convention as apply_ko_story: the client splits a row on every ASCII comma.
             out.append(row_id + ',' + cell.replace(',', AKS.COMMA))
             stats[kind + '_translated'] += 1
         replace[info.full_path] = AKS.join_rows(out, newline, bom)
@@ -190,7 +157,6 @@ def patch_cpk(orig, ko_column, fallback=None):
 
 
 def build_master(jp_dat, add_lines, k16):
-    """Insert the added rows into the JP master, sorted by numeric id; existing lines stay byte-identical."""
     original = [line for line in jp_dat.read_bytes().decode('ascii').splitlines() if line.strip()]
     pending = sorted(add_lines.items(), key=lambda kv: int(kv[0]))
     first = cbc_decrypt(k16, original[0])
@@ -209,12 +175,10 @@ def build_master(jp_dat, add_lines, k16):
 
 
 def text_rows(blob):
-    """[(id, body)] of a base text file."""
     return [line.partition(',') for line in blob.decode('utf-8-sig').splitlines() if line]
 
 
 def verify(produced, ko_column, master_orig, master_lines, master_rows, mst_path, key):
-    """(a)-(d) self-checks. Returns (problems, tag counts)."""
     problems = []
     tag_total = collections.Counter()
     for name, (orig, out) in produced.items():
@@ -259,7 +223,6 @@ def verify(produced, ko_column, master_orig, master_lines, master_rows, mst_path
                 if ta != tb:
                     problems.append(f'{name}:{a.filename}:{rid}: tag counts differ')
                 tag_total.update(tb)
-    # (c) master
     if len(master_lines) != len(master_orig) + len(master_rows):
         problems.append(f'master: {len(master_orig)} + {len(master_rows)} != {len(master_lines)}')
     i = 0
@@ -299,7 +262,6 @@ def main():
     gl_raw = {json.loads(line)[ID_KEY]: line for line in raw_ndjson(STATIC / (RESOURCE_TABLE + '.ndjson.global'))}
     jp_files = {p.name for p in jp_pack.glob('*.cpk')}
 
-    # 1. ids of the story missions that the JP table lacks but the Global table has
     per_area, no_row, targets = {}, {}, []
     for area in AREAS:
         ids = sorted({rid for row in missions if row.get(AREA_KEY) == area
@@ -309,12 +271,10 @@ def main():
         todo = [rid for rid in missing if rid in gl_rows]
         per_area[area] = {'ids': ids, 'missing': missing, 'todo': todo}
         targets.extend((area, rid) for rid in todo)
-    # A file that the JP pack already has (893010100.cpk) is never rewritten.
     skipped = [(area, rid, gl_rows[rid][FILE_KEY]) for area, rid in targets
                if gl_rows[rid][FILE_KEY] in jp_files]
     targets = [(area, rid) for area, rid in targets if gl_rows[rid][FILE_KEY] not in jp_files]
 
-    # 2. read the release CPKs, work out the Korean column from the data
     index = release_index(release)
     orig_bufs, sg_texts, duplicates, not_found = {}, [], {}, []
     for area, rid in targets:
@@ -332,7 +292,6 @@ def main():
                 sg_texts.append(parse_sg(pkg.file_bytes(info.toc_index)))
     ko_column, votes = detect_ko_column(sg_texts)
 
-    # 3. write the Korean CPKs
     produced, file_stats, anomalies = {}, {}, []
     for area, rid in targets:
         name = gl_rows[rid][FILE_KEY]
@@ -353,7 +312,6 @@ def main():
         if extra:
             anomalies.append(f'{name}: unexpected bin {[e.filename for e in extra]}')
 
-    # 4. the client master: JP F_RESOURCE_MAP_MST + the added ids
     manifest = NC.masters()
     token, key = manifest[RESOURCE_TABLE]
     jp_dats = sorted(jp_pack.glob(f'Ver*_{token}.dat'))
@@ -369,10 +327,8 @@ def main():
     out.joinpath('resource_map_add.ndjson').write_text(
         ''.join(gl_raw[rid] + '\n' for rid in sorted(added_ids, key=int)), encoding='utf-8')
 
-    # 5. self-check
     problems, tag_total = verify(produced, ko_column, master_orig,
                                  master_lines, added_ids, mst_out, key)
-    # (d) every 2xxxxx/3xxxxxxxx id of the area's story missions: in a table and file present?
     coverage = {}
     for area in AREAS:
         info = per_area[area]
@@ -391,7 +347,6 @@ def main():
                 budget['no_file'] += 1
                 problems.append(f'area {area}: {rid} -> {row[FILE_KEY]} missing')
         coverage[area] = budget
-    # (e) Japanese/English left in the produced text rows
     leftovers = collections.defaultdict(collections.Counter)
     for name, (_orig, new) in produced.items():
         area = file_stats[name]['area']
@@ -411,7 +366,6 @@ def main():
             print('  -', problem)
         raise SystemExit(1)
 
-    # 6. report
     lines = ['# 영문판 오프라인 릴리스로 채운 지도형 이벤트 스토리 (861/883/888/893)', '',
              f'- 대상 테이블: `{RESOURCE_TABLE}` (토큰 `{token}`), JP `{jp_dat.name}`',
              f'- 한글 열: `_sg` 0-based 열 {ko_column} '

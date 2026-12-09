@@ -1,4 +1,3 @@
-"""전투 번역 산출물의 명령 구조와 실제 엔진 응답 계약을 검사한다."""
 import copy
 import json
 import sys
@@ -34,7 +33,7 @@ def main():
     sample = replies['jnw49dUq@1110100']
     snapshot = copy.deepcopy(sample)
     localized = K.localize_monsters(sample, names)
-    assert sample == snapshot  # 공유 원본 응답을 변형하지 않는다.
+    assert sample == snapshot
     for group in K.GROUPS:
         assert localized[group][0]['G4L0YIB2'] == '스틸 배트'
         for a, b in zip(sample[group], localized[group]):
@@ -44,7 +43,6 @@ def main():
     assert K.localize_monsters(None, names) is None
     unknown = {'bV34YIJQ': [{'G4L0YIB2': '未登録', 'hp': 10}], 'wbet57nF': None}
     assert K.localize_monsters(unknown, names) == unknown
-    # 실기기와 같은 직접 import 바인딩을 통한 설치도 검증한다.
     from types import SimpleNamespace
     server = SimpleNamespace(reply_pipeline=lambda *a, **kw: sample)
     K.install(server)

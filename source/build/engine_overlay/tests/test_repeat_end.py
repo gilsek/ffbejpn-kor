@@ -1,21 +1,3 @@
-"""Repeat-MissionEnd idempotency test (build/engine_overlay/jp_repeat_end.py).
-
-Runs on a PC against the ENGINE SOURCE modules (read-only) plus the overlay module, with a stand-in player.
-The engine's own claim functions are exercised for real; the credit transform is replaced by a stub that
-writes the same kind of result rows and "pays" gil, so the test checks OUR wrapper's decision (replay vs
-refuse) without needing master data, a save file or a device.
-
-Checks:
-  (a) a SECOND End for the same completed mission keeps the clear in the reply and does not re-score the
-      mission-clear / daily-quest counters (the original `apply_progress` is driven with `reply_id=None`);
-  (b) rewards (gil here; exp/items/rank in the real transform) are not paid a second time and the reply
-      carries the FIRST End's result rows verbatim;
-  (c) another mission's End with no pending attempt is NOT treated as a repeat (the engine's refusal path).
-
-Usage: python -I -X utf8 build/engine_overlay/tests/test_repeat_end.py
-Engine server path defaults to <repo>/../ffbe_offline_modfix/upstream/source/server; override with
-EXVIUS_ENGINE_SERVER.
-"""
 import copy
 import json
 import os
@@ -72,19 +54,17 @@ class Player:
         return amount
 
 
-# ---- (a)+(b): credits -------------------------------------------------------
 credit_calls = []
 
 
 def fake_credit(plaintext, spec=None):
-    """Stands in for ffbe_battle.credit_mission_rewards: pay gil once, write the result rows."""
     credit_calls.append(plaintext)
     if not isinstance(spec, dict) or '09HRWXDf' not in spec:
         return spec
     req = json.JSONDecoder().raw_decode(plaintext)[0]
     player = ffbe_state.State.player
     attempt = player.data.setdefault('exvius_repeat', {}).setdefault('attempt', {})
-    attempt['normal_rewards_recorded'] = True           # what the engine's claim does on a real credit
+    attempt['normal_rewards_recorded'] = True
     player.gil += int(req['09HRWXDf'][0].get('Wdi3MAs2') or 0)
     out = copy.deepcopy(spec)
     for row in out['09HRWXDf']:
@@ -111,7 +91,6 @@ attempt = player.data['exvius_repeat']['attempt']
 check('first End credits and stores the reply snapshot',
       player.gil == 58 and isinstance(attempt.get(jre.SNAPSHOT_KEY), dict), 'gil=%r' % player.gil)
 
-# What the engine does later in the same first End: complete_attempt + claim_quest_progress.
 attempt['status'], attempt['cleared'] = 'completed', True
 attempt['quest_progress_recorded'] = True
 
@@ -127,7 +106,6 @@ check('engine still refuses a second normal-reward claim',
 check('engine still refuses a second quest-progress claim',
       er.claim_quest_progress(player, MISSION) is False)
 
-# (c) another mission, and a completed attempt with no snapshot: the engine's own refusal path runs.
 before = len(credit_calls)
 fb.credit_mission_rewards(body(OTHER), spec())
 check('other mission is not replayed (original path runs)', len(credit_calls) == before + 1)
@@ -142,7 +120,6 @@ nostore_out = fb.credit_mission_rewards(body(MISSION), spec())
 check('completed attempt without snapshot serves zeros, not the original path',
       len(credit_calls) == before and 'B71MekS8' not in nostore_out)
 
-# ---- (a): progress ----------------------------------------------------------
 score_calls = []
 
 
@@ -174,8 +151,6 @@ fp.apply_progress(spec(), 'x5Unqg2d', body(OTHER))
 check('another mission still reaches the scoring path', len(score_calls) == 2, str(len(score_calls)))
 check('repeat_end() is None for another mission', jre.repeat_end(body(OTHER)) is None)
 
-# (d) a save that repeated its End BEFORE this fix has a completed attempt but no snapshot: the reply must
-# still carry the clear, pay nothing, and zero the acquisition numbers / omit the item lists.
 stuck = Player()
 stuck.data = {'exvius_repeat': {'attempt': {
     'mid': MISSION, 'sequence': 4, 'status': 'completed', 'cleared': True,
@@ -199,7 +174,6 @@ check('(d) no snapshot: clear/challenge groups untouched',
 check('(d) no snapshot: progress side treats it as a repeat',
       jre.repeat_progress(body(MISSION)) is not None)
 
-# A snapshot that cannot be stored must not break the reply (the grant already happened).
 saved_remember = jre._remember
 
 
@@ -224,8 +198,6 @@ check('snapshot write failure does not break the reply',
 check('snapshot write failure leaves no snapshot',
       jre.SNAPSHOT_KEY not in exc_player.data['exvius_repeat']['attempt'])
 
-# A non-MissionEnd request (e.g. TfaMissionStartRequest BSq28mwY carrying jQsE54Iz.qo3PECw6 but no
-# 09HRWXDf) on the same completed mission must NEVER be treated as a repeat End or receive 09HRWXDf.
 start_player = Player()
 start_player.data = {'exvius_repeat': {'attempt': {
     'mid': MISSION, 'sequence': 6, 'status': 'completed', 'cleared': True,
@@ -242,7 +214,6 @@ check('TfaMissionStartRequest is not treated as repeat_end',
 check('TfaMissionStartRequest does not receive injected 09HRWXDf',
       '09HRWXDf' not in start_out and len(credit_calls) == before + 1)
 
-# An End with NO attempt at all can never be a repeat: the original (refusal) path still runs.
 none = Player()
 none.data = {}
 ffbe_state.State.player = none

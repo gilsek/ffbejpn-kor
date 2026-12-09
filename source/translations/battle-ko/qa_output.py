@@ -1,8 +1,3 @@
-"""전투 번역 결과의 행 ID·누락·일본어·치환 변수·줄바꿈을 검수한다.
-
---publish는 검수를 통과한 완성 파일만 저장소 gt_output에 복사한다.
-번역 중인 미완성 파일은 오류로 오인하지 않고 대기 상태로 집계한다.
-"""
 import argparse
 from collections import Counter
 import json

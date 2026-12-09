@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""124개 시즌/콜라보 가챠 배너의 고유 그림(덤프/트위터/카드) 생성 및 자리표시자·오버레이 갱신."""
 
 from __future__ import annotations
 
@@ -425,7 +424,6 @@ def load_twitter_pool() -> list[dict]:
     for rec in merged.values():
         if rec.get('kind') != 'gacha':
             continue
-        # 스텝업 공지 그림은 일반 소환 배너에 쓰지 않는다(2026-11-16 사용자 결정, 스텝업은 보류).
         if is_stepup_notice(rec):
             continue
         tid = rec['file'].split('_')[1]
@@ -462,7 +460,6 @@ def find_detail_for_top(
     index: dict[str, Path],
     dump_dims: dict[str, tuple[int, int]],
 ) -> str | None:
-    """_top 배너(640x320/170)에 대응하는 626x186 상세 배너 파일명을 찾는다."""
     m = DUMP_TOP_RX.match(top_clean)
     if not m:
         return None
@@ -498,7 +495,6 @@ def find_detail_for_top(
 
 
 def dump_series_matches(clean_top: str, stem: str, series: str) -> bool:
-    """덤프 _top 배너가 해당 시리즈 슬롯과 일치하는지 판정한다."""
     if clean_top in EXPLICIT_DUMP_SERIES:
         return EXPLICIT_DUMP_SERIES[clean_top] == series
     for tok in SERIES_DUMP_TOKENS.get(series, []):
@@ -519,7 +515,6 @@ def dump_series_matches(clean_top: str, stem: str, series: str) -> bool:
 
 
 def load_dump_pool() -> dict:
-    """gacha 덤프의 해시 제거 파일 색인, 치수, 그리고 정식 (목록 _top, 상세 626x186) 쌍을 수집한다."""
     index: dict[str, Path] = {}
     dump_dims: dict[str, tuple[int, int]] = {}
     if DUMP_DIR.is_dir():
@@ -581,13 +576,11 @@ def load_dump_pool() -> dict:
 
 
 def dump_candidates(banner: dict, dump: dict) -> list[dict]:
-    """배너 시리즈(전 시즌 포함)에 일치하는 덤프 (목록, 상세) 쌍을 반환한다."""
     series = banner['title']
     return [c for c in dump.get('pairs', []) if dump_series_matches(c['name'], c['stem'], series)]
 
 
 def image_hashes(list_img: Image.Image, detail_img: Image.Image) -> tuple[str, str]:
-    """픽셀 기준 출력 해시(같은 픽셀이면 저장 PNG도 같다)."""
     lh = hashlib.sha256(
         f'{list_img.width}x{list_img.height}'.encode() + list_img.convert('RGBA').tobytes()
     ).hexdigest()
@@ -688,7 +681,6 @@ def select_twitter_art(
 
     dump = dump or {'index': {}, 'dims': {}, 'pairs': []}
 
-    # Pass 0: 배너 ID 기반 고정 정식 덤프/트위터 쌍(FFBE 13테마, FF14 등) 및 네이티브 CPK 배너.
     for b in report_banners:
         bid = b['id']
         s_bid = str(bid)
@@ -777,7 +769,6 @@ def select_twitter_art(
                 '_local_detail_path': str(dp),
             }
 
-    # Pass 1: 디스코드 gacha 덤프의 정식 (배너이미지 640x320, 상세 이미지 626x186) 쌍 배정.
     dump_cands = {
         b['id']: ([] if b['id'] in picks else dump_candidates(b, dump))
         for b in report_banners
@@ -854,7 +845,6 @@ def select_twitter_art(
         if chosen is not None:
             picks[bid] = chosen
 
-    # 2순위: 트위터 공지 이미지, 3순위: 카드 자리표시자. 후보가 적은 배너부터 배정한다.
     order = sorted(
         (b for b in report_banners if b['id'] not in picks),
         key=lambda b: (len(cands_by_bid[b['id']]), -b['disp_order']),
@@ -903,7 +893,6 @@ def select_twitter_art(
 
 
 def list_native(img: Image.Image, orig_name: str = '') -> Image.Image:
-    """덤프 배너는 원본을 유지하고, 그 외 배너는 인위적 테두리 없이 실제 폭만 578px(x=31..609)로 맞춘다."""
     src = img.convert('RGBA')
     if not orig_name or orig_name.startswith('gacha_'):
         w, h = src.size
@@ -938,7 +927,6 @@ def list_native(img: Image.Image, orig_name: str = '') -> Image.Image:
 
 
 def fit_inside(img: Image.Image, target_size: tuple[int, int]) -> Image.Image:
-    """자르지 않고 전체가 들어가게 비율 유지 축소, 남는 곳은 투명."""
     src = img.convert('RGBA')
     tw, th = target_size
     scale = min(tw / src.width, th / src.height)
@@ -949,7 +937,6 @@ def fit_inside(img: Image.Image, target_size: tuple[int, int]) -> Image.Image:
 
 
 def cover_crop_resize(img: Image.Image, target_size: tuple[int, int]) -> Image.Image:
-    """비율 유지 cover crop + LANCZOS 리사이즈."""
     tw, th = target_size
     src = img.convert('RGBA')
     sw, sh = src.size
@@ -994,7 +981,6 @@ def _card_backdrop(target_size: tuple[int, int], card_idx: int) -> tuple[Image.I
     tw, th = target_size
     if CARD_BACKDROP.exists():
         raw = Image.open(CARD_BACKDROP).convert('RGBA')
-        # spd_bn_list_dummy.png 외곽 16px 투명 여백 제거
         if raw.size == (640, 240):
             raw = raw.crop((16, 16, 624, 224))
         base = cover_crop_resize(raw, target_size)
@@ -1004,7 +990,6 @@ def _card_backdrop(target_size: tuple[int, int], card_idx: int) -> tuple[Image.I
     accent = CARD_ACCENTS[card_idx % len(CARD_ACCENTS)]
     overlay = Image.new('RGBA', target_size, (0, 0, 0, 0))
     odraw = ImageDraw.Draw(overlay)
-    # 상·하단 미세 테두리 및 배너별 고유 색띠
     odraw.rectangle((0, 0, tw - 1, 5), fill=accent + (230,))
     odraw.rectangle((0, th - 6, tw - 1, th - 1), fill=accent + (230,))
     odraw.rectangle((8, 12, 16, th - 13), fill=accent + (230,))
@@ -1048,7 +1033,6 @@ def render_card(banner: dict, target_size: tuple[int, int], card_idx: int) -> Im
 
 
 def render_card_with_inset(banner: dict, src_img: Image.Image, target_size: tuple[int, int], card_idx: int) -> Image.Image:
-    """얇은 트위터 원본(<250px)을 자르지 않고 상단 제목 + 하단 큰 목록 배너(640x320) 카드로 합성."""
     tw, th = target_size
     base, _ = _card_backdrop(target_size, card_idx)
     draw = ImageDraw.Draw(base)
@@ -1131,7 +1115,6 @@ def static_png_names() -> set[str]:
 
 
 def non_banner_unit_sizes() -> set[int]:
-    """make_jp_art_dims.non_banner_sizes() 와 동일하게 유닛 CPK 내 비배너 PNG 크기를 수집."""
     sizes: set[int] = set()
     vendor = ROOT / 'tools/vendor'
     if str(vendor) not in sys.path:
@@ -1161,7 +1144,6 @@ def allocate_standins(
     banner_count: int,
     preserved_art: dict[str, dict],
 ) -> list[tuple[str, int, str | None]]:
-    """중복 바이트 크기 및 유닛 시트 충돌이 없는 gacha_*_top.png 자리표시자 2*N개 배정."""
     jp_art = json.loads((BUILD / 'jp_gacha_art.json').read_text(encoding='utf-8'))
     size_counts = Counter(v['size'] for v in jp_art.values())
     non_banner = non_banner_unit_sizes()

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Prepare 3x4 sprite grid for single-call batch AI image generation & slice result into Sheet 23."""
 
 from __future__ import annotations
 
@@ -26,7 +25,6 @@ ARTIFACT_DIR = Path(
     r"C:\Users\USER\.gemini\antigravity\brain\af0e94c4-9f1d-4fec-9bee-6455d436e2b0"
 )
 
-# (row_1based, col_1based, filename, ja, ko, kind, target_jp_h, style_note)
 CELL_SPECS: list[tuple[int, int, str, str, str, str, int, str]] = [
     (1, 1, "cre_status_complete.png", "完成", "완성", "effect", 26, "warm golden glow, white core, dark/amber outline, slight italic slant"),
     (1, 2, "explore_txt_return.png", "帰還!", "귀환!", "effect", 38, "bright warm yellow-gold outer aura, white core, italic slant"),
@@ -35,7 +33,6 @@ CELL_SPECS: list[tuple[int, int, str, str, str, str, int, str]] = [
     (2, 2, "home_label_cp.png", "CP開催中", "CP 개최 중", "effect", 16, "electric bright cyan-blue neon glow and white core; keep full 16px native char height (76px on grid), tighten horizontal spacing instead of shrinking height"),
     (2, 3, "rb_winningstreak.png", "連勝中!!", "연승 중!!", "effect", 30, "italic slant, yellow-to-orange vertical gradient, red + black thick double outline"),
     (3, 1, "unit_saleonly.png", "売却専用", "매각 전용", "effect", 22, "bright yellow bold text and dark drop shadow at lower-center"),
-    # Unified 64px tab series: target_jp_h MUST match identically (20px = 31% of tab height)
     (3, 2, "achieve_tab_total_1.png", "総合", "종합", "plate", 20, "[64px TAB SERIES - EXACT 31% TAB HEIGHT] keep red glossy plate and silver corner filigree intact; centered white text with dark crimson outline; EXACT same font height as (3,3) 공적 and (4,1) 2 박스 — do NOT oversize"),
     (3, 3, "achieve_tab_achieve_1.png", "功績", "공적", "plate", 20, "[64px TAB SERIES - EXACT 31% TAB HEIGHT] keep emerald-mint glowing plate and silver top frame intact; centered white text with dark teal outline; EXACT same font height as (3,2) 종합"),
     (4, 1, "gacha_boxtab_red_2_1.png", "2ボックス", "2 박스", "plate", 20, "[64px TAB SERIES - EXACT 31% TAB HEIGHT] keep dark crimson tab plate and metallic border intact; centered crisp white text with dark outline; match (3,2)/(3,3) tab font height"),
@@ -43,8 +40,8 @@ CELL_SPECS: list[tuple[int, int, str, str, str, str, int, str]] = [
     (4, 3, "quest_button_mission_details1.png", "詳細", "상세", "plate", 18, "[ICON + LABEL BUTTON] keep cyan beveled button plate AND keep white magnifying glass icon on the left untouched; crisp white `상세` to its right at 47% button height (90px on grid), matching magnifying glass height"),
 ]
 
-BG_RGB = (34, 38, 46)       # #22262E
-GRID_RGB = (72, 80, 96)     # #485060
+BG_RGB = (34, 38, 46)
+GRID_RGB = (72, 80, 96)
 CELL_W = 512
 CELL_H = 384
 COLS = 3
@@ -55,7 +52,6 @@ def build_input_grid() -> None:
     canvas = Image.new("RGBA", (COLS * CELL_W, ROWS * CELL_H), BG_RGB + (255,))
     draw = ImageDraw.Draw(canvas)
 
-    # Thin #485060 grid lines between cells
     for c in range(1, COLS):
         x = c * CELL_W
         draw.line([(x, 0), (x, ROWS * CELL_H)], fill=GRID_RGB + (255,), width=2)
@@ -112,11 +108,9 @@ def build_input_grid() -> None:
 
 
 def extract_sprite_from_cell(cell_rgb: np.ndarray, paste_box_rel: tuple[int, int, int, int], jp: Image.Image, kind: str) -> Image.Image:
-    """Crop sprite region from AI cell and restore crisp alpha at original JP resolution."""
     px, py, nw, nh = paste_box_rel
     ch, cw = cell_rgb.shape[:2]
 
-    # Sample cell border corners to measure actual generated background RGB in this cell
     border_pixels = np.concatenate([
         cell_rgb[:14, :60].reshape(-1, 3),
         cell_rgb[:14, -60:].reshape(-1, 3),
@@ -125,11 +119,9 @@ def extract_sprite_from_cell(cell_rgb: np.ndarray, paste_box_rel: tuple[int, int
     ], axis=0)
     bg_med = np.median(border_pixels, axis=0).astype(np.float32)
 
-    # First check bounding box of non-background pixels inside padded cell interior (excluding grid lines)
     diff_bg = np.linalg.norm(cell_rgb.astype(np.float32) - bg_med[None, None, :], axis=2)
 
     if kind == "plate":
-        # Exact paste_box mapped linearly if AI kept 1536x1536 geometry; also refine slight +/-8px shift via edge alignment
         pad = 24
         y0 = max(4, py - pad)
         y1 = min(ch - 4, py + nh + pad)
@@ -140,13 +132,10 @@ def extract_sprite_from_cell(cell_rgb: np.ndarray, paste_box_rel: tuple[int, int
             ys, xs = np.where(sub_diff)
             by0, by1 = y0 + int(ys.min()), y0 + int(ys.max()) + 1
             bx0, bx1 = x0 + int(xs.min()), x0 + int(xs.max()) + 1
-            # Blend detected box with expected JP ink box to handle slight shift without cropping borders
             jp_arr = np.array(jp)
             jys, jxs = np.where(jp_arr[:, :, 3] > 20)
             jp_w, jp_h = jp.size
-            # Expected scaled ink fraction
             expected_box = (px, py, px + nw, py + nh)
-            # Use detected outer silhouette mapped to JP's ink bbox!
             j_ix0, j_iy0 = int(jxs.min()), int(jys.min())
             j_ix1, j_iy1 = int(jxs.max()) + 1, int(jys.max()) + 1
             ai_ink = Image.fromarray(cell_rgb[by0:by1, bx0:bx1]).convert("RGBA")
@@ -154,7 +143,6 @@ def extract_sprite_from_cell(cell_rgb: np.ndarray, paste_box_rel: tuple[int, int
             ai_ink_rz = ai_ink.resize((target_iw, target_ih), Image.Resampling.LANCZOS)
             out_rgb = Image.new("RGBA", (jp_w, jp_h), (0, 0, 0, 0))
             out_rgb.paste(ai_ink_rz, (j_ix0, j_iy0))
-            # Apply original JP alpha channel so plate corners/transparent rim stay 100% crisp
             out_arr = np.array(out_rgb)
             out_arr[:, :, 3] = jp_arr[:, :, 3]
             return Image.fromarray(out_arr, "RGBA")
@@ -163,7 +151,6 @@ def extract_sprite_from_cell(cell_rgb: np.ndarray, paste_box_rel: tuple[int, int
         arr[:, :, 3] = np.array(jp)[:, :, 3]
         return Image.fromarray(arr, "RGBA")
 
-    # Floating effect/glow sprite: crop around paste_box with margin & flood-fill background key
     margin_x = 36
     margin_y = 32
     rx0 = max(6, px - margin_x)
@@ -173,7 +160,6 @@ def extract_sprite_from_cell(cell_rgb: np.ndarray, paste_box_rel: tuple[int, int
     sub = cell_rgb[ry0:ry1, rx0:rx1].copy()
     sub_diff = np.linalg.norm(sub.astype(np.float32) - bg_med[None, None, :], axis=2)
 
-    # Connected-component / flood-fill from borders of sub to find exterior background
     bg_cand = (sub_diff < 22.0).astype(np.uint8)
     ff = bg_cand.copy()
     mask_ff = np.zeros((ff.shape[0] + 2, ff.shape[1] + 2), dtype=np.uint8)
@@ -190,26 +176,18 @@ def extract_sprite_from_cell(cell_rgb: np.ndarray, paste_box_rel: tuple[int, int
             cv2.floodFill(ff, mask_ff, (sw - 1, sy), 2)
     ext_bg = (ff == 2)
 
-    # Also treat isolated small background holes inside Hangul loops (ㅇ, ㅁ, ㅎ, etc.) if very close to bg_med and surrounded cleanly
     holes = (sub_diff < 14.0) & ~ext_bg
-    # Keep dark outlines (lum < 28 when bg_med ~ 38 -> diff small? Check lum too!)
     lum_sub = 0.299 * sub[:, :, 0] + 0.587 * sub[:, :, 1] + 0.114 * sub[:, :, 2]
     bg_lum = float(0.299 * bg_med[0] + 0.587 * bg_med[1] + 0.114 * bg_med[2])
-    # Dark black outline has lum < 18, distinct from gray bg_lum ~ 38!
     true_ext_bg = ext_bg & (lum_sub > 20.0)
 
-    # Soft alpha matte around ext_bg boundary using distance to bg_med
     alpha = np.where(true_ext_bg, 0, 255).astype(np.float32)
-    # Soft feather 1-2px into glow/edge where close to bg_med
     near_edge = cv2.dilate(true_ext_bg.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
     semi = near_edge & ~true_ext_bg & (sub_diff < 42.0) & (lum_sub > 20.0)
     alpha[semi] = np.clip((sub_diff[semi] - 16.0) / 26.0 * 255.0, 0.0, 255.0)
-    # Interior holes like ㅇ/ㅁ inside white glyphs
-    # Only punch hole if neighbors are white/bright text strokes (avoid punching black outlines!)
     holes_safe = holes & (np.abs(sub[:, :, 0].astype(float) - bg_med[0]) < 12) & (np.abs(sub[:, :, 2].astype(float) - bg_med[2]) < 12)
     alpha[holes_safe] = 0.0
 
-    # Color decontamination on semi-transparent border pixels to remove gray bg halo
     rgba = np.zeros((sh, sw, 4), dtype=np.uint8)
     rgba[:, :, :3] = sub
     a_norm = alpha / 255.0
@@ -219,7 +197,6 @@ def extract_sprite_from_cell(cell_rgb: np.ndarray, paste_box_rel: tuple[int, int
         rgba[:, :, ch_i] = np.clip(np.round(fg), 0, 255).astype(np.uint8)
     rgba[:, :, 3] = np.clip(np.round(alpha), 0, 255).astype(np.uint8)
 
-    # Fit segmented foreground bbox into original JP ink bbox
     ys, xs = np.where(rgba[:, :, 3] > 20)
     if len(xs) < 10:
         return Image.fromarray(rgba, "RGBA").resize(jp.size, Image.Resampling.LANCZOS)
@@ -272,7 +249,6 @@ def slice_and_build_sheet(gen_path: Path) -> None:
     sliced_dir = SHEETS_DIR / "ai_grid_test_sliced"
     sliced_dir.mkdir(parents=True, exist_ok=True)
 
-    # Render Sheet 23: 2 columns x 6 rows
     sheet_w = 2160
     header_h = 104
     cols_s = 2
@@ -315,7 +291,6 @@ def slice_and_build_sheet(gen_path: Path) -> None:
         ai_im = extract_sprite_from_cell(cell_rgb, (px - gx0, py - gy0, nw, nh), jp_im, entry["kind"])
         ai_im.save(sliced_dir / fn)
 
-        # Previous discarded comparison image
         if (FLAT_BACKUP_DIR / fn).exists():
             old_im = Image.open(FLAT_BACKUP_DIR / fn).convert("RGBA")
             old_tag = "기존 평면 코드(폐기)"

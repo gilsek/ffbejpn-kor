@@ -1,16 +1,3 @@
-"""Korean game font: Binggrae (the Memorial Edition font) + the JP font's glyphs Binggrae lacks (kanji etc.).
-
-The JP client draws its text with assets/font/TT_RodinCattleya-B.ttf and FOT-SkipStd-E.otf (6,7xx kanji, no Hangul).
-Binggrae (from the Memorial Edition Korean APK) has all 11,172 Hangul syllables but no kanji, so untranslated
-Japanese text would lose its kanji. Until the translation removes them (the final goal), merge both:
-  1. Binggrae CFF outlines -> TrueType quadratic (cu2qu), so both share one glyf table.
-  2. Every code point of the JP font that Binggrae does not map gets the JP glyph (decomposed, unhinted)
-     with its advance; Binggrae keeps its own Latin/kana/Hangul.
-Output: build/out/ko_font/ko_game_font.ttf (jp_offline_build.py copies it over both assets/font files).
-
-usage: python -E -P build/make_ko_font.py [--binggrae <ttf/otf or Memorial APK>] [--jp <JP TT_RodinCattleya-B.ttf>]
-(fontTools from the user site, hence -E -P rather than -I.)
-"""
 import argparse, io, zipfile
 from pathlib import Path
 from fontTools.ttLib import TTFont, newTable
@@ -37,7 +24,6 @@ def load_binggrae(path):
 
 
 def cff_to_glyf(font, max_err=1.0):
-    """The fontTools otf2ttf recipe: quadratic outlines, glyf/loca instead of CFF."""
     order = font.getGlyphOrder()
     gs = font.getGlyphSet()
     glyphs = {}
@@ -68,14 +54,7 @@ def cff_to_glyf(font, max_err=1.0):
     font.sfntVersion = '\x00\x01\x00\x00'
 
 
-# Size tuning (2026-11-10, user chose option C from build/out/ko_font/variants/preview.png): the untouched Binggrae
-# glyphs made one-line JP texts wrap to two lines. Measured against TT_RodinCattleya-B (units/em 1000): line height
-# 1343 vs 1140, digits 576-693 wide vs 500, Hangul 980 vs kana/kanji 1000.
-#   * line metrics (hhea, OS/2 typo/win) = the JP font's
-#   * Binggrae glyphs (not the jp.* kanji) scaled to SCALE in x and y, advances too -> ~8% more per line
-#   * digits 0-9 to the JP width 500 (stat columns line up as in the original), same SCALE in y
 SCALE = 0.92
-# 2026-11-14 사용자 요청: 모든 글자(빙그레·일판 한자·숫자)를 10% 더 작게. 줄 높이(hhea/OS2)는 그대로.
 SIZE = 0.90
 
 
@@ -104,7 +83,6 @@ def tune(font, jp, dy=0):
 
 
 def merge_jp_tune_and_save(base, jp, out_path, font_names, *, min_cp=0, dy=0):
-    """Merge missing JP glyphs (e.g. kanji) into base font, apply U+201A comma alias, tune metrics, and save."""
     if base['head'].unitsPerEm != jp['head'].unitsPerEm:
         raise SystemExit('unitsPerEm differs; scale first')
     base_cmap = base.getBestCmap()
@@ -134,8 +112,6 @@ def merge_jp_tune_and_save(base, jp, out_path, font_names, *, min_cp=0, dy=0):
         for table in base['cmap'].tables:
             if table.isUnicode() and (table.format == 12 or cp <= 0xFFFF):
                 table.cmap[cp] = added[src]
-    # Story rows are "id,text" and the client cuts the text at the next ASCII comma, so build/apply_ko_story.py
-    # writes U+201A instead; draw it with the base comma so it looks the same.
     for table in base['cmap'].tables:
         if table.isUnicode():
             table.cmap[0x201A] = base_cmap[0x2C]
@@ -158,7 +134,6 @@ def merge_jp_tune_and_save(base, jp, out_path, font_names, *, min_cp=0, dy=0):
 
 
 def build_ui_font(vf_path, jp_path, out_path, weight=750):
-    """Instantiate variable NotoSansKR font at Bold weight, strip unused OT tables, and merge missing JP glyphs."""
     vf = TTFont(vf_path)
     base = instancer.instantiateVariableFont(vf, {'wght': weight}, inplace=False)
     for tag in ('GSUB', 'GPOS', 'GDEF', 'BASE', 'STAT', 'HVAR', 'vhea', 'vmtx'):

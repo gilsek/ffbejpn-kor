@@ -1,4 +1,3 @@
-"""적 기술의 영문 포함 전체 이름을 검수한 뒤에만 게시한다."""
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))

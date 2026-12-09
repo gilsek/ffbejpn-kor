@@ -1,12 +1,3 @@
-// Pure Native 5x5 Vortex (GateScene) sub-tab dispatch + crash/art guards (sites/jp_event_menu.json).
-//
-// v0.2.1 replaces the old custom season dropdown (~700 lines of overlay drawing, touch interception,
-// and LocalGameBridge.eventArchive polling) with JP 11.0.0's native 5 main tabs x 5 sub-tabs = 25 sub-tabs
-// (wire = 11 + 10*main + sub, 11..55). This file retains only:
-//   - first-visit relist & routine-polling suppression (evt_connect_result / evt_routine_connect / evt_seal_routine)
-//   - per-entry raid menu refresh (evt_mission_connect)
-//   - null-child crash guard (evt_layer_add_child), tile-art fallback (evt_batch_node), fragment overlay skip (evt_broken_piece)
-//   - 5x5 sub-tab label key dispatch (evt_subtab_lbl0..4) + lazy TextManager seeding for new keys absent from stock text_ja.csv
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -22,7 +13,6 @@
 #define EVT_MAX_SUBSTR    64
 #define EVT_NAME_LEN      96
 
-// ---- libc++ std::string helpers ---------------------------------------------------------------------------
 typedef union {
   uint64_t u[3];
   char raw[24];
@@ -31,7 +21,6 @@ typedef union {
 static void evt_str_make(evt_str *s, const char *v) { exvkr_str_init(s->raw, v ? v : ""); }
 static void evt_str_free(evt_str *s) { exvkr_str_destroy(s->raw); }
 
-// Returns 1 when the object is a usable string (empty allowed), 0 for null/garbage.
 static int evt_str_read(const void *p, char *out, size_t cap) {
   size_t len = 0;
   const char *d;
@@ -45,7 +34,6 @@ static int evt_str_read(const void *p, char *out, size_t cap) {
   return 1;
 }
 
-// ---- state ------------------------------------------------------------------------------------------------
 typedef struct {
   void *scene;
   int64_t at;
@@ -115,7 +103,6 @@ static void evt_iconsub_add(const char *name) {
   snprintf(g_iconsub[g_niconsub++], EVT_NAME_LEN, "%s", name);
 }
 
-// Fallback names are handed to the engine as std::string objects that must stay valid.
 static const void *evt_sub_string(const char *sub) {
   int slot = -1;
   for (int i = 0; i < EVT_MAX_SUBSTR; i++) {
@@ -128,10 +115,9 @@ static const void *evt_sub_string(const char *sub) {
     evt_str_make(&g_substr[slot].str, sub);
     return g_substr[slot].str.raw;
   }
-  return NULL;  // 64 distinct stand-in names already: leave the original null (crash guard still applies below)
+  return NULL;
 }
 
-// ---- 5x5 sub-tab label dispatch ---------------------------------------------------------------------------
 static const char *const EVT_SUBTAB_KEYS[5][5] = {
     {"GATE_TAB_NAME_1_SUB_TAB_1", "GATE_TAB_NAME_1_SUB_TAB_2", "GATE_TAB_NAME_1_SUB_TAB_3",
      "GATE_TAB_NAME_1_SUB_TAB_4", "GATE_TAB_NAME_1_SUB_TAB_5"},
@@ -146,8 +132,6 @@ static const char *const EVT_SUBTAB_KEYS[5][5] = {
 };
 
 #ifndef __APPLE__
-// Fallback Korean labels matching build/out/v021_gl_events/vortex_5x5_manifest.json.
-// Only inserted into TextManager's dictionary when a key is absent from text_ja.csv (so text_ja.csv wins if present).
 static const char *const EVT_SUBTAB_FALLBACK_KO[5][5] = {
     {"스토리", "계절", "주년·대형", "에피소드", "레이드·소재"},
     {"FF I~IV", "FF V~VII", "FF VIII~X", "FF XI~XV", "FF XVI·외전"},
@@ -215,8 +199,6 @@ static void evt_subtab_seed_missing_texts(void) {
 static void evt_subtab_seed_missing_texts(void) {}
 #endif
 
-// Override GATE_TAB_NAME_5_SUB_TAB_3 in-place on both Android & iOS so existing ui-ko packs
-// (which still carry "무기·크라운") display "글로벌 이벤트" without requiring a data-pack redownload.
 #define EVT_SUBTAB_5_3_KEY   "GATE_TAB_NAME_5_SUB_TAB_3"
 #define EVT_SUBTAB_5_3_LABEL "글로벌 이벤트"
 #define EVT_GET_TEXT_SYM \
@@ -240,7 +222,6 @@ static void evt_subtab_override_5_3(void *scene) {
   evt_str_make(&k, EVT_SUBTAB_5_3_KEY);
   entry = p_get_text(scene, k.raw);
   evt_str_free(&k);
-  // Require non-empty existing text so we never mutate TextManager's static empty-string fallback.
   if (entry && evt_str_read(entry, cur, sizeof cur) && cur[0] != 0 && strcmp(cur, EVT_SUBTAB_5_3_LABEL) != 0) {
     exvkr_str_assign(entry, EVT_SUBTAB_5_3_LABEL);
     if (!logged) {
@@ -265,7 +246,6 @@ static int evt_subtab_set_label(exvkr_ctx *c, int slot) {
   return 0;
 }
 
-// ---- handlers ---------------------------------------------------------------------------------------------
 int exvkr_h_evt_connect_result(exvkr_ctx *c) {
   void *scene = (void *)c->x[0];
   int was_zero = scene && *(int32_t *)((char *)scene + EXVKR_SCENE_OFF(0x544)) == 0;
@@ -405,7 +385,7 @@ int exvkr_h_evt_batch_node(exvkr_ctx *c) {
 }
 
 int exvkr_h_evt_broken_piece(exvkr_ctx *c) {
-  c->x[0] = 0;  // keep the "99 attempts remaining" Moogle overlay off fragment-trial tiles
+  c->x[0] = 0;
   return 0;
 }
 

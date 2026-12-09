@@ -1,4 +1,3 @@
-// Temporary, read-only JP summon diagnosis. Append after the normal device script.
 (function () {
   const timer = setInterval(() => {
     const m = Process.findModuleByName('libgame.so'); if (!m) return;
@@ -44,7 +43,6 @@
         onLeave(r) { if (this.go) say(e.name + (this.index !== undefined ? ' index=' + this.index : '') + (this.key ? ' key=' + this.key : '') + ' -> ' + r + (/getGachaName/.test(e.name) || this.text ? ' text=' + string(r) : '')); }
       });
     }
-    // Off by default: Android/ART uses handled SIGSEGV internally; observe real crashes in logcat.
     if (false) Process.setExceptionHandler(e => {
       const c = e.context;
       if (c.pc.compare(m.base) < 0 || c.pc.compare(m.base.add(m.size)) >= 0) return false;

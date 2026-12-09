@@ -1,4 +1,3 @@
-"""Regression tests for v0.1.13 Session 5 fixes (login, seal room, friends, home, webviews, korean, missing, archive)."""
 from __future__ import annotations
 
 import copy
@@ -48,8 +47,6 @@ def _fresh_player(mode: str = 'live') -> ps.PlayerState:
 class Session5RegressionTests(unittest.TestCase):
     def test_migrate_special_tickets_rolls_back_on_grant_failure(self):
         p = _fresh_player(mode='live')
-        # Pick any convertible ticket in _normalize_reward_row by injecting a known special ticket if any,
-        # or stubbing _normalize_reward_row.
         p.grant_item(23, 999001, 2)
         orig_norm = jlb._normalize_reward_row
         orig_grant = p._grant_items

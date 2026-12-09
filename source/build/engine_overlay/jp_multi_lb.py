@@ -1,18 +1,3 @@
-"""JP units with several Limit Bursts (2026-11-17).
-
-JP F_UNIT_MST `PR2HIc71` (the unit's LB id) is a CSV for 94 units (NV forms: e.g. 100044707 ->
-"100044700,100044701,100044702"). The engine's player_state.limit_burst() looks the whole string up in
-F_LIMITBURST_MST, finds nothing, and every such unit is served `lb_level = 0`. Level 0 has no
-F_LIMITBURST_LV_MST row, and BattleCharacter::reserveLimitBurstAction dereferences that null lookup
-unguarded: the client crashed the moment such a unit's LB was activated (tablet 2026-11-17 16:22:13,
-TFA mission 1110301, SIGSEGV at NULL+0x28 -- the same signature the engine documents for lb_level 0).
-
-Every id in those CSVs has its own F_LIMITBURST_MST row and level rows from 1, so the first id stands
-for the unit: the engine's level/exp bookkeeping uses that row, and the client reads the level for
-whichever id it activates. The engine (ffbe_offline_modfix upstream) is NOT edited; install() replaces
-player_state.limit_burst and the copies other modules imported by name, and repairs a roster that was
-already written with level 0.
-"""
 
 import hashlib
 
@@ -21,7 +6,6 @@ _lb_max_cache = None
 
 
 def _roster_lb_sig(data) -> str:
-    """Fast SHA-1 signature over roster (master_id, lb_level, rarity) for boot fast-path."""
     roster = (data or {}).get('roster') or []
     parts = [
         f"{u.get('master_id')}:{u.get('lb_level')}:{u.get('rarity')}"
@@ -32,7 +16,6 @@ def _roster_lb_sig(data) -> str:
 
 
 def _lb_max_map():
-    """Return {lb_id: max_lv} cached from F_LIMITBURST_LV_MST.ndjson (exception-safe)."""
     global _lb_max_cache
     if _lb_max_cache is not None:
         return _lb_max_cache
@@ -58,11 +41,6 @@ def _lb_max_map():
 
 
 def unit_lb_bounds(master_id):
-    """Return (1, max_lb) for a unit with valid F_LIMITBURST_LV_MST rows, else None.
-
-    Upper bound matches upstream exvius_actions_shops.py:728,770 and jp_battle_growth.py:85:
-    min(F_LIMITBURST_LV_MST max across all CSV LB parts, F_UNIT_MST.ENwn42DV unit max LB lv).
-    """
     import player_state as ps
     mst = ps.unit_mst(str(master_id))
     if not mst:
@@ -86,7 +64,6 @@ def unit_lb_bounds(master_id):
 
 
 def clamp_lb_level(master_id, lb_level):
-    """Clamp lb_level into [1, max_lb] when the unit has an LB; preserve 0 otherwise."""
     try:
         lv = int(lb_level or 0)
     except (TypeError, ValueError):
@@ -129,8 +106,6 @@ def _repair(data):
         elif lv < 1 and ps.limit_burst(mid):
             unit['lb_level'] = 1
             fixed.append(str(unit.get('instance_id')))
-    # Persist post-repair signature only when bounds were actually verified (or roster is empty)
-    # so subsequent boots skip synchronously loading 16.5MB F_LIMITBURST_LV_MST.ndjson.
     if not roster or _lb_max_cache:
         data.setdefault('meta', {})['multi_lb_roster_sig'] = _roster_lb_sig(data)
     return fixed
@@ -163,7 +138,7 @@ def install(server):
         return None
 
     ps.limit_burst = limit_burst
-    for name in ('exvius_arena', 'ffbe_friends'):      # modules that imported the function by name
+    for name in ('exvius_arena', 'ffbe_friends'):
         module = sys.modules.get(name)
         if module is None:
             try:
@@ -173,8 +148,6 @@ def install(server):
         if module is not None and getattr(module, 'limit_burst', None) is original:
             module.limit_burst = limit_burst
 
-    # Ensure every subsequent PlayerState.load() (account switch, backup restore, cloud sync)
-    # also repairs out-of-range (0 or > max_lb) lb_level values without ever failing load.
     orig_normalise = getattr(ps, '_normalise', None)
     if callable(orig_normalise) and not getattr(orig_normalise, '_jp_multi_lb_wrapped', False):
         def _wrapped_normalise(data, *args, **kwargs):
@@ -187,7 +160,6 @@ def install(server):
         _wrapped_normalise._jp_multi_lb_wrapped = True
         ps._normalise = _wrapped_normalise
 
-    # A state loaded later goes through _wrapped_normalise; one already loaded is repaired here.
     fixed = []
     player = State.player
     if player is not None and isinstance(getattr(player, 'data', None), dict):

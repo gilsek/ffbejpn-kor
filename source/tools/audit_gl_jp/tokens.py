@@ -1,5 +1,3 @@
-"""tokens.py <libgame.so> <out.json> : for every *Response::readParam and *Request::createBody/getRequestID, the 8-char
-tokens referenced as string literals (adrp+add). Read-only static analysis."""
 import sys, re, json, capstone
 from elftools.elf.elffile import ELFFile
 L, OUT = sys.argv[1], sys.argv[2]

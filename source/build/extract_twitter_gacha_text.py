@@ -1,14 +1,3 @@
-"""Read FFRS_JP tweets that mention 召喚 and extract which gacha(s) each tweet announces, from the TEXT only.
-
-Independent of the image reading (identify_twitter_gacha_art.py). Model/endpoint are arguments so the same tweets can
-be read by two different models and compared (Gemini via CLIProxy now, DeepSeek via the LiteLLM gateway later).
-
-usage:
-  python -I -X utf8 build/extract_twitter_gacha_text.py --tag gemini [--limit N]
-  python -I -X utf8 build/extract_twitter_gacha_text.py --tag deepseek --base-url http://127.0.0.1:4000/v1 \
-         --model ds-flash --key-env GATEWAY_KEY
-writes build/out/jp_offline/gacha_jp/twitter_text_<tag>.jsonl (append, resumable: done tweet ids are skipped).
-"""
 import argparse, io, json, os, subprocess, sys, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -52,7 +41,6 @@ def call(base, model, key, tweets):
 
 
 def call_agy(model, tweets):
-    """Same request through the Antigravity CLI (agy). No tools are needed: the tweets are in the prompt."""
     prompt = (PROMPT + '\n\nファイルを開いたりコマンドを実行したりせず、次の入力だけを読んで答えてください。\n'
               + json.dumps(tweets, ensure_ascii=False))
     p = subprocess.run(['agy', '-p', prompt, '--model', model, '--print-timeout', '240s', '--output-format', 'json'],
@@ -103,7 +91,7 @@ def main():
             return
         try:
             res = call_agy(a.model, chunk) if a.agy else call(a.base_url, a.model, key, chunk)
-        except urllib.error.HTTPError as e:      # 429 등: 재시도하지 않고 본문을 보여 주고 멈춘다
+        except urllib.error.HTTPError as e:
             print(f'STOP at {chunk[0]["id"]}: HTTP {e.code} {e.read().decode("utf-8", "replace")[:500]}')
             stop.set()
             return
@@ -115,7 +103,7 @@ def main():
                     stop.set()
             return
         by_id = {str(r.get('id')): r for r in res if isinstance(r, dict)}
-        with lock:                                # 모델이 빠뜨린 트윗은 기록하지 않아 다음 실행에서 다시 시도된다
+        with lock:
             fails[0] = 0
             with out_path.open('a', encoding='utf-8') as out:
                 for t in chunk:

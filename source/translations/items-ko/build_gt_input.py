@@ -1,4 +1,3 @@
-"""아이템 표시 필드를 추출하고 기존 번역·신규 GalTransl 입력을 고정한다."""
 import hashlib
 import json
 import shutil
@@ -44,7 +43,6 @@ def main():
                     records[source_id] = {'ffbe_id': source_id, 'source': source, 'message': message,
                                           'tokens': tokens, 'category': table}
     needed = [v for k,v in records.items() if k not in reused]
-    # 파일당 최대 80문구, 긴 설명도 처리할 수 있게 문자 수 8천에서 분할.
     batches, batch, chars = [], [], 0
     for value in needed:
         if batch and (len(batch) >= 80 or chars + len(value['message']) > 8000):
@@ -64,7 +62,6 @@ def main():
         shutil.copyfile(src/'config.yaml', C.PROJECT/'config.yaml')
     if not (C.PROJECT/'Dict').exists():
         shutil.copytree(src/'Dict', C.PROJECT/'Dict')
-        # 이름 번역의 확인된 용어를 기존 용어집 뒤에 추가.
         with (C.PROJECT/'Dict/gpt_dict.txt').open('a',encoding='utf-8') as out:
             item_terms = {records[k]['source']: ko for k,ko in reused.items()}
             for jp,ko in sorted(item_terms.items()):

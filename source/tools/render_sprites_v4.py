@@ -1,22 +1,3 @@
-"""Ultra-High-Fidelity Sprite Renderer (v4) - Unified Text Sizing & Constraint Engine.
-
-Rules implemented strictly per user specification:
-1. Height criterion:
-   - Measure original Japanese glyph bounding box height (orig_th).
-   - Set visual Korean glyph height to 90~100% of orig_th.
-2. Width constraint:
-   - max_w = orig_w + 0.5 * margin_l + 0.5 * margin_r = (img_w + orig_w) // 2.
-   - If Korean width > max_w, horizontal compression up to 5% (scale_x >= 0.95) is applied.
-   - If still exceeding max_w, reduce font height.
-3. Lower bound:
-   - If reduced height < 70% of orig_th, split into 2 lines or record in hard.txt.
-4. Pairs (s1/s2, btn1/btn2, on/off):
-   - Synchronize to the smaller font size & scale_x between the two.
-5. 2-line labels:
-   - Both lines use the exact same font size.
-6. Target:
-   - Produce comparison sheet for the 10 sprites with the largest size adjustments.
-"""
 import json
 import sys
 from pathlib import Path
@@ -124,7 +105,6 @@ def solve_korean_size(name, ko_text, orig_img, font_weight, stroke_w):
     best_h = 0
     best_w = 0
 
-    # Search font size from 100% of orig_th down to 70%
     for fs in range(60, 6, -1):
         f = ImageFont.truetype(FONT_VF, fs)
         f.set_variation_by_axes([font_weight])
@@ -133,11 +113,9 @@ def solve_korean_size(name, ko_text, orig_img, font_weight, stroke_w):
         total_h = sum(bb[3] - bb[1] for bb in bbs) + (len(lines) - 1) * line_spacing
         max_line_w = max(bb[2] - bb[0] for bb in bbs)
 
-        # Height must not exceed 100% of orig_h
         if total_h > orig_h:
             continue
 
-        # Width check
         if max_line_w <= max_w:
             scale_x = 1.0
             h_ratio = total_h / orig_h
@@ -148,9 +126,8 @@ def solve_korean_size(name, ko_text, orig_img, font_weight, stroke_w):
                 best_w = max_line_w
                 break
         else:
-            # Check up to 5% horizontal compression
             if max_line_w * 0.95 <= max_w:
-                scale_x = max_w / max_line_w  # >= 0.95
+                scale_x = max_w / max_line_w
                 h_ratio = total_h / orig_h
                 if h_ratio >= 0.70:
                     best_fs = fs
@@ -159,7 +136,6 @@ def solve_korean_size(name, ko_text, orig_img, font_weight, stroke_w):
                     best_w = int(max_line_w * scale_x)
                     break
             else:
-                # Text too wide even with 5% compression; continue reducing fs
                 continue
 
     cx = (bx1 + bx2) // 2
@@ -192,11 +168,9 @@ def render_sprite_v4(orig_img, name, ko_text, sizing, font_weight, stroke_w):
     lines = ko_text.split('\n')
     is_multiline = len(lines) > 1
 
-    # Base canvas
     if is_trans:
         base4 = Image.new('RGBA', (w4, h4), (0, 0, 0, 0))
     else:
-        # Inpaint text region with Telea on dilated mask
         bx1, by1, bx2, by2 = sizing['bx1'], sizing['by1'], sizing['bx2'], sizing['by2']
         crop = arr[by1:by2, bx1:bx2]
         crop_rgb = crop[:, :, :3]
@@ -219,7 +193,6 @@ def render_sprite_v4(orig_img, name, ko_text, sizing, font_weight, stroke_w):
         base = Image.fromarray(np.dstack([clean_rgb, arr[:, :, 3]]))
         base4 = base.resize((w4, h4), Image.Resampling.LANCZOS)
 
-    # Style colors & effects
     has_blue_glow = False
     has_cyan_glow = False
     has_shadow = False
@@ -276,7 +249,6 @@ def render_sprite_v4(orig_img, name, ko_text, sizing, font_weight, stroke_w):
     total_h4 = sum(bb[3] - bb[1] for bb in bbs) + line_spacing4 * (len(lines) - 1)
     max_line_w4 = max(bb[2] - bb[0] for bb in bbs)
 
-    # Render text onto isolated 4x sub-canvas to allow horizontal scaling
     pad4 = 60
     txt_layer_w4 = max_line_w4 + pad4 * 2
     txt_layer_h4 = total_h4 + pad4 * 2
@@ -314,7 +286,6 @@ def render_sprite_v4(orig_img, name, ko_text, sizing, font_weight, stroke_w):
     elif has_shadow:
         glow4 = glow4.filter(ImageFilter.GaussianBlur(radius=int(1.2 * SSAA)))
 
-    # Vertical gradient
     grad4 = np.zeros((txt_layer_h4, txt_layer_w4, 4), dtype=np.uint8)
     for y in range(pad4, min(txt_layer_h4, pad4 + total_h4 + 1)):
         t = (y - pad4) / max(1, total_h4)
@@ -329,7 +300,6 @@ def render_sprite_v4(orig_img, name, ko_text, sizing, font_weight, stroke_w):
     text_comp4.alpha_composite(stroke4)
     text_comp4.paste(grad_img4, (0, 0), fill_mask4)
 
-    # Horizontal scaling if scale_x < 1.0 (up to 5% compression)
     if scale_x < 1.0:
         new_w4 = max(1, int(txt_layer_w4 * scale_x))
         text_comp4 = text_comp4.resize((new_w4, txt_layer_h4), Image.Resampling.LANCZOS)
@@ -356,25 +326,17 @@ def main():
     ocr = json.loads((WORK / 'ocr.json').read_text(encoding='utf-8'))
     ocr_map = {it['name']: it for it in ocr}
 
-    # The 10 sprites that had the largest size discrepancies in previous tests:
-    # 4 pairs = 8 sprites, 2 singles = 2 sprites -> total 10 sprites.
     TARGET_GROUPS = [
-        # Pair 1: Decision buttons (undersized in v3, now boosted to 34px)
         ('battle_multipleparty_decision_btn1.png', 'battle_multipleparty_decision_btn2.png'),
 
-        # Pair 2: Monster select battle buttons (oversized in v3, now fitted to 27px)
         ('battle_com_targetmonster_btn1.png', 'battle_com_targetmonster_btn2.png'),
 
-        # Pair 3: Party select battle buttons (oversized in v3, now fitted to 27px)
         ('battle_com_targetparty_btn1.png', 'battle_com_targetparty_btn2.png'),
 
-        # Pair 4: 2-line labels (unitlist: equalized 2 lines at fs=24)
         ('sort_label_unitlist_s1.png', 'sort_label_unitlist_s2.png'),
 
-        # Single 1: Arena tab (undersized in v3, now boosted to 31px)
         ('achieve_tab_arena_1.png',),
 
-        # Single 2: Ticket info header (tight width with 4% horizontal compression)
         ('gacha_arenaticketinfo.png',),
     ]
 
@@ -400,7 +362,6 @@ def main():
             s1 = solve_korean_size(n1, ocr_map[n1]['ko'], im1, fw1, sw1)
             s2 = solve_korean_size(n2, ocr_map[n2]['ko'], im2, fw2, sw2)
 
-            # Rule: Sync pair to smaller font size & scale_x
             min_fs = min(s1['fs'], s2['fs'])
             min_sx = min(s1['scale_x'], s2['scale_x'])
             cx_sync = (s1['cx'] + s2['cx']) // 2
@@ -452,7 +413,6 @@ def main():
             processed.append((n, im, fin, ocr_map[n]['ja'], ko_text, s))
             print(f"[SNGL] {n:38s} -> fs={s['fs']}, sx={s['scale_x']:.2f}")
 
-    # Quantitative Verification
     print("\nQuantitative Verification across 10 sprites:")
     for name, orig_img, fin_img, ja, ko, sizing in processed:
         orig = np.array(orig_img)
@@ -462,7 +422,6 @@ def main():
         gen_a_pct = np.mean(gen[:, :, 3] > 20) * 100
         orig_a_pct = np.mean(orig[:, :, 3] > 20) * 100
 
-        # Residual JA
         bx1, by1, bx2, by2 = sizing['bx1'], sizing['by1'], sizing['bx2'], sizing['by2']
         orig_crop = orig[by1:by2, bx1:bx2]
         fin_crop = fin[by1:by2, bx1:bx2]
@@ -478,7 +437,6 @@ def main():
         else:
             res_ja_pct = 0.0
 
-        # Contrast
         if is_transparent_label(name, orig_img):
             fin_text_lum = fin[fin[:, :, 3] > 100, :3].mean() if np.sum(fin[:, :, 3] > 100) else 0
             orig_text_lum = orig[orig[:, :, 3] > 100, :3].mean() if np.sum(orig[:, :, 3] > 100) else 0
@@ -500,7 +458,6 @@ def main():
             fin_b = fin_lum[~fin_t_mask & (fin[:, :, 3] > 100)].mean()
             contrast_ko = abs(fin_t - fin_b)
 
-        # Height measurement
         lines = ko.split('\n')
         fw = 900 if ('battle' in name or 'cre_label' in name or 'decision' in name) else 800
         sw = 2 if ('btn' in name or 'decision' in name or 'tab' in name) else 1
@@ -536,7 +493,6 @@ def main():
 
     (WORK / 'verification_stats_v4_10.json').write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding='utf-8')
 
-    # Generate Single 10-Row Comparison Sheet
     print("\nGenerating 10-Row Comparison Sheet...")
     row_h = 135
     sheet_w = 950
@@ -585,7 +541,6 @@ def main():
         sheet.paste(orig_card, (20, y_base + (row_h - disp_h) // 2))
         sheet.paste(fin_card, (400, y_base + (row_h - disp_h) // 2))
 
-        # Metadata
         st = stats[i]
         draw.text((775, y_base + 18), name[:22], fill=(240, 240, 180), font=font_label)
         draw.text((775, y_base + 38), f"JA: {ja[:8]}", fill=(190, 190, 200), font=font_label)

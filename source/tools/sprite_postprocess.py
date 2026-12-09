@@ -1,12 +1,3 @@
-"""Composite generated sprites onto the originals and build a before/after sheet.
-
-For each build/out/sprite_work/gen/<name>.png (made from in/<name>.png):
-  resize to original size -> use generated RGBA only where it differs from the original (colour or alpha)
-  by more than THRESH (dilated a bit), else keep the original pixels -> final/<name>.png.
-Writes compare/<n>.png sheets (original | final per row) for human approval.
-
-usage: python -E -P tools/sprite_postprocess.py [--thresh 40]
-"""
 import argparse
 from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -19,8 +10,6 @@ def compose(orig, gen, thresh):
     gen = gen.convert('RGBA').resize(orig.size, Image.LANCZOS)
     diff = ImageChops.difference(orig.convert('RGB'), gen.convert('RGB')).convert('L').point(lambda v: 255 if v > thresh else 0)
     mask = diff.filter(ImageFilter.MaxFilter(5))
-    # also count alpha changes: on transparent labels the glyph itself is the only opaque part, so the Korean
-    # glyph needs its own alpha (taking the original alpha would clip it to the Japanese glyph shape)
     da = ImageChops.difference(orig.getchannel('A'), gen.getchannel('A')).point(lambda v: 255 if v > thresh else 0)
     mask = ImageChops.lighter(mask, da.filter(ImageFilter.MaxFilter(5)))
     return Image.composite(gen, orig, mask)

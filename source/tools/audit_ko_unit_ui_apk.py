@@ -1,4 +1,3 @@
-"""APK의 실제 유닛 UI 아틀라스 전체를 작업 목록과 대조한다(앱/기기 변경 없음)."""
 import argparse
 import io
 import json

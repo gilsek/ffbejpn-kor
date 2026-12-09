@@ -16,12 +16,10 @@ DEV_NAMES = ['jp_summon_menu.js', 'jp_title_menu.js', 'jp_offline.js', 'jp_parad
              'jp_profile_hangul.js', 'jp_seal_guard.js', 'jp_vc_guard.js', 'jp_mst_slice.js', 'jp_ui_override.js',
              'jp_icon_fallback.js', 'jp_event_menu.js', 'jp_rm_noscene.js', 'jp_talk_wrap.js', 'jp_stepup_tab.js',
              'jp_raid_result_scroll.js']
-# Never embedded in the release bundle: dev-only slicing/clock/dump/diagnostic scripts.
 RELEASE_EXCLUDE = {'jp_mst_slice.js', 'jp_clock.js', 'jp_sound_trace.js', 'jp_sound_check.js',
                    'jp_mst_timing.js', 'jp_cpk_dump.js', 'jp_gate_tab_trace.js', 'jp_find_miss.js',
                    'jp_gacha_trace.js'}
 DEV_PKG = 'com.exvius.jpkorean.app'
-# Release builds install beside the dev app under their own applicationId (same length: rename_package.py patches in place).
 RELEASE_PKG = 'com.exvius.offline.jpkr'
 RELEASE_FILES = '/data/data/' + RELEASE_PKG + '/files/'
 
@@ -34,7 +32,7 @@ def adb(serial, *args):
 def bundle_names(release=False, trace=False, sound_trace=False, sound_check=False, mst_timing=False,
                  cpk_dump=False, gate_trace=False, find_miss=False):
     names = [n for n in DEV_NAMES if not (release and n in RELEASE_EXCLUDE)]
-    if os.environ.get('EXVIUS_STATIC_PATCH') == '1':  # libgame.so carries build/static_patch: skip ported scripts
+    if os.environ.get('EXVIUS_STATIC_PATCH') == '1':
         ported = (ROOT / 'build/static_patch/ported.txt').read_text(encoding='utf-8').split()
         names = [n for n in names if n not in ported]
     if not release:
@@ -62,10 +60,9 @@ def build_bundle(release=False, loading_trace=False, trace=False, sound_trace=Fa
     source = '\n'.join((ROOT / 'build/frida' / name).read_text(encoding='utf-8') for name in names)
     if loading_trace:
         source = source.replace('const TRACE_INSTALL = false;', 'const TRACE_INSTALL = true;')
-    # story nodes with no scene file: jp_rm_noscene.js clears them on entry (list from make_jp_rm_noscene.py)
     noscene = json.loads((ROOT / 'build/engine_overlay/jp_rm_noscene.json').read_text(encoding='utf-8'))['missions']
     marker = '/*__RM_NOSCENE__*/[]'
-    if source.count(marker) != ('jp_rm_noscene.js' in names):  # absent when ported to the static patch
+    if source.count(marker) != ('jp_rm_noscene.js' in names):
         raise ValueError('jp_rm_noscene marker not found exactly once')
     source = source.replace(marker, json.dumps(sorted(int(x) for x in noscene)))
     if release:
@@ -74,7 +71,6 @@ def build_bundle(release=False, loading_trace=False, trace=False, sound_trace=Fa
         source = source.replace('const ART_DEV_OVERRIDE = true;', 'const ART_DEV_OVERRIDE = false;')
         source = source.replace("const FLAT = '/data/local/tmp/ffbe/';", "const FLAT = '" + RELEASE_FILES + "ffbe/';")
         source = source.replace("const DIR = '/data/local/tmp/ffbe/ui_ko/';", "const DIR = '" + RELEASE_FILES + "exvius/ui_ko/';")
-        # Any leftover mention (mostly comments) must not ship the dev path.
         source = source.replace('/data/local/tmp/ffbe/', RELEASE_FILES + 'ffbe/')
         source = source.replace('/data/local/tmp', RELEASE_FILES.rstrip('/'))
         if '/data/local/tmp' in source:
@@ -112,8 +108,6 @@ def main():
         args.release_out.write_text(data, encoding='utf-8')
         print('release bundle:', len(data), 'bytes ->', args.release_out)
         return
-    # Dev pushes default to the static-patch bundle: libgame.so carries build/static_patch, so the ported
-    # scripts (ported.txt) must not be pushed as well or every hook runs twice.
     if args.no_static_patch:
         os.environ.pop('EXVIUS_STATIC_PATCH', None)
     else:
@@ -127,10 +121,10 @@ def main():
     subprocess.run(['node', '--check', str(script)], check=True)
     if not args.no_push:
         subprocess.run(adb(args.serial, 'push', str(script), '/data/local/tmp/frida_script.js'), check=True)
-        if args.cpk_dump:  # jp_cpk_dump.js runs only while this list file exists on the device
+        if args.cpk_dump:
             subprocess.run(adb(args.serial, 'push', str(ROOT / args.cpk_dump_list),
                                '/data/local/tmp/ffbe/dump_banners'), check=True)
-        if args.cpk_dump_clean:  # one-shot: jp_cpk_dump.js deletes files/cpk_dump while this flag exists
+        if args.cpk_dump_clean:
             subprocess.run(adb(args.serial, 'shell', 'touch', '/data/local/tmp/ffbe/dump_cleanup'), check=True)
     if args.cpk_dump_off:
         subprocess.run(adb(args.serial, 'shell', 'rm', '-f', '/data/local/tmp/ffbe/dump_banners',

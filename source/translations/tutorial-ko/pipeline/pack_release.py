@@ -1,17 +1,4 @@
 # -*- coding: utf-8 -*-
-"""배포용 경량화 (2026-11-21). popup_ko_pro3/*.png → release/ui_ko/*.png + manifest.json + 팩 zip.
-
-  python -I -X utf8 pipeline/pack_release.py
-
-1) 원본으로 되돌리기(snap): Pro 결과에서 원본과 채널 차이가 SNAP 미만인 픽셀은 원본 픽셀로 바꾼다.
-   글자 밖에 남은 생성 잡음을 없애 압축률과 원본 일치도를 함께 올린다.
-   단, 중간 차이(SNAP~48) 픽셀이 MIX_MAX를 넘는 장은 Pro가 색을 전체적으로 옮긴 것이라
-   일부만 되돌리면 얼룩이 생기므로 되돌리지 않는다.
-2) 256색 팔레트(원본 게임 그림도 다수가 팔레트 PNG): 양자화 후 PSNR이 PSNR_MIN 이상이면 팔레트로,
-   아니면 RGBA 무손실로 저장한다.
-3) release/ui_ko/manifest.json: 이름별 sha256·크기·형식·PSNR·원래 CPK.
-   release/tutorial_popups_ko.zip: 엔트리 `ui_ko/<이름>` (build_release_data_jp.py 팩 규칙과 같은 경로, 무압축 저장).
-"""
 import csv
 import hashlib
 import io
@@ -27,7 +14,7 @@ SRC = ROOT / 'popup_ko_pro3'
 ORIG = ROOT / 'popup_dec'
 OUT = ROOT / 'release' / 'ui_ko'
 ZIP = ROOT / 'release' / 'tutorial_popups_ko.zip'
-SNAP, MIX_MAX, PSNR_MIN = 16, 1.0, 33.0  # MIX_MAX 1.0: 263장 검사에서 되돌린 뒤 경계 세기(라플라시안)가 원본보다 낮아 얼룩 없음
+SNAP, MIX_MAX, PSNR_MIN = 16, 1.0, 33.0
 
 
 def png_bytes(im):
@@ -61,7 +48,6 @@ def main():
             data, fmt = png_bytes(q), 'P256'
         else:
             data, fmt = png_bytes(im), 'RGBA'
-        # 다시 읽어 크기·알파 확인
         chk = Image.open(io.BytesIO(data))
         assert chk.size == im.size, p.name
         (OUT / p.name).write_bytes(data)

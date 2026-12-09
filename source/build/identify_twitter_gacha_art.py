@@ -1,12 +1,3 @@
-"""Read what each Twitter(FFRS_JP) banner image actually is: transcribe the text drawn in the image.
-
-The model sees ONLY the image (no tweet text, no file name), so its reading is independent evidence that can be
-checked against the tweet body afterwards. One image per request, sequential, resumable (done files are skipped).
-
-usage: python -I -X utf8 build/identify_twitter_gacha_art.py --list <txt: one image path per line> [--limit N]
-writes build/out/jp_offline/gacha_jp/twitter_identify.jsonl (append).
-Needs the local CLIProxy (http://127.0.0.1:8317/v1, token not-a-secret).
-"""
 import argparse, base64, io, json, sys, time, urllib.request
 from pathlib import Path
 
@@ -68,7 +59,7 @@ def main():
         for i, f in enumerate(todo, 1):
             try:
                 rec = ask(f)
-            except urllib.error.HTTPError as e:      # 429 등: 재시도하지 않고 본문을 보여 주고 멈춘다
+            except urllib.error.HTTPError as e:
                 print(f'STOP {f.name}: HTTP {e.code} {e.read().decode("utf-8", "replace")[:500]}')
                 return 2
             except Exception as e:

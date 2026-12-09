@@ -1,12 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v3 3단계 — Nano Banana(gemini-nano-banana-2.1)로 한국어 글자를 그린다.
-
-  python -I -X utf8 pipeline/v3_nb.py [--names a,b] [--force]
-
-입력: popup_dec/<name>.png, work/boxes/<name>.json, work/v3/trans/<name>.json
-출력: work/v3/nb_raw/<name>.png
-호출 상한 12회(첫 생성 6 + 재생성 6): work/v3/nb_counter.json
-"""
 import argparse
 import sys
 from pathlib import Path
@@ -55,7 +47,6 @@ def correction_rows(corrections, boxes):
 
 
 def nb_page(name, trans, corrections=None, purpose='gen'):
-    """Nano Banana 1회 호출 → work/v3/nb_raw/<name>.png (덮어쓰기)."""
     boxes = {b['id']: b for b in C.load_boxes(name)}
     if not trans:
         C.Image.open(C.POPUP / (name + '.png')).save(C.NB_RAW_D / (name + '.png'), format='PNG')

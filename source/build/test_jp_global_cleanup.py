@@ -1,4 +1,3 @@
-"""Tests ensuring remaining Global-wiki data holes are neutralized for JP."""
 
 from __future__ import annotations
 
@@ -38,10 +37,8 @@ class JpGlobalCleanupTests(unittest.TestCase):
                 player_state.vision_card_mst(vc_id),
                 f'NV unit {uid} resolved to missing JP vision card {vc_id}',
             )
-        # Specifically verify Dark Knight Dean (401014207) falls back to default 900020101
         self.assertEqual(player_state.nv_vision_card('401014207'), player_state.NV_DEFAULT_VISION_CARD)
 
-        # Verify boot-time save sanitizer repairs existing invalid VC IDs in player.data['vision_cards']
         fake_player = SimpleNamespace(
             data={'vision_cards': [
                 {'user_vc_id': '1', 'vc_id': '401005501', 'level': 1},
@@ -58,7 +55,7 @@ class JpGlobalCleanupTests(unittest.TestCase):
         valid = json.loads((OVERLAY_DIR / 'jp_valid_ids.json').read_text(encoding='utf-8'))
         kinds = {str(k): set(map(str, v)) for k, v in valid['kinds'].items()}
         data = json.loads((OVERLAY_DIR / 'content/trust_exchange.json').read_text(encoding='utf-8'))
-        self.assertEqual(len(data['rows']), 7)
+        self.assertEqual(len(data['rows']), 8)
         for r in data['rows']:
             parts = str(r['7iJpH5zZ']).split(':')
             self.assertIn(parts[0], kinds)
@@ -68,7 +65,6 @@ class JpGlobalCleanupTests(unittest.TestCase):
         import exvius_field_treasures as ft
         import ffbe_pipeline as pl
 
-        # Dummy server with minimal attributes needed by install_field_treasures
         srv = SimpleNamespace()
         orig_serve = pl.serve_field_treasures
         orig_credit = ft._credit

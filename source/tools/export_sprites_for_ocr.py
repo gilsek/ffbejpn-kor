@@ -1,8 +1,3 @@
-"""Export every not-yet-Korean atlas sprite as an individual PNG (original size) for OCR + image translation.
-
-out: build/out/sprite_work/in/<sprite>.png, manifest.json (name, atlas, w, h), glossary.tsv (ja<TAB>ko seed).
-usage: python -E -P tools/export_sprites_for_ocr.py
-"""
 import io, json, plistlib, sys
 from pathlib import Path
 from PIL import Image
@@ -40,7 +35,6 @@ def main():
                 img.save(OUT / 'in' / sname)
                 manifest.append({'name': sname, 'atlas': cname + ':' + path, 'w': img.width, 'h': img.height})
     (OUT / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding='utf-8')
-    # glossary seed from the eyeballed records (ja -> ko)
     g = {}
     rec = ROOT / 'build/out/sprite_targets/records.txt'
     if rec.exists():

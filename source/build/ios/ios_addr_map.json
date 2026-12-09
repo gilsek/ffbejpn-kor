@@ -1,7 +1,7 @@
 {
   "summary": {
     "android_only": 5,
-    "verified": 211,
+    "verified": 222,
     "high": 94,
     "skip_ios": 14,
     "low": 2,
@@ -12,6 +12,70 @@
     "scene": -104
   },
   "symbols": {
+    "_ZN9BaseScene11changeSceneEPS_bi": {
+      "status": "verified",
+      "android_elf": "0x15e1720",
+      "reason": "verified BaseScene::changeScene(BaseScene*, bool, int) storing x1 to [x0,#0x360]=EXVKR_SCENE_OFF(0x3c8) and calling cocos2d::Ref::retain(0x100d5375c)",
+      "ios_va": "0x10001b80c",
+      "ios_off": "0x1b80c",
+      "ios_expect": "0xa9bb67fa",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_scene_change_null",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN15UnitPartyCommon18onChangeActiveDeckEi": {
+      "status": "verified",
+      "android_elf": "0x16ac374",
+      "reason": "verified UnitPartyCommon::onChangeActiveDeck(int) called by ReadyForMissionScene::onChangeActiveDeck(0x10039adac+0x18), looking up ScrlObjectList at [x0,#0x510]=EXVKR_SCENE_OFF(0x578) via 0x100971da8 with vtable+0x578 before UnitPartyScrlObj::getUnitUi(0x10066e79c)",
+      "ios_va": "0x100971c80",
+      "ios_off": "0x971c80",
+      "ios_expect": "0x6dbb23e9",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_party_active_deck",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZNK7cocos2d4Node19convertToWorldSpaceERKNS_4Vec2E": {
+      "status": "verified",
+      "android_elf": "0x2124f84",
+      "reason": "verified cocos2d::Node::convertToWorldSpace(const Vec2&) calling vtable+0x430 nodeToWorldTransform, Mat4::transformPoint(0x100d21504), and writing Vec2 to x8 sret (str d0,[x19])",
+      "ios_va": "0x100cec34c",
+      "ios_off": "0xcec34c",
+      "ios_expect": "0xd10203ff",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_convert_world_space",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN20ReadyForMissionScene16isEnabledAreaMapEv": {
+      "status": "verified",
+      "android_elf": "0x19a639c",
+      "reason": "verified ReadyForMissionScene::isEnabledAreaMap() in vtable 0x1012850a8 slot[14], calling helper 0x100397cc8 ([x0,#0x548]=EXVKR_SCENE_OFF(0x5b0), global 0x1015eda18, MissionMstList) and MissionMst::isGlory(0x1000c28c0)",
+      "ios_va": "0x10039ad50",
+      "ios_off": "0x39ad50",
+      "ios_expect": "0xa9be4ff4",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_area_map_mission",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
     "Java_org_cocos2dx_lib_Cocos2dxRenderer_nativeOnSurfaceChanged": {
       "status": "android_only",
       "sites": [
@@ -22,6 +86,24 @@
         ]
       ],
       "src": []
+    },
+    "_ZN16StoreCommonScene17getMaxPurchaseNumEiiii": {
+      "status": "verified",
+      "reason": "verified StoreCommonScene::getMaxPurchaseNum(int kind, int itemId, int price, int addHave) matching kind 10->99, 15/60->1, 23/50/51/default->999",
+      "android_elf": "0x1a5e708",
+      "ios_va": "0x100668574",
+      "ios_off": "0x668574",
+      "ios_expect": "0xa9bd57f6",
+      "sites": [
+        [
+          "jp_qol.json",
+          "qol_shop_buy_max",
+          "replace"
+        ]
+      ],
+      "src": [
+        "jp_qol.c"
+      ]
     },
     "_ZN10BattleUnit11isDeadStateEv": {
       "status": "verified",
@@ -163,6 +245,18 @@
         "jp_morale.c"
       ]
     },
+    "_ZN10BattleUnit17repeatMultiActionEv": {
+      "status": "verified",
+      "reason": "verified 160B BattleUnit::repeatMultiAction() immediately after clearLastMultiAction(0x10058fe94), clearing [x0,#0x1018]/[x19,#0x910] and re-arming from [x19,#0x1020] (-0x48 from Android +0x1060/+0x958/+0x1068)",
+      "android_elf": "0x1384608",
+      "ios_va": "0x10058fe9c",
+      "ios_off": "0x58fe9c",
+      "ios_expect": "0xa9bd57f6",
+      "sites": [],
+      "src": [
+        "jp_qol.c"
+      ]
+    },
     "_ZN10BattleUnit20addSkillIntervalDataEiiibb": {
       "status": "verified",
       "reason": "verified 236B SkillIntervalData creator/updater on [x0,#0xf58]",
@@ -206,6 +300,18 @@
       "sites": [],
       "src": [
         "jp_morale.c"
+      ]
+    },
+    "_ZN10BattleUnit23getRepeatMultiActionCntEv": {
+      "status": "verified",
+      "reason": "verified 16B BattleUnit::getRepeatMultiActionCnt() immediately after repeatMultiAction(0x10058fe9c): ldr x8,[x0,#0x1020]; ldr x8,[x8,#0x30]; ldr w0,[x8]; ret",
+      "android_elf": "0x13846a8",
+      "ios_va": "0x10058ff3c",
+      "ios_off": "0x58ff3c",
+      "ios_expect": "0xf9481008",
+      "sites": [],
+      "src": [
+        "jp_qol.c"
       ]
     },
     "_ZN10BattleUnit34decSkillIntervalTurnByCommnadSkillEi": {
@@ -1612,6 +1718,54 @@
       ],
       "src": []
     },
+    "_ZN14MissionMstList13getMissionMstEi": {
+      "status": "verified",
+      "reason": "verified MissionMstList::getMissionMst(int) called at 0x100397cf8 and searching RB-tree at [x0,#0x38] in 0x1000b6184",
+      "android_elf": "0x1cbe570",
+      "ios_va": "0x1002b48b8",
+      "ios_off": "0x2b48b8",
+      "ios_expect": "0xd10083ff",
+      "sites": [],
+      "src": [
+        "jp_crash_guards.c"
+      ]
+    },
+    "_ZN14MissionMstList6sharedEv": {
+      "status": "verified",
+      "reason": "verified MissionMstList::shared() singleton called at 0x100397cf0",
+      "android_elf": "0x1cbdc98",
+      "ios_va": "0x1002b3ffc",
+      "ios_off": "0x2b3ffc",
+      "ios_expect": "0xa9be4ff4",
+      "sites": [],
+      "src": [
+        "jp_crash_guards.c"
+      ]
+    },
+    "_ZN14ScrlObjectList8getCountEv": {
+      "status": "verified",
+      "reason": "verified 16B ScrlObjectList::getCount(): ldr x8,[x0,#0x28]; ldr x8,[x8,#0x30]; ldr w0,[x8]; ret",
+      "android_elf": "0x15921e4",
+      "ios_va": "0x1004695d4",
+      "ios_off": "0x4695d4",
+      "ios_expect": "0xf9401408",
+      "sites": [],
+      "src": [
+        "jp_crash_guards.c"
+      ]
+    },
+    "_ZN14ScrlObjectList9getObjectEi": {
+      "status": "verified",
+      "reason": "verified 20B ScrlObjectList::getObject(int): ldr x8,[x0,#0x28]; ldr x8,[x8,#0x30]; ldr x8,[x8,#0x10]; ldr x0,[x8,w1,sxtw #3]; ret",
+      "android_elf": "0x15921f4",
+      "ios_va": "0x1004695e4",
+      "ios_off": "0x4695e4",
+      "ios_expect": "0xf9401408",
+      "sites": [],
+      "src": [
+        "jp_crash_guards.c"
+      ]
+    },
     "_ZN14UserConfigInfo18getMessageAutoModeEv": {
       "status": "verified",
       "reason": "verified UserConfigInfo::getMessageAutoMode()",
@@ -2002,11 +2156,12 @@
       "src": []
     },
     "_ZN17BasePartyInfoList8getCountEv": {
-      "status": "high",
-      "reason": "direct_anchor",
+      "status": "verified",
+      "reason": "verified 16B BasePartyInfoList::getCount(): ldr x8,[x0,#0x28]; ldr x8,[x8,#0x30]; ldr w0,[x8]; ret (v0.2.3 D1 crash game+0x1d333ac NULL this from BattleManager::initialize)",
       "android_elf": "0x1d333ac",
       "ios_va": "0x100076c04",
       "ios_off": "0x76c04",
+      "ios_expect": "0xf9401408",
       "top_score": 999.0,
       "alternatives": [],
       "evidence": [
@@ -2014,7 +2169,13 @@
       ],
       "a_size": 16,
       "ios_size": 16,
-      "sites": [],
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_party_get_count",
+          "replace"
+        ]
+      ],
       "src": [
         "jp_parade_res.c"
       ]
@@ -3862,6 +4023,21 @@
       ],
       "src": []
     },
+    "_ZN8GateUtil14isOpenMoveAreaEP7AreaMst": {
+      "status": "verified",
+      "android_elf": "0x1528c80",
+      "reason": "verified prologue sub sp,sp,#0x40 and the call at GateScene::touchEnded 0x1002c5bcc",
+      "ios_va": "0x10066c538",
+      "ios_off": "0x66c538",
+      "sites": [
+        [
+          "jp_gate_lock.json",
+          "gate_lock_is_open_move_area",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
     "_ZN8MapScene11updateEventEv": {
       "status": "high",
       "reason": "direct_anchor",
@@ -5367,6 +5543,16 @@
   },
   "in_func_offsets": [
     {
+      "label": "site:jp_crash_guards.json:crash_guard_party_slot_count",
+      "status": "verified",
+      "android_elf": "0x16ab588",
+      "ios_va": "0x1009711e4",
+      "ios_off": "0x9711e4",
+      "ios_expect": "0xaa0003f4",
+      "insn": "mov x20, x0",
+      "note": "UnitPartyCommon::updateEvent mov x20, x0 right after blr [vtable+0x8c0] (x19=this, w0=slot count, ScrlObjectList at [x19,#0x510]=EXVKR_SCENE_OFF(0x578))"
+    },
+    {
       "label": "site:jp_event_menu.json:evt_broken_piece",
       "status": "verified",
       "android_elf": "0x1bddcc4",
@@ -6285,6 +6471,106 @@
       "ios_word": null,
       "insn": "ldrsb w8, [x0, #0x17]",
       "note": "UnitDetailObj::setLayout ldrsb w8, [x0, #0x17] after SkillMstBase::getName (x21=LimitBurstMst*, x0=name); substitute empty std::string when x21 is NULL"
+    },
+    {
+      "label": "patch:jp_survival.json:gate_survival_tile_skip",
+      "status": "verified",
+      "android_elf": "0x1bdd920",
+      "ios_va": "0x1002c34c4",
+      "ios_off": "0x2c34c4",
+      "ios_expect": [
+        "0x36000068"
+      ],
+      "ios_word": [
+        "0x14000003"
+      ],
+      "insn": "tbz w8, #0, #0x1002c34d0",
+      "note": "GateScene::setLayoutList tbz w8,#0,#0x1002c34d0 -> b #0x1002c34d0 so every survival area keeps its tile (Android tbnz at 0x1bdd920 -> nop)"
+    },
+    {
+      "label": "patch:jp_survival.json:gate_survival_tap_area_always",
+      "status": "verified",
+      "android_elf": "0x1be07c0",
+      "ios_va": "0x1002c5ef0",
+      "ios_off": "0x2c5ef0",
+      "ios_expect": [
+        "0x9a800294"
+      ],
+      "ios_word": [
+        "0xd503201f"
+      ],
+      "insn": "csel x20, x20, x0, eq",
+      "note": "GateScene::touchEnded csel x20,x20,x0,eq (banner area wins when the survival list is non-empty) -> nop so the tapped tile AreaMst is always used (Android identical word at 0x1be07c0)"
+    },
+    {
+      "label": "patch:jp_survival.json:date_weekday_kanji",
+      "status": "verified",
+      "android_elf": "0x257e898",
+      "ios_va": "0x1010a2fae",
+      "ios_off": "0x10a2fae",
+      "ios_expect": [
+        "0x20003d",
+        "0xa597e6",
+        "0x889ce6",
+        "0xab81e7",
+        "0xb4b0e6",
+        "0xa89ce6",
+        "0x9187e9",
+        "0x9f9ce5"
+      ],
+      "ios_word": [
+        "0x20003d",
+        "0xbc9dec",
+        "0x949bec",
+        "0x9499ed",
+        "0x9888ec",
+        "0xa9aaeb",
+        "0x88b8ea",
+        "0xa086ed"
+      ],
+      "insn": "日月火水木金土",
+      "note": "GateUtil::getDateTime weekday table -> 일월화수목금토 (3-byte UTF-8 kept)"
+    },
+    {
+      "label": "patch:jp_survival.json:date_year_month_kanji",
+      "status": "verified",
+      "android_elf": "0x257e97c",
+      "ios_va": "0x1010e4c10",
+      "ios_off": "0x10e4c10",
+      "ios_expect": [
+        "0xb9e5004d",
+        "0xe60020b4",
+        "0x20889c"
+      ],
+      "ios_word": [
+        "0x85eb004d",
+        "0xec002084",
+        "0x20949b"
+      ],
+      "insn": "年 月 ",
+      "note": "GateUtil::getDateTime 年 / 月 -> 년 / 월 (3-byte UTF-8 kept)"
+    },
+    {
+      "label": "patch:jp_survival.json:tower_lap_keep_deck",
+      "status": "verified",
+      "android_elf": "0x1c432e8",
+      "ios_va": "0x100366974",
+      "ios_off": "0x366974",
+      "ios_expect": "0x97fe2e66",
+      "ios_word": null,
+      "insn": "bl SurvivalUtil::removePartyDeck",
+      "note": "SurvivalResultTowerConquestEffectScene::updateEvent last state: nop the bl into removePartyDeck so the tower lap turnover stops clearing deck 0 and stops sending the empty PartyDeckEditRequest (strb [x19,#0x598]=1 and changeStepScene(0x6590,1,0) follow unchanged)"
+    },
+    {
+      "label": "site:jp_gate_lock.json:gate_lock_force_check",
+      "status": "verified",
+      "android_elf": "0x1be0570",
+      "ios_va": "0x1002c5bc4",
+      "ios_off": "0x2c5bc4",
+      "ios_expect": "0x34000d40",
+      "ios_word": null,
+      "insn": "cbz w0, #0x1002c5d6c",
+      "note": "GateScene::touchEnded cbz w0,#0x1002c5d6c after AreaMst::haveMoveDestination 0x1002c5bc0 (x20=AreaMst*); force w0=1 for a locked area id"
     }
   ]
 }

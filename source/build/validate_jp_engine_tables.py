@@ -1,14 +1,3 @@
-"""엔진 정적 표 JP 전환 검사 (docs/plans/2026-11-10-jp-engine-tables.md).
-
-usage: python -I -X utf8 build/validate_jp_engine_tables.py [save.json]
-1. apply_jp_tables_all 대상 표가 모두 JP 11.0.0 마스터와 행 단위로 같다(.global 보관본 있음).
-2. 검수 대상(KEEP) 표는 영문판 그대로다.
-3. 엔진이 쓰는 영문판 전용 열이 교체된 표에 없다.
-4. 엔진이 하드코딩한 스위치가 JP F_SWITCH_MST에 있다.
-5. 엔진 모듈 import, 세이브 로드·정합성, 팀 행·스태미나 상한·경험치, 오브 회복·슬롯 확장 호출이 예외 없이 된다.
-6. 세이브의 유닛·아이템이 JP 마스터에 있다.
-실패가 하나라도 있으면 종료 코드 1.
-"""
 import importlib, io, json, os, re, sys, traceback, types
 from pathlib import Path
 
@@ -53,17 +42,14 @@ def main():
         tok, key = man[t]
         return D.decode(files[tok].read_bytes(), key, localized=False)[1]
 
-    # 1. replaced tables == JP
     names = A.targets()
     bad = [t for t in names if not (MST / (t + '.ndjson.global')).exists() or rows(MST / (t + '.ndjson')) != jp(t)]
     check(not bad, '교체 표 %d개 = JP, 영문판 보관본 있음 %s' % (len(names), bad[:5]))
 
-    # 2. KEEP tables untouched
     kept = [t for t in A.KEEP if (MST / (t + '.ndjson')).exists()]
     touched = [t for t in kept if (MST / (t + '.ndjson.global')).exists()]
     check(not touched, '검수 대상 %d개는 영문판 그대로 %s' % (len(kept), touched))
 
-    # 3. English-only columns used by engine code
     srcs = {p.name: p.read_text(encoding='utf-8', errors='replace')
             for d in (SERVER, ROOT / 'build/engine_overlay') for p in d.glob('*.py')}
     used_missing = []
@@ -74,13 +60,11 @@ def main():
         used_missing += [(t, c) for c in gone if any(c in s for s in srcs.values())]
     check(not used_missing, '교체 표에서 사라진 열 중 엔진이 쓰는 열 없음 %s' % used_missing)
 
-    # 4. hard-coded switches
     sw = {r['8vAYn3IX'] for r in rows(MST / 'F_SWITCH_MST.ndjson')}
     hard = sorted({m for s in srcs.values() for m in re.findall(r'["\'](100\d{5})["\']', s)})
     missing = [s for s in hard if s not in sw]
     check(not missing, '엔진 소스의 스위치 ID %d개가 JP F_SWITCH_MST에 있음 %s' % (len(hard), missing[:10]))
 
-    # 5. smoke
     errs = []
     for p in sorted(SERVER.glob('*.py')):
         if p.stem in ('capture_server', 'android_game') or p.stem.startswith('test'):
@@ -117,7 +101,6 @@ def main():
         check(False, '세이브 스모크 호출')
         return
 
-    # 6. save contents exist in JP masters
     roster = p.data.get('roster') or []
     lost_units = sorted({str(u['master_id']) for u in roster if ps.unit_mst(u['master_id']) is None})
     check(not lost_units, '세이브 유닛 %d명이 JP F_UNIT_MST에 있음 %s' % (len(roster), lost_units[:5]))

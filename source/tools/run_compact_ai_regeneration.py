@@ -1,20 +1,4 @@
 #!/usr/bin/env python3
-"""Pure AI regeneration of 96 oversized/broken UI sprites with compact 1:1 JP sizing.
-
-Replaces local inpainting/vector-font compositing and oversized AI text passes
-across 6 uniform 4x4 grids (1536x1536, #22262E slate, #485060 grid dividers):
-  - regen_grid_01: Party screen icons (불러오기/저장/아레나 파티) + Footer home~gacha (16)
-  - regen_grid_02: Footer friend/library/recollection + Battle return + Party copy/paste/batch (16)
-  - regen_grid_03: Unit Menu round buttons (14) + Gacha Trust/SP Trust normal diamonds (16)
-  - regen_grid_04: Gacha Diamonds (4) + Fieldback/Wiki/SINoALICE/Ultimania1-2 icons (16)
-  - regen_grid_05: Ultimania3-4 + Mypage Colosseum/DarkVisions/EG/World + Spdungeon3-5 cards (16)
-  - regen_grid_06: Spdungeon2/World1/HomeBanner + Grids/Frames/Restriction/Headline/Count/Lapis/WorldTitle (16)
-
-CLI:
-  python -I -X utf8 tools/run_compact_ai_regeneration.py --prepare
-  python -I -X utf8 tools/run_compact_ai_regeneration.py --slice
-  python -I -X utf8 tools/run_compact_ai_regeneration.py --sheet
-"""
 
 from __future__ import annotations
 
@@ -44,10 +28,9 @@ ARTIFACT_DIR = P1.ARTIFACT_DIR
 
 CANVAS_W = 1536
 CANVAS_H = 1536
-BG_RGB = P1.BG_RGB  # (34, 38, 46)
-GRID_RGB = P1.GRID_RGB  # (72, 80, 96)
+BG_RGB = P1.BG_RGB
+GRID_RGB = P1.GRID_RGB
 
-# User-confirmed HEAD sprites that must never be overwritten by compact AI regeneration slicing.
 PRESERVE_HEAD_SPRITES: set[str] = {
     *(f"footer_btn_{n}_{s}.png" for n in ("home", "unit", "item", "shop", "gacha", "friend") for s in ("off", "on")),
     *(f"offline_footerbtn_{n}_{s}.png" for n in ("library", "recollection") for s in ("off", "on")),
@@ -58,10 +41,7 @@ PRESERVE_HEAD_SPRITES: set[str] = {
     "thenumberof_stage.png",
 }
 
-# (name, ja, ko, target_ko_h_native, max_w_note, mode, extra_prompt_note)
-# target_ko_h_native is set at ~75-85% of true JP character height so Hangul never overflows layout bounds.
 ITEM_SPECS: dict[str, tuple[str, str, int, str, str, str]] = {
-    # --- Grid 01: Party Screen & Footer Home..Gacha (16) ---
     "party_load_icon1.png": (
         "呼出", "불러오기", 14, "<=56px (strictly inside purple folder edges)", "icon_caption:0.58",
         "keep purple folder, yellow UP arrow & people art 100% intact; compact 14px white-cream black-outlined `불러오기` strictly inside folder width (MUST match `저장` baseline & height, zero overlap)"
@@ -127,7 +107,6 @@ ITEM_SPECS: dict[str, tuple[str, str, int, str, str, str]] = {
         "active glowing footer: keep glowing crystals intact; replace ONLY `召喚` with crisp 15px glowing `소환` matching `off` size"
     ),
 
-    # --- Grid 02: Footer Friend/Library/Recollection + Battle Return + Party Icons (16) ---
     "footer_btn_friend_off.png": (
         "フレンド", "친구", 15, "<=64px (under pink silhouettes)", "icon_caption:0.56",
         "inactive footer: keep pink friend silhouettes intact; replace ONLY `フレンド` with compact 15px white dark-outlined `친구` (NO dark silhouette left/right)"
@@ -193,7 +172,6 @@ ITEM_SPECS: dict[str, tuple[str, str, int, str, str, str]] = {
         "pressed white-glow emblem: keep glowing emblem intact; replace ONLY `編成` with compact 15px `편성` matching `icon1`"
     ),
 
-    # --- Grid 03: Unit Menu Round Buttons (14) + Gacha Trust Diamonds (2) (16) ---
     "largebutton_round_label_list.png": (
         "一覧", "목록", 14, "<=72px at y=104..122", "round_btn:93",
         "keep open book artwork & top transparent margins intact; replace ONLY bottom `一覧` at y=104..122 with compact 14px crisp white blue-black-outlined `목록`"
@@ -259,7 +237,6 @@ ITEM_SPECS: dict[str, tuple[str, str, int, str, str, str]] = {
         "88x80 rainbow diamond: keep top rainbow starburst intact; render 2 TINY compact lines (`슈퍼 트러스트` above `마스터`, ONLY 10px per line, crisp white dark-outlined) inside y=39..64 so NOTHING gets clipped at the bottom!"
     ),
 
-    # --- Grid 04: Gacha Diamonds (4) + Fieldback / Wiki / SINoALICE / Ultimania 1-2 (16) ---
     "gacha_btn_trust_on.png": (
         "トラストマスター", "트러스트 / 마스터", 10, "<=74px inside dimmed pressed diamond (y=40..64)", "icon_caption:0.38",
         "pressed darker cyan diamond: match `gacha_btn_trust_normal` exact TINY 10px/line 2-line placement inside y=40..64 with subtle darker pressed contrast"
@@ -325,7 +302,6 @@ ITEM_SPECS: dict[str, tuple[str, str, int, str, str, str]] = {
         "pressed bright white-glow tome: keep glowing book intact; match `ultimania1` compact 15px `얼티매니아` at y=26..48"
     ),
 
-    # --- Grid 05: Ultimania 3-4 + Mypage Cards & Spdungeon Cards (16) ---
     "mypage_icon_ultimania3.png": (
         "アルティマニア", "얼티매니아", 11, "<=64px across bottom half y=40..56 of blue diamond", "icon_caption:0.36",
         "72x78 blue diamond with pink book: keep top book & cyan diamond intact; replace `アルティマニア` at y=40..56 with TINY compact 11px `얼티매니아` inside diamond"
@@ -391,7 +367,6 @@ ITEM_SPECS: dict[str, tuple[str, str, int, str, str, str]] = {
         "dimmed disabled card: match `spdungeon3` exact compact sizing with dimmed tone"
     ),
 
-    # --- Grid 06: Home Banners, Frames, Badges & Headlines (16) ---
     "home_spdungeon2.png": (
         "次元の狭間", "차원의 틈새", 22, "<=168px bottom caption below vortex", "plate_bottom:0.68",
         "240x236 purple vortex artwork: keep upper vortex swirls 100% intact; replace ONLY bottom `次元の狭間` with compact 22px crisp white cyan-blue glowing `차원의 틈새` (MUST match `homeBanner_03_blank` style cleanly)"
@@ -552,12 +527,12 @@ def prepare_all() -> None:
     REGEN_GRIDS_DIR.mkdir(parents=True, exist_ok=True)
 
     cols, rows = 4, 4
-    cell_w = CANVAS_W // cols  # 384
-    cell_h = CANVAS_H // rows  # 384
+    cell_w = CANVAS_W // cols
+    cell_h = CANVAS_H // rows
     pad_x = 38
     pad_y = 44
-    max_w = cell_w - pad_x * 2  # 308
-    max_h = cell_h - pad_y * 2  # 296
+    max_w = cell_w - pad_x * 2
+    max_h = cell_h - pad_y * 2
 
     for sheet_id, subtitle, items in REGEN_SHEETS:
         canvas = Image.new("RGBA", (CANVAS_W, CANVAS_H), BG_RGB + (255,))
@@ -579,8 +554,6 @@ def prepare_all() -> None:
             crop_rect = P2C.CROP_RECTS.get(fn)
             jp_crop = jp_full.crop(crop_rect) if crop_rect else jp_full
 
-            # Use 3.2x zoom (up to 330x330 inside 384x384) for regen_grid_01 small icons so AI Hangul stroke
-            # floor divides down cleanly to 12-15px native; keep 2.0x for grids 02..06 so outputs stay aligned.
             if sheet_id == "regen_grid_01":
                 max_w_c, max_h_c, scale_cap = cell_w - 54, cell_h - 54, 3.2
             else:
@@ -659,19 +632,12 @@ def _extract_foreground_clean(
     bg_med: np.ndarray,
     scale_cell_to_native: float,
 ) -> Image.Image:
-    """Flood-fill external `#22262E` and darkened slate ghosts without eating text strokes.
-
-    Fixes the `lum_sub > 20.0` bug from P1/FC where darkened slate shadows (`#10141C`)
-    were trapped opaque behind narrower Korean captions (`홈`, `상점`, `친구`, `저장`, etc.).
-    """
     sh, sw = sub_rgb.shape[:2]
     rgb_f = sub_rgb.astype(np.float32)
     diff = np.linalg.norm(rgb_f - bg_med[None, None, :], axis=2)
     lum = 0.299 * rgb_f[:, :, 0] + 0.587 * rgb_f[:, :, 1] + 0.114 * rgb_f[:, :, 2]
     ptp = np.ptp(rgb_f, axis=2)
 
-    # Protect bright text fills and a 3.5px-native stroke radius around them so dark
-    # black outlines directly hugging Korean glyphs stay 100% opaque.
     bright_glyph = (lum >= 115.0).astype(np.uint8)
     stroke_r = max(3, int(round(3.5 * scale_cell_to_native)))
     k_stroke = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (stroke_r * 2 + 1, stroke_r * 2 + 1))
@@ -695,8 +661,6 @@ def _extract_foreground_clean(
             cv2.floodFill(ff, mask_ff, (sw - 1, sy), 2)
 
     ext_bg = ff == 2
-    # Strip any isolated darkened neutral slate ghosts outside the glyph stroke radius & colored artwork
-    # while keeping saturated blue/purple diamond & folder interiors untouched.
     isolated_dark = (lum < 38.0) & (ptp < 12.0) & (~near_glyph)
     bg_all = ext_bg | isolated_dark
 
@@ -729,7 +693,6 @@ def _extract_foreground_full_cell(
     bg_med: np.ndarray,
     scale_c2n: float,
 ) -> Image.Image:
-    """Run clean foreground extraction on cell interior [6:378, 6:378] padded back to 384x384."""
     ch, cw = cell_rgb.shape[:2]
     fg_inner = _extract_foreground_clean(cell_rgb[6 : ch - 6, 6 : cw - 6], bg_med, scale_c2n)
     out = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
@@ -743,7 +706,6 @@ def _align_ai_fg_to_jp_upper(
     cut_y: int,
     paste_box_rel: tuple[int, int, int, int],
 ) -> np.ndarray:
-    """Map AI foreground onto jp_crop at exact 1:1 nominal scale (never upscale)."""
     jw, jh = jc_arr.shape[1], jc_arr.shape[0]
     px, py, nw, nh = paste_box_rel
     scale_x_nom = jw / float(nw)
@@ -759,11 +721,9 @@ def _align_ai_fg_to_jp_upper(
     lax0, lax1 = int(low_xs.min()), int(low_xs.max()) + 1
     lay1 = low_start + int(low_ys.max()) + 1
 
-    # Fast path: AI caption stays inside the exact 1:1 native paste box [px, px + nw] x [py, py + nh]
     if lax0 >= px and lax1 <= px + nw and lay1 <= py + nh:
         return np.array(fg_cell.crop((px, py, px + nw, py + nh)).resize((jw, jh), Image.Resampling.LANCZOS))
 
-    # Only shrink (s <= scale_nom) if the AI lower caption spills past [px, px + nw] or below py + nh
     cx_cell = px + nw / 2.0
     half_need_x = max(nw / 2.0, cx_cell - lax0 + 2.0, lax1 - cx_cell + 2.0)
     need_below = max(jh - cut_y, int(round((lay1 - p_cut_y) * scale_y_nom)))
@@ -797,7 +757,6 @@ _PARTY_ERASED_CACHE: dict[str, np.ndarray] | None = None
 
 
 def _get_party_erased_base(fn: str, jc_arr: np.ndarray) -> np.ndarray:
-    """Return seamless 104x104 text-free folder base from 5x AI-inpainted party_erased_out.jpg."""
     global _PARTY_ERASED_CACHE
     if _PARTY_ERASED_CACHE is None:
         _PARTY_ERASED_CACHE = {}
@@ -838,8 +797,6 @@ def _get_party_erased_base(fn: str, jc_arr: np.ndarray) -> np.ndarray:
     if er_raw is None:
         return jc_arr.copy()
 
-    # Keep authentic JP folder height (folder bottom edge at y=69..70, soft shadow to y=74) by
-    # smoothly fitting the AI-inpainted lower folder [59:90] into [59:75] with zero horizontal seam.
     er_fitted = np.zeros_like(jc_arr)
     er_fitted[:59] = er_raw[:59]
     lower_bevel = np.array(
@@ -847,13 +804,11 @@ def _get_party_erased_base(fn: str, jc_arr: np.ndarray) -> np.ndarray:
     )
     er_fitted[59:75] = lower_bevel
 
-    # Feather untouched JP upper silhouettes/folder [0..58] into AI-erased bottom folder across y=55..60.
     ys_grid = np.arange(104, dtype=np.float32)[:, None]
     w_er = np.clip((ys_grid - 55.0) / 5.0, 0.0, 1.0)
     w_er = 0.5 - 0.5 * np.cos(np.pi * w_er)
     base_f = jc_arr.astype(np.float32) * (1.0 - w_er[:, :, None]) + er_fitted.astype(np.float32) * w_er[:, :, None]
 
-    # Preserve JP outer drop-shadow on left/right sides (x < 26, x > 77) cleanly down to y=70.
     side_mask = (np.arange(104)[None, :] < 26) | (np.arange(104)[None, :] > 77)
     taper = np.clip(1.0 - (ys_grid - 56.0) / 14.0, 0.0, 1.0)
     side_a = jc_arr[:, :, 3].astype(np.float32) * taper
@@ -879,7 +834,6 @@ def _extract_regen_cell(
     jc_arr = np.array(jp_crop.convert("RGBA"))
     scale_c2n = nw / max(1.0, jw)
 
-    # Sample slate bg from outer cell corners away from 2px border line and centered paste box
     border_pixels = np.concatenate([
         cell_rgb[6:18, 6:34].reshape(-1, 3),
         cell_rgb[6:18, -34:-6].reshape(-1, 3),
@@ -893,8 +847,6 @@ def _extract_regen_cell(
         res_arr = np.dstack([np.array(crop), jc_arr[:, :, 3]])
         res_crop = Image.fromarray(res_arr, "RGBA")
     elif mode == "plate_return":
-        # Lock upper arrow zone & outer rim frame from untouched JP original while keeping
-        # the full AI-rendered button interior where `뒤로` sits (no flat rectangle!).
         crop = Image.fromarray(cell_rgb[py : py + nh, px : px + nw]).resize((jw, jh), Image.Resampling.LANCZOS)
         res_arr = np.dstack([np.array(crop), jc_arr[:, :, 3]])
         lock = np.zeros((jh, jw), dtype=bool)
@@ -905,7 +857,6 @@ def _extract_regen_cell(
         res_arr[lock] = jc_arr[lock]
         res_crop = Image.fromarray(res_arr, "RGBA")
     elif mode == "plate_card":
-        # 120x146..150 overlay cards: align AI card outer box to JP card outer box before masking alpha
         diff_c = np.linalg.norm(cell_rgb[6 : ch - 6, 6 : cw - 6].astype(np.float32) - bg_med[None, None, :], axis=2)
         ays, axs = np.where(diff_c > 24.0)
         jys, jxs = np.where(jc_arr[:, :, 3] > 32)
@@ -950,8 +901,6 @@ def _extract_regen_cell(
             arr[:62] = jc_arr[:62]
             res_crop = Image.fromarray(arr, "RGBA")
     elif fn.startswith("gacha_btn_") or fn in ("mypage_icon_ultimania3.png", "mypage_icon_ultimania4.png"):
-        # (u, v) = (x + y, x - y) 45-degree rhombus extraction: keeps dark diamond interiors
-        # 100% solid (alpha=255) while cleanly trimming outer dark purple/rainbow smoke.
         rgb_f = cell_rgb.astype(np.float32)
         diff_cell = np.linalg.norm(rgb_f - bg_med[None, None, :], axis=2)
         ptp_cell = np.ptp(rgb_f, axis=2)
@@ -1028,8 +977,6 @@ def _extract_regen_cell(
         fg_cell = _extract_foreground_full_cell(cell_rgb, bg_med, scale_c2n)
         ai_arr = _align_ai_fg_to_jp_upper(fg_cell, jc_arr, cut_y, paste_box_rel)
 
-        # Feather transition cleanly over [cut_y - 3 .. cut_y + 3] and stop shadow taper
-        # before JP text outline starts (~cut_y + 5) so no wide JP text shadow leaks behind KO text.
         t0 = max(0, cut_y - 3)
         t1 = min(jh, cut_y + 3)
         t_end = min(jh, t1 + 1)
@@ -1060,7 +1007,6 @@ def _extract_regen_cell(
                 near = cv2.dilate(core, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))) > 0
                 patch_arr[~near] = 0
             else:
-                # Luminance un-blending for white-glow hover caption so zero dark-gray box remains.
                 px_r, py_r, nw_r, nh_r = paste_box_rel
                 raw_1x = np.array(
                     Image.fromarray(cell_rgb[py_r : py_r + nh_r, px_r : px_r + nw_r]).resize(
@@ -1070,7 +1016,6 @@ def _extract_regen_cell(
                 sub_f = raw_1x[65:89, 12:92].copy()
                 bg_lum = float(0.299 * bg_med[0] + 0.587 * bg_med[1] + 0.114 * bg_med[2])
                 lum = 0.299 * sub_f[:, :, 0] + 0.587 * sub_f[:, :, 1] + 0.114 * sub_f[:, :, 2]
-                # Mask white-glow folder top corners above text rows before core detection
                 x_pad = 4 if fn.startswith("party_load_") else 16
                 sub_lum_for_core = lum.copy()
                 sub_lum_for_core[:6, :x_pad] = 0

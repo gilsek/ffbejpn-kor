@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""Tests for build/engine_overlay/jp_missing_handlers.py (JP pass-through handlers).
-
-Run:  PYTHONIOENCODING=utf-8 python -I -X utf8 build/test_jp_missing_handlers.py
-
-The handlers are called directly with the `(spec, request)` signature `exvius_actions.serve_actions`
-uses, so no server has to be started.  The engine modules are imported when available
-(`FFBE_ENGINE`, default path below) to prove `install()` really registers the ids; if that import is
-not possible the handler checks still run and the limitation is printed (the script exits 0 only
-when the handler expectations hold).
-"""
 from __future__ import annotations
 
 import copy
@@ -29,7 +19,6 @@ if JP_MST.is_dir():
 if ENGINE.is_dir():
     sys.path.insert(0, str(ENGINE))
 
-# `-I` drops site-packages; the engine imports PyYAML from there.
 try:
     import yaml  # noqa: F401
 except ModuleNotFoundError:
@@ -73,7 +62,6 @@ def main():
     module = load_module()
     H = module.HANDLERS
 
-    # 1. Expected request ids are registered.
     expected = {
         "Tnkz60cb", "f8Q0BJVX", "FR4ISN7P", "t8Yd2Pcy", "XG3CwM1N",
         "crzI2bA5", "CY89mIdz", "oE5fmZN9", "D1gXmV3L", "5Rsp7xM6",
@@ -86,7 +74,6 @@ def main():
     check("HANDLERS covers the 32 target ids", set(H) == expected,
           "missing=%s extra=%s" % (sorted(expected - set(H)), sorted(set(H) - expected)))
 
-    # 2. Every handler returns a dict from spec=None and leaves the request untouched.
     for rid, fn in sorted(H.items()):
         req = {"LhVz6aD2": [{"D3fzIL1s": "secret99"}], "keep": [{"x": "1"}]}
         frozen = copy.deepcopy(req)
@@ -98,14 +85,12 @@ def main():
               isinstance(out.get("LhVz6aD2"), list) and bool(out["LhVz6aD2"]),
               repr(out)[:120])
 
-    # 3. Explore: the disabled answer (identity only, no explore list, no state group).
     for rid in module.EXPLORE_REQUESTS:
         out = H[rid](None, {})
         check("explore %s: no explore list invented" % rid,
               not any(k in out for k in ("2J1wCyhQ", "w46Zt1MT")))
         check("explore %s: identity ack only" % rid, set(out) == {"LhVz6aD2"}, sorted(out))
 
-    # 4. Transfer issue: fixed 12-digit code, password echoed only when valid.
     out = H["crzI2bA5"](None, {"LhVz6aD2": [{"D3fzIL1s": "abc123"}]})
     row = out["LhVz6aD2"][0]
     check("transfer issue: 12-digit non-zero code", bool(__import__("re").fullmatch(
@@ -117,7 +102,6 @@ def main():
     check("transfer issue: empty request still answers a code",
           out["LhVz6aD2"][0].get("c52MWCji") == "123456789012")
 
-    # 5. Refusals carry MessageResponse type 1 / cmd 2 with a non-empty text.
     for rid, label in (("CY89mIdz", "check"), ("oE5fmZN9", "execute"), ("5Rsp7xM6", "delete")):
         out = H[rid](None, {})
         msg = (out.get("bCf65yoK") or [{}])[0]
@@ -128,8 +112,6 @@ def main():
         check("transfer/delete %s: identity kept for scenes that ignore it" % label,
               bool(out.get("LhVz6aD2")))
 
-    # 6. DeleteUser / Transfer refuse without touching the one player state, and the identity
-    #    group really triggers the engine's projection.
     try:
         import ffbe_state
         import player_state
@@ -154,7 +136,6 @@ def main():
     except Exception as exc:  # noqa: BLE001 - engine not importable in isolation
         limit("delete-user state check", type(exc).__name__ + ": " + str(exc))
 
-    # 7. EquipGrow: no-run state with a real-looking area mission and categories.
     for rid in ("U8F0Q25i", "80R6BXUw", "k8ew94DN"):
         out = H[rid](None, {})
         event = (out.get("1P4YjSbT") or [{}])[0]
@@ -177,13 +158,11 @@ def main():
     else:
         limit("equip grow categories", "F_EQUIP_ITEM_MST not readable from MST_DIR")
 
-    # 8. Existing spec dicts are copied, not mutated.
     spec = {"LhVz6aD2": [{"9qh17ZUf": "Rain"}]}
     frozen_spec = copy.deepcopy(spec)
     H["17LFJD0b"](spec, {})
     check("mission break: input spec not mutated", spec == frozen_spec)
 
-    # 8b. SearchGetItemInfoRequest returns wsItm74h with item id and missions when MST_DIR is readable.
     out = H["0D9mpGUR"](None, {"7KAG1f0L": [{"tL6G9egd": "360005200"}]})
     ws_rows = out.get("wsItm74h")
     check("search item: wsItm74h group present with requested id",
@@ -234,7 +213,6 @@ def main():
     else:
         limit("search item mapping", "MST_DIR not readable for 360005200 check")
 
-    # 9. Real registration in the engine dispatch table.
     try:
         import exvius_actions as ea
         module.install(object())
@@ -243,7 +221,6 @@ def main():
     except Exception as exc:  # noqa: BLE001
         limit("engine install", type(exc).__name__ + ": " + str(exc))
 
-    # 10. All 114 JP raid areas (gQR24kST == '2'): Korean titles, JP raid1.cpk backgrounds, valid coins.
     try:
         overlay_dir = str(ROOT / "build" / "engine_overlay")
         build_dir = str(ROOT / "build")
@@ -307,7 +284,6 @@ def main():
     except Exception as exc:  # noqa: BLE001
         limit("jp raid coverage check", type(exc).__name__ + ": " + str(exc))
 
-    # 11. Story-cutscene recipe book (901000500 Magic Key after 1110703 / 1008003) live + retroactive grant.
     try:
         import ffbe_player
         import ffbe_pipeline
@@ -359,7 +335,6 @@ def main():
     except Exception as exc:  # noqa: BLE001
         limit("story recipe check", type(exc).__name__ + ": " + str(exc))
 
-    # 12. Vortex key-item boss drops for all 37 Pearl + 10 Brave dungeons + preserved master drops + MissionEnd credit.
     try:
         overlay_dir = str(ROOT / "build" / "engine_overlay")
         if overlay_dir not in sys.path:
@@ -436,7 +411,6 @@ def main():
                   not pearl_bad, repr(pearl_bad[:5]))
             check("key drops: source battle bundle not mutated", mutated_ok)
 
-            # Explicit spot checks for LvEX 45620103 & 45810103
             ex_drops = {}
             for ex_mid in ("45620103", "45810103"):
                 _b, _f, ex_out = _run_load(ex_mid)
@@ -459,7 +433,6 @@ def main():
             check("key drops: brave mid=10, high/single=20 across all 10 dungeons",
                   not brave_bad, repr(brave_bad[:5]))
 
-            # Existing master drops preserved (70020101 brave/medal + 1110101 story)
             preserve_ok = True
             for keep_mid in ("70020101", "1110101"):
                 orig_bundle = bc.derive_mission(int(keep_mid), src)
@@ -480,7 +453,6 @@ def main():
                     preserve_ok = False
             check("key drops: existing master drops preserved for 70020101 and 1110101", preserve_ok)
 
-            # MissionEnd credits pearl/brave in 09HRWXDf (xF9Sr1a6) and inventory
             for test_mid, want_cnt in (("44210102", 20), ("31620102", 20), ("32990101", 20)):
                 _b, _f, load_out = _run_load(test_mid)
                 drop_csv = ",".join(st.LAST_DROPS[test_mid])

@@ -1,7 +1,3 @@
-"""Regression tests for multi-scene F_MAP_EVENT_MST resource groups and playing_map_event reset.
-
-Run: python -I -X utf8 build/test_v0116_map_event_loop.py
-"""
 from __future__ import annotations
 
 import json
@@ -148,7 +144,6 @@ class MapEventLoopTest(unittest.TestCase):
             out_other = wrapped({'1IfDqR4n': []}, reply_id='otherReq', mid='1182003')
             self.assertEqual(out_other['1IfDqR4n'], [])
 
-            # Placeholder [mission] (no pJ56sAEo) in 1IfDqR4n on 1910800/11315101 is replaced
             out_placeholder = wrapped(
                 {'1IfDqR4n': [{'qo3PECw6': '1910800', 'G4L0YIB2': 'x'}]},
                 reply_id='jnw49dUq',
@@ -156,7 +151,6 @@ class MapEventLoopTest(unittest.TestCase):
             )
             self.assertIn('182010801.cpk', [r['pJ56sAEo'] for r in out_placeholder['1IfDqR4n']])
 
-            # Story-only mission 51550101 upgrades existing 1IfDqR4n so reversed scenes are fixed
             out_story = wrapped(
                 {'1IfDqR4n': [{'6uIYE15X': '51550101', '0G7J2vfD': '0', 'dX0SkK3j': '300', 'pJ56sAEo': '725010105.cpk'}]},
                 reply_id='jnw49dUq',
@@ -282,7 +276,6 @@ class MapEventLoopTest(unittest.TestCase):
             self.assertIn(m1, [r['pJ56sAEo'] for r in g['1']])
             self.assertIn(s1, [r['pJ56sAEo'] for r in g['1']])
 
-        # Free-roam explorations and mapless ext rows must NOT be restricted
         for mid in ('11720101', '1420303', '1910805'):
             self.assertEqual(jp_compat._mission_multi_scene_resources(mid), ([], False), mid)
 
@@ -331,7 +324,6 @@ class MapEventLoopTest(unittest.TestCase):
             state_dir = root / 'files' / 'exvius' / 'state'
             state_dir.mkdir(parents=True)
 
-            # Android shared_prefs/gamedata.xml (SaveUtils::saveUserDefaults prefixes keys with "key")
             prefs_dir = root / 'shared_prefs'
             prefs_dir.mkdir(parents=True)
             xml_path = prefs_dir / 'gamedata.xml'
@@ -345,7 +337,6 @@ class MapEventLoopTest(unittest.TestCase):
                 encoding='utf-8',
             )
 
-            # iOS Library/Preferences/com.exvius.offline.jpkr.plist (binary plist)
             ios_prefs_dir = root / 'Library' / 'Preferences'
             ios_prefs_dir.mkdir(parents=True)
             plist_path = ios_prefs_dir / 'com.exvius.offline.jpkr.plist'
@@ -360,7 +351,6 @@ class MapEventLoopTest(unittest.TestCase):
                 )
             )
 
-            # Also a SuspendTown file
             suspend_town = state_dir.parent / 'SuspendTown'
             suspend_town.write_text('x', encoding='utf-8')
 
@@ -378,7 +368,6 @@ class MapEventLoopTest(unittest.TestCase):
             self.assertEqual(pdata['playing_map_event'], '')
             self.assertEqual(pdata['other'], 'keep')
 
-            # Second call is a no-op
             self.assertEqual(jp_accounts._clear_suspend_files(state_dir), 0)
 
 

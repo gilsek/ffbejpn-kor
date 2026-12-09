@@ -1,17 +1,4 @@
 #!/usr/bin/env python3
-"""FFBE JP 공식 트위터(FFRS_JP) 소환 트윗 판정 스크립트 (순수 로컬 집계, 네트워크/모델 호출 없음).
-
-입력 (build/out/jp_offline/gacha_jp/):
-  twitter_text_hydrogen.jsonl  트윗당 1줄 (텍스트 추출 결과)
-  twitter_identify.jsonl       이미지당 1줄 (배너 판독)
-  twitter_identify_agy.jsonl   이미지당 1줄 (같은 file이 있으면 이 쪽을 우선)
-  --targets                    판독 대상 이미지 목록 txt (없으면 판독 대기 구분만 생략)
-출력 (같은 폴더):
-  twitter_verdict.jsonl, twitter_gacha_identities.json, twitter_verdict_report.md
-
-사용법:
-  python -I -X utf8 build/judge_twitter_gacha.py [--targets 경로]
-"""
 import argparse
 import collections
 import json
@@ -30,14 +17,9 @@ DEFAULT_TARGETS = Path(
     r"\8c51e8ce-0d8e-4980-ae4a-6beb5f865020\scratchpad\all_targets.txt"
 )
 
-# 같은 트윗의 본문과 배너는 같은 소환을 가리킨다고 본다(문자열 대조는 판정 조건이 아니라 참고 사유).
-# 배너가 소환이면 본문 추출이 없어도 배너의 제목·유닛으로 정체를 만든다.
-# 무료 소환(type=free 또는 이름에 無料)은 구현 대상에서 빼 두기로 했다(사용자 결정 2026-11-16).
-# 트윗의 소환이 전부 무료면 판정이 "별도-무료"가 되고, 무료 정체는 twitter_gacha_free.json 으로 따로 나간다.
 VERDICTS = ["확정", "이미지만", "텍스트만", "별도-무료", "제외"]
 
 
-# 다만 가격이 무료일 뿐 고유 풀·확정 조건이 이름에 적힌 배너(ALL Neo Vision確定, コラボユニット確定 등)는 본 목록에 남긴다.
 OWN_POOL = re.compile(r"確定|neo ?vision|nv|コラボ|100%|セレクト", re.I)
 
 
@@ -62,7 +44,6 @@ def as_list(x):
 
 
 def norm(s):
-    """NFKC, 공백과 기호(유니코드 P/S 범주) 제거, 소문자화."""
     if s is None:
         return ""
     s = unicodedata.normalize("NFKC", str(s))
@@ -78,7 +59,7 @@ def parse_file(name):
     m = FILE_RE.match(name)
     if not m:
         return None, None
-    return m.group(2), m.group(1)  # (tweet id, date)
+    return m.group(2), m.group(1)
 
 
 def read_jsonl(path):
@@ -122,7 +103,6 @@ def name_match(gname, title):
 
 
 def unit_hits(text_units, im):
-    """text_units: 정규화된 텍스트 유닛명(2자 이상) 목록."""
     blob = norm("".join(im["unit_names"]) + im["title"] + "".join(im["subtitles"]))
     im_norm = [norm(x) for x in im["unit_names"] if norm(x)]
     hits = []
@@ -150,7 +130,6 @@ def series_hits(text_series, im_series):
 
 
 def judge(rec, imgs, pending_n):
-    """rec: 텍스트 레코드 또는 None. 반환: (판정, 하위 사유, 근거 목록)."""
     is_gacha = bool(rec) and rec.get("is_gacha") is True
     gachas = gachas_of(rec)
     named = [g for g in gachas if str_or_none(g.get("name"))]
@@ -216,7 +195,6 @@ def main():
                     help="판독 대상 이미지 목록 txt (한 줄에 경로 하나)")
     args = ap.parse_args()
 
-    # 1) 텍스트 레코드
     text_path = GACHA_DIR / "twitter_text_hydrogen.jsonl"
     text_rows, text_bad = read_jsonl(text_path)
     TEXT = {}
@@ -228,9 +206,8 @@ def main():
             continue
         if tid in TEXT:
             text_dup += 1
-        TEXT[tid] = r  # 같은 id가 여럿이면 마지막 줄을 씀
+        TEXT[tid] = r
 
-    # 2) 이미지 판독 (agy가 identify보다 우선)
     files = {}
     id_stats = {}
     for name, src in [("twitter_identify.jsonl", "identify"),
@@ -276,7 +253,6 @@ def main():
     for tid in img_by_tid:
         img_by_tid[tid].sort(key=lambda im: im["file"])
 
-    # 3) 판독 대상 목록 -> 판독 대기
     targets = set()
     tp = Path(args.targets) if args.targets else None
     targets_found = bool(tp and tp.exists())
@@ -295,7 +271,6 @@ def main():
         if tid is not None:
             pending_by_tid[tid] += 1
 
-    # 4) 트윗 단위 판정
     universe = sorted(set(TEXT) | set(img_by_tid), key=tweet_sort_key)
     rows_out = []
     gachas_by_tid = {}
@@ -337,7 +312,6 @@ def main():
         })
     vcount = collections.Counter(r["verdict"] for r in rows_out)
 
-    # 5) 소환 정체 묶기
     members = collections.defaultdict(list)
     nameless = 0
     for vr in rows_out:
@@ -362,7 +336,6 @@ def main():
             members[key].append({"tid": vr["id"], "date": vr["date"], "g": g, "name": name,
                                  "verdict": vr["_src_verdict"], "files": ev_files})
 
-    # 이미지만: 배너 한 장이 소환 하나. 제목·유닛이 같은 배너(같은 달)는 하나로 묶는다.
     for vr in rows_out:
         if vr["_src_verdict"] != "이미지만":
             continue
@@ -427,7 +400,6 @@ def main():
     free_idents = [d for d in idents if is_free(d["name"], d["type"])]
     idents = [d for d in idents if not is_free(d["name"], d["type"])]
 
-    # 6) 출력 파일
     out_v = GACHA_DIR / "twitter_verdict.jsonl"
     with open(out_v, "w", encoding="utf-8", newline="\n") as f:
         for vr in rows_out:
@@ -438,7 +410,6 @@ def main():
     (GACHA_DIR / "twitter_gacha_free.json").write_text(
         json.dumps(free_idents, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    # 7) 보고서
     L = []
     add = L.append
     add("# FFRS_JP 소환 트윗 판정 보고서")
@@ -546,7 +517,6 @@ def main():
     out_r = GACHA_DIR / "twitter_verdict_report.md"
     out_r.write_text("\n".join(L) + "\n", encoding="utf-8")
 
-    # 콘솔 요약
     for v in VERDICTS:
         print(f"{v}: {vcount.get(v, 0)}")
     print(f"무료 소환(별도): {len(free_idents)}")

@@ -8,7 +8,6 @@ manifest = json.load(open(WORK / 'manifest.json', encoding='utf-8'))
 sizes = {m['name']: (m['w'], m['h']) for m in manifest}
 ocr = json.load(open(WORK / 'ocr.json', encoding='utf-8'))
 
-# Filter valid candidates (h >= 24 and len(ja) >= 3 and valid ko)
 valid = []
 for d in ocr:
     w, h = sizes.get(d['name'], (0, 0))
@@ -27,17 +26,13 @@ for d, w, h in valid:
     elif any(k in n for k in ['label', 'txt', 'tag']):
         labels.append((d, w, h))
 
-# Select diverse 30 items
-# 8 Buttons, 8 Labels, 7 Tabs, 7 Headers
 selected = []
 
 def pick(lst, count, kind):
-    # Sort or pick distinct ja terms
     seen_ja = set()
     res = []
-    # prioritize well-known UI elements
     for d, w, h in lst:
-        if d['ja'] not in seen_ja and w <= 400 and h <= 120:  # standard UI sizes
+        if d['ja'] not in seen_ja and w <= 400 and h <= 120:
             seen_ja.add(d['ja'])
             res.append({
                 'name': d['name'],

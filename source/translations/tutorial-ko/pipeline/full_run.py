@@ -1,15 +1,4 @@
 # -*- coding: utf-8 -*-
-"""나머지 팝업 전체 실행 (2026-11-20). 파일럿 12장(v5 NAMES)과 닫기 버튼(tuto_close_btn)은 제외.
-
-  python -I -X utf8 pipeline/full_run.py --stage read    # 3.5 Flash-Lite 배치, 40장 단위
-  python -I -X utf8 pipeline/full_run.py --stage trans   # ds-flash 번역(v4) → 길이 줄이기(v5)
-  python -I -X utf8 pipeline/full_run.py --stage gen     # Pro 배치 30장 단위 + 이상 과금 감시
-  python -I -X utf8 pipeline/full_run.py --stage gen --limit 30   # 첫 묶음만
-
-생성 안전장치: 응답마다 이미지 출력 토큰이 정확히 1120이고 이미지가 1장이어야 한다.
-어긋난 응답이 하나라도 나오면 그 묶음 결과를 저장한 뒤 즉시 멈춘다(배치 다중 이미지 과금 버그 대응).
-모든 단계는 이미 있는 결과를 다시 만들지 않는다.
-"""
 import argparse
 import base64
 import json
@@ -107,7 +96,7 @@ def stage_gen(names, limit=None, retry=False):
             empty.append(n)
             continue
         ready.append(n)
-    for n in empty:  # 일본어 없음 → 원본 그대로
+    for n in empty:
         C5.Image.open(C5.POPUP / (n + '.png')).save(P.OUT / (n + '.png'))
         log('gen %s: 일본어 없음, 원본 복사' % n)
     if limit:
@@ -134,7 +123,7 @@ def stage_gen(names, limit=None, retry=False):
             if imgs:
                 data = base64.b64decode(imgs[0]['inlineData']['data'])
                 im = C5.Image.open(__import__('io').BytesIO(data))
-                if im.height <= im.width:  # 가로로 나오면 레이아웃을 새로 짠 것(2026-11-20, 5장) → 버리고 재요청
+                if im.height <= im.width:
                     log('! %s 가로 출력 %s — 저장 안 함' % (n, im.size))
                     landscape.append(n)
                 else:

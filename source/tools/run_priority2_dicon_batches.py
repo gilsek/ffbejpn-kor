@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Batch Priority 2-A AI grid pipeline: D_icon (113) + largebutton (7) + A_bg icons (8) = 128 sprites."""
 
 from __future__ import annotations
 
@@ -362,9 +361,7 @@ def prepare_all() -> None:
 
 
 def _render_unit_conversion_button(jp: Image.Image) -> Image.Image:
-    """Keep left Rain/coin icon 1:1 from JP and render crisp 2-line vector KO matching largebutton styling."""
     arr = np.array(jp.convert("RGBA"))
-    # Icon reaches x~97; clear right text area x >= 98 cleanly
     arr[:, 98:, :] = 0
     base = Image.fromarray(arr, "RGBA")
     slot_w = 296 - 98
@@ -401,7 +398,6 @@ def extract_p2_sprite(
     jp: Image.Image,
     kind: str,
 ) -> Image.Image:
-    """Slice plate directly by paste_box, effect via P1 floating extractor, or icon_caption cleanly."""
     if fn == "largebutton_label_unit_conversion.png":
         return _render_unit_conversion_button(jp)
     if kind == "effect":
@@ -417,7 +413,6 @@ def extract_p2_sprite(
         arr[:, :, 3] = jp_arr[:, :, 3]
         return Image.fromarray(arr, "RGBA")
 
-    # icon_caption: preserve upper 60% from paste_box + jp_alpha; handle wide bottom captions cleanly
     border_pixels = np.concatenate([
         cell_rgb[:10, :40].reshape(-1, 3),
         cell_rgb[:10, -40:].reshape(-1, 3),
@@ -432,7 +427,6 @@ def extract_p2_sprite(
     base = Image.fromarray(cell_rgb[py : py + nh, px : px + nw]).resize((jp_w, jp_h), Image.Resampling.LANCZOS).convert("RGBA")
     base_arr = np.array(base)
 
-    # Extract wide bottom caption band from cell_rgb with clean distance matting from #22262E
     y0_out = py + int(round(nh * cut_ratio))
     y1_out = min(ch - 3, py + nh + 14)
     x0_out = max(3, px - 44)
@@ -467,7 +461,6 @@ def extract_p2_sprite(
     holes = (diff < 12.0) & ~ext_bg & (np.abs(cap_rgb[:, :, 0] - bg_med[0]) < 10) & (np.abs(cap_rgb[:, :, 2] - bg_med[2]) < 10)
     alpha[holes] = 0.0
 
-    # Unpremultiply near soft edges
     cap_rgba = np.zeros((sh, sw, 4), dtype=np.uint8)
     a_norm = alpha / 255.0
     nz = (alpha > 8) & (alpha < 245)
@@ -487,7 +480,6 @@ def extract_p2_sprite(
     extends_wide = bool(bbox and (bbox[0] < rel_paste_x0 + 2 or bbox[2] > rel_paste_x1 - 2) and (bbox[2] - bbox[0]) > nw * 0.94)
 
     if extends_wide and bbox:
-        # Fit wide bottom caption horizontally into jp_w - 2 over top-60% masked base
         base_arr[:cut_y, :, 3] = jp_arr[:cut_y, :, 3]
         base_arr[cut_y:, :, :] = 0
         res = Image.fromarray(base_arr, "RGBA")
@@ -501,7 +493,6 @@ def extract_p2_sprite(
         res.alpha_composite(cap_rz, (dst_x, dst_y))
         return res
 
-    # Inside paste_box width: keep upper 60% jp_alpha and use extracted bottom alpha directly (no old JP text ghost union)
     cap_in = cap_im.crop((rel_paste_x0, 0, rel_paste_x1, y1_out - y0_out))
     bot_target_h = jp_h - cut_y
     cap_in_rz = cap_in.resize((jp_w, max(1, int(round(cap_in.height * (jp_w / nw))))), Image.Resampling.LANCZOS)

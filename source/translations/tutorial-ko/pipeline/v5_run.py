@@ -1,12 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v5 전체 실행 — 번역(길이 재조정) → 생성(배치) → 최종(축소+틈보정) → 점검(배치)
-→ 재생성(배치, 장당 1회) → 최종 선택 → 시트 → 비용.
-
-  python -I -X utf8 pipeline/v5_run.py [--names a,b] [--force-check]
-
-- 이미 있는 work/v5/nb_raw/<name>.png, <name>_r1.png 는 다시 만들지 않는다.
-- 점검 json 이 있으면 재사용한다(--force-check 로 무시).
-"""
 import argparse
 import json
 import shutil

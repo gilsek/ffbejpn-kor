@@ -1,16 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v4 공용 도구 — 경로·Gemini 호출·Batch API·비용 집계·Nano Banana 예산·그림 도우미.
-
-  python -I -X utf8 pipeline/v4_common.py   # 자체 점검
-
-v3와 다른 점
-  - 모든 새 산출물은 work/v4, popup_ko_v4, sheets/pilot_v4*.png 에만 만든다.
-  - 읽기·생성·다시 읽기는 Batch API(inline)로 제출한다. 30분 넘으면 그 단계만 일반 호출로
-    되돌린다(호출부에서 BatchTimeout 을 잡는다).
-  - usage 기록에 model/stage/batch/images 를 남기고 build_cost() 로 cost.json 을 만든다.
-  - Nano Banana 상한은 16회(첫 생성 12 + 재생성 4).
-- GEMINI_API_KEY: 환경 변수 → winreg HKCU\\Environment. 키는 어디에도 출력하지 않는다.
-"""
 import base64
 import io
 import json
@@ -31,8 +19,8 @@ if str(HERE) not in sys.path:
 ROOT = HERE.parent
 POPUP = ROOT / 'popup_dec'
 WORK = ROOT / 'work'
-BOXES_D = WORK / 'boxes'          # 기존 것 읽기 + 없는 장만 새로 추가
-OVERLAY_D = WORK / 'overlay'      # 기존 것 읽기 + 없는 장만 새로 추가
+BOXES_D = WORK / 'boxes'
+OVERLAY_D = WORK / 'overlay'
 V4 = WORK / 'v4'
 READ_D = V4 / 'read'
 TRANS_D = V4 / 'trans'
@@ -70,7 +58,6 @@ def log(*a):
 
 
 def note(text):
-    """진행 기록 — 중단되면 이 파일로 이어 갈 수 있게."""
     ensure_dirs()
     ts = time.strftime('%Y-%m-%d %H:%M:%S')
     with NOTES_F.open('a', encoding='utf-8') as f:
@@ -84,7 +71,6 @@ def ensure_dirs():
         d.mkdir(parents=True, exist_ok=True)
 
 
-# ---------------------------------------------------------------- keys
 def gemini_key():
     k = os.environ.get('GEMINI_API_KEY', '').strip()
     if k:
@@ -114,7 +100,6 @@ def gateway_key():
     return k
 
 
-# ---------------------------------------------------------------- json files
 def read_json(path, default=None):
     p = Path(path)
     if not p.exists():
@@ -136,7 +121,6 @@ def load_boxes(name):
     return read_json(BOXES_D / (name + '.json'), [])
 
 
-# ---------------------------------------------------------------- http
 class HttpError(Exception):
     def __init__(self, code, body=''):
         super().__init__('HTTP %s: %s' % (code, body[:300]))
@@ -171,7 +155,6 @@ def http_get(url, headers, timeout=120):
         raise HttpError(0, 'URLError: %s' % (e.reason,))
 
 
-# ---------------------------------------------------------------- usage / cost
 def usage_add(tag, meta, model='', stage='', batch=False, images=0):
     if not meta and not images:
         return
@@ -188,7 +171,6 @@ def usage_add(tag, meta, model='', stage='', batch=False, images=0):
     write_json(USAGE_F, bucket)
 
 
-# 단가 USD / 100만 토큰 (그림은 장당 USD)
 RATES = {
     'gemini-3.5-flash-lite': {'in': 0.30, 'out': 2.50, 'in_b': 0.15, 'out_b': 1.25},
     'gemini-nano-banana-2.1': {'in': 1.50, 'out': 7.50, 'img': 0.0336,
@@ -252,7 +234,6 @@ def build_cost(pages=12):
     return out
 
 
-# ---------------------------------------------------------------- gemini single
 def img_part(im_or_path):
     if isinstance(im_or_path, (str, Path)):
         data = Path(im_or_path).read_bytes()
@@ -308,7 +289,6 @@ def gemini_image_bytes(resp):
     raise SystemExit('응답에 이미지 없음')
 
 
-# ---------------------------------------------------------------- batch
 class BatchTimeout(Exception):
     pass
 
@@ -318,7 +298,6 @@ class BatchFailed(Exception):
 
 
 def batch_submit(model, reqs, display):
-    """reqs: [(key, GenerateContentRequest dict)] → batch resource dict."""
     body = {'batch': {'display_name': display,
                       'input_config': {'requests': {'requests': [
                           {'request': r, 'metadata': {'key': k}} for k, r in reqs]}}}}
@@ -360,10 +339,6 @@ def batch_inline(st):
 
 
 def batch_run(model, reqs, display, interval=90, max_wait=1800, poll_log=None):
-    """reqs: [(key, request)] → {key: {'response': resp} | {'error': ...}}, info dict.
-
-    상태를 interval 초 간격으로 확인한다. 30분(max_wait) 넘으면 취소하고 BatchTimeout.
-    """
     t0 = time.time()
     cr = batch_submit(model, reqs, display)
     name = cr.get('name')
@@ -403,7 +378,6 @@ def batch_run(model, reqs, display, interval=90, max_wait=1800, poll_log=None):
     return out, {'batch': True, 'name': name, 'waited': waited, 'state': state}
 
 
-# ---------------------------------------------------------------- NB budget
 def nb_state():
     return read_json(NB_COUNTER_F, {'count': 0, 'calls': []}) or {'count': 0, 'calls': []}
 
@@ -413,7 +387,6 @@ class BudgetExhausted(Exception):
 
 
 def nb_reserve(n, name, purpose):
-    """n회를 예약(=카운터 증가). 상한을 넘으면 예외."""
     st = nb_state()
     if n <= 0:
         return 0
@@ -436,13 +409,11 @@ def nb_remaining():
 
 
 def nb_single(name, parts, tag, purpose='gen', timeout=300):
-    """일반 호출 1회(예약은 호출부에서 이미 했다고 가정)."""
     return gemini_call(NB_MODEL, parts, tag, thinking=False, timeout=timeout, retries=0,
                        stage='nb_' + purpose,
                        extra_config={'responseModalities': ['TEXT', 'IMAGE']})
 
 
-# ---------------------------------------------------------------- image helpers
 def over_bg(im):
     rgba = im.convert('RGBA')
     bg = Image.new('RGBA', rgba.size, BG + (255,))
@@ -477,11 +448,6 @@ def draw_boxes(im, boxes):
 
 
 def build_montage(crops, ids, max_w=1000):
-    """잘라 낸 상자들을 번호 라벨과 함께 한 장으로 이어 붙인다.
-
-    각 조각 왼쪽에 큰 번호를 그린 검은 띠를 두고 세로로 쌓는다. 폭은 원래 크기를
-    유지하되 최대 max_w 로 맞추고, 한 열이 너무 길면(1400px 초과) 2열로 나눈다.
-    """
     assert len(crops) == len(ids)
     items = []
     label_w = max(64, min(120, int(max(c.width for c in crops) * 0.12)))
@@ -522,7 +488,6 @@ def build_montage(crops, ids, max_w=1000):
     cols = 1
     if total_h > 1400 and len(tiles) > 1:
         cols = 2
-    # 열 균형: 앞 절반 / 뒤 절반 (번호 순서 유지)
     if cols == 1:
         groups = [tiles]
     else:
@@ -576,7 +541,6 @@ def levenshtein(a, b):
     return prev[-1]
 
 
-# ---------------------------------------------------------------- glossary
 def load_glossary(ja_texts):
     rel = {}
     if not DICT_F.exists():

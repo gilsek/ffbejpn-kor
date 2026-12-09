@@ -51,11 +51,9 @@ STATIC = ROOT / 'build/out/jp_offline/engine/static'
 TOC = ROOT / 'build/out/seal_room/banner_files.tsv'
 UNIT_CPKS = ROOT / 'build/out/challenge/unitcpk'
 SPD_TILE = (640, 240)
-# Names the image hook may legitimately see as stand-ins; anything else in a CPK is a non-banner image.
 BANNERISH = ('gacha_', 'spd_', 'banner_', 'homeBanner', 'bn_')
 DISCORD_DUMP_SUB = 'discord/_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files'
 DISCORD_HASH_RE = re.compile(r'-[0-9a-fA-F]{16}(?=\.png$)')
-# Empty TIFF/EXIF header injected by Discord CDN (14 B payload + 12 B chunk framing = 26 B), leaving IHDR/IDAT intact.
 EMPTY_EXIF = b'MM\x00*\x00\x00\x00\x08\x00\x00\x00\x00\x00\x00'
 
 
@@ -224,7 +222,7 @@ def main():
     jp_idx = jp_source_index()
     idx = static_index()
     spd_toc = toc_sizes()
-    unit_png = non_banner_sizes()   # size -> non-banner PNG names in the JP unit CPKs
+    unit_png = non_banner_sizes()
 
     dims, by_size = {}, {}
     stats = {
@@ -242,7 +240,6 @@ def main():
             continue
         size = entry.get('size')
         if name.startswith('spd_') and 'bn_list' in name:
-            # cross-check: the JP TOC size for this stand-in must equal the size the hook keys on
             if size and name in spd_toc and spd_toc[name] != size:
                 size_mismatch.append((name, size, spd_toc[name]))
         d = resolve_jp_exact(name, size, jp_idx)
@@ -259,8 +256,6 @@ def main():
             continue
         w, h, src = d
         if src == 'global_same_name' and isinstance(size, int) and size in unit_png:
-            # The gacha dims above are an estimate; when the byte length is shared with a sprite sheet, keep no
-            # dims so only the exact Find name can authorize the swap. (Exact JP & spd 640x240 stay.)
             collisions.append((name, size, unit_png[size], 'name-only'))
             stats['collision_name_only'] += 1
             continue

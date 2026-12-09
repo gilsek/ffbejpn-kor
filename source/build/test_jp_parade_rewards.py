@@ -1,7 +1,3 @@
-"""Tests for build/engine_overlay/jp_parade_rewards.py.
-
-Run: python -I -X utf8 build/test_jp_parade_rewards.py
-"""
 import json
 import os
 import site
@@ -73,7 +69,6 @@ class TestJpParadeRewards(unittest.TestCase):
         p = self._fresh_player()
         lapis0 = int(p.currencies.get('lapis_free') or 0)
 
-        # 1) Enter DV 2512 and clear 2 stages with high damage -> cumulative score >= 100,000
         ms_dv = self._parade_missions_for_area('2512')
         mid_dv = str(ms_dv[0]['qo3PECw6'])
         mid_dv2 = str(ms_dv[-1]['qo3PECw6'])
@@ -102,13 +97,11 @@ class TestJpParadeRewards(unittest.TestCase):
         tiers_after_1 = list(f['rank_tiers'])
         self.assertIn('tier_10000', tiers_after_1)
 
-        # Re-clearing with same score must NOT duplicate tier or milestone rewards
         eam._parade_complete(f, mid_dv2, req_dv)
         f.pop('active', None)
         self.assertEqual(self._item_qty(p, jp_parade_rewards.DARK_MATTER_ITEM_ID), dm1)
         self.assertEqual(f['rank_tiers'], tiers_after_1)
 
-        # 2) Switch to Abyss 2008 -> independent milestones & rank_tiers + schedule 68009
         entry_ab = eam.parade_entry({}, {'V3oXMq9f': [{'uv60hgDW': '2008'}]})
         self.assertEqual(entry_ab['gXrD1h58'][0]['td06MKEX'], '68009')
         self.assertEqual(entry_ab['gXrD1h58'][0]['RdV4nK8w'], '2')
@@ -127,7 +120,6 @@ class TestJpParadeRewards(unittest.TestCase):
         self.assertGreater(dm2, dm1)
         self.assertGreaterEqual(int(p.currencies.get('lapis_free') or 0), lapis0)
 
-        # 3) Re-enter DV 2512 -> saved rank_tiers & milestones must persist without duplicate grants
         f_ab.pop('active', None)
         eam.parade_entry({}, {'V3oXMq9f': [{'uv60hgDW': '2512'}]})
         f_back = p.data['exvius_parade']
@@ -135,7 +127,6 @@ class TestJpParadeRewards(unittest.TestCase):
         eam._parade_complete(f_back, mid_dv2, req_dv)
         self.assertEqual(self._item_qty(p, jp_parade_rewards.DARK_MATTER_ITEM_ID), dm2)
 
-        # 4) Rewards HTML page renders both virtual rank tiers and schedule milestones
         html = eam.parade_rewards_page(p)
         self.assertIn('가상 순위 랭킹 보상', html)
         self.assertIn('스케줄 65077', html)
@@ -143,7 +134,6 @@ class TestJpParadeRewards(unittest.TestCase):
 
     def test_max_score_reachability_and_parade_end_flow(self):
         p = self._fresh_player()
-        # Full clear of Abyss 2008 (2 stages) through parade_end must reach >= 1,000,000 and rank #1
         eam.parade_entry({}, {'V3oXMq9f': [{'uv60hgDW': '2008'}]})
         ms_ab = self._parade_missions_for_area('2008')
         self.assertEqual(len(ms_ab), 2)
@@ -172,10 +162,8 @@ class TestJpParadeRewards(unittest.TestCase):
         self.assertGreaterEqual(score_ab, 1_000_000)
         self.assertEqual(f_ab['groups']['yA8Nn9vK'][0]['52ibRBqw'], '1')
         self.assertIn('tier_1', f_ab['rank_tiers'])
-        # 68009 milestone Dark Matter (1000) + all rank tiers Dark Matter (2000) = 3000
         self.assertEqual(self._item_qty(p, jp_parade_rewards.DARK_MATTER_ITEM_ID), 3000)
 
-        # DV 2512 (11 stages) max-parts clear also reaches >= 1,000,000
         eam.parade_entry({}, {'V3oXMq9f': [{'uv60hgDW': '2512'}]})
         ms_dv = self._parade_missions_for_area('2512')
         for seq, m in enumerate(ms_dv, 10):
@@ -196,7 +184,6 @@ class TestJpParadeRewards(unittest.TestCase):
         score_dv = int(p.data['exvius_parade']['groups']['yA8Nn9vK'][0]['UbQ26oH4'])
         self.assertGreaterEqual(score_dv, 1_000_000)
         self.assertEqual(p.data['exvius_parade']['groups']['yA8Nn9vK'][0]['52ibRBqw'], '1')
-        # +3000 more Dark Matter from DV 2512 (1000 milestone + 2000 rank tiers) = 6000
         self.assertEqual(self._item_qty(p, jp_parade_rewards.DARK_MATTER_ITEM_ID), 6000)
 
 

@@ -1,17 +1,3 @@
-"""Korean UI: rebuild the JP APK's assets/cpk/common.cpk and resources.cpk with Korean text and sprites.
-
-Port of the Memorial Edition script (ffbe_offline_modfix/scratch/deploy_full_korean_ui.py), which patched the
-same JP client CPKs. Inputs (translations/ui-ko/):
-  text_ko_memorial.csv  Memorial Korean text_ja.csv (keyed rows; 2,358 of the 2,372 JP 11.0.0 keys)
-  text_ko_extra.csv     JP 11.0.0 keys the Memorial file lacks (translated here)
-  buff_desc_ko.json     BUFF_DESC_<line> -> Korean (buff_desc.txt lines)
-  sprites/official/     official Korean UI sprites + official_index.json (sprite, plist path)
-  sprites/custom/       Memorial hand-made Korean sprites (placed wherever a plist has a frame of that name)
-Output: build/out/ko_ui/{common,resources}.cpk (+ report.json); jp_offline_build.py copies them into the APK.
-libgame.so is not touched (the Memorial script's libgame string patches are not ported).
-
-usage: python -I build/apply_ko_ui.py
-"""
 import hashlib, io, json, os, plistlib, re, sys
 from pathlib import Path
 from PIL import Image
@@ -37,8 +23,6 @@ SRC = ROOT / 'build/out/jp_offline/dec/assets/cpk'
 KO = ROOT / 'translations/ui-ko'
 OUT = ROOT / 'build/out/ko_ui'
 COMMA = '‚'
-# Official Korean art for these has no text but is much fainter than the JP 11.0.0 art (alpha 0.8 -> 0.4, or ~0),
-# which made the dialog/window panels (560px wide caption/section/line_under) and list bars disappear. Keep the JP originals.
 KEEP_JP = {
     'window_caption.png', 'window_section.png', 'window_line_under.png', 'element_bg.png', 'title_bg.png',
     'menu_option_border.png', 'bottomline.png', 'menu_line.png', 'line_silver.png', 'positionmark_bg.png',
@@ -48,8 +32,6 @@ KEEP_JP = {
     'commonR_btnDiamondM-on.png', 'commonR_btnDiamondL-on.png',
 }
 BAD_STATES_KO = ['독', '암흑', '수면', '침묵', '마비', '혼란', '질병', '석화', '전투 불능']
-# 그림 자체가 핵심인 라벨(예: 소환진 무늬가 있는 runningevent_magiccircle)은 배치 스크립트가 덮으면 안 된다.
-# protected_labels.json의 sha256과 실제 파일이 다르면 빌드를 중단한다.
 PROTECTED_LABELS = KO / 'sprites/protected_labels.json'
 
 
@@ -61,10 +43,6 @@ def load_protected(pins_path=None):
 
 
 def protected_keep_names(pins_path=None):
-    """한국어 교체 대상에서 제외해 JP 원본 프레임을 그대로 두는 이름.
-
-    라벨 매니페스트에 다시 항목이 생겨도 적용 단계에서 걸러내므로 '까지' 텍스트가 다시 렌더되지 않는다.
-    """
     return {name for name, spec in load_protected(pins_path).items()
             if isinstance(spec, dict) and spec.get('policy') == 'keep_original_frame'}
 
@@ -96,7 +74,6 @@ def _protected_frame(cpk_path, plist_path, frame_name):
 
 
 def verify_protected_cpk_frames(src_dir, out_dir, pins_path=None):
-    """keep_original_frame 항목: 최종 CPK의 프레임이 원본 CPK의 같은 프레임과 픽셀 단위로 같아야 한다."""
     for name, spec in load_protected(pins_path).items():
         if not isinstance(spec, dict) or spec.get('policy') != 'keep_original_frame':
             continue
@@ -122,7 +99,6 @@ def keyed(path):
 
 def _ko_csv_row(key: str, val: str) -> str:
     body = val.rstrip(',')
-    # the client splits rows on every ASCII comma: keep only the row-terminating ones, use U+201A inside the text
     return key + ',' + body.replace(',', COMMA) + val[len(body):]
 
 
@@ -181,7 +157,7 @@ def patch_atlas(atlas: Image.Image, frames: dict, sprites: dict, report_list):
         if im.size != (w, h):
             report_list.append(f'{name}: resized {im.size} -> {(w, h)}')
             im = im.resize((w, h), Image.Resampling.LANCZOS)
-        if rotated:  # cocos2d-x/TexturePacker store rotated frames turned 90 degrees clockwise
+        if rotated:
             im = im.rotate(-90, expand=True)
         atlas.paste(Image.new('RGBA', im.size, (0, 0, 0, 0)), (x, y))
         if path.parent.name == 'labels':
@@ -201,7 +177,7 @@ def main():
         buff_ko.update({key: row['translation'] for key, row in json.loads(extra.read_text(encoding='utf-8')).items()})
     official = json.loads((KO / 'sprites/official_index.json').read_text(encoding='utf-8'))
     check_protected_labels(KO / 'sprites/labels')
-    keep_frames = protected_keep_names()  # 원본을 그대로 두는 프레임은 어떤 목록에 있어도 붙이지 않는다
+    keep_frames = protected_keep_names()
     custom = sorted(p for p in (KO / 'sprites/custom').glob('*.png') if p.name not in keep_frames)
     labels = KO / 'sprites/labels_manifest.json'
     if labels.exists():
@@ -220,8 +196,7 @@ def main():
         infos = list(c.file_infos())
         cpks[name] = (c, infos, {i.full_path: i for i in infos})
 
-    # Sprite plan: (cpk, plist full path) -> {frame name: image path}
-    plists = {}  # (cpk, plist path) -> frames dict
+    plists = {}
     for cname, (c, infos, by_path) in cpks.items():
         for info in infos:
             if info.full_path.endswith('.plist'):
@@ -278,7 +253,6 @@ def main():
                         report['bad_state_desc'] = 'replaced'
                     else:
                         report['bad_state_desc'] = f'kept ({len(lines)} lines, expected {len(BAD_STATES_KO)})'
-        # debug bisect: KO_UI_ONLY=repack (no changes) | text (text files only) | sprites (atlases only)
         only = os.environ.get('KO_UI_ONLY')
         if only == 'repack':
             replace = {}
@@ -286,8 +260,6 @@ def main():
             replace = {k: v for k, v in replace.items() if not k.endswith('.png')}
         elif only == 'sprites':
             replace = {k: v for k, v in replace.items() if k.endswith('.png')}
-        # patch in place: a cpk.create() rebuild renumbers file IDs and drops the GTOC group list, which made
-        # every dialog/window panel disappear in game (2026-11-09). tools/cpk_inplace.py keeps the original layout.
         new_bytes = cpk_inplace.patch((SRC / f'{cname}.cpk').read_bytes(),
                                       {k.replace(chr(92), '/'): v for k, v in replace.items()})
         out = OUT / f'{cname}.cpk'
@@ -351,7 +323,6 @@ def main():
 
 
 def patch_download_layout(raw: bytes) -> bytes:
-    """Widen download_label_01/02 in layout_download_common.csv so 28-char Korean lines fit on one line each."""
     bom = b'\xef\xbb\xbf' if raw.startswith(b'\xef\xbb\xbf') else b''
     text = raw[len(bom):].decode('utf-8')
     old1 = '67,998,530,30,20,download_label_01,,'
@@ -365,7 +336,6 @@ def patch_download_layout(raw: bytes) -> bytes:
 
 
 def patch_store_item_layout(raw: bytes) -> bytes:
-    """Widen town_store_item_list_name in layout_town_store_item_list.csv (162 -> 236px)."""
     bom = b'\xef\xbb\xbf' if raw.startswith(b'\xef\xbb\xbf') else b''
     text = raw[len(bom):].decode('utf-8')
     old = '128,99,162,20,18,town_store_item_list_name,,'
@@ -387,7 +357,6 @@ _GACHA_PAY_ROLE_RE = re.compile(
 
 
 def patch_gacha_pay_role_layout(raw: bytes, rel: str = '') -> bytes:
-    """Shift gacha_pay_unit_role_1..3 X by -5pt (265/305/345 -> 260/300/340) to center on x=320.0pt."""
     bom = b'\xef\xbb\xbf' if raw.startswith(b'\xef\xbb\xbf') else b''
     text = raw[len(bom):].decode('utf-8')
     newline = '\r\n' if '\r\n' in text else '\n'

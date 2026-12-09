@@ -1,6 +1,3 @@
-// jp_find_miss.js — read-only diagnostic (2026-11-15): log every file name criFsBinder_Find does NOT find, once
-// per name. A null-texture crash (Texture2D::getContentSize, fault addr 0x3c) follows a failed find, so the last
-// FINDMISS lines before the crash name the missing image. Added by build/deploy_jp_frida.py --find-miss only.
 (function () {
   const TAG = 'FINDMISS';
   function log(s) { try { note(TAG + ' ' + s); } catch (e) { console.log(TAG + ' ' + s); } }
@@ -19,8 +16,6 @@
         } catch (e) {}
       }
     });
-    // Null-texture caller: Texture2D::getContentSize(this=null) is the crash site; log who called it (no exception
-    // handler -- Process.setExceptionHandler broke ART's own fault handling and the app could not start).
     const gcs = m.findExportByName('_ZNK7cocos2d9Texture2D14getContentSizeEv');
     if (gcs) {
       Interceptor.attach(gcs, { onEnter(a) {

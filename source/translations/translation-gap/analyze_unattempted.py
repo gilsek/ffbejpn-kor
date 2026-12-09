@@ -1,10 +1,3 @@
-"""Find Japanese story rows that never reached gt_input.
-
-The existing gt_input/gt_output comparison answers whether extracted rows were
-translated.  This audit instead compares every Japanese event-text row with the
-IDs actually present in gt_input, exposing source content that was never
-extracted and therefore could not be translated.
-"""
 
 from __future__ import annotations
 

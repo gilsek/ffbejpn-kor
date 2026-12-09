@@ -119,7 +119,6 @@ def main():
     assert len(fp_ids) == 26 and fp_rar == {1: 10, 2: 16}, (len(fp_ids), fp_rar)
     assert '256000101' in fp_ids, 'expected Rico (256000101) in 99100014 friend point pool'
 
-    # No Global-only id anywhere a banner can name one (field units, bonus / box / reward-pool rewards).
     universe = M.jp_universe() | set(units)
     def reward_ids(value):
         if isinstance(value, dict):

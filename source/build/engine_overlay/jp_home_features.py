@@ -1,8 +1,3 @@
-"""Home top-bar features for the JP offline build:
-- Monthly Pass (Option A: always-active free 30-day auto-renewing pass, `q1KC3DQT`, banner `999100`)
-- Dark Visions (Parade) home icon (`gXrD1h58` `RdV4nK8w='0'`, area `2512`, banner `66427`)
-- Dark Visions Abyss (RoyalParade) home icon (`gXrD1h58` `RdV4nK8w='2'` + `sMPhc96i`, area `2008`, banner `68009`)
-"""
 import os
 import sys
 import time
@@ -59,7 +54,6 @@ def _safe_int(val, default=0):
 
 
 def ensure_monthly_pass(player, now=None):
-    """Ensure the player's free 30-day Monthly Pass state is initialized and active."""
     now_ts = int(time.time() if now is None else now)
     mp = player.data.get('jp_monthly_pass')
     end_ts = _safe_int(mp.get('end_ts'), 0) if isinstance(mp, dict) else 0
@@ -76,7 +70,6 @@ def ensure_monthly_pass(player, now=None):
 
 
 def monthly_pass_rows(player, now=None):
-    """Build `UserMonthlyPassInfoResponse` (`q1KC3DQT`) rows for MP (id=1) and MP Lite (id=2)."""
     mp = ensure_monthly_pass(player, now=now)
     ident = player.data.get('identity')
     uid = str(ident.get('user_id') or '0') if isinstance(ident, dict) else '0'
@@ -104,7 +97,6 @@ def monthly_pass_rows(player, now=None):
 
 
 def home_parade_rows():
-    """Build `ParadeEventInfoResponse` (`gXrD1h58`) rows for Dark Visions (0) and DV Abyss (2)."""
     return [
         {
             'uv60hgDW': DV_HOME_AREA,
@@ -138,7 +130,6 @@ def home_parade_rows():
 
 
 def home_royal_parade_rows():
-    """Build `RoyalParadeEntryInfoResponse` (`sMPhc96i`) row for Dark Visions Abyss."""
     return [{'uv60hgDW': DV_ABYSS_HOME_AREA, 'G06ikrcL': '1'}]
 
 

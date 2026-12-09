@@ -1,12 +1,3 @@
-// Hooks moved from build/frida/jp_summon_menu.js (sites/jp_summon_menu.json).
-//
-// JP summon season chooser: a box in the GachaTopScene sub-header opens a list of the engine's archive groups
-// (LocalGameBridge.summonArchive -> android_game.summon_archive -> gacha_archive.menu), stores the choice and
-// re-opens the summon list. Also fills the empty gacha detail sub-header title (GachaMst+0x28) and marks the
-// narrow sub-header TagString::parse call so jp_talk_wrap (static: none) fits long titles.
-//
-// The Frida script's chooseSkin() is never called (skin stays undefined), so the panel always draws with
-// GraphicUtils::fillRect; the sprite/frame-cache branch is dead code and was not ported.
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -35,7 +26,6 @@
 #define SUM_NAME_MAX   768
 #define SUM_NAME_LEN   96
 
-// ---- resolved game functions ------------------------------------------------------------------------------
 typedef void *(*sum_rect_fn)(int, float, float, float, float, const void *, int, int, int);
 typedef void *(*sum_label_fn)(void *, int, const void *, float, float, const void *, int, int, int);
 typedef void (*sum_add_fn)(void *, int, int, void *);
@@ -70,7 +60,7 @@ static sum_scroll_fn p_scroll;
 static sum_void_fn p_refresh;
 static sum_int0_fn p_width;
 static sum_int0_fn p_height;
-static int sum_state;  // 0 = unresolved, 1 = ready, -1 = disabled
+static int sum_state;
 
 #define SUM_SYM(var, type, name)                     \
   do {                                               \
@@ -111,7 +101,6 @@ static int sum_resolve(void) {
   return 1;
 }
 
-// ---- libc++ std::string helpers ---------------------------------------------------------------------------
 typedef union {
   uint64_t u[3];
   char raw[24];
@@ -120,7 +109,6 @@ typedef union {
 static void sum_str_make(sum_str *s, const char *v) { exvkr_str_init(s->raw, v ? v : ""); }
 static void sum_str_free(sum_str *s) { exvkr_str_destroy(s->raw); }
 
-// Read a libc++ std::string object into a C buffer. Returns 0 when the object is not usable.
 static int sum_str_read(const void *p, char *out, size_t cap) {
   size_t len = 0;
   const char *d;
@@ -134,7 +122,6 @@ static int sum_str_read(const void *p, char *out, size_t cap) {
   return 1;
 }
 
-// ---- colors / boxes ---------------------------------------------------------------------------------------
 static const uint8_t SUM_WHITE[3] = {255, 255, 255};
 static const uint8_t SUM_BLACK[3] = {0, 0, 0};
 static const uint8_t SUM_POPUP_BG[3] = {0, 17, 38};
@@ -145,7 +132,6 @@ typedef struct {
   float x, y, w, h;
 } sum_box;
 
-// ---- menu (JSON from LocalGameBridge.summonArchive) -------------------------------------------------------
 typedef struct {
   char id[48];
   char label[96];
@@ -230,7 +216,6 @@ static int sum_read_menu(const char *selection, sum_menu *m) {
   return ok;
 }
 
-// ---- scene UI state ---------------------------------------------------------------------------------------
 typedef struct {
   char key[16];
   void *node;
@@ -402,7 +387,6 @@ static int sum_row_find(sum_ui *ui, float px, float py) {
   return -1;
 }
 
-// ---- touch claim bookkeeping (summon owns GameScene onTouch*/onTouches*) ------------------------------------
 static sum_owned *sum_owned_find(void *scene, void *touch) {
   if (!scene || !touch) return NULL;
   for (int i = 0; i < SUM_MAX_OWNED; i++)
@@ -441,7 +425,7 @@ static sum_ui *sum_claim(void *scene, void *touch) {
 }
 
 static int sum_claim_gesture(void *scene, void *touch, void *event) {
-  sum_owned_del(scene, touch);  // JS: owned.delete() before the claim test (Touch objects are reused)
+  sum_owned_del(scene, touch);
   if (!sum_claim(scene, touch)) return 0;
   sum_owned_add(scene, touch);
   sum_stop_touch(event);
@@ -466,7 +450,6 @@ static int sum_top_state(void *scene) { return p_scene_state(scene); }
 static int sum_mst_id(void *mst) { return p_gacha_id(mst); }
 static const void *sum_detail_name(void *detail) { return p_detail_name(detail); }
 static void sum_set_mst_name(void *mst, const char *name) {
-  // setGachaName takes the string by value: the callee owns (and destroys) the temporary.
   sum_str str;
   sum_str_make(&str, name);
   p_set_name(mst, str.raw);
@@ -524,7 +507,6 @@ static int sum_vector_touches(void *v, void **out, int cap) {
   return count;
 }
 
-// ---- gacha detail title -----------------------------------------------------------------------------------
 static void sum_gacha_title(void *scene, uint32_t master_offset, uint32_t detail_offset) {
   void *mst, *detail;
   char name[256];
@@ -555,7 +537,6 @@ static void sum_gacha_title(void *scene, uint32_t master_offset, uint32_t detail
   EXVKR_LOG("JP_GACHA_TITLE id=%d name=%s", id, name);
 }
 
-// ---- handlers ---------------------------------------------------------------------------------------------
 int exvkr_h_sum_title_pay(exvkr_ctx *c) {
   sum_gacha_title((void *)c->x[0], EXVKR_SCENE_OFF(0x5a0), EXVKR_SCENE_OFF(0x5b0));
   return 0;
@@ -576,7 +557,6 @@ int exvkr_h_sum_title_ticket(exvkr_ctx *c) {
   return 0;
 }
 
-// setSubHeaderUiLabel wrappers: mark the TagString::parse call inside the narrow sub-header bar.
 static int sum_subheader_wrap(exvkr_ctx *c, uintptr_t orig) {
   exvkr_in_gacha_subheader = 1;
   exvkr_call_orig_abs(c, exvkr_base() + orig);
@@ -600,7 +580,6 @@ int exvkr_h_sum_subheader_ticket(exvkr_ctx *c) {
   return sum_subheader_wrap(c, EXVKR_ORIG_sum_subheader_ticket);
 }
 
-// GachaTopScene::initSubHeader onLeave: read the archive table once and log the window/selection.
 int exvkr_h_sum_top_subheader(exvkr_ctx *c) {
   exvkr_call_orig(c, sum_top_subheader);
   if (sum_resolve() && g_nnames == 0) {
@@ -725,6 +704,6 @@ int exvkr_h_sum_scene_dtor(exvkr_ctx *c) {
       g_owned[i].ended = 0;
     }
   sum_ui *ui = sum_ui_get(scene, 0);
-  if (ui) ui->used = 0;  // Frida only drops the map entry here (onSceneInvisible cleared it)
+  if (ui) ui->used = 0;
   return 0;
 }

@@ -1,26 +1,4 @@
 #!/usr/bin/env python3
-"""기기 앱(com.exvius.jpkorean.app)이 덤프한 배너 PNG를 PC로 모아 검사·복사·집계한다.
-
-기기 덤프 폴더에는 <파일명>.png 들과 진행 기록 _log.tsv(열: name, cpk, size, status)가 생긴다.
-이 도구는
-
-  1. (--pull) adb로 기기 덤프 폴더를 --raw 폴더로 가져온다. 일반 경로가 실패하면
-     `adb exec-out run-as <pkg> tar cf - files/cpk_dump`로 받아서 푼다.
-  2. --raw 아래에서 *.png를 재귀적으로 찾아 PNG 시그니처·IHDR 폭/높이를 읽고,
-     build/out/seal_room/banner_files.tsv 의 이름/크기와 대조해 출처 CPK를 고른다
-     (같은 이름이 두 CPK에 있으면 크기로 구분, 둘 다 안 맞으면 cpk=?).
-  3. 시그니처가 정상인 파일만 inputs/jp_cpk_banners/<원래 파일명> 으로 복사한다
-     (이미 같은 sha1이면 건너뜀).
-  4. 목록의 모든 행에 대해 manifest.tsv 를 쓰고 summary.json 으로 집계한다.
-
-usage:
-  python -I -X utf8 build/collect_cpk_banner_dump.py --pull
-  python -I -X utf8 build/collect_cpk_banner_dump.py --raw <가져온 폴더>
-  python -I -X utf8 build/collect_cpk_banner_dump.py --raw <폴더> --out-images <D> --out-dir <D>
-
-manifest.tsv 열: file  cpk  size  list_size  size_match  sha1  width  height  status
-status: ok / size_mismatch / bad_png / missing / missing:<기기 _log.tsv 상태>
-"""
 import argparse
 import hashlib
 import io
@@ -45,10 +23,8 @@ OBTAINED = ('ok', 'size_mismatch')
 MANIFEST_COLS = ['file', 'cpk', 'size', 'list_size', 'size_match', 'sha1', 'width', 'height', 'status']
 
 
-# ---------------------------------------------------------------- adb
 
 def run_adb(args, extra, **kw):
-    """adb 호출(인자 리스트). Git Bash의 /sdcard 경로 변환을 막는다."""
     env = dict(os.environ)
     env['MSYS_NO_PATHCONV'] = '1'
     cmd = ['adb']
@@ -62,7 +38,6 @@ def run_adb(args, extra, **kw):
 
 
 def extract_tar_bytes(data, dest, strip_prefix):
-    """tar 바이트에서 파일만 풀어 dest에 쓴다. strip_prefix는 앞 경로 접두사."""
     prefix = PurePosixPath(strip_prefix)
     dest = Path(dest)
     n = 0
@@ -108,7 +83,6 @@ def pull(args):
     print('[pull] run-as tar 완료 (%d개 파일)' % n)
 
 
-# ------------------------------------------------------------ 입력 읽기
 
 def resolve(p):
     p = Path(p)
@@ -137,7 +111,6 @@ def read_list(path):
 
 
 def read_device_log(raw):
-    """_log.tsv(이름, cpk, 크기, 상태)를 (name,cpk)와 name 키로 모은다."""
     log = {}
     for path in sorted(Path(raw).rglob('_log.tsv')):
         with path.open(encoding='utf-8', errors='replace', newline='') as fh:
@@ -156,10 +129,8 @@ def read_device_log(raw):
     return log
 
 
-# ------------------------------------------------------------- PNG 검사
 
 def png_info(path):
-    """(시그니처OK, width, height). IHDR이 없으면 폭/높이는 None."""
     with path.open('rb') as fh:
         head = fh.read(33)
     if len(head) < 8 or head[:8] != PNG_SIG:
@@ -178,7 +149,6 @@ def sha1_file(path):
 
 
 def match_rows(rows, by_name):
-    """행 인덱스 -> (원본 PNG 경로, 강제 cpk 또는 None)."""
     rows_by_name = defaultdict(list)
     for i, row in enumerate(rows):
         rows_by_name[row['file']].append(i)
@@ -194,7 +164,6 @@ def match_rows(rows, by_name):
             exact = [c for c in cands if c.stat().st_size == want]
             assign[i] = (exact[0] if exact else cands[0], None)
             continue
-        # 같은 이름이 여러 CPK에 있음: 크기로 출처를 고른다.
         used = set()
         for i in idxs:
             want = rows[i]['size']
@@ -205,12 +174,11 @@ def match_rows(rows, by_name):
                     assign[i] = (cand, None)
                     used.add(cand)
                     break
-        if not used:            # 둘 다 안 맞음
+        if not used:
             assign[idxs[0]] = (cands[0], '?')
     return assign
 
 
-# ------------------------------------------------------------ 출력
 
 def write_manifest(path, records):
     with path.open('w', encoding='utf-8', newline='\n') as fh:
@@ -261,7 +229,6 @@ def print_summary(summary, manifest_path, summary_path, copied, skipped):
     print('summary : %s' % summary_path)
 
 
-# ------------------------------------------------------------- main
 
 def main():
     ap = argparse.ArgumentParser(

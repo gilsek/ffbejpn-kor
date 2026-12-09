@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""2x3 2K grid preparation, slicing, and visual QA for 640x240 dungeon/event banners."""
 
 from __future__ import annotations
 
@@ -29,7 +28,7 @@ TIER1_SLICED_DIR = TIER1_DIR / "sliced"
 
 GRID_W, GRID_H = 2048, 1152
 COLS, ROWS = 2, 3
-CELL_W, CELL_H = GRID_W // COLS, GRID_H // ROWS  # 1024 x 384
+CELL_W, CELL_H = GRID_W // COLS, GRID_H // ROWS
 MAX_PASTE_W, MAX_PASTE_H = 960, 360
 BG_RGB = (34, 38, 46)
 GRID_RGB = (72, 80, 96)
@@ -254,7 +253,7 @@ def _prepare_1x3_grid(items: list[dict], jp_p: Path, guide_p: Path, meta_p: Path
         up_im = orig_im.resize((pw, ph), Image.Resampling.LANCZOS)
 
         ry, rh = row_ys[idx], row_hs[idx]
-        px = (cw - pw) // 2  # 64
+        px = (cw - pw) // 2
         py = ry + (rh - ph) // 2
         jp_canvas.alpha_composite(up_im, (px, py))
 
@@ -441,7 +440,7 @@ def cmd_prepare_1x3() -> None:
         up_im = orig_im.resize((pw, ph), Image.Resampling.LANCZOS)
 
         ry, rh = row_ys[idx], row_hs[idx]
-        px = (cw - pw) // 2  # 64
+        px = (cw - pw) // 2
         py = ry + (rh - ph) // 2
         jp_canvas.alpha_composite(up_im, (px, py))
 
@@ -507,7 +506,6 @@ def cmd_slice_1x3(ai_out_path: Path) -> None:
         name = cell["name"]
         ow, oh = tuple(cell["orig_size"])
         px, py, pw, ph = cell["paste_box"]
-        # Direct normalized crop from actual (aw, ah) -> single resize to (ow, oh)
         crop_box = (
             int(round(px / gw * aw)),
             int(round(py / gh * ah)),

@@ -1,5 +1,3 @@
-"""Hand fixes after the GalTransl name passes (2026-11-09): kanji Gemini left in a few values, 4 NPC names.
-usage: python -I translations/names-ko/manual_fixes.py"""
 import json
 from pathlib import Path
 HERE = Path(__file__).resolve().parent

@@ -1,4 +1,3 @@
-"""ARM64 xrefs: who BL/B's the given mangled symbols (and which function contains each call). usage: xref.py libgame.so sym..."""
 import sys, struct, bisect
 from elftools.elf.elffile import ELFFile
 sys.stdout.reconfigure(encoding='utf-8')

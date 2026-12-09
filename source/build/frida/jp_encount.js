@@ -1,9 +1,3 @@
-// jp_encount.js — exploration random encounters (2026-11-10), with jp_compat.install_encount.
-//
-// MapManager::checkEncountFiled(field) asks EncountInfoList::checkEnable(field, group, n) with
-// n = EncountLogList::getEncountNum(field, group) = how many times this group was met in this mission. The real
-// tables listed a row per n; the engine sends one row (h4Sjf96p = 0) per field and group, so n is pinned to 0
-// and a group can be met again.
 (function () {
   const TAG = 'ENCOUNT';
   function log(s) { try { note(TAG + ' ' + s); } catch (e) { console.log(TAG + ' ' + s); } }

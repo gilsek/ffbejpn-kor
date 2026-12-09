@@ -1,17 +1,3 @@
-// jp_orientation.js — keep the game's GL view in step with the window size (2026-11-09).
-//
-// Large-screen Android does not rotate the display for a portrait-locked app: launched while the tablet is in
-// landscape, Lapis runs letterboxed (window 1471x1840 on the TB373FU). Turning the tablet upright then grows the window
-// to 1840x2944 and Cocos2dxRenderer calls nativeOnSurfaceChanged, but cocos2d-x only applied the size once
-// (nativeInit), so the game kept drawing into the old 1471x1840 frame and touches were mapped with the old scale.
-// Fix: after every surface change whose size differs from the GL view frame, set the new frame size and re-run the
-// design-resolution update (same design size and policy the game chose), which also resets the viewport/projection.
-//
-// Offsets from JP 11.0.0 libgame.so (unchanged original, exports present):
-//   GLView::setFrameSize(float,float)        stores _screenSize at +0x24 (design size +0x2c kept unless zero)
-//   GLView::setDesignResolutionSize(...)     _designResolutionSize +0x2c, _resolutionPolicy +0x68,
-//                                            tail-calls GLView::updateDesignResolutionSize()
-//   Director::setViewport()                  _openGLView at Director +0x110
 (function () {
   const TAG_ORIENT = 'ORIENT';
   function log(s) { try { note(TAG_ORIENT + ' ' + s); } catch (e) { console.log(TAG_ORIENT + ' ' + s); } }

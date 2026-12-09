@@ -1,4 +1,3 @@
-"""dis.py <libgame.so> <symbol substring>...  : disassemble exported functions, resolve PLT calls and string literals."""
 import sys, re, capstone
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection

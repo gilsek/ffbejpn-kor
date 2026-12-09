@@ -1,6 +1,3 @@
-// jp_vc_guard.js — 비전 카드 강화 시 UserVisionCardInfo 소멸 후 참조(SIGILL at _ZTSN7cocos2d3RefE) 방지.
-//
-// libgame.so sha256 54ef0fe9a5c160254654a741bd8a3791e83bac80f7ece8c806af589e8fa1184e (JP 11.0.0 arm64).
 (function () {
   const TAG = 'VCGUARD';
   function log(s) {
@@ -50,7 +47,6 @@
     const objectForKey = new NativeFunction(addrs.objectForKey, 'pointer', ['pointer', 'pointer']);
     const refRetain = new NativeFunction(addrs.retain, 'void', ['pointer']);
 
-    // (A) UserVisionCardInfoList::updateObject: 제자리(in-place) 갱신으로 기존 객체 소멸 방지
     Interceptor.replace(addrs.updateObject, new NativeCallback(function (listPtr, newCard) {
       if (newCard.isNull()) return;
       calcUserVcStatus(listPtr, newCard);
@@ -66,7 +62,6 @@
       }
     }, 'void', ['pointer', 'pointer']));
 
-    // (B) UserVisionCardInfoList::addUserVcObject: 카드 객체 refcount 1회 추가 보호
     Interceptor.attach(addrs.addUserVcObject, {
       onEnter: function (args) {
         const card = args[1];
@@ -76,7 +71,6 @@
       },
     });
 
-    // (C) UserVisionCardInfoResponse::UserVisionCardInfoResponse(): m_mode=1로 강제해 removeAllObjects 방지
     Interceptor.attach(addrs.respC1, {
       onEnter: function (args) {
         this.self = args[0];
@@ -88,7 +82,6 @@
       },
     });
 
-    // (D) VisionCardMixMainScene::setLayoutBaseCard: baseCard 포인터 및 vptr 검증/복구
     Interceptor.attach(addrs.setLayoutBaseCard, {
       onEnter: function (args) {
         const scene = args[0];

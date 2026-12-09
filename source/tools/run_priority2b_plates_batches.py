@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Batch Priority 2-B pipeline: remaining normal-size A_label_overlay plates, badges & icons (261 targets).
-
-Breakdown of the 261 targets in Sheet 18 p1..p4:
-  - 33 Already clean & verified (28 largebutton*_label + titlebutton_label_info + unit_awakening_unique_* + rank)
-  - 68 Local deterministic 4x vector / template synthesis (19 gacha_boxtab, 9 quest warning, 8 red unavailable,
-       17 pure/strip labels, 15 separable icon/frame badges)
-  - 160 AI 4x4 grid batches (`p2b_grid_01`..`p2b_grid_10`, 16 cells each) with ghost-free plate/icon slicing
-"""
 
 from __future__ import annotations
 
@@ -77,7 +69,6 @@ ALREADY_CLEAN_33 = {
 }
 
 LOCAL_SYNTH_68 = [
-    # 19 gacha box tabs (red_2_1 already done in P1)
     "gacha_boxtab_green_1_1.png", "gacha_boxtab_green_1_2.png",
     "gacha_boxtab_green_2_1.png", "gacha_boxtab_green_2_2.png",
     "gacha_boxtab_green_3_1.png", "gacha_boxtab_green_3_2.png",
@@ -88,23 +79,19 @@ LOCAL_SYNTH_68 = [
     "gacha_boxtab_red_3_1.png", "gacha_boxtab_red_3_2.png",
     "gacha_boxtab_red_4_1.png", "gacha_boxtab_red_4_2.png",
     "gacha_boxtab_red_5_1.png", "gacha_boxtab_red_5_2.png",
-    # 9 quest warning triangle labels
     "quest_limit.png", "quest_unit_limit2.png",
     "quest_unavailable_ability.png", "quest_unavailable_attack.png",
     "quest_unavailable_item.png", "quest_unavailable_limit.png",
     "quest_unavailable_magic.png", "quest_unavailable_special.png",
     "quest_unavailable_summon.png",
-    # 8 battle red unavailable labels
     "attackonly.png", "lack_limit.png", "lack_mp.png", "lack_summon.png",
     "notfriend.png", "od_limit.png", "silence.png", "unavailable_summon.png",
-    # 17 pure / strip text labels
     "common_label_shiftoff.png", "dic_totalkillnum.png", "home_text_monthlypass.png",
     "mypage_stamina_gauge.png", "rb_medalnum.png", "spd_time_day.png",
     "sq_label_episode1.png", "sq_label_quest1.png", "sq_label_quest2.png",
     "thenumberof_area.png", "thenumberof_stage.png", "unit_chara_label_activeskill2.png",
     "unit_ff3.png", "unit_ffreisiki.png", "unit_label_activeskill.png",
     "unit_label_limit_break.png", "unit_lvup_info.png",
-    # 15 separable icon/frame badges
     "explore_bn_lock_openlabel.png", "spd_bn_lock_openlabel.png",
     "eg_base_number_of_materials.png", "gacha_select_ticketbg.png",
     "quest_point_bg.png", "quest_ranking_bg.png",
@@ -185,9 +172,7 @@ P2B_KO_OVERRIDE: dict[str, str] = {
     "unit_notequipped.png": "전용 장비\n미장착",
 }
 
-# 10 visually grouped 4x4 grids (160 items total)
 P2B_SHEET_SPECS: list[tuple[str, int, int, list[str]]] = [
-    # 01: Balloons & battle headlines (16)
     ("p2b_grid_01", 4, 4, [
         "ballon_limited_half_1.png", "ballon_limited_half_2.png",
         "balloon_half.png", "balloon_half_1.png",
@@ -198,7 +183,6 @@ P2B_SHEET_SPECS: list[tuple[str, int, int, list[str]]] = [
         "battle_buff_list_headline_6.png", "battle_buff_list_headline_8.png",
         "battle_buff_list_headline_9.png", "battle_buff_list_headline_10.png",
     ]),
-    # 02: Explore, Battle/Tower plates & Friend Performance (16)
     ("p2b_grid_02", 4, 4, [
         "battle_baloon_lbselect.png", "battle_chain_damage_mag_bg.png",
         "battle_multipleparty_replace_choosing.png",
@@ -209,7 +193,6 @@ P2B_SHEET_SPECS: list[tuple[str, int, int, list[str]]] = [
         "explore_bonus_value_3.png", "explore_txt_exploring.png",
         "multipleparty_sortieunit_plate.png", "multipleparty_waitunit_plate.png",
     ]),
-    # 03: Explore party/place/time + Friend support/performance (16)
     ("p2b_grid_03", 4, 4, [
         "explore_party.png", "explore_party1.png",
         "explore_party2.png", "explore_party3.png",
@@ -220,7 +203,6 @@ P2B_SHEET_SPECS: list[tuple[str, int, int, list[str]]] = [
         "friend_performance_training1.png", "friend_performance_training2.png",
         "friend_support_enemy1st.png", "friend_support_enemy2nd.png",
     ]),
-    # 04: Friend support/lv + Gacha info plates & balloons (16)
     ("p2b_grid_04", 4, 4, [
         "friend_support_event1st.png", "friend_support_event2nd.png",
         "friend_support_favorite.png", "friendlv_lvbg.png",
@@ -231,7 +213,6 @@ P2B_SHEET_SPECS: list[tuple[str, int, int, list[str]]] = [
         "gacha_ex_ticketinfo_1.png", "gacha_ex_ticketinfo_2.png",
         "gacha_info_1.png", "gacha_info_2.png",
     ]),
-    # 05: Gacha tickets/stamp + Home icons (16)
     ("p2b_grid_05", 4, 4, [
         "gacha_lapisticketinfo_1.png", "gacha_lapisticketinfo_2.png",
         "gacha_selectticketinfo.png", "gacha_stepup_plate.png",
@@ -242,7 +223,6 @@ P2B_SHEET_SPECS: list[tuple[str, int, int, list[str]]] = [
         "home_icon_darkvisions_2.png", "home_icon_darkvisionsabyss.png",
         "home_icon_limitedshop.png", "home_icon_monthlypass.png",
     ]),
-    # 06: Home icons/submenu + Mission + Quest ranks + RunningEvent (16)
     ("p2b_grid_06", 4, 4, [
         "home_icon_monthlypass_2.png", "home_icon_news.png",
         "home_icon_ultimania.png", "home_submenu_mail_off.png",
@@ -253,7 +233,6 @@ P2B_SHEET_SPECS: list[tuple[str, int, int, list[str]]] = [
         "quest_text_rank_bronz.png", "quest_text_rank_crystal.png",
         "sq_complete.png", "sq_current.png",
     ]),
-    # 07: Shop badges/info + Unit badges/campaigns (16)
     ("p2b_grid_07", 4, 4, [
         "shop_bonus_limited.png", "shop_bonus_limitedfirstpress.png",
         "shop_bonus_limitedonceaday.png", "shop_bonus_limitedtimeoffer.png",
@@ -264,7 +243,6 @@ P2B_SHEET_SPECS: list[tuple[str, int, int, list[str]]] = [
         "unit_badge_rb_unitbonus2.png", "unit_bonds_releasecondition.png",
         "unit_campaign_expup.png", "unit_campaign_expup_mini.png",
     ]),
-    # 08: Unit plates/stamps + Skinoff (16)
     ("p2b_grid_08", 4, 4, [
         "unit_campaign_gilhalf.png", "unit_campaign_gilhalf_mini.png",
         "unit_equipment_limit.png", "unit_formation_limit.png",
@@ -275,7 +253,6 @@ P2B_SHEET_SPECS: list[tuple[str, int, int, list[str]]] = [
         "skinoff2.png", "party_save_icon1.png",
         "party_save_icon2.png", "moogleking_icon2.png",
     ]),
-    # 09: 104x104 Icon buttons Group 1 (16)
     ("p2b_grid_09", 4, 4, [
         "paladia_icon1.png", "paladia_icon2.png",
         "playerinfo_icon1.png", "playerinfo_icon2.png",
@@ -286,7 +263,6 @@ P2B_SHEET_SPECS: list[tuple[str, int, int, list[str]]] = [
         "rb_colosseum_icon1.png", "rb_colosseum_icon2.png",
         "rb_point_icon1.png", "rb_point_icon2.png",
     ]),
-    # 10: 104x104 Icon buttons Group 2 (16)
     ("p2b_grid_10", 4, 4, [
         "rule_icon1.png", "rule_icon2.png",
         "settingequipment_icon1.png", "settingequipment_icon2.png",
@@ -473,7 +449,6 @@ def _render_vector_text(
 
 
 def _sample_gradient_rgb(im: Image.Image, x0: int = 0) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
-    """Sample clean top/bot foreground glyph RGB from JP original."""
     arr = np.array(im.convert("RGBA"))[:, x0:, :]
     bright = (arr[:, :, 3] > 200) & (arr[:, :, :3].max(axis=2) > 130)
     ys, _ = np.where(bright)
@@ -489,7 +464,6 @@ def _sample_gradient_rgb(im: Image.Image, x0: int = 0) -> tuple[tuple[int, int, 
 
 
 def _inpaint_inner_box(arr: np.ndarray, x0: int, y0: int, x1: int, y1: int, sample_cols: list[int]) -> np.ndarray:
-    """Reconstruct horizontally uniform plate interior row-by-row from clean side columns."""
     out = arr.copy()
     clean_strip = arr[y0:y1, sample_cols, :]
     row_med = np.median(clean_strip, axis=1).astype(np.uint8)
@@ -498,7 +472,6 @@ def _inpaint_inner_box(arr: np.ndarray, x0: int, y0: int, x1: int, y1: int, samp
 
 
 def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, unit_rev: dict) -> None:
-    """Deterministically synthesize all 68 local template/vector sprites and pin to manifest."""
     count = 0
 
     def _pin(fn: str, im: Image.Image, ko: str, origin: str = "p2b_local_vector") -> None:
@@ -508,7 +481,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         P1.update_manifest_file(manifest, fn, dst, ko, origin)
         count += 1
 
-    # 1. 19 Gacha box tabs
     for fn in LOCAL_SYNTH_68:
         if not fn.startswith("gacha_boxtab_"):
             continue
@@ -542,7 +514,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
             base.alpha_composite(txt, (0, 0))
             _pin(fn, base, ko, "p2b_boxtab_vector")
 
-    # 2. 9 Quest warning triangle labels (preserve left triangle x<25 and exact top/bot RGB gradient)
     quest_9 = [fn for fn in LOCAL_SYNTH_68 if fn.startswith(("quest_limit", "quest_unit_limit", "quest_unavailable_"))]
     for fn in quest_9:
         jp = R.resolve_jp_image(fn, cat_by_name.get(fn)).convert("RGBA")
@@ -578,7 +549,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         out.alpha_composite(txt, (x0 + tri.width + 2, (h - txt.height) // 2))
         _pin(fn, out, ko, "p2b_quest_vector")
 
-    # 3. 8 Battle red unavailable overlay labels
     red_8 = ["attackonly.png", "lack_limit.png", "lack_mp.png", "lack_summon.png", "notfriend.png", "od_limit.png", "silence.png", "unavailable_summon.png"]
     for fn in red_8:
         jp = R.resolve_jp_image(fn, cat_by_name.get(fn)).convert("RGBA")
@@ -605,12 +575,9 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         )
         _pin(fn, out, ko, "p2b_red_unavailable_vector")
 
-    # 4. 17 Pure / strip text labels
-    # 4a. unit_ff3.png -> exact white FF III from jp_orig
     jp_ff3 = R.resolve_jp_image("unit_ff3.png", cat_by_name.get("unit_ff3.png")).convert("RGBA")
     _pin("unit_ff3.png", jp_ff3, "FFIII", "p2b_jp_keep_en")
 
-    # 4b. mypage_stamina_gauge.png (250x28): keep right empty gauge box x >= 47
     jp_sg = R.resolve_jp_image("mypage_stamina_gauge.png", cat_by_name.get("mypage_stamina_gauge.png")).convert("RGBA")
     sg_arr = np.array(jp_sg)
     sg_arr[:, :47, :] = 0
@@ -642,7 +609,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
     ]
     for fn, ko, fpx, top_c, bot_c, st_c, spx in pure_15_specs:
         jp = R.resolve_jp_image(fn, cat_by_name.get(fn)).convert("RGBA")
-        # For sq_label_*keep subtle dark strip or transparent clean vector
         out = _render_vector_text(
             ko, jp.width, jp.height,
             font_px=fpx, top_rgb=top_c, bot_rgb=bot_c, stroke_rgb=st_c, stroke_px=spx,
@@ -650,8 +616,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         )
         _pin(fn, out, ko, "p2b_pure_vector")
 
-    # 5. 15 Separable icon/frame badges
-    # 5a. explore_bn_lock_openlabel (340x46) & spd_bn_lock_openlabel (370x50)
     for fn, keep_x, end_x, ko in [
         ("explore_bn_lock_openlabel.png", 103, 298, "으로 개방할 수 있습니다"),
         ("spd_bn_lock_openlabel.png", 118, 328, "으로 개방할 수 있습니다"),
@@ -659,7 +623,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         jp = R.resolve_jp_image(fn, cat_by_name.get(fn)).convert("RGBA")
         arr = np.array(jp)
         w, h = jp.size
-        # Keep top/bottom silver rails 100% intact; fill ONLY interior text rows [14:h-8] per column from clean row y=10
         row_clean = np.median(arr[9:13, keep_x:end_x, :], axis=0).astype(np.uint8)
         arr[14 : h - 8, keep_x:end_x, :] = row_clean[None, :, :]
         base = Image.fromarray(arr, "RGBA")
@@ -671,7 +634,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         base.alpha_composite(txt, (keep_x + 2, 0))
         _pin(fn, base, ko, "p2b_lock_banner_vector")
 
-    # 5b. eg_base_number_of_materials.png (226x36): keep right '/' & dark strip, replace x=12..140
     jp_eg = R.resolve_jp_image("eg_base_number_of_materials.png", cat_by_name.get("eg_base_number_of_materials.png")).convert("RGBA")
     arr_eg = np.array(jp_eg)
     clean_eg = np.median(arr_eg[:, 128:150, :], axis=1).astype(np.uint8)
@@ -685,7 +647,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
     out_eg.alpha_composite(txt_eg, (10, 0))
     _pin("eg_base_number_of_materials.png", out_eg, "필요 소재", "p2b_strip_vector")
 
-    # 5c. gacha_select_ticketbg.png (224x60)
     jp_gs = R.resolve_jp_image("gacha_select_ticketbg.png", cat_by_name.get("gacha_select_ticketbg.png")).convert("RGBA")
     arr_gs = np.array(jp_gs)
     gap1 = np.median(arr_gs[:, 150:160, :], axis=1).astype(np.uint8)
@@ -705,7 +666,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
     ), (160, 0))
     _pin("gacha_select_ticketbg.png", out_gs, "필요 티켓 수 / 장", "p2b_strip_vector")
 
-    # 5d. quest_point_bg.png & quest_ranking_bg.png (306x58)
     for fn, ko in [("quest_point_bg.png", "개인 달성 pt"), ("quest_ranking_bg.png", "현재 순위")]:
         jp = R.resolve_jp_image(fn, cat_by_name.get(fn)).convert("RGBA")
         arr = _inpaint_inner_box(np.array(jp), 12, 10, 166, 48, list(range(175, 255)))
@@ -718,7 +678,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         out.alpha_composite(txt, (12, 0))
         _pin(fn, out, ko, "p2b_plate_vector")
 
-    # 5e. mission_plate_challenge_perioddisplay.png & _upper_limit.png (248x32)
     for fn, ko in [
         ("mission_plate_challenge_perioddisplay.png", "기간 한정"),
         ("mission_plate_challenge_upper_limit.png", "상한 변경"),
@@ -734,7 +693,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         out.alpha_composite(txt, (10, 0))
         _pin(fn, out, ko, "p2b_plate_vector")
 
-    # 5f. unit_bondsup.png (112x48), unit_def_limitup_s.png (128x48), unit_mp_limitup_s.png (128x48)
     for fn, ax_cx, bot_col, ko in [
         ("unit_bondsup.png", 86, (96, 224, 198), "트러스트 UP!!"),
         ("unit_def_limitup_s.png", 100, (130, 210, 255), "방어 상한 UP!!"),
@@ -743,7 +701,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         jp = R.resolve_jp_image(fn, cat_by_name.get(fn)).convert("RGBA")
         w, h = jp.size
         out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        # Draw clean 4x-antialiased glowing upward lime-green arrow on right side (zero UP!! JP ghost)
         s_arrow = Image.new("RGBA", (w * 4, h * 4), (0, 0, 0, 0))
         ad = ImageDraw.Draw(s_arrow)
         cx, cy_top, cy_bot = ax_cx * 4, 4 * 4, (h - 4) * 4
@@ -766,7 +723,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         out.alpha_composite(txt, (0, 0))
         _pin(fn, out, ko, "p2b_arrow_badge_vector")
 
-    # 5g. unit_list_skin.png (26x26): preserve glossy blue circle rim, render centered white '스킨'
     jp_sk = R.resolve_jp_image("unit_list_skin.png", cat_by_name.get("unit_list_skin.png")).convert("RGBA")
     arr_sk = np.array(jp_sk)
     yy, xx = np.ogrid[:26, :26]
@@ -781,7 +737,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
     ), (0, 0))
     _pin("unit_list_skin.png", out_sk, "스킨", "p2b_badge_vector")
 
-    # 5h. battle_icon_buff_{magic,mind} & battle_icon_debuff_defense_2 (36x36)
     for fn, ko, fill_col, st_col in [
         ("battle_icon_buff_magic.png", "마", (10, 74, 42, 255), (0, 42, 18)),
         ("battle_icon_buff_mind.png", "정", (10, 74, 42, 255), (0, 42, 18)),
@@ -789,7 +744,6 @@ def _synthesize_local_68(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
     ]:
         jp = R.resolve_jp_image(fn, cat_by_name.get(fn)).convert("RGBA")
         arr = np.array(jp)
-        # Clear bright white JP character inside left shield [x=4..20, y=6..28]
         bright_char = (arr[:, :, 0] > 165) & (arr[:, :, 1] > 165) & (arr[:, :, 2] > 155)
         zone = np.zeros((36, 36), dtype=bool)
         zone[6:29, 3:21] = True
@@ -934,19 +888,14 @@ def prepare_all() -> None:
 
 
 def _extract_semi_transparent_plate(crop_rgb: np.ndarray, jp_arr: np.ndarray) -> Image.Image:
-    """Apply JP outer border alpha + smoothed base plate interior alpha + opaque foreground text alpha."""
     jp_a = jp_arr[:, :, 3].copy()
-    # Compute smooth baseline plate interior alpha by morphological opening/minimum away from opaque text strokes
     bg_a = cv2.erode(jp_a, np.ones((11, 11), np.uint8))
-    # Combine: near outer border keep jp_a, inside keep at least bg_a
-    # Detect foreground KO text/stroke pixels where crop_rgb differs significantly from local smooth background
     med_rgb = cv2.medianBlur(crop_rgb, 15).astype(np.float32)
     diff = np.linalg.norm(crop_rgb.astype(np.float32) - med_rgb, axis=2)
     fg = diff > 22.0
     fg = cv2.dilate(fg.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
 
     out_a = bg_a.copy()
-    # Outer edge band (within 4px of jp_a > 10 transition) preserves jp_a
     outside = (jp_a <= 12)
     edge_band = cv2.dilate(outside.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
     edge_band = edge_band & (jp_a > 12)
@@ -967,13 +916,11 @@ def extract_p2b_sprite(
     jp_arr = np.array(jp)
     jp_w, jp_h = jp.size
 
-    # runningevent_magiccircle.png는 소환진 무늬 때문에 이 배치에서 제외한다(slice_completed의 건너뛰기 참고).
 
     if kind == "effect":
         return P1.extract_sprite_generic(fn, cell_rgb, paste_box_rel, jp, "effect")
 
     if kind == "icon_caption":
-        # Lock upper icon cleanly without ghost JP alpha below cut_ratio
         ch, cw = cell_rgb.shape[:2]
         border_pixels = np.concatenate([
             cell_rgb[:10, :40].reshape(-1, 3),
@@ -1057,7 +1004,6 @@ def extract_p2b_sprite(
             base_arr[cut_y + use_h :, :, :] = 0
         return Image.fromarray(base_arr, "RGBA")
 
-    # plate mode: direct paste_box resize + optional JP locks & ghost-free alpha
     crop_rgb = np.array(
         Image.fromarray(cell_rgb[py : py + nh, px : px + nw]).resize((jp_w, jp_h), Image.Resampling.LANCZOS).convert("RGB")
     )
@@ -1107,8 +1053,6 @@ def slice_completed() -> None:
         for cell in meta_doc["cells"]:
             fn = cell["name"]
             if fn == "runningevent_magiccircle.png":
-                # 소환진 무늬가 핵심인 그림이라 AI 시트로 덮으면 평판+`까지`만 남아 손상된다(2026-11-17 재발).
-                # translations/ui-ko/sprites/labels/runningevent_magiccircle.png(git HEAD 복구본)를 그대로 둔다.
                 continue
             gx0, gy0, gcw, gch = cell["cell_box"]
             px, py, nw, nh = cell["paste_box"]

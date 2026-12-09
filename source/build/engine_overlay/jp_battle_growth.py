@@ -1,22 +1,3 @@
-"""Post-battle LB EXP, Trust Mastery (TMR), and Trust Bonus drop for JP 11.0.0.
-
-Installed by jp_compat.install(server). Rules mirror lapis-server's battle_growth.py / nv_ex.py
-and libgame.so's ResultUnitExpScene / UserUnitLvInfo::setupParams:
-  * LB EXP per battle: NRG * 100 (raid orbs * 250, Item World floors * 125).
-  * Trust (TMR): 30% chance per cleared battle for each ordinary party unit to gain 1%
-    (need // 100, i.e. 10 of 1000). Reaching 100% grants the TMR reward once.
-  * Trust bonus drop: independent per-unit probability of (tmr / need) * 10% for an extra
-    copy of one battle drop (kinds 20/21/22), credited to inventory and added to 09HRWXDf.
-  * Result screen fields:
-      - Qic38SuC: 15-field before/after unit stats with field 9 = TMR, 10 = LbLv,
-        11 = LbExp, 12 = gained EXP (0 if unchanged), 14 = STMR.
-      - A90DrNfp: "<userUnitId>:<lbExpUsed>,..." read by ResultUnitExpScene::setLbExp.
-      - 87eBbJsL / PmI3Ta5U: Friend Lv quest GIL % / unit EXP % (MissionResultInfoBase
-        kind 31/98 id 21), and the echoed kcb0tsM6/16LQuC5r are boosted to match the credit.
-
-The upstream engine (ffbe_offline_modfix) is not edited; install() wraps
-ffbe_battle._lv_half and ffbe_battle._credit_mission_rewards in place.
-"""
 from __future__ import annotations
 
 import json
@@ -37,7 +18,6 @@ _installed = False
 
 
 def _lb_steps(lb_id: str) -> dict[int, int]:
-    """Load and cache F_LIMITBURST_LV_MST as {lb_id: {level: exp_needed}}."""
     global _LB_TABLE
     if _LB_TABLE is None:
         import player_state as ps
@@ -56,7 +36,6 @@ def _lb_steps(lb_id: str) -> dict[int, int]:
 
 
 def lb_exp_for_mission(mission: dict | None) -> int:
-    """Return the LB EXP each party unit earns for clearing `mission`."""
     if not isinstance(mission, dict) or not mission:
         return 0
     raw_cost = str(mission.get('B6kyCQ9M') or '0')
@@ -71,7 +50,6 @@ def lb_exp_for_mission(mission: dict | None) -> int:
 
 
 def give_unit_lb(unit: dict, amount: int) -> int:
-    """Credit up to `amount` LB EXP to `unit`, respecting max LB level. Returns EXP used."""
     if not isinstance(unit, dict) or int(amount or 0) <= 0:
         return 0
     import player_state as ps
@@ -103,7 +81,6 @@ def give_unit_lb(unit: dict, amount: int) -> int:
 
 
 def gain_unit_trust(player, unit: dict, rng=None) -> tuple[int, list[dict]]:
-    """With TRUST_CHANCE, add TRUST_PERCENT% TMR to an ordinary unit and grant its TMR item once."""
     if player is None or not isinstance(unit, dict):
         return 0, []
     rng = rng or _RNG
@@ -150,7 +127,6 @@ def gain_unit_trust(player, unit: dict, rng=None) -> tuple[int, list[dict]]:
 
 
 def party_bonus_chance(player, party_units: list[dict]) -> float:
-    """Combined probability that at least one party unit triggers a trust bonus drop."""
     if player is None:
         return 0.0
     none_prob = 1.0
@@ -186,7 +162,6 @@ def _parse_bonus_choices(drops_csv: str) -> list[tuple[int, int, int]]:
 
 
 def add_bonus_drop(player, party_units: list[dict], spec: dict, drops_csv: str, rng=None) -> dict | None:
-    """Roll for an extra copy of one battle drop and reflect it in both inventory and 09HRWXDf."""
     if player is None or not isinstance(spec, dict):
         return None
     rng = rng or _RNG
@@ -233,7 +208,6 @@ def _unit_trust_points(unit: dict) -> tuple[int, int]:
 
 
 def _lv_half(level, exp, stats, lb_level, lb_exp, tmr=0, stmr=0, gained=None) -> str:
-    """15-field Qic38SuC half compatible with 5-arg callers; exposes TMR (9) and STMR (14)."""
     gained_val = exp if gained is None else gained
     s_list = list(stats or [])
     if len(s_list) < 6:
@@ -277,19 +251,12 @@ def _snapshot_party(player, party_ids: list[str]) -> dict[str, dict]:
 
 
 def _pct_apply(raw, pct: int) -> int | None:
-    """floor(raw * (100 + pct) / 100) for a non-negative digit string, else None."""
     if raw is None or not str(raw).isdigit():
         return None
     return int(raw) * (100 + int(pct)) // 100
 
 
 def _boost_mission_end(plaintext: str, gil_pct: int, exp_pct: int):
-    """Return (plaintext_to_credit, boosted_gil, boosted_exp).
-
-    Boosts `Wdi3MAs2` (gil) and `S4U09svH` (unit EXP) inside MissionEndRequest's
-    `09HRWXDf` row before `_credit_mission_rewards` reads it, so ONE boosted value
-    reaches both the save and the reply. Other end requests pass through untouched.
-    """
     try:
         req = json.JSONDecoder().raw_decode(plaintext)[0]
     except Exception:  # noqa: BLE001
@@ -313,7 +280,6 @@ def _boost_mission_end(plaintext: str, gil_pct: int, exp_pct: int):
 
 
 def install(server=None):
-    """Wrap ffbe_battle._lv_half and ffbe_battle._credit_mission_rewards."""
     global _installed
     if _installed:
         return
@@ -434,7 +400,7 @@ def install(server=None):
                     cur = row.get('16LQuC5r')
                     val = boosted_gil
                     if cur is not None and str(cur).isdigit():
-                        val = max(val, int(cur))   # Chamber of Riches floors at the mission base
+                        val = max(val, int(cur))
                     row['16LQuC5r'] = str(val)
 
             if changed:

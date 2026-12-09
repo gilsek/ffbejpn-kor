@@ -1,20 +1,3 @@
-"""Text-only erase masks from OCR text boxes (2026-11-10).
-
-The auto mask of tools/lama_erase.py takes every bright / high-contrast pixel, so on icons with art behind the text it
-covers the art too. Here the OCR text detector (PP-OCRv4 det, bundled with rapidocr_onnxruntime) finds the text boxes,
-and the mask is the stroke mask *inside those boxes only*.
-
-  python -I -X utf8 tools/ocr_text_mask.py --in build/out/sprite_work/in --list names.txt --out <mask dir> --report <json>
-
-Each sprite is also classified for the erase route:
-  local   flat button / tab (opaque pixels fill >= --fill of the bounding box) -> LaMa (lama_erase.py --mask <dir>)
-  gemini  icon with art behind the text (rounded / ornament outline, fill < --fill) -> wait for the Gemini quota
-  label   transparent text-only label -> nothing to erase: clear it and draw the Korean text
-Calibrated on 14 sprites judged by eye (2026-11-10): tabs/buttons fill 0.94-0.95, art icons 0.75-0.85; LaMa smears the
-ornament frame of art icons, and the 'busy' gradient score did not separate the two (kept in the report only).
-  none    no text box found (mask left empty, sprite not touched)
-Only the detector is used (no recognition), so rapidocr's yaml config is never read.
-"""
 import argparse, json, sys, types
 from pathlib import Path
 
@@ -22,7 +5,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-sys.modules.setdefault('yaml', types.ModuleType('yaml'))      # rapidocr imports yaml at module level; det does not use it
+sys.modules.setdefault('yaml', types.ModuleType('yaml'))
 from rapidocr_onnxruntime.ch_ppocr_det import TextDetector     # noqa: E402
 import rapidocr_onnxruntime as R                                # noqa: E402
 
@@ -44,9 +27,9 @@ def boxes_of(det, rgba):
     a = rgba[:, :, 3:4].astype(np.float32) / 255
     comp = (rgba[:, :, :3] * a + np.array(BG) * (1 - a)).astype(np.uint8)
     h, w = comp.shape[:2]
-    s = max(1, int(np.ceil(64 / min(h, w))))                    # tiny sprites: upscale so the detector sees the text
+    s = max(1, int(np.ceil(64 / min(h, w))))
     img = cv2.resize(comp, (w * s, h * s), interpolation=cv2.INTER_CUBIC) if s > 1 else comp
-    pad = 16                                                    # text touching the edge is missed without a margin
+    pad = 16
     img = cv2.copyMakeBorder(img, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=BG)
     b, _ = det(cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
     if b is None:
@@ -55,7 +38,6 @@ def boxes_of(det, rgba):
 
 
 def busy(rgba, region, text):
-    """Background complexity right around the text: mean local gradient of the non-text opaque pixels in a ring."""
     ring = (cv2.dilate(region, np.ones((9, 9), np.uint8)) > 0) & ~(cv2.dilate(text, np.ones((5, 5), np.uint8)) > 0)
     ring &= rgba[:, :, 3] > 200
     if ring.sum() < 30:
@@ -75,7 +57,7 @@ def make(det, rgba, grow=3, fill_thr=0.9, name=''):
     if not qs:
         info['route'] = 'none'
         return region, info
-    region = cv2.dilate(region, np.ones((5, 5), np.uint8))       # box edges are tight: 2 px margin for the glow
+    region = cv2.dilate(region, np.ones((5, 5), np.uint8))
     strokes = auto_mask(rgba, grow=0, border=0)
     text = cv2.bitwise_and(strokes, region)
     mask = cv2.bitwise_and(cv2.dilate(text, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * grow + 1,) * 2)), region)

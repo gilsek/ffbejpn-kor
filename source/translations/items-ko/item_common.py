@@ -1,4 +1,3 @@
-"""아이템 계열 표·참조 범위·번역 입출력의 공통 계약."""
 import hashlib
 import json
 import re
@@ -13,7 +12,6 @@ import name_coverage as N
 
 HERE = Path(__file__).resolve().parent
 PROJECT = ROOT / 'build/out/items_gt'
-# 검색용 cnLF6Cz1은 별도 가나 번역 대신 해당 행의 표시 이름을 사용한다.
 SPECS = {
     'F_ITEM_MST': ('tL6G9egd', ['G4L0YIB2']),
     'F_ITEM_EXPLAIN_MST': ('tL6G9egd', ['T7aEx3Mj', 'VC9F3eJn']),
@@ -48,7 +46,6 @@ def raw_numbers(text):
 
 
 def numbers(text):
-    """일본어 차수 표기와 전각 숫자는 같은 값의 아라비아 숫자로 비교한다."""
     text = unicodedata.normalize('NFKC', text)
     text = re.sub(r'FF\s*영식', 'FF0式', text)
     text = text.replace('ゼロ式', '0式').replace('제로식', '0式')
@@ -118,8 +115,6 @@ def load_tables():
 
 
 def references(tables):
-    # GiBvPK84=마법 ID 목록, t42Xb3jV=어빌리티 ID 목록.
-    # 첫 마테리아 라이브라 10010, HP+10% 100010을 각각 실제 마법/기술 기본키와 대조했다.
     magic, ability = set(), set()
     for table in ('F_EQUIP_ITEM_MST', 'F_MATERIA_MST'):
         for row in tables[table][2]:
@@ -154,8 +149,6 @@ def rid(source):
 
 
 def clean(text):
-    # 네이티브 JSON 리더는 이스케이프된 큰따옴표/역슬래시를 지원하지 않는다.
-    # 아이템 본문은 전투 명령과 다르므로 쉼표·콜론 구분자는 강제 치환하지 않는다.
     text = text.replace('"', '”').replace('\\', '＼')
     return text.replace('\r\n', '<br>').replace('\n', '<br>').replace('\r', '<br>')
 
@@ -168,7 +161,6 @@ def _skill_layer():
 
 
 def skill_overlay(table,source):
-    """기술 전체 적용 후 아이템을 재생성해도 같은 기술 표를 되돌리지 않는다."""
     tables,patches=_skill_layer()
     if table not in patches:return {}
     assert hashlib.sha256(source.read_bytes()).hexdigest()==tables[table]['sha256']

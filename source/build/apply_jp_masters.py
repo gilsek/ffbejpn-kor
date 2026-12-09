@@ -1,8 +1,3 @@
-"""Overwrite engine mst_decoded tables with the JP live masters (decoded with the Global libgame keys).
-
-usage: python -I build/apply_jp_masters.py F_CHALLENGE_MST [F_SHOP_MST ...]
-Global originals are kept once as <name>.ndjson.global.
-"""
 import io, json, shutil, sys, zipfile
 from pathlib import Path
 

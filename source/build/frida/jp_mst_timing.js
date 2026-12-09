@@ -1,6 +1,3 @@
-// jp_mst_timing.js — read-only timing of master loading at login (2026-11-10, diagnostic; deploy_jp_frida.py --mst-timing).
-// Sums wall time and calls of the decode / parse functions on the game thread and logs the slowest files.
-// Offsets: libgame.so sha256 54ef0fe9... (CommonUtils::* exports are 4-byte branch stubs, so hook their targets).
 (function () {
   const TAG = 'MSTTIME';
   function log(s) { try { note(TAG + ' ' + s); } catch (e) { console.log(TAG + ' ' + s); } }

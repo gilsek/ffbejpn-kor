@@ -1,4 +1,3 @@
-"""검수 완료 기술 번역을 원본 JP 표시 필드/효과 대사 조각에만 적용한다."""
 from collections import Counter
 import hashlib
 import json

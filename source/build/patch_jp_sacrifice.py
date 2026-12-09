@@ -1,13 +1,3 @@
-"""Patch empty F_SACRIFICE_MST fragment columns for event/free NV and NVA units.
-
-Reads F_UNIT_MST.ndjson and F_NV_EX_CLASS_UP_MST.ndjson to resolve each family's
-dedicated EX fragment item, fills empty `1swM3H4T` (Pure NV) / `q1PJQ3eE` (NVA) rows
-in `F_SACRIFICE_MST.ndjson` and `build/out/ko_names/mst_ko/Ver510_w5JFGPh3.dat`, and
-leaves every story protagonist family (empty TMR and sell=0) and already-populated
-row untouched.
-
-Usage: python -I -X utf8 build/patch_jp_sacrifice.py
-"""
 from __future__ import annotations
 
 import json
@@ -32,7 +22,6 @@ import decode_client_data as D  # noqa: E402
 
 
 def load_ex_fragments(mst_dir: Path = MST_DIR) -> dict[str, str]:
-    """Map NV unitSeries (JPW8Vs40) -> fragment item ID (25xxxxxxx)."""
     ex_frag: dict[str, str] = {}
     for line in (mst_dir / 'F_NV_EX_CLASS_UP_MST.ndjson').read_text(encoding='utf-8').splitlines():
         if not line.strip():
@@ -50,7 +39,6 @@ def load_ex_fragments(mst_dir: Path = MST_DIR) -> dict[str, str]:
 
 
 def compute_sacrifice_patches(mst_dir: Path = MST_DIR) -> dict[str, tuple[str, str]]:
-    """Return {woghJa61: (target_col, items_csv)} for empty non-story NV/NVA rows."""
     ex_frag = load_ex_fragments(mst_dir)
     by_fam: dict[str, list[dict]] = {}
     for line in (mst_dir / 'F_UNIT_MST.ndjson').read_text(encoding='utf-8').splitlines():
@@ -152,7 +140,6 @@ def main() -> None:
     dat_out = MST_KO_DIR / DAT_NAME
     dat_out.write_bytes((eol.join(out_dat_lines) + eol).encode('ascii'))
 
-    # Verify encrypted dat decrypts identically to ndjson_rows
     recheck_rows = [D.json_record(cbc_decrypt(k16, l)) for l in dat_out.read_text(encoding='ascii').splitlines()]
     assert recheck_rows == out_ndjson_rows, 'Decrypted .dat does not match .ndjson!'
     print(f'Patched {len(patched_keys)} rows in {ndjson_path.name} and {dat_out.name} (total={len(out_ndjson_rows)})')

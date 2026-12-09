@@ -1,9 +1,3 @@
-"""소환 화면 3개 탭(유료/무료/교환소 자리)을 'FFBE' / 'FF SERIES' / 'COLLAB'으로 다시 그린다.
-
-입력: build/out/jp_offline/gacha_jp/stepup_tab/en_gacha_tab_{pay,free,exchange}_{1,2}.png
-출력: translations/ui-ko/sprites/labels/gacha_tab_{pay,free,exchange}_{1,2}.png + labels_manifest.json 갱신.
-배경은 글자 영역 밖 좌우 픽셀로 행마다 2차 곡선을 맞춰 복원하고, 글자는 Bahnschrift Bold로 그린다.
-"""
 import hashlib
 import json
 from pathlib import Path
@@ -18,9 +12,8 @@ SOURCE = ROOT / 'build/out/jp_offline/gacha_jp/stepup_tab'
 FONT = 'C:/Windows/Fonts/bahnschrift.ttf'
 VARIATION = 'Bold SemiCondensed'
 FONT_PX = 22
-BOLD = 1          # 슈퍼샘플 픽셀 단위 가짜 굵기(MaxFilter 크기, 홀수; 1 = 없음)
+BOLD = 1
 SS = 4
-# frame -> (text, x0, x1, y0, y1, baseline y of capitals' bottom)
 FRAMES = {
     'gacha_tab_pay_1.png': ('FFBE', 24, 196, 23, 50, 44),
     'gacha_tab_pay_2.png': ('FFBE', 24, 196, 26, 52, 47),

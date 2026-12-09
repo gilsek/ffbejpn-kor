@@ -1,16 +1,8 @@
-// jp_hide_lump.js — hide 「데이터 일괄 다운로드」 in the menu (2026-11-10).
-//
-// The menu (MenuTopScene, below 훈장) has a button that opens LumpDownloadCheckScene and sends
-// ResourceAllDownloadRequest. Every resource is already on the device, so it is useless here (the user asked to hide
-// it). MenuTopScene::setLayout builds it with
-//   setBtn(batch, batch, 2, 4, "menu_top_lump", "middlebutton_verylong_label_batchdownload.png",
-//          "button_middle_verylong1.png", "button_middle_verylong2.png")
-// (strings are libc++ std::string passed by reference; the return value is not used). Skip only that call.
 (function () {
   const TAG = 'LUMP';
   const NAME = 'menu_top_lump';
   function log(s) { try { note(TAG + ' ' + s); } catch (e) { console.log(TAG + ' ' + s); } }
-  function str(p) {                          // libc++ std::string (short / long form)
+  function str(p) {
     try {
       const b0 = p.readU8();
       if ((b0 & 1) === 0) return p.add(1).readUtf8String(b0 >> 1);

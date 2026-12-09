@@ -1,10 +1,3 @@
-"""전투 대사 창(2줄 × 24자)에 줄바꿈만으로 들어가지 않는 번역을 줄인다.
-
-usage: python -I -X utf8 translations/battle-ko/shorten_lines.py [--model ds-flash]
-입력: gt_output + manifest(원문·화자). 출력: translations/battle-ko/line_fits.json {ffbe_id: {"ko": 원번역, "fit": 줄인 문장}}
-이미 있는 항목은 원번역이 같으면 다시 요청하지 않는다. 결과는 build/ko_line_fit.fits 통과분만 저장.
-LiteLLM 게이트웨이(http://127.0.0.1:4000, ds-flash) 필요.
-"""
 import argparse, json, os, sys, urllib.request
 from pathlib import Path
 
@@ -62,7 +55,6 @@ def main():
         for r in json.loads(f.read_text(encoding='utf-8-sig')):
             ko[r['ffbe_id']] = (r.get('name', ''), r['message'])
     done = json.loads(OUT.read_text(encoding='utf-8')) if OUT.exists() else {}
-    # 원문이 3줄 이상인 특수 메시지(다른 창)는 대상이 아니다.
     todo = [k for k, (_, t) in ko.items() if F.fit(t) is None and man[k]['source'].count('\n') < 2
             and done.get(k, {}).get('ko') != t]
     print('unfit', sum(1 for _, t in ko.values() if F.fit(t) is None), 'to ask', len(todo))

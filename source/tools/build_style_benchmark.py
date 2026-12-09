@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Generate a KO_OFFICIAL-matched style benchmark contact sheet (Step 1).
-
-Tests 6 archetype sprite presets side-by-side against KO_OFFICIAL references,
-JP originals, and current builds before batch rendering all 1,511 targets.
-"""
 
 from __future__ import annotations
 
@@ -33,7 +28,6 @@ def find_first(root: Path, filename: str) -> Path | None:
 
 
 def load_ko_font(size: int, weight: int = 760) -> ImageFont.FreeTypeFont:
-    """Load NotoSansKR variable font at target weight, falling back safely."""
     vf = Path("C:/Windows/Fonts/NotoSansKR-VF.ttf")
     if vf.exists():
         font = ImageFont.truetype(str(vf), size=size)
@@ -68,7 +62,6 @@ def render_text_mask_hr(
     stroke_px: float = 0.0,
     line_gap_px: float = 2.5,
 ) -> tuple[Image.Image, Image.Image | None, int]:
-    """Render single/multi-line tight-tracked 4x supersampled fill and stroke alpha masks."""
     S = SUPERSAMPLE
     w_hr, h_hr = target_w * S, target_h * S
     lines = text.split("\n")
@@ -137,7 +130,6 @@ def make_vertical_gradient(
     bot_rgb: tuple[int, int, int],
     alpha_mask: Image.Image,
 ) -> Image.Image:
-    """Create RGBA layer with vertical RGB gradient constrained to alpha_mask."""
     a_arr = np.array(alpha_mask, dtype=np.float32)
     ys = np.where(a_arr.max(axis=1) > 10)[0]
     if len(ys) == 0:
@@ -167,12 +159,8 @@ def alpha_composite_all(*layers: Image.Image) -> Image.Image:
     return base
 
 
-# ---------------------------------------------------------------------------
-# 6 Archetype Style Renderers
-# ---------------------------------------------------------------------------
 
 def render_preset_1_white_alpha(text: str, w: int, h: int, *, compact_ratio: float = 0.88) -> Image.Image:
-    """Pure white RGB=(255,255,255) anti-aliased alpha label matching KO_OFFICIAL."""
     font_px = min(29.0, h * 0.56) if h >= 44 else h * 0.72
     weight = 790 if h >= 44 else 770
     fill_mask, _, _ = render_text_mask_hr(
@@ -182,7 +170,6 @@ def render_preset_1_white_alpha(text: str, w: int, h: int, *, compact_ratio: flo
 
 
 def render_preset_2_navy_stroke(text: str, w: int, h: int) -> Image.Image:
-    """White-silver gradient + deep navy stroke (2,36,104) matching KO_OFFICIAL exlargebutton_label."""
     fill_mask, stroke_mask, _ = render_text_mask_hr(
         text,
         w,
@@ -202,7 +189,6 @@ def render_preset_2_navy_stroke(text: str, w: int, h: int) -> Image.Image:
 
 
 def render_preset_3_icon_top_keep(jp_path: Path, text: str) -> Image.Image:
-    """Preserve upper emblem from jp_orig (180x120) and render crisp KO caption below y=80."""
     jp = Image.open(jp_path).convert("RGBA")
     w, h = jp.size
     arr = np.array(jp)
@@ -233,7 +219,6 @@ def render_preset_3_icon_top_keep(jp_path: Path, text: str) -> Image.Image:
 
 
 def render_preset_4_sort_pair(text: str, w: int, h: int, *, active: bool, red_glow: bool = False) -> Image.Image:
-    """Render state pairs: inactive dim silver+black vs active white+blue/red neon glow."""
     if red_glow and not active:
         fill_mask, _, _ = render_text_mask_hr(
             text, w, h, font_px=21.5, weight=770, tracking_px=-0.6, max_width_ratio=0.88
@@ -252,7 +237,6 @@ def render_preset_4_sort_pair(text: str, w: int, h: int, *, active: bool, red_gl
         face = make_solid_layer((255, 255, 255), fill_mask)
         return alpha_composite_all(glow_outer, stroke, face)
 
-    # Sort label pair (_s1/_l1 inactive vs _s2/_l2 active blue neon)
     if "\n" in text:
         font_px = 19.5
     elif h >= 56:
@@ -280,11 +264,9 @@ def render_preset_4_sort_pair(text: str, w: int, h: int, *, active: bool, red_gl
 
 
 def make_clean_boxtab_plate(jp_path: Path) -> Image.Image:
-    """Reconstruct clean inner gradient for gacha_boxtab_* preserving border & glow."""
     im = Image.open(jp_path).convert("RGBA")
     arr = np.array(im)
     h, w = arr.shape[:2]
-    # Sample left/right margin columns inside inner plate (clean gradient) and interpolate across text core
     if w == 136:
         y0, y1, xl, xr = 15, 48, 18, 117
     else:
@@ -308,7 +290,6 @@ def render_preset_5_master_plate(
     y_center_ratio: float = 0.50,
     glow_rgb: tuple[int, int, int] | None = None,
 ) -> Image.Image:
-    """Composite crisp KO text onto a clean master button/tab plate."""
     w, h = base_img.size
     fill_mask, stroke_mask, _ = render_text_mask_hr(
         text,
@@ -331,13 +312,11 @@ def render_preset_5_master_plate(
 
 
 def clean_icon_bottom_band(jp_path: Path, cut_y: int, ref_above_y: int, end_y: int | None = None) -> Image.Image:
-    """Clean only the caption ink inside [cut_y..end_y] via selective OpenCV Telea inpainting."""
     im = Image.open(jp_path).convert("RGBA")
     arr = np.array(im)
     h, w = arr.shape[:2]
     y_stop = end_y if end_y is not None else h - 4
 
-    # Build targeted ink mask only in the caption rectangle (bright glyph core or dark text stroke)
     hsv = cv2.cvtColor(arr[:, :, :3], cv2.COLOR_RGB2HSV)
     val = hsv[:, :, 2]
     sat = hsv[:, :, 1]
@@ -348,7 +327,6 @@ def clean_icon_bottom_band(jp_path: Path, cut_y: int, ref_above_y: int, end_y: i
     text_mask = cv2.dilate(text_mask, np.ones((5, 5), np.uint8), iterations=1)
 
     rgb_clean = cv2.inpaint(arr[:, :, :3], text_mask, 4, cv2.INPAINT_TELEA)
-    # Soften residual high alpha only where text extended over pure semi-transparent aura
     out = arr.copy()
     out[:, :, :3] = rgb_clean
     return Image.fromarray(out, "RGBA")
@@ -367,7 +345,6 @@ def render_preset_6_icon_pair(
     glow_rgb_1: tuple[int, int, int],
     keep_cur_1_art: Path | None = None,
 ) -> tuple[Image.Image, Image.Image]:
-    """Produce matched state 1 & state 2 icon buttons with identical KO typography."""
     src1 = keep_cur_1_art if (keep_cur_1_art and keep_cur_1_art.exists()) else jp_1
     base1 = clean_icon_bottom_band(src1, cut_y=cut_y, ref_above_y=ref_above_y, end_y=end_y)
 
@@ -419,9 +396,6 @@ def composite_on_base(base_path: Path, label_img: Image.Image) -> Image.Image:
     return out
 
 
-# ---------------------------------------------------------------------------
-# Benchmark Sheet Drawing
-# ---------------------------------------------------------------------------
 
 def draw_checker(canvas: Image.Image, box: tuple[int, int, int, int], tile: int = 8) -> None:
     x0, y0, x1, y1 = box
@@ -491,12 +465,10 @@ def main() -> int:
             }
         )
 
-    # --- Preset 1: White Alpha Labels vs KO_OFFICIAL ---
     add_section(
         "Preset 1: 투명 흰색 알파 라벨 (KO_OFFICIAL vs 기존 렌더링 vs 신규 NotoSansKR Bold 4x)",
         "정식 한글판(middlebutton_label_buy 등)과 동일한 순백 RGB(255,255,255) + 외곽선 없는 깔끔한 알파 + 버튼 베이스 합성 비교",
     )
-    # Show KO_OFFICIAL baseline row first
     off_buy = Image.open(find_first(CUR_DIR, "middlebutton_label_buy.png")).convert("RGBA")
     off_can = Image.open(find_first(CUR_DIR, "middlebutton_label_cancellation.png")).convert("RGBA")
     add_row(
@@ -535,7 +507,6 @@ def main() -> int:
             composite_on_base(base_p, new_im),
         )
 
-    # --- Preset 2: ExLarge Navy Stroke ---
     add_section(
         "Preset 2: 대형 네이비 외곽선 라벨 (exlargebutton_label_*)",
         "정식 한글판(훈장/도감)의 흰색->은색 그라데이션 + 진한 네이비 테두리(2,36,104) 재현",
@@ -555,7 +526,6 @@ def main() -> int:
         composite_on_base(exlarge_base, new_ach),
     )
 
-    # --- Preset 3: Upper Icon Preserved + Lower Caption ---
     add_section(
         "Preset 3: 상단 엠블럼 유지 + 하단 캡션 재렌더 (largebutton_label_*)",
         "기존 일본어 대형 아이콘 버튼(180x120)의 상단 아이콘은 무손실 유지하고 하단 텍스트만 통일 교체",
@@ -582,7 +552,6 @@ def main() -> int:
             new_im,
         )
 
-    # --- Preset 4: Paired States (Inactive / Active Glow) ---
     add_section(
         "Preset 4: 상태쌍 동시 생성 (_s1/_l1/-off 비활성 ↔ _s2/_l2/-on 활성 네온 글로우)",
         "상태쌍 불일치(한↔영/한↔일)를 원천 차단: 한 번에 비활성(어두운 회색+검정테) + 활성(흰색+파랑/빨강 네온) 쌍 생성",
@@ -611,7 +580,6 @@ def main() -> int:
             new2,
         )
 
-    # --- Preset 5: Master Series Plate + Tab ---
     add_section(
         "Preset 5: 시리즈 마스터 베이스 합성 (가챠 박스 탭 · 공적 탭)",
         "시리즈 1개 마스터 베이스에서 텍스트만 바꿔 10~12장을 일괄 생성 (gacha_boxtab 영↔일 불일치 완전 해소)",
@@ -666,7 +634,6 @@ def main() -> int:
         new_ach2,
     )
 
-    # --- Preset 6: 104x104 / 128x128 Icon Buttons ---
     add_section(
         "Preset 6: 모그리/파티 아이콘 버튼 상태쌍 통일 (104x104 · 128x128)",
         "배경/리본을 보존한 채 텍스트 잉크만 인페인팅 제거 후 _1/_2 상태쌍을 동일 스타일로 동시 렌더링",
@@ -721,7 +688,6 @@ def main() -> int:
         qp_2_out,
     )
 
-    # Render final sheet canvas
     width = 1760
     pad = 18
     header_h = 64

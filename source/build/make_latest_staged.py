@@ -27,7 +27,6 @@ APP_VERSION = "0.2.1-hotfix3"
 APP_CODE = 238
 RELEASE_BASE_URL = f"https://github.com/gilsek/ffbejpn-kor/releases/download/v{APP_VERSION}"
 
-# pack id -> local artifact rebuilt by this session
 PACK_SOURCES = {
     "ui-ko-r1": OUT_DIR / "jpkr-ui-ko-r1.zip",
     "gl-events-r2": OUT_DIR / "jpkr-gl-events-r2.zip",

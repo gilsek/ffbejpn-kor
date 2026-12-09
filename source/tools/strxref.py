@@ -1,4 +1,3 @@
-"""Find code that materializes the address of a C string (ADRP+ADD) in libgame.so and name the containing function. usage: strxref.py so string"""
 import sys, struct, bisect
 from elftools.elf.elffile import ELFFile
 sys.stdout.reconfigure(encoding='utf-8')

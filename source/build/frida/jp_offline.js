@@ -1,37 +1,28 @@
-// JP 11.0.0 offline hooks: the JP counterpart of upstream exvius/android_test.js.
-// Loaded by Frida Gadget (libexviustest.so) from TestInitProvider, exactly as in the Global Offline app.
-// libgame.so stays byte-for-byte original; every native change is here.
-// Game API traffic does NOT pass through here: the Java layer sends it in-process to the embedded engine.
 const logw = new NativeFunction(Module.getGlobalExportByName('__android_log_write'), 'int', ['int', 'pointer', 'pointer']);
 const TAG = Memory.allocUtf8String('EXVIUS_JP');
 function note(s) { logw(4, TAG, Memory.allocUtf8String(String(s))); }
-function rstr(p) { // libc++ std::string
+function rstr(p) {
   try { const b = p.readU8(); if (b & 1) { const n = p.add(8).readU64().toNumber(); return p.add(16).readPointer().readUtf8String(Math.min(n, 400)); } return p.add(1).readUtf8String(b >> 1); } catch (e) { return ''; }
 }
-function setStd(p, str) { // overwrite a libc++ std::string in place (only if it fits)
+function setStd(p, str) {
   const bytes = []; for (let i = 0; i < str.length; i++) bytes.push(str.charCodeAt(i) & 0xff);
   const b0 = p.readU8();
   if (b0 & 1) { const n = p.add(8).readU64().toNumber(); if (bytes.length > n) return false; const d = p.add(16).readPointer(); d.writeByteArray(bytes); d.add(bytes.length).writeU8(0); p.add(8).writeU64(bytes.length); return true; }
   if (bytes.length > 22) return false; p.add(1).writeByteArray(bytes); p.add(1 + bytes.length).writeU8(0); p.writeU8(bytes.length << 1); return true;
 }
 
-// Local copy of the JP resource release (ffbejpdata): mst/ keeps its folder, everything else is flat.
 const LOCAL = '/data/local/tmp/ffbe/';
 const RESOURCE = /^https?:\/\/[^/]+\/lapis\/resource\/([^?]*)/;
 let localized = 0;
 const missingSeen = {};
-// Korean scene CPKs (build/apply_ko_story.py -> build/deploy_ko_story.py) sit beside the originals in flat_ko/;
-// a file there wins over flat/. Same length as flat/ + 3, still within libc++ capacity checks below.
 const c_access = new NativeFunction(Module.getGlobalExportByName('access'), 'int', ['pointer', 'int']);
 function localize(sp) {
   const m = RESOURCE.exec(rstr(sp)); if (!m) return;
   const rel = m[1];
   const name = rel.substring(rel.lastIndexOf('/') + 1);
-  // Korean masters (build/apply_ko_names.py) likewise sit in mst_ko/ beside mst/.
   const isMst = rel.indexOf('mst/') === 0;
   const ko = LOCAL + (isMst ? 'mst_ko/' : 'flat_ko/') + name;
   const local = c_access(Memory.allocUtf8String(ko), 0) === 0 ? ko : (isMst ? LOCAL + rel : LOCAL + 'flat/' + name);
-  // 2026-11-14: name the resource the release folder lacks (InitialDownloadScene then fails with a notice).
   if (local !== ko && c_access(Memory.allocUtf8String(local), 0) !== 0 && !missingSeen[rel]) { missingSeen[rel] = 1; note('LOCAL_MISSING ' + rel); }
   if (!setStd(sp, local)) note('LOCAL_FILE_TOO_LONG ' + rel);
   else if (++localized <= 5 || (localized & (localized - 1)) === 0) note('LOCAL_FILE count=' + localized + ' ' + local);
@@ -44,11 +35,6 @@ function install(m) {
   const replace = (n, ret, args, fn) => { try { Interceptor.replace(exp(n), new NativeCallback(fn, ret, args)); } catch (e) { note('HOOK_FAILED ' + n + ' ' + e); } };
   if (TRACE_INSTALL) installLoadingTrace(m);
 
-  // JP 11.0.0 ResultBaseScene::setRematchBtn: the reinforcement variant draws
-  // <size=20>helper</size><br><size=26>rematch</size>, even with an empty helper.
-  // Its call at +0x310 only selects the button's label/arrow layout. Return false
-  // to that single caller to use the game's existing one-line layout (Y - 5).
-  // All other reinforcement queries, including the retry action, stay original.
   const rematchLayout = exp('_ZN15ResultBaseScene13setRematchBtnEiiiii');
   const rematchLayoutReturn = rematchLayout.add(0x314);
   if (Instruction.parse(rematchLayoutReturn).mnemonic === 'tbz') {
@@ -63,12 +49,6 @@ function install(m) {
     });
   } else note('KO_REMATCH_LABEL layout differs, left unchanged');
 
-  // Sound (2026-11-09, build/out/jp_offline/sound/run1_stream.log): the APK's own ACBs are HCA-MX at 44100 Hz and
-  // CriUtils::initializeLibrary sets the HCA-MX mixer to 44100, but every HCA-MX waveform in the ffbejpdata release
-  // (866 waveforms: all BGM, 78 System.acb cues) is 48000 Hz. HCA-MX cannot resample, so those cues end at once
-  // (criAtomExPlayer_GetStatus 3 after 200 ms) = no BGM / missing summon and button sounds. HCA (type 2) SE play.
-  // Run the HCA-MX mixer and voice pool at 48000 so the release data plays. Installed first: the CRI library
-  // initializes ~1.4 s after libgame loads. Only 44100 values are rewritten.
   if (HCAMX_RATE) {
     let hcamxPatched = 0;
     const rate = (tag, offs) => ({ onEnter(a) {
@@ -76,18 +56,10 @@ function install(m) {
       for (const o of offs) if (c.add(o).readS32() === 44100) { c.add(o).writeS32(HCAMX_RATE); hcamxPatched++; }
       note('HCAMX_RATE ' + tag + ' -> ' + offs.map(o => c.add(o).readS32()).join(','));
     } });
-    // CriAtomExHcaMxConfig: float server_frequency, num_mixers, max_voices, max_input_channels, max_sampling_rate(+16),
-    // output_channels, output_sampling_rate(+24), sound_renderer_type. Voice pool config: identifier, num_voices,
-    // player_config { max_channels, max_sampling_rate(+12), ... } (values observed with jp_sound_trace.js).
     for (const n of ['criAtomExHcaMx_SetConfigForWorkSizeCalculation', 'criAtomExHcaMx_CalculateWorkSize', 'criAtomExHcaMx_Initialize'])
       attach(n, rate(n.replace('criAtomExHcaMx_', ''), [16, 24]));
     for (const n of ['criAtomExVoicePool_CalculateWorkSizeForHcaMxVoicePool', 'criAtomExVoicePool_AllocateHcaMxVoicePool'])
       attach(n, rate(n.replace('criAtomExVoicePool_', ''), [12]));
-    // The APK's assets/android/se/Builtin.acb (80032 B: OK/NO buttons, logo-screen game start, download end) is
-    // 44100 Hz HCA-MX and fails on the 48000 mixer (status 4, CRI error 44100/48000). Substituting the release
-    // System.acb cues changed the logo-screen sound (its title cues differ), so keep Builtin's own audio: HCA-MX
-    // streams are plain HCA, so mark its three HCA-MX waveforms as HCA (EncodeType 6 -> 2) and they play through the
-    // HCA voice pool (max 44100) instead. WaveformTable EncodeType bytes at file offsets 1969/1976/1983/1990 = 6,2,6,6.
     const BUILTIN_SIZE = 80032, BUILTIN_ENCODE_TYPE_AT = [1969, 1983, 1990];
     const builtinCopies = [];
     attach('criAtomExAcb_LoadAcbData', { onEnter(a) {
@@ -95,23 +67,15 @@ function install(m) {
       if (!BUILTIN_ENCODE_TYPE_AT.every(o => a[0].add(o).readU8() === 6) || a[0].add(1976).readU8() !== 2) {
         note('BUILTIN_ACB layout differs, left as is'); return;
       }
-      const copy = Memory.alloc(BUILTIN_SIZE); Memory.copy(copy, a[0], BUILTIN_SIZE);  // CRI keeps using this data
+      const copy = Memory.alloc(BUILTIN_SIZE); Memory.copy(copy, a[0], BUILTIN_SIZE);
       for (const o of BUILTIN_ENCODE_TYPE_AT) copy.add(o).writeU8(2);
-      builtinCopies.push(copy);  // kept alive for the process (80 KB per load; Builtin loads once per launch)
+      builtinCopies.push(copy);
       a[0] = copy; note('BUILTIN_ACB HCA-MX -> HCA');
     } });
   }
 
-  // End-service date gate (2026-02-08 JST): keep the normal title flow.
-  // build/static_patch: a libgame.so whose site already starts with `b <cave>` is handled by libexvkr.so.
   if (staticPatched(exp('_ZN11CommonUtils14isRefundPeriodEv'))) note('STATIC_PATCH isRefundPeriod: Frida hook skipped');
   else replace('_ZN11CommonUtils14isRefundPeriodEv', 'int', [], () => 1);
-  // CRI installer: read the release files stored on this device instead of the CDN.
-  // Also deduplicate dstPath (a[1]) within the same batch (vectors at this+0x28 and this+0x40, stride 0x58,
-  // dstPath at elem+0x08): CriFileInstallerImpl spawns 5 parallel CriFsInstaller workers (0x15d53c4), and if
-  // the same uncached file (e.g. mission 42240101 queuing la00711_bgm_FF7R_Kikaitou_no_Kessen.acb twice) is
-  // queued twice, Worker 1 deletes dstPath (0x15df898) while Worker 0 is copying to it (0x15df8d4), causing
-  // CRIFSINSTALLER_STATUS_ERROR (3) -> [impl+0x68]=1 ("로컬 게임 데이터를 불러올 수 없습니다") on the first attempt.
   const addLoadSym = '_ZN16CriFileInstaller11addLoadFileERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_S8_iii';
   const origAddLoad = new NativeFunction(exp(addLoadSym), 'void', ['pointer', 'pointer', 'pointer', 'pointer', 'int', 'int', 'int']);
   replace(addLoadSym, 'void', ['pointer', 'pointer', 'pointer', 'pointer', 'int', 'int', 'int'], (self, dstP, srcP, md5P, size, fileId, prio) => {
@@ -132,13 +96,7 @@ function install(m) {
     localize(srcP);
     origAddLoad(self, dstP, srcP, md5P, size, fileId, prio);
   });
-  // 기존 우회: 구분자뿐인 실패 목록은 parseList(strtok -> NULL)를 크래시시킨다.
-  // 실제 파일 실패가 없다는 뜻은 아니다. 실패 목록 원인 규명 전까지 이 우회는 유지한다.
   replace('_ZN16CriFileInstaller17addLoadFailedFileEv', 'void', ['pointer'], () => {});
-  // Local data is already on the device: answer the download confirmation with "yes" (Global disables its DLC prompt).
-  // JP 11.0.0's RmResumeInfo constructor leaves missionState (+0x30) unset (0 = "restart"), so every login
-  // asks to resume a quest that does not exist. Global 9.0.0's constructor stores -1 there; do the same.
-  // The singleton may already exist when these hooks install, so also fix it on the first shared() access.
   attach('_ZN12RmResumeInfoC2Ev', { onEnter(a) { this.t = a[0]; }, onLeave() { this.t.add(0x30).writeS32(-1); } });
   let rmFixed = false;
   attach('_ZN12RmResumeInfo6sharedEv', { onLeave(r) {
@@ -146,15 +104,11 @@ function install(m) {
     if (r.add(0x30).readS32() === 0) { r.add(0x30).writeS32(-1); note('RM_RESUME_STATE_INIT -1'); } } });
   attach('_ZN20DownloadConfirmScene11updateEventEv', { onEnter(a) {
     const t = a[0]; if (t.add(0x545).readU8() === 0) { t.add(0x545).writeU8(1); t.add(0x546).writeU8(1); note('DOWNLOAD_CONFIRM_AUTO_YES'); } } });
-  // JP TicketMstList::getObjectList (0x1cddaa8) falls back to matching raw detailId against F_TICKET_MST when
-  // ticketGroupId (+0x88) is 0, causing accidental Global detailId collisions on banners without a ticket group.
-  // Guard isUseTicket only when ticketGroupId <= 0; banners with ticket_group_id (10020/10010) keep tickets active.
   let ticketGuarded = 0;
   attach('_ZN14GachaDetailMst11isUseTicketEv', {
     onEnter(a) { this.noGroup = a[0].add(0x88).readS32() <= 0; },
     onLeave(r) { if (this.noGroup && r.toInt32()) { r.replace(0); if (++ticketGuarded <= 5) note('GACHA_TICKET_NO_GROUP_GUARD'); } }
   });
-  // Fit & center gacha banners proportionally inside each scene's LayoutCache box, and sync GachaTopScene pressed overlays.
   try {
     const spriteWidth = new NativeFunction(exp('_ZN10GameSprite8getWidthEv'), 'int', ['pointer']);
     const spriteHeight = new NativeFunction(exp('_ZN10GameSprite9getHeightEv'), 'int', ['pointer']);
@@ -245,7 +199,6 @@ function install(m) {
     });
   } catch (e) { note('GACHA_ART_FIT hook failed ' + e); }
   if (DEBUG) {
-    // Read-only tracing while the JP flow is being brought up: scene construction/changes and login exit checks.
     let scenes = 0;
     for (const e of m.enumerateExports()) {
       if (e.type === 'function' && /^_ZN\d+\w*SceneC1Ev$/.test(e.name)) {
@@ -275,8 +228,6 @@ function install(m) {
       note('NOTICE_FROM ' + bt.join(' < ')); } });
     note('DEBUG_TRACE scenes=' + scenes);
     if (TRACE_GACHA) {
-      // Gacha list bring-up (2026-11-08): trace every call into the classes that build the summon top list,
-      // so we can see which step drops the served banner. Count-limited per symbol.
       const GACHA_TRACE = /^_ZN[K]?\d+(GachaTopScene|GachaScheduleMst\w*|GachaBannerDownloader|GachaMstList|GachaMst|GachaDetailMstList|GachaUtil|ScrlGachaBanner\w*|GachaListObj\w*)\d/;
       const traced = [];
       for (const e of m.enumerateExports()) {
@@ -291,7 +242,6 @@ function install(m) {
         } catch (err) {}
       }
       note('GACHA_TRACE hooks=' + traced.length);
-      // Which image names/paths does the list ask for while setListLayout runs?
       let inList = 0;
       attach('_ZN13GachaTopScene13setListLayoutEv', { onEnter() { inList++; }, onLeave() { inList--; } });
       const STR_ARG = /(FileUtils\w*(fullPathForFilename|isFileExist|getDataFromFile|getStringFromFile)|GameSprite\w*create\w*|SpriteUtil\w*|ResourceManager\w*|CriFsUtil\w*|ImageDownload\w*|BannerDownload\w*|TextureCache\d+add\w*)/;
@@ -311,7 +261,6 @@ function install(m) {
         } catch (err) {}
       }
       note('GACHA_FILE_HOOKS ' + fileHooks);
-      // Which loader functions run while the list builds (no string filter)?
       const LOADERS = /(initWithImage|getDataFromFile|getContents|CriFs|criFs|LoadFile|loadImage|ImageUtil|ResourceUtil|readFile|[Dd]ecrypt|Cipher|Crypt|Unpack|FileLoader|GameSprite\d+create)/;
       let loaderHooks = 0;
       for (const e of m.enumerateExports()) {
@@ -336,11 +285,6 @@ function install(m) {
     }
   }
 
-  // ---- Summon banner art the JP CPKs do not have (Global banners, docs/plans/2026-11-08-jp-gacha-seasons.md) ----
-  // JP draws banner art through CRI: criFsBinder_Find(name) -> CRI load -> cocos2d::Image::initWithImageData(bytes).
-  // jp_banner_art.json (build/make_jp_banners.py; copied to files/exvius/ by the JP engine patch) maps stand-in JP
-  // image names -> Global PNG path + the stand-in's byte size. Byte size is shared with unrelated files, so the
-  // swap also verifies the decoded PNG's IHDR against jp_art_dims.json and the criFsBinder_Find file name.
   const FILES = '/data/data/com.exvius.jpkorean.app/files/';
   const libc = Process.getModuleByName('libc.so');
   const c_open = new NativeFunction(libc.getExportByName('open'), 'int', ['pointer', 'int']);
@@ -363,8 +307,6 @@ function install(m) {
     bySize = {}; for (const k in artMap) { const a = artMap[k]; if (a && a.size) bySize[a.size] = { key: k, path: a.path }; }
     note('BANNER_ART map=' + Object.keys(artMap).length + ' stamp=' + (j.stamp || '-')); return true;
   }
-  // jp_art_dims.json (build/make_jp_art_dims.py): the stand-in's real PNG size, {"dims":{name:{w,h}}, "by_size":{size:{w,h}}}.
-  // Used to reject a same-byte-length image that is not the stand-in (build/out/summon_sprite/rain_lasswell.md).
   function loadArtDims() {
     if (artDims) return true;
     const f = readFileBytes(FILES + 'exvius/jp_art_dims.json'); if (!f) return false;
@@ -374,10 +316,8 @@ function install(m) {
     if (d) { for (const k in (d.dims || {})) add(k, d.dims[k]); for (const k in (d.by_size || {})) add(k, d.by_size[k]); }
     note('BANNER_ART dims=' + Object.keys(artDims).length); return true;
   }
-  // loadArtMap() can run on splash images before Chaquopy starts and copies the updated jp_banner_art.json from app.imy;
-  // invalidate cached art tables when leaving LoginScene so post-login scenes always read the current engine copy.
   attach('_ZN10LoginScene15changeNextSceneEv', { onEnter() { artMap = null; bySize = null; artDims = null; } });
-  function pngSize(p, n) {  // PNG IHDR width/height; null when the decode is not a plain PNG
+  function pngSize(p, n) {
     try {
       if (n < 24) return null;
       const b = new Uint8Array(p.readByteArray(24));
@@ -387,13 +327,8 @@ function install(m) {
       return (w > 0 && h > 0) ? [w, h] : null;
     } catch (e) { return null; }
   }
-  // Every JP/Global gacha+event banner is 640 px wide (layout CSVs reserve 640x160 for the summon list row,
-  // 640x240 for the spdungeon tiles, 640x392 for the detail art; every decrypted stand-in is 640 wide).
   const BANNER_W = 640;
   let findName = '', findTid = 0, findAt = 0, artFed = 0, artSkipped = 0;
-  // JP-absent dungeon/area banner icons (F_ICON_MST names only the Global pack ships) -> the same area's
-  // JP-shipped banner, at the CRI lookup itself so every loader of that name resolves (a batch-node-only swap
-  // left GateDungeonScene's tile empty: device 2026-11-14, 711). Table: build/make_jp_icon_fallback.py.
   const iconRedirect = {};
   let iconRedirected = 0;
   attach('criFsBinder_Find', { onEnter(a) {
@@ -404,7 +339,7 @@ function install(m) {
       if (sub) {
         const np = p.substring(0, s + 1) + sub;
         let buf = iconRedirect[np];
-        if (!buf) { buf = Memory.allocUtf8String(np); iconRedirect[np] = buf; }   // kept alive (GC)
+        if (!buf) { buf = Memory.allocUtf8String(np); iconRedirect[np] = buf; }
         a[1] = buf;
         if (++iconRedirected <= 5 || (iconRedirected & (iconRedirected - 1)) === 0) note('ICON_REDIRECT ' + p + ' -> ' + np + ' n=' + iconRedirected);
         p = np; s = p.lastIndexOf('/');
@@ -413,14 +348,6 @@ function install(m) {
       findTid = Process.getCurrentThreadId(); findAt = Date.now();
     } catch (e) {}
   } });
-  // Size alone is not an identity: unit_anime_100032817.png is exactly the same byte length as a stand-in banner
-  // (118,699 B) and was swapped (14 accidental clashes over 11 units). Replace only when the decoded image is
-  // provably that stand-in: its recorded IHDR size, or the file name criFsBinder_Find asked for (plus 640-wide,
-  // since every banner is 640 wide and a sprite sheet is not).
-  // Hi-res stand-ins: cocos draws a texture at 1 texel per point, so a 1280-wide banner would be twice the tile.
-  // Sprite scaling does not stick (the game re-applies its own), so instead the texture reports the 640-wide size:
-  // after Texture2D::initWithImage, rewrite _pixelsWide/_pixelsHigh (int pair) and _contentSize (float pair) to the
-  // banner size. Texture coords are rect / pixelsWide, so the sprite still samples the whole 1280-wide GL texture.
   const hiresImg = new Map();
   let hiresFixed = 0;
   attach('_ZN7cocos2d9Texture2D13initWithImageEPNS_5ImageENS0_11PixelFormatE', {
@@ -449,34 +376,25 @@ function install(m) {
     loadArtDims();
     const want = artDims[key] || artDims[String(n)] || null;
     const named = (findTid === Process.getCurrentThreadId() && Date.now() - findAt < 500) ? findName : '';
-    findAt = 0;  // one Find authorizes one decode; never let it license a later same-size load
+    findAt = 0;
     const dimsOk = !!want && !!px && px[0] === want[0] && px[1] === want[1];
-    // exact name match plus banner-sized width (some JP banners are 637 wide; unit sheets are 1000+)
     const nameOk = !!named && named === key && !!px && px[0] >= 400 && px[0] < 1000;
-    if (!(dimsOk || nameOk)) {  // size alone never swaps (a same-length sprite sheet is not the stand-in)
+    if (!(dimsOk || nameOk)) {
       if (artSkipped++ < 10) note('BANNER_ART skip n=' + n + ' px=' + (px ? px[0] + 'x' + px[1] : '?') +
         ' want=' + (want ? want[0] + 'x' + want[1] : '?') + ' name=' + (named || '-') + ' key=' + key);
       return;
     }
     let f = bytesCache[rel];
-    if (!f && ART_DEV_OVERRIDE) {  // dev override: /data/local/tmp/ffbe/art/<basename> wins (lets a non-debuggable build test art)
+    if (!f && ART_DEV_OVERRIDE) {
       const ov = LOCAL + 'art/' + rel.substring(rel.lastIndexOf('/') + 1);
-      // keep the buffer in bytesCache: an uncached Memory.alloc is GC-freed before cocos reads it (SIGSEGV in isCCZBuffer)
       if (c_access(Memory.allocUtf8String(ov), 0) === 0) { f = readFileBytes(ov); if (f) { bytesCache[rel] = f; note('BANNER_ART override ' + ov); } }
     }
     if (!f) { f = readFileBytes(FILES + rel); if (!f) { note('BANNER_ART missing ' + rel); return; } bytesCache[rel] = f; }
     a[1] = f[0]; a[2] = ptr(f[1]);
-    const fpx = pngSize(f[0], f[1]);  // hi-res stand-in (e.g. 1280x480): draw it at the 640-wide banner size
+    const fpx = pngSize(f[0], f[1]);
     if (fpx && fpx[0] > BANNER_W) hiresImg.set(a[0].toString(), fpx);
     if (++artFed <= 5 || (artFed & (artFed - 1)) === 0) note('BANNER_ART fed ' + artFed + ' ' + rel + (nameOk ? ' name' : ' dims'));
   } });
-  // ---- Rm (지도형 이벤트) 지역 전환 (2026-11-13) ----
-  // GateScene::touchEnded: 0x1be0590 `ldr w23,[x20,#0x88]` = 터치한 타일 areaId,
-  // 0x1be0594 `cmp w23,w26` (w26 = RmEventInfo::getAreaId) -- 같을 때만 0x1be059c RmEntryScene(13000).
-  // RmEventInfo 는 싱글턴(+8 areaId, RmEventInfo::shared 0x1d13db8)이라 게이트 응답은 한 지역만 실을 수 있다.
-  // 다른 Rm 지역 타일을 누르면 (a) 싱글턴 +8 에 그 지역을 쓰고 (b) x26 을 w23 과 같게 만들어 비교를 통과시킨 뒤
-  // (c) 엔진이 RmEntry(wx5sg9ye)에서 읽을 지역 id 를 files/exvius/jp_rm_area.txt 에 남긴다.
-  // 기간 문자열(+0x10/+0x28)은 건드리지 않는다. 목록은 jp_rm_areas.json(엔진과 같은 파일; build/make_jp_rm_areas.py).
   try {
     const rmShared = new NativeFunction(m.findExportByName('_ZN11RmEventInfo6sharedEv'), 'pointer', []);
     const c_write = new NativeFunction(libc.getExportByName('write'), 'long', ['int', 'pointer', 'long']);
@@ -498,12 +416,9 @@ function install(m) {
       return rmAreas;
     }
     function writeRmArea(area) {
-      // open(2) with O_CREAT needs the mode argument: the 2-argument c_open left it to a garbage register, the
-      // file came out unreadable and the engine kept the old area (2026-11-13 device: switch logged, map 5040).
-      // Remove any such file first, then create it 0644.
       const pathPtr = Memory.allocUtf8String(RM_FILE);
       try { c_unlink(pathPtr); } catch (_) {}
-      const fd = c_open3(pathPtr, 0x241, 0x1a4);   // O_WRONLY|O_CREAT|O_TRUNC, 0644
+      const fd = c_open3(pathPtr, 0x241, 0x1a4);
       if (fd < 0) { if (rmWriteFail++ < 3) note('RM_AREA write open failed ' + RM_FILE); return; }
       try {
         const text = area + '\n';
@@ -516,22 +431,18 @@ function install(m) {
     else Interceptor.attach(m.base.add(0x1be0594), { onEnter() {
       try {
         const touched = this.context.x23.toInt32(), current = this.context.x26.toInt32();
-        note('GATE_TAP area=' + touched + ' rmCurrent=' + current);   // 진단용: 누른 구역 id (2026-11-14)
+        note('GATE_TAP area=' + touched + ' rmCurrent=' + current);
         if (!loadRmAreas()[String(touched)]) return;
-        // Always record the touched Rm area: when the gate reply already named this area (touched === current)
-        // the file still held the PREVIOUS area and the engine served that map (2026-11-13 device: 861 map
-        // after touching another event, correct only on the second entry).
         if (touched === current) { writeRmArea(touched); return; }
         const info = rmShared();
         if (info.isNull()) return;
-        info.add(8).writeS32(touched);            // RmEventInfo+8 = areaId (getAreaId reads it)
-        this.context.x26 = ptr(touched);          // w26 == w23 -> take the RmEntryScene branch
+        info.add(8).writeS32(touched);
+        this.context.x26 = ptr(touched);
         writeRmArea(touched);
         if (++rmHits <= 5 || (rmHits & (rmHits - 1)) === 0)
           note('RM_AREA_SWITCH ' + current + ' -> ' + touched + ' n=' + rmHits);
       } catch (e) { note('RM_AREA_SWITCH failed ' + e); }
     } });
-    // SealAreaListScene::touchEnded (0x19a1440): cmp w0 (touched areaId), w21 (RmEventInfo areaId)
     Interceptor.attach(m.base.add(0x19a1440), { onEnter() {
       try {
         const touched = this.context.x0.toInt32(), current = this.context.x21.toInt32();
@@ -549,14 +460,6 @@ function install(m) {
     note('RM_AREA ready base=' + m.base + ' file=' + RM_FILE);
   } catch (e) { note('RM_AREA hook not installed ' + e); }
 
-  // SealAreaListScene story episode back-navigation (2026-11-15):
-  // Tab 0 (이야기) cards (5101..5291) carry RB8zTc9G="4,<bodyArea>" (5100..5290) and transition via
-  // StoryEventEntryScene -> AreaScene(bodyArea). AreaScene::initialize (0x1a43fb8) checks
-  // SealUtil::isSealMission(getFirstMissionId(bodyArea)) to set AreaScene+0x581 (m_isSealArea), and
-  // AreaScene::backScene (0x1a46134) opens GateScene when +0x581 is 0 or SealAreaListScene(getTabIndex(areaId))
-  // when +0x581 is 1. Because the seal rule row (10004) sits on the card area (5101..5291) rather than the
-  // world-10 body area (5100..5290), +0x581 was 0 and getTabIndex(bodyArea) returned -1, sending Back to
-  // GateScene instead of SealAreaListScene.
   try {
     let fromSealRoom = false;
     const SEAL_STORY_BODIES = new Set([
@@ -588,7 +491,7 @@ function install(m) {
         onEnter(a) { this.areaId = a[0].toInt32(); },
         onLeave(ret) {
           if (ret.toInt32() < 0 && (fromSealRoom || SEAL_STORY_BODIES.has(this.areaId))) {
-            ret.replace(ptr(0));   // Tab 0 (이야기)
+            ret.replace(ptr(0));
           }
         }
       });
@@ -608,17 +511,16 @@ function install(m) {
   note('JP_HOOK_READY libgame=' + m.base);
 }
 const DEBUG = true;
-const ART_DEV_OVERRIDE = true;  // release bundle turns this off (art/ is a dev-only staging folder)
-const TRACE_GACHA = false;  // summon-list bring-up tracing (GT/GL/LD/FIND logs), heavy: 700+ hooks
-const HCAMX_RATE = 48000;    // 0이면 원래 44100 유지. 근거는 install()의 Sound 주석.
-const TRACE_INSTALL = false; // 읽기 전용 로딩 추적. deploy --loading-trace에서만 활성화.
+const ART_DEV_OVERRIDE = true;
+const TRACE_GACHA = false;
+const HCAMX_RATE = 48000;
+const TRACE_INSTALL = false;
 
 function installLoadingTrace(m) {
   const loadingThreads = new Set();
   const files = new Map();
   const seen = new Set();
   const libc = Process.getModuleByName('libc.so');
-  // libc 표준 ABI: FILE* fopen(const char*,const char*), size_t fread(void*,size_t,size_t,FILE*), int fclose(FILE*).
   for (const e of libc.enumerateExports().filter(e => e.type === 'function' && /^(fopen|fopen64|fread|fclose)$/.test(e.name))) {
     if (seen.has(e.address.toString())) continue; seen.add(e.address.toString());
     Interceptor.attach(e.address, {
@@ -661,7 +563,6 @@ function installLoadingTrace(m) {
         this.t = Date.now(); this.fields = {name:n}; this.enabled = true;
         if (n === '_ZN10LoginScene16procStateMstLoadEv') loadingThreads.add(Process.getCurrentThreadId());
         if (n === '_ZN10LoginScene11updateEventEv') {
-          // 원본 updateEvent의 ldr [this,#0x544] 및 상태 분기에서 확인한 int.
           this.fields.state = a[0].add(0x544).readS32();
           if (loginState !== this.fields.state) { emit('login-state', this.fields); loginState = this.fields.state; }
         }
@@ -672,7 +573,6 @@ function installLoadingTrace(m) {
           this.fields.key = this.key;
           if (n.includes('saveUser')) this.fields.value = rstr(a[1]);
         } else if (n.includes('addLoadFile')) {
-          // mangled signature: this, std::string const& x3, int x3 (full overload).
           this.fields.dest = rstr(a[1]); this.fields.src = rstr(a[2]);
           if (n.endsWith('iii')) {
             this.fields.md5 = rstr(a[3]); this.fields.size = a[4].toInt32();
@@ -680,7 +580,6 @@ function installLoadingTrace(m) {
           }
           if (count < 4) this.fields.stack = bt(this.context);
         } else {
-          // ABI 미확인 인자는 포인터만 기록하고 문자열로 해석하지 않는다.
           this.fields.args = [a[0],a[1],a[2],a[3]].map(String);
           if (/startEv|addLoadFailed|criFsInstaller_Copy|DownloadMstFileList3add|requestMstFiles/.test(n) && count < 4) this.fields.stack = bt(this.context);
           if (n.includes('DownloadMstFileList3addERK')) { this.fields.table = rstr(a[1]); this.fields.version=a[2].toInt32(); }

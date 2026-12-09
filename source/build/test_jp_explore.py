@@ -1,7 +1,3 @@
-"""Tests for build/engine_overlay/jp_explore.py.
-
-Run: python -I -X utf8 build/test_jp_explore.py
-"""
 import json
 import os
 import site
@@ -50,7 +46,6 @@ def add_unit(master_id, iid):
     return unit
 
 
-# --- 1. Endpoint registration ----------------------------------------------------------------------
 fresh_player()
 for cls, token, enc, reqid in jp_explore.EXPLORE_ENDPOINTS:
     ep_req = ffbe_state.State.by_reqid.get(reqid)
@@ -60,7 +55,6 @@ for cls, token, enc, reqid in jp_explore.EXPLORE_ENDPOINTS:
           and any(h.get('request_id') == reqid for h in ep_tok),
           repr((ep_req, ep_tok)))
 
-# --- 2. groups() emits 2J1wCyhQ and w46Zt1MT -------------------------------------------------------
 grp = player().groups()
 infos = grp.get('2J1wCyhQ') or []
 sched = grp.get('w46Zt1MT') or []
@@ -75,7 +69,6 @@ check('groups: w46Zt1MT has default open area 100 in Korean',
       and '20:107000100:1' in sched[0]['dX6cor8j'],
       repr(sched[:1]))
 
-# Unlock area 110 switch (10007400) and verify schedule grows
 pos110 = player_state.switch_position('10007400')
 player().grant_switch(pos110[0], pos110[1])
 sched2 = player().groups().get('w46Zt1MT') or []
@@ -83,7 +76,6 @@ check('groups: unlocking switch 10007400 opens area 110 (세이렌의 탑)',
       any(r['x5huPsU6'] == '110' and r['G4L0YIB2'] == '세이렌의 탑' for r in sched2),
       repr([r['x5huPsU6'] for r in sched2]))
 
-# --- 3. ExploreEntryRequest (Tnkz60cb) -------------------------------------------------------------
 entry_out = ea.HANDLERS['Tnkz60cb']({}, {})
 entry_applied = player().apply_to_reply(entry_out, reply_id='Tnkz60cb')
 check('ExploreEntryRequest: returns 2J1wCyhQ, w46Zt1MT, 3oU9Ktb7 without B71MekS8',
@@ -91,7 +83,6 @@ check('ExploreEntryRequest: returns 2J1wCyhQ, w46Zt1MT, 3oU9Ktb7 without B71MekS
       and 'B71MekS8' not in entry_applied,
       repr(list(entry_applied.keys())))
 
-# --- 4. ExploreSettingRequest (f8Q0BJVX) -----------------------------------------------------------
 _tmr_units = player_state._load_ndjson('F_UNIT_MST.ndjson', '3HriTp6B')
 _tmr_mid = next(
     r['3HriTp6B'] for r in _tmr_units.values()
@@ -108,7 +99,6 @@ check('ExploreSettingRequest: saves area/time/units on deck 1',
       and set_ok.get('2J1wCyhQ', [{}])[0].get('9sE0nJPi') == '50',
       repr(set_ok.get('2J1wCyhQ', [{}])[0]))
 
-# Rejects locked area 190
 set_bad_area = ea.HANDLERS['f8Q0BJVX']({'SENTINEL': 1}, {
     'oeKTZh78': [{'r21y0YzS': '1', 'x5huPsU6': '190', '9sE0nJPi': '10', '2A6fYiEC': f'910000001:{_tmr_mid}'}],
 })
@@ -116,20 +106,16 @@ check('ExploreSettingRequest: rejects locked area 190',
       set_bad_area == {'SENTINEL': 1},
       repr(set_bad_area))
 
-# --- 5. ExploreStartRequest (FR4ISN7P) & deployed protection ---------------------------------------
-# Rejects empty units
 start_empty = ea.HANDLERS['FR4ISN7P']({'SENTINEL': 1}, {
     'oeKTZh78': [{'r21y0YzS': '1', 'x5huPsU6': '100', '9sE0nJPi': '50', '2A6fYiEC': ''}],
 })
 check('ExploreStartRequest: rejects empty units', start_empty == {'SENTINEL': 1})
 
-# Rejects locked deck 2 before purchase
 start_locked = ea.HANDLERS['FR4ISN7P']({'SENTINEL': 1}, {
     'oeKTZh78': [{'r21y0YzS': '2', 'x5huPsU6': '100', '9sE0nJPi': '10', '2A6fYiEC': '910000002:100000202'}],
 })
 check('ExploreStartRequest: rejects locked deck 2', start_locked == {'SENTINEL': 1})
 
-# Start deck 1
 start_ok = ea.HANDLERS['FR4ISN7P']({}, {
     'oeKTZh78': [{'r21y0YzS': '1', 'x5huPsU6': '100', '9sE0nJPi': '50', '2A6fYiEC': f'910000001:{_tmr_mid}'}],
 })
@@ -138,13 +124,11 @@ check('ExploreStartRequest: deck 1 state=2 (EXPLORING) and unit protected in dep
       d1.get('RBcpE27S') == '2' and '910000001' in sh.deployed_unit_ids(player()),
       repr(d1))
 
-# Rejects busy unit 910000001 on deck 5
 start_busy = ea.HANDLERS['FR4ISN7P']({'SENTINEL': 1}, {
     'oeKTZh78': [{'r21y0YzS': '5', 'x5huPsU6': '100', '9sE0nJPi': '10', '2A6fYiEC': f'910000001:{_tmr_mid}'}],
 })
 check('ExploreStartRequest: rejects busy unit already in deck 1', start_busy == {'SENTINEL': 1})
 
-# --- 6. ShopUseRequest (73SD2aMR, shop 70) slot expansion ------------------------------------------
 player().currencies['lapis_free'] = 500
 lapis_before = player().currencies['lapis_free']
 shop_out = player().apply_shop_use({}, reply_id='73SD2aMR', plaintext=json.dumps({
@@ -155,7 +139,6 @@ check('ShopUseRequest shop 70: deducts 300 lapis and opens deck 2',
       and int(shop_out['2J1wCyhQ'][1]['zI5a9LPo']) > int(time.time()) + 20 * 86400,
       repr((player().currencies['lapis_free'], shop_out.get('2J1wCyhQ', [{}, {}])[1])))
 
-# Now deck 2 can start exploring
 start_d2 = ea.HANDLERS['FR4ISN7P']({}, {
     'oeKTZh78': [{'r21y0YzS': '2', 'x5huPsU6': '100', '9sE0nJPi': '10', '2A6fYiEC': '910000002:100000202'}],
 })
@@ -163,7 +146,6 @@ check('ExploreStartRequest: deck 2 starts after shop 70 purchase',
       start_d2.get('2J1wCyhQ', [{}, {}])[1].get('RBcpE27S') == '2',
       repr(start_d2.get('2J1wCyhQ', [{}, {}])[1]))
 
-# --- 7. ExploreRetireRequest (t8Yd2Pcy) ------------------------------------------------------------
 retire_out = ea.HANDLERS['t8Yd2Pcy']({}, {
     'oeKTZh78': [{'r21y0YzS': '2', 'x5huPsU6': '100', '9sE0nJPi': '10', '2A6fYiEC': '910000002:100000202'}],
 })
@@ -172,14 +154,11 @@ check('ExploreRetireRequest: deck 2 returns to state=1 (IDLE) keeping selection'
       and retire_out.get('2J1wCyhQ', [{}, {}])[1].get('2A6fYiEC') == '910000002:100000202',
       repr(retire_out.get('2J1wCyhQ', [{}, {}])[1]))
 
-# --- 8. ExploreRewardGetRequest (XG3CwM1N): timing grace + rewards + growth ------------------------
-# Too early -> refused
 rew_early = ea.HANDLERS['XG3CwM1N']({'SENTINEL': 1}, {
     'oeKTZh78': [{'r21y0YzS': '1', 'x5huPsU6': '100', '9sE0nJPi': '50', '2A6fYiEC': '910000001:100000102'}],
 })
 check('ExploreRewardGetRequest: refuses before ends_at - 10s', rew_early == {'SENTINEL': 1})
 
-# Within 5s grace window -> succeeds, grants items/gil/exp/tmr, emits 09HRWXDf + 8gSkPD6b without B71MekS8
 deck1_state = player().data['jp_explore']['decks']['1']
 deck1_state['ends_at'] = time.time() + 5.0
 gil_before = int(player().currencies.get('gil') or 0)
@@ -204,14 +183,12 @@ check('ExploreRewardGetRequest: credits gil, unit EXP, and TMR points',
       gil_after > gil_before and exp_after > exp_before and tmr_after > tmr_before,
       f'gil {gil_before}->{gil_after}, exp {exp_before}->{exp_after}, tmr {tmr_before}->{tmr_after}')
 
-# --- 9. Fixed 2.0x Trust Bonus ---------------------------------------------------------------------
 from fractions import Fraction
 check('Fixed 2.0x trust bonus: _login_trust_mag returns 2 and _team_row i6qUd7bG >= 6',
       jp_explore._login_trust_mag(player()) == Fraction(2)
       and int(player()._team_row().get('i6qUd7bG') or 0) >= 6,
       repr((jp_explore._login_trust_mag(player()), player()._team_row().get('i6qUd7bG'))))
 
-# --- 10. Esper ore (幻鉱) rewards in schedule & haul ------------------------------------------------
 import random
 check('Schedule dX6cor8j includes esper_ore for all 10 areas',
       all(f"20:{a['esper_ore']}:1" in jp_explore._reward_list_text(a) for a in jp_explore.AREAS),
@@ -227,7 +204,6 @@ check('Explore haul drops area esper_ore (赤幻鉱 106210300 in area 120)',
       '106210300' in seen_esper_ores,
       repr(seen_esper_ores))
 
-# --- summary ---------------------------------------------------------------------------------------
 failed = [name for name, ok, _ in RESULTS if not ok]
 print('\n%d/%d passed' % (len(RESULTS) - len(failed), len(RESULTS)))
 if failed:

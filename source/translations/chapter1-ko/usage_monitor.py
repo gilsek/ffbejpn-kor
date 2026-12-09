@@ -434,8 +434,6 @@ def _filtered_request_headers(
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     elif original_headers:
-        # urllib stores duplicate headers as separate entries. The final value is
-        # sufficient for the provider APIs used by GalTransl.
         for key, value in original_headers:
             if key.lower() == "authorization":
                 headers["Authorization"] = value
@@ -499,7 +497,7 @@ def make_proxy_handler(
                 response_body = exc.read()
                 response_headers = list(exc.headers.items()) if exc.headers else []
                 error_text = response_body[:500].decode("utf-8", errors="replace")
-            except Exception as exc:  # Network failures should remain visible to GalTransl.
+            except Exception as exc:
                 status = 502
                 error_text = f"{type(exc).__name__}: {exc}"
                 response_body = error_text.encode("utf-8")

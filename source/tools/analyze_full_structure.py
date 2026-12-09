@@ -19,7 +19,6 @@ cursor.execute('''
 ''')
 meta_breakdown = cursor.fetchall()
 
-# Now check completed files in gt_output
 completed_files = set(os.path.splitext(os.path.basename(f))[0] for f in glob.glob('artifacts/chapter1-ko/gt_output/*.json'))
 
 cursor.execute('SELECT scene_id, count(*) FROM script_meta GROUP BY scene_id;')
@@ -34,7 +33,6 @@ for sid, rows in scene_row_counts.items():
         completed_by_prefix[p] = completed_by_prefix.get(p, 0) + 1
         completed_rows_by_prefix[p] = completed_rows_by_prefix.get(p, 0) + rows
 
-# Category mapping based on FFBE scene ID structure
 category_names = {
     '11': '1부 1장: 그랑셸트 제도 (Grandshelt)',
     '12': '1부 2장: 란젤트 대륙 (Lanzelt)',

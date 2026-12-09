@@ -1,4 +1,3 @@
-"""유닛 기술 번역을 검수하고 통과한 전체 결과만 게시한다."""
 import argparse
 from functools import lru_cache
 from collections import Counter,defaultdict

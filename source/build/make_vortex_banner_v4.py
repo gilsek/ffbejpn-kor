@@ -1,21 +1,4 @@
 # -*- coding: utf-8 -*-
-"""차원의 틈새 구역별 일판(JP) 배너 배정 v4.
-
-입력
-  build/out/vortex_season/jp_area_banner_map.json      (v3)
-  build/out/vortex_season/altema/eventlist.tsv
-  build/out/vortex_season/altema/eventlinks.tsv
-  build/out/vortex_season/altema/quest_banners.tsv
-  build/engine_overlay/jp_event_groups.json            (served/group)
-  D:/Downloads/ffbejpdata/ffbejpdata/spdungeon1..9.cpk  (TOC만 읽음, 파일 추출 없음)
-
-출력
-  build/out/vortex_season/jp_area_banner_map.json      (v4로 덮어씀)
-  build/out/vortex_season/banner_v4_sample.tsv
-  build/out/vortex_season/banner_v4.md
-
-영문판 데이터는 사용하지 않는다. 배너 후보는 일판 spdungeon CPK TOC에 있는 png만.
-"""
 import collections
 import datetime
 import json
@@ -38,7 +21,6 @@ OUT_SAMPLE = VS / 'banner_v4_sample.tsv'
 OUT_DOC = VS / 'banner_v4.md'
 
 
-# ---------------------------------------------------------------- CPK TOC
 def _utf_table(data, offset):
     if data[offset:offset + 4] != b'@UTF':
         raise ValueError('Expected an unencrypted @UTF table')
@@ -104,7 +86,6 @@ def _unmask(buf, off):
 
 
 def cpk_png_names():
-    """spdungeon1..9.cpk TOC에서 png 이름+cpk만 뽑는다(추출 없음)."""
     names = []
     for n in range(1, 10):
         path = JP_CPK_DIR / f'spdungeon{n}.cpk'
@@ -118,7 +99,6 @@ def cpk_png_names():
             fn = row.get('FileName', '')
             if fn.lower().endswith('.png'):
                 names.append({'file': fn, 'cpk': path.name, 'size': row.get('ExtractSize')})
-    # 중복 파일명은 CPK 순서상 첫 것을 대표로
     uniq, seen = [], set()
     for rec in names:
         if rec['file'] in seen:
@@ -128,7 +108,6 @@ def cpk_png_names():
     return uniq
 
 
-# ---------------------------------------------------------------- 정규화
 PAREN = re.compile(r'[（(【\[）)】\]]')
 DROP = ('探索', '攻略', '高難易度', 'クエスト', 'イベント',
         '復刻', 'リバイバル', 'チャレンジ', 'キャンペーン', 'スペシャル')
@@ -147,7 +126,6 @@ def norm(s):
     return PUNCT.sub('', s)
 
 
-# ---------------------------------------------------------------- Altema
 def parse_period(p):
     m = re.match(r'\s*(\d{4})/(\d{1,2})/(\d{1,2})', p or '')
     if not m:
@@ -156,7 +134,6 @@ def parse_period(p):
 
 
 def load_events():
-    """eventlist.tsv 468행. 기간 칸의 줄바꿈(0탭 행)을 다음 레코드의 기간 앞에 붙인다."""
     raw = (ALT / 'eventlist.tsv').read_text(encoding='utf-8').split('\n')
     records, pending = [], ''
     for ln in raw:
@@ -188,7 +165,6 @@ def load_events():
             'image': img.split('~')[0].strip(),
             'alt': img.split('~')[1].strip() if '~' in img else '',
         }
-    # eventlinks 기간이 더 정확(468행 전부). 없으면 eventlist 기간 유지.
     for ln in (ALT / 'eventlinks.tsv').read_text(encoding='utf-8').split('\n'):
         p = ln.split('\t')
         if len(p) >= 2 and p[0].isdigit():
@@ -217,7 +193,7 @@ IMG_PREFIX = 'https://img.altema.jp/ffbe/uploads/'
 
 
 def build_index(events, quests):
-    idx = collections.defaultdict(list)          # norm -> [(row, kind, 원문)]
+    idx = collections.defaultdict(list)
     for r, e in events.items():
         for nm, kind in ((e['name'], 'event'),):
             k = norm(nm)
@@ -236,7 +212,6 @@ def build_index(events, quests):
 
 
 def match_area(name_jp, idx, events):
-    """(tier, rows, note) 반환. tier: exact/contains/fuzzy/none"""
     n = norm(name_jp)
     if not n:
         return 'none', [], ''
@@ -245,7 +220,6 @@ def match_area(name_jp, idx, events):
         rows = sorted({h[0] for h in hits})
         kinds = sorted({h[1] for h in hits})
         return 'exact', rows, 'exact norm (%s)' % '+'.join(kinds)
-    # containment: 긴 쪽/짧은 쪽, 길이 6 이상, 대표 키 1개만 인정
     best = None
     for k, v in idx.items():
         if len(k) < 6:
@@ -257,7 +231,6 @@ def match_area(name_jp, idx, events):
                 best = cand
     if best and len(best[2]) == 1:
         return 'contains', best[2], 'contains key=%s' % best[1]
-    # fuzzy
     import difflib
     scored = []
     for k, v in idx.items():
@@ -277,7 +250,6 @@ def match_area(name_jp, idx, events):
     return 'none', [], ''
 
 
-# ---------------------------------------------------------------- 작품/분류 토큰
 SERIES_JP = [
     ('ffbe', 'ffbe'), ('ff零式', 'ff0'), ('零式', 'ff0'), ('fft', 'fft'),
     ('幻影戦争', 'wotv'), ('wotv', 'wotv'),
@@ -344,7 +316,6 @@ SUBTYPE_THEME = {'crown': 'crown', 'weapon': 'weapon', 'wp': 'weapon',
 
 
 def theme_series(theme):
-    """배너 파일명 테마에서 '작품' 토큰만 뽑는다. 없으면 빈 집합(범용 배너)."""
     theme = theme.lower()
     tt = theme_tokens(theme)
     out = {t for t in tt if t in SERIES_TOKENS}
@@ -399,7 +370,6 @@ def score_banner(b, toks, area_name, cat):
 
 
 def pick_banners(start, banners_by_date, ev, area_name, cat):
-    """(delta, candidates, narrowed, note, deltas) 반환. candidates는 dict 목록."""
     if not start:
         return None, [], [], 'no event date', {}
     d0 = _d(start)
@@ -448,7 +418,6 @@ def _d(s):
     return datetime.date(int(s[:4]), int(s[4:6]), int(s[6:8]))
 
 
-# ---------------------------------------------------------------- main
 def main():
     map_v3 = json.loads(OUT_MAP.read_text(encoding='utf-8'))
     areas = map_v3['areas']
@@ -457,7 +426,6 @@ def main():
     quests = load_quests()
     idx = build_index(events, quests)
 
-    # 배너 인덱스 (TOC + unmatched theme/date 보강)
     unmatched = {b['file']: b for b in map_v3.get('unmatched_jp_banners', [])}
     date_re = re.compile(r'(\d{8})')
     banners = []
@@ -482,7 +450,6 @@ def main():
             banners_by_date[b['date']].append(b)
     toc_names = {b['file'] for b in banners}
 
-    # 퀘스트 이미지 보조 인덱스 (row -> img)
     quest_img = collections.defaultdict(list)
     for q in quests:
         quest_img[q['row']].append(q['img'])
@@ -557,7 +524,6 @@ def main():
         if narrowed:
             chosen = narrowed[0]['file']
             adelta = abs(delta or 0)
-            # 작품/분류 토큰이 서로 어긋날 때만(배너가 범용이면 판단 보류) 신뢰도를 낮춘다
             ev_series = {t for t in toks
                          if t in SERIES_TOKENS or re.match(r'ff\d+$', t)}
             cand_series = theme_series(narrowed[0]['theme'])
@@ -589,7 +555,6 @@ def main():
             bucket = 'wiki_image_only' if v4['wiki_image'] else 'needs_generation'
             confidence = 'low' if wiki_img else None
         else:
-            # 이름 매칭 실패: v3의 알테마 이미지가 있으면 위키 이미지만
             legacy_wiki = a.get('candidate_image_url')
             if legacy_wiki:
                 v4['wiki_image'] = legacy_wiki
@@ -608,7 +573,6 @@ def main():
         v4['evidence_v4'] = reason + mismatch_note
         v4['group'] = group
 
-        # --- 기존 jp_verified 유지 ---
         if a.get('bucket') == 'jp_verified':
             v4['chosen_banner_v4'] = a.get('chosen_banner')
             v4['bucket_v4'] = 'jp_cpk'
@@ -619,7 +583,6 @@ def main():
                                   'v4_evidence': reason + mismatch_note}
             stats['jp_verified_kept'] += 1
         elif chosen and a.get('source') == 'jp-master' and a.get('chosen_banner') in toc_names:
-            # v3가 마스터 아이콘으로 잡은 배너도 TOC에 실재하면 후보로 남긴다
             v4['v3_master_banner_in_pack'] = a.get('chosen_banner')
 
         stats[v4['bucket_v4']] += 1
@@ -628,7 +591,6 @@ def main():
         new_areas[aid] = rec
         detail.append((aid, name, v4))
 
-    # ------------------------------------------------------------ 집계
     served = [r for r in new_areas.values() if r.get('v4', {}).get('status') != 'not_served']
     agg = collections.Counter()
     for r in served:
@@ -673,13 +635,11 @@ def main():
     out['areas'] = new_areas
     OUT_MAP.write_text(json.dumps(out, ensure_ascii=False), encoding='utf-8')
 
-    # ------------------------------------------------------------ 샘플
     rng = random.Random(20261112)
     def sample(conf, n):
         pool = [d for d in detail if d[2].get('bucket_v4') == 'jp_cpk'
                 and d[2].get('confidence_v4') == conf]
         pool.sort(key=lambda x: x[0])
-        # 같은 배너/같은 알테마 항목이 반복되면 검증에 도움이 안 되므로 먼저 중복 제거
         seen, uniq = set(), []
         shuffled = pool[:]
         rng.shuffle(shuffled)
@@ -700,7 +660,6 @@ def main():
         'area_id\tname_jp\taltema_quest\tstart_date\tbanner\tconfidence\tevidence\n' +
         '\n'.join('\t'.join(r) for r in rows_out) + '\n', encoding='utf-8')
 
-    # ------------------------------------------------------------ 문서
     def cnt(k):
         return agg.get(k, 0)
     delta_str = ', '.join('%+d=%d' % (k, v) for k, v in sorted(

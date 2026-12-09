@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-"""Pro 시험 비교 시트(원본 | v5(2.1) | Pro). 출력 sheets/pilot_pro.png"""
 import sys
 from pathlib import Path
 from PIL import Image

@@ -1,8 +1,3 @@
-"""영문판 같은 이름 UI 프레임을 translations/ui-ko/sprites/labels/ 로 가져오고 labels_manifest.json 에 고정한다.
-
-usage: python -I -X utf8 tools/import_en_sprites.py name1.png,name2.png ...   (또는 --file 목록.json: [{"name":..,"ja":..}])
-일본어판 같은 이름 프레임과 크기가 같은 영문판 프레임만 가져온다(같은 plist 우선). 이미 고정된 이름은 건너뛴다.
-"""
 import argparse, hashlib, json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))

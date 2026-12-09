@@ -1,18 +1,10 @@
 [
-  {"kind": "patch", "name": "lb_index_read_mov_w2", "offset": "0x1c5cadc", "expect": ["0x52800042"], "words": ["0x52800082"],
-   "note": "jp_lb_index.js:16 reader mov w2,#2 -> #4 (u16 count -> u32)"},
-  {"kind": "patch", "name": "lb_index_read_str_count", "offset": "0x1c5cae8", "expect": ["0x79002bff"], "words": ["0xb90017ff"],
-   "note": "jp_lb_index.js:17 strh wzr,[sp,#0x14] -> str wzr,[sp,#0x14]"},
-  {"kind": "patch", "name": "lb_index_read_cmp_x8", "offset": "0x1c5caf8", "expect": ["0xf100091f"], "words": ["0xf100111f"],
-   "note": "jp_lb_index.js:18 cmp x8,#2 -> cmp x8,#4"},
-  {"kind": "patch", "name": "lb_index_read_ldr_count", "offset": "0x1c5cb00", "expect": ["0x79402be8"], "words": ["0xb94017e8"],
-   "note": "jp_lb_index.js:19 ldrh w8,[sp,#0x14] -> ldr w8,[sp,#0x14]"},
-  {"kind": "patch", "name": "lb_index_check_ldr_count", "offset": "0x1c5cba8", "expect": ["0x79402be8"], "words": ["0xb94017e8"],
-   "note": "jp_lb_index.js:20 ldrh w8,[sp,#0x14] -> ldr w8,[sp,#0x14] (trailer check)"},
-  {"kind": "patch", "name": "lb_index_check_cmp_count", "offset": "0x1c5cbb0", "expect": ["0x6b38211f"], "words": ["0x6b18011f"],
-   "note": "jp_lb_index.js:21 cmp w8,w24,uxth -> cmp w8,w24"},
-  {"kind": "patch", "name": "lb_index_write_mov_w2", "offset": "0x1c5cc24", "expect": ["0x52800042"], "words": ["0x52800082"],
-   "note": "jp_lb_index.js:22 writer mov w2,#2 -> #4"},
-  {"kind": "patch", "name": "lb_index_write_str_count", "offset": "0x1c5cc30", "expect": ["0x79000be8"], "words": ["0xb90007e8"],
-   "note": "jp_lb_index.js:23 strh w8,[sp,#4] -> str w8,[sp,#4]"}
+  {"kind": "patch", "name": "lb_index_read_mov_w2", "offset": "0x1c5cadc", "expect": ["0x52800042"], "words": ["0x52800082"]},
+  {"kind": "patch", "name": "lb_index_read_str_count", "offset": "0x1c5cae8", "expect": ["0x79002bff"], "words": ["0xb90017ff"]},
+  {"kind": "patch", "name": "lb_index_read_cmp_x8", "offset": "0x1c5caf8", "expect": ["0xf100091f"], "words": ["0xf100111f"]},
+  {"kind": "patch", "name": "lb_index_read_ldr_count", "offset": "0x1c5cb00", "expect": ["0x79402be8"], "words": ["0xb94017e8"]},
+  {"kind": "patch", "name": "lb_index_check_ldr_count", "offset": "0x1c5cba8", "expect": ["0x79402be8"], "words": ["0xb94017e8"]},
+  {"kind": "patch", "name": "lb_index_check_cmp_count", "offset": "0x1c5cbb0", "expect": ["0x6b38211f"], "words": ["0x6b18011f"]},
+  {"kind": "patch", "name": "lb_index_write_mov_w2", "offset": "0x1c5cc24", "expect": ["0x52800042"], "words": ["0x52800082"]},
+  {"kind": "patch", "name": "lb_index_write_str_count", "offset": "0x1c5cc30", "expect": ["0x79000be8"], "words": ["0xb90007e8"]}
 ]

@@ -1,5 +1,3 @@
-// Hooks moved from build/frida/jp_offline.js (loading / sound path): HCA-MX rate, Builtin.acb encode type,
-// CRI installer local-file rewrite + dstPath dedup.
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -14,9 +12,6 @@
 #include "exvkr.h"
 #include "exvkr_sites.h"
 
-// ---- HCA-MX mixer / voice pool at 48000 Hz (jp_offline.js:66-104) --------------------------------------
-// The APK's own ACBs are 44100 Hz HCA-MX, but every release-data HCA-MX waveform is 48000 Hz and HCA-MX
-// cannot resample (the cue ends at once = no BGM / missing summon+button SE). Only 44100 values are rewritten.
 #define HCAMX_RATE     48000
 #define HCAMX_RATE_OLD 44100
 
@@ -65,13 +60,8 @@ int exvkr_h_offline_hcamx_poolalloc(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- Builtin.acb: HCA-MX waveforms -> HCA (jp_offline.js:88-103) --------------------------------------
-// assets/android/se/Builtin.acb (80032 B: OK/NO, logo-screen game start, download end) is 44100 Hz HCA-MX
-// and fails on the 48000 mixer (status 4, CRI error 44100/48000). Its three HCA-MX waveforms are plain HCA,
-// so mark EncodeType 6 -> 2 and they play through the HCA voice pool (max 44100). CRI keeps using the data
-// pointer, so hand it a patched copy (80 KB once per launch).
 #define BUILTIN_SIZE 80032
-static const int builtin_encode_at[] = {1969, 1983, 1990};  // 1976 is already HCA (2)
+static const int builtin_encode_at[] = {1969, 1983, 1990};
 
 static void *builtin_copies[8];
 static int builtin_n;
@@ -92,15 +82,12 @@ int exvkr_h_offline_builtin_acb(exvkr_ctx *c) {
   memcpy(copy, src, BUILTIN_SIZE);
   for (i = 0; i < 3; i++) copy[builtin_encode_at[i]] = 2;
   if (builtin_n < (int)(sizeof builtin_copies / sizeof builtin_copies[0]))
-    builtin_copies[builtin_n++] = copy;  // kept alive for the process
+    builtin_copies[builtin_n++] = copy;
   c->x[0] = (uint64_t)(uintptr_t)copy;
   EXVKR_LOG("BUILTIN_ACB HCA-MX -> HCA");
   return 0;
 }
 
-// ---- CRI installer: local release files + dstPath dedup (jp_offline.js:20-38, 109-133) ----------------
-// srcPath is rewritten in place to the release file on this device (mst/ keeps its folder, everything else
-// is flat/). A Korean override (mst_ko/, flat_ko/) wins. In place only: the same check the Frida script made.
 static int g_localized;
 static uint32_t g_missing_hash[128];
 static int g_missing_n;
@@ -121,9 +108,6 @@ static int missing_first(const char *rel) {
 }
 
 #ifndef __APPLE__
-// std::string in place, like the Frida setStd: libc++ layout long = [0]=cap|1, [8]=size, [16]=data;
-// short = [0]=size<<1, data at +1, capacity 22. The length limit is the old size for the long form (the
-// Frida script's check; the local paths were built to fit) and 22 for the short form.
 static int set_std_inplace(void *sp, const char *str) {
   size_t len = strlen(str);
   unsigned char *p = (unsigned char *)sp;
@@ -193,7 +177,6 @@ static void copy_file_fallback(const char *src, const char *dst) {
 }
 #endif
 
-// ^https?://[^/]+/lapis/resource/([^?]*)  ->  <ffbe>/mst_ko/ or flat_ko/, else <ffbe>/<rel> or flat/<name>
 static void localize(void *sp) {
   const char *s, *host_end, *rel, *name, *dir, *prefix;
   size_t len, rel_len;
@@ -209,7 +192,7 @@ static void localize(void *sp) {
   else return;
   q = host_end;
   while (q < s + len && *q != '/') q++;
-  if (q == host_end) return;                                   // empty host
+  if (q == host_end) return;
   if ((size_t)(s + len - q) < 16 || memcmp(q, "/lapis/resource/", 16) != 0) return;
   rel = q + 16;
   q = rel;
@@ -256,12 +239,12 @@ static void localize(void *sp) {
   if (!is_ko && access(path, 0) != 0) {
     exvkr_note_missing_asset(rel_buf);
     if (missing_first(rel_buf)) EXVKR_LOG("LOCAL_MISSING %s", rel_buf);
-    return;  // fall back to ExvURLProtocol when local pack isn't available
+    return;
   }
   exvkr_str_assign(sp, path);
 #else
   if (!is_ko && access(path, 0) != 0) {
-    const char *files_dir = exvkr_files_dir();   // data pack unpacks the raw resources as files/<name>
+    const char *files_dir = exvkr_files_dir();
     if (files_dir) {
       char flat_root[768];
       snprintf(flat_root, sizeof flat_root, "%s%s", files_dir, name);
@@ -284,7 +267,6 @@ static void localize(void *sp) {
   if (n <= 5 || (n & (n - 1)) == 0) EXVKR_LOG("LOCAL_FILE count=%u %s", n, path);
 }
 
-// dstPath already queued in this batch? (vectors at self+0x28 / self+0x40, stride 0x58, dstPath at elem+8)
 static int vec_has_dst(const void *self, uint64_t vec_off, const char *dst, size_t dlen) {
   const char *cur, *end;
   memcpy(&cur, (const char *)self + vec_off, sizeof cur);
@@ -298,9 +280,6 @@ static int vec_has_dst(const void *self, uint64_t vec_off, const char *dst, size
   return 0;
 }
 
-// Replaces the installer's addLoadFile: rewriting the src string in place and letting the original run.
-// A duplicate dstPath in the same batch is skipped; Worker 1 would otherwise delete dstPath while Worker 0
-// is copying to it (CRIFSINSTALLER_STATUS_ERROR 3 -> "로컬 게임 데이터를 불러올 수 없습니다").
 int exvkr_h_offline_add_load_file(exvkr_ctx *c) {
   const void *self = (const void *)(uintptr_t)c->x[0];
   void *src_p = (void *)(uintptr_t)c->x[2];
@@ -309,24 +288,21 @@ int exvkr_h_offline_add_load_file(exvkr_ctx *c) {
   if (self && dst && dlen) {
     if (vec_has_dst(self, 0x28, dst, dlen) || vec_has_dst(self, 0x40, dst, dlen)) {
       EXVKR_LOG("LOCAL_DUP_SKIP %s", dst);
-      return 1;  // skip the original call
+      return 1;
     }
   }
   localize(src_p);
-  // The Android files/<name> fallback can make src the very file the installer is asked to write (dst):
-  // the installer deletes dstPath before copying, which would destroy the only copy. It is already in place.
   if (dst && dlen) {
     size_t slen = 0;
     const char *src = exvkr_str_data(src_p, &slen);
     if (src && slen == dlen && memcmp(src, dst, dlen) == 0) {
       EXVKR_LOG("LOCAL_SAME_SKIP %s", dst);
-      return 1;  // skip the original call
+      return 1;
     }
   }
-  return 0;  // original addLoadFile with the rewritten src string
+  return 0;
 }
 
-// A separator-only failure list crashes parseList (strtok -> NULL).
 int exvkr_h_offline_add_load_failed(exvkr_ctx *c) {
   c->x[0] = 0;
   return 1;

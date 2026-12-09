@@ -1,4 +1,3 @@
-"""검수 완료 아이템 번역만 원본 JP 표의 표시 필드에 반영한다."""
 from collections import Counter
 import hashlib
 import json

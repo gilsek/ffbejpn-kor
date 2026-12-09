@@ -1,25 +1,8 @@
-"""JP continue count for the "clear without continuing" challenge (condition 38); installed by android_game.start.
-
-Global 9.0.0 reports continues inside MissionEndRequest (L4i4418y[0].6q35TL07, written by
-MissionEndRequest::createContinueCountTag). JP 11.0.0 has no such function and its MissionEnd carries no L4i4418y
-group (all 23 JP MissionEnd requests on the test tablet, 2026-11-09), so ffbe_battle._cond_no_continue saw None and
-never credited the challenge, even without a continue.
-
-JP still sends a request when the player continues (MissionReStartRequest GfI4LaU3, MissionWaveReStartRequest
-e9RP8Cto), and one TfaMissionStartRequest/MissionWaveStartRequest (BSq28mwY, mission id jQsE54Iz.qo3PECw6) per
-quest attempt. So the engine counts them itself: reset at start, +1 per continue, and condition 38 uses that count
-when the client report has none. The count is kept in a small file next to the save so a resumed battle keeps it.
-"""
-# World icon: on each story mission start the engine writes the story world number (1, 3-7) to
-# state/world_icon.txt; the Frida UI hook (jp_ui_override.js) swaps the home world banner to match it.
 import json
 from pathlib import Path
 
-# TfaMissionStartRequest / MissionWaveStartRequest (JP: once per attempt) and MissionStartRequest: explorations
-# (e.g. 1110104 땅의 신전・탐색, 2026-11-10) start with 29JRaDbd only, so the count stayed on the previous mission,
-# continue_count returned None and 「컨티뉴 없이 클리어」 failed with 0 continues.
 START_IDS = ('BSq28mwY', '29JRaDbd')
-CONTINUE_IDS = ('LuCN4tU5', 'GfI4LaU3', 'e9RP8Cto')   # MissionContinueRequest, MissionReStartRequest, MissionWaveReStartRequest
+CONTINUE_IDS = ('LuCN4tU5', 'GfI4LaU3', 'e9RP8Cto')
 MISSION_GROUP, MISSION_KEY = 'jQsE54Iz', 'qo3PECw6'
 HELPER_FRIEND_KEY, HELPER_GUEST_KEY, HELPER_MASTER_KEY = 'dUX7Pt5i', 'w40YsHIz', 'qLke7K8f'
 
@@ -39,7 +22,6 @@ def _mission_of(req):
 
 
 def _resolve_helper_master(helper_id):
-    """Resolve companion master_id from self-companions, friend catalog, or offline friends."""
     hid = str(helper_id or '').strip()
     if not hid:
         return None
@@ -70,7 +52,6 @@ def _resolve_helper_master(helper_id):
 
 
 def helper_master_for(mission_id, helper_id):
-    """Return recorded or resolved companion master_id for MissionEnd challenge checks."""
     hid = str(helper_id or '').strip()
     if not hid:
         return None
@@ -105,7 +86,7 @@ def _load():
 
 
 _STORY_WORLDS = frozenset(('1', '3', '4', '5', '6', '7'))
-_world_table = None   # mission id -> world number text; loaded on first use, tests may set a dict directly
+_world_table = None
 
 
 def world_of(mission_id):
@@ -175,7 +156,6 @@ def on_continue(req):
 
 
 def continue_count(mission_id):
-    """Counted continues for this attempt, or None when this attempt's start was not seen."""
     if _state['mission'] is None or str(mission_id or '') != str(_state['mission']):
         return None
     return _state['continues']
@@ -193,7 +173,7 @@ def install(server_state_file):
     _path = Path(server_state_file).parent / 'jp_continue.json'
     _load()
 
-    handlers = actions._all_handlers()   # merge the mode families first, so wrapping cannot shadow their handlers
+    handlers = actions._all_handlers()
     for cont_rid in ('LuCN4tU5', 'e9RP8Cto'):
         if cont_rid not in handlers and hasattr(actions, 'mission_restart'):
             handlers[cont_rid] = actions.mission_restart
@@ -203,7 +183,7 @@ def install(server_state_file):
         def handler(spec, req):
             try:
                 hook(req)
-            except Exception as exc:     # counting must never break the request itself
+            except Exception as exc:
                 print('JP mission: ' + rid + ' hook failed: ' + repr(exc), flush=True)
             return original(spec, req) if original else spec
         handlers[rid] = handler

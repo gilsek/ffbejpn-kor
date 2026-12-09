@@ -1,11 +1,3 @@
-// Host unit test for UnitDetailObj::setLayout NULL LimitBurstMst* guard
-// (Section 16 of src/jp_crash_guards.c, D1 rowid 42).
-//
-// Build & run BOTH iOS (__APPLE__) and Android (#else) paths on macOS/macmini:
-//   cc -Wall -Wextra -Werror -I build/static_patch/tests/mock_inc -I build/static_patch/src \
-//      build/static_patch/tests/test_crash_guards_unit_detail_lb.c -o /tmp/test_cg_lb_ios && /tmp/test_cg_lb_ios
-//   cc -Wall -Wextra -Werror -DTEST_ANDROID_PATH -I build/static_patch/tests/mock_inc -I build/static_patch/src \
-//      build/static_patch/tests/test_crash_guards_unit_detail_lb.c -o /tmp/test_cg_lb_and && /tmp/test_cg_lb_and
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -16,7 +8,6 @@
 #include <unistd.h>
 
 #if defined(TEST_ANDROID_PATH) && defined(__APPLE__)
-// macOS <sys/mman.h> declares mincore(..., char *); Android branch passes unsigned char *.
 #define mincore(a, l, v) mincore((a), (l), (char *)(v))
 #undef __APPLE__
 #endif
@@ -86,7 +77,6 @@ int main(void) {
 #if defined(__APPLE__)
   const char *mode = "iOS (__APPLE__)";
 
-  // 1. NULL LimitBurstMst* (x21=0), SkillMstBase::getName() returned x0=0x48
   g_log_count = 0;
   memset(&c, 0, sizeof(c));
   c.x[21] = 0;
@@ -98,21 +88,18 @@ int main(void) {
   check(c.x[21] == 0 && g_log_count == 1, "iOS preserves x21 and logs once");
   uint64_t empty_ptr = c.x[0];
 
-  // 2. Low invalid LimitBurstMst* (x21=0x200, x0=0x248)
   memset(&c, 0, sizeof(c));
   c.x[21] = 0x200;
   c.x[0] = 0x248;
   check(exvkr_h_crash_guard_unit_detail_lb_name(&c) == 0 && c.x[0] == empty_ptr,
         "iOS low invalid x21 substitutes empty std::string");
 
-  // 3. Valid x21 but low invalid x0 (x0=0x48)
   memset(&c, 0, sizeof(c));
   c.x[21] = (uintptr_t)dummy_mst;
   c.x[0] = 0x48;
   check(exvkr_h_crash_guard_unit_detail_lb_name(&c) == 0 && c.x[0] == empty_ptr,
         "iOS low invalid x0 substitutes empty std::string");
 
-  // 4. Valid x21 and valid x0 (normal unit with LB) -> untouched, no log
   int logs_before = g_log_count;
   memset(&c, 0, sizeof(c));
   c.x[21] = (uintptr_t)dummy_mst;
@@ -124,7 +111,6 @@ int main(void) {
 #else
   const char *mode = "Android (#else)";
 
-  // 1. NULL LimitBurstMst* (x25=0), `add x1, x25, #0x48` produced x1=0x48 (exact D1 rowid 42)
   g_log_count = 0;
   memset(&c, 0, sizeof(c));
   c.x[25] = 0;
@@ -136,21 +122,18 @@ int main(void) {
   check(c.x[25] == 0 && g_log_count == 1, "Android preserves x25 and logs once");
   uint64_t empty_ptr = c.x[1];
 
-  // 2. Low invalid LimitBurstMst* (x25=0x200, x1=0x248)
   memset(&c, 0, sizeof(c));
   c.x[25] = 0x200;
   c.x[1] = 0x248;
   check(exvkr_h_crash_guard_unit_detail_lb_name(&c) == 0 && c.x[1] == empty_ptr,
         "Android low invalid x25 substitutes empty std::string");
 
-  // 3. Valid x25 but low invalid x1 (x1=0x48)
   memset(&c, 0, sizeof(c));
   c.x[25] = (uintptr_t)dummy_mst;
   c.x[1] = 0x48;
   check(exvkr_h_crash_guard_unit_detail_lb_name(&c) == 0 && c.x[1] == empty_ptr,
         "Android low invalid x1 substitutes empty std::string");
 
-  // 4. Valid x25 and valid x1 (normal unit with LB) -> untouched, no log
   int logs_before = g_log_count;
   memset(&c, 0, sizeof(c));
   c.x[25] = (uintptr_t)dummy_mst;

@@ -1,25 +1,3 @@
-"""JP weekly login bonus (F_LOGIN_BONUS_MST) + JP cumulative ladder (F_LOGIN_BONUS_TOTAL_REWARD_MST)
-+ 3-slot rotating Special Event login bonus (F_LOGIN_BONUS_SP_REWARD_MST).
-
-Install: `import jp_login_bonus; jp_login_bonus.install(server)` at the END of jp_compat.install(server).
-Nothing here edits the engine: names are rebound on the already-imported modules (the jp_compat pattern,
-jp_compat.py:140-144 / 371-372), and capture_server.reply_pipeline is wrapped once (jp_compat.py:441-446).
-
-POPUP CHAIN & SEPARATION (Option 3 + 3-Slot SP Campaigns per Connection)
-------------------------------------------------------------------------
-Each slot draws from its length bucket in validated JP `F_LOGIN_BONUS_SP_REWARD_MST` campaigns:
-* Slot 0: 3..9 days (80 campaigns), Slot 1: 10 days (180 campaigns), Slot 2: 11..31 days (109 campaigns).
-
-On EVERY connection (`new_session == True`):
-* All 3 active Special Login Bonus slots (`A`, `B`, `C`) advance +1 step and credit their day reward.
-  When any slot finished `N/N` on the previous connection, this connection rotates ONLY that slot to a new
-  randomly selected campaign from its bucket, keeping the other active slots on their own counts.
-* If it is the first connection of the device-local calendar day (`week_due == True`), the weekly 7-day
-  calendar also advances +1 day and `68Vn2FrK = str(week_day)`.
-* On a 2nd+ connection of the SAME local day (`week_due == False`), the weekly calendar does not advance and
-  `68Vn2FrK = "0"`. The static patch on `LoginBonusUtil::getNextLoginBonusSceneId` skips
-  `WeeklyLoginBonusScene` (`0x4652`) and returns cleanly to `HomeScene` (`100`) after the SP/Total scenes.
-"""
 import copy
 import datetime
 import json
@@ -27,46 +5,37 @@ import os
 import random
 import time
 
-# --- reply tokens (libgame 11.0.0; see notes.md SS2) -----------------------------------------------------------
-HOME_REQUEST = 'Daud71Hn'          # RoutineHomeUpdateRequest
-HOME_GROUP = 'QB47tpMF'            # RoutineHomeUpdateRespose
-HOME_FLAG = 'ecK58yUC'             # -> UserState::loginBonusFlg (+0x164)
-LOGIN_REQUEST = 'vw9RP3i4'         # LoginBonusRequest
-OPE_GROUP = 'yL2jdmM3'             # OpeLoginBonusUpdateResponse
-OPE_SERIAL = '68Vn2FrK'            # +0x24 serialLoginCnt
-OPE_CROSSED = 'cksL9bW8'           # +0x28 loginBonusDayInfo (empty -> weekly scene, else total scene);
-                                   # the client uses the LAST value as the reward ROW ID (M1nFiTG2)
-OPE_PROCESS_DAY = 'fHSZ74Qm'       # +0x40 process day (YYYYMMDD; 0 = "use device clock" = the gate rejects it)
-TOTAL_GROUP = 'Bbc6pF9Q'           # UserLoginBonusTotalInfoResponse (the ladder's axis)
-TOTAL_DAYS = '1ACjIe9S'            # total login days
-TOTAL_SWITCH = 'juA0Z4m7'          # received-tier bit string (4 bits per hex digit, MSB first)
-SP_GROUP = 'n5W9Et2I'              # UserLoginBonusSpInfoResponse (active slot popups on day's 1st login)
-SP_MST_GROUP = 'x14KARPJ'          # SpecialLoginBonusMstResponse (campaign start/end windows for scene)
+HOME_REQUEST = 'Daud71Hn'
+HOME_GROUP = 'QB47tpMF'
+HOME_FLAG = 'ecK58yUC'
+LOGIN_REQUEST = 'vw9RP3i4'
+OPE_GROUP = 'yL2jdmM3'
+OPE_SERIAL = '68Vn2FrK'
+OPE_CROSSED = 'cksL9bW8'
+OPE_PROCESS_DAY = 'fHSZ74Qm'
+TOTAL_GROUP = 'Bbc6pF9Q'
+TOTAL_DAYS = '1ACjIe9S'
+TOTAL_SWITCH = 'juA0Z4m7'
+SP_GROUP = 'n5W9Et2I'
+SP_MST_GROUP = 'x14KARPJ'
 
-# --- connection detection (the login chain, and only it -- see the docstring's CONNECTIONS section) -----------
-LOGIN_FLOW_IDS = ('X07iYtp5', '2eK5Vkr8', '4rjw5pnv')   # GetUserInfo / GetUserInfo2 / GetUserInfo3
-INITIALIZE_ID = '75fYdNxq'         # InitializeRequest: the same title -> login chain, twice per launch
+LOGIN_FLOW_IDS = ('X07iYtp5', '2eK5Vkr8', '4rjw5pnv')
+INITIALIZE_ID = '75fYdNxq'
 
-# --- master tables ------------------------------------------------------------------------------------------
 BONUS_TABLE = 'F_LOGIN_BONUS_MST.ndjson'
 BONUS_ID, BONUS_START, BONUS_END, BONUS_REWARD = 'a3ZcU6gv', 'IFQ70DYS', 'c46Ayz8I', 'dX6cor8j'
-FIRST_NEW_ID = 508               # build/add_login_bonus_rows.py appends 508..
+FIRST_NEW_ID = 508
 TIER_TABLE = 'F_LOGIN_BONUS_TOTAL_REWARD_MST.ndjson'
 TIER_ID, TIER_DAYS, TIER_REWARD, TIER_BIT = 'M1nFiTG2', '7oUX6QZK', 'dX6cor8j', 'QLfe23bu'
 SP_TABLE = 'F_LOGIN_BONUS_SP_REWARD_MST.ndjson'
 SP_ID, SP_DAY, SP_REWARD = 'deDr9L46', 'FXAYo1p5', 'dX6cor8j'
 SP_SLOT_COUNT = 3
 SP_MIN_DAYS = 3
-SP_SLOT_DAY_RANGES = ((3, 9), (10, 10), (11, 31))  # short (80), medium 10d (180), long (109)
+SP_SLOT_DAY_RANGES = ((3, 9), (10, 10), (11, 31))
 MONTHLY_PASS_SP_SLOT = 3
 MONTHLY_PASS_SP_IDS = (2001, 2002)
 MONTHLY_PASS_SP_BANNER = 'login_top_banner_monthly.png'
 
-# 240 event login bonus banners (600x96) shipped in the JP client's `banner2.cpk` (bound as the "banner" CPK
-# group by `SpecialLoginBonusBaseScene::loadFiles`). When `SpecialLoginBonusMstResponse` (`x14KARPJ`) sets
-# `4yT7FUqj` (`SpecialLoginBonusMst::bannerInfo`, +0x30) to a non-empty filename, `SpecialLoginBonusBaseScene`
-# loads that texture on demand via `cricocos2d::LibraryContext::getTexture` instead of falling back to the
-# single generic ribbon `special_login_bonus_title` (`lgb_title_sp.png`).
 SP_BANNER_FILES = (
     'login_top_banner_20210112_FFBE.png', 'login_top_banner_20210115.png', 'login_top_banner_20210121_FF15.png',
     'login_top_banner_20210129_FF9.png', 'login_top_banner_20210129_sp202102.png', 'login_top_banner_2021014_sp_FFBE.png',
@@ -149,8 +118,6 @@ SP_BANNER_FILES = (
     'login_top_banner_sp20211029.png', 'login_top_banner_sp20211130.png', 'login_top_banner_sp20211228.png',
     'login_top_banner_sp20220131.png', 'login_top_banner_sp20220228.png', 'login_top_banner_sp20220331.png',
 )
-# Table -> (id token) for the ids a reward row can name. A row whose id is absent is NOT paid (the client
-# would draw an empty icon, and for kind 10 a roster row the unit tables cannot resolve).
 ID_TABLES = {10: ('F_UNIT_MST.ndjson', '3HriTp6B'),
              20: ('F_ITEM_MST.ndjson', 'tL6G9egd'),
              21: ('F_EQUIP_ITEM_MST.ndjson', 'J1YX9kmM'),
@@ -161,18 +128,9 @@ CURRENCY_KINDS = (30, 50, 51)
 SUPPORTED_REWARD_KINDS = frozenset(set(ID_TABLES) | set(CURRENCY_KINDS))
 WEEK_DAYS = 7
 
-# The weekly calendar the user decided on: `day@kind:id:count` per entry (the JP row format, verified against
-# rows 1..507: "1@50:1:100,2@23:100:3,..."). 50 = lapis, id 1, count = lapis. Lapis-heavy by decision.
 WEEKLY_REWARDS = '1@50:1:500,2@50:1:500,3@50:1:1000,4@50:1:500,5@50:1:500,6@50:1:1000,7@50:1:3000'
-# F_LOGIN_BONUS_MST rows appended by build/add_login_bonus_rows.py, id 508.., 20260413..2035-12-31 (508 rows,
-# seven-day windows that do not overlap; the last one is one day). The dialogue column VC9F3eJn is copied from
-# row 507. This module does not read them (the client does); the guard below only checks that SOME window covers
-# today, and the engine-side copy must be the one carrying them.
 STATE_KEY = 'jp_login_bonus'
 
-# Fallback copy of the JP 79-tier ladder (days|switch bit|reward), used only when the engine's own
-# F_LOGIN_BONUS_TOTAL_REWARD_MST.ndjson is missing or is still the Global 29-tier table. Frozen from
-# build/out/jp_offline/engine/static/mst_decoded/F_LOGIN_BONUS_TOTAL_REWARD_MST.ndjson (79 rows).
 _FALLBACK_TIERS = (
     '2|1|30:10000', '3|2|51:2000', '5|3|23:50:1', '7|4|10:900020301:10:100:1', '14|5|50:1:500',
     '30|6|10:904000104:1:100:1:0:100000001', '60|7|10:900000301:1:100:1', '100|8|50:1:500',
@@ -197,8 +155,6 @@ _FALLBACK_TIERS = (
     '3500|76|50:1:5000', '3550|77|50:1:500', '3600|78|50:1:1000', '3650|79|50:1:500',
 )
 
-# MST_DIR can be overridden (the local test points it at a directory whose F_LOGIN_BONUS_MST has the new rows);
-# otherwise the engine's own data path is used at call time (local_game.py sets FFBE_DATA before the import).
 MST_DIR = None
 
 _INSTALLED = False
@@ -212,23 +168,21 @@ _WEEKLY_CACHE = None
 _BLOCKED_LOGGED = ''
 _SERVER = None
 
-# Standard usable gacha tickets & active exchange-shop ticket currencies preserved verbatim when credited.
 _PRESERVED_STANDARD_TICKETS = frozenset({
     (23, 50), (23, 70), (23, 80),
     (23, 160), (23, 170), (23, 180),
     (23, 210), (23, 220), (23, 230), (23, 240), (23, 250),
     (23, 10001), (23, 10002), (23, 10003), (23, 10004), (23, 10005), (23, 10006), (23, 10007),
-    (20, 106213510),  # 欠片セレクト交換チケット (507-unit Fragment Select Exchange in jp_compat.py)
-    (20, 106211340),  # スーパートラストモーグリ交換チケット (Moogle Minister / medal exchange)
-    (20, 106212070),  # 復刻FFBE装備交換チケット
-    (20, 106212080),  # ファミチケ
-    (20, 106212110),  # アニバーサリー祭交換チケット 虹
-    (20, 106212120),  # アニバーサリー祭交換チケット 金
-    (20, 106212130),  # アニバーサリー祭交換チケット 銀
-    (20, 106212140),  # アニバーサリー祭交換チケット 白
-    (20, 106303100),  # おしばいのチケット
+    (20, 106213510),
+    (20, 106211340),
+    (20, 106212070),
+    (20, 106212080),
+    (20, 106212110),
+    (20, 106212120),
+    (20, 106212130),
+    (20, 106212140),
+    (20, 106303100),
 })
-# Fallback in case jp_gacha is unavailable; kept in sync with jp_gacha.PRESERVED_TICKET_ITEMS.
 _FALLBACK_COLLAB_TICKET_ITEMS = frozenset({
     (20, 106224700), (20, 106223500), (20, 106232020), (20, 106232010), (23, 10117),
     (20, 106212250), (20, 106223100), (20, 106212210), (20, 106216600), (20, 106216800),
@@ -237,24 +191,20 @@ _FALLBACK_COLLAB_TICKET_ITEMS = frozenset({
 })
 _NON_TICKET_USE5_ITEMS = frozenset({
     106210200, 293000100, 293000200,
-    110001800,  # スーパートラストモーグリ交換チケットの金地図
-    400000000, 400000010, 400000020, 400000030, 400000040,  # ミニ〜タワー ギルガメ（売却用）
+    110001800,
+    400000000, 400000010, 400000020, 400000030, 400000040,
 })
 _UNUSABLE_IMP_TICKETS = frozenset({260, 10013, 10015, 10017, 10175})
-# Armed at process start: HOME is unreachable without the login screen, so the first `Daud71Hn` of a fresh
-# process is a connection. Consumed by that arrival; re-armed only by the login chain (see _note_login_flow).
 _SESSION_ARMED = True
 
 
 def _note_login_flow(reply_id):
-    """Remember that the client is in its login chain; the next `Daud71Hn` is that connection's HOME arrival."""
     global _SESSION_ARMED
     if reply_id in LOGIN_FLOW_IDS or reply_id == INITIALIZE_ID:
         _SESSION_ARMED = True
 
 
 def _consume_session():
-    """True exactly once per login chain: the first HOME arrival after it."""
     global _SESSION_ARMED
     if not _SESSION_ARMED:
         return False
@@ -262,15 +212,11 @@ def _consume_session():
     return True
 
 
-# --- device-local date ---------------------------------------------------------------------------------------
 def _now():
-    """Seam for the test: the module asks here for 'now' and the test moves the clock."""
     return time.time()
 
 
 def _utc_offset(epoch=None):
-    """Seconds east of UTC for the device. Python under Chaquopy may not see Android's zone (no TZ variable),
-    so ask java.util.TimeZone first (same helper as jp_compat.py:36-43)."""
     epoch = _now() if epoch is None else epoch
     try:
         from java.util import TimeZone
@@ -288,12 +234,10 @@ def _local(epoch=None):
 
 
 def _dates(epoch=None):
-    """(YYYY-MM-DD, YYYYMMDD) for the device-local day."""
     t = _local(epoch)
     return time.strftime('%Y-%m-%d', t), time.strftime('%Y%m%d', t)
 
 
-# --- logging (engine stdout does not reach logcat) -----------------------------------------------------------
 def _log(server, message):
     print('JP login bonus: ' + message, flush=True)
     try:
@@ -304,7 +248,6 @@ def _log(server, message):
         pass
 
 
-# --- master access ------------------------------------------------------------------------------------------
 def _mst_dir():
     if MST_DIR:
         return MST_DIR
@@ -350,19 +293,12 @@ def _mst_rows(name):
     except OSError:
         rows = []
     _ROWS_CACHE[cache_key] = rows
-    while len(_ROWS_CACHE) > 16:              # keep prewarmed ID_TABLES + bonus tables resident
+    while len(_ROWS_CACHE) > 16:
         _ROWS_CACHE.pop(next(iter(_ROWS_CACHE)))
     return rows
 
 
 def _window_row(ymd):
-    """The appended F_LOGIN_BONUS_MST row whose [start, end] contains `ymd`, or None.
-
-    Only a row this project added counts (id >= FIRST_NEW_ID, or the chosen reward string): the deployed
-    Global 1-row table has an evergreen window too, and it must not be mistaken for the JP calendar. The
-    client reads its own copy of the table, so this is the deploy interlock -- no row here means the popup
-    stays closed rather than sending the client into WeeklyLoginBonusScene with a null row.
-    """
     for row in _mst_rows(BONUS_TABLE):
         start, end = str(row.get(BONUS_START) or ''), str(row.get(BONUS_END) or '')
         if not (len(start) == 8 and len(end) == 8 and start.isdigit() and end.isdigit()
@@ -385,7 +321,6 @@ def _id_set(table, token):
 
 
 def _known_reward(kind, iid):
-    """Whether the JP masters can resolve this reward id. Unknown tables/kinds are left to _grant_items."""
     if kind in CURRENCY_KINDS:
         return True
     spec = ID_TABLES.get(kind)
@@ -393,24 +328,17 @@ def _known_reward(kind, iid):
         return True
     ids = _id_set(*spec)
     if not ids:
-        return True              # table not deployed: do not block the reward on our own missing data
+        return True
     return str(iid) in ids
 
 
 def _ymd_add_days(ymd_str, delta_days):
-    """Add `delta_days` calendar days to a YYYYMMDD string/int and return int YYYYMMDD."""
     s = str(ymd_str)
     d = datetime.date(int(s[:4]), int(s[4:6]), int(s[6:8])) + datetime.timedelta(days=int(delta_days))
     return int(d.strftime('%Y%m%d'))
 
 
 def _sp_pool():
-    """Return validated JP Special Login Bonus campaigns grouped overall and by day length.
-
-    Only campaigns with contiguous days `1..N` (`N >= SP_MIN_DAYS`) whose every reward entry parses into
-    supported kinds (`ID_TABLES | CURRENCY_KINDS`) with valid master IDs are kept.
-    Returns `{'campaigns': {cid: [reward_str_day1, ...]}, 'by_days': {days: [cid, ...]}}`.
-    """
     folder = _mst_dir()
     path = os.path.join(folder, SP_TABLE)
     try:
@@ -462,12 +390,10 @@ def _sp_pool():
 
 
 def sp_campaigns_by_days():
-    """Public inspection helper: {day_count: [valid_campaign_id, ...]} from F_LOGIN_BONUS_SP_REWARD_MST."""
     return {days: list(cids) for days, cids in sorted(_sp_pool()['by_days'].items())}
 
 
 def _tiers():
-    """The JP 79-tier ladder as the dicts PlayerState.pay_catchup_ladder wants (days/bit/index/label)."""
     global _TIERS_CACHE
     if _TIERS_CACHE is not None:
         return _TIERS_CACHE
@@ -482,7 +408,7 @@ def _tiers():
             continue
         tiers.append({'index': str(row.get(TIER_ID) or ''), 'days': days, 'bit': bit,
                       'reward': reward, 'label': reward})
-    if len(tiers) < 50:              # Global 29 tiers, or the table is absent -> the frozen JP copy
+    if len(tiers) < 50:
         tiers = [{'index': str(i + 1), 'days': int(entry.split('|')[0]),
                   'bit': int(entry.split('|')[1]), 'reward': entry.split('|')[2],
                   'label': entry.split('|')[2]} for i, entry in enumerate(_FALLBACK_TIERS)]
@@ -493,7 +419,6 @@ def _tiers():
 
 
 def _weekly():
-    """{day: [reward row, ...]} for WEEKLY_REWARDS."""
     global _WEEKLY_CACHE
     if _WEEKLY_CACHE is None:
         out = {}
@@ -508,14 +433,7 @@ def _weekly():
     return _WEEKLY_CACHE
 
 
-# --- reward strings -----------------------------------------------------------------------------------------
 def _switch_bits(indices):
-    """`juA0Z4m7`: a bit container with 4 switch bits per hex digit, MSB first inside a digit.
-
-    Same encoding as `ffbe_battle._set_switch_bit` (exvius convention) and the client's
-    `UserLoginBonusTotalInfo::isValid` (0x1d542d4 -> 0x152b018 decodes digit `index//4`, bit `3-(index%4)`).
-    `[]` -> `''` (the client then reports every row invalid, i.e. "no condition").
-    """
     digits = []
     for index in sorted({int(i) for i in indices if int(i) >= 0}):
         digit, bit = divmod(index, 4)
@@ -526,13 +444,6 @@ def _switch_bits(indices):
 
 
 def _parse_rewards(text):
-    """`kind:id:count[:...]` rows (comma separated) -> reward dicts, keeping unit level/metadata.
-
-    The native tuple grammar is exvius_rewards.parse (it rejects an unknown shape rather than guessing); the
-    two-field currency shorthand `30:10000` / `51:2000` is the shipped form for gil and friend points and is
-    read with the same convention the engine uses (_parse_reward, ffbe_player.py:1161-1180): the amount is in
-    `id` as well as in `count`.
-    """
     out = []
     for part in str(text or '').split(','):
         part = part.strip()
@@ -553,18 +464,12 @@ def _parse_rewards(text):
     return out
 
 
-# --- player state -------------------------------------------------------------------------------------------
 def _player():
     import ffbe_player as fp
     return fp.State.player
 
 
 def _block(player):
-    """The module's own counters (weekly day, SP slots, and guards), created on demand.
-
-    `conn_seq`/`crossed_conn`/`week_due_conn`/`sp_conn` identify a CONNECTION: the login reply (`vw9RP3i4`)
-    arrives after the HOME reply of the same connection, so per-connection popup decisions stay keyed to it.
-    """
     block = player.data.get(STATE_KEY)
     if not isinstance(block, dict):
         block = {}
@@ -579,7 +484,6 @@ def _block(player):
 
 
 def _pick_sp_campaign(block, pool, slot_idx, active_ids, active_lengths, rng):
-    """Choose the next valid campaign id for `slot_idx`, respecting forced queues / target day counts."""
     campaigns = pool.get('campaigns') or {}
     if not campaigns:
         return None
@@ -623,7 +527,6 @@ def _pick_sp_campaign(block, pool, slot_idx, active_ids, active_lengths, rng):
     if fresh:
         candidates = fresh
     else:
-        # Pool exhausted for this bucket: clear only this bucket's non-active IDs so rotation continues indefinitely.
         bucket_set = set(base_candidates)
         block['sp_history'] = [
             int(c) for c in (block.get('sp_history') or [])
@@ -646,7 +549,6 @@ def _safe_int(val, default=0):
 
 
 def _advance_sp_slots(server, player, block, ymd, conn, pool, rng=None):
-    """Advance/rotate all 3 Special Login Bonus slots on each connection and credit their rewards."""
     campaigns = pool.get('campaigns') or {}
     if block.get('sp_enabled') is False or not campaigns:
         block['sp_conn'] = 0
@@ -659,7 +561,6 @@ def _advance_sp_slots(server, player, block, ymd, conn, pool, rng=None):
             existing[int(entry['slot'])] = entry
 
     new_slots = []
-    # Seed active_ids/active_lengths with ongoing campaigns so newly drawn slots never collide.
     ongoing_ids = set(MONTHLY_PASS_SP_IDS)
     ongoing_lengths = set()
     for slot_idx in range(SP_SLOT_COUNT):
@@ -725,7 +626,6 @@ def _advance_sp_slots(server, player, block, ymd, conn, pool, rng=None):
             '+'.join('%d:%d x%d' % (r['kind'], r['id'], r['count']) for r in credited) or 'none',
         ))
 
-    # Slot 3: Monthly Pass SP Login Bonus (advances on every reconnect, auto-resets on 30-day completion).
     try:
         import jp_home_features
         mp = jp_home_features.ensure_monthly_pass(player)
@@ -748,7 +648,6 @@ def _advance_sp_slots(server, player, block, ymd, conn, pool, rng=None):
             day_ymds.append(int(ymd))
             end_ymd = max(_safe_int(cur.get('end_ymd'), 0), _ymd_add_days(ymd, max_days - new_day))
         else:
-            # New pass or 30-day cycle completed: rotate pass id and renew 30-day Monthly Pass window.
             if cur_cid in MONTHLY_PASS_SP_IDS and cur_cid in campaigns and cur_day >= len(campaigns[cur_cid]):
                 cid = 2002 if cur_cid == 2001 and 2002 in campaigns else 2001
                 if jp_home_features is not None and isinstance(player.data, dict):
@@ -794,7 +693,6 @@ def _advance_sp_slots(server, player, block, ymd, conn, pool, rng=None):
 
 
 def reset_monthly_pass_progress(player, now=None):
-    """Reset Monthly Pass progress to day 0 on the alternate pass and start a fresh 30-day period."""
     if player is None or not isinstance(getattr(player, 'data', None), dict):
         return 2001
     now_ts = int(time.time() if now is None else now)
@@ -830,15 +728,8 @@ def reset_monthly_pass_progress(player, now=None):
 
 
 def _count_connection(player, today):
-    """+1 total_login_days for ONE more connection on a day `advance_catchup` has already advanced.
-
-    `advance_catchup` is guarded by `last_advance == today` (player_state.py:3351), so the day's first
-    connection is counted there and every later connection needs this +1. Nothing is paid here: the ladder's
-    idempotence key is still `ladder_bit` (pay_catchup_ladder), so a tier already received is never re-paid.
-    `serial_days` is deliberately left alone -- it is the consecutive-DAY counter (68Vn2FrK).
-    """
-    cu = player.catchup()                     # read-only accessor: the live block when one exists
-    if cu is not player.data.get('catchup'):  # no block yet (never advanced): adopt the fresh one
+    cu = player.catchup()
+    if cu is not player.data.get('catchup'):
         player.data['catchup'] = cu
     cu['total_login_days'] = int(cu.get('total_login_days', 0) or 0) + 1
     cu['last_advance'] = str(today)
@@ -863,7 +754,6 @@ def _preserved_ticket_items():
 
 
 def _item_meta():
-    """Cached `(F_ITEM_MST meta, F_IMPORTANT_ITEM_MST names)` keyed by directory and file mtimes."""
     folder = _mst_dir()
     p_item = os.path.join(folder, 'F_ITEM_MST.ndjson')
     p_imp = os.path.join(folder, 'F_IMPORTANT_ITEM_MST.ndjson')
@@ -899,7 +789,6 @@ def _item_meta():
 
 
 def _medal_exchange_currencies():
-    """Cached set of kind-20 item IDs spent as currency in F_MEDAL_EXCHANGE_MST."""
     folder = _mst_dir()
     p_medal = os.path.join(folder, 'F_MEDAL_EXCHANGE_MST.ndjson')
     try:
@@ -921,7 +810,6 @@ def _medal_exchange_currencies():
 
 
 def _ticket_grade_from_name(name):
-    """Map a ticket item's Japanese name to a spendable group-10020/EX ticket item_id (23:<id>)."""
     if '★4' in name:
         return 70
     if any(tok in name for tok in ('NV確定', 'NV SP', '★5', 'セレクト', '交換', 'スーパー')):
@@ -932,7 +820,6 @@ def _ticket_grade_from_name(name):
 
 
 def _normalize_reward_row(row):
-    """Preserve collab/series & usable standard tickets; convert orphaned event/SP tickets & unspendables."""
     kind = int(row.get('kind', 0) or 0)
     iid = int(row.get('id', 0) or 0)
     count = int(row.get('count', 0) or 0)
@@ -963,11 +850,6 @@ def _normalize_reward_row(row):
 
 
 def migrate_special_tickets(player):
-    """Convert non-collab special tickets already sitting in `player`'s bag into standard tickets.
-
-    Preserves all collab/series tickets matched to banners (e.g., 20:106224700 SINoALICE).
-    Returns the set of touched storage kinds (`set()`) if nothing changed.
-    """
     if player is None or getattr(player, 'mode', None) == 'frozen':
         return set()
     inv_items = (player.data.get('inventory') or {}).get('items')
@@ -999,7 +881,6 @@ def migrate_special_tickets(player):
                 touched.add(orig_k)
                 touched.add(int(conv['kind']))
         if touched:
-            # Remove zeroed entries left behind by spend_item for migrated legacy ticket IDs.
             gone = {(k, iid) for k, iid, _, _ in to_convert}
             player.data['inventory']['items'] = [
                 it for it in player.data['inventory']['items']
@@ -1015,7 +896,6 @@ def migrate_special_tickets(player):
 
 
 def _credit(player, rows, where):
-    """Credit reward dicts through the engine's one grant path. Returns (credited rows, kinds, skipped)."""
     accepted, skipped = [], []
     for row in rows:
         if _known_reward(int(row.get('kind', 0) or 0), row.get('id', 0)):
@@ -1030,14 +910,12 @@ def _credit(player, rows, where):
 
 
 def _credit_groups(player, kinds):
-    """The reply groups that PROJECT what was just credited (so the client sees the new values)."""
     groups = {}
     if kinds & (set(CURRENCY_KINDS) | {23}):
-        groups.update(player.currency_groups())      # J3pAG0I5 lapis, 3oU9Ktb7 team, Md0N5abE type 23
+        groups.update(player.currency_groups())
     if 20 in kinds:
         groups['0dNXQa3R'] = player.item_rows()
     if 21 in kinds:
-        # Exclude custom Item World ids (>= CUSTOM_OFFSET / 1.52e9) from wire MBPCGT84; they ride uRZxw78i only.
         try:
             import jp_equip_grow as _jeg
             _custom_offset = int(_jeg.CUSTOM_OFFSET)
@@ -1063,18 +941,6 @@ def _credit_groups(player, kinds):
 
 
 def _ensure_day(server, new_session=False, save=True):
-    """Advance the counters for this request and pay what fell due.
-
-    `new_session` is True only for the FIRST HOME update after the login chain (see _note_login_flow): that is
-    the connection's arrival. It counts +1 in total_login_days, advances the weekly calendar if this is the
-    day's first connection, pays every newly reached ladder tier and decides the popup. A repeated HOME update,
-    a return from another scene or a resume (new_session False) does none of that; it only re-serves what the
-    connection already produced, because the login reply (`vw9RP3i4`) arrives after this HOME reply.
-
-    Returns {'blocked'}/None when nothing may be served, else the values the reply groups need:
-    today, ymd, serial, total, crossed (tier ROW IDS crossed on THIS connection), popup, bits, credited,
-    credited_now, changed, week_day, conn, week_due.
-    """
     player = _player()
     if player is None:
         return None
@@ -1103,7 +969,6 @@ def _ensure_day(server, new_session=False, save=True):
         _log(server, 'migrated legacy special ticket(s) in inventory (kinds %s)' % (sorted(migrated),))
 
     if new_session:
-        # A CONNECTION: one more number, then the day's advance (a no-op when the engine already advanced today).
         conn += 1
         block['conn_seq'] = conn
         due = player.advance_catchup(today, '', 0)
@@ -1111,7 +976,6 @@ def _ensure_day(server, new_session=False, save=True):
             _count_connection(player, today)
         changed = True
 
-        # The weekly 7-day calendar: the day's FIRST connection only, once per local date.
         if str(block.get('paid_day') or '') != today:
             block['week_due_conn'] = conn
             week_day = int(block.get('week_day') or 0) + 1
@@ -1125,14 +989,9 @@ def _ensure_day(server, new_session=False, save=True):
             _log(server, 'week day %d (%s): %s' % (week_day, today, ', '.join(
                 '%d:%d x%d' % (r['kind'], r['id'], r['count']) for r in credited) or 'nothing'))
 
-        # The 3 rotating SP slots: advance +1 step on EVERY connection (`new_session`).
         sp_kinds, _ = _advance_sp_slots(server, player, block, ymd, conn, _sp_pool())
         credited_kinds |= sp_kinds
 
-        # The JP 79-tier cumulative ladder: pay every tier reached and not yet paid (the tier's QLfe23bu bit is
-        # the idempotence key). pay_catchup_ladder marks the bits; the credit is ours. `crossed` holds the tier
-        # ROW IDS (M1nFiTG2 == QLfe23bu): cksL9bW8 is read as a row id by the client (see the docstring), and the
-        # day of a tier is not its row id (2 days -> id 1, 3 days -> id 2, 5 days -> id 3 ...).
         for tier in player.pay_catchup_ladder(_tiers()):
             rows = _parse_rewards(str(tier.get('reward') or ''))
             credited, kinds, _ = _credit(player, rows, 'ladder %s days (%s)' % (tier.get('days'), tier.get('reward')))
@@ -1141,15 +1000,10 @@ def _ensure_day(server, new_session=False, save=True):
             _log(server, 'ladder tier %s (total %s days): %s' % (tier.get('index'), tier.get('days'), ', '.join(
                 '%d:%d x%d' % (r['kind'], r['id'], r['count']) for r in credited) or 'nothing'))
 
-        # What was crossed is remembered PER CONNECTION: the login reply that opens the calendar arrives after
-        # this HOME reply, so it must still carry those row ids. A later connection that crosses nothing clears it
-        # (and then opens no total popup -- the client shows the total scene only for a non-empty cksL9bW8).
         block['crossed'] = crossed
         block['crossed_conn'] = conn
         block['crossed_day'] = today
 
-    # What was credited TODAY is remembered: the payment lands on the connection's first request (HOME), while
-    # the login reply that opens the calendar arrives after it and must still carry the new balances.
     if credited_kinds:
         prev = (
             set(int(k) for k in (block.get('credited_kinds') or []))
@@ -1165,8 +1019,6 @@ def _ensure_day(server, new_session=False, save=True):
         _save(server, player)
     catchup = player.catchup()
     total = int(catchup.get('total_login_days', 0) or 0)
-    # `juA0Z4m7`: every ladder tier already received (days <= total). The scene needs the row it animates to
-    # be valid as well as `cksL9bW8` pointing at it, or its confirm button never enables (docstring).
     received = [int(tier.get('bit') or 0) for tier in _tiers() if int(tier.get('days') or 0) <= total]
     serve = [int(i) for i in (block.get('crossed') or [])] if int(block.get('crossed_conn') or 0) == conn else []
     week_due = int(block.get('week_due_conn') or 0) == conn
@@ -1185,9 +1037,7 @@ def _ensure_day(server, new_session=False, save=True):
 
 
 
-# --- reply handlers -----------------------------------------------------------------------------------------
 def _home(server, spec, reply_id):
-    """`Daud71Hn`: the login-bonus switch, once per CONNECTION (see CONNECTIONS in the module docstring)."""
     if reply_id != HOME_REQUEST or not isinstance(spec, dict):
         return spec
     new_session = _consume_session()
@@ -1221,9 +1071,9 @@ def _home(server, spec, reply_id):
         else:
             rows[0][HOME_FLAG] = '0'
     else:
-        rows[0][HOME_FLAG] = '0'         # keep today's behaviour (no popup) until the master is deployed
+        rows[0][HOME_FLAG] = '0'
     out[HOME_GROUP] = rows
-    if info and info.get('credited_now'):      # the groups the pipeline built are pre-credit: refresh them
+    if info and info.get('credited_now'):
         out.update(_credit_groups(player, info['credited_now']))
     if changed:
         _save(server, player)
@@ -1231,7 +1081,6 @@ def _home(server, spec, reply_id):
 
 
 def _assign_sp_banners(sp_slots):
-    """Map each active Special Login Bonus slot to a distinct `login_top_banner_*.png` from `banner2.cpk`."""
     if not SP_BANNER_FILES:
         return ['' for _ in sp_slots]
     n = len(SP_BANNER_FILES)
@@ -1254,7 +1103,6 @@ def _assign_sp_banners(sp_slots):
 
 
 def _serve_login(server, spec, reply_id):
-    """`vw9RP3i4`: process day, weekly stamp count (or 0 on same-day reconnect), crossed tiers, and SP slots."""
     if reply_id != LOGIN_REQUEST or not isinstance(spec, dict):
         return spec
     player = _player()
@@ -1262,7 +1110,7 @@ def _serve_login(server, spec, reply_id):
         return spec
     info = _ensure_day(server, save=False)
     out = dict(spec)
-    out.pop(SP_GROUP, None)              # emit n5W9Et2I when sp_due is True (each new connection)
+    out.pop(SP_GROUP, None)
     if info is None or info.get('blocked'):
         return out
     week_due = bool(info.get('week_due'))
@@ -1271,7 +1119,7 @@ def _serve_login(server, spec, reply_id):
                        OPE_CROSSED: ','.join(str(day) for day in info['crossed']),
                        OPE_PROCESS_DAY: info['ymd']}]
     total_row = {TOTAL_DAYS: str(info['total'])}
-    if info.get('bits'):                 # empty string would mean "no tier received" -- omit it instead
+    if info.get('bits'):
         total_row[TOTAL_SWITCH] = info['bits']
     out[TOTAL_GROUP] = [total_row]
     sp_slots = info.get('sp_slots') or []
@@ -1299,9 +1147,6 @@ def _serve_login(server, spec, reply_id):
                 }
                 for slot in sp_slots
             ]
-    # The balances always ride this reply: the award was credited on this connection's FIRST request (HOME),
-    # and the calendar opens on this one, so the top bar must show the paid lapis here even when nothing was
-    # paid now.
     out.update(player.currency_groups())
     if info.get('credited'):
         for tag, rows in _credit_groups(player, info['credited']).items():
@@ -1316,7 +1161,6 @@ def _serve_login(server, spec, reply_id):
             if info.get('sp_due') and sp_slots else '-'))
     return out
 
-# --- install ------------------------------------------------------------------------------------------------
 def install(server):
     global _INSTALLED, _SERVER
     import capture_server as cs
@@ -1328,11 +1172,8 @@ def install(server):
     _SERVER = server
 
     def _no_calendar(spec, *args, **kwargs):
-        """The Global 28-day calendar path: JP has no response class for it and its rewards are Global ids."""
         return spec
 
-    # ffbe_pipeline imported both names by value (ffbe_pipeline.py:43,49) and its Steps call THOSE objects, so
-    # both module names must be replaced (the jp_compat.py:140-144 precedent).
     for module in (fp, pl):
         module.serve_login_bonus = _no_calendar
         module.deliver_login_mail = _no_calendar
@@ -1344,7 +1185,7 @@ def install(server):
         reply_id = kwargs.get('reply_id')
         if reply_id is None and args:
             reply_id = args[0]
-        _note_login_flow(reply_id)      # the login chain arms the next HOME arrival (a CONNECTION)
+        _note_login_flow(reply_id)
         out = inner(spec, *args, **kwargs)
         try:
             out = _home(server, out, reply_id)

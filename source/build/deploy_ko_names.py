@@ -1,10 +1,3 @@
-"""Put the Korean masters (build/apply_ko_names.py) on the device.
-
-/data/local/tmp/ffbe/mst_ko/Ver*_<token>.dat (originals in mst/ stay; jp_offline.js localize() prefers mst_ko/),
-and the copies the client already installed (files/Ver*_<token>.dat) are overwritten.
-
-usage: python -I build/deploy_ko_names.py --serial <device-ip>:<port>
-"""
 import argparse, subprocess
 from pathlib import Path
 
@@ -31,9 +24,6 @@ def main():
     adb('push', *map(str, files), '/data/local/tmp/ffbe/mst_ko/')
     targets = ' '.join('/data/local/tmp/ffbe/mst_ko/' + f.name for f in files)
     adb('shell', 'chmod 644 ' + targets)
-    # The client keeps a row-offset index files/<token>.i for large tables (DungeonMstList::readIndexFile etc.).
-    # A replaced .dat with different row lengths makes the old index point into the wrong rows
-    # (2026-11-09: Korean F_DUNGEON_MST -> MapEventStartScene crash). Remove it; the client rebuilds it.
     script = ('n=0; for f in ' + targets + '; do b=${f##*/}; t=${b#*_}; t=${t%.dat}; '
               'if [ -f files/$b ]; then cp $f files/$b && n=$((n+1)); fi; rm -f files/$t.i; done; '
               'echo installed-copies-replaced $n')

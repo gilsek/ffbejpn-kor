@@ -1,4 +1,3 @@
-"""File-driven GUI for monitoring FFBE GalTransl localization work."""
 
 from __future__ import annotations
 

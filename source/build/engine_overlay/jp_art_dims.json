@@ -1520,6 +1520,11 @@
 "name": "spd_20240430_bn_list_FFBE_01.png",
 "w": 640
 },
+"61696": {
+"h": 240,
+"name": "spd_bn_top_hero5th.png",
+"w": 640
+},
 "61736": {
 "h": 240,
 "name": "spd_20220831_bn_list_FF5_01.png",
@@ -1618,6 +1623,11 @@
 "62292": {
 "h": 240,
 "name": "spd_20221130_bn_list_FFBE_last.png",
+"w": 640
+},
+"62319": {
+"h": 240,
+"name": "spd_bn_top_00004.png",
 "w": 640
 },
 "62328": {
@@ -8667,7 +8677,17 @@
 "src": "jp_cpk_exact",
 "w": 640
 },
+"spd_bn_top_00004.png": {
+"h": 240,
+"src": "spd_bn_list",
+"w": 640
+},
 "spd_bn_top_hero.png": {
+"h": 240,
+"src": "jp_cpk_exact",
+"w": 640
+},
+"spd_bn_top_hero5th.png": {
 "h": 240,
 "src": "jp_cpk_exact",
 "w": 640
@@ -8691,13 +8711,13 @@
 "note": "stand-in PNG sizes for jp_ui_override_art.c / jp_offline.js banner feeding. Regenerate with python -I -X utf8 build/make_jp_art_dims.py after jp_banner_art.json changes. Prefers exact byte-size JP PNGs (jp_cpk_banners, Discord JP dump), then spd 640x240 tiles, then Global same-name estimates. Entries whose byte size collides with a unit sprite sheet without exact JP dims are omitted on purpose.",
 "stats": {
 "collision_name_only": 0,
-"entries": 936,
+"entries": 938,
 "global_same_name": 23,
-"jp_cpk_exact": 817,
+"jp_cpk_exact": 819,
 "jp_discord_exact": 19,
 "jp_discord_exif": 11,
-"recorded": 871,
-"spd_bn_list": 1,
+"recorded": 873,
+"spd_bn_list": 2,
 "unknown": 65
 },
 "version": 1

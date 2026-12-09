@@ -1,4 +1,4 @@
 [
   {"handler": "raid_result_scroll_drop_count", "symbol": "_ZN22RaidResultSummaryScene16getDropItemCountEv", "kind": "replace",
-   "expect": "0xa9bb67fa", "note": "jp_raid_result_scroll.js:20"}
+   "expect": "0xa9bb67fa"}
 ]

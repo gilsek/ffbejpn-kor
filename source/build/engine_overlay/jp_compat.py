@@ -1,34 +1,12 @@
-"""Global-engine -> JP 11.0.0 reply fixes; installed by android_game.start (2026-11-09).
-
-Special challenges ("퀘스트" screen, SpChallengeEntryRequest MTf2j9aK, ffbe_player.serve_sp_challenge).
-The engine's F_SP_CHALLENGE_MST is the JP table (build/out/jp_offline/engine/static, docs/plans/2026-11-09-sp-challenge.md),
-so the group/challenge ids below are JP ids.
-  * Schedule title. Global builds it client-side from a text key (MST_SPCHALLENGE_SCHEDULE_NAME_<scheduleId>,
-    F_TEXT_SPCHALLENGE). JP has no text tables: SpChallengeScheduleMstResponse::readParam (0x1dc5d30) reads the
-    title from the row itself, token G4L0YIB2 -> SpChallengeScheduleMst::setName. The engine never sent it.
-  * Tab. JP SpChallengeScheduleMst::getCategory (0x1c8c584): dispType(8s9wNSpd) 3/4/5 -> category 4/0/5; else
-    resetType(sa1IipR6) != 0 -> 1; else persistent(BbnAH74Z) == 1 -> 2, else 3. SpChallengeTopScene tabs
-    (getCategoryWithTab, table 0x25c5a44 = 1,2,4,3,5): REGULAR(정기)=1, EVENT(이벤트)=2, BEGINNER(초심자)=4,
-    PERMANENT(상시)=3, SPECIAL(스페셜)=5. The engine sends Global's "persistent=1", which JP files under EVENT.
-  * Groups. The engine served only Global 1001/1101. Served now: beginner 1001, permanent 1101/1201/4001 plus
-    the 2026-11-20 permanent sets (1501/1503/6002-6005/9001/20003), regular 3001-3007 (JP day sets, three
-    challenges each), event 5572 and the chronicle battles 7001-7019, and the 5-per-3-day window taken from
-    the 461-group rotation list (jp_sp_rotation.json, build/make_jp_sp_rotation.py).
-  * Regular reset. The regular groups' progress and claims are cleared every 12 hours (local 00:00 and 12:00).
-  * Ticker (cT7S0ikb). JP SpChallengeTicker::getNextTickerLog (0x1a1cfd0) puts LVG65KBQ/Zmka8t36 straight into
-    MISSION_SP_CHALLENGE_TICKER_TEXT, with no text lookup, so the Global keys would be shown raw. Cleared.
-"""
 import time
 
 SCHEDULE_TAG, TICKER_TAG = 'NI12Hvxy', 'cT7S0ikb'
 GROUP, NAME = 'zF6QIY2r', 'G4L0YIB2'
 DISP_TYPE, RESET_TYPE, PERSISTENT = '8s9wNSpd', 'sa1IipR6', 'BbnAH74Z'
 START, END, REWARD_LIMIT = 'VjJQ51uG', 'm8ivD4NX', '9yEe4dt6'
-# (dispType, resetType, persistent) per tab (5-tab SpChallengeTopScene: 정기/이벤트/초보자/상시/캐릭터)
 TAB_FLAGS = {'beginner': ('3', '0', '0'), 'permanent': ('0', '0', '0'), 'regular': ('0', '1', '0'),
              'event': ('0', '0', '1'), 'character': ('5', '0', '0')}
 GROUPS = (
-    # Beginner tab (dispType=3, category 4): 8 staged beginner cards
     [('1001', 'beginner', '초심자 퀘스트'),
      ('6005', 'beginner', '기본 미션'),
      ('9001', 'beginner', '추억의 방 미션'),
@@ -37,7 +15,6 @@ GROUPS = (
      ('91003', 'beginner', '초보자 패널 III [GL]'),
      ('91004', 'beginner', '초보자 패널 IV [GL]'),
      ('92001', 'beginner', '글로벌 콘텐츠 입문 가이드 [GL]')]
-    # Permanent tab (dispType=0, resetType=0, persistent=0, category 3)
     + [('1101', 'permanent', '상급 퀘스트'), ('1201', 'permanent', '전문가 퀘스트'),
        ('4001', 'permanent', '파라미터 퀘스트'),
        ('1501', 'permanent', '시련 미션'), ('1502', 'permanent', '전투 미션'),
@@ -46,11 +23,9 @@ GROUPS = (
        ('5382', 'permanent', '시즌4 스토리 미션 2'), ('5412', 'permanent', '시즌4 스토리 미션 3'),
        ('5479', 'permanent', '시즌5 스토리 미션'), ('6001', 'permanent', '스토리 미션'),
        ('20003', 'permanent', '퀘스트 미션'),
-       # GL core permanent groups
        ('99074', 'permanent', '신뢰의 창조물 I [GL]'),
        ('99075', 'permanent', '신뢰의 창조물 II [GL]'),
        ('99013', 'permanent', '강림의 틈 재도전 [GL]'),
-       # GL World Revisit Parts 1-12
        ('99011', 'permanent', '월드 재탐방 1부 [GL]'),
        ('99012', 'permanent', '월드 재탐방 2부 [GL]'),
        ('99014', 'permanent', '월드 재탐방 3부 [GL]'),
@@ -63,15 +38,12 @@ GROUPS = (
        ('99066', 'permanent', '월드 재탐방 10부 [GL]'),
        ('99067', 'permanent', '월드 재탐방 11부 [GL]'),
        ('99068', 'permanent', '월드 재탐방 12부 [GL]')]
-    # Regular tab (dispType=0, resetType=1, persistent=0, category 1): 12h reset
     + [(str(3000 + i), 'regular', '정기 퀘스트 %d' % i) for i in range(1, 8)]
-    # Event tab (dispType=0, resetType=0, persistent=1, category 2)
     + [(str(7000 + i), 'event', '크로니클 배틀 미션 %d' % i) for i in range(1, 20)]
     + [('91005', 'event', '5주년 패널 I [GL]'),
        ('91006', 'event', '5주년 패널 II [GL]'),
        ('99089', 'event', '8주년 스페셜 [GL]'),
        ('92002', 'event', '이계의 결전 정복 [GL]')]
-    # Character tab (dispType=5, resetType=0, persistent=0, category 5): 9 JP + 7 GL = 16 groups
     + [('5289', 'character', '시즌4 영웅 퀘스트'),
        ('5572', 'character', '레인&라스웰 육성 미션'),
        ('6002', 'character', '레인 육성'), ('6003', 'character', '라스웰 육성'),
@@ -90,20 +62,11 @@ REGULAR = [g for g, tab, _ in GROUPS if tab == 'regular']
 RESET_HOURS = 12
 RESET_KEY = 'jp_sp_regular_window'
 
-# --- Limited-time event mission rotation (2026-11-20) -----------------------------------------------------
-# build/make_jp_sp_rotation.py writes jp_sp_rotation.json beside this file: the 461 JP groups whose every
-# challenge row has a scoreable condition and a reachable target area (the 2026-11-20 classification).
-# Every `window_days`-day device-local window opens `window_groups` of them on the event tab with the 5572
-# flags. The order is a stable SHA-256 sort (deterministic on any Python/platform, unlike random.shuffle);
-# the window number selects a block of that order, and two consecutive blocks of N residues modulo the list
-# length are disjoint whenever the list has >= 2*N entries (461 >= 10), so adjacent windows never share a
-# group. Progress/claim counters for these groups are never cleared (reset_regular clears REGULAR only), so
-# a group that returns in a later window pays nothing twice -- the reward is permanent per row.
 ROTATION_FILE = 'jp_sp_rotation.json'
 ROTATION_NAME = '기간 한정 미션 %s'
 _ROTATION_DOC = None
 _ROTATION_ORDER = None
-_ROTATION_CLOCK = None      # tests replace this with a fixed epoch
+_ROTATION_CLOCK = None
 
 
 def _sp_now():
@@ -136,7 +99,6 @@ def _rotation_order():
 
 
 def _rotation_window():
-    """(index, start, end) of the current rotation window, in device-local time."""
     doc = _rotation_document()
     span = max(1, int(doc.get('window_days') or 3)) * 86400
     off = _utc_offset()
@@ -146,7 +108,6 @@ def _rotation_window():
 
 
 def _rotation_group_set():
-    """The groups open in the current window (empty when the data file is absent)."""
     order = _rotation_order()
     if not order:
         return set()
@@ -162,8 +123,6 @@ _UTC_OFFSET_CACHE = None
 
 
 def _utc_offset():
-    """Seconds east of UTC for the device. Python under Chaquopy may not see Android's zone (no TZ variable),
-    so ask java.util.TimeZone first."""
     global _UTC_OFFSET_CACHE
     if _UTC_OFFSET_CACHE is not None:
         return _UTC_OFFSET_CACHE
@@ -180,13 +139,11 @@ def _local(epoch):
 
 
 def _window():
-    """The current 12-hour window, in device local time (00:00-11:59 / 12:00-23:59)."""
     t = _local(time.time())
     return '%s-%d' % (time.strftime('%Y-%m-%d', t), t.tm_hour // RESET_HOURS)
 
 
 def _window_bounds():
-    """(start, end) epoch seconds of the current 12-hour window, local time."""
     off = _utc_offset()
     span = RESET_HOURS * 3600
     start = (int(time.time()) + off) // span * span - off
@@ -194,13 +151,10 @@ def _window_bounds():
 
 
 def _fmt(epoch):
-    # The JP client prints the schedule dates as sent (the engine's UTC strings showed 21:46 KST as 12:46),
-    # so send device-local time.
     return time.strftime('%Y-%m-%d %H:%M:%S', _local(epoch))
 
 
 def reset_regular(player):
-    """Clear the regular groups' progress and claims once per window. True when something was reset."""
     if player is None:
         return False
     now = _window()
@@ -222,7 +176,6 @@ _V021_SP_OVERLAY_CACHE = None
 
 
 def _v021_sp_challenge_overlay():
-    """Load embedded v0.2.1 SP challenge groups/rows from jp_sp_detail_text.json (standalone + merged master)."""
     global _V021_SP_OVERLAY_CACHE
     if _V021_SP_OVERLAY_CACHE is None:
         import json as _json
@@ -259,7 +212,6 @@ def _v021_sp_challenge_overlay():
 
 
 def _parse_sp_reward_string(raw_str: str) -> list:
-    """Parse an F_SP_CHALLENGE_MST dX6cor8j or full_clear_reward string into player._grant_items dicts."""
     from exvius_rewards import parse
     import ffbe_player as fp
     rewards = []
@@ -308,7 +260,6 @@ def _wire_equip_item_rows(player) -> list:
 
 
 def _project_reward_groups_to_reply(player, granted_rows, out: dict) -> dict:
-    """Project inventory/currency/emblem/unit groups for `granted_rows` onto reply dict `out`."""
     if not granted_rows or not isinstance(out, dict):
         return out
     kinds = {int(r['kind']) for r in granted_rows if isinstance(r, dict) and r.get('kind') is not None}
@@ -351,7 +302,6 @@ _INSTALLED_SERVERS = set()
 
 
 def _normalize_emblem_setting_plaintext(plaintext, state_mod):
-    """Normalize placeholder/header `9Tbns0eI` in `19YwqU2T` (`3Ys8WPS6`) to `identity.user_id`."""
     player = getattr(getattr(state_mod, 'State', None), 'player', None)
     if player is None or not isinstance(plaintext, str) or not plaintext:
         return plaintext
@@ -390,7 +340,6 @@ def _normalize_emblem_setting_plaintext(plaintext, state_mod):
 
 
 def install_emblem_setting_fix():
-    """Guard `PlayerState.set_player_emblem` and normalize `apply_emblem_setting` `9Tbns0eI`."""
     try:
         import player_state as ps
     except Exception as exc:  # noqa: BLE001
@@ -405,10 +354,6 @@ def install_emblem_setting_fix():
                 return False
             if eid != self.EMBLEM_NONE_ID and ps.emblem_mst(eid) is None:
                 return False
-            # A valid emblem can be selected before it was ever granted (authored saves and older
-            # saves only carry the display id). Make sure it joins the owned set so `emblem_rows()`
-            # ("3Ys8WPS6") lists it too -- and do this BEFORE the unchanged-id early return, so a
-            # stored-but-unowned selection still gets repaired.
             if eid != self.EMBLEM_NONE_ID:
                 def _clean_owned(raw):
                     cleaned = []
@@ -437,7 +382,6 @@ def install_emblem_setting_fix():
                     except (TypeError, ValueError):
                         granted = False
                     if not granted:
-                        # `grant_emblem` refuses a corrupt owned list; repair non-destructively instead.
                         raw_owned = self.data.get('profile', {}).get('owned_emblems')
                         cleaned = _clean_owned(raw_owned if raw_owned is not None else owned)
                         if eid not in cleaned:
@@ -568,14 +512,12 @@ def install(server):
     fp.sp_challenge_tables = _cached_sp_challenge_tables
     pl.sp_challenge_tables = _cached_sp_challenge_tables
 
-    # Enhance _quest_index with v0.2.1 overlay rows + Korean '1턴' single-turn chain matcher.
     _orig_quest_index = fp._quest_index
     _v021_index_applied = [False]
 
     def _v021_quest_index():
         idx = _orig_quest_index()
         if not _v021_index_applied[0]:
-            # Inject any v0.2.1 rows not yet present in F_SP_CHALLENGE_MST.ndjson
             for row in v021_overlay.get('rows') or ():
                 qid = str(row.get('V36ygRYs', ''))
                 if not qid:
@@ -603,7 +545,6 @@ def install(server):
                         'battle' if 'in a quest' in title else 'total'
                     )
                     meta['chain'] = ('element' if is_elem else 'all', scope)
-            # Also upgrade any already-loaded F_SP_CHALLENGE_MST rows whose Korean title says '1턴'
             tables_groups = _cached_sp_challenge_tables().get('groups') or {}
             for rows in tables_groups.values():
                 for row in rows:
@@ -640,8 +581,6 @@ def install(server):
             return []
         groups = fp.sp_challenge_tables()['groups']
         wanted = [g for g, _, _ in GROUPS]
-        # The window's rotation groups ride the same selection, so the list, the claim echo and the home
-        # badges (NI12Hvxy/WS1g0ECn) all speak about one group set.
         wanted += [g for g in sorted(_rotation_group_set(), key=lambda x: int(x) if x.isdigit() else 0)
                    if g not in wanted]
         picked = [(g, groups[g]) for g in wanted if groups.get(g)]
@@ -656,11 +595,11 @@ def install(server):
         rot = _rotation_group_set() if rot is None else rot
         if gid in flags:
             row[DISP_TYPE], row[RESET_TYPE], row[PERSISTENT] = flags[gid]
-        elif gid in rot:                        # event tab flags, same as 5572
+        elif gid in rot:
             row[DISP_TYPE], row[RESET_TYPE], row[PERSISTENT] = TAB_FLAGS['event']
-        if gid in REGULAR:      # the period shown is the 12-hour reset window
+        if gid in REGULAR:
             row[START], row[END], row[REWARD_LIMIT] = w_start_s, w_end_s, w_end_s
-        elif gid in rot:        # the period shown is the rotation window
+        elif gid in rot:
             if rot_start_s is None or rot_end_s is None:
                 rs, re_ = _rotation_window()[1:]
                 rot_start_s, rot_end_s = _fmt(rs), _fmt(re_)
@@ -766,7 +705,6 @@ def install(server):
         player = fp.State.player
         if reply_id != fp.SP_CHALLENGE_CLAIM_REQUEST or player is None or getattr(player, 'mode', '') == 'frozen':
             return out
-        # Award panel full-clear bonus (9/9 claimed) for converted Rookie & 5th Anniversary panels (91001..91006).
         full_clear_map = v021_overlay.get('full_clear') or {}
         if full_clear_map:
             tables_groups = fp.sp_challenge_tables().get('groups') or {}
@@ -802,7 +740,7 @@ def install(server):
         return out
 
     def apply_progress(spec, reply_id, plaintext=None):
-        reset_regular(fp.State.player)      # before scoring, so a new window's first clears are kept
+        reset_regular(fp.State.player)
         return original_progress(spec, reply_id, plaintext)
 
     _SP_MASTER_CACHE = {'mst_dir': None, 'class_up': None, 'sub_adj': None, 'family': {}}
@@ -897,7 +835,6 @@ def install(server):
                     stored = max(stored, 1 if mx_val == 1 else matched)
         elif code == '65' and param:
             if ':' in param:
-                # Group-clear count: 65:<sched_id>:<target_gid> (e.g. 65:55720:5572, 65:15010:1501)
                 target_gid = param.rsplit(':', 1)[-1].strip()
                 if target_gid and target_gid not in _in_cond65:
                     _in_cond65.add(target_gid)
@@ -922,7 +859,6 @@ def install(server):
                     finally:
                         _in_cond65.discard(target_gid)
             else:
-                # GL mission-clear targets: 65:<mid> or 65:<mid1>@<mid2> (honoring gl_remap served/orig IDs)
                 targets = [p.strip() for p in param.split('@') if p.strip()]
                 if targets:
                     matched = sum(1 for t in targets if _mission_aliases(t) & cleared_set)
@@ -1005,81 +941,63 @@ def install(server):
     install_esper_switch_fix(server)
     import jp_login_bonus
     jp_login_bonus.install(server)
-    # Chamber of Seals (封印の間): the 0xkoNP8U rows SealUtil::getTabMap reads + one-shot test keys.
     import jp_seal_room
     jp_seal_room.install(server)
-    # Dimension-gap survival (차원의 틈새): the SurvivalEventInfo lists SurvivalMissionEntryRequest's empty reply needs.
     import jp_survival
     jp_survival.install(server)
-    # Rm (map-type event) mission selection by JP area, not the 영문판 mission type 12.
+    import jp_story_scene
+    jp_story_scene.install(server)
     install_rm_modes(server)
-    # Unit conversion (exeType rules + five-key node), EX awakening no-change answer, warehouse records/rename
-    # (rules from the lapis JP server, docs/REPORT_11_LAPIS_HANDLER_COMPARISON.md).
     try:
         import jp_unit_fixes
         jp_unit_fixes.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP unit fixes NOT installed (%r)' % (exc,), flush=True)
-    # Requests the engine left unanswered (empty body = client network error): chocobo exploration, transfer
-    # code, delete user (refused, save untouched), item world entry/resume/fix with no run, mission break.
     try:
         import jp_missing_handlers
         jp_missing_handlers.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP missing handlers NOT installed (%r)' % (exc,), flush=True)
-    # Refused awakening (★/NV/NV+) and unit fusion: answer with an unchanged result node and give fusion
-    # materials back, instead of an empty body or the full unit list (lapis unit.py _refused_safely/_restore).
     try:
         import jp_unit_refusals
         jp_unit_refusals.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP unit refusals NOT installed (%r)' % (exc,), flush=True)
-    # Units with several LBs (CSV id): without this they are served lb_level 0 and the LB crashes the client.
     try:
         import jp_multi_lb
         jp_multi_lb.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP multi-LB NOT installed (%r)' % (exc,), flush=True)
-    # Post-battle LB EXP, TMR (30% chance of +1%) and trust bonus drop (lapis battle_growth.py).
     try:
         import jp_battle_growth
         jp_battle_growth.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP battle growth NOT installed (%r)' % (exc,), flush=True)
-    # A story ending sends MissionEnd twice for one mission (main1-4_ED, mission 1110303): the retry must be
-    # scored/served like the first clear (result rows, projected counters) without paying the rewards again.
     try:
         import jp_repeat_end
         jp_repeat_end.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP repeat-end NOT installed (%r)' % (exc,), flush=True)
-    # Item world (EquipGrow / 武具強化イベント): home banner 64017, area 786 floors, custom equipment (uRZxw78i),
-    # party type 4 (m9n5WfZC), ability pool draw/fix, orb recovery potion (shop 24).
     try:
         import jp_equip_grow
         jp_equip_grow.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP equip-grow NOT installed (%r)' % (exc,), flush=True)
-    # Dynamic NV / NV+ friend catalog (category browser in FriendSuggestScene, instant accept on request).
     try:
         import jp_friends
         jp_friends.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP friends NOT installed (%r)' % (exc,), flush=True)
-    # Chocobo Exploration (探検チョコボ): 5 JP endpoints, UserExploreInfo (2J1wCyhQ), ExploreScheduleMst (w46Zt1MT).
     try:
         import jp_explore
         jp_explore.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP explore NOT installed (%r)' % (exc,), flush=True)
-    # Home top-bar features: Monthly Pass (free 30d), Dark Visions (2512), Dark Visions Abyss (2008).
     try:
         import jp_home_features
         jp_home_features.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP home features NOT installed (%r)' % (exc,), flush=True)
-    # Reconcile late-appended Vortex 0xkoNP8U rows (e.g. jp_equip_grow area 786 with legacy qnUhs32P='11')
-    # to the authoritative v0.2.1 5x5 wire & contiguous order.
     try:
         import jp_event_archive as _jea_post
         if not getattr(fp.serve_event_gate, '_jp_v021_wire_reconciled', False):
@@ -1122,9 +1040,6 @@ def install(server):
         jp_parade_rewards.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP parade rewards NOT installed (%r)' % (exc,), flush=True)
-    # Home-quest (SP challenge) detail WebView: F_URL_MST SP_CHALLENGE_DETAIL_URL posts to
-    # `<WEB>/lapis/app/php/web/statics/spChallenge.php`, which the engine had no page for -- 404 and a blank
-    # panel on the device (2026-11-20 16:33:19). jp_sp_detail answers it with the served groups' missions.
     try:
         import jp_sp_detail
         jp_sp_detail.install(server)
@@ -1135,8 +1050,6 @@ def install(server):
         jp_webviews.install(server)
     except Exception as exc:  # noqa: BLE001
         print('JP compat: jp_webviews skipped (%r)' % (exc,), flush=True)
-    # Arena RbRankingInfoList::removeList(w1, w2) indexes 1-based m_list[w1-1][w2-1]; upstream sets
-    # AUTHORED_RB_RANK_SELECTOR = 0, which underflows to (this - 0x18) on term=1 (SIGSEGV). Pin to 1.
     try:
         import exvius_actions as _ea
         import exvius_actions_arena as _eaa
@@ -1173,7 +1086,6 @@ def install(server):
     install_esper_ore_sell_price()
     install_item_stack_autosell()
     install_emblem_setting_fix()
-    # Keep HOME mail (t8TPs6o2 / QB47tpMF.Ei5Kx2Bb) and mission (NI12Hvxy / WS1g0ECn) badges current on every reply.
     import capture_server as cs
     inner_pipeline = cs.reply_pipeline
 
@@ -1228,11 +1140,6 @@ def install(server):
         print('JP compat: crash reporter skipped (%r)' % (exc,), flush=True)
 
 
-# --- Unit fusion batches (UnitMixRequest UiSC9y8R -> f08du6EW, 2026-11-20) ---------------------------------------
-# JP capture `state/requests/20261119T084402_0028.json` sent FOUR rows in one request (one per base unit, each with
-# its own material list). The shipped serve_unit_mix reads `rows[0]` only, so three fusions were silently skipped
-# (base and materials unchanged). Here: run every row through the shipped handler in order (one row per call keeps
-# its own exp/LB/affinity/trust scoring) and serve one reply row per fused base, plus the final player groups.
 def install_unit_mix_batch(server):
     import json as _json
     import ffbe_player as fp
@@ -1245,7 +1152,7 @@ def install_unit_mix_batch(server):
             return orig(spec, plaintext)
         try:
             req = fp._request_json(plaintext)
-        except Exception:                       # bytes/None/malformed: leave the shipped handling alone
+        except Exception:
             req = None
         rows = req.get(mix_tag) if isinstance(req, dict) else None
         if not isinstance(rows, list) or len(rows) < 2:
@@ -1267,9 +1174,9 @@ def install_unit_mix_batch(server):
         finally:
             serve_unit_mix._in_batch = False
         if not fused:
-            return orig(spec, plaintext)        # every row refused: the shipped answer for the first one
+            return orig(spec, plaintext)
         out = dict(spec) if isinstance(spec, dict) else {}
-        out.update(latest)                      # the player groups of the LAST fusion (final roster/inventory)
+        out.update(latest)
         out[mix_tag] = replies
         print('JP compat: unit mix fused %d/%d row(s) from one request' % (fused, len(rows)), flush=True)
         return out
@@ -1279,15 +1186,6 @@ def install_unit_mix_batch(server):
     print('JP compat: unit fusion handles every row of a batch request', flush=True)
 
 
-# --- Treasure chests (2026-11-09) --------------------------------------------------------------------------------
-# exvius_field_treasures.serve attaches ALL 2,667 Global chest rows (FieldTreasureMstResponse pDFgB3i0) to the login,
-# world, home and resource-load replies. The JP 「보물상자 획득 현황」 screen (TreasureChestObtainStateScene::
-# setTreasureChestCount) shows the CURRENT town/dungeon and counts every row it was given (Mitra read 0/1923, 0/377,
-# 0/128), and the 宝箱 badge (MapEventUtils::getTreasureChestTotalUnopenCount) counted them all (99+).
-# JP: on the resource load of a place (jnw49dUq, mission id = town or mission) serve only that place's chests; other
-# replies carry no chest list, so the client keeps the last place's list. A chest belongs to a place when the
-# catalogue names the town or mission, its map file is one of the town's maps, or (no location recorded) its 7-digit
-# id starts with the 4-digit town id (1101013 = Mitra; ids follow that rule in 455 of 470 town-tagged rows).
 _EXP_FIX = None
 
 
@@ -1305,7 +1203,7 @@ def _exploration_fix():
 
 
 TREASURE_GROUP, RESOURCE_LOAD = 'pDFgB3i0', 'jnw49dUq'
-_PLACE = {}    # the last place served a chest list (town 4 digits / mission 7-8 digits)
+_PLACE = {}
 
 _DRAGON_KING_MIDS = (
     '1920101', '1920201', '1920301', '1920401',
@@ -1352,17 +1250,11 @@ def _scenario_drop_row(ja07xgLF: str, battle_group: str, monster_id: str, drop_c
 
 
 _BLUE_ORB_SCENARIO_DROPS = (
-    # 15999902 거고래의 시련 (Bismarck)
     _scenario_drop_row('15999902', '159999021', '403201103', '20:360005400:20:100'),
-    # 21010202 괴조의 시련 (Garuda)
     _scenario_drop_row('22010102', '210104020', '302161001', '20:360005400:20:100'),
-    # 21010101 봉인된 탑 1층 (floor exit boss 4 variants)
     *(_scenario_drop_row(str(jid), '210102014', '312055000', '20:360005400:20:100') for jid in range(21010112, 21010117)),
-    # 21010102 봉인된 탑 2층 (floor exit boss 5)
     _scenario_drop_row('21010207', '210101015', '406054001', '20:360005400:20:100'),
-    # 21010103 봉인된 탑 3층 (floor exit boss 4)
     _scenario_drop_row('21010304', '210103014', '307217000', '20:360005400:20:100'),
-    # 21010104 봉인된 탑 4층 (floor exit boss 4 area-effect variants)
     *(_scenario_drop_row(str(jid), '210104010', '401233000', '20:360005400:20:100') for jid in (21010416, *range(21010461, 21010467))),
     *(_scenario_drop_row(str(jid), '210104011', '401238000', '20:360005400:20:100') for jid in (21010417, *range(21010467, 21010473))),
     *(_scenario_drop_row(str(jid), '210104009', '401235000', '20:360005400:20:100') for jid in (21010418, *range(21010473, 21010479))),
@@ -1370,7 +1262,6 @@ _BLUE_ORB_SCENARIO_DROPS = (
 
 
 def _clear_dragon_king_ephemeral_switches(player):
-    """Clear the 7 ephemeral Shadow Bahamut boss flags (type 103) between Dragon King runs."""
     if player is None or getattr(player, 'mode', '') == 'frozen':
         return False
     import player_state as ps
@@ -1391,12 +1282,6 @@ def _clear_dragon_king_ephemeral_switches(player):
 
 
 def _sync_bahamut_1star(player):
-    """Grant Bahamut 1★ (esper_id=15) + switch 82015100 once 82015101 (1★ defeat) is earned.
-
-    183010800/map.bin has normal map exits (0x43 @0x5b95, @0xf87c) and Zones 2-7 have Tent exits,
-    so 1920801 can clear (setting 10171100) without defeating Bahamut. Only 183030101_event.bin
-    (@0x1401) sets switch 82015101 (type 822, idx 2) upon defeating 1★ Bahamut.
-    """
     if player is None or getattr(player, 'mode', '') == 'frozen':
         return False
     import player_state as ps
@@ -1431,7 +1316,6 @@ def _norm_cpk_name(name, with_ext=True):
 
 
 def _extract_request_loc_and_cpks(plaintext, with_ext=True):
-    """Extract location id (town/mission) and normalized CPK names/stems from a jnw49dUq request."""
     import json as _json
     from player_state import _load_ndjson
 
@@ -1476,7 +1360,6 @@ def _extract_request_loc_and_cpks(plaintext, with_ext=True):
 
 
 def install_jp_nv_vision_card_guard(server=None):
-    """Ensure every NV unit's bonus Vision Card exists in JP F_VISION_CARD_MST (avoid UnitGetScene SIGSEGV)."""
     import json as _json
     import os
     import player_state as _ps
@@ -1726,8 +1609,6 @@ def install_field_treasures(server):
         _req_ctx['refresh_items'] = False
         _req_ctx['dk_reset_103'] = False
         _req_ctx['dk_skip_reset'] = False
-        # dk_resume_mid is valid ONLY for the immediately following jnw49dUq of that same mid;
-        # popping it unconditionally on every request prevents stale survival across unrelated rids.
         _prev_resume_mid = _req_ctx.get('dk_resume_mid', '')
         _req_ctx['dk_resume_mid'] = ''
         req_loc = ''
@@ -1751,7 +1632,6 @@ def install_field_treasures(server):
             _is_end = req_has_end or (isinstance(spec, dict) and '09HRWXDf' in spec)
             _rid_s = str(reply_id or '')
             if _rid_s == 'BSq28mwY' and (req_loc in _DRAGON_KING_MID_SET or _att_mid in _DRAGON_KING_MID_SET):
-                # Mid-exploration resume: preserve in-run Shadow Bahamut flags across the immediately following jnw49dUq.
                 _req_ctx['dk_resume_mid'] = req_loc or _att_mid
                 _req_ctx['dk_skip_reset'] = True
             elif _rid_s == RESOURCE_LOAD and req_loc in _DRAGON_KING_MID_SET and _prev_resume_mid == req_loc:
@@ -1770,22 +1650,13 @@ def install_field_treasures(server):
         if reply_id != RESOURCE_LOAD:
             out.pop(TREASURE_GROUP, None)
             return _finalize_reply(out, reply_id)
-        # The JP request names the place in 1zTjkp5B[0].6uIYE15X (town 1101 or a mission id) and lists the
-        # resources it loads in XTz8dp5A (Nnb20keZ = F_RESOURCE_MAP ids, e.g. 211201 -> 111020100.cpk).
         loc, files = _extract_request_loc_and_cpks(plaintext, with_ext=False)
         cat = ft.catalogue()
         if loc in _DRAGON_KING_MID_SET:
-            # All 8 Dragon King entry points share one seamless 8-zone exploration with 37 field chests.
             keep = set(dk_treasures) & set(cat)
         else:
             keep = {iid for iid, row in cat.items() if belongs(row, loc, files)}
             if len(loc) in (7, 8):
-                # One map file serves several missions (111010100.cpk: 飛空艇・甲板 1110100, 土の神殿・探索 1110104,
-                # 上位探索 1110105), so the catalogue lists every chest of that file for all of them: the exploration
-                # showed 15 = 111010101-103 (deck) + 401-407 + 501-505 (上位探索). A 9-digit/10-digit chest id starts with
-                # the mission that owns it (map.bin holds 401-407 in the exploration's sub-maps, 501-505 in others; the
-                # Earth Shrine Exploration wiki lists 7 chests). Own chests when there are any; otherwise drop chests
-                # numbered after another mission of the same file.
                 clen = len(loc) + 2
                 own = {iid for iid in keep if len(iid) == clen and iid[:len(loc)] == loc}
                 if own:
@@ -1827,11 +1698,6 @@ def install_field_treasures(server):
 
     ft._credit = _wrapped_credit
 
-    # exvius_field_treasures._mission_treasures credits a chest only when its "kind:id:count:switch" is in
-    # 09HRWXDf.Z7G0yxXe (or R1kg3EBA). JP MissionEndRequest puts each chest under its reward kind's own field
-    # (MissionResultInfo: 20 Z7G0yxXe, 21 Mh1BA4uv, 22 30u6XYiB, 23 95JxZzuG, recipes R1kg3EBA): 1110104 sent
-    # Mh1BA4uv "21:302000100:1:40002001" (Broadsword chest 111010401), so equipment/materia chests were never
-    # credited, their switch stayed off and the chest counted as unopened. Read every kind field.
     original_mt = ft._mission_treasures
     kind_fields = ('Mh1BA4uv', '30u6XYiB', '95JxZzuG')
 
@@ -1946,13 +1812,11 @@ def install_field_treasures(server):
                     _pdata_cur = getattr(pl_cur, 'data', None)
                     _rm_st = _pdata_cur.get('exvius_rm') if isinstance(_pdata_cur, dict) else None
                     _parade_st = _pdata_cur.get('exvius_parade') if isinstance(_pdata_cur, dict) else None
-                    # Skip when RM/Parade snapshot-based carry mode owns carry_items
                     if (
                         (isinstance(_rm_st, dict) and (_rm_st.get('active') or _rm_st.get('run')))
                         or (isinstance(_parade_st, dict) and _parade_st.get('active'))
                     ):
                         return res
-                    # Mirror Tvq54dx6 (mission_switch_update) defensive carry validation strictly
                     _carry_rows = req.get('nE7pV2wr')
                     _carry_node = _carry_rows[0] if isinstance(_carry_rows, list) and _carry_rows and isinstance(_carry_rows[0], dict) else None
                     if _carry_node is None:
@@ -1999,12 +1863,6 @@ def install_field_treasures(server):
     except Exception:
         pass
 
-    # Dungeon chest switches are per dungeon. F_SWITCH_TYPE_MST: 400 宝箱_ダンジョン, 410 鍵宝箱_ダンジョン,
-    # 500 メダル_ダンジョン (scope 0, like the per-mission メイン_C), while town chests are 401/411/501 (scope 1). JP
-    # reuses the ids: the deck (111010101-103) and 1110204 (MissionEnd 05:17 sent "40003001,40003002,40003003") both
-    # open 40003001-003. The engine keeps one global bit set, so a chest opened in one dungeon showed as opened in
-    # every dungeon using that id. Serve these types from the chests credited IN the mission being played: on its
-    # resource load (jnw49dUq, after MissionStart) and on the MissionEnd reply; elsewhere they are empty.
     import ffbe_battle as fb
     from ffbe_config import SWITCH_TYPE_FIELD, SWITCH_BITS_FIELD, SWITCH_CONTAINER_MIN
     from player_state import switch_position
@@ -2014,7 +1872,7 @@ def install_field_treasures(server):
     def _chest_owners(iid, row):
         owners = {str(row['mission'])} if row.get('mission') else set(map(str, row.get('missions') or []))
         if len(iid) in (9, 10) and iid[:-2] in owners:
-            return {iid[:-2]}       # deck 111010101 is listed for 1110100/1110104/1110105: owner 1110100
+            return {iid[:-2]}
         return owners
 
     def _alias_key(row):
@@ -2143,7 +2001,6 @@ def install_field_treasures(server):
           ' dungeon chest switches per mission', flush=True)
 
 
-# --- Exploration harvest points (vM21k0do / EWmQy52k) -------------------------------------------------------------
 _HARVEST_DATA = None
 
 
@@ -2246,25 +2103,14 @@ def install_harvest_points(server):
     print('JP compat: exploration harvest points (vM21k0do / EWmQy52k) enabled', flush=True)
 
 
-# --- Mitra story flags (2026-11-09, docs/plans/2026-11-09-town-map.md) -----------------------------------------
-# ffbe_player.serve_switches grants the switch that opens FUNCTION_REEL_DIMENSION (the Vortex home tile) on every
-# reply: 10005001 (type 100 index 8). In JP that switch is also the completion flag of the Mitra event where Lid
-# shows the party the dimensional rift (111020101_event.bin uses 10004001-10004003 and 10005001). With 10005001 on
-# and 10004001 off, the town entry script took a later branch: moveMap(66, 4, 8) onto an empty cell of the inner map
-# and nothing followed, so the town stayed black. JP: do not pre-grant it; the client's own UpdateSwitchInfo after
-# the event still records it (ffbe_battle.record_pushed_switches is a separate step).
 STORY_LOCKED = ('10005001',)
 STORY_PREREQ = {'10005001': '10004001'}
 STORY_RECIPE_GRANTS = (
-    # F_RECIPE_MST 901000500 (魔法の鍵 / 마법의 열쇠, VC9F3eJn="グランシェルト城内をクリア"):
-    # map event 1008003 (111010703.cpk, required switch 10010300 from mission 1110703, end switch 10010002)
-    # executes event opcode 0x60 (kind=60, id=901000500) with no 0x4d town chest ID.
     ('901000500', '1110703', ('10010300', '10010002')),
 )
 
 
 def sync_story_recipes(player):
-    """Grant story-cutscene recipe books when their mission or map-event switch is earned (retroactive + live)."""
     if player is None or getattr(player, 'mode', None) == 'frozen':
         return []
     from player_state import switch_position
@@ -2293,15 +2139,6 @@ def sync_story_recipes(player):
     return granted
 
 
-# --- Scene-only missions with a non-zero wave count (2026-11-15) ---------------------------------------------------
-# capture_server._handle treats a mission as scene-only when gQR24kST is 3/5, Y4VoF8yu is 1 and
-# mission_wave_count() (F_MISSION_MST.8xi6Xvyk) is 0; otherwise it demands that many combat phases and answers
-# "LOCAL BATTLE UNAVAILABLE ... fewer combat phases than the original mission". In the JP table 184 type-5 missions
-# (150 in world 10, the story-event bodies such as 52000101; 34 in world 2) carry 8xi6Xvyk 1 or 2, yet every type-3/5
-# mission in F_MISSION_PHASE_MST has 0 combat phases (gou39JeI=2) -- the column counts scene phases there. So the
-# count is 0 for them. ffbe_battle needs the same value: mission_result_from() marks a scene mission cleared only
-# when the count is 0 (else "mission clear withheld: no successful loaded battle" -> no clear mark, next mission
-# stays locked; seen on the tablet 2026-11-15 with 52000101).
 def install_scene_waves(server):
     import ffbe_battle as fb
     original = server.mission_wave_count
@@ -2317,17 +2154,12 @@ def install_scene_waves(server):
     print('JP compat: scene missions (type 3/5) count 0 combat waves', flush=True)
 
 
-# --- Story companion recruitment (2026-11-23) ------------------------------------------------------------------
-# JP F_MISSION_MST carries no unit reward for story companions (Fina, Lid, Nichol, Jake, Sakura).
-# Mirror lapis_full story_units.py: grant each companion once the introducing arc's mission is cleared
-# (or its OpenSwitch is turned on, or a later arc has been reached), matching character by family+name
-# so Dark Fina / Hunter Fina never block Fina's join.
 STORY_UNIT_JOINS = (
-    ('1120704', ('100000302',)),  # 피나 ★2 (레키오스 구릉·도적의 아지트)
-    ('1210701', ('100000503',)),  # 리드 ★3 (암벨 마을)
-    ('1310805', ('100000403',)),  # 니콜 ★3 (도르 호수·오염의 원흉)
-    ('1410806', ('100000703',)),  # 제이크 ★3 (불의 신전·결전)
-    ('1425105', ('100000603',)),  # 사쿠라 ★3 (무너진 고성·참철검)
+    ('1120704', ('100000302',)),
+    ('1210701', ('100000503',)),
+    ('1310805', ('100000403',)),
+    ('1410806', ('100000703',)),
+    ('1425105', ('100000603',)),
 )
 
 
@@ -2367,7 +2199,6 @@ def _story_mission_passed_flags(player):
 
 
 def sync_story_units(player):
-    """Grant any story companions owed for passed arcs; returns newly created roster rows."""
     if player is None or getattr(player, 'mode', None) == 'frozen':
         return []
     flags = _story_mission_passed_flags(player)
@@ -2394,7 +2225,6 @@ def sync_story_units(player):
 
 
 def install_profile_update(server):
-    """Allow newline/tab in profile comment (Wk1v6upb) and persist gift_id (Utx8P1Qo) on ey8mupb4."""
     import exvius_actions as ea
     import ffbe_player as fp
     orig = ea.HANDLERS.get('ey8mupb4')
@@ -2492,7 +2322,7 @@ def install_story_switches(server):
                 if getattr(tls, 'in_serve_switches', 0) > 0:
                     pos = (str(stype), int(index))
                     if pos in locked_positions and int(index) not in p.switches.get(str(stype), set()):
-                        return  # the forced Vortex grant; the story sets this flag itself
+                        return
                 return orig_grant(stype, index)
 
             p.grant_switch = guarded_grant
@@ -2519,8 +2349,6 @@ def install_story_switches(server):
 
     fp.serve_switches = serve_switches
     pl.serve_switches = serve_switches
-    # one-time repair: a save where the completion flag is on but the event's first flag is not,
-    # or a cleared story mission whose cutscene recipe book was not saved yet.
     p = getattr(getattr(server, 'State', None), 'player', None) or fp.State.player
     cleared = []
     granted_recipes = []
@@ -2537,21 +2365,10 @@ def install_story_switches(server):
           % (','.join(STORY_LOCKED), ','.join(cleared) or '-', ','.join(granted_recipes) or '-'), flush=True)
 
 
-# --- Town sub-quests (2026-11-10) --------------------------------------------------------------------------------
-# A sub-quest accepted from a Mitra NPC (TownUpdateRequest 1sGiqV9T.i9han5Sz) is saved and sent back as
-# UserQuestSubInfoResponse (login hQKAwj18 / update JG96kr5C), but the quest list stayed empty. The JP client also
-# reads UserQuestInfoResponse (libgame UserQuestInfoResponse::readParam: Z34jU7ue quest id, 4kcAD9fW state,
-# VjJQ51uG start, m8ivD4NX end), which the engine never sends. Its tags sit next to the sub-quest ones in the client
-# (XoPQ5Rs3, mk5fza4r, hQKAwj18, JG96kr5C), so: XoPQ5Rs3 goes wherever hQKAwj18 goes and mk5fza4r with JG96kr5C.
-# State per quest (F_QUEST_MST id): 2 when every step (F_QUEST_SUB_MST) is done, else 1.
-# Another overlay already wraps capture_server.reply_pipeline, so that name is replaced directly (wrapping only
-# ffbe_pipeline did nothing). Confirmed on the tablet: 「비밀 수첩」 appears in the quest list (user, 2026-11-10).
-# The install line goes to files/exvius/jp_quest_trace.log (engine stdout does not reach logcat).
 QUEST_SUB_TAGS = {'hQKAwj18': 'XoPQ5Rs3', 'JG96kr5C': 'mk5fza4r'}
 
 
 def _set_player_switches(player, switch_ids):
-    """Turn on valid switches on `player` and return True if any new switch was added."""
     if player is None or getattr(player, 'mode', None) == 'frozen' or not switch_ids:
         return False
     from player_state import switch_position
@@ -2591,7 +2408,6 @@ def _quest_steps_by_qid():
 
 
 def _sync_completed_quest_switches(player):
-    """Ensure F_QUEST_SUB_MST (juA0Z4m7/dIPkNn61) and F_QUEST_MST (dIPkNn61) switches match saved quests."""
     if player is None or getattr(player, 'mode', None) == 'frozen':
         return False
     saved = ((getattr(player, 'data', None) or {}).get('exvius_map') or {}).get('quests') or {}
@@ -2655,13 +2471,13 @@ def install_quest_info(server):
     import exvius_actions_expedition as eae
     original = getattr(cs, 'reply_pipeline', None) or pl.reply_pipeline
 
-    def trace(line):                       # engine stdout does not reach logcat: keep a small file
+    def trace(line):
         try:
             import os, time as _t
             path = os.path.join(os.path.dirname(os.path.dirname(server.st.STATE_FILE)), 'jp_quest_trace.log')
             with open(path, 'a', encoding='utf-8') as f:
                 f.write(_t.strftime('%H:%M:%S ') + line + chr(10))
-        except Exception as e:             # tracing must never break a reply
+        except Exception as e:
             print('JP compat: quest trace failed %r' % (e,), flush=True)
 
     def _split_quest_op_requests(req):
@@ -2740,27 +2556,11 @@ def install_quest_info(server):
         return out
 
     pl.reply_pipeline = reply_pipeline
-    # capture_server does `from ffbe_pipeline import reply_pipeline`, so its own name must be replaced too
     was = getattr(cs, 'reply_pipeline', None)
     cs.reply_pipeline = reply_pipeline
     trace('installed: capture_server.reply_pipeline was %s' % ('the pipeline one' if was is original else repr(was)))
 
 
-# --- Collection (도감) registration (2026-11-10) -----------------------------------------------------------------
-# The JP 도감 showed nothing registered: the engine never sends the User*DictionaryResponse groups. Each one carries
-# KJv6V7G9 = a hex string, bit (8 >> i%4) of character i//4 set when entry i is registered (UserDictionaryBase::
-# isRegistered -> 0x152b018, strtol base 16); entry i = the master's QLfe23bu (UnitMst+0x154, ItemMst/EquipItemMst/
-# MateriaMst+0x5c, VisionCardMst+0x15c read by getItemIndex). jp_dictionary_index.json maps id -> index from the JP
-# masters (F_UNIT/ITEM/EQUIP_ITEM/MATERIA/VISION_CARD_MST). Everything the player owns now is registered and kept in
-# the save (data['jp_dictionary']) so used-up items stay registered. Sent with the full user groups (3oU9Ktb7, which
-# PlayerState.groups() always emits, or hQKAwj18 when quests exist).
-# Monsters (UserMonsterDictionaryResponse HrVT9C6h): KJv6V7G9 = registered bits, z41pMJvC = libra bits (= the registered
-# bits since 0.1.5: encountering or clearing a battle counts as analysed), 4yk1JQBs = knockdown counts as a comma list
-# indexed by the same QLfe23bu (UserMonsterDictionary::getKnockdownCount).
-# Encounters are recorded immediately on battle-load replies carrying y35YvQjZ (MissionWaveInfoResponse.xqartN26) and
-# HrVT9C6h is attached to that reply so Libra info is available during the very first encounter. Kills come from
-# MissionEndRequest 09HRWXDf: nar74pDu (dictionary ids met), f6M1cJgk (monster id:count, mapped to the dictionary id
-# through F_MONSTER_MST V9j8wJcC). Past mission ends are read once from the request log folder.
 MONSTER_TAG = 'HrVT9C6h'
 DICT_TAGS = {'unit': 'VpWnB21X', 'item': '6RQhbe8m', 'equip': 'm4Bk5ex3', 'materia': 'wiTU2Hy1', 'vision': 'ap9do2GX'}
 _DICT_INDEX = None
@@ -2875,7 +2675,7 @@ def record_kills(mon, plaintext):
     if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
         return False
     idx, row, changed = _dict_index(), rows[0], False
-    for key in ('nar74pDu', 'Dq4V7FtU'):     # met list / libra (getLibraMonsterCsv) list
+    for key in ('nar74pDu', 'Dq4V7FtU'):
         for item in str(row.get(key) or '').split(','):
             d = item.partition(':')[0]
             if d in idx['monster'] and d not in mon:
@@ -2889,7 +2689,6 @@ def record_kills(mon, plaintext):
 
 
 def _record_quest_kills(player, plaintext):
-    """Update active monster-subjugation quest progress (0G7J2vfD) from MissionEndRequest 09HRWXDf.f6M1cJgk."""
     import json as _json
     if player is None or getattr(player, 'mode', None) == 'frozen':
         return False
@@ -3019,7 +2818,7 @@ def install_dictionary(server):
             if has_user_groups or is_end:
                 try:
                     out = dict(out); out.update(dictionary_groups(fp.State.player))
-                except Exception as e:      # the collection must never break a reply
+                except Exception as e:
                     print('JP compat: dictionary failed %r' % (e,), flush=True)
             elif has_waves:
                 try:
@@ -3032,12 +2831,6 @@ def install_dictionary(server):
     print('JP compat: collection (도감) groups for units, items, equipment, materia, vision cards, monsters', flush=True)
 
 
-# --- Resource "download all" (2026-11-10) -------------------------------------------------------------------------
-# 도감 → 비전 카드 and the menu entry under 훈장 send ResourceAllDownloadRequest (i0d5n1Dp) with the same body as a
-# dungeon resource load (XTz8dp5A resource ids). The engine had no reply for it, so the client showed 「로컬 게임
-# 데이터를 불러올 수 없습니다」. Every resource is already local, so answer with the resource-load carrier
-# (jnw49dUq) with no encounter, as for a town or map event.
-# Then 비전 카드 sends LibraryVisionCardEntryRequest (Lx8F2iU0, Z3R1Cojv.9ZCEWn0z = resource ids): same answer.
 RESOURCE_ALL = ('i0d5n1Dp', 'Lx8F2iU0')
 
 
@@ -3050,51 +2843,34 @@ def install_resource_all(server):
     print('JP compat: %s answered with the resource-load carrier' % ','.join(RESOURCE_ALL), flush=True)
 
 
-# --- Multi-scene map event & mission resource groups (2026-11-29) ------------------------------------------------
-# Multi-scene F_MAP_EVENT_MST (40 rows), F_MAP_EXT_RESOURCE_MST combat/cutscene-exploration missions (1910800,
-# 11315101, 11520901, 11520902, 12310702, 12310703), gQR24kST=='0' special story missions (8 rows), and reversed/
-# round-trip gQR in ('3','5') story missions were served with empty or misaligned 1IfDqR4n, causing MapScene::isLoadCpk
-# to load every CPK simultaneously and loop indefinitely.
 _MAP_EVENT_RES_CACHE = None
 _MISSION_MULTI_RES_CACHE = None
 _CUTSCENE_EXPLORATION_MIDS = frozenset(('1910800', '11315101'))
 
-# Binary-verified (event.bin 0x77 progress transitions <-> map.bin submap signatures)
-# scene CPK -> map CPK pairings for 1910800 (excludes dungeon 19107 battle map 182010700.cpk)
-# and 5 reversed multi-map story-event sets (12 missions) scrambled by numeric maps.sort().
 _SCENE_MAP_OVERRIDES = {
-    # 1910800 (Season 1 Finale: 암흑 공간 · 동료와 함께)
     '182010801.cpk': '182010800.cpk',
     '182010802.cpk': '182010810.cpk',
     '182010803.cpk': '182010820.cpk',
     '182010804.cpk': '182010830.cpk',
     '182010805.cpk': '182010800.cpk',
-    # Story Event set 1 (4030458 / 7330808 / 52900808)
     '733080801.cpk': '111010200.cpk',
     '733080802.cpk': '151010300.cpk',
     '733080803.cpk': '131010900.cpk',
     '733080804.cpk': '121020200.cpk',
     '733080805.cpk': '122010100.cpk',
-    # Story Event set 2 (4030470 / 7331006 / 52901006)
     '733100101.cpk': '111010200.cpk',
     '733100102.cpk': '111010100.cpk',
-    # Story Event set 3 (7250101 / 51550101)
     '725010101.cpk': '142010300.cpk',
     '725010102.cpk': '112010600.cpk',
     '725010103.cpk': '121020200.cpk',
     '725010104.cpk': '131020100.cpk',
     '725010105.cpk': '142020200.cpk',
-    # Story Event set 4 (7460808 / 52400808)
     '746080801.cpk': '112010600.cpk',
     '746080802.cpk': '111020200.cpk',
-    # Story Event set 5 (7600201 / 52600201)
     '760020101.cpk': '760010100.cpk',
     '760020102.cpk': '151010500.cpk',
-    # Season 2 에너지 추출 시설 (1214001 / 114215): progress 1 scene 550411006 -> map 550411100
     '550411006.cpk': '550411100.cpk',
-    # Season 4 격랑의 해안 (1940115 / 6034012): progress 0 scene 554141108 -> map 554140200
     '554141108.cpk': '554140200.cpk',
-    # Season 5 라스트배틀2 (6056018): progress 2 scene 555070801 -> map 555070500
     '555070801.cpk': '555070500.cpk',
 }
 
@@ -3112,7 +2888,6 @@ def _build_progress_resources(
     *,
     roundtrip: bool = True,
 ) -> list[dict]:
-    """Build progress-indexed 1IfDqR4n rows pairing each scene with its map and common assets."""
     if len(scenes) < 2:
         return []
     scenes = list(scenes)
@@ -3207,7 +2982,6 @@ def _resolve_assets(rids: list[str], resources: dict) -> tuple[list[dict], list[
 
 
 def _map_event_resources(event_id: str) -> list[dict]:
-    """Return 1IfDqR4n progress-indexed resource rows for multi-scene F_MAP_EVENT_MST events."""
     map_events, resources = _load_resource_lookup()
     row = map_events.get(str(event_id))
     if not isinstance(row, dict):
@@ -3217,7 +2991,6 @@ def _map_event_resources(event_id: str) -> list[dict]:
 
 
 def _mission_multi_scene_resources(mission_id: str) -> tuple[list[dict], bool]:
-    """Return (1IfDqR4n rows, is_story_only_override) for multi-scene F_MISSION_MST / F_MAP_EXT_RESOURCE_MST."""
     global _MISSION_MULTI_RES_CACHE
     from player_state import _load_ndjson
 
@@ -3326,16 +3099,6 @@ def install_map_event_resources(server):
     print('JP compat: multi-scene map event & mission 1IfDqR4n resource groups enabled', flush=True)
 
 
-# --- Exploration random encounters (2026-11-10) ------------------------------------------------------------------
-# Explorations never had random battles (Global Offline too): the client picks them from EncountInfoResponse
-# (6v0LPiRe), which the engine never sends. libgame: MapManager::checkEncount rolls the tile's F_ENCOUNT_FIELD_MST
-# rate, then checkEncountFiled(field) -> EncountInfoList::drawing(field) = a uniform pick among the distinct
-# 2fY1IomW (battle group) of the rows whose YzGa63QM == field; the group must be in BattleGroupMst (it is: the
-# exploration bundle carries the mission's groups), and checkEnable(field, group, n) needs a row with
-# h4Sjf96p == n, n = EncountLogList::getEncountNum (times met this mission; jp_encount.js pins it to 0).
-# The original per-area tables are lost (no datamine has them), so: every field id of the JP F_ENCOUNT_FIELD_MST
-# (except 99/100, rate 100 %, event tiles) gets every battle group of the mission (2fY1IomW = mission id + 2 digits)
-# that the map binary does not use for its own fixed fights (content/field_group_bindings.json).
 ENCOUNT_TAG = '6v0LPiRe'
 ENCOUNT_FIELDS = (10, 11, 12, 13, 14, 20, 21, 22, 30, 31, 32, 40, 50, 60, 61, 62, 63, 64, 65, 66, 67, 70, 71, 72, 73, 74,
                   75, 110, 120, 130, 140, 150, 210, 211, 212, 220, 221, 222, 230, 231, 232, 240, 241, 242, 250, 251,
@@ -3343,16 +3106,12 @@ ENCOUNT_FIELDS = (10, 11, 12, 13, 14, 20, 21, 22, 30, 31, 32, 40, 50, 60, 61, 62
 
 
 _TOP_HP, _SIZE, _BIND, _BAD_GROUPS, _WAVE_INFO = {}, {}, {}, set(), None
-# Parts supplied by an overlay even though the raw content/battle TSVs lack them (jp_glance_castle:
-# グランス城・探索 7640101/7640102). group_top_hp must not mark their group rows "bad", or
-# install_encount's derive_mission filter drops every field group of those missions.
 _REPAIRED_HP: dict[str, int] = {}
 
 
 def register_repaired_parts(hp_by_id) -> None:
-    """Let group_top_hp treat these part ids as present (id -> HP), then drop its cache."""
     _REPAIRED_HP.update({str(k): int(v) for k, v in hp_by_id.items()})
-    if _TOP_HP:  # already computed: recompute with the newly registered parts
+    if _TOP_HP:
         _TOP_HP.clear()
         _SIZE.clear()
         _BAD_GROUPS.clear()
@@ -3365,7 +3124,6 @@ def _content():
 
 
 def group_top_hp():
-    """group id -> HP of its strongest monster; _SIZE: group id -> monster count (content/battle TSVs)."""
     if not _TOP_HP:
         import os
         base = _content()
@@ -3412,7 +3170,6 @@ def _median(v):
 
 
 def _story_wave_info():
-    """Return (non_boss_groups, boss_only_groups, dun_non_boss_groups) from F_MISSION_PHASE_MST + F_BATTLE_LOTTERY_MST."""
     global _WAVE_INFO
     if _WAVE_INFO is None:
         import os
@@ -3463,16 +3220,6 @@ def _story_wave_info():
 
 
 def exploration_pool(mid):
-    """Random-encounter groups of exploration `mid`, from the TSVs (no map list of them survives).
-
-    Default: the groups numbered <mid>NN that are not scenario/boss fights, minus rare ones over 5x the
-    pool's median HP.
-    LATER ADDITIONS: 土の神殿・探索 1110104 is the first area of the game, but its <mid>NN groups are a later
-    rework (10-12k HP) while the exploration's own map binary names the story groups 111010101-103 (90-100 HP).
-    When the <mid>NN pool's median HP is over 10x the median of the dungeon's earlier story groups (or when
-    <mid>NN is empty), use those story non-boss groups instead (preserving solo-spawn normal monsters while
-    still excluding stage bosses and high-HP rares).
-    """
     mid = str(mid)
     top, bind = group_top_hp(), bindings()
     non_boss, boss_only, dun_non_boss = _story_wave_info()
@@ -3535,7 +3282,6 @@ def exploration_pool(mid):
 
 
 def _is_esper_boss(row):
-    """True for the 62 field esper-boss rooms (Y4VoF8yu=='2', gQR24kST=='1', 820xxxxx switch)."""
     if not isinstance(row, dict) or str(row.get('gQR24kST') or '') != '1':
         return False
     return any(s.strip().startswith('820') and len(s.strip()) == 8
@@ -3546,7 +3292,6 @@ _PARTS_DROPS = None
 
 
 def _monster_parts_drops():
-    """(monster_id, parts_num) -> tuple of 4-field drop entries ('cat:id:cnt:rate') from F_MONSTER_PARTS_MST.tsv."""
     global _PARTS_DROPS
     if _PARTS_DROPS is None:
         import json as _json, os
@@ -3598,28 +3343,11 @@ def _roll_drop_entries(entries, rng):
 
 
 def encount_rows(mid, out, rng=None):
-    """Build EncountInfo (ENCOUNT_TAG) rows for exploration random encounters.
-
-    Binary contract (libgame.orig.so):
-    - EncountInfoResponse::readParam (0x1dddf10): 4K8t5dVh -> m_unawaresFlg (+0xf8, !=0 = enemy preemptive).
-      Pinned to '0' to disable unconditional enemy preemptive strikes in offline explorations.
-    - EncountBattleScene::getDropItemList (0x16135e0) -> EncountInfoList::getDropItemList(field, group, n)
-      (0x1d6e980) merges all EncountInfo rows matching (field, group, n), and MissionDropInfo::getDropItemList
-      (0x1d7bd9c) tags each MissionDropItemInfo with (xqartN26=monsterId, 6Yc4RkdM=partsNum, Z0EN6jSh=dispOrder).
-    - BattleScene::initDropInfo(MonsterUnit*) (0x161d700) attaches an item ONLY when all three match
-      (getMonsterID, getPartsNum, getDispOrder). Therefore each (slot, parts) gets its own row with only its
-      own rolled 4-field 9BetM2Ds drops — no duplication across slots, and EncountInfoList::drawing (0x1d6e794)
-      deduplicates by group id so encounter rates stay unchanged.
-    - Offline trade-off: jp_encount.c pins getEncountNum to 0, so re-encountering the same (field, group) within
-      one exploration visit reuses that visit's rolled row (other fields and fresh entries roll independently).
-    - Invariant: all rows for the same (field, group) share identical 4K8t5dVh='0', V2mCH5UR='', 14FMQseU='0'
-      because getObject/drawing inspect a single row per group.
-    """
     import random as _random
     import capture_server as cs
     rng = rng if rng is not None else _random
     row = cs.mission_row(mid) if hasattr(cs, 'mission_row') else None
-    if str((row or {}).get('Y4VoF8yu')) != '2' or _is_esper_boss(row):  # explorations only, not esper boss rooms
+    if str((row or {}).get('Y4VoF8yu')) != '2' or _is_esper_boss(row):
         return []
     slots_by_group = {}
     for r in (out.get('Bi6hVv34') or []):
@@ -3683,8 +3411,6 @@ def encount_rows(mid, out, rng=None):
                     rolled_rows.append((disp, mon_id, pnum, ','.join(rolled)))
 
             if not rolled_rows and cand_targets:
-                # Guarantee at least one drop when a group has drop candidates so h4Sjf96p=0 reuse
-                # cannot pin a group to zero drops for the entire visit (same convention as roll_drops).
                 disp, mon_id, pnum, cands = rng.choice(cand_targets)
                 rolled_rows.append((disp, mon_id, pnum, rng.choice(cands)))
 
@@ -3697,8 +3423,6 @@ def encount_rows(mid, out, rng=None):
                         '4K8t5dVh': '0', 'V2mCH5UR': '', '14FMQseU': '0',
                     })
             else:
-                # Group has no drop candidates at all: keep one placeholder row (omitting 9BetM2Ds
-                # per SW-23 empty-CSV rule) so checkEnable/getObject still fire the encounter.
                 disp, mon_id, pnum = slot_targets[0] if slot_targets else ('0', '0', '0')
                 rows.append({
                     'qo3PECw6': mid_s, 'YzGa63QM': f_s, '2fY1IomW': g, 'h4Sjf96p': '0',
@@ -3710,7 +3434,6 @@ def encount_rows(mid, out, rng=None):
 
 
 def _strip_broken_field_replies(replies):
-    """Drop authored jnw49dUq@<mid> entries for Y4VoF8yu=='2' missions that lack 1IfDqR4n (e.g. 1115005 Ifrit)."""
     if not isinstance(replies, dict):
         return 0
     from player_state import mission_row
@@ -3780,8 +3503,6 @@ def install_encount(server):
     bc.derive_mission = derive_mission
 
     def field_mission_bundle(carrier, mission):
-        # the bundle carries only <mid>NN groups and the map's own list; add the chosen pool's groups (and their
-        # monsters/skills) so the client can fight them (story groups 1110101xx/1110103xx for 1110104).
         mid = str(mission.get('qo3PECw6'))
         dun = str(mission.get('U9iHsau3') or '')
         try:
@@ -3863,10 +3584,6 @@ def install_encount(server):
     print('JP compat: exploration random encounters (EncountInfo) enabled', flush=True)
 
 
-# --- Monster skill names by id, monster names (2026-11-10) ---------------------------------------------------------------------
-# jp_korean.localize_skills renames a MonsterSkillMstResponse (Wp39QX52) row only when its name equals the JP source
-# text. Bundles derived from content/battle/F_MONSTER_SKILL_MST.tsv (explorations, derived missions) carry the
-# Global ENGLISH names (110060 Banish), so nothing matched and skills showed in English. Here: by id only.
 def install_skill_names(server):
     import json as _json, os
     import capture_server as cs
@@ -3887,8 +3604,6 @@ def install_skill_names(server):
                     r = dict(r, G4L0YIB2=e['translation'])
                 new.append(r)
             out = dict(out); out['Wp39QX52'] = new
-        # Monster names (MonsterPartsMst bV34YIJQ, MonsterMst wbet57nF) carry the JP text; jp_korean.localize_monsters
-        # wraps server.reply_pipeline, which capture_server does not call (it imported the function), so do it here.
         for g in ('bV34YIJQ', 'wbet57nF'):
             rows = out.get(g) if isinstance(out, dict) else None
             if isinstance(rows, list):
@@ -3901,15 +3616,8 @@ def install_skill_names(server):
     print('JP compat: monster skill names by id (%d), monster names (%d)' % (len(skills), len(names)), flush=True)
 
 
-# --- Exchange shop: drop offers the JP client cannot draw (2026-11-10, docs/plans/2026-11-10-jp-shop.md step A) ------
-# GachaSelectEntryRequest (6nTcSp4R) -> exvius_shop_catalogue.entry sends the Global catalogue (VIP list, recovered
-# permanent_shops.json, Global medal fragments). The Obnixus tab (category 4) offered 12 units missing from the JP
-# F_UNIT_MST and 4 conflicting ids; opening it crashed in GameUtils::getUnitParamFromLv (SIGSEGV 11-10 11:27:10).
-# Here: catalogue() keeps only offers whose rewards and currency exist in the JP masters (jp_valid_ids.json, made by
-# build/make_jp_valid_ids.py) and are not conflicting units; shops left without offers are dropped. entry, purchase
-# and labels all read the module-global catalogue(), so the screen and the purchase path use the same list.
 _SHOP_TOP_BANNER_BIDS = ('49901', '49919', '80254', '80255', '80256', '80258', '80159', '80157')
-VIP_DETAIL_ID = '850001000'   # exvius_shop_catalogue: hard-coded monthly VIP stock (14 offers, 8 on JP tables)
+VIP_DETAIL_ID = '850001000'
 
 
 def install_shop(server):
@@ -3918,8 +3626,6 @@ def install_shop(server):
     import exvius_shop_catalogue as sc
     here = os.path.dirname(os.path.abspath(__file__))
 
-    # Sync bundled official shop banner PNGs into <exvius>/data/static/client/files/ko/shop_banner/
-    # so existing 0.1.8 devices receive the images on APK/IPA update without a separate data pack.
     st = getattr(server, 'st', None)
     state_file = getattr(st, 'STATE_FILE', None)
     src_banners = os.path.join(here, 'shop_banners')
@@ -3962,16 +3668,13 @@ def install_shop(server):
         if kind == 10 and iid in conflict:
             return False
         ids = valid.get(kind)
-        return ids is None or iid in ids     # kinds without a JP table (lapis 50, gil 30, ...) are kept
+        return ids is None or iid in ids
 
     shop_meta = {'owned_did': '851000100', 'event_dids': set(), 'did_to_bid': {}, 'gl_perm_dids': set()}
 
     @lru_cache(maxsize=1)
     def catalogue():
         details, products, offers = original()
-        # Upstream permanent_shops.json generates 850001003..850001016 (Obnixus/Xenostone); we serve them
-        # cleanly via gl_permanent_shops.json (with Korean titles, non-colliding IDs & GL-1074 fallback),
-        # while merging GL EX Coin (850001001) and Daily Coin (850001002) with existing v0.2.0 lineups.
         upstream_gl_cow_dids = {str(850001003 + i) for i in range(14)}
         dropped = {}
         kept_offers = {}
@@ -3987,8 +3690,6 @@ def install_shop(server):
             else:
                 kept_offers[pid] = offer
         kept_products = [p for p in products if str(p['jPV7Xc4N']) in kept_offers]
-        # VIP shop without monthly limits (user 2026-11-21: offline, trust moogles etc. are too scarce).
-        # Same unlimited value the gil shop already uses: offer limit 2147483647, product row uYcL8IQ1 '-1'.
         vip_unlimited = 0
         for pid, offer in list(kept_offers.items()):
             if offer['detail'] == VIP_DETAIL_ID and offer['limit'] != 2147483647:
@@ -4009,14 +3710,11 @@ def install_shop(server):
             if title:
                 d['6uvHX2JG'] = title
             if d['JV8AIH3n'] == '6':
-                d['JV8AIH3n'] = '4'     # JP category 6 is the ギルで購入 tile: gil shop only
+                d['JV8AIH3n'] = '4'
         print('JP compat: exchange shops %d/%d, offers %d/%d kept (dropped %d: %s)'
               % (len(kept_details), len(details), len(kept_offers), len(offers), len(dropped),
                  ', '.join('%s=%s' % (pid, bad) for pid, bad in list(dropped.items())[:12])), flush=True)
 
-        # --- v0.2.1 GL 16 Permanent Shops (EX Coin, Daily Coin, 13 Obnixus incl. Volt, Xenostone) ---
-        # Merge EX Coin (850001001) & Daily Coin (850001002) preserving all existing v0.2.0 products,
-        # and add the 14 CoW/Obnixus/Xenostone permanent shops under non-colliding 852000001..852000014.
         gl_perm_d, gl_perm_p = [], []
         kept_details_by_did = {str(d['3X1gLufw']): d for d in kept_details}
         gl_perm_count = 0
@@ -4027,7 +3725,6 @@ def install_shop(server):
             cat_str = str(gshop.get('category') or 4)
             monthly = gshop.get('reset_months') or False
             if gshop.get('merge_with_existing') and did in kept_details_by_did:
-                # Merge cleanly into existing 850001001 / 850001002 while keeping all v0.2.0 items.
                 d_row = kept_details_by_did[did]
                 d_row['6uvHX2JG'] = str(gshop.get('name') or d_row.get('6uvHX2JG') or '')
                 d_row['JV8AIH3n'] = cat_str
@@ -4071,7 +3768,6 @@ def install_shop(server):
                                         'price': int(row['price']), 'limit': limit, 'monthly': monthly}
                 gl_perm_count += 1
 
-        # JP permanent shops (jp_shops.json, made by build/make_jp_shops.py from saved guide pages) go first.
         add_d, add_p = [], []
         for index, shop in enumerate(jp_shops['shops']):
             did = str(851000000 + index)
@@ -4092,9 +3788,6 @@ def install_shop(server):
         all_d = add_d + kept_details + gl_perm_d
         all_p = add_p + kept_products + gl_perm_p
 
-        # --- Fragment Select Ticket Exchange (20:106213510, smart grouping in category 5) -----------
-        # 507 JP (250*) + 61 GL (310*) unit fragments, 1 ticket = 5 fragments, unlimited.
-        # 851000100 = owned-unit fragments (filtered dynamically in entry()); 851000101..104 = NVA / FFBE / FF / Collab.
         import exvius_actions_shops as sh
         ex_groups = {}
         ex_frag_ids = set()
@@ -4160,7 +3853,6 @@ def install_shop(server):
         all_d = frag_d + all_d
         all_p = frag_p + all_p
 
-        # Cache Vision Card Korean names from F_VISION_CARD_MST for labels() fallback.
         vc_names_mst = {}
         for row in sh._rows('F_VISION_CARD_MST'):
             vid = str(row.get('5giCMUd2') or '').strip()
@@ -4169,9 +3861,6 @@ def install_shop(server):
                 vc_names_mst[vid] = vname
         shop_meta['vc_names'] = vc_names_mst
 
-        # --- Map every exchange shop's 3X1gLufw (did) to a JP F_BANNER_MST row ------------------------
-        # Trust Coin (cat 3) uses ShopExchangeItemListScene -> BannerMst type 4 (native JP art).
-        # Categories 4/5/6 use NVShopItemListScene -> BannerMst type 18 (1X65WPLU == 3X1gLufw).
         banner_rows = [r for r in sh._rows('F_BANNER_MST') if str(r.get('w2A76noc') or '') == '18']
         by_img_url = {}
         for r in banner_rows:
@@ -4184,14 +3873,14 @@ def install_shop(server):
                     by_img_url[img][url] = bid
 
         fixed_map = {
-            '851000000': ('1600000', '49901'),  # 트러스트 코인 교환 (cat 3, type 4 native)
-            '851000001': ('1500059', '49919'),  # 길 상점 (cat 6, type 18 -> gil_shop.png)
-            '851000002': ('1500314', '80254'),  # 스타쿼츠 교환소 (cat 4, type 18 -> starquartz_exchange.png)
-            '850001000': ('1500315', '80255'),  # VIP 상점 (cat 4, type 18 -> vip_top.png)
-            '850001001': ('1500316', '80256'),  # EX 코인 상점 (cat 4, type 18 -> excoinexchange.png)
-            '850001002': ('1500318', '80258'),  # 데일리 코인 상점 (cat 4, type 18 -> daily_coin_shop.png)
-            '851000003': ('1500218', '80157'),  # 레이드 코인 교환소 (cat 4, type 18 -> bn_20200430_nvshop_daily.png)
-            '851000004': ('1500016', '49943'),  # 레드 스타쿼츠 교환소 (cat 4, type 18 -> bn_20200430_nvshop_daily.png)
+            '851000000': ('1600000', '49901'),
+            '851000001': ('1500059', '49919'),
+            '851000002': ('1500314', '80254'),
+            '850001000': ('1500315', '80255'),
+            '850001001': ('1500316', '80256'),
+            '850001002': ('1500318', '80258'),
+            '851000003': ('1500218', '80157'),
+            '851000004': ('1500016', '49943'),
         }
         used_urls = {u for u, _ in fixed_map.values()}
         kakera_pool = [(u, b) for u, b in by_img_url.get('bn_20201130_nv_weekly.png', {}).items() if u not in used_urls]
@@ -4215,9 +3904,6 @@ def install_shop(server):
                 if old_did == '851000100':
                     owned_did = new_did
             elif old_did.startswith('852000'):
-                # v0.2.1 GL CoW/Obnixus/Xenostone shops: non-colliding BannerMst type-18
-                # URL+bid from event_pool, never touching fixed_map (851000004/850001001/850001002);
-                # tracked in gl_perm_dids so entry() smart-filters them by currency balance (> 0).
                 while e_idx < len(event_pool) and event_pool[e_idx][0] in used_urls:
                     e_idx += 1
                 if e_idx < len(event_pool):
@@ -4261,10 +3947,6 @@ def install_shop(server):
         shop_meta['did_to_bid'] = did_to_bid
         shop_meta['gl_perm_dids'] = gl_perm_dids
 
-        # Normalize unit(10) and Vision Card(27) shop reward tuples so GachaSelectProductMst::
-        # setAnalyzeTargetInfo always populates targetLv (+0xe8) >= 1 instead of 0 (which crashes
-        # VisionCardGrowMst::getGrowthRate via arr[-1] when opening Vision Card detail from
-        # NVShopItemListScene). Native crash_guard_vc_growth_rate acts as second-line defense.
         def _normalize_shop_reward_lv(raw):
             parts = []
             changed = False
@@ -4308,6 +3990,10 @@ def install_shop(server):
                  ', '.join('%s(%d)' % (d['3X1gLufw'], sum(1 for p in frag_p if p['3X1gLufw'] == d['3X1gLufw'])) for d in frag_d),
                  len(did_to_bid), len(all_d), vc_lv_fixed),
               flush=True)
+        for offer in kept_offers.values():
+            offer['limit'] = 2147483647
+        for p in all_p:
+            p['uYcL8IQ1'] = '-1'
         return all_d, all_p, kept_offers
 
     orig_entry = sc.entry
@@ -4402,7 +4088,6 @@ def install_shop(server):
                 continue
             did = str(d.get('3X1gLufw') or '')
             if did == owned_did:
-                # Keep only fragments usable by units currently in the player's roster.
                 matched = []
                 for p in products:
                     if str(p.get('3X1gLufw')) == did:
@@ -4416,8 +4101,6 @@ def install_shop(server):
                 d = dict(d)
                 d['6uvHX2JG'] = '보유 유닛 (%d종)' % len(owned_pids)
             elif did in event_dids or did in gl_perm_dids:
-                # Hide past-event fragment shops and GL CoW/Obnixus/Xenostone shops when the player
-                # holds 0 of that shop's currency.
                 cur = str(d.get('0GgK6ytT') or '').split(':')
                 if len(cur) == 2 and cur[0].isdigit():
                     if player.item_count(int(cur[0]), cur[1]) <= 0:
@@ -4468,7 +4151,6 @@ def install_shop(server):
 
     @lru_cache(maxsize=1)
     def labels():
-        # Product names for the Frida hook on GachaSelectProductMst (summon_menu.js), in Korean from the JP masters.
         result = {}
         offers = catalogue()[2]
         vc_names = shop_meta.get('vc_names') or {}
@@ -4489,13 +4171,10 @@ def install_shop(server):
     pay = sc._pay
 
     def _pay(materials=(), gil=0):
-        # The catalogue purchase pays every non-lapis cost through _pay(materials); gil (kind 30) goes to gil=.
         rest = [r for r in materials if int(r['kind']) != 30]
         gil = int(gil) + sum(int(r['count']) for r in materials if int(r['kind']) == 30)
         return pay(rest, gil)
 
-    # Allow v0.2.1 GL permanent-shop & GL-exclusive Gil-shop reward IDs to pass purchase validation
-    # even before Track 3 merges the GL master tables into mst_decoded/, while keeping unknown IDs refused.
     gl_shop_reward_keys = set()
     for gshop in list(gl_perm_shops.get('shops') or ()) + list(jp_shops.get('shops') or ()):
         for gprod in (gshop.get('products') or ()):
@@ -4536,7 +4215,6 @@ def install_shop(server):
 
 
 def install_jp_gl_reward_guards(valid=None, conflict=None):
-    """Strip GL-only reward IDs from global_bundles.json and raid_rewards.json."""
     import json as _json, os
     import ffbe_player as fp
     import exvius_raid_progress as rp
@@ -4615,14 +4293,6 @@ def install_jp_gl_reward_guards(valid=None, conflict=None):
         rp.personal_event = _filtered_personal_event
 
 
-# --- Event merchants and select prism on JP tables (2026-11-10, docs/plans/2026-11-10-jp-shop.md step B) ----------
-# The engine's F_TOWN_STORE_MST, F_STORE_ITEM_MST, F_MEDAL_EXCHANGE_MST, F_SHOP_MST, F_EXCHANGE_SHOP_ITEM_MST and
-# F_GACHA_SELECT_UNIT_MST are the JP tables (build/apply_jp_masters.py; Global copies kept as .ndjson.global).
-# * archived_store_schedules joined the Global F_GACHA_STORE_MST, which JP does not have. JP: every medal merchant
-#   (kaG4xf3I=5) with a linked medal product (136 merchants, one currency each) is open 2020..2099, base = itself.
-# * variable_store_check: the hard-coded 7000458 star quartz merchant is not in JP (its stock is the JP 스타쿼츠
-#   exchange shop in jp_shops.json); the minister 900122 -> 900105 keeps its Korean lines.
-# * Select prism: JP has no F_GACHA_SELECT_PRISM_MST; the request is declined (the engine's own decline row).
 STORE_LINES = {'900105': ('내 소장품을 성석의 조각과 기꺼이 바꿔 줄게, 쿠포!',
                           '성석의 조각을 모으면 또 찾아와 줘, 쿠포!')}
 FIXED_STORES = (('900122', '900105'),)
@@ -4636,7 +4306,6 @@ def install_stores(server):
 
     @lru_cache(maxsize=1)
     def merchants():
-        # {store id: medal currency id} for medal merchants (kaG4xf3I=5) with at least one linked product.
         medals = sh._table('F_MEDAL_EXCHANGE_MST', 'S21FT3L8')
         stores = sh._table('F_TOWN_STORE_MST', 'Z20mNDvL')
         currency = {}
@@ -4675,29 +4344,41 @@ def install_stores(server):
     sh.archived_store_schedules = archived_store_schedules
     sh.variable_store_check = variable_store_check
     gs.select_prism = select_prism
+
+    orig_table = sh._table
+    if not getattr(orig_table, '_jp_unlimited_stock', False):
+        def _unlimited_table(name, key=None):
+            rows = orig_table(name, key)
+            if name == 'F_MEDAL_EXCHANGE_MST' and isinstance(rows, dict):
+                for row in rows.values():
+                    if isinstance(row, dict) and str(row.get('kR4n5DxP')) == '1':
+                        row['kR4n5DxP'] = '2'
+            return rows
+
+        _unlimited_table._jp_unlimited_stock = True
+        sh._table = _unlimited_table
+
+    orig_service_master = sh._service_master
+    if not getattr(orig_service_master, '_jp_unlimited_stock', False):
+        def _unlimited_service_master(name):
+            rows = orig_service_master(name)
+            if name == 'trust_exchange' and isinstance(rows, dict):
+                for row in rows.values():
+                    if isinstance(row, dict) and 'Hp54A9JM' in row:
+                        row['Hp54A9JM'] = '-1'
+            return rows
+
+        _unlimited_service_master._jp_unlimited_stock = True
+        sh._service_master = _unlimited_service_master
     for rid, fn in (('i0woEP4B', variable_store_check), ('bgast6dR', select_prism)):
         sh.HANDLERS.get(rid) and sh.HANDLERS.__setitem__(rid, fn)
         gs.HANDLERS.get(rid) and gs.HANDLERS.__setitem__(rid, fn)
-        ea.HANDLERS[rid] = fn          # exvius_actions merges family handlers only for ids it does not have yet
+        ea.HANDLERS[rid] = fn
     print('JP compat: event merchants %d (JP tables, always open), fixed %s, select prism declined'
           % (len(merchants()), ','.join(i for _, i in FIXED_STORES)), flush=True)
 
 
-# --- Slot expansion (2026-11-10) ---------------------------------------------------------------------------------
-# The shop's 枠拡張 screen sends ShopUseRequest {gdR2tJI9: shop id, Qy5EvcK1: slots to add}; the engine only knew the
-# orb rows and refused (device log 13:27:19 shop 11, Qy5EvcK1 425/295). Read from JP 11.0.0 libgame:
-#   ShopExtensionSelectScene::initialize 0x192f930: shop "10" UNIT, "11" ITEM, "12" EQUIP, "13" ABILITY (materia),
-#     "14" FRIEND, "15" MATERIAL; slider max = (GameUtils::getLimitFrameCnt - getMaxFrameCnt) / ShopMst param.
-#   updateLabel 0x1930f54: lapis = useDia * n, slots = param * n. ShopExtensionConfirmScene::touchEnded 0x1932adc:
-#     Qy5EvcK1 = param * n.
-#   GameUtils::getMaxFrameCnt 0x1484df0 = UserLevelMst base + UserTeamInfo *CntAdd;
-#     getLimitFrameCnt 0x1484ef0 = base + *CntExt -> Ext is the most slots that can be added.
-#   UserTeamInfoResponse::readParam 0x1dd1fec: T1Lm7WdD +0x58 UnitCntAdd, NULFd7v3 +0x5c StorageCntAdd,
-#     tsT4vP7w +0x60 FriendCntAdd, Xu7L1dNM +0x64 EquipItemCntAdd, 4BI0WKjQ +0x68 ItemCntAdd,
-#     92LoiU76 +0x6c MateriaCntAdd, 9w3Pi6XJ +0x70 MaterialItemCntAdd (getters 0x1d3d00c..0x1d3d06c).
-#   UserLevelMstResponse::readParam 0x1dcdff8: F_TEAM_LV_MST base/ext columns below.
-# So T1Lm7WdD / NULFd7v3 are expansion amounts, not the roster size the engine sent (it made the unit box +13).
-SLOT_SHOPS = {   # shop id: (counts key, team-row token, F_TEAM_LV_MST base, ext)
+SLOT_SHOPS = {
     '10': ('unit_add', 'T1Lm7WdD', 'Sp8s3BoH', 'Xek7S1An'),
     '11': ('item', '4BI0WKjQ', 'ceL1tE3J', 'V1ye9G7x'),
     '12': ('equip_item', 'Xu7L1dNM', 'ay2D7mA0', 'z1ehN4mk'),
@@ -4706,11 +4387,10 @@ SLOT_SHOPS = {   # shop id: (counts key, team-row token, F_TEAM_LV_MST base, ext
     '15': ('material_item', '9w3Pi6XJ', '3GFW75z9', 'K3oJ2jwP'),
 }
 BAG_SLOT_LIMIT = 8000
-BAG_EXPANDED_SHOPS = frozenset({'10', '11', '12', '13', '15'})  # exclude '14' (friend)
+BAG_EXPANDED_SHOPS = frozenset({'10', '11', '12', '13', '15'})
 
 
 def expand_slots(player, shop_id, slots):
-    """Add `slots` to one bag for the shipped lapis price. Returns a short result string; changes nothing on refusal."""
     import player_state as ps
     key, _, base_col, ext_col = SLOT_SHOPS[str(shop_id)]
     row = ps.shop_mst(shop_id) or {}
@@ -4718,7 +4398,6 @@ def expand_slots(player, shop_id, slots):
         step, price_each, slots = int(row.get(ps.SHOP_PARAM_TOKEN)), int(row.get(ps.SHOP_USE_DIA_TOKEN)), int(slots)
     except (TypeError, ValueError):
         return 'refused: bad row or amount (%r, %r)' % (row, slots)
-    # APK/IPA-only updates do not refresh F_SHOP_MST.ndjson inside the data pack; keep server price aligned with client Ver41_1ks9q4Pj.dat (10 lapis).
     if str(shop_id) in SLOT_SHOPS:
         price_each = 10
     lv = ps.team_level_mst((player.data.get('rank') or {}).get('level', 1)) or {}
@@ -4757,7 +4436,7 @@ def install_slot_expansion(server):
                 print('    slot expansion: shop %s %s' % (shop, expand_slots(self, shop, body.get('Qy5EvcK1'))),
                       flush=True)
                 out = dict(spec) if isinstance(spec, dict) else {}
-                out['3oU9Ktb7'] = [self._team_row()]   # apply_to_reply projects the team row and lapis
+                out['3oU9Ktb7'] = [self._team_row()]
                 return out
         return original_use(self, spec, reply_id, plaintext)
 
@@ -4773,7 +4452,6 @@ def install_slot_expansion(server):
           flush=True)
 
 
-# --- Event gate (2026-11-11) ----------------------------------------------------------------------------------
 """JP event gate: open ONE JP event area on the Event tab (draft, 2026-11-11).
 
 PASTE THIS WHOLE FILE into build/engine_overlay/jp_compat.py (append at the end), then add ONE line to
@@ -4823,39 +4501,23 @@ Art
   (blank tile, no crash); the dummy is used because it is a file that exists.
 """
 
-# ---------------------------------------------------------------------------------------------------
-# The ONE place the JP event tile list is changed.
-# JP_EVENT_AREAS_MODE = 'all' opens every area the gate can serve (computed from the JP masters at install
-# time, seal chambers excluded); 'legacy' restores the old single-tile tuple in JP_EVENT_AREAS.
 JP_EVENT_AREAS_MODE = 'legacy'
-JP_EVENT_AREAS = ('734',)                # JP_EVENT_AREAS_MODE == 'legacy' list (pre-2026-11-12 behaviour)
-JP_EVENT_AREA_FILTER = {'9Pb24aSy': '2',    # F_AREA_MST world (getAreaMstList reads world 2)
-                        'Esxe71j3': '21'}   # sp dungeon (次元の狭間) subtype
-JP_EVENT_TAB = '1'                       # qnUhs32P default = 최신 (GATE_TAB_INFO index 0 -> id 1; JP_EVENT_TAB_RULES)
-JP_EVENT_KIND = '1'                      # Z0EN6jSh (+0x100 1/2 selector)
-JP_EVENT_ART = 'spd_bn_list_00003.png'   # real banner in the JP spdungeon1.cpk TOC (70,072 B); the old
-                                         # spd_bn_list_dummy.png is a blank plate (2026-11-12 crash report)
-JP_EVENT_CURRENCY = ''                   # GL item 310001240 does not exist in JP F_ITEM_MST -> off
-JP_EVENT_RAID = True                     # 734 raid ON; GL-absent reward rows/banner are pruned (_jp_raid_event)
-JP_EVENT_MISSION_LIMIT = 0               # 0 = every mission row (see install_mission_cap's warning)
+JP_EVENT_AREAS = ('734',)
+JP_EVENT_AREA_FILTER = {'9Pb24aSy': '2',
+                        'Esxe71j3': '21'}
+JP_EVENT_TAB = '1'
+JP_EVENT_KIND = '1'
+JP_EVENT_ART = 'spd_bn_list_00003.png'
+JP_EVENT_CURRENCY = ''
+JP_EVENT_RAID = True
+JP_EVENT_MISSION_LIMIT = 0
 
-# Gate row end date. The engine sends ffbe_config.EVENT_GATE_WINDOW_END = "2100-01-01 00:00:00"
-# (ffbe_config.py:1098 -> ffbe_player.py:2936-2939 `m8ivD4NX`/`V48um7Jw`/`7Gvw6J82`), and the JP client reads
-# that CompletedDate as a 32-BIT epoch: SpDungeonCondMst::getRestTime (libgame.so 0x1c89088) does
-# `ldr w8,[x19,#0x60]`, so the 2100 epoch 4102444800 wraps to a negative int and the tile's remaining time
-# reads 0 (and the tile can drop out of the list). 2037-12-31 23:59:59 = 2145916799 < 2^31-1 fits.
 JP_GATE_WINDOW_END = '2037-12-31 23:59:59'
 
-# Rm (map-type event) areas. `jp_rm_areas.json` beside this file lists every area the gate touch branch can
-# open as Rm: rm_areas.tsv rows whose FIRST mission subtype is 3 (the 5040 branch, not the subtype-12 parade
-# one) that ship both map_files and a cpk (build/make_jp_rm_areas.py -> 56 areas; 725/729 lack a cpk). The
-# file is baked into app.imy; a bare engine without it falls back to the original single test area 5040
-# (鳴り止まぬ幼雷, notes: build/out/vortex_season/rm_mode/notes.txt 5절, entry.txt 0/1절).
 _RM_AREA_FALLBACK = ('5040',)
 
 
 def _jp_rm_area_list():
-    """The sorted Rm area tuple from jp_rm_areas.json (numeric order), or the 5040 fallback."""
     import json as _json
     from pathlib import Path
     path = Path(__file__).resolve().parent / 'jp_rm_areas.json'
@@ -4868,17 +4530,12 @@ def _jp_rm_area_list():
 
 
 JP_RM_TEST_AREAS = _jp_rm_area_list()
-JP_RM_WINDOW = ('2020-01-01 00:00:00', '2037-12-31 23:59:59')  # VjJQ51uG / m8ivD4NX
+JP_RM_WINDOW = ('2020-01-01 00:00:00', '2037-12-31 23:59:59')
 
-# The area the client is entering, written by the Frida gate-touch hook (build/frida/jp_offline.js) because
-# RmEntryRequest (wx5sg9ye) carries no area id and RmEventInfo is one singleton. The file sits in the engine's
-# writable root beside state/ (android: files/exvius/, local_game.py -> FFBE_DATA). JP_RM_AREA_FILE overrides
-# it for tests/debug.
 JP_RM_AREA_NAME = 'jp_rm_area.txt'
 
 
 def _jp_rm_area_path(state_file=None):
-    """Path of the Frida-written area file: <writable root>/jp_rm_area.txt (files/exvius on device)."""
     import os
     path = os.environ.get('JP_RM_AREA_FILE')
     if path:
@@ -4895,7 +4552,6 @@ def _jp_rm_area_path(state_file=None):
 
 
 def _jp_rm_area_id(state_file=None):
-    """The area id the client just entered, or '' when the file is absent/unreadable."""
     path = _jp_rm_area_path(state_file)
     if not path:
         return ''
@@ -4905,34 +4561,20 @@ def _jp_rm_area_id(state_file=None):
     except OSError:
         return ''
 
-# Every tile-art name that is safe to hand the JP client: files the JP pack actually ships (the client
-# resolves CRI names, so a name it lacks makes getOrCreateSpriteBatchNode return null). `event_<area>.png`
-# (GL raid art) is NOT in this set; _jp_gate_fix_art serves it under a registered stand-in instead
-# (build/make_jp_event_art.py -> jp_event_art.json), falling back to JP_EVENT_ART.
 JP_GATE_SAFE_ART = frozenset((
-    'spd_bn_list_00003.png',             # JP_EVENT_ART; the 226 row's own art
-    'spd_bn_top_00003.png',              # the 899 row's own art
+    'spd_bn_list_00003.png',
+    'spd_bn_top_00003.png',
     'spd_bn_list_dummy.png', 'spd_bn_top_dummy.png',
 ))
-# 734's raid background `raid_king_mog.png` lives in raid1.cpk, which the gate list has NOT mounted: on device
-# (2026-11-14) the season-1 latest tab drew JP_EVENT_ART_MISS "raid_king_mog.png" and a blank card. The tile
-# therefore takes its by_area banner like every other row; the raid screens keep the raid background below.
 JP_RAID_RANKING_BG = {'734': 'raid_king_mog.png'}
 
-# GateScene native 5x5 tabs (v0.2.1): 5 main tabs (FFBE | FF 시리즈 | 콜라보 | 육성 | 강적)
-# x 5 sub-tabs each = 25 sub-tabs. Wire formula: wire = 11 + 10*main + sub (11..55).
 JP_EVENT_TAB_RULES = {
     'exact': {'734': '1'},
     'name_contains': (),
     'default': '1',
 }
-# 1-based semantic main tab ('1'..'5') -> first wire code for sub=0 (`11 + 10*(tab-1)`).
 JP_GATE_WIRE_TAB = {'1': '11', '2': '21', '3': '31', '4': '41', '5': '51'}
 
-# Reward kinds that must resolve in a shipped master before the JP client can draw the mail row. 10/20/22/26/27
-# go through the engine's own lookups (player_state.unit_mst/item_mst/emblem_mst/vision_card_mst, _can_credit
-# player_state.py:3666); 21/23/60 are the tables _can_credit does not index itself. Kinds not listed here are
-# currencies/switches, for which no master row is read, and are left alone.
 JP_RAID_MASTER_TABLES = {
     '21': ('F_EQUIP_ITEM_MST.ndjson', 'J1YX9kmM'),
     '22': ('F_MATERIA_MST.ndjson', 'H5jBL0Vf'),
@@ -4940,30 +4582,19 @@ JP_RAID_MASTER_TABLES = {
     '60': ('F_RECIPE_BOOK_MST.ndjson', 'staFu8U1'),
 }
 JP_RAID_BANNER_FILE, JP_RAID_BANNER_KEY = 'F_BANNER_MST.ndjson', 'fSxqkF10'
-# JP F_BANNER_MST id for each GL raid event whose GL reward banner JP never shipped. `GateMissionScene::
-# setLayoutRaid` (0x1bcc124) only draws the Rewards button when a type-3 banner's BannerScheduleMst row
-# (`jBL5XNf6`) is inside its period, so '0' means no button at all. 734's GL 900073401 -> JP 60003
-# "一周年ありがとうクポ" (w2A76noc=3, bahamut_raid.php?SumallyId=400107).
 JP_RAID_BANNERS = {'734': '60003'}
-# F_SUMALLY_REWARD_MST (L84eYzxv) behind each raid event's reward screen. 734: the SumallyId in 60003's URL;
-# the JP master has no 400107 rows, so build/patch_raid734_sumally.py writes them from the 734 milestones.
 JP_RAID_SUMALLY = {'734': '400107'}
 _JP_RAID_BASE = None
 _JP_RAID_PRUNE_LOGGED = set()
 
 
 def _jp_event_policy(data_root, fallback_areas=()):
-    """load_policy replacement: only the chosen season's areas are served (jp_event_archive, 2026-11-12).
-
-    serve_event_gate calls this per request, so the selection stored by event_archive.menu() takes effect on
-    the next gate request without re-entering the scene.
-    """
     import ffbe_player as fp
     import jp_event_archive
     player = getattr(fp.State, 'player', None)
     try:
         areas = jp_event_archive.selected_area_ids(player)
-    except Exception as exc:            # data file missing/unreadable -> keep the legacy area list
+    except Exception as exc:
         print('JP compat: season archive unavailable (%r)' % (exc,), flush=True)
         areas = None
     if not areas:
@@ -4981,17 +4612,14 @@ def _jp_event_policy(data_root, fallback_areas=()):
 
 
 def _jp_event_gate_art(area):
-    """No GL Banner-*.png in JP; None -> EVENT_GATE_ART (dummy) or the raid menu background."""
     return None
 
 
 def _jp_no_personal_raid(mission_id=None, dungeon_id=None):
-    """exvius_raid_progress.personal_event replacement while the raid screen is not ready."""
     return None
 
 
 def _jp_raid_has_reward(row):
-    """True when the JP masters can resolve this reward row (the same routing _can_credit grants by)."""
     import player_state as ps
     try:
         kind = str(int(row.get('kind', 0) or 0))
@@ -5006,15 +4634,13 @@ def _jp_raid_has_reward(row):
             return ps.vision_card_mst(iid) is not None
         table = JP_RAID_MASTER_TABLES.get(kind)
         if table is None:
-            return True                 # currency / switch: the client reads no master row for it
+            return True
         rows = ps._load_ndjson(table[0], table[1])
         if kind == '60':
             master = rows.get(iid)
             return bool(master and str(master.get('gJf3zp8a', '')).isdigit())
         return iid in rows
     except OSError:
-        # A missing table cannot be checked; keep the row rather than silently deleting a reward. The JP app
-        # ships all of these tables, so this is a build problem, not a normal path.
         print('JP compat: raid reward check cannot read the JP masters; reward %r kept' % (row,), flush=True)
         return True
 
@@ -5029,22 +4655,6 @@ def _jp_raid_banner_ids():
 
 
 def _jp_raid_event(event):
-    """Deep copy of a GL raid event with every reward row the JP masters cannot resolve removed.
-
-    With JP_EVENT_RAID on, personal_event stays alive so the JP raid menu is served: RaidMenuInfoResponse
-    `dg5ZV3kQ` (RaidMenuInfoResponse::readParam 0x1df3430 reads K3P1jcu7/R01Wz7fe/F4gkm9Rt/Yc8Mm6y7/
-    Mmex5dU8/xfirgH86/7DTnc2Lt) and UserRaidInfoResponse `71ctQHWm` (52ibRBqw/UbQ26oH4). The level-down
-    countdown on the raid screen is `Mmex5dU8` -> RaidMenuInfo::setRestTime (+0x58), rendered by
-    getRestTimeStr (0x1d876a4) with format "%02d:%02d:%02d" (hours:minutes:seconds; negative -> "00:00:00");
-    the engine's authored 2147483647 seconds is "never level down" -> 596523:14:07, it is not a missing field.
-
-    The GL reconstruction carries ids JP never shipped (734: item 1000000003 Y-Potion, 1000000004 Mega
-    Ether, 1209000826 Shard of Kelsus at three thresholds) and reward banner 900073401. JP F_ITEM_MST has
-    no Y-Potion / Mega Ether / Shard of Kelsus row to substitute, so the rows are DROPPED rather than
-    guessed at; a milestone whose every reward is dropped is dropped whole because
-    apply_personal_raid_result needs at least one grantable reward. The original dict is never mutated
-    (deepcopy), so the module's loader cache keeps the untouched GL table.
-    """
     if not event:
         return event
     import copy
@@ -5067,7 +4677,7 @@ def _jp_raid_event(event):
                                 [(row.get('kind'), row.get('id')) if isinstance(row, dict) else row
                                  for row in bad]))
             if rewards and not good:
-                continue                # nothing grantable here: drop the milestone itself
+                continue
             if listed is not None:
                 milestone['rewards'] = good
             elif single:
@@ -5082,25 +4692,17 @@ def _jp_raid_event(event):
     banners = _jp_raid_banner_ids()
     banner = str(ev.get('reward_banner_id') or '')
     if banners is not None and banner and banner not in banners:
-        # fSxqkF10 must be a JP F_BANNER_MST id. A mapped JP banner makes serve_event_gate emit its
-        # jBL5XNf6 schedule row, which is what creates the Rewards button; '0' keeps the gate row bare.
         mapped = JP_RAID_BANNERS.get(str(ev.get('event_id')), '0')
         ev['reward_banner_id'] = mapped if mapped in banners else '0'
     if removed and ev.get('event_id') not in _JP_RAID_PRUNE_LOGGED:
-        # serve_event_gate asks for every open area on every gate reply: log each event once.
         _JP_RAID_PRUNE_LOGGED.add(ev.get('event_id'))
         print('JP compat: raid %s rewards pruned: %s' % (ev.get('event_id'), removed), flush=True)
-    # The raid header (RaidMenuInfo xfirgH86) is event['name'] + ' (Solo)' -- the GL English title.
-    # Serve the Korean area title instead (translations/names-ko/names_pass2.json); the suffix is
-    # removed by _jp_raid_menu_groups.
     name = JP_RAID_NAMES.get(str(ev.get('event_id')))
     if name:
         ev['name'] = name
     coin_id = JP_RAID_COINS.get(str(ev.get('event_id')))
     if coin_id or isinstance(ev.get('raid_coin'), dict):
         ev['raid_coin'] = {'kind': 20, 'id': COMMON_RAID_COIN_ID}
-    # Ensure every JP subtype-2 mission of the event's dungeon(s) (e.g. 60400111..60400113 in 6040)
-    # has a point entry so battle completion credits points and coins for all difficulties.
     by_did, _, _ = _jp_raid_missions_by_dungeon()
     mp = ev.get('mission_points')
     if isinstance(mp, dict):
@@ -5113,10 +4715,6 @@ def _jp_raid_event(event):
         if extra_mids:
             defaults = _jp_raid_mission_points(extra_mids)
             mp.update(defaults)
-    # The raid menu background (RaidMenuInfo 7DTnc2Lt, also the ranking row) is a CRI file name. The GL
-    # archive names `event_<area>.png`, which JP never shipped: the client gets a null batch node and the
-    # jp_event_menu.js guard leaves the slot empty (blank backdrop, 6260 on 2026-11-14). Serve the JP
-    # raid1.cpk file instead (jp_raid_bg.json, build/make_jp_raid_bg.py).
     background = _jp_raid_backgrounds().get(str(ev.get('event_id')))
     if background:
         ev['menu_background'] = background
@@ -5128,12 +4726,6 @@ JP_RAID_TRACE_PATH = '/storage/emulated/0/Android/data/com.exvius.jpkorean.app/f
 
 
 def _jp_raid_menu_trace(inner):
-    """RoutineRaidMenuUpdateRequest (g0BjrU5D) wrapper: record which dungeon the client asks for.
-
-    2026-11-14: opening 6070 showed 6260's title and background. personal_raid_menu picks the event from
-    request 3uy7DzGB[0].U9iHsau3, so this logs the whole 3uy7DzGB list and the event served (stdout and
-    JP_RAID_TRACE_PATH, readable with adb pull on a non-debuggable build).
-    """
     def traced(spec, request):
         out = inner(spec, request)
         try:
@@ -5156,7 +4748,6 @@ def _jp_raid_menu_trace(inner):
 
 
 def _jp_raid_backgrounds():
-    """{GL raid event id: JP raid1.cpk background file} from jp_raid_bg.json beside this file, or {}."""
     global _JP_RAID_BG
     if _JP_RAID_BG is None:
         import json
@@ -5170,7 +4761,6 @@ def _jp_raid_backgrounds():
     return _JP_RAID_BG
 
 
-# Korean raid header per JP raid area id (from Ko F_AREA_MST / F_DUNGEON_MST; dungeon name used for 3011..3013).
 JP_RAID_NAMES = {
     '222': '바하무트의 환영',
     '722': '염신 이프리트 토멸전',
@@ -5288,7 +4878,6 @@ JP_RAID_NAMES = {
     '6600': '신도 습격',
     '6610': '전설의 G.F.',
 }
-# JP F_ITEM_MST raid coin ids for 813 (GL 1209000865 -> JP 106305300) and the 47 JP-only raid areas.
 JP_RAID_COINS = {
     '813': 106305300,
     '738': 106301700,
@@ -5340,7 +4929,6 @@ JP_RAID_COINS = {
     '6610': 106326600,
 }
 COMMON_RAID_COIN_ID = 106301500
-# Include 106309500 (ユグノア金貨, raid_archive.json event 3045) whose JP name lacks 'レイド'.
 LEGACY_RAID_COIN_IDS = frozenset(
     {int(v) for v in JP_RAID_COINS.values() if int(v) != COMMON_RAID_COIN_ID} | {106309500}
 )
@@ -5348,7 +4936,6 @@ _LEGACY_RAID_COIN_IDS_CACHE = None
 
 
 def _legacy_raid_coin_ids(ps=None) -> frozenset:
-    """All legacy JP raid coin item IDs (1063* with 'レイド' in F_ITEM_MST + known raid coins, excluding COMMON_RAID_COIN_ID)."""
     global _LEGACY_RAID_COIN_IDS_CACHE
     if ps is None:
         import player_state as ps
@@ -5373,10 +4960,6 @@ def _legacy_raid_coin_ids(ps=None) -> frozenset:
 
 
 def normalize_raid_coins(player) -> int:
-    """Convert legacy per-event raid coins in inventory 1:1 into COMMON_RAID_COIN_ID.
-
-    Deduplicates COMMON_RAID_COIN_ID rows and enforces both its per-item cap and the bag slot budget.
-    """
     if player is None:
         return 0
     inv = (getattr(player, 'data', None) or {}).get('inventory')
@@ -5447,36 +5030,22 @@ JP_RAID_COUNTERPARTS = {
     '3012': '751',
     '3013': '761',
 }
-JP_RAID_REST_SECONDS = 2400 * 3600       # level-down countdown shown as 2400:00:00
+JP_RAID_REST_SECONDS = 2400 * 3600
 
 
 def _jp_raid_ranking_row(area, background=''):
-    """One RaidRankingStateInfoResponse row (readParam 0x1df3838) for a raid area, or None.
-
-    `isRankingExist` (0x1d873c0) is `+0x28 not in (0, 4)`, so C8Qf5bs6='1' makes the raid tab's Rewards
-    touch build the native GateMissionRaidRewardScene; otherwise the same touch opens the banner URL web
-    view (dead offline). +0x24 (L84eYzxv) is the SumallyId that scene passes to
-    SumallyRewardMstList::getRewardList (0x1cac648). The client fills this singleton ONLY from this group,
-    and both the gate and the raid menu replies carry it so the value is in place before the touch.
-    """
     sumally = JP_RAID_SUMALLY.get(str(area))
     if not sumally:
         return None
-    return {'L84eYzxv': sumally,     # SumallyId -> F_SUMALLY_REWARD_MST
-            'C8Qf5bs6': '1',        # ranking state: 0/4 = none, anything else = exists
+    return {'L84eYzxv': sumally,
+            'C8Qf5bs6': '1',
             'BGFw7qi4': '', '2oL4dNFy': '', '0dh7yRIN': '',
             '4yT7FUqj': str(background or ''),
-            'td06MKEX': '0'}        # exactly the readParam tags; no extra keys
+            'td06MKEX': '0'}
 
 
 def _jp_gate_raid_ranking(inner):
-    """serve_event_gate wrapper: add `rgGd0q21` when the 734 tile is served.
-
-    GateMissionScene::touchEnded reads RaidRankingStateInfo at touch time, but the group may never ride the
-    same reply as the touch; answering it on the gate reply (6H1R9WID) and on the raid menu reply (step 4)
-    covers both paths. Rows for other areas are left untouched.
-    """
-    tag = '0xkoNP8U'                    # ffbe_player.EVENT_GATE_TAG
+    tag = '0xkoNP8U'
 
     def serve_event_gate(spec, reply_id):
         out = inner(spec, reply_id)
@@ -5498,20 +5067,6 @@ def _jp_gate_raid_ranking(inner):
 
 
 def install_rm_modes(server=None):
-    """exvius_actions_modes picks Rm missions by F_MISSION_MST.gQR24kST == MODE['rm'] ('12', 영문판).
-
-    JP Rm missions (5040: 50400100.., gQR24kST 3/0) never match, so `_rm` fell back to the 영문판 default
-    area: RmEntry replied Q4kJKh8b.uv60hgDW=920 and RmAreaScene -> AreaMapManager::setLayoutAreaMap
-    (area=920, 2026-11-13 device trace) loaded map920_1.jpg, which JP lacks -> null Texture2D ->
-    SIGSEGV in Texture2D::getContentSize. Rebind `_missions`/`_mission` for name 'rm' to "missions whose
-    area is a JP_RM_TEST_AREAS area", drop a stale saved area/Q4kJKh8b outside those areas, and serve
-    Q4kJKh8b with the JP date-string window (the gate injector's format, RmEventInfoResponse::readParam).
-
-    RmEventInfo is one singleton and RmEntryRequest carries no area id, so the areas now cover every
-    jp_rm_areas.json entry but the saved `exvius_rm.area` still holds ONE at a time. The Frida gate-touch
-    hook records the touched area in `jp_rm_area.txt`; RmEntry (wx5sg9ye) reads it and switches `area`,
-    clearing the previous area's running dungeon state (progress/cleared records are kept).
-    """
     import exvius_actions_modes as am
     if getattr(am, '_jp_rm_installed', False):
         return
@@ -5550,17 +5105,10 @@ def install_rm_modes(server=None):
         old = (groups.get('Q4kJKh8b') or [{}])[0]
         if str(old.get('uv60hgDW')) not in areas:
             groups.pop('Q4kJKh8b', None)
-        # Story nodes whose scene cpk exists nowhere (jp_rm_noscene.json) are NOT passed over here any more:
-        # moving the checkpoint past them (2026-11-14) left the client and the run out of step. They now get a
-        # stand-in scene on the client (build/make_jp_noscene_stub.py: resource rows -> 999000101.cpk), so
-        # the node is entered, plays a one-line notice and ends through the normal RmEnd.
         base_rm(f, player)
         area = str(groups['Q4kJKh8b'][0].get('uv60hgDW'))
         groups['Q4kJKh8b'] = [{'uv60hgDW': area, 'VjJQ51uG': JP_RM_WINDOW[0], 'm8ivD4NX': JP_RM_WINDOW[1]}]
 
-    # JP client's jSC4Tx9H[0].9Tbns0eI and LhVz6aD2[0].9Tbns0eI still send placeholder '100000001'
-    # while jp_accounts assigns each save a unique 9-digit identity.user_id, causing _rm_snapshot
-    # to refuse every Story Event with "RM snapshot owner mismatch". Normalize matching placeholder/header UID.
     base_rm_snapshot = getattr(am, '_rm_snapshot', None)
     if callable(base_rm_snapshot) and not getattr(base_rm_snapshot, '_jp_rm_uid_wrapped', False):
         def _jp_rm_snapshot(f, req):
@@ -5582,9 +5130,6 @@ def install_rm_modes(server=None):
         _jp_rm_snapshot._jp_rm_uid_wrapped = True
         am._rm_snapshot = _jp_rm_snapshot
 
-    # RmEntry: adopt the area the gate-touch hook recorded. The client reaches RmEntryScene only for the
-    # tile it touched, and the request has no area, so the file is the only per-entry source. A missing file or
-    # an id outside the list keeps the saved area; no saved area -> 5040 (else the first listed area).
     base_entry = am.HANDLERS['wx5sg9ye']
 
     def rm_entry(spec, req):
@@ -5600,7 +5145,7 @@ def install_rm_modes(server=None):
                 old_area = str(f.get('area') or '')
                 target = entered or (old_area if old_area in areas else default_area())
                 if target and target != old_area:
-                    if old_area:      # another area: drop that area's in-flight dungeon, keep progress
+                    if old_area:
                         for key in ('area', 'dungeon', 'mission', 'last_completed', 'run', 'active'):
                             f.pop(key, None)
                         groups = f.get('groups')
@@ -5618,9 +5163,6 @@ def install_rm_modes(server=None):
     base_helper = am._helper
 
     def _helper(op):
-        # The JP helper picker lists helpers the 영문판 friends.yaml roster does not hold, so the strict
-        # roster check refused RmDungeonStart (2026-11-13 device: "helper is not in the offline friend
-        # roster"). Normal quests (ffbe_battle) never check the roster; do the same here, keep the log.
         try:
             return base_helper(op)
         except am._Refused as e:
@@ -5633,13 +5175,8 @@ def install_rm_modes(server=None):
 
     am._missions, am._mission, am._rm, am._helper = _missions, _mission, _rm, _helper
 
-    # RmStart: the 영문판 chain is strictly linear (f['mission'] = next row by Z0EN6jSh), but the JP map
-    # lets the client pick a node -- 2026-11-13 device: after RmDungeonStart 504001 (engine expects
-    # 50400100, the opening story node) the client sent RmStart 50400101 -> "no matching RM dungeon
-    # checkpoint". Accept any mission of the ACTIVE dungeon: retarget the saved checkpoint, then run the
-    # original handler unchanged (its own checks still apply).
     base_start = am.HANDLERS['7FyJS3Zn']
-    prior_cleared = {}   # mission id -> challenge ids cleared before the running attempt
+    prior_cleared = {}
 
     def rm_start(spec, req):
         try:
@@ -5651,8 +5188,6 @@ def install_rm_modes(server=None):
             stale = f.get('active') or {}
             if f.get('run') and row and mid != str(f.get('mission'))                     and str(row.get('U9iHsau3')) == str(f.get('dungeon')) and str(row.get('uv60hgDW')) in areas:
                 if stale:
-                    # An attempt the client already left (e.g. a story node whose RmEnd was refused by
-                    # an older build): the client moved on to another node, so drop it.
                     print('JP rm: dropping unfinished attempt %s' % stale.get('mission'), flush=True)
                     f['active'] = None
                 rows = _missions('rm', f['dungeon'])
@@ -5662,13 +5197,7 @@ def install_rm_modes(server=None):
                 f['last_completed'] = str(rows[pos - 1]['qo3PECw6']) if pos else '0'
         except Exception as e:  # noqa: BLE001 -- never block the original handler
             print('JP rm: start retarget skipped: %r' % (e,), flush=True)
-        # Condition 38 (no continue): JP RmEnd carries an EMPTY L4i4418y (2026-11-13 device, 50400102..105),
-        # so jp_mission's own count decides -- but RmStart was not one of its attempt starts, the count stayed
-        # on the previous mission and returned None ("challenge 504001022 not witnessed"). Start it here.
         try:
-            # Challenges already cleared BEFORE this attempt: rm_end reports (now - this) as "cleared by this
-            # battle". The mission-end pipeline pays challenges before the Rm handler runs, so the handler's
-            # own fresh list is always empty (2026-11-13 device: "fresh=[]" on a first clear).
             op0 = am._node(req, 'jQsE54Iz') or {}
             mid0 = str(op0.get('qo3PECw6') or '')
             done = am.State.player.data['progress']['cleared_challenges'].get(mid0) or ()
@@ -5683,10 +5212,6 @@ def install_rm_modes(server=None):
             print('JP rm: continue count not reset: %r' % (e,), flush=True)
         return base_start(spec, req)
 
-    # RmEnd of a story-only node: JP Rm maps mix story nodes (F_MISSION_MST.8xi6Xvyk == '0', no battle;
-    # 50400100/50400101/50400105..) with battle nodes, and the client uploads no BattleClear log
-    # (2urzfX6d.69ieJGhD) for a story node -- 2026-11-13 device: RmEnd 50400101 -> "no witnessed
-    # battle-clear log". For such a node only, hand _challenges a one-wave/one-turn clear entry.
     base_challenges = am._challenges
 
     def _challenges(mid, run, req, base_result=None):
@@ -5703,12 +5228,6 @@ def install_rm_modes(server=None):
         out = base_challenges(mid, run, req, base_result)
         return out
 
-    # RmEnd reply: the Rm battle-result screen (RmMissionResultChallengeScene::getChallengeState) reads the
-    # challenge state from UserChallengeInfoResponse TQ5AJd2K -- qdhWF7z9 = already cleared, wf5Toh4k =
-    # provisional (cleared by THIS battle, settled at the dungeon end). The engine's Rm replies carried no
-    # TQ5AJd2K at all, so the per-battle result showed no success and only RmDungeonEnd did (2026-11-13
-    # device report). Attach every cleared mission's row; for the mission just ended, this battle's fresh
-    # ids go to wf5Toh4k and are kept out of qdhWF7z9 so they read as "just cleared".
     base_end = am.HANDLERS['fyp10Rrc']
 
     def rm_end(spec, req):
@@ -5739,9 +5258,6 @@ def install_rm_modes(server=None):
             print('JP rm: end challenge info skipped: %r' % (e,), flush=True)
         return out
 
-    # RmRetire from the map menu carries mission 0. The engine accepts that only with no attempt running, so
-    # giving up inside a story node that never ends was refused ("retire mission mismatch", 2026-11-14
-    # device, 8660101) and the player could not leave. Drop the running attempt, then give up as usual.
     base_retire = am.HANDLERS['e0R3iDm1']
 
     def rm_retire(spec, req):
@@ -5788,26 +5304,7 @@ def install_rm_modes(server=None):
 
 
 def _jp_gate_rm_event(inner):
-    """serve_event_gate wrapper: add RmEventInfoResponse `Q4kJKh8b` for a JP_RM_TEST_AREAS tile.
-
-    GateScene::touchEnded (0x1be0594) compares the touched tile's AreaMst.areaId with
-    RmEventInfo::getAreaId (RmEventInfo+8) and only then opens RmEntryScene (13000); the engine never serves
-    the group (0 of 565 responses.json entries), so RmEventInfo.areaId stays 0 and the tile opens
-    GateDungeonScene instead. The group rides the routine world update reply (6H1R9WID) that refreshes the
-    gate -- notes.txt 5절 Step 1 names this as the most likely carrier; if the device shows the singleton is
-    still 0 at touch time, try lEHBdOEf (boot) / MTf2j9aK (vortex entry) next.
-
-    Fields are exactly what the JP RmEventInfoResponse::readParam (0x1db27ac) reads, no others
-    (build/out/vortex_season/rm_mode/requests.tsv:117-119):
-      uv60hgDW -> RmEventInfo+8   (str w0,[x23,#8] @0x1db27ac, int)
-      VjJQ51uG -> RmEventInfo+0x10 (add x0,x24,#0x10 @0x1db282c, string "YYYY-MM-DD HH:MM:SS")
-      m8ivD4NX -> RmEventInfo+0x28 (add x0,x21,#0x28 @0x1db2890, string)
-    The struct is a SINGLETON written per row, so several areas would leave only the LAST row in place.
-    Serve the saved `exvius_rm.area` when its tile is on this gate reply (the area the player is in), else the
-    first Rm area present. Other Rm tiles are opened by the Frida hook (build/frida/jp_offline.js), which
-    rewrites the singleton at the touch comparison.
-    """
-    tag = '0xkoNP8U'                    # ffbe_player.EVENT_GATE_TAG
+    tag = '0xkoNP8U'
     areas = tuple(str(a) for a in JP_RM_TEST_AREAS)
     carriers = ('lEHBdOEf', '6H1R9WID', '4kA1Ne05', 'Daud71Hn')
 
@@ -5830,9 +5327,9 @@ def _jp_gate_rm_event(inner):
         running = running_area()
         area = running if running in candidates else candidates[0]
         out = dict(out)
-        out['Q4kJKh8b'] = [{'uv60hgDW': area,            # RmEventInfo+8    (0x1db27ac)
-                            'VjJQ51uG': JP_RM_WINDOW[0],  # RmEventInfo+0x10 (0x1db282c)
-                            'm8ivD4NX': JP_RM_WINDOW[1]}]  # RmEventInfo+0x28 (0x1db2890)
+        out['Q4kJKh8b'] = [{'uv60hgDW': area,
+                            'VjJQ51uG': JP_RM_WINDOW[0],
+                            'm8ivD4NX': JP_RM_WINDOW[1]}]
         return out
 
     return serve_event_gate
@@ -5842,12 +5339,6 @@ _JP_PARADE_AREAS = None
 
 
 def _jp_parade_area_set():
-    """Areas whose FIRST mission (lowest id) has subtype gQR24kST == 12: GateScene::touchEnded's parade branch.
-
-    MissionUtil::getFirstMissionSubType (0x1be0554) -> jump table 0x25edc10, subtype 12 -> 0x1be07f0.
-    86 areas in jp_event_groups.json (2026-11-14): Dark Visions seasons, 954, 961, 965 ... none overlap the Rm
-    list (those are subtype 3 and are caught earlier at 0x1be0594).
-    """
     global _JP_PARADE_AREAS
     if _JP_PARADE_AREAS is None:
         import player_state as ps
@@ -5863,17 +5354,6 @@ def _jp_parade_area_set():
 
 
 def _jp_gate_parade_events(inner):
-    """serve_event_gate wrapper: ParadeEventInfoResponse `gXrD1h58` rows for the parade tiles on this reply.
-
-    GateScene::touchEnded's subtype-12 branch (0x1be07f0) does ParadeEventInfoList::getObjectWithAreaId(area)
-    and returns WITHOUT any feedback when it is null (0x1be07fc cbz -> 0x1be0044): the tile "does nothing"
-    (device 2026-11-14, `GATE_TAP area=965`). The engine sends `gXrD1h58` only in its ParadeEntry reply
-    (exvius_actions_modes._parade), so no gate tile could reach ParadeEntryScene. With a row present the
-    branch checks ParadeUtil::isAvailableToEnter (PARADE_OPEN_TEAM_LV 4 <= rank), then now <= the row's end
-    date (+0xa8 = XY5ZfS0w, convertToTime, else notice -3993 and the row is removed), copies RdV4nK8w (+0xf8) to
-    UserState+0x1f0 and opens ParadeEntryScene, whose ParadeEntryRequest the engine already serves for any
-    subtype-12 area. Row fields = the engine's own _parade() event row (the one 954 has entered with).
-    """
     tag = '0xkoNP8U'
 
     def serve_event_gate(spec, reply_id):
@@ -5901,8 +5381,6 @@ def _jp_gate_parade_events(inner):
                             'VjJQ51uG': '2020-01-01 00:00:00', 'm8ivD4NX': JP_GATE_WINDOW_END,
                             'BGFw7qi4': JP_GATE_WINDOW_END, '2oL4dNFy': JP_GATE_WINDOW_END,
                             'uwHx3jk0': JP_GATE_WINDOW_END,
-                            # +0xa8 is XY5ZfS0w (ParadeEventInfoResponse::readParam 0x1dc3de0), the date
-                            # touchEnded compares with now; empty -> 0 -> notice -3993 "최신 개최 정보..."
                             'XY5ZfS0w': JP_GATE_WINDOW_END, '0dh7yRIN': JP_GATE_WINDOW_END,
                             'RdV4nK8w': '2' if 2000 <= int(area) <= 2008 else '0',
                             'td06MKEX': parade_schedule_for_area(area)}
@@ -5916,15 +5394,6 @@ JP_PARADE_DECKS = 16
 
 
 def _jp_pad_parade_decks(inner):
-    """PlayerState.special_party wrapper: the parade party ('8') always holds decks 0..15.
-
-    PartyDeckUtil::changePartyType (JP libgame 0x1535db8) checks the type-8 UserPartyDeckList and, when
-    getCount() <= 15, APPENDS 16 default decks numbered 0..15 to whatever is there. The engine copies the
-    10 main decks, so the list became 0..9,0..15 (26, device 2026-11-14 DECK_DIAG) and GameUtils::isDeckUnit,
-    which walks getObject(i) for i < getCount() by deck number, got null at 16 and crashed (SIGSEGV in
-    BasePartyInfoList::getCount, ParadeUnitChangeScene). 16 decks -> no padding, numbers contiguous.
-    New decks copy main deck i if it exists, else deck 0's members.
-    """
     import copy
 
     def special_party(self, kind):
@@ -5959,8 +5428,6 @@ def _jp_raid_menu_groups(inner):
             if isinstance(title, str) and title.endswith(' (Solo)') and \
                     str(event.get('event_id')) in JP_RAID_NAMES:
                 row['xfirgH86'] = title[:-len(' (Solo)')]
-            # Level-down countdown (Mmex5dU8, seconds, shown "%02d:%02d:%02d" hours:min:sec). The engine's
-            # 2147483647 "never" reads 596523:14:07; 2400:00:00 still says "it does not drop" (user, 2026-11-12).
             row['Mmex5dU8'] = str(JP_RAID_REST_SECONDS)
         ranking = _jp_raid_ranking_row(event.get('event_id'), event.get('menu_background'))
         if ranking is not None:
@@ -5974,7 +5441,6 @@ _JP_EXTRA_RAIDS = None
 
 
 def _jp_raid_missions_by_dungeon():
-    """Cached ({did: [mid, ...]}, {did: area_id}, {mid: did}) for JP subtype-2 raid missions."""
     global _JP_RAID_MISSIONS_BY_DID
     if _JP_RAID_MISSIONS_BY_DID is None:
         import player_state as ps
@@ -6001,7 +5467,6 @@ def _jp_raid_missions_by_dungeon():
 
 
 def _jp_raid_mission_points(mids):
-    """Standard solo-raid point awards keyed by sorted mission id."""
     tiers = {
         1: [7000],
         2: [2400, 7000],
@@ -6016,7 +5481,6 @@ def _jp_raid_mission_points(mids):
 
 
 def _jp_extra_raid_index():
-    """Synthesize event dicts for the 47 JP raid areas (gQR24kST == '2') absent from raid_archive.json."""
     global _JP_EXTRA_RAIDS
     if _JP_EXTRA_RAIDS is None:
         import copy
@@ -6060,7 +5524,6 @@ _JP_PERSONAL_RAID_CACHE = {}
 
 
 def _jp_personal_raid(mission_id=None, dungeon_id=None):
-    """personal_event replacement: the GL event (or synthesized JP raid event), deep-copied and pruned to JP."""
     if _JP_RAID_BASE is None:
         return None
     ckey = (None if mission_id is None else str(mission_id), None if dungeon_id is None else str(dungeon_id))
@@ -6079,14 +5542,11 @@ def _jp_personal_raid(mission_id=None, dungeon_id=None):
     return res
 
 
-# --- open-area list (JP_EVENT_AREAS_MODE = 'all', 2026-11-12) -----------------------------------------------
-_JP_AREA_ROWS = None            # F_AREA_MST keyed by uv60hgDW (loaded once from the runtime master dir)
-_JP_EVENT_AREAS_ACTIVE = None   # the list install_events served; cached so load_policy is cheap
+_JP_AREA_ROWS = None
+_JP_EVENT_AREAS_ACTIVE = None
 
 
 def _jp_area_master():
-    """F_AREA_MST keyed by area id. ps._load_ndjson reads MST_DIR (the runtime master dir, same as the
-    rest of this file), and caches the table, so this costs one load per process."""
     global _JP_AREA_ROWS
     if _JP_AREA_ROWS is None:
         import player_state as ps
@@ -6103,7 +5563,6 @@ _JP_GENERIC_PARADE_AREAS = None
 
 
 def _jp_generic_parade_area_set():
-    """Return only the generic duplicate Dark Visions / DV Abyss areas (preserving unique Vision World/series events)."""
     global _JP_GENERIC_PARADE_AREAS
     if _JP_GENERIC_PARADE_AREAS is None:
         areas = _jp_area_master()
@@ -6115,13 +5574,6 @@ def _jp_generic_parade_area_set():
 
 
 def _jp_open_event_areas():
-    """Every sp-dungeon area the gate can actually serve, minus the 封印の間 chambers and duplicate Parade seasons.
-
-    An area needs a dungeon row (F_DUNGEON_MST.uv60hgDW == area) that holds a mission
-    (F_MISSION_MST.U9iHsau3 == dungeon): serve_event_gate skips an area without that pair because a tile with
-    no dungeon takes no tap (ffbe_player.py:2848-2860). The seal chambers are excluded because
-    jp_seal_room.install appends their own 0xkoNP8U rows (same area id would double the tiles).
-    """
     import player_state as ps
     import jp_seal_room
     areas = _jp_area_master()
@@ -6154,7 +5606,6 @@ def _jp_open_event_areas():
 
 
 def _jp_event_area_ids():
-    """The active gate area list: computed from the masters when JP_EVENT_AREAS_MODE == 'all'."""
     global _JP_EVENT_AREAS_ACTIVE
     if _JP_EVENT_AREAS_ACTIVE is not None:
         return _JP_EVENT_AREAS_ACTIVE
@@ -6171,20 +5622,12 @@ def _jp_event_area_ids():
 
 
 def _jp_gate_tab(area_row):
-    """Semantic GateScene main tab (1/3/4/5) for one tile: the archive's per-area tab, else the fallback rules.
-
-    Callers must pass the result through `_jp_gate_wire_tab` before writing qnUhs32P: the client compares
-    sub-tab-derived values (11+ / 21+ / 31+) for 육성/강적/스페셜, never the bare 5/3/4.
-
-    jp_event_groups.json carries the authored tab (build/make_jp_event_groups.py). JP_EVENT_TAB_RULES is only
-    the fallback when the data file is absent, so the gate still works with a bare engine build.
-    """
     area_row = area_row or {}
     area = str(area_row.get('uv60hgDW') or '')
     try:
         import jp_event_archive as archive
         tab = archive.tab_for(area)
-    except Exception:                       # data file missing/unreadable -> fall back below
+    except Exception:
         tab = None
     if tab:
         return tab
@@ -6198,11 +5641,10 @@ def _jp_gate_tab(area_row):
     return rules['default']
 
 
-JP_GATE_SUB_TABS = {'1': 5, '2': 5, '3': 5, '4': 5, '5': 5}  # native 5x5 sub-tabs on all 5 main tabs
+JP_GATE_SUB_TABS = {'1': 5, '2': 5, '3': 5, '4': 5, '5': 5}
 
 
 def _jp_gate_wire_tab(tab, sub=0):
-    """Semantic main tab id ('1'..'5') + sub-tab index (0..4) -> wire qnUhs32P (`11 + 10*(tab-1) + sub`, in '11'..'55')."""
     tab = str(tab or '1')
     base = JP_GATE_WIRE_TAB.get(tab, '11')
     try:
@@ -6213,7 +5655,6 @@ def _jp_gate_wire_tab(tab, sub=0):
 
 
 def _jp_gate_sub(area_row):
-    """Per-area sub-tab index from jp_event_groups.json (0 when unknown or the data file is missing)."""
     try:
         import jp_event_archive as archive
         return archive.sub_for(str((area_row or {}).get('uv60hgDW') or ''))
@@ -6227,12 +5668,6 @@ _JP_EVENT_ART_NOTE = [False]
 
 
 def _jp_event_document():
-    """jp_event_art.json beside this file (baked into app.imy), or {} when unavailable.
-
-    Version 2 maps by JP area id (`by_area`) to a banner file the JP spdungeon CPKs ship; the old
-    `by_global` map (Global `event_<area>.png` name -> stand-in) is kept as an empty legacy key. A missing
-    file is not fatal: every row then falls back to JP_EVENT_ART.
-    """
     import json
     from pathlib import Path
     path = Path(__file__).resolve().parent / 'jp_event_art.json'
@@ -6243,7 +5678,6 @@ def _jp_event_document():
 
 
 def _jp_event_art_map():
-    """Legacy `event_<area>.png` -> stand-in map (empty in the JP-only v2 document)."""
     global _JP_EVENT_ART_MAP, _JP_EVENT_AREA_MAP
     if _JP_EVENT_ART_MAP is not None:
         return _JP_EVENT_ART_MAP
@@ -6259,17 +5693,14 @@ def _jp_event_art_map():
 
 
 def _jp_event_area_map():
-    """JP area id -> JP-shipped banner file (build/make_jp_event_art.py, v4 map)."""
     _jp_event_art_map()
     return _JP_EVENT_AREA_MAP or {}
 
 
-def _jp_gate_gl_only(name):
-    """True for a name only the Global pack could ship (`event_<area>.png`, `Banner-*.png`).
+JP_TOWER_GATE_AREAS = frozenset(('1000', '1001', '1002', '1003', '1004', '1005', '1006', '1007'))
 
-    Used outside the season selection as a crash-only guard: the seal room's own rows must keep their
-    spd_* art, but a GL-only name there would still return a null batch node.
-    """
+
+def _jp_gate_gl_only(name):
     name = str(name or '')
     if name.startswith('Banner-'):
         return True
@@ -6277,16 +5708,6 @@ def _jp_gate_gl_only(name):
 
 
 def _jp_gate_fix_art(row, full=True):
-    """Replace every tile-art name the JP pack cannot draw (crash_analysis.md sections 2/4).
-
-    `4yT7FUqj` (BannerInfo) and `A5efbo71` (BannerBg) are used verbatim as CRI image names. The GL raid
-    archive puts `event_<area>.png` there; JP ships none of them, so LayoutUtils::getOrCreateSpriteBatchNode
-    fails and GameLayer::addChild(null) SEGVs in Ref::retain. Inside the season selection the row takes the
-    area's banner from jp_event_art.json (`by_area`, JP spdungeon CPK files only); elsewhere keep names the
-    JP pack ships (JP_GATE_SAFE_ART) and fall back to JP_EVENT_ART.
-    `full=False` only rewrites a GL-only name (rows outside the season selection).
-    Returns (row, changed); the input row is never mutated.
-    """
     art_map = _jp_event_art_map()
     area_map = _jp_event_area_map()
     area = str(row.get('uv60hgDW') or '')
@@ -6295,9 +5716,6 @@ def _jp_gate_fix_art(row, full=True):
         name = str(row.get(key) or '')
         mapped = area_map.get(area) if full else None
         if mapped:
-            # Per-area v4 assignment: replace the engine's generic default plate (JP_EVENT_ART) or any
-            # name the JP pack may not ship. A deliberate JP-shipped art (899's top plate, 734's raid
-            # background) is left alone.
             if name in JP_GATE_SAFE_ART and name != JP_EVENT_ART:
                 continue
             target = mapped
@@ -6312,17 +5730,21 @@ def _jp_gate_fix_art(row, full=True):
         row = dict(row)
         row[key] = target
         changed = True
+    if area in JP_TOWER_GATE_AREAS:
+        import jp_survival
+        banner_id, _art = jp_survival.tower_banner(area)
+        if str(row.get('C8Qf5bs6') or '0') != '0':
+            row = dict(row)
+            row['C8Qf5bs6'] = '0'
+            changed = True
+        if banner_id and str(row.get('fSxqkF10') or '0') != banner_id:
+            row = dict(row)
+            row['fSxqkF10'] = banner_id
+            changed = True
     return row, changed
 
 
 def _jp_gate_served_areas(default):
-    """Areas this request's policy actually serves: the season archive's selection, else `default`.
-
-    JP_EVENT_AREAS_MODE stays 'legacy' (its tuple is only the fallback); the gate rows that reach the client
-    come from jp_event_archive via _jp_event_policy. The tile-art guard must cover exactly those areas, not
-    the install-time tuple -- but it must NOT touch rows outside the selection (the seal room's own rows name
-    spd_* files the pack ships, which a blanket rewrite would replace with the default plate).
-    """
     try:
         import ffbe_player as fp
         import jp_event_archive as archive
@@ -6338,7 +5760,6 @@ _JP_COLLAPSED_DROP_CACHE = None
 
 
 def _jp_collapsed_drop_to_keep():
-    """Return {dropped_mission_id: kept_mission_id} from jp_collapsed_missions.json."""
     global _JP_COLLAPSED_DROP_CACHE
     if _JP_COLLAPSED_DROP_CACHE is None:
         from pathlib import Path
@@ -6352,7 +5773,6 @@ def _jp_collapsed_drop_to_keep():
 
 
 def install_collapsed_missions(server):
-    """Migrate cleared status from collapsed duplicate missions to their kept representative."""
     drop_to_keep = _jp_collapsed_drop_to_keep()
     p = getattr(getattr(server, 'State', None), 'player', None)
     if p is None or not drop_to_keep:
@@ -6390,16 +5810,7 @@ def install_collapsed_missions(server):
 
 
 def _jp_gate_tab_rows(inner, selected):
-    """serve_event_gate wrapper: per-area tab (qnUhs32P) + JP-safe tile art for the served areas.
-
-    serve_event_gate copies every appended row from the area's first template row and never sets a per-area
-    tab (ffbe_player.py:2952-2970), so the client would file every tile under EVENT_GATE_TAB. The rows are
-    copied before the write (the engine can hand back a shared template dict) and rows for areas outside this
-    request's season selection are left exactly as the engine sent them (the seal room's rows are appended
-    after this wrapper). The art rewrite runs even when F_AREA_MST is unavailable: the tab can stay as served,
-    but a JP-absent image name must never reach the client.
-    """
-    tag, tab_tag, area_tag = '0xkoNP8U', 'qnUhs32P', 'uv60hgDW'      # cfg.EVENT_GATE_TAG / qnUhs32P / uv60hgDW
+    tag, tab_tag, area_tag = '0xkoNP8U', 'qnUhs32P', 'uv60hgDW'
     selected = {str(a) for a in selected}
     rm_areas = {str(a) for a in JP_RM_TEST_AREAS}
 
@@ -6437,15 +5848,11 @@ def _jp_gate_tab_rows(inner, selected):
             if str(row.get('qo3PECw6') or '') in drop_to_keep:
                 changed = True
                 continue
-            # Story Events (JP_RM_TEST_AREAS, 58 areas) have ~100 map nodes each, but GateScene only needs the
-            # primary (first) row to draw and tap the tile -> drop duplicate sub-mission gate rows.
             if area in rm_areas and area in served:
                 if area in seen_rm_areas:
                     changed = True
                     continue
                 seen_rm_areas.add(area)
-            # Outside the active 960 selection only a GL-only name is rewritten, so the seal room's spd_* art
-            # survives while a GL name can never reach the client anywhere.
             row, art_changed = _jp_gate_fix_art(row, full=area in served)
             if area in served:
                 wire = archive.wire_for(area) if archive is not None else None
@@ -6457,15 +5864,10 @@ def _jp_gate_tab_rows(inner, selected):
                     row = dict(row)
                     row[tab_tag] = wire
                     changed = True
-            # PossibleCnt (oY0vAuE9, SpDungeonCondMst+0x174): a broken-piece mission is refused with
-            # "挑戦回数が0になりました" when this is not above the challenged count (GateScene::touchEnded
-            # 0x1be0768-0x1be0778, MissionUtil::isPassibleBrokenPieceMissionChallenge 0x14fb2c0). The engine
-            # writes '0'. LimitType (z0ft1PK8) stays 0, so no other screen reads the count.
             if area in served and str(row.get('oY0vAuE9') or '0') == '0':
                 row = dict(row)
                 row['oY0vAuE9'] = '99'
                 changed = True
-            # Tile order inside a sub-tab: contiguous 1..N cluster order (jp_event_archive.order_for).
             if area in served and archive is not None:
                 order = str(archive.order_for(area) or '')
                 if order and str(row.get('3sv5cRfH') or '') != order:
@@ -6484,11 +5886,6 @@ def _jp_gate_tab_rows(inner, selected):
 
 
 def install_event_archive():
-    """Point the engine's already-imported event_archive at jp_event_archive (no pyc replacement).
-
-    android_game.event_archive() does `from event_archive import menu` at call time, so rebinding the module
-    attributes is enough. jp_event_archive reads jp_event_groups.json (build/make_jp_event_groups.py).
-    """
     import event_archive as ea
     import jp_event_archive as ja
     for name in ('document', 'events', 'listings', 'area_ids', 'menu', 'activate_mode'):
@@ -6514,50 +5911,34 @@ def install_events(server):
 
     areas = tuple(_jp_event_area_ids())
 
-    # 1) The GL archive is ON by default in the JP runtime (local_game.py:45) and would append 757 GL areas.
     os.environ['EXVIUS_EVENT_ARCHIVE'] = '0'
 
-    # 2) The constants the gate functions actually read (see the module docstring).
     for mod in (cfg, fp):
         mod.EVENT_GATE_AREAS = areas
         mod.EVENT_GATE_TAB = JP_EVENT_TAB
         mod.EVENT_GATE_KIND = JP_EVENT_KIND
         mod.EVENT_GATE_ART = JP_EVENT_ART
-        # 32-bit end date (see JP_GATE_WINDOW_END): serve_event_gate reads the name in ffbe_player's dict.
         mod.EVENT_GATE_WINDOW_END = JP_GATE_WINDOW_END
-        # Pre-populate 0xkoNP8U on Login (Daud71Hn), HomeScene (4kA1Ne05), and item quest search (0D9mpGUR)
-        # so GateScene/SealAreaListScene/SearchGetItemMissionListScene have active rows immediately.
         mod.EVENT_GATE_CARRIERS = ('lEHBdOEf', '6H1R9WID', '4kA1Ne05', 'Daud71Hn', '0D9mpGUR')
     fp.load_policy = _jp_event_policy
     fp.event_gate_art = _jp_event_gate_art
 
-    # 3) ffbe_battle has its own copy of EVENT_CURRENCY (from-import at :18, read at :183).
     cfg.EVENT_CURRENCY = JP_EVENT_CURRENCY
     fb.EVENT_CURRENCY = JP_EVENT_CURRENCY
 
-    # 3b) Per-area tab (test build, 2026-11-12): wrap serve_event_gate and overwrite qnUhs32P from the area's
-    #     own F_AREA_MST row (JP_EVENT_TAB_RULES). ffbe_pipeline holds its own `serve_event_gate` name
-    #     (ffbe_pipeline.py:48), so the wrapper goes on BOTH modules (same pattern as install_mission_cap).
     import ffbe_pipeline as pl
     fp.serve_event_gate = _jp_gate_tab_rows(fp.serve_event_gate, areas)
     pl.serve_event_gate = fp.serve_event_gate
 
-    # 3c) Raid ranking state (RaidRankingStateInfoResponse `rgGd0q21`): the raid tab's Rewards button opens
-    #     the native GateMissionRaidRewardScene only when isRankingExist() is true; without the group the
-    #     singleton keeps its constructor zeros and the touch falls back to the (offline-dead) banner URL.
     fp.serve_event_gate = _jp_gate_raid_ranking(fp.serve_event_gate)
     pl.serve_event_gate = fp.serve_event_gate
 
-    # 3d) Rm test (2026-11-13): `Q4kJKh8b` for the 5040 tile, chained AFTER the two wrappers above so all
-    #     three run (each only adds its own group; none reads the others' keys).
     fp.serve_event_gate = _jp_gate_rm_event(fp.serve_event_gate)
     pl.serve_event_gate = fp.serve_event_gate
 
-    # 3e) Parade tiles (2026-11-14): `gXrD1h58` so the subtype-12 touch branch finds its ParadeEventInfo.
     fp.serve_event_gate = _jp_gate_parade_events(fp.serve_event_gate)
     pl.serve_event_gate = fp.serve_event_gate
 
-    # 3e-fast) Fast availability + cached _event_area_facts + per-season gate bundle cache (2026-11-22)
     import exvius_events as _ee
     if not getattr(_ee, '_jp_fast_avail_installed', False):
         _DATE_START = _ee.DATE_START
@@ -6665,8 +6046,6 @@ def install_events(server):
         player = fp.State.player
         rm_area = str(((getattr(player, 'data', None) or {}).get('exvius_rm') or {}).get('area') or '')
         in_len = len(spec.get('0xkoNP8U') or ()) if isinstance(spec, dict) else 0
-        # 5x5 native Vortex serves all 960 active areas regardless of legacy event_archive selection,
-        # so cache key omits season_id for instant 0ms HomeScene / SpDungeonTopScene reuse.
         ckey = (str(reply_id), rm_area, in_len, JP_EVENT_MISSION_LIMIT, len(fp.EVENT_GATE_CARRIERS))
         cached = _GATE_BUNDLE_CACHE.get(ckey)
         if cached is not None:
@@ -6689,17 +6068,11 @@ def install_events(server):
     fp.serve_event_gate = _cached_serve_event_gate
     pl.serve_event_gate = _cached_serve_event_gate
 
-    # 3f) Parade party: 16 decks so the client does not append its own 16 (see _jp_pad_parade_decks).
     import player_state as _ps
     if not getattr(_ps.PlayerState.special_party, '_jp_padded', False):
         _ps.PlayerState.special_party = _jp_pad_parade_decks(_ps.PlayerState.special_party)
         _ps.PlayerState.special_party._jp_padded = True
 
-    # 4) 734 is a raid event: personal_event makes the JP raid menu (RaidMenuInfoResponse `dg5ZV3kQ`,
-    #    UserRaidInfoResponse `71ctQHWm`) serve the boss name/level/HP/points and the level-down rest time.
-    #    JP lacks 3 of its GL reward ids and reward banner 900073401, so personal_event is WRAPPED: every
-    #    caller gets a deep-copied event with the unresolvable rows and the absent banner removed
-    #    (_jp_raid_event). JP_EVENT_RAID=False restores the old "no raid screen" behaviour.
     import exvius_raid_progress as rp
     if JP_EVENT_RAID:
         global _JP_RAID_BASE
@@ -6715,7 +6088,6 @@ def install_events(server):
     else:
         rp.personal_event = _jp_no_personal_raid
 
-    # 5) Optional per-area mission-row cap (default OFF; see install_mission_cap).
     if JP_EVENT_MISSION_LIMIT:
         install_mission_cap(JP_EVENT_MISSION_LIMIT)
 
@@ -6728,7 +6100,6 @@ def install_events(server):
 
 
 def install_home_prewarm(server):
-    """Warm read-only home caches on a daemon thread right after GetReinforcementInfoRequest (AJhnI37s)."""
     if server is None or getattr(server, '_jp_home_prewarm_installed', False):
         return
     if not hasattr(server, 'reply_pipeline'):
@@ -6838,15 +6209,6 @@ def install_home_prewarm(server):
 
 
 def install_mission_cap(limit):
-    """Trim each JP area's gate rows to `limit`. NOT recommended (JP_EVENT_MISSION_LIMIT = 0).
-
-    serve_event_gate appends one `0xkoNP8U` row per mission of the area (ffbe_player.py:2952-2970) because
-    GateUtil::isOpenMission needs the mission's OWN row to open its difficulty (the comment at :2952-2954:
-    "One row for the first difficulty cannot open ADV, PRO or ELT"). Trimming therefore HIDES difficulties.
-    Measured on the JP masters: 734 = 5 rows (~1.5 KB), 888 = 100 rows, and 734+888 = 74,716 bytes;
-    adding 5250+746 gives 208 rows / 146,477 bytes. Limit the number of open areas first; use a cap only
-    if a single area must be opened partially.
-    """
     import ffbe_player as fp
     import ffbe_pipeline as pl
     inner = fp.serve_event_gate
@@ -6875,12 +6237,11 @@ def install_mission_cap(limit):
         return out
 
     fp.serve_event_gate = serve_event_gate
-    pl.serve_event_gate = serve_event_gate     # ffbe_pipeline holds its own name (ffbe_pipeline.py:48)
+    pl.serve_event_gate = serve_event_gate
     print('JP compat: event gate mission cap %d per area (difficulties beyond it stay locked)' % limit,
           flush=True)
 
 
-# --- Vortex key-item boss drops (Pearl + Brave dungeons) -----------------------------------------------------------
 _DUNGEON_KEY_DROPS_CACHE = {}
 
 
@@ -6911,16 +6272,6 @@ _CLSM_BYPASS_ORBS = None
 
 
 def _install_colosseum_fixes():
-    """Align Colosseum masters, orb handling, reward parsing, and handler guards with JP 11.0.0.
-
-    1. JP F_CLSM_ROUND_MST Grade 3 (30101..30405) uses valid JP rewards (including 5-field VC
-       27:900020101:1:100:1 on 30x05) and omits GL S-rank 30501..30505 (30405 ewPqs8h6 == '0').
-    2. JP Colosseum spends NRG=5 (B6kyCQ9M) and ignores Arena 'clsm' orbs; bypass spend_orbs('clsm')
-       during ClsmStartRequest (4uCSA3ko) so Arena orb=0 never blocks Colosseum battle start.
-    3. Call _ea._all_handlers() first so handler wrapping does not depend on load order, accept
-       5-field VC rewards via exvius_rewards.parse (+ 4hPYneL3 projection), and guard 4uCSA3ko
-       so it never silently returns an encounter-less battle start.
-    """
     global _CLSM_BYPASS_ORBS
     import copy as _copy
     import threading as _threading
@@ -7173,12 +6524,10 @@ GIL_POSSESSION_LIMIT = 500_000_000
 
 
 def _clamp_gil(val) -> int:
-    """Clamp gil balance to [0, GIL_POSSESSION_LIMIT] (JP F_DEFINE_MST 500,000,000)."""
     return max(0, min(int(val or 0), GIL_POSSESSION_LIMIT))
 
 
 def _install_gil_cap_patch():
-    """Enforce JP GIL_POSSESSION_LIMIT (500,000,000) to prevent client int32/obfuscation overflow."""
     try:
         import player_state as ps
         cls = ps.PlayerState
@@ -7222,10 +6571,6 @@ def _install_gil_cap_patch():
 
 
 def _install_beast_piece_guard():
-    """Ensure UserBeastPieceInfoResponse (1S8P2u9f) emits a valid row for every owned esper id.
-
-    PartyDeckUtil::setPartyDeckLinkedInfo(int) dereferences getObjectWithBeastID()+0x28 without a null check.
-    """
     try:
         import player_state as ps
         if getattr(ps.PlayerState._beast_piece_rows, '_jp_beast_guard', False):
@@ -7251,7 +6596,6 @@ def _install_beast_piece_guard():
 
 
 def _dungeon_key_drop_table():
-    """Return {mission_id: '20:<item_id>:<count>:100'} for pearl and brave key-item dungeons."""
     cached = _DUNGEON_KEY_DROPS_CACHE.get('table')
     if cached is not None:
         return cached
@@ -7301,9 +6645,6 @@ def _dungeon_key_drop_table():
                 count = 20 if (int(mid) % 100 >= 2 or open_count == 1) else 10
                 table[mid] = '20:%d:%d:100' % (iid, count)
 
-    # Second pass: 19 心技の試練 areas (3173..3253) and クラフト素材 areas carry no 4TMf2Kjy and no
-    # mission 1x4bG2J8 completion drop; their Brave/Pearl ids live in F_CHALLENGE_MST.dX6cor8j. Stream lines
-    # instead of _load_ndjson(..., 'qo3PECw6'), which keeps only the last of the 4 challenges per mission.
     chal_path = os.path.join(MST_DIR, 'F_CHALLENGE_MST.ndjson')
     if os.path.isfile(chal_path):
         with open(chal_path, encoding='utf-8') as fh:
@@ -7352,8 +6693,6 @@ _SPECIAL_ENHANCE_DROPS = {
     '65040104': '10:900020401:2:100',
     '31520101': '20:260000010:10:100',
     '31520102': '20:260000010:20:100',
-    # Rain & Lasswell Blue Orb (360005400) repeatable farming (DCInside #118157);
-    # 32990101 preserves FFBE 5th Brave (260000450) alongside 360005400.
     '32990101': '20:260000450:20:100,20:360005400:20:100',
     '15999902': '20:360005400:20:100',
     '21010101': '20:360005400:20:100',
@@ -7365,33 +6704,28 @@ _SPECIAL_ENHANCE_DROPS = {
 }
 
 _APPEND_ENHANCE_DROPS = {
-    # 晶石の間 HARD (2290102~2290802): add 超晶石 x4 + 神晶石 x2 to last wave
-    '2290102': '20:270000900:4:100,20:270001000:2:100',  # 黒
-    '2290202': '20:270001400:4:100,20:270001500:2:100',  # 緑
-    '2290302': '20:270000400:4:100,20:270000500:2:100',  # 白
-    '2290402': '20:270002900:4:100,20:270003000:2:100',  # 攻め
-    '2290502': '20:270004900:4:100,20:270005000:2:100',  # 技巧
-    '2290602': '20:270003400:4:100,20:270003500:2:100',  # 守り
-    '2290702': '20:270003900:4:100,20:270004000:2:100',  # 癒し
-    '2290802': '20:270004400:4:100,20:270004500:2:100',  # 支援
-    # 輝石の間 HARD (22801..22806, stages 02/04/06/08): add 大輝石 x3
+    '2290102': '20:270000900:4:100,20:270001000:2:100',
+    '2290202': '20:270001400:4:100,20:270001500:2:100',
+    '2290302': '20:270000400:4:100,20:270000500:2:100',
+    '2290402': '20:270002900:4:100,20:270003000:2:100',
+    '2290502': '20:270004900:4:100,20:270005000:2:100',
+    '2290602': '20:270003400:4:100,20:270003500:2:100',
+    '2290702': '20:270003900:4:100,20:270004000:2:100',
+    '2290802': '20:270004400:4:100,20:270004500:2:100',
     **{
         f'2280{elem}0{st}': f'20:{item}:3:100'
         for elem, item in (
-            (1, '271000300'),  # 真紅の大輝石
-            (2, '271000600'),  # 黄橙の大輝石
-            (3, '271000900'),  # 青藍の大輝石
-            (4, '271001200'),  # 碧緑の大輝石
-            (5, '271001500'),  # 雪白の大輝石
-            (6, '271001800'),  # 紫紺の大輝石
+            (1, '271000300'),
+            (2, '271000600'),
+            (3, '271000900'),
+            (4, '271001200'),
+            (5, '271001500'),
+            (6, '271001800'),
         )
         for st in (2, 4, 6, 8)
     },
 }
 
-# 魔石の間 (2111101~2111107): exact per-run target totals across all waves (v0.2.1-hotfix3 offline buff).
-# Applied by topping up / merging into the last wave so wave 1~3 drops + wave 4 sum cleanly to round totals
-# with zero duplicate item IDs inside any wave.
 _ALL_8_MAGICITE_IDS = (
     '107001100', '107001200', '107001300', '107001400',
     '107001500', '107002100', '107002200', '107002300',
@@ -7401,62 +6735,55 @@ _ALL_8_MEGACITE_IDS = (
     '107002000', '107002400', '107002500', '107002600',
 )
 _ENHANCE_DROP_TARGETS = {
-    # 초급 (5 EN): 마석 조각 15 + 마석 10 + 무색 환광석 5
     '2111101': (
         ('20', '107000100', 15),
         ('20', '107000200', 10),
         ('20', '106210200', 5),
     ),
-    # 중급 (10 EN): 마석 15 + 8색 마석 각 5 + 무색 환광석 10
     '2111102': (
         ('20', '107000200', 15),
         *(('20', iid, 5) for iid in _ALL_8_MAGICITE_IDS),
         ('20', '106210200', 10),
     ),
-    # 상급 (15 EN): 8색 대마석 각 5 + 무색 환광석 20 (waves 1~3 native 8색 마석 각 3 유지)
     '2111103': (
         *(('20', iid, 5) for iid in _ALL_8_MEGACITE_IDS),
         ('20', '106210200', 20),
     ),
-    # 백·흑 (20 EN): 백/흑 초마석 각 20 + 백/흑 대마석 각 15 + 백/흑 환광석 각 60 + 무색 환광석 40
     '2111104': (
-        ('20', '107003000', 20),  # 白の超魔石
-        ('20', '107003100', 20),  # 黒の超魔石
-        ('20', '107001900', 15),  # 白の大魔石
-        ('20', '107002000', 15),  # 黒の大魔石
-        ('20', '106210600', 60),  # 白幻鉱
-        ('20', '106210700', 60),  # 黒幻鉱
-        ('20', '106210200', 40),  # 幻鉱
+        ('20', '107003000', 20),
+        ('20', '107003100', 20),
+        ('20', '107001900', 15),
+        ('20', '107002000', 15),
+        ('20', '106210600', 60),
+        ('20', '106210700', 60),
+        ('20', '106210200', 40),
     ),
-    # 녹·등 (20 EN): 녹/등 초마석 각 20 + 녹/등 대마석 각 15 + 녹/등 환광석 각 60 + 무색 환광석 40
     '2111105': (
-        ('20', '107002900', 20),  # 緑の超魔石
-        ('20', '107003300', 20),  # 橙の超魔石
-        ('20', '107001800', 15),  # 緑の大魔石
-        ('20', '107002500', 15),  # 橙の大魔石
-        ('20', '106210500', 60),  # 緑幻鉱
-        ('20', '106210900', 60),  # 橙幻鉱
-        ('20', '106210200', 40),  # 幻鉱
+        ('20', '107002900', 20),
+        ('20', '107003300', 20),
+        ('20', '107001800', 15),
+        ('20', '107002500', 15),
+        ('20', '106210500', 60),
+        ('20', '106210900', 60),
+        ('20', '106210200', 40),
     ),
-    # 황·청 (20 EN): 황/청 초마석 각 20 + 황/청 대마석 각 15 + 황/청 환광석 각 60 + 무색 환광석 40
     '2111106': (
-        ('20', '107003200', 20),  # 黄の超魔石
-        ('20', '107002800', 20),  # 青の超魔石
-        ('20', '107002400', 15),  # 黄の大魔石
-        ('20', '107001700', 15),  # 青の大魔石
-        ('20', '106210800', 60),  # 黄幻鉱
-        ('20', '106210400', 60),  # 青幻鉱
-        ('20', '106210200', 40),  # 幻鉱
+        ('20', '107003200', 20),
+        ('20', '107002800', 20),
+        ('20', '107002400', 15),
+        ('20', '107001700', 15),
+        ('20', '106210800', 60),
+        ('20', '106210400', 60),
+        ('20', '106210200', 40),
     ),
-    # 적·자 (20 EN): 적/자 초마석 각 20 + 적/자 대마석 각 15 + 적/자 환광석 각 60 + 무색 환광석 40
     '2111107': (
-        ('20', '107002700', 20),  # 赤の超魔石
-        ('20', '107003400', 20),  # 紫の超魔石
-        ('20', '107001600', 15),  # 赤の大魔石
-        ('20', '107002600', 15),  # 紫の大魔石
-        ('20', '106210300', 60),  # 赤幻鉱
-        ('20', '106211000', 60),  # 紫幻鉱
-        ('20', '106210200', 40),  # 幻鉱
+        ('20', '107002700', 20),
+        ('20', '107003400', 20),
+        ('20', '107001600', 15),
+        ('20', '107002600', 15),
+        ('20', '106210300', 60),
+        ('20', '106211000', 60),
+        ('20', '106210200', 40),
     ),
 }
 
@@ -7497,7 +6824,6 @@ def _first_frag_id(kc_val, prefixes=('250',), allowed_310=None):
 
 
 def _unit_fragment_item_map():
-    """Return (by_uid_frag, by_root_frag) mapping unit master/root ids to NV/NVA fragment item id (250*/310*)."""
     import player_state as ps_mod
     mst_dir = str(getattr(ps_mod, 'MST_DIR', '') or '')
     cached = _FRAGMENT_TRIAL_MAP_CACHE.get(mst_dir)
@@ -7538,7 +6864,6 @@ def _unit_fragment_item_map():
 
 
 def _fragment_trial_drop(mid_str, player=None):
-    """Build dynamic NV fragment drop string for Fragment Trial missions from the active party."""
     per_unit = _FRAGMENT_TRIAL_COUNTS.get(str(mid_str))
     if not per_unit:
         return ''
@@ -7582,7 +6907,6 @@ def _fragment_trial_drop(mid_str, player=None):
 
 
 def install_dungeon_key_drops(server):
-    """Wrap roll_drops in both ffbe_battle and ffbe_pipeline to inject missing pearl/brave and enhance drops."""
     import ffbe_battle as fb
     import ffbe_pipeline as pl
 
@@ -7744,14 +7068,6 @@ def install_dungeon_key_drops(server):
     print('JP compat: pearl (37), brave (10), and enhance dungeon drops enabled', flush=True)
 
 
-# --- Battle steal rewards (2026-12-02) ------------------------------------------------------------------------
-# MissionResultInfoBase::toJsonGroup (0x1d71124) reports stolen items/gil on MissionEndRequest 09HRWXDf:
-#   Sp7fF6I9 -> itemType 20 (consumables/materials), Iyx9Bos7 -> 21 (equipment),
-#   E6kmo39Q -> 22 (materia/abilities), 3ueDCf8Y -> 23 (important items), Syar71nw -> stolen gil.
-# MissionResultResponse::readParam (0x1ddc168) reads back the same 4 item tokens into addItem(type, 2, csv)
-# (3-field 'kind:id:count' CSV) and kWb1Q7NT via atoi into addGil(val, 2).
-# Wrapping fb._credit_mission_rewards runs inside upstream claim_mission_rewards' one-time guard + rollback
-# and writes only actually-credited items/gil into the reply rows (avoiding echo/grant divergence).
 _STEAL_ITEM_CHANNELS = (
     ('Sp7fF6I9', 20),
     ('Iyx9Bos7', 21),
@@ -7812,7 +7128,6 @@ def _known_steal_item(ps, kind, item_id):
 
 
 def install_steal_rewards(server):
-    """Credit stolen items (Sp7fF6I9/Iyx9Bos7/E6kmo39Q/3ueDCf8Y) and gil (Syar71nw -> kWb1Q7NT) once per battle."""
     import json as _json
     import ffbe_battle as fb
     import player_state as ps
@@ -7880,8 +7195,6 @@ def install_steal_rewards(server):
             if getattr(player, '_jp_autosold', False):
                 player._jp_autosold = False
             player.dirty = True
-            # Trigger apply_to_reply full player-group projection (0dNXQa3R, MBPCGT84, rL81fVUI,
-            # Md0N5abE, 3oU9Ktb7, B71MekS8) so stolen/auto-sold items and gil sync immediately after battle.
             out.setdefault('B71MekS8', [])
             if 28 in credited_kinds:
                 from exvius_actions_shops import _point_rows
@@ -7904,14 +7217,6 @@ _DOOR_UNIT_IDS = frozenset({
 
 
 def _credit_mission_clear_1x4(player, mid, spec):
-    """Credit F_MISSION_MST.1x4bG2J8 clear rewards into player, emit REB5tAL9, and project state.
-
-    Repeatability policy:
-    - Repeatable every clear: Lapis (50), items/materials (20, incl. Red Star Quartz 106211240),
-      and the 12 Door units (10:903001101..903001602).
-    - One-time only (tracked in player.data['exvius_mission_1x4_claims'] as '<mid>:<idx>'):
-      7/9-field moogles, regular units, and kind in {21, 22, 23, 26, 27, 60}.
-    """
     import copy as _copy
     import exvius_repeat as er
     from ffbe_config import LAPIS_AWARD, RESULT_TAG
@@ -8003,7 +7308,6 @@ def _credit_mission_clear_1x4(player, mid, spec):
 
 
 def install_challenge_item_sync(server):
-    """Wrap repeat_challenge_rewards to credit F_MISSION_MST.1x4bG2J8 and sync updated player groups."""
     import exvius_repeat as er
     import ffbe_pipeline as pl
     from ffbe_config import RESULT_TAG
@@ -8045,9 +7349,6 @@ def install_challenge_item_sync(server):
     er.repeat_challenge_rewards = repeat_challenge_rewards
     pl.repeat_challenge_rewards = repeat_challenge_rewards
 
-    # Mode _finish (exvius_actions_modes.py) calls repeat_challenge_rewards (which appends 1x4bG2J8
-    # tokens to REB5tAL9) and then _challenges, which overwrites result['REB5tAL9'] when mode
-    # challenges pay rewards. Preserve any REB5tAL9 already present on base_result and merge cleanly.
     try:
         import exvius_actions_modes as _eam
         if not getattr(_eam._challenges, '_jp_reb_merge_wrapped', False):
@@ -8111,7 +7412,6 @@ def _has_mission_switch(ps, player, sid):
 
 
 def _repair_swapped_ramuh_carbuncle(player):
-    """Repair saves where Ramuh (1135505->82004100) granted Carbuncle (4) or vice versa."""
     if player is None or getattr(player, 'mode', '') == 'frozen':
         return False
     import player_state as ps
@@ -8145,7 +7445,6 @@ def _repair_swapped_ramuh_carbuncle(player):
 
 
 def install_esper_switch_fix(server):
-    """Derive mission esper IDs from F_BEAST_STATUS_MST.W2hq4UaG (fixes Ramuh 7 <-> Carbuncle 4)."""
     import player_state as ps
     import ffbe_battle as fb
     from ffbe_state import State
@@ -8204,7 +7503,6 @@ _ESPER_ORE_SELL_GIL = '400'
 
 
 def install_esper_ore_sell_price():
-    """Allow selling esper ores (106210200..106211000) for 400 gil each in ItemSellRequest."""
     import exvius_actions_shops as eas
 
     if getattr(eas._product, '_jp_esper_ore_sell_wrapped', False):
@@ -8231,11 +7529,10 @@ def install_esper_ore_sell_price():
 
 
 _EXCHANGE_CURRENCY_MAX_SLOTS = 100
-_EXCHANGE_CURRENCY_MAX_CAP = 99_999 * _EXCHANGE_CURRENCY_MAX_SLOTS  # 9,999,900 (exact 100 slots of 99,999)
-_BAG_TOTAL_SLOT_SAFE_BUDGET = 6000  # 2,000-slot cushion below client BAG_SLOT_LIMIT = 8,000
+_EXCHANGE_CURRENCY_MAX_CAP = 99_999 * _EXCHANGE_CURRENCY_MAX_SLOTS
+_BAG_TOTAL_SLOT_SAFE_BUDGET = 6000
 _DEFAULT_BAG_SLOT_STEP = 9999
 _FRAGMENT_SELECT_TICKET_ID = '106213510'
-# Fallback mirror of jp_gacha.EXTRA_TICKETS type-20 entries if jp_gacha is unavailable.
 _EXTRA_GACHA_TICKET_20_FALLBACK = frozenset({
     '106224700', '106223500', '106232020', '106232010',
     '106212250', '106223100', '106212210', '106216600',
@@ -8255,7 +7552,6 @@ def _file_sig(path) -> tuple[str, int | None, int | None]:
 
 
 def _iter_ndjson_file(path):
-    """Stream NDJSON dicts directly from disk without touching player_state._TABLES."""
     import json as _json
     try:
         with open(path, encoding='utf-8') as fh:
@@ -8274,7 +7570,6 @@ def _iter_ndjson_file(path):
 
 
 def _mst_item_meta_and_legacy_raids(ps) -> tuple[dict[str, tuple[int | None, int]], frozenset[str]]:
-    """Direct-streamed (effective_stack_cap, sell_price_gil) table and legacy raid IDs keyed by F_ITEM_MST stat."""
     global _ITEM_META_CACHE
     from pathlib import Path
     mst_path = Path(str(getattr(ps, 'MST_DIR', '') or '')) / 'F_ITEM_MST.ndjson'
@@ -8307,7 +7602,6 @@ def _mst_item_meta_and_legacy_raids(ps) -> tuple[dict[str, tuple[int | None, int
 
 
 def _collect_gacha_item_cost_ids(doc) -> set[str]:
-    """Collect item_type=20 cost item_ids from a gacha JSON document (banners/secondary_offer/steps)."""
     out: set[str] = set()
     banners = doc.get('banners') if isinstance(doc, dict) else (doc if isinstance(doc, list) else ())
     if not isinstance(banners, list):
@@ -8337,11 +7631,6 @@ def _collect_gacha_item_cost_ids(doc) -> set[str]:
 
 
 def _exchange_currency_master_ids(ps) -> frozenset[str]:
-    """Cached set of active item_type=20 exchange/summon/raid currencies derived strictly from real spending sources.
-
-    Streams files directly from Path(ps.MST_DIR) and overlay JSONs keyed by (resolved_path, mtime_ns, size),
-    never relying on player_state._TABLES so switching MST_DIR stays completely consistent.
-    """
     global _EXCHANGE_CURRENCY_IDS_CACHE
     import json as _json
     from pathlib import Path
@@ -8362,7 +7651,6 @@ def _exchange_currency_master_ids(ps) -> frozenset[str]:
 
     ids: set[str] = {
         str(COMMON_RAID_COIN_ID), _FRAGMENT_SELECT_TICKET_ID,
-        # v0.2.1 GL CoW / crafting orbs / Corundum Helm materials — never auto-sell
         '1209001426', '1209001428', '1209002019', '1209001380', '1209001163',
         '1209001433', '1209001434', '1209001435', '1209001436',
     }
@@ -8415,7 +7703,6 @@ def _exchange_currency_master_ids(ps) -> frozenset[str]:
 
 
 def _is_exchange_or_currency_item(ps, item_id) -> bool:
-    """Return True if item_type=20 item_id is an active exchange/summon/raid currency that must not auto-sell."""
     iid_str = str(item_id).strip()
     if not (iid_str.isascii() and iid_str.isdigit()):
         return False
@@ -8423,16 +7710,11 @@ def _is_exchange_or_currency_item(ps, item_id) -> bool:
 
 
 def _item_stack_cap_and_price(ps, item_id) -> tuple[int | None, int]:
-    """Return (effective_max_stack, sell_price_gil) for an item_type=20 master row.
-
-    Mirrors jp_qol.c's 999 -> 9999 stack expansion and 400-gil esper ore sell price.
-    """
     meta, _ = _mst_item_meta_and_legacy_raids(ps)
     return meta.get(str(item_id).strip(), (None, 0))
 
 
 def _exchange_currency_max_cap(ps, item_id) -> int:
-    """Exact 100-slot safety ceiling (100 * slot_size) for exchange/summon currencies."""
     cap, _ = _item_stack_cap_and_price(ps, item_id)
     if cap is not None and cap > 0:
         return min(_EXCHANGE_CURRENCY_MAX_CAP, cap * _EXCHANGE_CURRENCY_MAX_SLOTS)
@@ -8451,7 +7733,6 @@ def _item_slot_count(count: int, step: int) -> int:
 
 
 def _dedupe_type20_items(items: list, target_id: str | None = None) -> bool:
-    """Merge duplicate item_type=20 rows (same item_id) in-place into one row with summed count."""
     if not isinstance(items, list) or len(items) < 2:
         return False
     first_by_id: dict[str, dict] = {}
@@ -8484,7 +7765,6 @@ def _dedupe_type20_items(items: list, target_id: str | None = None) -> bool:
 
 
 def _bag_total_slots(ps, items: list, exclude_item_id: str | None = None) -> int:
-    """Total bag slots occupied by item_type=20 rows (aggregating any duplicate item_ids)."""
     if not isinstance(items, list):
         return 0
     totals: dict[str, int] = {}
@@ -8504,16 +7784,11 @@ def _bag_total_slots(ps, items: list, exclude_item_id: str | None = None) -> int
 
 
 def _enforce_bag_total_slot_budget(ps, items: list, budget: int = _BAG_TOTAL_SLOT_SAFE_BUDGET) -> int:
-    """Clamp multi-slot item_type=20 stacks so total bag slots stay <= budget (default 6,000).
-
-    Uses fair water-filling across multi-slot (>1 slot) stacks so every item keeps at least 1 full slot.
-    Returns the number of item rows clamped.
-    """
     if not isinstance(items, list):
         return 0
     _dedupe_type20_items(items)
     fixed_slots = 0
-    multi: list[tuple[dict, str, int, int, int]] = []  # (row, iid_str, step, slots, count)
+    multi: list[tuple[dict, str, int, int, int]] = []
     for it in items:
         if not isinstance(it, dict) or str(it.get('item_type')) != '20':
             continue
@@ -8581,11 +7856,6 @@ _LOGIN_READONLY_BURST_IDS = frozenset(('X07iYtp5', '2eK5Vkr8', '4rjw5pnv', 'AJhn
 
 
 def _install_groups_fastpath_and_cache():
-    """Cache PlayerState.groups() across the consecutive read-only login burst (X07iYtp5..AJhnI37s).
-
-    Every state mutation (_mutate()) or non-readonly request increments player._mut_seq and clears
-    the cache, guaranteeing stale groups can never be served after any mutation.
-    """
     import player_state as ps
 
     if not getattr(ps.PlayerState._mutate, '_jp_mut_seq_wrapped', False):
@@ -8699,7 +7969,6 @@ def _install_groups_fastpath_and_cache():
             if isinstance(inv, dict):
                 raw_items = inv.get('items')
                 if isinstance(raw_items, list):
-                    # Covers type-20 bag items, type-22 materia, type-23 important items, and type-60 recipes.
                     items_all_fp = (
                         len(raw_items),
                         tuple(
@@ -8858,11 +8127,6 @@ def _install_groups_fastpath_and_cache():
 
 
 def _items_need_overflow_scan(items) -> bool:
-    """Fast O(N) pre-check (<0.2ms) before loading F_ITEM_MST / F_MEDAL_EXCHANGE_MST / jp_shops.
-
-    Every item in F_ITEM_MST has effective cap >= 9999 (9999 or 99999). When no type-20 item
-    exceeds 9999, no duplicate item_ids exist, and unique count <= bag budget, no trim is possible.
-    """
     if not isinstance(items, list) or not items:
         return False
     seen_ids: set[str] = set()
@@ -8883,12 +8147,6 @@ def _items_need_overflow_scan(items) -> bool:
 
 
 def _trim_overflow_item_stacks(ps, data: dict) -> tuple[int, int]:
-    """Consolidate duplicate type-20 rows, clamp sellable stacks to 1 slot (crediting gil),
-    clamp exchange/summon currencies to 100 slots (0 gil), and enforce the 6,000-slot total bag budget.
-
-    Unsellable (0-gil) items such as keys/Star Quartz/fragments are preserved unless total bag slots
-    exceed _BAG_TOTAL_SLOT_SAFE_BUDGET (6,000). Returns (trimmed_item_rows, total_gil_credited).
-    """
     if not isinstance(data, dict):
         return 0, 0
     inv = data.get('inventory')
@@ -8934,7 +8192,6 @@ def _trim_overflow_item_stacks(ps, data: dict) -> tuple[int, int]:
 
 
 def install_item_stack_autosell():
-    """Prevent sellable item_type=20 bag overflow by auto-selling excess beyond one stack slot (9999/99999)."""
     import player_state as ps
     import ffbe_state as fs
 
@@ -9050,7 +8307,6 @@ def install_item_stack_autosell():
 
     ps._normalise = _normalise_with_autosell
 
-    # Also repair an already-loaded live player save if present.
     player = getattr(fs.State, 'player', None)
     if player is not None and getattr(player, 'mode', 'live') != 'frozen':
         try:
@@ -9071,9 +8327,6 @@ def install_item_stack_autosell():
     print('JP compat: item stack overflow auto-sell enabled (single-slot cap 9999/99999, active exchange currencies exempt up to 100 slots / 9,999,900, bag budget 6,000 slots)', flush=True)
 
 
-# ============================================================================================================
-# v0.2.1 GL Events, CoW Offline Economy, Vengeful 963/991, EP Milestones, GL-906/1074 & GL Challenge Evaluator
-# ============================================================================================================
 _GL_COW_REWARDS_CACHE = None
 _GL_MILESTONES_CACHE = None
 _GL_USC_MST_CACHE = None
@@ -9106,10 +8359,8 @@ def _load_gl_event_milestones() -> dict:
 
 
 def _usc_tiers_for_mission(mid_str: str) -> list:
-    """Return sorted Unit Series Challenge tiers for `mid_str` (Area 963 & 991)."""
     global _GL_USC_MST_CACHE
     mid_s = str(mid_str)
-    # Prefer live F_UNIT_SERIES_CHALLENGE_MST.ndjson when available, falling back to gl_event_milestones.json.
     try:
         import player_state as ps
         mst_dir = str(getattr(ps, 'MST_DIR', '') or '')
@@ -9145,7 +8396,6 @@ def _usc_tiers_for_mission(mid_str: str) -> list:
 
 
 def _grant_v021_reward_list(player, reward_dicts: list, force_known_materias: frozenset = frozenset()) -> list:
-    """Credit creditable reward dicts into `player`, returning the list of actually granted rows."""
     if not reward_dicts or player is None or getattr(player, 'mode', '') == 'frozen':
         return []
     granted = []
@@ -9162,14 +8412,12 @@ def _grant_v021_reward_list(player, reward_dicts: list, force_known_materias: fr
             if res:
                 granted.extend(res)
         elif kind == 22 and str(iid) in force_known_materias:
-            # Explicit fallback for transferred materia (e.g. GL-906 1500000005) on unmerged test MSTs.
             player.grant_item(22, iid, count)
             granted.append({'kind': 22, 'id': iid, 'count': count})
     return granted
 
 
 def _coalesce_item_rewards(rows: list) -> list:
-    """Merge adjacent/duplicate simple kind-20 item rewards so bag writes and REB5tAL9 tokens stay compact."""
     by_item = {}
     out = []
     for r in rows:
@@ -9189,7 +8437,6 @@ def _coalesce_item_rewards(rows: list) -> list:
 
 
 def award_cow_clear_rewards(player, mid: str) -> list:
-    """Grant CoW Tier 1~5 milestone rewards (x5 Xenostone, x6 Obnixus, Tier 4/5 bonuses) + repeatable drops."""
     if player is None or getattr(player, 'mode', '') == 'frozen':
         return []
     doc = _load_gl_cow_rewards()
@@ -9200,8 +8447,6 @@ def award_cow_clear_rewards(player, mid: str) -> list:
         return []
 
     served_aid = str(info['served_area_id'])
-    # Defensive area guard: never grant CoW rewards for a JP mission (e.g. JP Behemoth area 7100)
-    # or any mission whose F_MISSION_MST area disagrees with served_area_id.
     try:
         from player_state import mission_row
         mrow = mission_row(mid_s)
@@ -9244,7 +8489,6 @@ def award_cow_clear_rewards(player, mid: str) -> list:
     to_grant = []
     emblems_to_grant = []
 
-    # 1. Rule A: One-time level milestone rewards from prev_level+1 .. target_level
     if target_level > prev_level:
         for lv in range(prev_level + 1, target_level + 1):
             ldata = levels.get(str(lv))
@@ -9266,7 +8510,6 @@ def award_cow_clear_rewards(player, mid: str) -> list:
                 emblems_to_grant.append(emb)
         s_state['rewarded_level'] = target_level
 
-    # 2. Rule A: Tier 4 & Tier 5 one-time first-clear bonuses
     if tier not in first_tiers:
         if tier == 4 and t4_fractal_bonus > 0:
             to_grant.append({'kind': 20, 'id': int(fractal_id), 'count': t4_fractal_bonus})
@@ -9278,7 +8521,6 @@ def award_cow_clear_rewards(player, mid: str) -> list:
         first_tiers.append(tier)
         s_state['first_clear_tiers'] = sorted(set(first_tiers))
 
-    # 3. Rule B: Repeatable clear drops (Tier 1..5)
     rep_xeno = (rule_b.get('cow_tier_1_to_5_xenostone') or [100, 200, 400, 700, 1000])[tier - 1]
     rep_ob = (rule_b.get('cow_tier_1_to_5_season_obnixus') or [200, 400, 800, 1400, 2000])[tier - 1]
     rep_volt = int(rule_b.get('cow_tier_5_bonus_volt_obnixus') or 500)
@@ -9309,7 +8551,6 @@ def award_cow_clear_rewards(player, mid: str) -> list:
 
 
 def award_special_first_clears(player, mid: str) -> list:
-    """Grant one-time special GL fallback rewards (GL-906 9000405 -> 1500000005, GL-1074 GL-1066 -> Corundum)."""
     if player is None or getattr(player, 'mode', '') == 'frozen':
         return []
     doc = _load_gl_event_milestones()
@@ -9330,7 +8571,6 @@ def award_special_first_clears(player, mid: str) -> list:
 
 
 def award_unit_series_challenges(player, mid: str, party_unit_ids=None) -> list:
-    """Track distinct party units clearing Area 963 (Vengeful) / 991 missions and grant cumulative tiers."""
     if player is None or getattr(player, 'mode', '') == 'frozen':
         return []
     mid_s = str(mid)
@@ -9383,7 +8623,6 @@ def award_unit_series_challenges(player, mid: str, party_unit_ids=None) -> list:
             to_grant.extend(parsed)
         newly_claimed.append(tid)
 
-    # Rule B: Area 963 (Vengeful) clears also grant +5 Daily Coins
     if mid_s.startswith('963'):
         cow_doc = _load_gl_cow_rewards()
         daily_id = int(((cow_doc.get('currencies') or {}).get('daily_coin')) or '1209001163')
@@ -9401,7 +8640,6 @@ def award_unit_series_challenges(player, mid: str, party_unit_ids=None) -> list:
 
 
 def _resolve_served_area_for_mission(mid_str: str) -> str:
-    """Resolve served area ID for `mid_str` using F_MISSION_MST, gl_remap, or numeric prefix."""
     mid_s = str(mid_str)
     area = ''
     try:
@@ -9433,7 +8671,6 @@ def _resolve_served_area_for_mission(mid_str: str) -> str:
 
 
 def award_gl_ep_milestones(player, mid: str, area_override: str | None = None) -> list:
-    """Accumulate EP on non-CoW GL event clear and grant reached milestone tiers automatically."""
     if player is None or getattr(player, 'mode', '') == 'frozen':
         return []
     doc = _load_gl_event_milestones()
@@ -9475,7 +8712,6 @@ def award_gl_ep_milestones(player, mid: str, area_override: str | None = None) -
 
 
 def award_daily_vortex_coins(player, mid: str) -> list:
-    """Grant +10 Daily Coins on the first Vortex mission clear each device-local day."""
     if player is None or getattr(player, 'mode', '') == 'frozen':
         return []
     today = time.strftime('%Y-%m-%d', _local(time.time()))
@@ -9515,7 +8751,6 @@ def award_daily_vortex_coins(player, mid: str) -> list:
 
 
 def process_v021_mission_clear(player, mid: str, spec: dict, party_unit_ids=None) -> dict:
-    """Run all v0.2.1 GL mission-clear rewards (CoW, GL-906/1074, Vengeful 963/991, EP, Daily Vortex) and project."""
     import copy as _copy
     from ffbe_config import RESULT_TAG
     from ffbe_state import State
@@ -9550,16 +8785,12 @@ def process_v021_mission_clear(player, mid: str, spec: dict, party_unit_ids=None
 
 
 def install_gl_challenge_evaluator():
-    """Ensure all GL mission challenge condition codes (incl. multi-clause code 21) are installed on ffbe_battle."""
     try:
         import ffbe_battle as fb
         import exvius_challenges as ec
         if getattr(fb.CONDITION_CHECKS.get('21'), '_jp_gl_eval_wrapped', False):
             return
-        # Ensure all exvius_challenges predicates are registered
         ec.install(fb.CONDITION_CHECKS)
-        # Also support multi-clause comma parameters on code '21' (special skill used), which
-        # upstream exvius_challenges._evaluate handles but omitted from its `codes` tuple.
         orig_21 = fb.CONDITION_CHECKS.get('21')
 
         def _check_21_gl(ctx, param):
@@ -9580,7 +8811,6 @@ def install_gl_challenge_evaluator():
 
         _check_21_gl._jp_gl_eval_wrapped = True
         fb.CONDITION_CHECKS['21'] = _check_21_gl
-        # Support gl_remap unit aliases on code '36' (bring named unit in party)
         orig_36 = fb.CONDITION_CHECKS.get('36')
 
         def _check_36_gl(ctx, param):
@@ -9606,7 +8836,6 @@ def install_gl_challenge_evaluator():
 
 
 def backfill_cleared_mission_switches(player) -> int:
-    """Retroactively turn ON type-101 clear switches for already-cleared missions (e.g. CoW / GL Story)."""
     if player is None or getattr(player, 'mode', '') == 'frozen':
         return 0
     import player_state as ps
@@ -9639,7 +8868,6 @@ def backfill_cleared_mission_switches(player) -> int:
 
 
 def install_v021_gl_events(server):
-    """Install v0.2.1 GL challenge evaluator + CoW/Vengeful/EP/GL-906/GL-1074 mission-end reward settlement."""
     import exvius_repeat as er
     import ffbe_player as fp
     import ffbe_pipeline as pl
@@ -9648,7 +8876,6 @@ def install_v021_gl_events(server):
 
     install_gl_challenge_evaluator()
 
-    # Retroactively grant type-101 clear switches for previously cleared missions before serving switches.
     for _mod in (fp, pl):
         _orig_sw = getattr(_mod, 'serve_switches', None)
         if callable(_orig_sw) and not getattr(_orig_sw, '_jp_v021_clear_sw_wrapped', False):
@@ -9738,7 +8965,6 @@ def _next_unique_vc_id(occupied) -> str:
 
 
 def install_vision_card_live_sync(server=None):
-    """Guarantee live client sync (`4hPYneL3` + `ap9do2GX`) and unique `user_vc_id`s for all Vision Card grants."""
     import sys
     import capture_server as cs
     import exvius_actions_shops as sh
@@ -9746,8 +8972,6 @@ def install_vision_card_live_sync(server=None):
     import ffbe_player as fp
     import player_state as ps
 
-    # 1. Harden exvius_actions_shops._grant (and exvius_shop_catalogue._grant): handle non-numeric
-    #    existing user_vc_id values without crashing and preserve reward `level` (e.g. EX/shop 5-field tuples).
     if not getattr(sh._grant, '_jp_vc_sync_wrapped', False):
         orig_shop_grant = sh._grant
 
@@ -9789,8 +9013,6 @@ def install_vision_card_live_sync(server=None):
         if cat_mod is not None and hasattr(cat_mod, '_grant'):
             cat_mod._grant = _safe_shop_grant
 
-    # 2. Prevent user_vc_id collisions in PlayerState.roll_gacha (grant_unit only checks roster IDs,
-    #    so sacrificed NV IDs or batch EX/shop grants ahead of epoch-ms can collide with vision_cards).
     if not getattr(ps.PlayerState.roll_gacha, '_jp_vc_sync_wrapped', False):
         orig_roll_gacha = ps.PlayerState.roll_gacha
 
@@ -9839,10 +9061,6 @@ def install_vision_card_live_sync(server=None):
         _roll_gacha_unique_vc._jp_vc_sync_wrapped = True
         ps.PlayerState.roll_gacha = _roll_gacha_unique_vc
 
-    # 3. Outermost reply_pipeline delta-sync: if ANY endpoint adds or modifies player.data['vision_cards']
-    #    without projecting matching 4hPYneL3 rows (e.g. daily quest, battle drop, CoW/Fortuna, field
-    #    treasure, arena, or early-return apply_to_reply paths), inject non-destructive 4hPYneL3 + ap9do2GX.
-    #    Preserves intentional partial 4hPYneL3 replies (e.g. vision_card_mix) when changed cards already match.
     if not getattr(cs.reply_pipeline, '_jp_vc_live_sync_wrapped', False):
         inner_pipeline = cs.reply_pipeline
 
@@ -9910,65 +9128,50 @@ def install_vision_card_live_sync(server=None):
         print('JP compat: Vision Card live-sync (4hPYneL3/ap9do2GX + unique user_vc_id) enabled', flush=True)
 
 
-# --- Field player character ID synchronization (`LhVz6aD2.GBjEs49R`) ---------------------------------------
-# JP 11.0.0 client `UserInfoResponse::readParam` reads `LhVz6aD2[0].GBjEs49R` into `UserInfo::characterId`
-# (offset +0x170; "0" normalizes to "1"). `MapManager::setPlayer` spawns `MapParty::activeCharacter` using
-# `UserInfo::characterId`, and `MapScriptData::getActor()` resolves `actorType == 0` opcodes (0x07 move/warp,
-# 0x0b dir, 0x0c visible, 0x46 emote, 0x09 camera) by character ID in `MapParty`. When `GBjEs49R` is never
-# sent (stays "1" Rain), Season 2-4 / event `map.bin` scripts that target protagonist `12` (Lasswell 2nd),
-# `18` (Raegen 2nd), `33` (3rd Fina), or `50` (4th Rain) spawn an inactive ghost at (0,0) instead of moving
-# the active player -- e.g. Naturia (`13102`, `550320200.cpk` `tarzan_l`) freezes/fails to cross the vine to
-# Leviathan's Shrine switch. Every emitted ID is verified against `F_CHARACTER_MST` and `map_common.cpk`.
 _WORLD_DEFAULT_CHARACTER_ID = {
-    '3': '12',  # Season 2 Paladia: Lasswell 2nd (ラスウェル2nd)
-    '4': '33',  # Season 3 Farplane: 3rd Fina (3rdフィーナ)
-    '5': '50',  # Season 4 Levonia Part 1: 4th Rain (4thレイン)
-    '6': '50',  # Season 4 Levonia Part 2: 4th Rain
-    '7': '50',  # Season 5 Lapis: 4th Rain
+    '3': '12',
+    '4': '33',
+    '5': '50',
+    '6': '50',
+    '7': '50',
 }
 
-# World 3 (Season 2) towns whose `map.bin` scripts target Raegen 2nd (`18`) instead of Lasswell 2nd (`12`).
 _TOWN_CHARACTER_ID_OVERRIDES = {
-    '12104': '18',  # ドルムドリー工場都市 (550220400.cpk)
-    '13101': '18',  # エスタヴィラの都 (550320100.cpk)
-    '13104': '18',  # テュケの町 (550320400.cpk)
-    '14201': '18',  # 灰の街アナベス (550420100.cpk)
-    '14203': '18',  # イルテアの町 (550420300.cpk)
-    '14204': '18',  # 失意の都ヘレスティア (550420400.cpk)
+    '12104': '18',
+    '13101': '18',
+    '13104': '18',
+    '14201': '18',
+    '14203': '18',
+    '14204': '18',
 }
 
-# Missions whose `map.bin` scripts target a specific non-default protagonist (audited across all 448
-# Y4VoF8yu==2 explorations and all map.bin-bearing story/Vortex CPKs).
 _MISSION_CHARACTER_ID_OVERRIDES = {
-    # World 3 (Season 2) Raegen-team explorations:
-    '11211706': '18',  # ジオールバリア発生施設・探索 (550210900.cpk)
-    '11311506': '18',  # エネルギー変換施設・探索 (550310800.cpk)
-    '11420806': '18',  # ルーンフェリア城・探索 (550410600.cpk)
-    # World 2 (Vortex) event explorations authored for Lasswell 2nd (`12`):
-    '7490101': '12',   # 化生のプリンセス(HARD) (749010100.cpk)
-    '7490102': '12',   # 化生のプリンセス(EASY) (749010100.cpk)
-    '63440101': '12',  # 化生のプリンセス・探索 (749010100.cpk)
-    '7540101': '12',   # アレクサンドリア城脱出(HARD) (754010100.cpk)
-    '7540102': '12',   # アレクサンドリア城脱出(EASY) (754010100.cpk)
-    '7590101': '12',   # ガガゼト山・探索(HARD) (759010100.cpk)
-    '7590102': '12',   # ガガゼト山・探索(EASY) (759010100.cpk)
-    '7640101': '12',   # グランス城・探索(HARD) (764010100.cpk)
-    '7640102': '12',   # グランス城・探索(EASY) (764010100.cpk)
-    '7690101': '12',   # 大砂海ナム・エンサ・探索(HARD) (769010100.cpk)
-    '7690102': '12',   # 大砂海ナム・エンサ・探索(EASY) (769010100.cpk)
-    '7790101': '12',   # ニブル山・探索(HARD) (779010100.cpk)
-    '7790102': '12',   # ニブル山・探索(EASY) (779010100.cpk)
-    # World 2 (Vortex) event exploration authored for 3rd Fina (`33`):
-    '30870101': '33',  # ルナティックパンドラ・探索HARD (3087010100.cpk)
-    '30870102': '33',  # ルナティックパンドラ・探索EASY (3087010100.cpk)
+    '11211706': '18',
+    '11311506': '18',
+    '11420806': '18',
+    '7490101': '12',
+    '7490102': '12',
+    '63440101': '12',
+    '7540101': '12',
+    '7540102': '12',
+    '7590101': '12',
+    '7590102': '12',
+    '7640101': '12',
+    '7640102': '12',
+    '7690101': '12',
+    '7690102': '12',
+    '7790101': '12',
+    '7790102': '12',
+    '30870101': '33',
+    '30870102': '33',
 }
 
-_FIELD_CHAR_TOWN_IN = '8EYGrg76'         # TownInRequest (JcxS6A8N[0].Gh92V3Tx)
-_FIELD_CHAR_TOWN_OUT = 'sJcMPy04'        # TownOutRequest (reset to "1")
-_FIELD_CHAR_MISSION_START = '29JRaDbd'   # MissionStartRequest (jQsE54Iz[0].qo3PECw6)
-_FIELD_CHAR_WAVE_START = 'BSq28mwY'      # MissionWaveStartRequest (jQsE54Iz[0].qo3PECw6)
-_FIELD_CHAR_MISSION_CONT = 'LuCN4tU5'    # MissionContinueRequest (jQsE54Iz[0].qo3PECw6)
-_FIELD_CHAR_RESOURCE_LOAD = 'jnw49dUq'   # ResourceLoad (1zTjkp5B[0].6uIYE15X / jQsE54Iz[0].qo3PECw6)
+_FIELD_CHAR_TOWN_IN = '8EYGrg76'
+_FIELD_CHAR_TOWN_OUT = 'sJcMPy04'
+_FIELD_CHAR_MISSION_START = '29JRaDbd'
+_FIELD_CHAR_WAVE_START = 'BSq28mwY'
+_FIELD_CHAR_MISSION_CONT = 'LuCN4tU5'
+_FIELD_CHAR_RESOURCE_LOAD = 'jnw49dUq'
 
 
 def _parse_req_dict(plaintext):
@@ -9994,7 +9197,6 @@ def _req_field(req: dict, group: str, key: str) -> str:
 
 
 def field_character_id_for_town(town_id) -> str:
-    """Return the verified `F_CHARACTER_MST.GBjEs49R` player character ID for a town (default '1')."""
     tid = str(town_id or '').strip()
     if not tid:
         return '1'
@@ -10013,7 +9215,6 @@ def field_character_id_for_town(town_id) -> str:
 
 
 def field_character_id_for_mission(mission_id) -> str:
-    """Return the verified `F_CHARACTER_MST.GBjEs49R` player character ID for a mission (default '1')."""
     mid = str(mission_id or '').strip()
     if not mid:
         return '1'
@@ -10032,7 +9233,6 @@ def field_character_id_for_mission(mission_id) -> str:
 
 
 def _resolve_field_character_id(reply_id, plaintext=None, mid=None):
-    """Determine `GBjEs49R` to inject on town/mission entry/exit/load replies, or None if not applicable."""
     rid = str(reply_id or '')
     if rid == _FIELD_CHAR_TOWN_IN:
         req = _parse_req_dict(plaintext)
@@ -10082,7 +9282,6 @@ def _resolve_field_character_id(reply_id, plaintext=None, mid=None):
 
 
 def install_field_character_id(server=None):
-    """Synchronize `LhVz6aD2[0].GBjEs49R` on TownIn/TownOut/MissionStart/MissionContinue/ResourceLoad replies."""
     import capture_server as cs
     import ffbe_pipeline as pl
 
@@ -10127,7 +9326,6 @@ def install_field_character_id(server=None):
     )
 
 
-# --- Outermost non-empty reply safety net (prevents LocalLoad:empty_cipher / -3997) ------------------------
 _FALLBACK_REFUSAL_MESSAGES = {
     'Q7jV6pno': '저장된 파티를 불러올 수 없습니다.',
     'CE98eghN': '파티를 저장할 수 없습니다.',
@@ -10136,21 +9334,12 @@ _FALLBACK_REFUSAL_MESSAGES = {
 
 
 def install_nonempty_reply_guard(server=None):
-    """Eliminate None replies across client endpoints (prevents empty_cipher -> -3997).
-
-    In capture_server.py, `{}` already encrypts to a non-empty cipher (`json.dumps({}) == "{}"`);
-    only `out is None` yields `qrVcDe48 == ""`. Intentional `{}` replies (e.g. NoticeReadUpdateRequest
-    `pC3a2JWU`, SpChallengeRewardGetRequest `2G7ZVs4A`) are therefore left untouched, while `out is None`
-    returns a lightweight `LhVz6aD2` + `bCf65yoK` refusal without calling `player.apply_to_reply` (no
-    `B71MekS8` full-roster projection).
-    """
     import capture_server as cs
     import exvius_actions as ea
     import ffbe_pipeline as pl
     import ffbe_player as fp
     import ffbe_state as fs
 
-    # 1. Guard serve_lapis_shop (BundlePurchaseRequest w6Z9a6tD) against ValueError on empty/unknown offer.
     if hasattr(fp, 'serve_lapis_shop') and not getattr(fp.serve_lapis_shop, '_jp_safe_lapis_wrapped', False):
         _orig_lapis_shop = fp.serve_lapis_shop
 
@@ -10176,7 +9365,6 @@ def install_nonempty_reply_guard(server=None):
         if hasattr(pl, 'serve_lapis_shop'):
             pl.serve_lapis_shop = _safe_lapis_shop
 
-    # 2. Guard exvius_actions.serve_actions when plaintext is empty/whitespace so registered handlers still run.
     if hasattr(ea, 'serve_actions') and not getattr(ea.serve_actions, '_jp_empty_pt_wrapped', False):
         _orig_serve_actions = ea.serve_actions
 
@@ -10190,7 +9378,6 @@ def install_nonempty_reply_guard(server=None):
         if hasattr(pl, 'serve_actions'):
             pl.serve_actions = _safe_serve_actions
 
-    # 3. Outermost reply_pipeline None safety net.
     if getattr(cs.reply_pipeline, '_jp_nonempty_guard_wrapped', False):
         return
     inner_pipeline = cs.reply_pipeline

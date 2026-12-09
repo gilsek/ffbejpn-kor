@@ -1,5 +1,3 @@
-// jp_seal_icon_trace.js — 봉인의 방 아이콘 경로 진단(읽기 전용, 2026-11-12).
-// export 이름으로 찾은 함수만 attach. 아이콘 이름 생성/아이템 정보 갱신이 불리는지와 반환값 기록.
 (function () {
   const TAG = 'SEALICON';
   function log(s) { try { note(TAG + ' ' + s); } catch (e) { console.log(TAG + ' ' + s); } }

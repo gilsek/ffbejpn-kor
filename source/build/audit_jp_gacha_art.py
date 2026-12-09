@@ -1,4 +1,3 @@
-"""Extract local/device-copied evidence art to a fresh directory and create contact sheets."""
 import io
 import json
 import sys

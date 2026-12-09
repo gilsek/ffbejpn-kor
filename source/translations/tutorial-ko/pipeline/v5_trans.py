@@ -1,14 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v5 1단계 — v4 번역 재사용 + 일본어 원문 길이를 넘는 줄만 다시 줄여 번역.
-
-  python -I -X utf8 pipeline/v5_trans.py [--names a,b] [--force]
-
-규칙: 각 ko 의 길이(공백 포함 글자 수) <= ja 길이.
-넘는 줄은 게이트웨이 ds-flash 로 최대 2회 다시 번역하고, 그래도 넘으면 그대로 쓴다.
-
-입력: work/v5/read (v4 복사), work/v4/trans 에서 복사된 work/v5/trans
-출력: work/v5/trans/<name>.json, work/v5/meta/<name>_trans_retry.json
-"""
 import argparse
 import json
 import re
@@ -55,7 +45,6 @@ def _gateway(msg, tag, stage):
 
 
 def shorten_page(name, entries, over_ids, gloss):
-    """over_ids 의 ko 를 max_chars=len(ja) 에 맞게 최대 2회 다시 번역한다."""
     work = {e['id']: e for e in entries}
     attempts = []
     for attempt in range(1, MAX_ATTEMPTS + 1):

@@ -90,104 +90,78 @@ EVENT_MAP = OVERLAY / 'jp_event_art.json'
 BANNER_MAP = OVERLAY / 'jp_banner_art.json'
 QUEST = ALT / 'quest_banners.tsv'
 IMG_DIR = ALT / 'img'
-ORIGINALS_TSV = VS / 'match_v5/originals_v7.tsv'          # 원본 유지 구역(area/banner/score/name_jp)
-DEMOTE_TSV = VS / 'match_v5/demote_C.tsv'                # 날짜만으로 원본이 붙은 구역: 원본 대신 알테마/이름 배너로 내린다
-EXCLUDE_IMAGES_TXT = VS / 'match_v5/nonbanner/exclude.txt'   # 비배너 이미지 sha16 목록
+ORIGINALS_TSV = VS / 'match_v5/originals_v7.tsv'
+DEMOTE_TSV = VS / 'match_v5/demote_C.tsv'
+EXCLUDE_IMAGES_TXT = VS / 'match_v5/nonbanner/exclude.txt'
 ASSIGN_TSV = ALT / 'assignments.tsv'
-# 일판 마스터(복호화 ndjson). F_DUNGEON_MST·F_AREA_MST 가 F_ICON_MST 로 던전/구역 아이콘 파일을
-# 가리킨다. 그 파일들은 목록 화면이 직접 그리므로 대역(stand-in) 이름/크기로 쓰면 안 된다.
 MST_DECODED = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
-MST_ID_FIELD = '0HUPxDf1'          # 세 표가 공유하는 아이콘 id 열(난독화 키)
-MST_ICON_FIELD = 'qtkvrS60'        # F_ICON_MST 의 아이콘 파일명 열
+MST_ID_FIELD = '0HUPxDf1'
+MST_ICON_FIELD = 'qtkvrS60'
 BANNER_DIR = ROOT / 'build/out/jp_offline/engine/static/client/files/ko/vortex_banner'
-DEVICE_ROOT = 'exvius/data/static'         # same root as build/make_jp_banners.py (FILES + this)
+DEVICE_ROOT = 'exvius/data/static'
 DEVICE_REL = DEVICE_ROOT + '/client/files/ko/vortex_banner'
 
-# 구역 이름 배너: 그림이 없는 중립 구역마다 일판 빈 판(spd_bn_list_dummy.png) 위에 한국어 이름을 그린다.
-# 글자는 판 안쪽 (40,40)-(600,200) 상자에 흰색 + 짙은 테두리로 가운데 정렬한다.
 NAME_PLATE = VS / 'cpk_dump/raw/spd_bn_list_dummy.png'
 RIBBON_PLATE = VS / 'cpk_dump/raw/spd_20181120_bn_list_tower.png'
 KO_FONT = ROOT / 'build/out/ko_font/ko_game_font.ttf'
-KO_NAMES = ROOT / 'translations/names-ko'      # names_pass1..3.json (build/apply_ko_names.py sources)
+KO_NAMES = ROOT / 'translations/names-ko'
 KO_TRANSLATIONS = ROOT / 'translations/masters-ko/translated.json'
-NAME_MISSING = VS / 'name_banner_missing.tsv'  # Korean name not found (area, name_jp)
-# 접두 일치로 한국어 앞부분을 잘라 낼 때 경계로 보는 문자들.
+NAME_MISSING = VS / 'name_banner_missing.tsv'
 NAME_SEPARATORS = '　（）()［］[]「」『』＠:：/・- '
-NAME_TEXT_BOX = (40, 40, 600, 200)          # (x0, y0, x1, y1) 글자 영역
-NAME_FONT_START = 44                       # 기본 글자 크기(px)
-NAME_FONT_MIN = 28                         # 넘칠 때 줄일 수 있는 최소 크기
-NAME_SINGLE_MIN = 38                       # 한 줄을 허용하는 최소 크기(이보다 작아지면 두 줄)
-NAME_STROKE = 4                            # 큰 글자 테두리 두께
-NAME_STROKE_MIN = 3                        # 작은 글자 테두리 두께
-NAME_LINE_GAP = 6                          # 두 줄일 때 줄 사이 간격
-NAME_SPLIT_MARKS = '~〜-－—–「『（(［['    # 두 줄 분할에서 공백보다 우선하는 구분 기호
-# 이름 끝의 (배너)/(バナー) 같은 판 표시 접미는 그리지 않는다.
+NAME_TEXT_BOX = (40, 40, 600, 200)
+NAME_FONT_START = 44
+NAME_FONT_MIN = 28
+NAME_SINGLE_MIN = 38
+NAME_STROKE = 4
+NAME_STROKE_MIN = 3
+NAME_LINE_GAP = 6
+NAME_SPLIT_MARKS = '~〜-－—–「『（(［['
 NAME_SUFFIX = re.compile(r'\s*[（(]\s*(?:バナー|배너)\s*[)）]\s*$')
 TAG = re.compile(r'<[^>]+>')
 
-# 공통 중립 배너: 일판 spdungeon1.cpk TOC 에 있는 빈 판(22,909 B). 이벤트/시설 이름이 없다.
 NEUTRAL = 'spd_bn_list_dummy.png'
 NEUTRAL_NOTE = ('blank plate shipped in the JP spdungeon1.cpk; no event/facility title '
                 '(not spd_bn_list_00003.png, which reads 経験の間)')
-# 일판 타일 배너 실측 크기: engine/static 의 spd_*_bn_list_*.png 다수가 640x240 PNG8(팔레트).
-# 그림이 들어갈 몸통(알파 255) 영역의 최빈값은 (16,16)-(624,224), 608x208 이다
-# (build/out/vortex_season/altema/size_vs_orig.tsv 의 op_x0/op_y0/op_x1/op_y1 최빈값).
-# 잘라 낸 그림을 이 상자에 채우고 바깥만 투명으로 둔다. 예전 621x206 추정식(97%/86%)은 폐기.
 TARGET = (640, 240)
-BOX = (608, 208)          # (16,16)-(624,224) 몸통 영역
+BOX = (608, 208)
 BOX_LEFT = 16
 BOX_TOP = 16
-# 테두리 제거: 자르는 대상은 (a) RGB 가 모두 235 이상인 흰 줄(행/열의 98% 이상)과 (b) 알파 0 줄뿐이다.
-# 검정/회색/금색 같은 다른 단색은 배너의 장식 프레임일 수 있으므로 자르지 않는다.
-# 흰 줄은 한 변에서 연속 4px 이상일 때만 자르고(3px 이하는 프레임 선), 각 변 25%를 넘으면 자르지 않는다.
 BORDER_WHITE_MIN = 235
 BORDER_SOLID_FRACTION = 0.98
 BORDER_MAX_CUT = 0.25
 BORDER_WHITE_MIN_PX = 4
-# 상자 채우기: 원본/상자 비율 차이가 8% 이내면 비율을 무시하고 늘린다. 그보다 크면 비율을 맞추려고
-# 최대 8%까지 비틀어 줄인 뒤(cover) 남는 쪽을 가운데 기준으로 잘라 낸다.
 ASPECT_STRETCH_TOL = 0.08
 COVER_DISTORT_LIMIT = 0.08
-# cover 로 맞추려면 잘라 내야 하는 비율이 이 값을 넘으면, 잘라 내지 않고 비율을 유지한 채
-# (contain) 상자 가운데에 넣고 바깥을 투명으로 둔다. 탭이 없는 배너에도 똑같이 적용한다.
 CONTAIN_CROP_LIMIT = 0.15
 
-# 공지(공지 배너) 형식 탭 제거. 알테마 배너 위쪽에는 탭 띠가 붙어 있다: 가운데 빨간 라벨,
-# 그 좌우 남색 띠, 왼쪽 위 NEW. 흰 여백을 자른 직후의 업스케일 이미지 위쪽 20%를 검사한다.
 TAB_SCAN_FRACTION = 0.20
-TAB_RED_MAX = (150, 80, 80)          # R >, G <, B <
-TAB_RED_CENTER = (0.30, 0.70)        # 라벨을 찾는 가운데 폭 구간
-TAB_RED_MIN_FRACTION = 0.20          # 행 안에서 빨간 픽셀이 차지해야 하는 최소 비율(라벨 확인용)
-TAB_RED_SUPPORT = 0.04               # 흰 글자 때문에 빨간 비율이 떨어지는 행까지 라벨로 이어 붙이는 하한
-TAB_RED_BRIDGE = 0.055               # 라벨 안 흰 글자 구간을 건너뛸 수 있는 최대 끊김(그림 높이 대비)
-TAB_RED_MIN_ROWS = 8                 # 빨간 라벨 띠로 인정할 최소 연속 행(업스케일 기준, 원본 ~2px)
-TAB_NAVY = (6, 8, 49)                # 남색 띠 기준색
-TAB_NAVY_DIST = 40                   # 채널별 최대 거리
+TAB_RED_MAX = (150, 80, 80)
+TAB_RED_CENTER = (0.30, 0.70)
+TAB_RED_MIN_FRACTION = 0.20
+TAB_RED_SUPPORT = 0.04
+TAB_RED_BRIDGE = 0.055
+TAB_RED_MIN_ROWS = 8
+TAB_NAVY = (6, 8, 49)
+TAB_NAVY_DIST = 40
 TAB_NAVY_SIDES = ((0.02, 0.28), (0.72, 0.98))
-TAB_NAVY_MIN_FRACTION = 0.85         # 좌/우 구간 각각에서 남색이 차지해야 하는 최소 비율
-TAB_NAVY_BAND_MIN_ROWS = 20          # 남색 띠는 행 단위로 충분히 두꺼워야 한다
-TAB_BAND_MAX_START = 0.08            # 띠는 그림 맨 위쪽(8% 이내)에서 시작해야 한다
-TAB_GAP_ROWS = 2                     # 띠 안에서 허용하는 짧은 끊김
-TAB_YELLOW_MIN = (200, 180, 100)     # NEW 노란 글자 기준 (R >, G >, B <)
-TAB_YELLOW_WIDTH = 0.15              # 왼쪽 위 15% 폭 안
+TAB_NAVY_MIN_FRACTION = 0.85
+TAB_NAVY_BAND_MIN_ROWS = 20
+TAB_BAND_MAX_START = 0.08
+TAB_GAP_ROWS = 2
+TAB_YELLOW_MIN = (200, 180, 100)
+TAB_YELLOW_WIDTH = 0.15
 TAB_YELLOW_MIN_FRACTION = 0.01
-TAB_NEW_EXTRA_FRACTION = 0.08        # NEW 가 탭 경계보다 내려올 수 있는 최대 추가 높이
-TAB_MAX_CUT_FRACTION = 0.22          # 그림 높이 대비 탭을 자를 수 있는 최대 비율
-# 공지 배너가 아닌 원본(게임 스크린샷/캐릭터 일러스트 등). 매칭에서 제외해 빈 배너로 돌린다.
-# 값은 알테마 상대 경로의 sha1 앞 16자(출력 파일명과 같은 규칙)다.
+TAB_NEW_EXTRA_FRACTION = 0.08
+TAB_MAX_CUT_FRACTION = 0.22
 EXCLUDED_IMAGES = frozenset({
     '08f33469832ecb93', '11d48fc99167db03', '5be415118cee05fc', 'b488653b8517ca71',
     'fdd429573e129c3d',
 })
-# Real-ESRGAN(ncnn) 4배 업스케일. 입력 폴더에 쓰지 않도록 임시 폴더에 중간 파일을 만든다.
 ESRGAN_EXE = Path(r'D:\Util\realesrgan-ncnn-vulkan-20210901-windows\realesrgan-ncnn-vulkan.exe')
 ESRGAN_MODEL = 'realesrgan-x4plus'
-# WordPress 썸네일 접미사(-300x97.jpg). 같은 폴더에 접미사를 뺀 원본이 있으면 그쪽을 쓴다.
 THUMB_SUFFIX = re.compile(r'-\d+x\d+(\.(?:jpe?g|png))$', re.I)
-# 설치하지 않는 클라이언트가 이름으로 직접 찾는 안전 목록(중립/톱/00003/레이드 배경). 크기 충돌 금지.
 SAFE_ART = ('spd_bn_list_00003.png', 'spd_bn_top_00003.png', 'spd_bn_list_dummy.png',
             'spd_bn_top_dummy.png', 'raid_king_mog.png')
-# 봉인의 방 등 다른 화면이 직접 이름으로 쓰는 별칭. 이 이름들은 대역(stand-in)으로 쓰면 안 된다.
 REFERENCE_SOURCES = (OVERLAY / 'jp_seal_room.py', OVERLAY / 'jp_compat.py',
                      OVERLAY / 'jp_event_menu.py', ROOT / 'build/frida')
 SPD_NAME = re.compile(r'spd_[A-Za-z0-9_]*\.png')
@@ -332,11 +306,10 @@ def altema_target(record):
 X_PREFIX = 'x:'
 GL_PREFIX = 'gl:'
 GL_BANNER_SRC = ROOT / 'build/out/jp_offline/engine/static/cpk_extract/en/area/Ver461_spdungeon1'
-# area -> 영문판 배너 파일. 일판 F_ICON_MST 가 같은 이름을 가리키지만 일판 팩엔 없다(사용자 결정 2026-11-14).
 NEWS_DIR = 'build/out/vortex_season/websearch/news_ok/'
-MEM_DIR = 'build/out/vortex_season/memorial_banner_fixes/png/'   # 메모리얼 banner-fixes-v208 팩의 일판 공식 배너(640x240 캔버스판)
-TW_DIR = 'build/out/vortex_season/websearch/tw_extra_ok/'   # 공식 트위터 추가 배너(일판), 640x240으로 맞춘 것
-FANDOM_DIR = 'build/out/vortex_season/websearch/fandom_manual/'   # ROOT 기준, '/' 가 든 값은 이 경로로 읽는다
+MEM_DIR = 'build/out/vortex_season/memorial_banner_fixes/png/'
+TW_DIR = 'build/out/vortex_season/websearch/tw_extra_ok/'
+FANDOM_DIR = 'build/out/vortex_season/websearch/fandom_manual/'
 
 
 def gl_src(name):
@@ -345,34 +318,28 @@ def gl_src(name):
 
 
 GL_EXCEPTIONS = {
-    '711': 'spd_bn_list_FFBE.png',   # 記憶の回廊 / Memories from the Aquapolis (영어 글자 그대로)
-    # 2026-11-14 사용자 결정: 이름판 10칸 + 알테마 그림 10칸을 영문판 자기 배너로(판독 OK만,
-    # 734·767은 배너 글자가 다른 이벤트라 제외). 아이콘이 4구역 이상 공용인 것은 넣지 않는다.
-    '792': 'spd_20171120_bn_list_DQMSL.png',         # エスタークチャレンジ
-    '844': 'spd_20180910_bn_list_NieR_02.png',       # The Formidable Engels
-    '852': 'spd_20181023_bn_list_goldbomb_02.png',   # Golden Bomb Battle!
-    '853': 'spd_20181030_bn_list_FF13.png',          # The Gapra Whitewood
-    '858': 'spd_20181120_bn_list_ff5_02.png',        # Fork Tower - Black Tower
-    '860': 'spd_20181130_bn_list_FF5_02.png',        # エクスデス城・探索
-    '861': 'spd_20181211_bn_list_fanfan.png',        # Fun With Physalis
-    '863': 'spd_20181220_kh_bn_list.png',            # Heartless: Darkside
-    '865': 'spd_20181227_bn_list_FF6_02.png',        # 炭坑都市ナルシェ・探索
-    '871': 'spd_20190131_ff2_bn_list_02.png',        # Castle Palamecia - Exploration
-    '890': 'spd_20190520_bn_list_ff15_02.png',       # The Treacherous Infernian
-    '892': 'spd_20190530_ff4_bn_list_02.png',        # Tower of Zot - Exploration
-    '3028': 'spd_20190831_bn_list_DQXI_S_04.png',    # Vs. Calasmos
-    '3035': 'spd_20190920_bn_list_ff11_02.png',      # Distorter of Time Atomos
-    '3042': 'spd_20190930_bn_list_FFBE_02.png',      # Siren's Tower - Exploration
-    # 2026-11-14 사용자 결정: 영문판 위키(exvius.fandom.com) 배너, 사용자가 직접 받아 PNG로 변환. 판독 OK만.
-    # 제외: 3091·3133(위키 배너는 Unit Intro Quest라 다른 종류), 919(일판은 裏十二武具 이동 구역인데 위키는 할로윈 던전).
+    '711': 'spd_bn_list_FFBE.png',
+    '792': 'spd_20171120_bn_list_DQMSL.png',
+    '844': 'spd_20180910_bn_list_NieR_02.png',
+    '852': 'spd_20181023_bn_list_goldbomb_02.png',
+    '853': 'spd_20181030_bn_list_FF13.png',
+    '858': 'spd_20181120_bn_list_ff5_02.png',
+    '860': 'spd_20181130_bn_list_FF5_02.png',
+    '861': 'spd_20181211_bn_list_fanfan.png',
+    '863': 'spd_20181220_kh_bn_list.png',
+    '865': 'spd_20181227_bn_list_FF6_02.png',
+    '871': 'spd_20190131_ff2_bn_list_02.png',
+    '890': 'spd_20190520_bn_list_ff15_02.png',
+    '892': 'spd_20190530_ff4_bn_list_02.png',
+    '3028': 'spd_20190831_bn_list_DQXI_S_04.png',
+    '3035': 'spd_20190920_bn_list_ff11_02.png',
+    '3042': 'spd_20190930_bn_list_FFBE_02.png',
     '3048': FANDOM_DIR + '3048_Banner-Rampaging_Shiva.png',
     '3049': FANDOM_DIR + '3049_Banner-Rampaging_Odin.png',
     '3050': FANDOM_DIR + '3050_Banner-Rampaging_Tetra_Sylphid.png',
     '3051': FANDOM_DIR + '3051_Banner-Rampaging_Alexander.png',
     '3052': FANDOM_DIR + '3052_Banner-Rampaging_Fenrir.png',
     '3019': FANDOM_DIR + '3019_Banner-Zanarkand_Dome.png',
-    # 2026-11-14: 일판 공지 배너(게임 뉴스 기사 이미지, agy 웹 탐색). 판독 OK만, 764는 512x192 -> 640x240 확대.
-    # 제외: プレイアブルクエスト 6칸(찾은 그림은 같은 작품의 輝源獲得·シリーズイベント 구역 배너라 다른 구역).
     '764': NEWS_DIR + '764.png',
     '3037': NEWS_DIR + '3037.png',
     '3072': NEWS_DIR + '3072.png',
@@ -381,9 +348,7 @@ GL_EXCEPTIONS = {
     '3114': NEWS_DIR + '3114.png',
     '3136': NEWS_DIR + '3136.png',
     '3137': NEWS_DIR + '3137.png',
-    '756': NEWS_DIR + '756.png',   # 2차 탐색(gamebiz, Social Game Info 워터마크 있음), 첫 미션 氷炎の騎士ラスウェル
-    # 트위터 추가 배너 판독 OK(2026-11-14 Haiku, twitter/extra_area_match.tsv), 세로가 짧은 띠 배너 등.
-    # 731 은 ALTEMA_OVERRIDES(정식 은색 테두리 원본), 750/755/761/770/775/780 은 x_banners.tsv 정식 640x240 원본 사용.
+    '756': NEWS_DIR + '756.png',
     '722': TW_DIR + '722.png',
     '748': TW_DIR + '748.png',
     '3001': TW_DIR + '3001.png',
@@ -391,8 +356,7 @@ GL_EXCEPTIONS = {
     '3024': TW_DIR + '3024.png',
     '3044': TW_DIR + '3044.png',
     '309': TW_DIR + '309.png',
-    '702': NEWS_DIR + '702.png',   # 알테마 「七英雄 襲来！」(378x126→640x240). 기존 자동 배정은 742의 四魔貴族 그림이었다(이름 부분 일치 오배정)
-    # 2026-11-15: 마지막 남은 순수 제목 배너 12종 교체(영문판 CPK 3133 + 공식 트위터/CPK 소재 기반 정식 프레임 배너 11종)
+    '702': NEWS_DIR + '702.png',
     '885': TW_DIR + '885.png',
     '3043': TW_DIR + '3043.png',
     '3055': TW_DIR + '3055.png',
@@ -509,7 +473,6 @@ def trim_borders(image):
             'right': _cut_from_top(np.transpose(arr[:, ::-1], (1, 0, 2))),
         }
         cuts = {side: value for side, (value, _alpha) in found.items()}
-        # 누적 25% 상한. 넘으면 그 변은 이번에도 자르지 않는다.
         for side, size in (('top', orig_h), ('bottom', orig_h),
                            ('left', orig_w), ('right', orig_w)):
             if total[side] + cuts[side] > int(size * BORDER_MAX_CUT):
@@ -613,8 +576,6 @@ def tab_band_cut(image):
     if yrows:
         yellow_end = max(yrows)
 
-    # 사용자 결정(2026-11-13): 빨간 라벨이 감지되면 그 배너는 탭을 자르지 않는다(남색 띠/NEW가
-    # 함께 있어도 보존). 빨간 라벨이 없고 남색 띠만 있으면 그 띠만 잘라 낸다.
     if red_end is not None:
         return 0, {'tab': False, 'red_label': True, 'red_end': red_end,
                    'navy_end': navy_end, 'yellow_end': yellow_end, 'cut': 0,
@@ -623,7 +584,6 @@ def tab_band_cut(image):
     tab = navy_end is not None
     boundary = navy_end if navy_end is not None else -1
     if tab and yellow_end is not None:
-        # NEW 배지는 남색 띠 경계보다 조금 아래까지 내려올 수 있다. 그 이상은 무시한다.
         boundary = max(boundary, min(yellow_end, boundary + int(height * TAB_NEW_EXTRA_FRACTION)))
 
     cut = boundary + 1 if boundary >= 0 else 0
@@ -661,7 +621,6 @@ def fill_box(image, box=BOX):
     if abs((width / height) / (bw / bh) - 1.0) <= ASPECT_STRETCH_TOL:
         return image.resize((bw, bh), Image.LANCZOS), 0.0, 'stretch'
     scale = max(bw / width, bh / height)
-    # cover 로 맞추려면 잘라 내야 하는 비율. 15%를 넘으면 contain(비율 유지, 상자 중앙)으로 넣는다.
     if width * scale > bw:
         crop_needed = 1.0 - bw / (width * scale)
     else:
@@ -674,7 +633,7 @@ def fill_box(image, box=BOX):
         canvas.paste(image.resize((nw, nh), Image.LANCZOS), ((bw - nw) // 2, (bh - nh) // 2))
         return canvas, crop_needed, 'contain'
     scaled_w, scaled_h = width * scale, height * scale
-    if scaled_w > bw:                    # 그림이 상자보다 넓다 -> 폭을 줄이고 가운데 크롭
+    if scaled_w > bw:
         target_w = max(bw, scaled_w * (1.0 - COVER_DISTORT_LIMIT))
         resized = image.resize((max(bw, int(round(target_w))), bh), Image.LANCZOS)
         excess = resized.width - bw
@@ -686,7 +645,7 @@ def fill_box(image, box=BOX):
                 best, best_score = offset, candidate
         crop = excess / resized.width
         return resized.crop((best, 0, best + bw, bh)), crop, 'cover'
-    if scaled_h > bh:                    # 그림이 상자보다 세로로 길다 -> 높이를 줄이고 가운데 크롭
+    if scaled_h > bh:
         target_h = max(bh, scaled_h * (1.0 - COVER_DISTORT_LIMIT))
         resized = image.resize((bw, max(bh, int(round(target_h)))), Image.LANCZOS)
         excess = resized.height - bh
@@ -807,7 +766,6 @@ def normalize_banner_image(image):
             return None
         return _finalize_png8(rgba, alpha >= 128)
     if max(corners) < 128:
-        # 양자화 잔여 반투명 모서리(alpha 1..3): 불투명 픽셀을 침식하지 않고 PNG8 로 양자화한다.
         return _finalize_png8(rgba, alpha >= 128)
 
     rgb = rgba[:, :, :3]
@@ -833,7 +791,6 @@ def normalize_banner_image(image):
         bg = _flood_bg((diff <= 24) & (rgb.min(axis=2) >= 58), core)
         keep = ~bg
         if (rgb[225:238, 495:638].min(axis=2) < 55).sum() >= 50:
-            # 747 등 하단 프레임 바로 아래에 붙은 ©SQUARE ENIX 스탬프와 흰 테두리 보존
             badge = np.zeros((TARGET[1], TARGET[0]), dtype=bool)
             badge[220:237, 500:630] = (rgb[220:237, 500:630].min(axis=2) < 120)
             for _ in range(2):
@@ -848,7 +805,6 @@ def normalize_banner_image(image):
             keep |= badge
         return _finalize_png8(rgba, keep)
 
-    # 여백 없이 640x240 전체가 찬 그림은 표준 몸통 영역(608x208)에 맞춰 외곽 16px을 비운다.
     inner = image.convert('RGBA').resize(BOX, Image.LANCZOS)
     canvas = Image.new('RGBA', TARGET, (0, 0, 0, 0))
     canvas.paste(inner, (BOX_LEFT, BOX_TOP))
@@ -892,7 +848,6 @@ def overlay_silver_frame(image, plate_path=NAME_PLATE):
     out[ring, :3] = dummy_rgb[ring]
     out[ring, 3] = 255.0
 
-    # dummy 내부 남색(0,0,70) 위 무채색 문양·외곽선(alpha*fg + (1-alpha)*(0,0,70))에서 alpha 와 premult R 추출
     for y0, y1, x0, x1 in ((27, 75, 27, 75), (165, 213, 565, 613)):
         sub_d = dummy_rgb[y0:y1, x0:x1]
         sub_o = out[y0:y1, x0:x1, :3]
@@ -927,9 +882,7 @@ def compose_banner(image, box=BOX, target=TARGET):
     if mode != 'contain':
         inner = _seal_edges(inner)
     canvas = Image.new('RGBA', target, (0, 0, 0, 0))
-    canvas.paste(inner, (BOX_LEFT, BOX_TOP))   # 빈 캔버스라 RGBA(원본 알파 포함)가 그대로 복사된다
-    # 알파가 그라데이션인 PNG 는 256색 양자화에서 투명(0)이 1 등으로 뭉개져 바깥 여백이 불투명해진다.
-    # 그래서 255색으로 줄이고 팔레트의 마지막 칸(255)을 투명 전용으로 붙여 바깥을 그 인덱스로 칠한다.
+    canvas.paste(inner, (BOX_LEFT, BOX_TOP))
     keep = np.zeros((target[1], target[0]), dtype=bool)
     keep[BOX_TOP:BOX_TOP + BOX[1], BOX_LEFT:BOX_LEFT + BOX[0]] = True
     flat = _quantize_png8(canvas, keep)
@@ -1042,7 +995,7 @@ def allocate_standins(toc, reserved_names, reserved_sizes, images, name_areas,
     size_counts = collections.Counter(size for size, _cpk in toc.values())
     by_image, by_name = {}, {}
     taken = set()
-    pending = []                      # ('image', rel) / ('name', area) still needing a stand-in
+    pending = []
     reused = 0
     if not fresh:
         for rel in images:
@@ -1234,7 +1187,6 @@ def draw_name_banner(name_ko, dst):
         draw.text((center_x - (box[0] + box[2]) / 2.0, top - box[1]), line, font=font,
                   fill=(255, 255, 255, 255), stroke_width=stroke, stroke_fill=(10, 12, 30, 255))
         top += height + NAME_LINE_GAP
-    # 255색으로 줄이고 마지막 칸(255)을 투명 전용으로 쓴다(빈 판의 바깥 여백은 그대로 투명).
     flat = _quantize_png8(canvas, base_alpha >= 128)
     dst.parent.mkdir(parents=True, exist_ok=True)
     flat.save(dst, format='PNG', optimize=True)
@@ -1373,7 +1325,6 @@ def draw_custom_name_banner(spec, dst):
     canvas = base.copy()
 
     if spec.get('base'):
-        # 한국어 클린 베이스 우측 말풍선 아래 비워둔 전시 공간에 드랍 아이콘을 접지 배치한다.
         doors = spec.get('doors') or []
         if doors:
             for idx, dname in enumerate(doors):
@@ -1480,20 +1431,16 @@ def main():
     gacha = json.loads(BANNER_MAP.read_text(encoding='utf-8')).get('art') if BANNER_MAP.is_file() else {}
     gacha = gacha or {}
 
-    # 1) per-area intent: the JP CPK assignments the v4 rule already resolved (the live 188), then
-    # the Altema layer for every other served area. Deriving the 188 from v4 (not from the previous
-    # JSON) keeps a from-scratch regeneration identical.
     kept_banners = {}
     for area in sorted(served, key=int):
         banner, _category = choose((v4_areas.get(area) or {}).get('v4') or {}, toc)
         if banner != NEUTRAL:
             kept_banners[area] = banner
     kept_names = set(kept_banners.values())
-    # 1a) 원본 유지 목록: v4/알테마 판정과 무관하게 그 구역을 일판 CPK 원본 배너로 고정한다.
     original_rows = load_original_banners(args.originals)
     originals_applied = 0
     originals_not_served = 0
-    originals_not_in_toc = []          # (area, banner, name_jp): TOC 에 없어 덮어쓰지 않은 행
+    originals_not_in_toc = []
     for area, banner, name_jp in original_rows:
         if area not in served:
             originals_not_served += 1
@@ -1503,10 +1450,7 @@ def main():
             continue
         kept_banners[area] = banner
         originals_applied += 1
-    # 1a') 날짜만으로 원본이 붙은 구역은 v4 배정을 버리고 알테마(없으면 이름 배너)로 보낸다.
-    #      원본 유지 목록(--originals)에 있는 구역은 내리지 않는다.
     original_areas = {area for area, _b, _n in original_rows}
-    #      TSV 열: area / to(altema|name) / name_jp / note. to=name 이면 알테마도 건너뛰고 이름 배너로 보낸다.
     demoted = 0
     force_name = set()
     if args.demote and Path(args.demote).is_file():
@@ -1520,20 +1464,16 @@ def main():
                     demoted += 1
                 if to == 'name':
                     force_name.add(area)
-    # 직접 제작한 커스텀 배너(도전의 방·조각의 시련·야신 토멸전 등)는 원본 유지 목록보다 우선한다.
     for area in CUSTOM_NAME_SPECS:
         kept_banners.pop(area, None)
     print('demote %d areas from date-only JP banners, %d forced to name banners (%s)' % (
         demoted, len(force_name), args.demote))
-    # 원본 유지로 새로 예약된 배너 이름. 이 이름이 예전에 다른 그림의 대역이었으면 그 그림은
-    # reserved_names 때문에 재사용에 실패하고 새 대역을 받는다(allocate_standins).
     originals_new_names = set(kept_banners.values()) - kept_names
-    # 1b) 비배너 제외 목록: EXCLUDED_IMAGES 와 합집합으로 쓴다.
     extra_excluded = load_excluded_hashes(args.exclude_images)
     excluded_images = set(EXCLUDED_IMAGES) | extra_excluded
-    altema = {}                       # area -> {'image': rel, 'tier', 'altema_name'}
-    x_banners = load_x_banners(args.x_banners, args.x_dir)   # area -> file name
-    skipped = []                      # (area, name_jp, reason)
+    altema = {}
+    x_banners = load_x_banners(args.x_banners, args.x_dir)
+    skipped = []
     for area in sorted(served, key=int):
         if area in kept_banners or area in CUSTOM_NAME_SPECS:
             continue
@@ -1545,7 +1485,6 @@ def main():
             skipped.append((area, record.get('name_jp'), 'forced name banner (demote list)'))
             continue
         if area in x_banners:
-            # 트위터 공식 배너(이미 640x240 게임 규격)가 알테마 그림·이름판 강제보다 먼저다.
             altema[area] = {'image': X_PREFIX + x_banners[area], 'tier': 'twitter', 'altema_name': None}
             continue
         if area in ALTEMA_OVERRIDES:
@@ -1584,8 +1523,7 @@ def main():
         for row in skipped[:10]:
             print('  skip %s %s (%s)' % row)
 
-    # 2) convert one PNG per distinct image.
-    converted = {}                    # area-image rel -> output file name
+    converted = {}
     conversion_failures = []
     for rel in images:
         name = image_sha(rel) + '.png'
@@ -1594,17 +1532,14 @@ def main():
         if args.dry_run:
             continue
         if rel.startswith(GL_PREFIX):
-            # 영문판 예외·보강 배너도 640x240 외곽 투명 PNG8 규격으로 맞춘다.
             if not dst.is_file():
                 save_normalized_banner(gl_src(rel[len(GL_PREFIX):]), dst)
             continue
         if rel.startswith(X_PREFIX):
-            # 트위터 배너도 JPEG/비정규 PNG 를 640x240 외곽 투명 PNG8 로 맞춘다.
             if not dst.is_file():
                 save_normalized_banner(Path(args.x_dir) / rel[len(X_PREFIX):], dst)
             continue
         if args.reuse_banners:
-            # Keep the already composed PNG byte-for-byte; re-running ESRGAN would only reproduce it.
             if not dst.is_file():
                 conversion_failures.append((rel, 'composed banner missing: %s' % name))
                 converted.pop(rel, None)
@@ -1612,24 +1547,22 @@ def main():
         cached = (Path(args.esrgan_cache) / name) if args.esrgan_cache else None
         try:
             convert(IMG_DIR / rel, dst, upscaled=cached)
-        except Exception as exc:      # decode errors
+        except Exception as exc:
             conversion_failures.append((rel, '%s: %s' % (type(exc).__name__, exc)))
             converted.pop(rel, None)
-    # areas whose image failed to convert fall back to neutral
     for area in list(altema):
         if altema[area]['image'] not in converted:
             skipped.append((area, altema[area]['altema_name'], 'conversion failed'))
             altema.pop(area)
     unique_images = sorted(converted)
 
-    # 2b) 그림이 없는 구역: 일판 빈 판 위에 한국어 구역 이름을 그린 배너를 구역마다 하나 만든다.
     name_areas = [area for area in sorted(served, key=int)
                   if area not in kept_banners and area not in altema]
     name_sources, ko_table = load_ko_name_sources() if name_areas else ({}, {})
     names_ko = {}
-    untranslated = []                    # (area, name_jp): Japanese left as-is
-    prefix_hits = []                     # (area, name_jp): Korean came from a prefix match
-    suffix_removed = 0                   # names whose (배너)/(バナー) suffix was dropped
+    untranslated = []
+    prefix_hits = []
+    suffix_removed = 0
     for area in name_areas:
         name_jp = (v4_areas.get(area) or {}).get('name_jp')
         text, how, had_suffix = area_name_ko(name_jp, name_sources, ko_table)
@@ -1639,8 +1572,8 @@ def main():
             prefix_hits.append((area, name_jp))
         elif how == 'none':
             untranslated.append((area, name_jp))
-    name_files = {}                   # area -> output file name
-    name_meta = {}                    # area -> (그린 이름, 줄 수, 글자 크기)
+    name_files = {}
+    name_meta = {}
     name_failures = []
     for area in list(name_areas):
         out = 'name_%s.png' % area
@@ -1652,7 +1585,7 @@ def main():
                 name_meta[area] = draw_custom_name_banner(CUSTOM_NAME_SPECS[area], BANNER_DIR / out)
             else:
                 name_meta[area] = draw_name_banner(names_ko[area], BANNER_DIR / out)
-        except Exception as exc:      # font/plate problems: leave the area neutral
+        except Exception as exc:
             name_failures.append((area, '%s: %s' % (type(exc).__name__, exc)))
             name_files.pop(area, None)
             name_areas.remove(area)
@@ -1670,10 +1603,6 @@ def main():
             for area, name_jp in untranslated:
                 writer.writerow([area, name_jp])
 
-    # 3) one stand-in JP banner per distinct image (unique decoded byte size). Reserve every name
-    # another screen resolves directly (kept by_area values, seal room art, safety list) and every
-    # size a swap key would collide with (gacha feed, current map). 던전·구역 목록 아이콘도 같은
-    # 이유로 예약한다(그 파일 이름/크기가 대역이 되면 목록 그림이 다른 구역 배너로 바뀐다).
     icon_names = dungeon_icon_names()
     if not icon_names:
         print('WARN %s missing: dungeon/area icon names are NOT reserved' % MST_DECODED)
@@ -1690,8 +1619,6 @@ def main():
     for entry in gacha.values():
         if isinstance(entry.get('size'), int) and not str(entry.get('path') or '').startswith(DEVICE_REL):
             reserved_sizes.add(entry['size'])
-    # Reuse the previous run's stand-in for the same image/area so one added image cannot shift every
-    # later assignment; only new images/areas take a free name, images first then name plates.
     if args.fresh:
         reuse_images, reuse_names, previous_names = {}, {}, set()
         previous_by_area, previous_standins_set = {}, set()
@@ -1702,13 +1629,11 @@ def main():
         toc, reserved_names, reserved_sizes, unique_images, name_areas,
         reuse_images=reuse_images, reuse_names=reuse_names,
         used_names=previous_names, fresh=args.fresh)
-    # 원본 유지로 배너 이름이 예약되면서, 그 이름을 대역으로 쓰던 그림이 새 대역을 받은 수.
     displaced_images = 0
     if not args.fresh and originals_new_names:
         displaced_images = sum(1 for rel in unique_images
                                if reuse_images.get(rel) in originals_new_names)
 
-    # 4) compose the maps.
     by_area = {}
     art = {}
     categories = collections.Counter()
@@ -1739,9 +1664,6 @@ def main():
     if missing:
         raise SystemExit('banners missing from the JP CPK TOC: %r' % (missing,))
 
-    # Version stamp shared by the engine table (app.imy) and the device table (files/exvius): the
-    # engine prints it and jp_offline.js logs it, so a stale pair is visible in the logs at once.
-    # Same inputs -> same stamp; it does not feed back into the stand-in allocation.
     canonical = json.dumps({'by_area': by_area, 'art': art}, sort_keys=True)
     stamp = hashlib.sha1(canonical.encode('utf-8')).hexdigest()[:12]
 
@@ -1798,16 +1720,11 @@ def main():
                      and str(entry.get('global') or '').endswith('.png'))
     for key in removed:
         art_map.pop(key)
-    # Drop the previous generation first: the stand-in names are recomputed from the current inputs.
     for key in [k for k, v in art_map.items() if str(v.get('path') or '').startswith(DEVICE_REL)]:
         art_map.pop(key)
-    # Generated banners: the Frida feeder (build/frida/jp_offline.js) keys Image::initWithImageData
-    # by decoded byte size, so the entry needs the stand-in size and the on-device path.
     for name, entry in art.items():
         if 'path' in entry:
             art_map[name] = {'global': name, 'path': entry['path'], 'size': entry['size']}
-    # Keep every other top-level key (build/make_jp_banners.py owns `art` entries for gacha art; it
-    # rewrites this file from its own feed, and only this generator adds `stamp`).
     banners['art'] = art_map
     banners['stamp'] = stamp
     BANNER_MAP.write_text(json.dumps(banners, ensure_ascii=False, indent=0, sort_keys=True),
@@ -1837,8 +1754,6 @@ def main():
     print('removed English event stand-ins from %s: %d (left %d)' % (
         BANNER_MAP.name, len(removed), len(art_map)))
 
-    # jp_art_dims.json (build/make_jp_art_dims.py) must cover every stand-in in the map just written;
-    # it reads jp_banner_art.json + the JP TOC + the decrypted static tree (no network).
     dims = subprocess.run([sys.executable, '-I', '-X', 'utf8',
                            str(ROOT / 'build/make_jp_art_dims.py')], cwd=str(ROOT))
     if dims.returncode:

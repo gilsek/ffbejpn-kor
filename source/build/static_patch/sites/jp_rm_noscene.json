@@ -1,6 +1,4 @@
 [
-  {"handler": "rm_noscene_ctor", "symbol": "_ZN8MapSceneC1Ev", "kind": "attach",
-   "note": "jp_rm_noscene.js:14 remember the map scene pointer, reset frame count"},
-  {"handler": "rm_noscene_update", "symbol": "_ZN8MapScene11updateEventEv", "kind": "replace",
-   "note": "jp_rm_noscene.js:15-27 onLeave: after 45 frames on that scene, if the mission is in EXVKR_RM_NOSCENE, changeSceneWithSceneID(this, 13009, false)"}
+  {"handler": "rm_noscene_ctor", "symbol": "_ZN8MapSceneC1Ev", "kind": "attach"},
+  {"handler": "rm_noscene_update", "symbol": "_ZN8MapScene11updateEventEv", "kind": "replace"}
 ]

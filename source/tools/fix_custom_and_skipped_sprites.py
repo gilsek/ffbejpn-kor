@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""Fix previously modified sprites (custom/ and gmarket_footer) skipped by earlier passes.
-
-Covers 43 sprites:
-  - Part 1 (14): battle_* baked buttons via AI 4x4 grid `p2_custom_01` + safe border/icon locks
-  - Part 2 (17): `offline_btnDiamondM_bgswitch_on.png` via Crisp Diamond synth + 16 footer icons via AI 4x4 grid `p2_custom_02`
-  - Part 3 (12): Quest / Memory / Campaign / Offline text labels via 4x supersampled vector synth from CPK JP originals
-
-Writes fixed PNGs to translations/ui-ko/sprites/labels/ (pinned in labels_manifest.json)
-and updates matching filenames in translations/ui-ko/sprites/custom/ after backing up originals.
-"""
 
 from __future__ import annotations
 
@@ -143,7 +133,6 @@ GRID_SPECS: list[tuple[str, int, int, str, list[str]]] = [
 
 
 def backup_existing_broken_files() -> None:
-    """Snapshot the pre-fix custom/ and labels/ versions once for before/after comparison."""
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     for fn in ALL_43:
         bak = BACKUP_DIR / fn
@@ -157,7 +146,6 @@ def backup_existing_broken_files() -> None:
 
 
 def extract_cpk_jp_originals() -> dict[str, Image.Image]:
-    """Extract untouched JP originals for Part 3 labels from resources.cpk into JP_CPK_DIR."""
     JP_CPK_DIR.mkdir(parents=True, exist_ok=True)
     need = set(PART3_LOCAL_12)
     cached: dict[str, Image.Image] = {}
@@ -215,7 +203,6 @@ def resolve_jp(fn: str, cat_by_name: dict) -> Image.Image:
 
 
 def save_and_pin(manifest: dict, fn: str, im: Image.Image, ko_text: str, origin: str) -> None:
-    """Write sprite to labels/, update manifest entry, and sync custom/ if already present there."""
     LABELS_DIR.mkdir(parents=True, exist_ok=True)
     dst_lbl = LABELS_DIR / fn
     im.save(dst_lbl)
@@ -269,12 +256,9 @@ def _trim_alpha_bbox(im: Image.Image, thresh: int = 16) -> Image.Image:
 
 
 def synthesize_part3_and_diamond(cat_by_name: dict, manifest: dict) -> None:
-    """Synthesize offline_btnDiamondM_bgswitch_on + all 12 Part 3 vector labels at 4x."""
-    # 1. Diamond button: offline_btnDiamondM_bgswitch_on.png (112x112)
     fn_dia = DIAMOND_1[0]
     jp_dia = resolve_jp(fn_dia, cat_by_name)
     res_dia = P1._build_crisp_diamond_sprite(fn_dia, jp_dia, "배경\n전환")
-    # Re-center slightly tighter inside 112x112 diamond lower triangle
     arr_d = np.array(jp_dia.convert("RGBA"))
     a = arr_d[:, :, 3].copy()
     cy = max(((y, (a[y, :] > 20).sum()) for y in range(28, 68)), key=lambda x: x[1])[0]
@@ -309,7 +293,6 @@ def synthesize_part3_and_diamond(cat_by_name: dict, manifest: dict) -> None:
     base_dia.alpha_composite(txt_dia, (0, 54))
     save_and_pin(manifest, fn_dia, base_dia, "배경 전환", "custom_diamond_vector")
 
-    # 2. Warning labels: keep warning triangle flush with KO text (no awkward horizontal gap)
     jp_nc = resolve_jp("quest_nocontinue.png", cat_by_name)
     tri_nc = _trim_alpha_bbox(jp_nc.crop((0, 0, 22, 24)), thresh=12)
     txt_nc = _trim_alpha_bbox(_render_crisp_text(
@@ -323,7 +306,6 @@ def synthesize_part3_and_diamond(cat_by_name: dict, manifest: dict) -> None:
     out_nc.alpha_composite(txt_nc, (2 + tri_nc.width + 2, (24 - txt_nc.height) // 2))
     save_and_pin(manifest, "quest_nocontinue.png", out_nc, "컨티뉴 불가", "custom_vector_4x")
 
-    # 3. quest_required_items.png (144x24): center [yellow warning triangle + '아이템 필요']
     jp_ri = resolve_jp("quest_required_items.png", cat_by_name)
     tri_ri = _trim_alpha_bbox(jp_ri.crop((14, 0, 35, 24)), thresh=12)
     txt_ri = _trim_alpha_bbox(_render_crisp_text(
@@ -339,7 +321,6 @@ def synthesize_part3_and_diamond(cat_by_name: dict, manifest: dict) -> None:
     out_ri.alpha_composite(txt_ri, (x_ri0 + tri_ri.width + 2, (24 - txt_ri.height) // 2))
     save_and_pin(manifest, "quest_required_items.png", out_ri, "아이템 필요", "custom_vector_4x")
 
-    # 4. quest_unit_limit.png (176x24): flush warning triangle + '유닛 제한 퀘스트'
     jp_ul = resolve_jp("quest_unit_limit.png", cat_by_name)
     tri_ul = _trim_alpha_bbox(jp_ul.crop((0, 0, 26, 24)), thresh=12)
     txt_ul = _trim_alpha_bbox(_render_crisp_text(
@@ -353,7 +334,6 @@ def synthesize_part3_and_diamond(cat_by_name: dict, manifest: dict) -> None:
     out_ul.alpha_composite(txt_ul, (5 + tri_ul.width + 2, (24 - txt_ul.height) // 2))
     save_and_pin(manifest, "quest_unit_limit.png", out_ul, "유닛 제한 퀘스트", "custom_vector_4x")
 
-    # 5. quest_required.png (52x34): keep yellow rounded outer border & fill inner dark box
     jp_qr = resolve_jp("quest_required.png", cat_by_name)
     qr_arr = np.array(jp_qr)
     qr_arr[7:27, 8:44] = np.array([0, 0, 0, 204], dtype=np.uint8)
@@ -367,7 +347,6 @@ def synthesize_part3_and_diamond(cat_by_name: dict, manifest: dict) -> None:
     out_qr.alpha_composite(txt_qr, (6, 6))
     save_and_pin(manifest, "quest_required.png", out_qr, "필요", "custom_vector_4x")
 
-    # 6. campaign_stamina.png (36x24): fiery gold->orange gradient + dark brown outline
     txt_cs = _render_crisp_text(
         "체력", 36, 24,
         font_px=14.5, top_rgb=(255, 224, 120), bot_rgb=(246, 106, 32),
@@ -376,7 +355,6 @@ def synthesize_part3_and_diamond(cat_by_name: dict, manifest: dict) -> None:
     )
     save_and_pin(manifest, "campaign_stamina.png", txt_cs, "체력", "custom_vector_4x")
 
-    # 7. Ice-cyan series: memory_plate_battle (48x24), quest_stamina (72x22), quest_stamina_large (80x32)
     for fn, ko, fpx, spx in [
         ("memory_plate_battle.png", "배틀", 15.0, 1.8),
         ("quest_stamina.png", "소비 체력", 14.2, 1.8),
@@ -391,7 +369,6 @@ def synthesize_part3_and_diamond(cat_by_name: dict, manifest: dict) -> None:
         )
         save_and_pin(manifest, fn, im_out, ko, "custom_vector_4x")
 
-    # 8. Left-aligned crisp white memory flags: memory_plate_battle_n/y (36x16)
     for fn, ko in [
         ("memory_plate_battle_n.png", "없음"),
         ("memory_plate_battle_y.png", "있음"),
@@ -406,7 +383,6 @@ def synthesize_part3_and_diamond(cat_by_name: dict, manifest: dict) -> None:
         out_m.alpha_composite(txt_m, (2, max(0, (16 - txt_m.height) // 2)))
         save_and_pin(manifest, fn, out_m, ko, "custom_vector_4x")
 
-    # 9. Chunky bold offline labels: offline_txtlabel_homedecorate/remove (192x36)
     for fn, ko in [
         ("offline_txtlabel_homedecorate.png", "홈에 장식하기"),
         ("offline_txtlabel_remove.png", "홈에서 해제하기"),
@@ -440,11 +416,9 @@ def prepare_all() -> None:
     catalog, cat_by_name, manifest, _, _ = R.load_lookups()
     GRIDS_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Synthesize & pin the 13 local vector/diamond items right away
     synthesize_part3_and_diamond(cat_by_name, manifest)
     MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    # Prepare the two 4x4 AI grids
     for sheet_id, cols, rows, grp, items in GRID_SPECS:
         cell_w = CANVAS_W // cols
         cell_h = CANVAS_H // rows
@@ -534,7 +508,6 @@ def extract_custom_sprite(
     if group == "battle":
         crop = Image.fromarray(cell_rgb[py : py + nh, px : px + nw]).resize((jp_w, jp_h), Image.Resampling.LANCZOS).convert("RGBA")
         arr = np.array(crop)
-        # Lock safe icon + outer frame zones pixel-for-pixel from JP original
         mask_jp = np.zeros((jp_h, jp_w), dtype=bool)
         if fn.startswith("battle_list_return_"):
             mask_jp[:84, :] = True
@@ -553,7 +526,6 @@ def extract_custom_sprite(
         arr[:, :, 3] = jp_arr[:, :, 3]
         return Image.fromarray(arr, "RGBA")
 
-    # Footer icon_caption (100x100): lock upper 56% JP alpha & icon, extract bottom 44% cleanly without JP ghosts
     ch, cw = cell_rgb.shape[:2]
     border_pixels = np.concatenate([
         cell_rgb[:10, :40].reshape(-1, 3),
@@ -622,7 +594,6 @@ def extract_custom_sprite(
     in_arr = np.array(cap_in_rz)
     use_h = min(jp_h - cut_y, in_arr.shape[0])
 
-    # Keep exact JP pixels above cut_y (no AI halo drift on upper icon), clean AI caption below cut_y
     base_arr[:cut_y, :, :] = jp_arr[:cut_y, :, :]
     base_arr[cut_y : cut_y + use_h, :, :] = in_arr[:use_h, :, :]
     if cut_y + use_h < jp_h:
@@ -668,7 +639,6 @@ def slice_completed() -> None:
 
 
 def render_comparison_sheet() -> Path:
-    """Render 3-column comparison: JP Original | Old Broken Custom/Skipped | New Fixed KO."""
     _, cat_by_name, _, _, _ = R.load_lookups()
     cols = 2
     card_w = 1040

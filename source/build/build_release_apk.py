@@ -108,7 +108,7 @@ def sign_set(stage, out_dir, release_password):
     """Sign the single universal APK (no split set) and drop it in out_dir as ExviusKR-<version>.apk."""
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in sorted(out_dir.glob('*.apk')) + sorted(out_dir.glob('*.idsig')):
-        old.unlink()   # a previous split set must not sit next to the universal APK
+        old.unlink()
         print('removed stale:', old.name, flush=True)
     apk = stage / 'base.apk'
     if not apk.is_file():
@@ -137,7 +137,6 @@ def sign_set(stage, out_dir, release_password):
 def read_manifest(base_apk):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        # -s (skip dex) but decode resources so AndroidManifest.xml comes out as text.
         run(['java', '-jar', B.APKTOOL, 'd', '-s', '-f', '-o', tmp / 'dec', base_apk])
         manifest = ET.parse(tmp / 'dec/AndroidManifest.xml').getroot()
         yml = (tmp / 'dec/apktool.yml').read_text(encoding='utf-8')
@@ -174,9 +173,6 @@ def check(apk, expected):
             name = info.filename
             if not name.lower().endswith(('.dex', '.so', '.xml')):
                 continue
-            # libexvkr.so keeps the dev-app fallback (/data/local/tmp/ffbe/), but common.c uses it only when the
-            # files dir is the dev package's (/data/data/com.exvius.jpkorean.app/files/), so it is dead code in
-            # the release package. Everything else must not point at /data/local/tmp.
             if name == static_shim:
                 continue
             if b'/data/local/tmp' in archive.read(name):
@@ -185,14 +181,11 @@ def check(apk, expected):
         if not libs:
             errors.append('lib/arm64-v8a/ is missing from the universal APK')
         for info in libs:
-            # extractNativeLibs="false" + 16 KB pages: the .so entries must be uncompressed.
             if info.compress_type != zipfile.ZIP_STORED:
                 errors.append(f'{info.filename} is compressed, expected ZIP_STORED')
         value = manifest_debuggable(archive.read('AndroidManifest.xml'))
         if value is not None:
             errors.append(f'android:debuggable={value} is still present')
-        # The original split must still hold the untouched JP 11.0.0 libgame.so; the result must hold the
-        # static-patched libgame.so and the libexvkr.so shim that patch_apk_unsigned() built from it.
         orig = B.OUT / 'orig/split_config.arm64_v8a.apk'
         try:
             if sha256_zip_entry(orig, 'lib/arm64-v8a/libgame.so') != SP.LIBGAME_SHA256:
@@ -206,7 +199,6 @@ def check(apk, expected):
                 errors.append('libexvkr.so does not match the static patch build')
         except KeyError as exc:
             errors.append(f'static patch library missing: {exc}')
-        # The distribution APK ships no Frida Gadget at all: no libexviustest* entry and no provider class.
         gadget = sorted(n for n in archive.namelist() if 'libexviustest' in n)
         if gadget:
             errors.append('Frida gadget files are still in the APK: ' + ', '.join(gadget))
@@ -244,7 +236,6 @@ def check(apk, expected):
         errors.append(f'versionCode is {code.group(1) if code else "?"}, expected {B.RELEASE_VERSION_CODE}')
     if not name or name.group(1) != B.RELEASE_VERSION_NAME:
         errors.append(f'versionName is {name.group(1) if name else "?"}, expected {B.RELEASE_VERSION_NAME}')
-    # Badging: package / version / label / no split types / arm64 native code.
     badging = subprocess.run([str(SDK / 'aapt2.exe'), 'dump', 'badging', str(apk)],
                              capture_output=True, check=True)
     text = badging.stdout.decode('utf-8', 'replace')
@@ -279,7 +270,6 @@ def check(apk, expected):
 
 
 def main():
-    # The release bundle must leave out the Frida scripts that libgame.so now carries (ported.txt).
     os.environ['EXVIUS_STATIC_PATCH'] = '1'
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest-url')
@@ -291,6 +281,8 @@ def main():
     release = bool(password)
     out_dir = args.out or (RELEASE_DIR / (VERSION if release else VERSION + '-debugkey'))
     cleartext = any(v and v.startswith('http://') for v in (args.manifest_url, args.assets_prefix))
+
+    run([sys.executable, '-I', '-X', 'utf8', str(BUILD / 'make_jp_rm_noscene.py'), '--check'])
 
     if not args.skip_build:
         cmd = [sys.executable, '-I', str(BUILD / 'jp_offline_build.py'), '--release']
@@ -309,13 +301,10 @@ def main():
         shutil.rmtree(stage)
     run([sys.executable, '-I', '-X', 'utf8', str(BUILD / 'patch_jp_fast_decode.py'),
          '--source', DIST, '--out', stage])
-    # patch_jp_fast_decode copies split_*.apk verbatim; a distribution stage is base-only.
     for stale in sorted(stage.glob('split_*.apk')):
         stale.unlink()
         print('removed stale stage split:', stale.name, flush=True)
 
-    # Static patch: replace libgame.so in the single base APK and add the libexvkr.so shim. Signed afterwards by
-    # sign_set (strip signature + zipalign -P 16 + apksigner), so build it unsigned here.
     base = stage / 'base.apk'
     patched = stage / 'base.static.apk'
     expected = SP.patch_apk_unsigned(base, patched)

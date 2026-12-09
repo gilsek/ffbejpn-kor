@@ -1,14 +1,3 @@
-"""4필드 전투 대사(battle_gt_tail) 검수 보정 + 저장소 반영.
-
-python -I -X utf8 translations/battle-ko/tail_fixes.py            # 보정만
-python -I -X utf8 translations/battle-ko/tail_fixes.py --publish  # gt_output/tail_*.json + manifest.json 병합
-
-2026-11-13 하이쿠 검수(build/out/battle_gt_tail/review/haiku_review_*.tsv)에서 채택한 것:
-- 원문에 해당 일본어가 있을 때만 바꾸는 표기 통일(기존 전투 번역·이름표 기준)
-- 개별 오역·줄바꿈·일본어 잔존 보정
-- 한글 뒤에 남은 장음 기호 ー → ~
-화자 이름(name)은 이름 치환표 몫이라 여기서 다루지 않는다.
-"""
 import argparse
 import json
 from pathlib import Path
@@ -16,7 +5,6 @@ import re
 import shutil
 
 ROOT = Path(__file__).resolve().parents[2]
-# (원문에 있어야 하는 일본어, 잘못된 표기, 통일 표기)
 TERMS = [
     ('アルドール', '아르도르', '알도르'), ('ミド', '미도', '미드'), ('コラール', '콜라르', '코랄'),
     ('まるボン', '마루봉', '동글봄'), ('モルボル', '몰보르', '몰볼'), ('虚無', '공허', '허무'),
@@ -26,7 +14,6 @@ TERMS = [
     ('ロカちゃん', '로카 양', '로카짱'), ('ブルース', '블루스', '브루스'), ('魔物', '몬스터', '마물'),
     ('十六闘星', '십육투성', '16투성'),
 ]
-# ffbe_id 끝 6자리 → (예상 번역, 보정 번역)
 FIXES = {
     '601d11': ('오케이, 맡겨!\n데이지! 업어 줘!', '오케이, 맡겨!\n데이지! 업어 드려!'),
     '22212b': ('엘마티르.\n가능한 한 검체는 무상으로 확보해 줘.', '엘마티르.\n가능한 한 검체는 상처 없이 확보해 줘.'),

@@ -1,10 +1,3 @@
-"""Re-package a (split) APK under a new applicationId so it installs beside the original.
-
-Patches binary AndroidManifest.xml string pool (package attr, custom permission, provider authorities) and the
-ResTable package name in resources.arsc, then writes an unsigned zip (zipalign + apksigner done by the caller).
-Class names inside the manifest are left alone: the dex classes keep their original package.
-usage: rename_package.py <in.apk> <out.apk> <old.pkg> <new.pkg> [versionCode]   (new must be the same length as old)
-"""
 import struct, sys, zipfile
 
 RENAME_SUFFIXES = ('.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION', '.firebaseinitprovider',
@@ -18,7 +11,7 @@ def read_pool(d, off):
     for o in offs:
         p = off + sstart + o
         if utf8:
-            c = d[p]; p += 2 if c & 0x80 else 1            # char count (unused)
+            c = d[p]; p += 2 if c & 0x80 else 1
             l = d[p]
             if l & 0x80: ln = ((l & 0x7f) << 8) | d[p + 1]; p += 2
             else: ln = l; p += 1
@@ -61,7 +54,6 @@ def patch_arsc(d, old, new):
     return d.replace(o16 + b'\0\0', n16 + b'\0\0', 1), d.count(o16)
 
 def set_version_code(d, code):
-    """Set <manifest android:versionCode> in a binary AndroidManifest.xml (splits must match the base)."""
     strs, _, psize = read_pool(d, 8)
     names = {i for i, s in enumerate(strs) if s == 'versionCode'}
     manifest = {i for i, s in enumerate(strs) if s == 'manifest'}
@@ -92,7 +84,7 @@ def get_version_code(d):
                 a = off + 16 + attr_start + k * attr_size
                 if struct.unpack_from('<I', d, a + 4)[0] in names:
                     return struct.unpack_from('<I', d, a + 16)[0]
-            return None   # only the root <manifest> element carries it
+            return None
         off += size
     return None
 

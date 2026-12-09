@@ -1,7 +1,3 @@
-// 읽기 전용 진단: 차원의 틈새(GateScene::setLayoutList) 탭 필터가 비교하는 값을 기록한다.
-// 0x1bdd904: `ldr w9,[sp,#0xb0]; cmp w9,w8` -- [sp+0xb0] = 현재 탭의 필터 값, w8 = 행의 qnUhs32P(+0x28).
-// 0x1bdd6d8: `ldr w9,[x21]` -- x21 = 선택된 메인 탭 인덱스 포인터.
-// libgame.so sha256 54ef0fe9a5c16025... 기준 오프셋. 로그 태그는 jp_offline.js의 note()를 쓴다.
 (function () {
   const seen = {};
   let flushAt = 0;
@@ -21,7 +17,6 @@
     Interceptor.attach(m.base.add(0x1bdd6d8), function () {
       try { const idx = this.context.x21.readS32(); const k = 'main=' + idx; seen[k] = (seen[k] || 0) + 1; } catch (e) {}
     });
-    // 0x1bdd810: x25 = AreaMst of the area entering the loop, areaId at +0x88 (GateScene::touchEnded reads the same).
     const WATCH = { 5040: 1, 5050: 1, 5060: 1, 6080: 1, 4821: 1 };
     let entered = 0;
     Interceptor.attach(m.base.add(0x1bdd810), function () {
@@ -31,7 +26,6 @@
         if (WATCH[area]) { const k = 'in=' + area; seen[k] = (seen[k] || 0) + 1; }
       } catch (e) {}
     });
-    // 0x1bdd904: x27 = SpDungeonCondMst (null -> row tab 0), w8 = its qnUhs32P (+0x28), [sp+0xb0] = tab filter.
     Interceptor.attach(m.base.add(0x1bdd904), function () {
       try {
         const want = this.context.sp.add(0xb0).readS32();
@@ -44,8 +38,7 @@
       flush(false);
     });
     setInterval(() => { if (entered) { note('GATE_TAB_TRACE entered ' + entered); entered = 0; } }, 3000);
-    // 시험용(2026-11-13): RmAreaScene 크래시(Texture2D::getContentSize this=null) 원인 그림 찾기.
-    function stdStr(p) {  // libc++ std::string
+    function stdStr(p) {
       try { const f = p.readU8(); if ((f & 1) === 0) return p.add(1).readUtf8String(f >> 1);
         return p.add(16).readPointer().readUtf8String(p.add(8).readU64().toNumber()); } catch (e) { return '?'; }
     }
@@ -61,7 +54,6 @@
     const frame = sym('_ZN7cocos2d16SpriteFrameCache20getSpriteFrameByNameERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE');
     if (frame) Interceptor.attach(frame, { onEnter(a) { this.n = stdStr(a[1]); }, onLeave(r) {
       if (r.isNull()) { note('IMG_MISS frame ' + this.n); remember('fmiss:' + this.n); } } });
-    // 지도 그림 로더(이름 없음 0x15a2794: CRI 래퍼, x1=std::string 파일명)와 setLayoutAreaMap의 구역 id(+0x9c).
     Interceptor.attach(m.base.add(0x15a2794), { onEnter(a) { this.n = stdStr(a[1]); }, onLeave(r) {
       remember('L:' + this.n + (r.isNull() ? '=NULL' : ''));
       if (r.isNull()) note('IMG_MISS loader ' + this.n); } });

@@ -1,13 +1,3 @@
-"""Generate build/engine_overlay/jp_collapsed_missions.json for Vortex events.
-
-Identifies daily/repeated duplicate missions inside Vortex event archive dungeons
-(`jp_event_groups.json['areas']`, excluding Story Digest 650 and separate-reward
-FFVII AC prism quests 3056) and collapses missions that share an identical enemy
-composition down to the first representative mission in file order.
-
-Usage:
-    python -I -X utf8 build/make_jp_collapsed_missions.py
-"""
 from __future__ import annotations
 
 import json
@@ -26,9 +16,6 @@ NAME_SIG_DUNGEONS = {'30101', '30201', '31101'}
 DATE_SUFFIX_RE = re.compile(
     r'([\s\u3000]*[\(（]?\d{1,2}/\d{1,2}[\)）]?|[\s\u3000]*\d+日目|[\s\u3000]*あと\d+日)$'
 )
-# 挑戦の間 (902..905, 237 missions each -> 17/17/11/11): keep unique Door Pot tiers (HP/SPR in 902, MP/MAG
-# in 903, ATK in 904, DEF in 905; drop 9040107..112 HP and 9050107..112 MAG duplicates) plus the best
-# 2x Red Star Quartz rotation (378..382). Map the 892 dropped rotations to the matching difficulty tier.
 CHALLENGE_HALL_KEEP = {
     '90201': {f'9020{i}' for i in range(101, 113)} | {f'9020{i}' for i in range(378, 383)},
     '90301': {f'9030{i}' for i in range(101, 113)} | {f'9030{i}' for i in range(378, 383)},
@@ -87,7 +74,6 @@ def build_mission_enemies() -> tuple[dict[str, set[str]], dict[str, str]]:
 
 
 def primary_area_missions(dungeons: list[dict], missions: list[dict], areas: set[str]) -> set[str]:
-    """Mirror ffbe_player._event_area_facts() to verify no primary mission is dropped."""
     by_dungeon: dict[str, str] = {}
     for row in missions:
         mid = str(row.get('qo3PECw6') or '')
@@ -227,8 +213,6 @@ def main() -> None:
         if dropped_here:
             collapsed_dungeons += 1
 
-    # Additional identical-mission chains (228, 3021, 6040, 6041, 708, ...), guarded against
-    # breaking any kept mission's juA0Z4m7 clear switch dependency.
     missing_before = missing_prereq_switches(missions, set(drop_to_keep))
     cand_drop: dict[str, str] = {}
     cand_dids: dict[str, str] = {}

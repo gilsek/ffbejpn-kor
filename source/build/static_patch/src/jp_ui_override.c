@@ -1,17 +1,3 @@
-// Hooks moved from build/frida/jp_ui_override.js (all) + build/frida/jp_offline.js:339-472 (banner art) into the
-// static patch. See docs/plans/static-port/jp_ui_override.md.
-//
-// Korean replacements for single UI images inside downloaded CPKs (2026-11-10). Images such as homeBanner_02.png
-// (home bottom banner) are not in the APK atlases: the client finds them by bare name with criFsBinder_Find in a
-// downloaded CPK where every file is encrypted with its own key stream. Instead of re-encrypting the CPK, the decoded
-// PNG is swapped at cocos2d::Image::initWithImageData: when criFsBinder_Find resolves a name listed in
-// exvkr_ui_ko_dir()/index.txt, its extract size is remembered, and the next decode of exactly that many bytes gets
-// <ui_ko>/<name> instead (device check 2026-11-10: the decode follows the find directly, decoded length ==
-// CriFsBinderFileInfo.extract_size). Files: translations/ui-ko/sprites/campaign_ui/, pushed by
-// build/deploy_ko_ui_override.py.
-//
-// The banner-art half (jp_offline.js:339-472) lives in jp_ui_override_art.c; both halves share the
-// Image::initWithImageData and criFsBinder_Find handlers because a symbol can only be hooked once.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,12 +13,10 @@
 #include "exvkr.h"
 #include "exvkr_sites.h"
 
-// jp_ui_override_art.c
-void uiovr_art_note_find(const char *base);                     // criFsBinder_Find onEnter: remember the requested name
-void uiovr_art_note_found(int64_t size, const char *base);      // criFsBinder_Find onLeave: remember resolved (size, name)
-int uiovr_art_decode(exvkr_ctx *c, int n);                      // Image::initWithImageData onEnter: swap in a Global banner PNG
+void uiovr_art_note_find(const char *base);
+void uiovr_art_note_found(int64_t size, const char *base);
+int uiovr_art_decode(exvkr_ctx *c, int n);
 
-// ---- safe game-memory access -------------------------------------------------------------------------------
 static size_t page_size(void) {
   static size_t p;
   if (!p) p = (size_t)sysconf(_SC_PAGESIZE);
@@ -60,7 +44,6 @@ static int mem_ok(const void *p, size_t n) {
   return 1;
 }
 
-// Frida readUtf8String() equivalent: a bounded, mapped-page-checked copy of a game string.
 static int safe_str(const char *p, char *out, size_t cap) {
   size_t pg = page_size();
   size_t i = 0;
@@ -79,9 +62,8 @@ static int safe_str(const char *p, char *out, size_t cap) {
   return i > 0;
 }
 
-// ---- ui_ko image set ---------------------------------------------------------------------------------------
 #define UK_NAME_MAX 128
-#define UK_NAMES_MAX 2048  // 1024 → 2048 (2026-12-01): 기존 270 + 던전 817 + 가챠 158 = 1,245장 수용
+#define UK_NAMES_MAX 2048
 #define UK_PEND_MAX 16
 #define UK_CACHE_MAX_FILES 256
 #define UK_CACHE_MAX_BYTES (16u * 1024u * 1024u)
@@ -90,20 +72,14 @@ static int safe_str(const char *p, char *out, size_t cap) {
 
 static char g_uiko_names[UK_NAMES_MAX][UK_NAME_MAX];
 static int g_uiko_n;
-static int g_uiko_state;  // 0 = not read, 1 = installed, -1 = no index.txt
+static int g_uiko_state;
 
-// Guards g_uiko_names/g_uiko_n/g_uiko_state, g_pend and g_ucache against uiovr_uiko_reset.
 static pthread_mutex_t g_uiko_lock = PTHREAD_MUTEX_INITIALIZER;
 
 typedef struct { int64_t size; char name[UK_NAME_MAX]; } uiko_pend;
 static uiko_pend g_pend[UK_PEND_MAX];
 static int g_pend_n;
 
-// Ambiguous-size guard (2026-12-06): the pending map is keyed by extract_size only, so a non-ui_ko
-// criFsBinder_Find that resolves to size S followed by a ui_ko Find of the same size S is unfixable by looking at
-// the last Find — the decode may be either file. Remember recent non-ui_ko Find sizes and refuse the ui_ko swap
-// while the collision is unconsumed. An entry clears when size S is decoded (that ends the Find -> decode cycle)
-// or when 32 newer non-ui_ko finds evict it.
 #define UK_AMB_MAX 32
 static int64_t g_amb_sizes[UK_AMB_MAX];
 static int g_amb_n;
@@ -117,7 +93,6 @@ static int uiko_name_cmp(const void *a, const void *b) {
   return strcmp((const char *)a, (const char *)b);
 }
 
-// Helpers below are called with g_uiko_lock held.
 static int uiko_amb_has(int64_t size) {
   for (int i = 0; i < g_amb_n; i++)
     if (g_amb_sizes[i] == size) return 1;
@@ -208,9 +183,6 @@ static int uiko_has(const char *name) {
   return hit;
 }
 
-// pending: extract size -> name, as the Frida Map (one Find licenses one decode of that exact length).
-// A size that also showed up as a non-ui_ko Find before this one is refused: the following decode of that length
-// may belong to the other file (non-ui_ko B(S) -> ui_ko A(S) -> decode B(S) must not be fed A's Korean image).
 static void uiko_pending_add(int64_t size, const char *name) {
   pthread_mutex_lock(&g_uiko_lock);
   if (uiko_amb_has(size)) {
@@ -230,7 +202,7 @@ static void uiko_pending_add(int64_t size, const char *name) {
     pthread_mutex_unlock(&g_uiko_lock);
     return;
   }
-  if (g_pend_n >= UK_PEND_MAX) {  // drop the oldest
+  if (g_pend_n >= UK_PEND_MAX) {
     memmove(&g_pend[0], &g_pend[1], (UK_PEND_MAX - 1) * sizeof g_pend[0]);
     g_pend_n = UK_PEND_MAX - 1;
   }
@@ -255,8 +227,6 @@ static int uiko_pending_take(int n, char *out, size_t cap) {
   return hit;
 }
 
-// Non-ui_ko Find of this exact extract_size: drop any stale ui_ko entry for it and remember the length as
-// non-ui_ko-owned until the decode of that size runs (see the ambiguous-size guard above).
 static void uiko_pending_nonuiko(int64_t size) {
   pthread_mutex_lock(&g_uiko_lock);
   for (int i = 0; i < g_pend_n; i++) {
@@ -265,11 +235,10 @@ static void uiko_pending_nonuiko(int64_t size) {
     g_pend_n--;
     break;
   }
-  uiko_amb_add(size);  // a non-ui_ko file owns this length until it is decoded
+  uiko_amb_add(size);
   pthread_mutex_unlock(&g_uiko_lock);
 }
 
-// A decode of exactly this many bytes ends the Find -> decode cycle for that extract size.
 static void uiko_decode_done(int64_t size) {
   pthread_mutex_lock(&g_uiko_lock);
   uiko_amb_clear(size);
@@ -301,7 +270,7 @@ static const uiko_file *uiko_file_get(const char *name) {
   if (g_ucache_n >= g_ucache_cap) {
     int nc = g_ucache_cap ? g_ucache_cap * 2 : 8;
     uiko_file *nd = (uiko_file *)realloc(g_ucache, (size_t)nc * sizeof *nd);
-    if (!nd) { free(buf); goto done; }  // never hand out a buffer we could not track
+    if (!nd) { free(buf); goto done; }
     g_ucache = nd;
     g_ucache_cap = nc;
   }
@@ -316,14 +285,9 @@ done:
   return found;
 }
 
-// Drop every cached ui_ko table/image so the next game thread reloads from freshly installed files. Called by
-// the iOS updater after a data-pack install. This is at most one time per app run, but the native cocos/render
-// threads may still hold pointers returned earlier by uiko_file_get (g_ucache / g_ucache[i].buf). Freeing them
-// here would be a use-after-free, so intentionally leak these small one-shot allocations and only drop the
-// index/counters: the next lookup repopulates from the freshly installed files.
 void uiovr_uiko_reset(void) {
   pthread_mutex_lock(&g_uiko_lock);
-  g_ucache = NULL;  // not freed on purpose (see note above): holding threads keep a valid buffer
+  g_ucache = NULL;
   g_ucache_n = g_ucache_cap = 0;
   g_ucache_bytes = 0;
   g_uiko_n = 0;
@@ -334,8 +298,6 @@ void uiovr_uiko_reset(void) {
   EXVKR_LOG("UIKO reset on data install");
 }
 
-// Picks the file name to feed: homeBanner_02.png -> homeBanner_02_w<N>.png when world_icon.txt holds a story world
-// and that file exists; any failure keeps the default name silently.
 static void uiko_pick(const char *name, char *out, size_t cap) {
   const char *dir;
   char path[512];
@@ -350,7 +312,6 @@ static void uiko_pick(const char *name, char *out, size_t cap) {
   t = exvkr_read_file(path, &len);
   if (t) {
     char *s = t, *e = t + len;
-    // no record yet (no story mission started since this feature) -> season 1 (user decision 2026-11-14)
     while (s < e && (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n')) s++;
     while (e > s && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r' || e[-1] == '\n')) e--;
     if (e > s && (size_t)(e - s) < sizeof val) {
@@ -374,7 +335,6 @@ static void uiko_pick(const char *name, char *out, size_t cap) {
   }
 }
 
-// Icon name redirect buffers (the Frida iconRedirect map): stable copies because CRI keeps reading a[1].
 static char g_icon_buf[UK_ICON_MAX][UK_ICON_LEN];
 static int g_icon_n;
 
@@ -387,10 +347,6 @@ static char *icon_buf(const char *np) {
   return g_icon_buf[slot];
 }
 
-// ---- handlers ----------------------------------------------------------------------------------------------
-// criFsBinder_Find (replace + call_orig): one handler for jp_offline.js:399 and jp_ui_override.js:41 in the bundle
-// order (jp_offline then jp_ui_override). onEnter of both runs first, then the original, then ui_override's onLeave
-// reads CriFsBinderFileInfo.extract_size (+32).
 int exvkr_h_uiovr_binder_find(exvkr_ctx *c) {
   char path[UK_ICON_LEN];
   char found_base[UK_NAME_MAX] = "";
@@ -421,13 +377,12 @@ int exvkr_h_uiovr_binder_find(exvkr_ctx *c) {
       }
     }
     snprintf(found_base, sizeof found_base, "%s", base);
-    uiovr_art_note_find(found_base);  // jp_offline.js: findName/findTid/findAt for the size+name check
+    uiovr_art_note_find(found_base);
     if (uiko_ready() && uiko_has(found_base)) uiko = 1;
   }
 
-  exvkr_call_orig(c, uiovr_binder_find);  // clobbers x0/x1/q0~q3
+  exvkr_call_orig(c, uiovr_binder_find);
 
-  // Record exact (extract_size, name) for banner-art mismatch guard and ui_ko pending map.
   if (have && info && (int32_t)c->x[0] == 0 && mem_ok((const char *)info + 32, 8)) {
     int64_t ext;
     memcpy(&ext, (const char *)info + 32, 8);
@@ -440,13 +395,6 @@ int exvkr_h_uiovr_binder_find(exvkr_ctx *c) {
   return 1;
 }
 
-// ---- icon name fallback at the source -----------------------------------------------------------------------
-// GateDungeonScene::setListLayout (0x1bc040c) resolves each dungeon tile's icon with
-// IconMstList::getFileName(DungeonMst::iconId @ +0x58) and hands the name to
-// LayoutUtils::getOrCreateSpriteBatchNode. Rewriting the returned name here keeps every later consumer
-// (texture cache key, UICacheList, CRI find/load) on the same existing file. The binder_find rewrite above
-// runs too late for that path: CriFileSystem::loadFileAsync still queries its own path argument.
-// Keeps any directory prefix; returns 1 when the fallback table changed the name.
 static int icon_redirect_path(const char *path, char *out, size_t cap) {
   const char *slash, *sub;
   int prefix, n;
@@ -458,7 +406,6 @@ static int icon_redirect_path(const char *path, char *out, size_t cap) {
   return n > 0 && (size_t)n < cap;
 }
 
-// IconMstList::getFileName(int) replace: sret in x8. Run the original, then swap the returned name.
 int exvkr_h_uiovr_icon_name(exvkr_ctx *c) {
   void *sret = (void *)(uintptr_t)c->x[8];
   char name[UK_ICON_LEN], np[UK_ICON_LEN];
@@ -479,9 +426,6 @@ int exvkr_h_uiovr_icon_name(exvkr_ctx *c) {
   return 1;
 }
 
-// CriFileSystem::loadFileAsync entry (0x15d6910): x4 is the path it passes to both
-// criFsBinder_GetContentsFileInfo and criFsLoader_Load, so rewriting criFsBinder_Find's argument alone cannot
-// help (the load fails at CriFileSystem.cpp:307/333 with the original name).
 int exvkr_h_uiovr_load_path(exvkr_ctx *c) {
   char path[UK_ICON_LEN], np[UK_ICON_LEN];
   const char *p = (const char *)(uintptr_t)c->x[4];
@@ -495,14 +439,12 @@ int exvkr_h_uiovr_load_path(exvkr_ctx *c) {
   return 0;
 }
 
-// Image::initWithImageData (attach): banner art swap (jp_offline.js:444) first, then the ui_ko replacement
-// (jp_ui_override.js:67), the same order the two Interceptor.attach callbacks ran in the bundle.
 int exvkr_h_uiovr_image_data(exvkr_ctx *c) {
   int n = (int)(int32_t)c->x[2];
   static unsigned fed;
 
-  if (n >= 4096) uiovr_art_decode(c, n);  // jp_offline.js: n < 4096 never reaches loadArtMap
-  uiko_decode_done(n);                    // the Find -> decode cycle for this extract size is over
+  if (n >= 4096) uiovr_art_decode(c, n);
+  uiko_decode_done(n);
   if (!g_pend_n) return 0;
   {
     char name[UK_NAME_MAX], want[UK_NAME_MAX];

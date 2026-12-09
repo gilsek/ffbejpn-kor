@@ -1,4 +1,3 @@
-"""Tests for JP GIL_POSSESSION_LIMIT (500,000,000) overflow fix."""
 import os
 import site
 import sys

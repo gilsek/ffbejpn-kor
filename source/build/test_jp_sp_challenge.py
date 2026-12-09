@@ -1,4 +1,3 @@
-"""End-to-end tests for the group 5572 home mission in build/engine_overlay/jp_compat.py."""
 from __future__ import annotations
 
 import contextlib
@@ -72,12 +71,10 @@ class SpChallenge5572Tests(unittest.TestCase):
         row = schedules[GID]
         self.assertEqual(row[fp.SP_SCHEDULE_ID], '55721')
         self.assertEqual(row.get('G4L0YIB2'), '레인&라스웰 육성 미션')
-        # v0.2.1 5-tab Home Quest: 5572 sits in Character tab (dispType='5', resetType='0', persistent='0'), never resets.
         self.assertEqual(row.get('8s9wNSpd'), '5')
         self.assertEqual(row.get('BbnAH74Z'), '0')
         self.assertEqual(row.get('sa1IipR6'), '0')
         self.assertNotIn(GID, jp_compat.REGULAR)
-        # All 23 rows are listed, including the six 蒼珠 rewards.
         listed = {str(r.get(fp.SP_CHALLENGE_ID)) for r in out.get(_INFO, [])}
         for qid in MISSIONS + ('557201', '557202', '557203', '557204', '557217'):
             self.assertIn(qid, listed)
@@ -88,7 +85,7 @@ class SpChallenge5572Tests(unittest.TestCase):
         for row in rows:
             self.assertEqual(row[fp.SP_CLEAR], '0')
         self.assertFalse(self.player.item_count(20, SOUJU))
-        out = self._claim('557201')     # condition code 65 is not scored: refused, never an exception
+        out = self._claim('557201')
         self.assertEqual([r.get(fp.SP_REWARD_FLAG) for r in out.get(_INFO, [])
                           if str(r.get(fp.SP_CHALLENGE_ID)) == '557201'], ['0'])
 
@@ -107,7 +104,7 @@ class SpChallenge5572Tests(unittest.TestCase):
         counters[fp._progress_key('claimed', GID, '557218')] = 1
         counters[fp._progress_key('spchallenge', GID, '557218')] = 1
         counters[fp._progress_key('claimed', '3001', '300101')] = 1
-        self.player.data[jp_compat.RESET_KEY] = '2000-0'      # pretend a much older window
+        self.player.data[jp_compat.RESET_KEY] = '2000-0'
         self.assertTrue(jp_compat.reset_regular(self.player))
         self.assertIn(fp._progress_key('claimed', GID, '557218'), counters)
         self.assertIn(fp._progress_key('spchallenge', GID, '557218'), counters)
@@ -126,8 +123,8 @@ class SpChallenge5572Tests(unittest.TestCase):
                      '6003': '라스웰 육성', '6004': '피나 육성', '6005': '기본 미션',
                      '9001': '추억의 방 미션', '20003': '퀘스트 미션'}
         expected_disp = {
-            '6002': '5', '6003': '5', '6004': '5',  # v0.2.1 Character tab
-            '6005': '3', '9001': '3',               # v0.2.1 Beginner tab
+            '6002': '5', '6003': '5', '6004': '5',
+            '6005': '3', '9001': '3',
         }
         for gid, name in permanent.items():
             self.assertIn(gid, schedules)
@@ -140,8 +137,7 @@ class SpChallenge5572Tests(unittest.TestCase):
             gid = str(7000 + i)
             self.assertIn(gid, schedules)
             self.assertEqual(schedules[gid].get(jp_compat.NAME), '크로니클 배틀 미션 %d' % i)
-            self.assertEqual(schedules[gid].get(jp_compat.PERSISTENT), '1')   # event tab, like 5572
-        # 3011-3031 are the other daily-task set and are deliberately not served.
+            self.assertEqual(schedules[gid].get(jp_compat.PERSISTENT), '1')
         self.assertNotIn('3011', schedules)
         info = self._entry().get(_INFO, [])
         self.assertFalse([r for r in info if str(r.get(fp.SP_GROUP_ID)) == '3011'])
@@ -153,7 +149,6 @@ class SpChallenge5572Tests(unittest.TestCase):
             self.assertIn(str(7000 + i), groups_in_info)
 
     def test_06_permanent_claim_pays_once_and_unsupported_refuses(self):
-        # 150105: code 15 wildcard, max 10, lapis 50 -- progress is the ordinary counter.
         counters = self.player.data.setdefault('quest_progress', {}).setdefault('counters', {})
         counters[fp._progress_key('spchallenge', '1501', '150105')] = 10
         self.assertEqual(self._info(('150105',))[0][fp.SP_CLEAR], '1')
@@ -162,7 +157,6 @@ class SpChallenge5572Tests(unittest.TestCase):
         self.assertEqual(self.player.currencies['lapis_free'], before + 50)
         self._claim_in('1501', '150105')
         self.assertEqual(self.player.currencies['lapis_free'], before + 50)
-        # 600533: condition code 65 has no progress path -- listed, clear 0, claim refused without error.
         self.assertEqual(self._info(('600533',))[0][fp.SP_CLEAR], '0')
         before = self.player.currencies['lapis_free']
         out = self._claim_in('6005', '600533')
@@ -172,10 +166,6 @@ class SpChallenge5572Tests(unittest.TestCase):
 
 
 class SpChallengeDetailPageTests(unittest.TestCase):
-    """The "퀘스트 상세" WebView (F_URL_MST SP_CHALLENGE_DETAIL_URL -> statics/spChallenge.php).
-
-    It used to 404 (`not in the CDN root`, device log 2026-11-20 16:33:19) and the panel came up blank.
-    """
 
     URL = '/<WEB>/lapis/app/php/web/statics/spChallenge.php'
 
@@ -194,17 +184,13 @@ class SpChallengeDetailPageTests(unittest.TestCase):
         self.assertEqual(resp.status, 200)
         self.assertIn('text/html', resp.headers['Content-Type'])
         body = resp.body.decode('utf-8')
-        # served groups (fixed and event tab) all render, with their Korean group names (HTML-escaped)
         self.assertIn('레인&amp;라스웰 육성 미션', body)
         self.assertIn('크로니클 배틀 미션 1', body)
-        # mission title/condition/description come from F_SP_CHALLENGE_MST through the Korean translation map
         self.assertIn('퀘스트를 10회 클리어하자!', body)
         self.assertIn('아무 퀘스트나 10회 클리어한다', body)
-        # reward 20:250000730:25 renders with the translated item name
         names = json.loads((OVERLAY_DIR / 'jp_sp_detail_text.json').read_text(encoding='utf-8'))['names']
         self.assertIn(names['20']['250000730'], body)
         self.assertIn('×25', body)
-        # dark page, no external resource
         self.assertIn('background:#0b1226', body)
         self.assertNotIn('http://', body)
         self.assertNotIn('https://', body)
@@ -265,7 +251,6 @@ class SpChallengeRotationTests(unittest.TestCase):
         groups = self._rotation_now(schedules)
         self.assertEqual(len(groups), ROTATION['window_groups'])
         self.assertTrue(groups <= ROTATION_GROUPS)
-        # same window, recomputed: same five (restart-safe)
         self.assertEqual(self._rotation_now(), groups)
         _, start, end = jp_compat._rotation_window()
         for gid in groups:
@@ -323,7 +308,6 @@ class SpChallengeRotationTests(unittest.TestCase):
 
 
 class SpChallengePermanentAndConditionCodeTests(unittest.TestCase):
-    """Tests for newly restored permanent groups (5289, 6001, 6007-6010, etc.) and codes 54/60/62/63/79."""
 
     def setUp(self):
         _ensure_installed()
@@ -379,36 +363,31 @@ class SpChallengePermanentAndConditionCodeTests(unittest.TestCase):
         self.assertEqual(self.player.currencies['lapis_free'], before_lapis + 300)
 
     def test_22_codes_54_60_63_unit_level_nv_and_ex_across_class_up(self):
-        # Initially 0
         info = self._info_map()
         for qid in ('528904', '528917', '528923', '600706', '600710'):
             self.assertEqual(info[qid][fp.SP_CLEAR], '0')
-        # Add 7-star Lid (100000507) at Lv 100 -> code 60 (NV) still 0
         self.player.data.setdefault('roster', []).append({'instance_id': 'u_lid7', 'master_id': '100000507', 'level': 100, 'nv_ex_level': 0})
         self.assertEqual(self._info_map()['600706'][fp.SP_CLEAR], '0')
-        # Upgrade to NV Lid (100000517) at Lv 110, plus Runda (100037407) at Lv 95 EX+2
         self.player.data['roster'] = [
             {'instance_id': 'u_lid_nv', 'master_id': '100000517', 'level': 110, 'nv_ex_level': 1},
             {'instance_id': 'u_runda', 'master_id': '100037407', 'level': 95, 'nv_ex_level': 2},
         ]
         info = self._info_map()
-        self.assertEqual(info['600706'][fp.SP_CLEAR], '1')   # code 60: Lid NV
-        self.assertEqual(info['600710'][fp.SP_CLEAR], '1')   # code 63: Lid Lv110
-        self.assertEqual(info['528904'][fp.SP_CLEAR], '1')   # code 63: Runda Lv90
-        self.assertEqual(info['528905'][fp.SP_CLEAR], '0')   # code 63: Runda Lv100 not yet
-        self.assertEqual(info['528917'][fp.SP_CLEAR], '1')   # code 54: Runda EX+1
-        self.assertEqual(info['528923'][fp.SP_CLEAR], '1')   # code 54: Runda EX+2
+        self.assertEqual(info['600706'][fp.SP_CLEAR], '1')
+        self.assertEqual(info['600710'][fp.SP_CLEAR], '1')
+        self.assertEqual(info['528904'][fp.SP_CLEAR], '1')
+        self.assertEqual(info['528905'][fp.SP_CLEAR], '0')
+        self.assertEqual(info['528917'][fp.SP_CLEAR], '1')
+        self.assertEqual(info['528923'][fp.SP_CLEAR], '1')
 
     def test_23_code_62_sublimation_skill_level_and_claim(self):
         self.assertEqual(self._info_map()['528908'][fp.SP_CLEAR], '0')
         self.assertEqual(self._info_map()['528909'][fp.SP_CLEAR], '0')
-        # Upgrade 242522 -> 242524 (Lv3)
         sub = self.player.data.setdefault('exvius_sublimation', {}).setdefault('skills', {})
         sub['u_runda'] = {'242522': '242524'}
         info = self._info_map()
         self.assertEqual(info['528908'][fp.SP_CLEAR], '1')
         self.assertEqual(info['528909'][fp.SP_CLEAR], '0')
-        # Upgrade to 242526 (Lv5)
         sub['u_runda']['242522'] = '242526'
         info = self._info_map()
         self.assertEqual(info['528909'][fp.SP_CLEAR], '1')
@@ -418,24 +397,21 @@ class SpChallengePermanentAndConditionCodeTests(unittest.TestCase):
         self.assertEqual(self.player.progress_value(fp._progress_key('claimed', '5289', '528909')), 1)
 
     def test_24_heroic_quest_5289_equipment_claim_and_badge_cache_invalidation(self):
-        # Verify home badge count updates immediately when cleared_missions changes
         home_fn = jp_compat._build_sp_schedules_and_statuses if hasattr(jp_compat, '_build_sp_schedules_and_statuses') else None
         self.player.data.setdefault('progress', {}).setdefault('cleared_missions', []).append('14013103')
         self.player.data['progress']['cleared_missions'].append('14017303')
-        self._claim_in('5289', '528915')  # 409060900 タイヴァスの籠手【瞬】
-        self._claim_in('5289', '528928')  # 407005900 シーグルブリンニャ
+        self._claim_in('5289', '528915')
+        self._claim_in('5289', '528928')
         eq_counts = {str(e.get('item_id')): int(e.get('count') or 0)
                      for e in self.player.data.get('inventory', {}).get('equipment', [])}
         self.assertGreaterEqual(eq_counts.get('409060900', 0), 1)
         self.assertGreaterEqual(eq_counts.get('407005900', 0), 1)
-        # Verify badge cache reflects new clears without counter changes
         home_before = fp.serve_sp_challenge({}, 'MTf2j9aK')
         cleared_before = sum(1 for r in home_before.get(_INFO, [])
                              if str(r.get(fp.SP_GROUP_ID)) == '5289' and r.get(fp.SP_CLEAR) == '1'
                              and r.get(fp.SP_REWARD_FLAG) == '0')
         self.assertEqual(cleared_before, 0)
-        self.player.data['progress']['cleared_missions'].append('14011403')  # 528912
-        # Trigger home reply via HomeGetRequest or direct _build_sp_schedules_and_statuses if exposed
+        self.player.data['progress']['cleared_missions'].append('14011403')
         info_after = self._info_map()
         self.assertEqual(info_after['528912'][fp.SP_CLEAR], '1')
 

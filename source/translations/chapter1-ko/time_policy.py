@@ -1,9 +1,3 @@
-"""DeepSeek peak/off-peak billing clock.
-
-Official policy as checked on 2026-11-06:
-Peak hours are 01:00-04:00 and 06:00-10:00 UTC, Monday through Friday,
-excluding Chinese public holidays. Everything else is off-peak.
-"""
 
 from __future__ import annotations
 

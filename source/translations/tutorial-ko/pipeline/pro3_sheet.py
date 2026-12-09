@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-"""비교 시트(원본 | v5(2.1) | Pro 3차), 6장씩 a·b. 출력 sheets/pilot_pro3_a.png, _b.png"""
 import sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent

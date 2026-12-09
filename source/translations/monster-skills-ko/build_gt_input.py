@@ -1,4 +1,3 @@
-"""적 기술 전 행을 감사하고 기존 번역 재사용 후 누락 전체를 추출한다."""
 from collections import defaultdict
 import hashlib
 import shutil
@@ -15,7 +14,6 @@ def main():
     conflicts={s:sorted(v) for s,v in candidates.items() if len(v)>1}
     assert not conflicts,conflicts
     known=C.N.name_sources()[0]
-    # 검수 완료한 아이템/아군 기술 번역을 정확한 원문 일치일 때만 재사용한다.
     for folder in ('items-ko','skills-ko'):
         root=C.ROOT/'translations'/folder
         manifest=C.read(root/'manifest.json');translated=C.read(root/'translated.json')

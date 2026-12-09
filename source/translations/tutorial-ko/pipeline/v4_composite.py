@@ -1,11 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v4 4단계 — composite_v2.py와 같은 마스크 규칙으로 합성 + 글자 틈 자동 보정.
-
-  python -I -X utf8 pipeline/v4_composite.py [--names a,b]
-
-입력: popup_dec/<name>.png, work/v4/nb_raw/<name>.png, work/v4/read/<name>.json, work/boxes
-출력: popup_ko_v4/<name>.png, work/v4/mask/<name>.png, work/v4/meta/<name>_compose.json
-"""
 import argparse
 import sys
 from pathlib import Path

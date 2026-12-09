@@ -1,4 +1,3 @@
-"""Apply deterministic QA fixes to the newly translated scenes."""
 
 from __future__ import annotations
 
@@ -18,7 +17,6 @@ BACKUP_DIR = PROJECT_DIR / "qa-before"
 
 TRAILING_BR = re.compile(r"(?:\s*<br\s*/?>){1,}\s*$", re.IGNORECASE)
 
-# Preserve the elongated delivery of the Japanese line without leaving kana.
 MANUAL_MESSAGES = {
     ("429406302.json", "210018"): "레인…… 거짓말이야!\n레이───인!",
     ("429406501.json", "210002"): "큭…… 으아아아아───!",

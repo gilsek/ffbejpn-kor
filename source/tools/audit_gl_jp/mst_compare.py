@@ -1,7 +1,3 @@
-"""Read-only: engine (Global) masters vs JP 11.0.0 masters for the tables the engine code reads.
-- PK overlap (first field) per table
-- reward-like references "<type>:<id>:<count>" and bare 9-10 digit ids in GL rows -> missing from the JP id universe
-"""
 import sys, json, re, zipfile, collections
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]

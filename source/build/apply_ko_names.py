@@ -1,13 +1,3 @@
-"""Korean master NAMES: re-encrypt the JP masters with Korean names (speakers, units, places, missions, monsters ...).
-
-Tables/fields = tools/name_coverage.py TABLES. Korean = Memorial-era sources (name_coverage.name_sources) +
-translations/names-ko/names_pass*.json (GalTransl/Gemini, 2026-11-09). A name with a "＠..." suffix keeps it.
-Rows are re-encrypted one line at a time like the Memorial build_master_name_patches.repack_cbc_dat; unchanged
-lines stay byte-identical.
-Output: build/out/ko_names/mst_ko/Ver*_<token>.dat (+ report.json); build/deploy_ko_names.py installs them.
-
-usage: python -I build/apply_ko_names.py
-"""
 import argparse, hashlib, json, re, sys
 from pathlib import Path
 
@@ -21,8 +11,6 @@ OUT = ROOT / 'build/out/ko_names'
 
 
 def safe(text):
-    """No JSON escapes in master values: the client's master reader lost the F_DUNGEON_MST row whose new
-    Korean name had ASCII quotes (MapEventStartScene crash, 2026-11-09). Originals carry none."""
     out, opening = [], True
     for ch in text:
         if ch == '"':
@@ -97,7 +85,6 @@ def main():
                     row[fld] = ko; hit = True
                 elif not ko:
                     left += 1
-            # 아이템 전체 패치가 게시된 뒤 이름만 재실행해도 완성 이름·검색 필드를 되돌리지 않는다.
             for fld, ko in item_patches.get(table, {}).get(str(index), {}).items():
                 assert fld in row and isinstance(row[fld], str)
                 if row[fld] != ko:

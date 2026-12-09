@@ -1,11 +1,3 @@
-"""Contact sheets of the JP APK atlas sprites that are not yet Korean, for eyeballing which ones carry Japanese text.
-
-Reads build/out/jp_offline/dec/assets/cpk/{common,resources}.cpk, skips sprites already replaced
-(translations/ui-ko/sprites/{official,custom}) and tiny ones, and writes one sheet per ~80 sprites:
-build/out/sprite_sheets/<atlas>_<n>.png plus index.json (sheet -> sprite names, in cell order).
-
-usage: python -I tools/sprite_contact_sheets.py
-"""
 import io, json, plistlib, re, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont

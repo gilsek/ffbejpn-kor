@@ -1,13 +1,3 @@
-"""Apply Arena v0.1.9 daily participation rewards and special rule text to F_RB_SS_MST.
-
-Updates seasons 495, 496, and 497 in both:
-  - build/out/ko_names/mst_ko/Ver435_gd74jWQn.dat (PKCS#7 padded AES-CBC)
-  - build/out/jp_offline/engine/static/mst_decoded/F_RB_SS_MST.ndjson
-and verifies decryption round-trip + PKCS#7 padding.
-
-Usage:
-    python -I -X utf8 build/patch_jp_arena_mst.py
-"""
 import hashlib
 import json
 import sys
@@ -72,7 +62,6 @@ def main():
     if new_raw != raw:
         DAT_PATH.write_bytes(new_raw)
 
-    # Verify PKCS#7 padding and decode on all target seasons
     verify_lines = DAT_PATH.read_bytes().decode('ascii').splitlines()
     for idx, rec in enumerate(recs):
         if rec.get('6Z9DxQFf') in TARGET_SEASONS:

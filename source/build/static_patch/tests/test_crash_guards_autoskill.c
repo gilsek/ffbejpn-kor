@@ -1,24 +1,15 @@
-// Host unit test for BattleUnit::autoSkill / nvxSkill m_pExecSkill bind+restore
-// and BattleUnitSkill::getSkillID NULL guard (Section 14 of src/jp_crash_guards.c).
-//
-// Build & run on macOS/Linux host (or macmini):
-//   cc -Wall -Wextra -Werror -I build/static_patch/tests/mock_inc -I build/static_patch/src \
-//      build/static_patch/tests/test_crash_guards_autoskill.c -o /tmp/test_cg_autoskill && /tmp/test_cg_autoskill
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-// Provide mock exvkr_sites.h macros before including jp_crash_guards.c directly.
 #define EXVKR_ORIG_crash_guard_bc_set_lb_id 0x1000u
 #define EXVKR_ORIG_crash_guard_bu_auto_skill 0x2000u
 #define EXVKR_ORIG_crash_guard_bu_nvx_skill  0x3000u
 
-// Include exvkr.h first so declarations (including format attributes) precede definitions.
 #include "exvkr.h"
 
-// Stub runtime symbols expected by jp_crash_guards.c.
 static int g_log_count = 0;
 void exvkr_ios_log(const char *fmt, ...) {
   (void)fmt;
@@ -35,7 +26,6 @@ const char *exvkr_str_data(const void *s, size_t *len) {
 void exvkr_str_init(void *s, const char *v) { (void)s; (void)v; }
 void exvkr_str_destroy(void *s) { (void)s; }
 
-// Forward declaration for simulated original function callback.
 typedef void (*sim_orig_fn_t)(void *unit, void *skill_mst);
 static sim_orig_fn_t g_sim_auto_fn = NULL;
 static sim_orig_fn_t g_sim_nvx_fn = NULL;
@@ -50,7 +40,6 @@ void exvkr_call_orig_abs(exvkr_ctx *c, uintptr_t fn) {
   }
 }
 
-// Include production jp_crash_guards.c (with mock empty exvkr_sites.h via -I).
 #include "jp_crash_guards.c"
 
 static int g_pass = 0;
@@ -107,7 +96,6 @@ static void sim_nested_same_unit(void *unit, void *mst) {
     g_nest_step = 1;
     invoke_bind(0, unit, g_skill1);
     g_seen_during_proc_1 = *(void **)((uint8_t *)unit + BU_EXEC_SKILL_OFF);
-    // Recursive autoSkill on the SAME unit
     exvkr_ctx inner;
     memset(&inner, 0, sizeof(inner));
     inner.x[0] = (uintptr_t)unit;
@@ -139,7 +127,6 @@ static void sim_nested_diff_unit(void *unit, void *mst) {
 static void sim_external_overwrite(void *unit, void *mst) {
   (void)mst;
   invoke_bind(0, unit, g_skill1);
-  // Simulate procCommand replacing m_pExecSkill with another pointer
   *(void **)((uint8_t *)unit + BU_EXEC_SKILL_OFF) = g_ext_skill;
 }
 
@@ -163,7 +150,6 @@ static void sim_deep_recurse(void *unit, void *mst) {
 int main(void) {
   exvkr_ctx c;
 
-  // 1. Normal battle-start autoSkill: NULL -> bound to skill1 during procCommand -> restored to NULL
   memset(g_unit1, 0, sizeof(g_unit1));
   g_seen_during_proc_1 = NULL;
   g_sim_auto_fn = sim_normal_auto;
@@ -175,7 +161,6 @@ int main(void) {
   check(*(void **)(g_unit1 + BU_EXEC_SKILL_OFF) == NULL, "autoSkill restores m_pExecSkill to NULL on exit");
   check(g_bu_auto_depth == 0, "autoSkill stack depth returns to 0");
 
-  // 2. Normal nvxSkill: NULL -> bound to skill2 -> restored to NULL
   memset(g_unit1, 0, sizeof(g_unit1));
   g_seen_during_proc_2 = NULL;
   g_sim_nvx_fn = sim_normal_nvx;
@@ -187,7 +172,6 @@ int main(void) {
   check(*(void **)(g_unit1 + BU_EXEC_SKILL_OFF) == NULL, "nvxSkill restores m_pExecSkill to NULL on exit");
   check(g_bu_auto_depth == 0, "nvxSkill stack depth returns to 0");
 
-  // 3. Nested recursive autoSkill on SAME unit with pre-existing m_pExecSkill = g_skill3
   memset(g_unit1, 0, sizeof(g_unit1));
   *(void **)(g_unit1 + BU_EXEC_SKILL_OFF) = g_skill3;
   g_nest_step = 0;
@@ -203,7 +187,6 @@ int main(void) {
   check(*(void **)(g_unit1 + BU_EXEC_SKILL_OFF) == g_skill3, "nested same-unit restores original skill3 on outer exit");
   check(g_bu_auto_depth == 0, "nested same-unit stack depth returns to 0");
 
-  // 4. Nested autoSkill on DIFFERENT unit
   memset(g_unit1, 0, sizeof(g_unit1));
   memset(g_unit2, 0, sizeof(g_unit2));
   g_seen_during_proc_1 = g_seen_during_proc_2 = g_seen_after_nested = NULL;
@@ -218,7 +201,6 @@ int main(void) {
   check(*(void **)(g_unit1 + BU_EXEC_SKILL_OFF) == NULL, "nested diff-unit U1 restored to NULL");
   check(*(void **)(g_unit2 + BU_EXEC_SKILL_OFF) == NULL, "nested diff-unit U2 restored to NULL");
 
-  // 5. External overwrite of m_pExecSkill inside procCommand is NOT clobbered on exit
   memset(g_unit1, 0, sizeof(g_unit1));
   g_sim_auto_fn = sim_external_overwrite;
   memset(&c, 0, sizeof(c));
@@ -227,13 +209,11 @@ int main(void) {
   exvkr_h_crash_guard_bu_auto_skill(&c);
   check(*(void **)(g_unit1 + BU_EXEC_SKILL_OFF) == g_ext_skill, "external overwrite preserved on exit");
 
-  // 6. NULL unit pointer does not crash and returns cleanly
   memset(&c, 0, sizeof(c));
   c.x[0] = 0;
   c.x[1] = (uintptr_t)g_mst_dummy;
   check(exvkr_h_crash_guard_bu_auto_skill(&c) == 1 && c.x[0] == 0, "NULL unit skipped cleanly");
 
-  // 7. Deep recursion beyond BU_AUTO_STACK_MAX (16) does not overflow or corrupt frame 15
   memset(g_unit1, 0, sizeof(g_unit1));
   g_deep_max_seen = 0;
   g_sim_auto_fn = sim_deep_recurse;
@@ -245,7 +225,6 @@ int main(void) {
   check(g_bu_auto_depth == 0, "deep recursion unwinds depth back to 0");
   check(*(void **)(g_unit1 + BU_EXEC_SKILL_OFF) == NULL, "deep recursion restores NULL cleanly");
 
-  // 8. Defense-in-depth BattleUnitSkill::getSkillID NULL/low-addr guard
   memset(&c, 0, sizeof(c));
   c.x[0] = 0;
   c.x[30] = 0x1333378;

@@ -1,14 +1,3 @@
-"""Generate build/engine_overlay/jp_friend_catalog.json for all playable NV / NV+ units.
-
-Reads decoded JP 11.0.0 master tables in build/out/jp_offline/engine/static/mst_decoded/
-and Korean unit names from build/engine_overlay/jp_unit_names_ko.json, selecting the
-507 distinct playable NV / NV+ characters (144 NV+ and 363 NV; enhancement pots and
-secondary Brave Shift rows I3SKJ4q0=1 are excluded from roster entries while Brave Shift
-form gear/materia sets are attached for dual-form companions).
-
-Usage:
-    python -I -X utf8 build/make_jp_friend_presets.py
-"""
 from __future__ import annotations
 
 import collections
@@ -70,7 +59,6 @@ SERIES_TAG_TO_CAT = {
     '30010016': 'ff14_t0',
     '30011002': 'ff14_t0',
     '30011003': 'ff14_t0',
-    # Collab group 60 tags explicitly map to collab
     '30020001': 'collab',
     '40000021': 'collab',
     '40000016': 'collab',
@@ -123,12 +111,10 @@ def _pick_categories(row: dict) -> list[str]:
     if str(row.get('5Mgpv8hJ')) == '2':
         cats.append('nvp')
     series_cats = []
-    # Check specific series first before generic collab/ffbe_etc
     for priority_prefix in ('ffbe12', 'ffbe35', 'ff1_5', 'ff6_7', 'ff8_9', 'ff10', 'ff11_13', 'ff14_t0', 'ffbe_etc', 'collab'):
         for t in tags:
             if SERIES_TAG_TO_CAT.get(t) == priority_prefix and priority_prefix not in series_cats:
                 series_cats.append(priority_prefix)
-    # Note: ffbe12/ffbe35 units also often carry generic 30011001 (FFBE); omit ffbe_etc when part-tagged.
     if any(c in ('ffbe12', 'ffbe35') for c in series_cats) and 'ffbe_etc' in series_cats:
         series_cats.remove('ffbe_etc')
     if not series_cats:
@@ -187,7 +173,7 @@ def _select_gear_and_materia(
 ) -> tuple[list[str], list[str], str]:
     primary = _primary_stat(form)
     allowed = {t.strip() for t in str(form.get('yY7U9TsP') or '').split(',') if t.strip()}
-    slots = ['0', '0', '0', '0', '0', '0']  # 1:rhand, 2:lhand, 3:head, 4:body, 5:acc1, 6:acc2
+    slots = ['0', '0', '0', '0', '0', '0']
     used_eq = set()
     preferred_mat = []
 
@@ -218,7 +204,6 @@ def _select_gear_and_materia(
         used_eq.add(eid)
         return True
 
-    # Prefer own STMR then own TMR first (unlocks Trust Ability & ensures authentic signature kit)
     for raw_spec in (own_stmr, own_tmr):
         for kind, iid in _parse_reward_pairs(raw_spec):
             if kind == '21':
@@ -234,15 +219,12 @@ def _select_gear_and_materia(
                 if eid in exclude_ids:
                     continue
                 cands.append((_equip_score(item, primary), eid))
-                break  # gear_pools is already pre-sorted by default generic score; collect top per subtype
-        # Wait: gear_pools keyed by (slot, sub) could be sorted for a specific primary stat!
-        # Use gear_pools pre-sorted lists via dedicated primary pools in caller or direct scan below.
+                break
         if not cands:
             return '0'
         cands.sort(reverse=True)
         return cands[0][1]
 
-    # Rebuild using pre-sorted top unrestricted candidates per (primary, slot, sub)
     for idx, slot_type in ((0, '1'), (2, '3'), (3, '4')):
         if slots[idx] == '0':
             best = best_unrestricted(slot_type, used_eq)
@@ -250,7 +232,6 @@ def _select_gear_and_materia(
                 slots[idx] = best
                 used_eq.add(best)
 
-    # Left hand: leave '0' when Right hand is 2H, else give best legal shield ONLY for def/spr tanks/healers
     rhand = equip_by_id.get(slots[0], {})
     if rhand.get('fUnkv59o') == '1':
         if slots[1] != '0':
@@ -262,7 +243,6 @@ def _select_gear_and_materia(
             slots[1] = best_sh
             used_eq.add(best_sh)
 
-    # Two distinct accessories
     for acc_idx in (4, 5):
         if slots[acc_idx] == '0':
             best_acc = best_unrestricted('5', used_eq)
@@ -270,7 +250,6 @@ def _select_gear_and_materia(
                 slots[acc_idx] = best_acc
                 used_eq.add(best_acc)
 
-    # Four distinct materia: own STMR/TMR first, then top unrestricted passive stat materia
     mat_slots = list(preferred_mat[:4])
     for _, mid in materia_pools[primary]:
         if len(mat_slots) >= 4:
@@ -301,7 +280,6 @@ def build_catalog() -> dict:
         if str(r.get('I3SKJ4q0')) == '1' and r.get('JPW8Vs40'):
             bs_by_base[str(r['JPW8Vs40'])] = r
 
-    # Index max LB level present per LB id
     lb_max_lv: dict[str, int] = {}
     for r in lb_rows:
         lid = str(r.get('PR2HIc71') or '')
@@ -309,7 +287,6 @@ def build_catalog() -> dict:
         if lid and lv > lb_max_lv.get(lid, 0):
             lb_max_lv[lid] = lv
 
-    # Index EX stats sum (EX 1..3) and EX Vision Card per JPW8Vs40 group
     ex_by_group: dict[str, dict[int, dict]] = collections.defaultdict(dict)
     for r in ex_rows:
         grp = str(r.get('JPW8Vs40') or '')
@@ -317,7 +294,6 @@ def build_catalog() -> dict:
         if grp and lv in (1, 2, 3):
             ex_by_group[grp][lv] = r
 
-    # Index Vision Cards
     vc_by_id = {str(r['5giCMUd2']): r for r in vc_rows}
     top_vc_by_primary: dict[str, tuple[str, int]] = {}
     usable_vcs = [v for v in vc_rows if str(v.get('A86KwrGh')) == '1' and not str(v['5giCMUd2']).startswith('9')
@@ -333,7 +309,6 @@ def build_catalog() -> dict:
         )
         top_vc_by_primary[p] = (str(best_v['5giCMUd2']), max(1, _int(best_v.get('aU3o2D4t'), 1)))
 
-    # Index best rarity-3 lv-60 Esper per primary stat
     espers_by_primary: dict[str, tuple[int, int, int]] = {}
     best_espers = {}
     for b in beast_rows:
@@ -347,7 +322,6 @@ def build_catalog() -> dict:
         best_bid = max(best_espers, key=lambda bid: (best_espers[bid][st_idx], best_espers[bid][0], bid))
         espers_by_primary[p] = (best_bid, 3, 60)
 
-    # Index Equip pools (only unrestricted obtainable items for generic fallback)
     equip_by_id = {str(e['J1YX9kmM']): e for e in eq_rows}
     gear_pools_by_primary: dict[str, dict[tuple[str, str], list[dict]]] = {}
     unrestricted_eq = [
@@ -362,7 +336,6 @@ def build_catalog() -> dict:
             lst.sort(key=lambda it: _equip_score(it, p), reverse=True)
         gear_pools_by_primary[p] = pools
 
-    # Index Materia pools (exclude F_MATERIA_LIMIT_MST, conditional 6p90IFnC, and crown g5bs7Y4j for fallback)
     materia_by_id = {str(m['H5jBL0Vf']): m for m in mat_rows}
     ab_by_id = {str(a['Ga5V42LZ']): a for a in ab_rows}
     mlim_ids = {
@@ -409,7 +382,6 @@ def build_catalog() -> dict:
     for p in materia_pools:
         materia_pools[p].sort(reverse=True)
 
-    # Select exact 507 playable NV / NV+ units
     playable = [
         r for r in unit_rows
         if str(r.get('A86KwrGh')) == '1'
@@ -429,7 +401,6 @@ def build_catalog() -> dict:
         if _int(lst[0].get('5Mgpv8hJ')) >= 1:
             nv_best.append(lst[0])
 
-    # Sort globally: NV+ first, then unit_id descending
     nv_best.sort(key=lambda r: (_int(r.get('5Mgpv8hJ')), _int(r['3HriTp6B'])), reverse=True)
 
     units_out = []
@@ -440,7 +411,6 @@ def build_catalog() -> dict:
         if not any(st_check):
             raise RuntimeError(f'unit_stats returned all zeros for {uid} lv={max_lv}')
 
-        # LB level clamped to F_LIMITBURST_LV_MST max for first LB id
         first_lb = str(r.get('PR2HIc71') or '').split(',')[0].strip()
         lb_cap = lb_max_lv.get(first_lb, 0)
         want_lb = _int(r.get('ENwn42DV'))
@@ -451,11 +421,9 @@ def build_catalog() -> dict:
         else:
             lb_level = 0
 
-        # Pots & Doors from col 2 & 3 of STAT_COLS
         pots = [_parse_stat_col(r.get(col))[2] for col in STAT_COLS]
         doors = [_parse_stat_col(r.get(col))[3] for col in STAT_COLS]
 
-        # EX+3 stats & EX Vision Card from F_NV_EX_CLASS_UP_MST
         ex_group = str(r.get('JPW8Vs40') or r.get('woghJa61') or '0')
         ex_levels = ex_by_group.get(ex_group) or ex_by_group.get(str(r.get('woghJa61') or '0')) or {}
         if 3 not in ex_levels:
@@ -480,13 +448,11 @@ def build_catalog() -> dict:
 
         esper_id, esper_rar, esper_lv = espers_by_primary[primary]
 
-        # Normal form gear & materia
         norm_eq, norm_mat, _ = _select_gear_and_materia(
             r, str(r.get('C74EmZ1I') or ''), str(r.get('9mu4boy7') or ''),
             equip_by_id, gear_pools_by_primary[primary], materia_by_id, materia_pools,
         )
 
-        # Brave Shift form gear & materia (when BS form exists)
         bs_row = bs_by_base.get(uid)
         shift_eq = None
         shift_mat = None

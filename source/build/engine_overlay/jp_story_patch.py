@@ -1,8 +1,3 @@
-"""Pure-Python in-place CPK delta patcher for Korean story dialogues.
-
-Applies ``jp_story_ko_patch.json.gz`` directly to on-device ``*.cpk`` files
-without requiring ``cricodecs`` or any third-party native extension.
-"""
 
 from __future__ import annotations
 
@@ -18,8 +13,6 @@ PATCH_FILENAME = 'jp_story_ko_patch.json.gz'
 STAMP_NAME = 'story_ko_patch.stamp'
 STAMP_TAG = 'v2'
 
-# Story/event CPKs with Sorted=1 and GtocOffset=4096 whose cricodecs rebuild
-# sorted filenames in ASCII order (e.g. '_' < 'F'/'M'/'N' instead of uppercase).
 TOC_SORT_TARGETS = (
     '3033010101', '3071010601', '3112010202', '3112010502',
     '3135010101', '3135010102', '3135010302', '3135010802',
@@ -33,9 +26,9 @@ TOC_SORT_TARGETS = (
 
 
 class _UnsupportedCpkError(Exception):
-    """Raised when a CPK entry is intentionally unsupported (e.g. compressed)."""
+    pass
 
-COMMA = '‚'  # U+201A: client splits rows on ASCII comma
+COMMA = '‚'
 NAME_TAG = re.compile(
     r'^((?:<invalid_touchwait>)?[\r\n \t\u3000]*<name(?:_npc)?=([^>]+)>(?:<br>)?)',
     re.IGNORECASE,
@@ -50,7 +43,6 @@ PAGE_TAG_RE = re.compile(
 )
 PAGE_TOKEN_RE = re.compile(r'\[PAGE\]\n?')
 
-# @UTF column type -> (struct_fmt_char, byte_size)
 _UTF_TYPES = {
     0: ('B', 1),
     1: ('b', 1),
@@ -62,8 +54,8 @@ _UTF_TYPES = {
     7: ('q', 8),
     8: ('f', 4),
     9: ('d', 8),
-    10: ('I', 4),   # string offset
-    11: ('II', 8),  # data (offset, size)
+    10: ('I', 4),
+    11: ('II', 8),
 }
 
 
@@ -75,7 +67,6 @@ def _crypt(buf: bytearray) -> None:
 
 
 class _UtfTable:
-    """Minimal in-place @UTF table reader and fixed-width integer writer."""
 
     def __init__(self, chunk_off: int, raw: bytearray, enc: bool) -> None:
         if raw[:4] != b'@UTF':
@@ -256,10 +247,6 @@ def _apply_row_updates(orig_bytes: bytes, row_updates: dict[str, str]) -> bytes:
 
 
 def patch_cpk_file(cpk_path: Path, row_updates: dict[str, str]) -> str:
-    """Patch ``*_event_text.txt`` inside ``cpk_path`` in-place.
-
-    Returns ``'ok'`` if no bytes changed, or ``'patched'`` if updated on disk.
-    """
     if not row_updates:
         return 'ok'
     with open(cpk_path, 'r+b') as fp:
@@ -326,12 +313,10 @@ def patch_cpk_file(cpk_path: Path, row_updates: dict[str, str]) -> str:
 
 
 def _cri_upper_key(raw_bytes: bytes) -> bytes:
-    """Uppercase ASCII a-z only so CriWare criFsBinder_Find binary search matches."""
     return bytes(b - 32 if 0x61 <= b <= 0x7A else b for b in raw_bytes)
 
 
 def fix_cpk_toc_sort(cpk_path: Path) -> str:
-    """Re-sort TOC rows and update GTOC Fdata Child/SortFlink in place when Sorted==1."""
     with open(cpk_path, 'r+b') as fp:
         hdr = _read_chunk_table(fp, 0, b'CPK ')
         if not hdr.has_col(b'Sorted') or hdr.get_int(0, b'Sorted') != 1:
@@ -422,7 +407,6 @@ def _data_revision_tag(root: Path) -> str:
 
 
 def apply_story_ko_patch(server) -> None:
-    """Apply story dialogue delta patch to existing on-device CPKs."""
     patch_path = Path(__file__).resolve().with_name(PATCH_FILENAME)
     if not patch_path.is_file():
         return

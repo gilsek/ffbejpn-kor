@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Build canonical unified glossary, extract 289 unique source banners, write Group A/B manifests + alias map,
-and enforce 100% terminology lock across all 289 Stage-1 specs."""
 
 from __future__ import annotations
 
@@ -52,7 +50,6 @@ AUDIT_REPORT_PATH = WORK_ROOT / "terminology_audit_289.json"
 
 JP_RE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 
-# 3 shared Area 1199 Rengoku JP banners (exact CPK filenames verified in F_ICON_MST / spdungeon5-6.cpk)
 RENGOKU_3 = [
     {
         "name": "spd_20221021_bn_list_rengoku01.png",
@@ -77,7 +74,6 @@ RENGOKU_3 = [
     },
 ]
 
-# Verified 36 pixel/visual-identical GL banner aliases (alias -> canonical unique banner)
 ALIAS_36_IDENTICAL: dict[str, str] = {
     "global_spd_bn_list_00107.png": "event_1004.png",
     "global_spd_bn_list_00131.png": "event_1018.png",
@@ -117,7 +113,6 @@ ALIAS_36_IDENTICAL: dict[str, str] = {
     "global_spd_bn_list_00085.png": "event_991.png",
 }
 
-# Verified 14 IT'S BACK!-free canonical pairs (rerun IT'S BACK! version -> clean canonical banner)
 ALIAS_14_ITS_BACK: dict[str, str] = {
     "global_spd_bn_list_00137.png": "event_1007.png",
     "global_spd_bn_list_00049.png": "event_1108.png",
@@ -225,7 +220,6 @@ PRESERVED_LOGOS_LOWER = {
     "square enix",
 }
 
-# Explicit visual override hints where banner text differs from parent area title
 GL_BANNER_OVERRIDES: dict[str, str] = {
     "global_spd_bn_list_00091.png": (
         "Visual text is 'Event | Unit Intro Quest | Crown Prince Noctis | Try his new limit burst with CG movie!'. "
@@ -280,7 +274,6 @@ def _load_ndjson(path: Path) -> list[dict]:
 
 
 def _clean_banner_title_ko(title: str) -> str:
-    """Strip UI-only list tags like '(GL)', '[FF IV]', '니어 오토마타: ', '(부활절)' for clean banner title anchoring."""
     s = str(title or "").strip()
     s = re.sub(r"\s*\(GL\)\s*$", "", s)
     s = re.sub(r"^\[[^\]]+\]\s*", "", s)
@@ -326,9 +319,6 @@ def build_all() -> None:
     jp_units = json.loads((ROOT / "build/engine_overlay/jp_unit_names_ko.json").read_text(encoding="utf-8"))
     jp_monsters = json.loads((ROOT / "build/engine_overlay/jp_monster_names_ko.json").read_text(encoding="utf-8"))
 
-    # ------------------------------------------------------------------ #
-    # 1. Build v021_unified_banner_glossary.json
-    # ------------------------------------------------------------------ #
     en_terms: dict[str, str] = {}
     for entry in gl_ug.get("entries", []):
         en_s = str(entry.get("en", "")).strip()
@@ -336,7 +326,6 @@ def build_all() -> None:
         if en_s and ko_s:
             en_terms[en_s] = ko_s
 
-    # Mandatory canonical overrides (supersede any older draft wording)
     canonical_overrides = {
         "Fundamental Forces": "펀더멘털 포스",
         "Clash of Wills": "이계의 결전",
@@ -349,13 +338,11 @@ def build_all() -> None:
     }
     en_terms.update(canonical_overrides)
 
-    # Exact Korean Area & Dungeon titles (JP->KO and EN->KO)
     jp_area_titles_ko: dict[str, str] = {}
     for aid, ja in jp_area_raw.items():
         ko = v21_area_ko.get(aid, "")
         if ja and ko and ja != ko:
             jp_area_titles_ko[ja] = ko
-    # Special Seal Room area 3063: FUNDAMENTAL FORCES -> 펀더멘털 포스
     jp_area_titles_ko["FUNDAMENTAL FORCES"] = "펀더멘털 포스"
 
     jp_dungeon_titles_ko: dict[str, str] = {}
@@ -371,7 +358,6 @@ def build_all() -> None:
         ko_t = _clean_banner_title_ko(row.get("pure_ko") or row.get("display_ko") or "")
         if en_t and ko_t:
             gl_area_titles_ko[en_t] = ko_t
-    # Apply vortex_5x5_manifest fallback (honoring canonical overrides)
     for st in v5.get("subtabs", []):
         for it in st.get("items", []):
             if it.get("source") == "GL":
@@ -422,9 +408,6 @@ def build_all() -> None:
     _atomic_write_json(UNIFIED_GLOSSARY_PATH, unified_glossary)
     print(f"[GLOSSARY] Wrote {UNIFIED_GLOSSARY_PATH} ({unified_glossary['reference_counts']})")
 
-    # ------------------------------------------------------------------ #
-    # 2. Group A: 180 untranslated Seal Room JP + 3 shared 1199 Rengoku = 183
-    # ------------------------------------------------------------------ #
     native_ko_set = {p.name for p in (MAIN_REPO / "translations/banners-ko/native_cpk_ko").glob("*.png")}
     vortex_ko_set = {p.name for p in (MAIN_REPO / "translations/banners-ko/vortex_banner_ko").glob("*.png")}
     already_ko = native_ko_set | vortex_ko_set
@@ -442,7 +425,6 @@ def build_all() -> None:
     assert len(reused_overlap) == 3, f"Expected 3 already-translated overlap seal banners, got {len(reused_overlap)}"
     assert len(untrans_seal) == 180, f"Expected 180 untranslated seal banners, got {len(untrans_seal)}"
 
-    # Copy the 3 already-translated overlap banners into translations/banners-ko/seal_room_ko/ so seal_room_ko is complete
     seal_out_dir = BANNERS_KO_DIR / "seal_room_ko"
     seal_out_dir.mkdir(parents=True, exist_ok=True)
     for fn in reused_overlap:
@@ -462,7 +444,6 @@ def build_all() -> None:
         with Image.open(dst_p) as im:
             sz = [im.width, im.height]
         aids = sorted(seal_by_file[fn], key=int)
-        # Prefer an area_id whose JP name is non-empty and localized
         chosen_aid = aids[0]
         area_ja = jp_area_raw.get(chosen_aid, "")
         area_ko = v21_area_ko.get(chosen_aid, "")
@@ -527,14 +508,10 @@ def build_all() -> None:
     _atomic_write_json(MANIFEST_A_PATH, manifest_a)
     print(f"[GROUP A] Wrote {MANIFEST_A_PATH}: {len(group_a_files)} unique JP banners (0 overlap; {len(reused_overlap)} reused copied)")
 
-    # ------------------------------------------------------------------ #
-    # 3. Group B: 106 unique GL EN banners covering all 156 active non-CoW GL files
-    # ------------------------------------------------------------------ #
     cpk_path = ROOT / "build/out/v021_gl_events/assets_pack/flat/spdungeon_gl.cpk"
     _, members, _ = read_cpk(cpk_path.read_bytes())
     cpk_data = {m["name"]: crilayla_decompress(m["body"]) for m in members}
 
-    # Prefer unquantized RGBA event_art PNGs from exvius-data-010.zip so nano2.1 gets crisp inputs
     raw_event_data: dict[str, bytes] = {}
     with zipfile.ZipFile(GL_RELEASE / "exvius-data-010.zip") as z10:
         for inner in z10.namelist():
@@ -590,7 +567,6 @@ def build_all() -> None:
                     if fn and fn in cpk_data:
                         used_gl_156[fn].append({"role": "dun_icon", "raw_area_id": rid, "dungeon_id": did, "en": d_en, "ko": d_ko})
 
-    # Shared JP areas containing 11 GL-only dungeons
     for aid in ("899", "902", "903", "904", "905", "909", "1199"):
         for did, dr in v21_dun_ko.items():
             if str(dr.get("uv60hgDW", "")) == aid and did not in jp_dun_raw:
@@ -602,7 +578,6 @@ def build_all() -> None:
                     if fn and fn in cpk_data:
                         used_gl_156[fn].append({"role": "shared_dun_icon", "raw_area_id": aid, "dungeon_id": did, "en": d_en, "ko": d_ko})
 
-    # Explicitly preserve Unit Intro Quest: Crown Prince Noctis banner (in spdungeon_gl.cpk)
     if "global_spd_bn_list_00091.png" not in used_gl_156 and "global_spd_bn_list_00091.png" in cpk_data:
         used_gl_156["global_spd_bn_list_00091.png"].append(
             {
@@ -638,7 +613,6 @@ def build_all() -> None:
         sz = [im.width, im.height]
 
         refs = used_gl_156[fn]
-        # Prefer ev_area / area_icon for event_* banners, dun_icon for global_spd_bn_list_* dungeon sub-banners
         if fn.startswith("event_") or fn.startswith("Banner-"):
             primary = next((r for r in refs if r["role"] in ("ev_area", "area_icon")), refs[0])
         else:
@@ -706,7 +680,6 @@ def build_all() -> None:
 
 
 def enforce_specs() -> None:
-    """Post-enforce 100% terminology lock across all 289 Stage-1 specs (Group A 183 + Group B 106)."""
     ug = json.loads(UNIFIED_GLOSSARY_PATH.read_text(encoding="utf-8"))
     ma = json.loads(MANIFEST_A_PATH.read_text(encoding="utf-8"))
     mb = json.loads(MANIFEST_B_PATH.read_text(encoding="utf-8"))
@@ -731,7 +704,6 @@ def enforce_specs() -> None:
         h = round(max(1.0, min(100.0 - y, float(bb.get("h", 10.0)))), 2)
         return {"x": x, "y": y, "w": w, "h": h}
 
-    # --- Group A (183 JP->KO) ---
     if SPECS_A_PATH.is_file():
         specs_a = json.loads(SPECS_A_PATH.read_text(encoding="utf-8"))
         report["group_a"]["total"] = len(specs_a)
@@ -749,19 +721,15 @@ def enforce_specs() -> None:
                 old_ko = str(t.get("ko", "")).replace("・", "·").strip()
                 new_ko = old_ko
 
-                # 1. Exact fixed JP glossary
                 if ja_n in jp_fixed:
                     new_ko = jp_fixed[ja_n]
-                # 2. Exact match with manifest area_ja -> verbatim area_ko
                 elif area_ja_n and ja_n == area_ja_n and area_ko:
                     new_ko = area_ko
-                # 3. Exact match with JP F_AREA_MST / F_DUNGEON_MST
                 elif ja_n in jp_area_map:
                     new_ko = jp_area_map[ja_n]
                 elif ja_n in jp_dun_map:
                     new_ko = jp_dun_map[ja_n]
 
-                # 4. Canonical term normalization inside Korean text
                 new_ko = new_ko.replace("근원의 힘", "펀더멘털 포스")
                 new_ko = re.sub(r"샬롯|샤를롯(?!트)", "샤를로트", new_ko)
                 new_ko = new_ko.replace("・", "·").strip()
@@ -777,7 +745,6 @@ def enforce_specs() -> None:
 
         _atomic_write_json(SPECS_A_PATH, specs_a)
 
-    # --- Group B (106 EN->KO) ---
     if SPECS_B_PATH.is_file():
         specs_b = json.loads(SPECS_B_PATH.read_text(encoding="utf-8"))
         report["group_b"]["total"] = len(specs_b)
@@ -797,7 +764,6 @@ def enforce_specs() -> None:
                 t["en"] = en_raw
                 en_n = _norm_key(en_raw).lower()
 
-                # Strip preserved IP/franchise logos if Stage 1 accidentally included them
                 if en_n in PRESERVED_LOGOS_LOWER or re.fullmatch(r"©\s*(?:square enix|sqex)\.?", en_n):
                     if en_raw not in keep_logos:
                         keep_logos.append(en_raw)
@@ -807,7 +773,6 @@ def enforce_specs() -> None:
                 old_ko = str(t.get("ko", "")).replace("・", "·").strip()
                 new_ko = old_ko
 
-                # 1. Hard-locked special banners
                 if fn == "global_spd_bn_list_00194.png" and "clash of wills" in en_n:
                     new_ko = "이계의 결전"
                 elif fn == "global_spd_bn_list_00091.png":
@@ -819,12 +784,10 @@ def enforce_specs() -> None:
                         new_ko = "이벤트"
                     elif "limit burst" in en_n:
                         new_ko = "CG 무비와 함께 새로운 리미트 버스트를 체험하자!"
-                # 2. Fixed EN->KO banner badge/phrase dictionary (preserve multiline breaks if en had \n)
                 elif en_n in en_fixed:
                     cand = en_fixed[en_n]
                     if "\n" not in en_raw or "\n" not in old_ko:
                         new_ko = cand
-                # 3. Exact match with clean GL dungeon/area titles (only if no extra UI annotation/colon added)
                 elif "\n" not in en_raw:
                     cand = gl_dun_map.get(en_n) or (area_ko if area_en_n and en_n == area_en_n else gl_area_map.get(en_n))
                     if cand:
@@ -832,11 +795,9 @@ def enforce_specs() -> None:
                         extra_paren = ("(" in cand and "(" not in en_raw)
                         extra_bracket = ("[" in cand and "[" not in en_raw)
                         if not (extra_colon or extra_paren or extra_bracket):
-                            # Keep Stage-1 if candidate is a completely different UI alias (e.g. '턴 챌린지 2021' vs '속성 턴 챌린지')
                             if not (en_n == "elemental turn challenge" and "속성" not in cand):
                                 new_ko = cand
 
-                # 4. Canonical term lock substitutions
                 new_ko = new_ko.replace("의지의 격돌", "이계의 결전")
                 new_ko = new_ko.replace("근원의 힘", "펀더멘털 포스")
                 new_ko = re.sub(r"샬롯|샤를롯(?!트)", "샤를로트", new_ko)

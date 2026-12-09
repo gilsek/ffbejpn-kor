@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Step 1 & 1-B: Match all build/static_patch symbols, helper offsets, data refs,
-vtables, struct shifts, and in-function instruction sites from Android libgame.so
-to iOS FF EXVIUS Mach-O.
-
-Outputs:
-  build/ios/ios_addr_map.json
-  build/ios/ios_addr_report.txt
-"""
 import bisect
 import json
 import math
@@ -56,21 +48,16 @@ CS = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM)
 CS.detail = True
 
 
-# ---------------------------------------------------------------------------
-# Verified iOS overrides (from Step 1 & Planner Review disassembly checks)
-# ---------------------------------------------------------------------------
 
 KNOWN_IOS_SYMBOLS = {
-    # Verified RmResumeInfo constructor & singleton (via RTTI 0x1012db1c8 / vtable 0x1012db108)
     '_ZN12RmResumeInfoC2Ev': {'ios_va': 0x1003e4f94, 'reason': 'verified RmResumeInfo::RmResumeInfo via RTTI 0x1012db1c8 (vtable 0x1012db108)'},
-    # Verified C/C++ helpers & singletons
     '_ZN11RmEventInfo6sharedEv': {'ios_va': 0x10005acac, 'reason': 'verified in GateScene::touchEnded'},
+    '_ZN8GateUtil14isOpenMoveAreaEP7AreaMst': {'ios_va': 0x10066c538, 'reason': 'verified prologue sub sp,sp,#0x40 and the call at GateScene::touchEnded 0x1002c5bcc'},
     '_ZN17OpeLoginBonusInfo6sharedEv': {'ios_va': 0x1004c5cb0, 'reason': 'verified in LoginBonusUtil::getNextLoginBonusSceneId'},
     '_ZN9GameScene22changeSceneWithSceneIDEi': {'ios_va': 0x1000d6674, 'reason': 'verified pair with changeSceneWithSceneID(int, bool)'},
     '_ZN9TicketMstC1Ev': {'ios_va': 0x1002b6d98, 'reason': 'verified in TicketMstList::getObjectList'},
     'criFsBinder_BindCpk': {'ios_va': 0x100ea242c, 'reason': 'verified callee in CriFileLoader bind helper 0x10022b704'},
     'criAtomExAcb_LoadAcbData': {'ios_va': 0x100e33f84, 'reason': 'verified via E2011091420/E2011112901/E2010030110 strings'},
-    # Disambiguated identical-size / folded getters & setters
     '_ZN11CommonUtils11getWinWidthEv': {'ios_va': 0x10067f378, 'reason': 'verified ldr s0,[x0]; fcvtzs w0,s0'},
     '_ZN11CommonUtils12getWinHeightEv': {'ios_va': 0x10067f398, 'reason': 'verified ldr s0,[x0,#4]; fcvtzs w0,s0'},
     '_ZN8GachaMst9isPayTypeEv': {'ios_va': 0x100799374, 'reason': 'verified cmp #8,#6,#0,#7 on [x0,#0xbc]'},
@@ -82,7 +69,6 @@ KNOWN_IOS_SYMBOLS = {
     '_ZNK13LayoutControl9getHeightEv': {'ios_va': 0x100457e00, 'reason': 'verified ICF getter ldr s0,[x0,#0x30]'},
     '_ZN11LayoutCache8getWidthEv': {'ios_va': 0x100457df8, 'reason': 'verified ICF getter ldr s0,[x0,#0x2c]'},
     '_ZN11LayoutCache9getHeightEv': {'ios_va': 0x100457e00, 'reason': 'verified ICF getter ldr s0,[x0,#0x30]'},
-    # Verified virtual / touch / sprite / node methods
     '_ZN10GameSprite7setSizeEff': {'ios_va': 0x10048c994, 'reason': 'verified vtable #0x6c8/#0x6d0 + fmov s0,s8'},
     '_ZN18GachaDetailScrlObjD1Ev': {'ios_va': 0x100149e2c, 'reason': 'verified vtable slot[2] of GachaDetailScrlObj'},
     '_ZN7cocos2d4Node12setPositionXEf': {'ios_va': 0x100ce9ca8, 'reason': 'verified vtable slot[29]'},
@@ -105,7 +91,6 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN16MapScriptManager4procEi': {'ios_va': 0x1005c7f90, 'reason': 'verified MapScriptManager::proc(int) switching on m_state +0x28'},
     '_ZN14UserConfigInfo6sharedEv': {'ios_va': 0x10037bc68, 'reason': 'verified UserConfigInfo::shared() singleton'},
     '_ZN14UserConfigInfo18getMessageAutoModeEv': {'ios_va': 0x10037bfe8, 'reason': 'verified UserConfigInfo::getMessageAutoMode()'},
-    # Step 1-C Core Profile Disassembly Audit fixes & verified promotions
     '_ZN11IconMstList11getFileNameEi': {'ios_va': 0x1008d9d10, 'reason': 'verified 2026-11-20: same sxtw w1 -> lookup -> vtable+0x10 -> sret x8 string copy as Android 0x1cafe84 (iOS inlines the copy); runner-up 0x1008d9c0c is a guarded singleton getter'},
     '_ZN7cocos2d5ImageD2Ev': {'ios_va': 0x100cb19b8, 'reason': 'verified Image::~Image D2Ev right before initWithImageData (0x100cb1b40)'},
     '_ZN12SpriteButton19initForChangeSpriteEiffiP10GameSpriteS1_ib': {'ios_va': 0x1000e855c, 'reason': 'verified in GachaTopScene::setListLayout callees (156B, x19=x5, x20=x3)'},
@@ -117,20 +102,16 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN12RmResumeInfo6sharedEv': {'ios_va': 0x1003e4f00, 'reason': 'verified RmResumeInfo::shared singleton 0x101561890 calling ctor 0x1003e4f94'},
     '_ZN15LayoutCacheList9getObjectERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x1008bbe68, 'reason': 'verified LayoutCacheList::getObject'},
     'criAtomExHcaMx_SetConfigForWorkSizeCalculation': {'ios_va': 0x100e48444, 'reason': 'verified criAtomExHcaMx_SetConfigForWorkSizeCalculation'},
-    # Resolved via dlsym(RTLD_DEFAULT, ...) in system libc++.1.dylib on iOS
     '_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKc': {'skip_ios': True, 'reason': 'resolved via dlsym(RTLD_DEFAULT) in libc++.1.dylib on iOS'},
     '_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKcm': {'skip_ios': True, 'reason': 'resolved via dlsym(RTLD_DEFAULT) in libc++.1.dylib on iOS'},
     '_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEED1Ev': {'skip_ios': True, 'reason': 'resolved via dlsym(RTLD_DEFAULT) in libc++.1.dylib on iOS'},
-    # Orientation symbols (Android-only; iOS uses Info.plist UIInterfaceOrientationPortrait)
     '_ZN7cocos2d6GLView12setFrameSizeEff': {'skip_ios': True, 'reason': 'used only in #ifndef __APPLE__ in jp_orientation.c'},
     '_ZN7cocos2d6GLView26updateDesignResolutionSizeEv': {'skip_ios': True, 'reason': 'used only in #ifndef __APPLE__ in jp_orientation.c'},
     '_ZN7cocos2d8Director11setViewportEv': {'skip_ios': True, 'reason': 'used only in #ifndef __APPLE__ in jp_orientation.c'},
-    # Tiny C++ getters/setter replaced by direct struct field access on #ifdef __APPLE__ in jp_summon_menu.c
     '_ZN8GachaMst12setGachaNameENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'skip_ios': True, 'reason': 'replaced by exvkr_str_assign((char*)mst + 0x28, name) on iOS'},
     '_ZNK13GachaTopScene13getSceneStateEv': {'skip_ios': True, 'reason': 'replaced by *(int32_t*)((char*)scene + EXVKR_SCENE_OFF(0x580)) on iOS'},
     '_ZNK14GachaDetailMst12getGachaNameEv': {'skip_ios': True, 'reason': 'replaced by (const char*)detail + 0x50 on iOS'},
     '_ZNK8GachaMst10getGachaIdEv': {'skip_ios': True, 'reason': 'replaced by *(int32_t*)((char*)mst + 0x24) on iOS'},
-    # Verified non-core symbols (--profile full)
     '_ZN9TagString5parseEv': {'ios_va': 0x1004c4660, 'reason': 'verified TagString::parse prologue sub sp,sp,#0x130'},
     '_ZN7cocos2d5Label13enableOutlineERKNS_7Color4BEi': {'ios_va': 0x100d0d9f8, 'reason': 'verified Label::enableOutline using [x20,#0x454]=EXVKR_NODE_OFF(0x49c)'},
     '_ZN14CustomLabelTTF6createEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPKcfRKN7cocos2d4RectEi': {'ios_va': 0x1008c0f40, 'reason': 'verified CustomLabelTTF::create'},
@@ -177,7 +158,6 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN18FriendSuggestScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1007c95c8, 'reason': 'verified FriendSuggestScene::touchBegan'},
     '_ZN18FriendSuggestScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1007c9608, 'reason': 'verified FriendSuggestScene::touchMoved'},
     '_ZN18FriendSuggestScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1007c9648, 'reason': 'verified FriendSuggestScene::touchEnded'},
-    # Cross-platform crash guards (v0.1.19: Android + iOS)
     '_ZN17VisionCardGrowMst13getGrowthRateEiii': {'ios_va': 0x1003879b8, 'reason': 'verified VisionCardGrowMst::getGrowthRate(maxlv, grow_type, lv) via ERROR log string 0x10cba6a'},
     '_ZN15BattleCharacter15setLimitBurstIDEii': {'ios_va': 0x1008f8580, 'reason': 'verified BattleCharacter::setLimitBurstID(int, int) via not found LimitBurstMst Id log 0x10fd4cd ([x19,#0x1110/#0x1118])'},
     '_ZN15BattleCharacter23reserveLimitBurstActionEib': {'ios_va': 0x1008fee18, 'reason': 'verified BattleCharacter::reserveLimitBurstAction(int, bool) from v0.1.18-hotfix4 iOS crash game+0x8fee9c ([x19,#0x1110/#0x1118])'},
@@ -185,17 +165,14 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN18BattleGroupMstList6sharedEv': {'ios_va': 0x1005199f4, 'reason': 'verified BattleGroupMstList::shared() called at MonsterParty::entryMonsterGroup+0x24'},
     '_ZN7cocos2d12__Dictionary12objectForKeyEl': {'ios_va': 0x100cb874c, 'reason': 'verified cocos2d::__Dictionary::objectForKey(long) called at MonsterParty::entryMonsterGroup+0x2c'},
     '_ZN15BattleCharacter18isPermitBraveShiftEv': {'ios_va': 0x100900738, 'reason': 'verified BattleCharacter::isPermitBraveShift() from v0.1.18-hotfix4 iOS crash game+0x900768 ([x19,#0x1140] -> vtable+0x548)'},
-    # Cross-platform crash guards (v0.2.1: Android + iOS)
     '_ZN27VisionCardMixDirectionScene10initializeEv': {'ios_va': 0x10002e4e4, 'reason': 'verified VisionCardMixDirectionScene::initialize() via vtable 0x1012042e8 slot[171]'},
     '_ZN27VisionCardMixDirectionScene17setLayoutBaseCardEv': {'ios_va': 0x10002eed8, 'reason': 'verified VisionCardMixDirectionScene::setLayoutBaseCard() called at setLayout+0x90 (0x10002e688)'},
     '_ZN27VisionCardMixDirectionScene11updateEventEv': {'ios_va': 0x10002e87c, 'reason': 'verified VisionCardMixDirectionScene::updateEvent() via vtable 0x1012042e8 slot[236]'},
     '_ZN23UserVisionCardMixResult6sharedEv': {'ios_va': 0x1000650d4, 'reason': 'verified UserVisionCardMixResult::shared() called at VisionCardMixDirectionScene::initialize+0x18'},
     '_ZN18UserVisionCardInfo6getMstEv': {'ios_va': 0x10030ba68, 'reason': 'verified UserVisionCardInfo::getMst() called at VisionCardMixDirectionScene::setLayoutBaseCard+0x50'},
     '_ZN15UnitDetailScene19pushItemDetailSceneEP8BaseItemP17UserEquipItemInfoP12UnitInfoBase': {'ios_va': 0x100960384, 'reason': 'verified UnitDetailScene::pushItemDetailScene(BaseItem*, UserEquipItemInfo*, UnitInfoBase*) between touchEnded and onFlick'},
-    # Self-companion hooks (v0.2.0: Android + iOS)
     '_ZN15SupportInfoList20deleteUseSupportInfoERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x10099048c, 'reason': 'verified SupportInfoList::deleteUseSupportInfo (36B) -> ReinforcementInfoList::shared(0x10009e528) + removeObject(0x10009e8c4), sole callee of MissionUtil::deleteReinforcementInfo(0x10086f9e4)'},
     '_ZN18FriendUnitInfoList8isFriendERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x100446164, 'reason': 'verified FriendUnitInfoList::isFriend (44B) -> getObjectByFriendID(0x1004457c4) + vtable+0x730 == 1'},
-    # QoL BraveShift cutin skip (v0.2.0: Android + iOS)
     '_ZN31LibraryUnitBraveShiftCutinScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x100402f6c, 'reason': 'verified LibraryUnitBraveShiftCutinScene::touchEnded (mov w0,#0; ret) via vtable'},
     '_ZN31LibraryUnitBraveShiftCutinScene9backSceneEv': {'ios_va': 0x10040364c, 'reason': 'verified LibraryUnitBraveShiftCutinScene::backScene (ret) via vtable'},
     '_ZN9ScrlLayer16setLayerPositionEN7cocos2d4Vec2E': {'ios_va': 0x100396470, 'reason': 'verified ScrlLayer::setLayerPosition(Vec2) indirect x1 pointer ABI'},
@@ -204,7 +181,6 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN16BishamonDataList15getBishamonDataEi': {'ios_va': 0x100086770, 'reason': 'verified BishamonDataList::getBishamonData(int)'},
     '_ZN16BishamonDataList15updateOffsetPosEv': {'ios_va': 0x1000866ec, 'reason': 'verified BishamonDataList::updateOffsetPos()'},
     '_ZN9EdgeAnime10pauseAnimeEv': {'ios_va': 0x1001185dc, 'reason': 'verified EdgeAnime::pauseAnime() called from loopZoomOut/loopReleaseShift'},
-    # GL 9.0.0 Morale system & native cocos2d-x HUD (v0.2.0: Android + iOS)
     '_ZN11BattleScene10loopBattleEv': {'ios_va': 0x1001af7a8, 'reason': 'verified BattleScene::loopBattle()'},
     '_ZN11BattleParty8initTurnEv': {'ios_va': 0x10022c908, 'reason': 'verified BattleParty::initTurn()'},
     '_ZN10BattleUnit8initDeadEv': {'ios_va': 0x100570628, 'reason': 'verified BattleUnit::initDead()'},
@@ -235,7 +211,6 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN7cocos2d5Label9setStringERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE': {'ios_va': 0x100d0cadc, 'reason': 'verified cocos2d::Label::setString(const string&)'},
     '_ZN7cocos2d9FileUtils11getInstanceEv': {'ios_va': 0x100d5f72c, 'reason': 'verified cocos2d::FileUtils::getInstance()'},
     '_ZN7cocos2d9FileUtils13addSearchPathERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEEb': {'skip_ios': True, 'reason': 'optional on iOS; FileUtils::isAbsolutePath (0x100cfb0cc) resolves absolute .fnt + relative page image directly'},
-    # CoW Fix #4: Morale Will interactive popup, touch ownership, icon refresh, passive stat bonus (Android + iOS)
     '_ZN11BattleScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1001b271c, 'reason': 'verified BattleScene vtable slot[225] touchBegan'},
     '_ZN11BattleScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1001b2820, 'reason': 'verified BattleScene vtable slot[226] touchMoved'},
     '_ZN11BattleScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1001b283c, 'reason': 'verified BattleScene vtable slot[227] touchEnded'},
@@ -252,16 +227,12 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN10BattleUnit15getTotalUnitMndEbbb': {'ios_va': 0x100580de0, 'reason': 'verified BattleUnit::getTotalUnitMnd(bbb) ([x0,#0x580] vtable+0x100, base vtable+0x928)'},
     '_ZN11CommonUtils13isTouchObjectEPN7cocos2d4NodeEffffff': {'ios_va': 0x10067f654, 'reason': 'verified CommonUtils::isTouchObject(Node*, 6f)'},
     '_ZN11CommonUtils13isTouchObjectEiPN7cocos2d4NodeEPNS0_5TouchE': {'ios_va': 0x10067f78c, 'reason': 'verified CommonUtils::isTouchObject(int, Node*, Touch*)'},
-    # CoW Fix #3A: loopBattle Enemy Despair DamageList idle check (BishamonDataList already verified above)
     '_ZN10DamageList6sharedEv': {'ios_va': 0x10092b270, 'reason': 'verified DamageList::shared() called at BattleScene::loopBattle+0x58 (0x1001af800)'},
     '_ZN10DamageList8getCountEv': {'ios_va': 0x10092b548, 'reason': 'verified DamageList::getCount() (ldr x8,[x0,#0x28]; ldr x8,[x8,#0x30]; ldr w0,[x8]; ret) called at BattleScene::loopBattle+0x5c'},
-    # MapCharacter::updateAnime / MapEventData::update NULL/OOB MapChipData* guard (v0.2.1-hotfix3, D1 rowid 39)
     '_ZN10MapManager6sharedEv': {'ios_va': 0x100375f50, 'reason': 'verified MapManager::shared() called by MapCharacter::updateAnime (0x100805af0) and MapEventData::update (0x10022002c)'},
-    # MissionRepeat quadratic reward-inflation fix (v0.2.1-hotfix3, #118166)
     '_ZN17MissionStartScene11moveMapInitEv': {'ios_va': 0x1009a188c, 'reason': 'verified MissionStartScene::moveMapInit() via vtable 0x1014239e0 slot+0x8c0 (calls MissionChallengeLog/MissionResumeInfo clear, EXVKR_SCENE_OFF(0x544)=0x4dc)'},
     '_ZN17MissionResultInfo6sharedEv': {'ios_va': 0x1001cac50, 'reason': 'verified MissionResultInfo::shared() singleton (vtable 0x10125cb70) called from MissionResultResponse::C2Ev (0x100276f98)'},
     '_ZN21MissionResultInfoBase5clearEv': {'ios_va': 0x1007fcf34, 'reason': 'verified MissionResultInfoBase::clear() called from MissionResultResponse::C2Ev (0x100276fa0)'},
-    # Crash guards (MapDrawManager::loadAppendData, PartyDeckUtil::setPartyDeckLinkedInfo, LayoutCache::getPoint)
     '_ZN14MapDrawManager14loadAppendDataEP15AppendEventDatai': {
         'ios_va': 0x1007c1358,
         'ios_expect': 0xd10383ff,
@@ -291,12 +262,70 @@ KNOWN_IOS_SYMBOLS = {
         'ios_expect': 0xf9481000,
         'reason': 'verified 8B BattleUnit::clearLastMultiAction(): ldr x0,[x0,#0x1020] (-0x48 from Android +0x1068); b __Array::removeAllObjects (0x100d62864)',
     },
+    '_ZN10BattleUnit17repeatMultiActionEv': {
+        'ios_va': 0x10058fe9c,
+        'ios_expect': 0xa9bd57f6,
+        'reason': 'verified 160B BattleUnit::repeatMultiAction() immediately after clearLastMultiAction(0x10058fe94), clearing [x0,#0x1018]/[x19,#0x910] and re-arming from [x19,#0x1020] (-0x48 from Android +0x1060/+0x958/+0x1068)',
+    },
+    '_ZN10BattleUnit23getRepeatMultiActionCntEv': {
+        'ios_va': 0x10058ff3c,
+        'ios_expect': 0xf9481008,
+        'reason': 'verified 16B BattleUnit::getRepeatMultiActionCnt() immediately after repeatMultiAction(0x10058fe9c): ldr x8,[x0,#0x1020]; ldr x8,[x8,#0x30]; ldr w0,[x8]; ret',
+    },
+    '_ZN16StoreCommonScene17getMaxPurchaseNumEiiii': {
+        'ios_va': 0x100668574,
+        'ios_expect': 0xa9bd57f6,
+        'reason': 'verified StoreCommonScene::getMaxPurchaseNum(int kind, int itemId, int price, int addHave) matching kind 10->99, 15/60->1, 23/50/51/default->999',
+    },
+    '_ZN9BaseScene11changeSceneEPS_bi': {
+        'ios_va': 0x10001b80c,
+        'ios_expect': 0xa9bb67fa,
+        'reason': 'verified BaseScene::changeScene(BaseScene*, bool, int) storing x1 to [x0,#0x360]=EXVKR_SCENE_OFF(0x3c8) and calling cocos2d::Ref::retain(0x100d5375c)',
+    },
+    '_ZN15UnitPartyCommon18onChangeActiveDeckEi': {
+        'ios_va': 0x100971c80,
+        'ios_expect': 0x6dbb23e9,
+        'reason': 'verified UnitPartyCommon::onChangeActiveDeck(int) called by ReadyForMissionScene::onChangeActiveDeck(0x10039adac+0x18), looking up ScrlObjectList at [x0,#0x510]=EXVKR_SCENE_OFF(0x578) via 0x100971da8 with vtable+0x578 before UnitPartyScrlObj::getUnitUi(0x10066e79c)',
+    },
+    '_ZNK7cocos2d4Node19convertToWorldSpaceERKNS_4Vec2E': {
+        'ios_va': 0x100cec34c,
+        'ios_expect': 0xd10203ff,
+        'reason': 'verified cocos2d::Node::convertToWorldSpace(const Vec2&) calling vtable+0x430 nodeToWorldTransform, Mat4::transformPoint(0x100d21504), and writing Vec2 to x8 sret (str d0,[x19])',
+    },
+    '_ZN20ReadyForMissionScene16isEnabledAreaMapEv': {
+        'ios_va': 0x10039ad50,
+        'ios_expect': 0xa9be4ff4,
+        'reason': 'verified ReadyForMissionScene::isEnabledAreaMap() in vtable 0x1012850a8 slot[14], calling helper 0x100397cc8 ([x0,#0x548]=EXVKR_SCENE_OFF(0x5b0), global 0x1015eda18, MissionMstList) and MissionMst::isGlory(0x1000c28c0)',
+    },
+    '_ZN14MissionMstList6sharedEv': {
+        'ios_va': 0x1002b3ffc,
+        'ios_expect': 0xa9be4ff4,
+        'reason': 'verified MissionMstList::shared() singleton called at 0x100397cf0',
+    },
+    '_ZN14MissionMstList13getMissionMstEi': {
+        'ios_va': 0x1002b48b8,
+        'ios_expect': 0xd10083ff,
+        'reason': 'verified MissionMstList::getMissionMst(int) called at 0x100397cf8 and searching RB-tree at [x0,#0x38] in 0x1000b6184',
+    },
+    '_ZN14ScrlObjectList8getCountEv': {
+        'ios_va': 0x1004695d4,
+        'ios_expect': 0xf9401408,
+        'reason': 'verified 16B ScrlObjectList::getCount(): ldr x8,[x0,#0x28]; ldr x8,[x8,#0x30]; ldr w0,[x8]; ret',
+    },
+    '_ZN14ScrlObjectList9getObjectEi': {
+        'ios_va': 0x1004695e4,
+        'ios_expect': 0xf9401408,
+        'reason': 'verified 20B ScrlObjectList::getObject(int): ldr x8,[x0,#0x28]; ldr x8,[x8,#0x30]; ldr x8,[x8,#0x10]; ldr x0,[x8,w1,sxtw #3]; ret',
+    },
+    '_ZN17BasePartyInfoList8getCountEv': {
+        'ios_va': 0x100076c04,
+        'ios_expect': 0xf9401408,
+        'reason': 'verified 16B BasePartyInfoList::getCount(): ldr x8,[x0,#0x28]; ldr x8,[x8,#0x30]; ldr w0,[x8]; ret (v0.2.3 D1 crash game+0x1d333ac NULL this from BattleManager::initialize)',
+    },
 }
 
 KNOWN_IOS_OFFSETS = {
-    # iOS inlines the +0x16e equip-mst death-resist read into a standalone accessor (ldrh+sxth). Both
-    # BattleUnit::getTotalStatusResistDeath and getEquipStatusResistDeath reach it (the former delegates to
-    # the latter), so a single guard at the accessor prologue covers both Android sites.
+    'site:jp_crash_guards.json:crash_guard_party_slot_count': {'ios_va': 0x1009711e4, 'ios_expect': 0xaa0003f4, 'note': 'UnitPartyCommon::updateEvent mov x20, x0 right after blr [vtable+0x8c0] (x19=this, w0=slot count, ScrlObjectList at [x19,#0x510]=EXVKR_SCENE_OFF(0x578))'},
     'site:jp_crash_guards.json:crash_guard_bu_resist_death_equip': {'ios_va': 0x10013e22c, 'ios_expect': 0xd10043ff, 'note': 'EquipItemMst::getStatusResistDeath prologue (sub sp,sp,#0x10); guard NULL x0 before ldrh [x8,#0x16e] at 0x10013e238, shared by getTotal/getEquipStatusResistDeath'},
     'site:jp_crash_guards.json:crash_guard_map_update_player_chip': {'ios_va': 0x100376de4, 'ios_expect': 0xb40008c8, 'note': 'MapManager::updatePlayer cbz x8, #0x100376efc (x19=this, x8=m_mapData); clear x8 when MapChipData* is NULL or OOB'},
     'site:jp_crash_guards.json:crash_guard_map_char_update_anime_chip': {'ios_va': 0x100805afc, 'ios_expect': 0x34fff5f6, 'note': 'MapCharacter::updateAnime cbz w22, #0x1008059b8 (x19=self, x0=m_mapData); clear w22 when MapChipData* is NULL or OOB'},
@@ -314,6 +343,7 @@ KNOWN_IOS_OFFSETS = {
     'site:jp_crash_guards.json:crash_guard_bu_nvx_skill_bind': {'ios_va': 0x100562a20, 'ios_expect': 0xaa1403e0, 'note': 'BattleUnit::nvxSkill mov x0, x20 right after bl BattleUtils::setSkillParams(x20=skill, x21=mst, x19=unit); bind [x19,#0x318]'},
     'site:jp_offline.json:offline_builtin_acb': {'ios_va': 0x100e33f84, 'ios_expect': 0xa9ba6ffc, 'note': 'criAtomExAcb_LoadAcbData prologue stp x28,x27,[sp,#-0x60]! (no 4B thunk on iOS)'},
     'site:jp_offline.json:offline_gate_tap': {'ios_va': 0x1002c5d9c, 'ios_expect': 0x6b0002bf, 'note': 'cmp w21, w0 (touched=x21, current=x0)'},
+    'site:jp_gate_lock.json:gate_lock_force_check': {'ios_va': 0x1002c5bc4, 'ios_expect': 0x34000d40, 'note': 'GateScene::touchEnded cbz w0, #0x1002c5d6c after AreaMst::haveMoveDestination 0x1002c5bc0 (x20=AreaMst*); force w0=1 for a locked area id'},
     'site:jp_offline.json:offline_seal_tap': {'ios_va': 0x1008b03c8, 'ios_expect': 0x6b15001f, 'note': 'cmp w0, w21'},
     'patch:jp_offline.json:define_mst_recover_time_arms_orb_180s': {'ios_va': 0x10062b278, 'ios_expect': 0x940a2d38, 'ios_word': 0x52801680, 'note': 'bl atoi -> mov w0, #180'},
     'site:jp_offline.json:offline_gacha_ticket_multi_label': {'ios_va': 0x1005b80dc, 'ios_expect': 0x9400074a, 'note': 'bl ParamList::setValue'},
@@ -366,9 +396,12 @@ KNOWN_IOS_OFFSETS = {
     'patch:jp_qol.json:qol_gacha_autodemo_no_bs_return_push': {'ios_va': 0x100855240, 'ios_expect': 0x36001240, 'ios_word': 0xd503201f, 'note': 'GachaPayDetailScene::changeUnitAnimation tbz w0,#0,#0x100855488 -> nop (skip auto-demo BS return push)'},
     'patch:jp_ui_override.json:store_item_name_w7_zero': {'ios_va': 0x100424e40, 'ios_expect': 0x52800027, 'ios_word': 0x2a1f03e7, 'note': 'AbstractStoreScene::setListLayout mov w7,#1 -> mov w7,wzr (before bl createStringLabelList)'},
     'patch:jp_ui_override.json:store_item_name_fix_width': {'ios_va': 0x100424e44, 'ios_expect': 0x9403256f, 'ios_word': 0x94032826, 'note': 'AbstractStoreScene::setListLayout bl createStringLabelList (0x1004ee400) -> bl createStringLabelListWithFixWidthSize (0x1004eeedc)'},
+    'patch:jp_survival.json:gate_survival_tile_skip': {'ios_va': 0x1002c34c4, 'ios_expect': 0x36000068, 'ios_word': 0x14000003, 'note': 'GateScene::setLayoutList tbz w8,#0,#0x1002c34d0 -> b #0x1002c34d0 so every survival area keeps its tile'},
+    'patch:jp_survival.json:gate_survival_tap_area_always': {'ios_va': 0x1002c5ef0, 'ios_expect': 0x9a800294, 'ios_word': 0xd503201f, 'note': 'GateScene::touchEnded csel x20,x20,x0,eq (banner area wins) -> nop so the tapped tile AreaMst always survives'},
+    'patch:jp_survival.json:date_weekday_kanji': {'ios_va': 0x1010a2fae, 'ios_expect': [0x20003d, 0xa597e6, 0x889ce6, 0xab81e7, 0xb4b0e6, 0xa89ce6, 0x9187e9, 0x9f9ce5], 'ios_word': [0x20003d, 0xbc9dec, 0x949bec, 0x9499ed, 0x9888ec, 0xa9aaeb, 0x88b8ea, 0xa086ed], 'note': 'GateUtil::getDateTime weekday table 日月火水木金土 -> 일월화수목금토'},
+    'patch:jp_survival.json:date_year_month_kanji': {'ios_va': 0x1010e4c10, 'ios_expect': [0xb9e5004d, 0xe60020b4, 0x20889c], 'ios_word': [0x85eb004d, 0xec002084, 0x20949b], 'note': 'GateUtil::getDateTime 年 / 月 -> 년 / 월'},
 }
 
-# Offset sites that have no distinct iOS patch site: the shared iOS target is already guarded by another entry.
 KNOWN_IOS_OFFSET_SKIPS = {
     'site:jp_crash_guards.json:crash_guard_bu_resist_death_total':
         'iOS BattleUnit::getTotalStatusResistDeath (0x100581974) delegates to getEquipStatusResistDeath '
@@ -377,9 +410,6 @@ KNOWN_IOS_OFFSET_SKIPS = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Binary helpers (Android ELF & iOS Mach-O)
-# ---------------------------------------------------------------------------
 
 def load_android_elf():
     raw = ANDROID_SO.read_bytes()
@@ -430,11 +460,11 @@ def load_ios_macho():
     off = 32
     for _ in range(ncmds):
         cmd, cmdsize = struct.unpack_from('<II', raw, off)
-        if cmd == 0x2:  # LC_SYMTAB
+        if cmd == 0x2:
             symoff, nsyms, stroff, strsize = struct.unpack_from('<IIII', raw, off + 8)
-        elif cmd == 0xb:  # LC_DYSYMTAB
+        elif cmd == 0xb:
             indirectsymoff = struct.unpack_from('<I', raw, off + 56)[0]
-        elif cmd == 0x19:  # LC_SEGMENT_64
+        elif cmd == 0x19:
             segname = raw[off + 8:off + 24].rstrip(b'\x00').decode('latin-1')
             vmaddr, vmsize, fileoff, filesize, _, _, nsects, _ = struct.unpack_from('<QQQQIIII', raw, off + 24)
             text_segs.append((segname, vmaddr, vmaddr + filesize, fileoff))
@@ -490,9 +520,6 @@ def norm_ext(name):
     return n
 
 
-# ---------------------------------------------------------------------------
-# Feature graph loader
-# ---------------------------------------------------------------------------
 
 def load_jsonl(path):
     funcs = {}
@@ -528,7 +555,6 @@ def load_jsonl(path):
 
 
 def prepare_graphs(android, ios, ios_stubs, a_raw, a_segs):
-    # Resolve Android PLT thunks AND 4-byte unconditional `b target` stubs
     thunk_map = {}
     for a, f in android.items():
         if f['th'] == 1 and len(f['c']) == 1 and f['c'][0] in android:
@@ -606,9 +632,6 @@ def prepare_graphs(android, ios, ios_stubs, a_raw, a_segs):
     }
 
 
-# ---------------------------------------------------------------------------
-# Target extraction from build/static_patch
-# ---------------------------------------------------------------------------
 
 ANDROID_ONLY_SYMS = {
     '_ZN7cocos2d9JniHelper19getStaticMethodInfoERNS_14JniMethodInfo_EPKcS4_S4_',
@@ -651,9 +674,6 @@ def collect_targets(dynsym, addr_to_syms):
     return site_syms, src_syms, off_sites, word_patches
 
 
-# ---------------------------------------------------------------------------
-# Global iterative anchor matcher + vtable alignment
-# ---------------------------------------------------------------------------
 
 def build_global_anchors(android, ios, g):
     a_str_idx = defaultdict(set)
@@ -785,25 +805,22 @@ def build_global_anchors(android, ios, g):
 
 
 def build_vtable_matches(dynsym, vt_relocs, i_raw, i_sections, anchors, thunk_map):
-    """Align Android vtables (.rela.dyn) against iOS __DATA.__const 64-bit pointer arrays."""
     dc = i_sections.get(('__DATA', '__const'))
     if not dc:
         return {}
     dc_bytes = i_raw[dc['fileoff']:dc['fileoff'] + dc['size']]
     dc_va = dc['addr']
 
-    # Build reverse index: iOS VA -> list of byte offsets in __DATA.__const
     ptr_locs = defaultdict(list)
     for pos in range(0, len(dc_bytes) - 8, 8):
         q = struct.unpack_from('<Q', dc_bytes, pos)[0]
         if 0x100004000 <= q < 0x100f44628:
             ptr_locs[q].append(pos)
 
-    vtable_sym_matches = {}  # mangled_sym -> ios_va
+    vtable_sym_matches = {}
     for vt_sym, vt_va in dynsym.items():
         if not vt_sym.startswith('_ZTV'):
             continue
-        # Extract Android virtual slots starting at slot 2 (+0x10)
         slots = []
         for idx in range(2, 220):
             ent = vt_relocs.get(vt_va + idx * 8)
@@ -819,7 +836,6 @@ def build_vtable_matches(dynsym, vt_relocs, i_raw, i_sections, anchors, thunk_ma
         if len(slots) < 4:
             continue
 
-        # Vote on base iOS vtable position using anchored virtual slots
         base_votes = defaultdict(int)
         for idx, nm, ga in slots:
             ia = anchors.get(ga)
@@ -832,7 +848,6 @@ def build_vtable_matches(dynsym, vt_relocs, i_raw, i_sections, anchors, thunk_ma
         if votes < 3 or best_base < 0:
             continue
 
-        # Map virtual slots at identical slot indices (verify neighboring anchored slots align too)
         for idx, nm, ga in slots:
             slot_pos = best_base + idx * 8
             if 0 <= slot_pos <= len(dc_bytes) - 8:
@@ -843,9 +858,6 @@ def build_vtable_matches(dynsym, vt_relocs, i_raw, i_sections, anchors, thunk_ma
     return vtable_sym_matches
 
 
-# ---------------------------------------------------------------------------
-# Capstone helpers & target scoring
-# ---------------------------------------------------------------------------
 
 def disasm_func(raw, va_to_off_fn, va, size):
     off = va_to_off_fn(va)
@@ -960,7 +972,6 @@ def score_target_func(taddr, sym_name, ctx):
                 scores[ia] += 3.0
                 why[ia].append(f'caller_anchor:{hex(p)}')
 
-    # Vtable alignment candidates
     if sym_name and sym_name in ctx['vt_matches']:
         for iq, vt_sym, votes in ctx['vt_matches'][sym_name]:
             scores[iq] += 10.0 + min(votes, 10)
@@ -1195,7 +1206,6 @@ def match_in_func_offset(elf_va, label, expect_words, a_raw, a_segs, i_raw, i_se
     a_ctx_mnems = [a_insns[j].mnemonic for j in range(max(0, t_idx - 4), min(len(a_insns), t_idx + 5))]
     t_rel_pos = t_idx / max(1, len(a_insns))
 
-    # Match preceding bl callee too (critical for OFF_REMATCH_RET / OFF_TICKET_SET_LAYOUT_RET)
     prev_a_callee_ios = None
     if t_idx > 0 and a_insns[t_idx - 1].mnemonic == 'bl':
         rc = ctx['g']['thunk_map'].get(a_insns[t_idx - 1].operands[0].imm, a_insns[t_idx - 1].operands[0].imm)

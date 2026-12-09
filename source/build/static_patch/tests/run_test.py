@@ -1,15 +1,4 @@
 #!/usr/bin/env python
-"""Build the libexvkr common unit tests with the NDK and run them on the tablet.
-
-    python -I -X utf8 build/static_patch/tests/run_test.py
-
-Compiles tests/test_common.cpp (C++) plus src/json.c and src/common.c (C, so clang++ is told -x c),
-pushes the binary and the game's own libc++_shared.so (from build/out/jp_offline/orig/split_config.arm64_v8a.apk)
-to /data/local/tmp/exvkr_test/, and runs it with LD_LIBRARY_PATH pointing there.
-
-Output artefacts go to build/out/static_patch_test/. Nothing else on the device is touched (no app install,
-no /data/local/tmp/ffbe).
-"""
 import argparse
 import os
 import subprocess

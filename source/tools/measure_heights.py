@@ -19,16 +19,13 @@ for p in pilot:
     rgb = arr[:, :, :3]
     alpha = arr[:, :, 3]
 
-    # Mask text in original
     bright = (alpha > 150) & ((rgb[:, :, 0] > 160) & (rgb[:, :, 1] > 160) & (rgb[:, :, 2] > 160))
-    # Exclude extreme borders
     center = np.zeros((h, w), dtype=bool)
     center[int(h*0.08):int(h*0.92), int(w*0.08):int(w*0.92)] = True
     cand = bright & center
     ys, xs = np.where(cand)
     orig_th = (ys.max() - ys.min() + 1) if len(ys) > 10 else int(h * 0.4)
 
-    # What render_sprites.py currently calculated:
     avail_w = max(int(w * 0.7), int(w * 0.6))
     avail_h = max(orig_th, int(h * 0.6))
     max_fs = max(10, min(int(avail_h * 0.95), int(h * 0.65)))

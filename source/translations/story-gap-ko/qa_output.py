@@ -1,10 +1,3 @@
-"""QA for a GalTransl story project: every input row has a Korean output row with matching structure.
-
-Checks per row: ffbe_id present in output, Korean present, no kana left, same [PAGE] count, same line count (±1).
-Writes <project>/qa.json and prints a summary.
-
-usage: python -I translations/story-gap-ko/qa_output.py [--project build/out/story_gap_gt]
-"""
 import argparse, json, re
 from pathlib import Path
 

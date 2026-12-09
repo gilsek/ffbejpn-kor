@@ -1,4 +1,3 @@
-// Hooks moved from build/frida/jp_raid_result_scroll.js (sites/jp_raid_result_scroll.json).
 #include "exvkr.h"
 #include "exvkr_sites.h"
 
@@ -6,10 +5,6 @@
 
 static void *base_drop_count;
 
-// RaidResultSummaryScene::getDropItemCount(self) counts MissionResultInfo::shared() (one battle), while the
-// ResultSummaryScene override counts the summed repeat result. Return max(raid override, base) so the repeat
-// (周回) result list scrolls to the last row; a single battle gives the same count for both.
-// self is copied before call_orig (it clobbers x0/x1, q0-q3); the base function is called through its export.
 int exvkr_h_raid_result_scroll_drop_count(exvkr_ctx *c) {
   static unsigned logged;
   void *self = (void *)(uintptr_t)c->x[0];

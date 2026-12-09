@@ -1,8 +1,3 @@
-"""Checks relocate(): for real PC-relative instructions taken from libgame.so, the relocated code linked at the cave
-address must reach the same targets (branch target, adrp page, adr/ldr literal address) and then continue at site+4.
-
-usage: python -I -X utf8 build/static_patch/test_relocate.py
-"""
 import struct
 import subprocess
 import sys

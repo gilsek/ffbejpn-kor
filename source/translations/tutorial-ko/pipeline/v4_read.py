@@ -1,14 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v4 1단계 — 일본어 원문 읽기(Batch API, 상자 모음 그림 1장).
-
-  python -I -X utf8 pipeline/v4_read.py [--names a,b] [--force]
-
-v3는 상자마다 잘라 낸 그림을 따로 붙여 요청 그림이 12~33장이었다(1회 1.4만~3.7만 토큰).
-v4는 잘라 낸 상자를 번호 라벨과 함께 한 장으로 이어 붙여 요청 그림을 2장으로 줄인다.
-  (1) 번호 덧그린 전체 그림  (2) 상자 모음 그림  (3) 텍스트
-응답 [{id, ja, is_japanese}] → work/v4/read/<name>.json
-상자 폭 대비 지나치게 긴 의심 상자는 그 상자만 잘라 한 배치로 다시 읽는다.
-"""
 import argparse
 import json
 import sys
@@ -100,7 +90,6 @@ def _read_normal(name):
 
 
 def read_all(names, force=False):
-    """캐시 없는 장을 한 배치로 읽는다. 30분 초과/실패한 장은 일반 호출로."""
     todo = [n for n in names if force or not (C.READ_D / (n + '.json')).exists()]
     if not todo:
         C.log('  read: 모두 캐시 있음')
@@ -142,11 +131,6 @@ def read_all(names, force=False):
 
 
 def read_suspicious(names):
-    """의심 상자를 한 배치로 다시 읽어 반영한다.
-
-    의심 = (1) 폭 대비 지나치게 긴 ja  (2) ja 가 빈칸 — 상자 모음 그림에서 작은 글자를
-    놓칠 수 있어 단독으로 다시 읽는다. 단독 읽기에서도 빈칸이면 그대로 둔다.
-    """
     reqs, meta = [], {}
     page_susp = {}
     for n in names:
@@ -162,7 +146,7 @@ def read_suspicious(names):
                 continue
             ja = (it.get('ja') or '').strip()
             if not ja:
-                if it['id'] in tried:          # 이미 단독 읽기로도 빈칸이던 상자
+                if it['id'] in tried:
                     continue
                 susp.append({'id': it['id'], 'ja': '', 'reason': 'empty',
                              'w': b['w'], 'h': b['h']})
@@ -223,7 +207,6 @@ def read_suspicious(names):
                  for it in items]
         C.write_json(C.READ_D / (n + '.json'), items)
         C.log('  read fix %s id=%d → %r' % (n, bid, newja[:40]))
-    # 단독 읽기로도 빈칸인 상자는 이후 실행에서 다시 시도하지 않는다.
     for n, susp in page_susp.items():
         ids = {s['id'] for s in susp if s.get('reason') == 'empty'}
         if not ids:

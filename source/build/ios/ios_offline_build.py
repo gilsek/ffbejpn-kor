@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Step 3: Stage patched FF EXVIUS.app, compile libexvkr_ios.dylib on macmini,
-resign with paid dev identity, and install/launch on iPhone 15 Pro.
-"""
 import argparse
 import hashlib
 import ipaddress
@@ -241,13 +238,11 @@ def build_stage(profile, engine_url, bundle_id, manifest_url=None, assets_prefix
         shutil.rmtree(STAGE_DIR)
     STAGE_DIR.mkdir(parents=True)
 
-    # 1) Patched executable
     patched_bin = IOS_PATCH_OUT / 'FF EXVIUS'
     if not patched_bin.is_file():
         raise FileNotFoundError(patched_bin)
     shutil.copy2(patched_bin, STAGE_DIR / 'FF EXVIUS')
 
-    # 2) Info.plist (version synced with jp_offline_build.py)
     with (ORIG_APP / 'Info.plist').open('rb') as f:
         plist = plistlib.load(f)
     plist['CFBundleIdentifier'] = bundle_id
@@ -264,18 +259,15 @@ def build_stage(profile, engine_url, bundle_id, manifest_url=None, assets_prefix
         plist['ExvAssetsPrefix'] = assets_prefix if assets_prefix.endswith('/') else assets_prefix + '/'
     plist['UIFileSharingEnabled'] = True
     plist['LSSupportsOpeningDocumentsInPlace'] = True
-    # Remove any appex / push entitlement leftovers not valid under wildcard profile
     with (STAGE_DIR / 'Info.plist').open('wb') as f:
         plistlib.dump(plist, f, fmt=plistlib.FMT_XML)
 
-    # 3) GoogleService-Info.plist
     with (ORIG_APP / 'GoogleService-Info.plist').open('rb') as f:
         gs = plistlib.load(f)
     gs['BUNDLE_ID'] = bundle_id
     with (STAGE_DIR / 'GoogleService-Info.plist').open('wb') as f:
         plistlib.dump(gs, f, fmt=plistlib.FMT_XML)
 
-    # 4) Korean fonts
     fonts_dir = STAGE_DIR / 'fonts'
     fonts_dir.mkdir()
     if KO_UI_FONT.is_file():
@@ -283,7 +275,6 @@ def build_stage(profile, engine_url, bundle_id, manifest_url=None, assets_prefix
     if KO_GAME_FONT.is_file():
         shutil.copy2(KO_GAME_FONT, fonts_dir / 'FOT-SkipStd-E.otf')
 
-    # 5) Korean UI CPKs
     cpk_dir = STAGE_DIR / 'cpk'
     cpk_dir.mkdir()
     for name in ('common.cpk', 'resources.cpk', 'layout.cpk', 'spritestudio.cpk'):
@@ -291,7 +282,6 @@ def build_stage(profile, engine_url, bundle_id, manifest_url=None, assets_prefix
         if src.is_file():
             shutil.copy2(src, cpk_dir / name)
 
-    # 6) exvius_seed (ui_ko + static JSON maps needed at runtime)
     seed_dir = STAGE_DIR / 'exvius_seed'
     ui_ko_dst = seed_dir / 'ui_ko'
     ui_ko_dst.mkdir(parents=True)
@@ -310,7 +300,6 @@ def build_stage(profile, engine_url, bundle_id, manifest_url=None, assets_prefix
         if jp.is_file():
             shutil.copy2(jp, seed_dir / jname)
 
-    # 7) Dylib C / ObjC / ASM sources
     src_dst = STAGE_DIR / 'src'
     gen_dst = src_dst / 'gen'
     gen_dst.mkdir(parents=True)
@@ -386,7 +375,6 @@ def _compute_static_assets_hash(banner_bytes, banner_files, cpk_files) -> str:
 
 
 def build_ios_static_assets(banner_files=None, cpk_files=None):
-    """Stage the jp_banner_art.json PNGs and 7 Korean ios/cpk overrides for macmini caching."""
     if banner_files is None or cpk_files is None:
         _, banner_files, cpk_files = _resolve_ios_static_inputs()
     if STATIC_ASSETS_DIR.exists():
@@ -439,14 +427,11 @@ def main():
 
     _validate_engine_url(args.engine_url, allow_lan_engine=args.allow_lan_engine)
 
-    # Step A: Patch iOS Mach-O locally
     run([sys.executable, '-I', ROOT / 'build/ios/patch_ios_binary.py', '--profile', args.profile])
 
-    # Step B: Prepare local staging folder
     build_stage(args.profile, args.engine_url, args.bundle_id, args.manifest_url, args.assets_prefix,
                 allow_lan_engine=args.allow_lan_engine)
 
-    # Step C: Ensure unmodified FF EXVIUS.app and 48kHz BGM/SE ACBs are synced to macmini once
     chk = subprocess.run(['ssh', 'macmini', 'test -f ~/ffbe_ios_build/orig_app/.synced_v1'], check=False)
     if args.sync_orig or chk.returncode != 0:
         stream_dir_to_mac(ORIG_APP, '~/ffbe_ios_build/orig_app')
@@ -467,10 +452,8 @@ def main():
         stream_dir_to_mac(STATIC_ASSETS_DIR, '~/ffbe_ios_build/static_assets')
         run(['ssh', 'macmini', f'touch ~/ffbe_ios_build/static_assets/{static_stamp}'])
 
-    # Step D: Stream lightweight stage dir to macmini
     stream_dir_to_mac(STAGE_DIR, '~/ffbe_ios_build/stage')
 
-    # Step E: Remote assemble, compile dylib, codesign, install, launch
     entitlements_xml = f'''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">

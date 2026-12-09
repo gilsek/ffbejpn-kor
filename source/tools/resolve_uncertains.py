@@ -1,14 +1,3 @@
-"""Classify and resolve all 374 uncertain sprites in build/out/sprite_work/ocr.json.
-
-Rules:
-1. Pure icons/graphical assets -> REMOVE from ocr.json.
-2. Valid Japanese UI text -> Fill exact ja & ko, set uncertain=False.
-3. User translation requirements:
-   - ギルショップ -> 길 상점
-   - 水棲 -> 수생
-   - Single kanji icons: 防 -> 방, 攻 -> 공, 魔 -> 마, 精 -> 정 (never DEF/ATK)
-   - Preserve glossary.tsv translations.
-"""
 import json
 import re
 from pathlib import Path
@@ -16,7 +5,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'build/out/sprite_work'
 
-# Obvious non-text assets to remove from ocr.json
 REMOVE_NAMES = {
     'achieve_trophy_001.png',
     'battle_enemy_hp_gauge_mini_bottom.png',
@@ -63,7 +51,6 @@ REMOVE_NAMES = {
     'unit_resist_label_invalid.png',
 }
 
-# Accurate Japanese and Korean mappings for resolved UI sprites
 RESOLVED_MAP = {
     'dic_summon_info.png': ('召喚魔法', '소환 마법'),
     'eg_chooseability_bg_top.png': ('アビリティ選択', '어빌리티 선택'),
@@ -289,7 +276,6 @@ RESOLVED_MAP = {
     'unit_window_awakeningmaterials.png': ('ユニット覚醒素材', '유닛 각성 소재'),
     'unit_window_awakeningmaterials_ability.png': ('アビリティ覚醒素材', '어빌리티 각성 소재'),
     'unit_window_powerupmaterials_braveability.png': ('アビリティ強化素材', '어빌리티 강화 소재'),
-    # sort labels
     'sort_label_exability1_s1.png': ('EXアビリティ1', 'EX 어빌리티 1'),
     'sort_label_exability1_s2.png': ('EXアビリティ1', 'EX 어빌리티 1'),
     'sort_label_exability2_s1.png': ('EXアビリティ2', 'EX 어빌리티 2'),
@@ -398,7 +384,6 @@ RESOLVED_MAP = {
     'sort_tab_sort_s_on.png': ('ソート', '정렬'),
 }
 
-# User-requested translation updates across ALL entries:
 GLOBAL_TRANSLATION_OVERRIDES = {
     'ギルショップ': '길 상점',
     '水棲': '수생',
@@ -413,7 +398,6 @@ def main():
     data = json.load(open(WORK / 'ocr.json', encoding='utf-8'))
     print(f'Starting with {len(data)} total entries.')
 
-    # Step 1: Filter out known non-text graphics
     cleaned = []
     removed_count = 0
     for d in data:
@@ -425,7 +409,6 @@ def main():
 
     print(f'Removed {removed_count} pure non-text icon/graphic sprites.')
 
-    # Step 2: Apply RESOLVED_MAP to resolve uncertain items
     resolved_count = 0
     for d in cleaned:
         name = d['name']
@@ -438,12 +421,10 @@ def main():
 
     print(f'Resolved {resolved_count} uncertain items with accurate text & translations.')
 
-    # Step 3: Apply User translation requirements across all entries
     for d in cleaned:
         ja = d['ja']
         if ja in GLOBAL_TRANSLATION_OVERRIDES:
             d['ko'] = GLOBAL_TRANSLATION_OVERRIDES[ja]
-        # Also check single character icon rules
         if ja == '防':
             d['ko'] = '방'
         elif ja == '攻':
@@ -455,7 +436,6 @@ def main():
         elif ja == '水棲':
             d['ko'] = '수생'
 
-    # Step 4: Ensure consistency: same ja -> same ko
     ja_to_ko = {}
     for d in cleaned:
         ja = d['ja']
@@ -468,7 +448,6 @@ def main():
         if ja in ja_to_ko:
             d['ko'] = ja_to_ko[ja]
 
-    # Clean remaining items: if any uncertain item still has empty ko, remove if noise or mark
     final_list = []
     dropped_empty = 0
     for d in cleaned:

@@ -1,4 +1,3 @@
-"""영문판 APK(ffbe-memorial-english-v208) CPK에서 같은 이름의 UI 프레임을 꺼내는 도우미 (2026-11-10)."""
 import io, plistlib, re, sys, types
 from pathlib import Path
 from PIL import Image
@@ -11,7 +10,6 @@ EN_DIR = ROOT.parent / 'ffbe_offline_modfix/artifacts/korean-display-test/englis
 JP_DIR = ROOT / 'build/out/jp_offline/dec/assets/cpk'
 def _un(raw): return _C.crilayla(raw) if raw[:8] == b'CRILAYLA' else raw
 class Atlases:
-    """frames[(cpk, plist)] -> {frame name: PIL image}; by_name[name] -> [(cpk, plist)]"""
     def __init__(self, directory, cpks=('common', 'resources')):
         self.frames, self.by_name = {}, {}
         for n in cpks:

@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Render Step 4 pure-text official (SD) & custom button labels with Noto Sans KR ExtraBold.
-
-Unifies the remaining 96 pure-text button label sprites (ZERO icon/symbol sprites):
-  * Group M (56): middlebutton_* / middleButton_* white labels (same renderer as Step 1)
-  * Group S (29): minibutton_label_* white labels (same renderer as Step 2)
-  * Group L (11): exlargebutton_label_* / largebutton_label_* blue-outlined labels (same renderer as Step 3)
-"""
 
 from __future__ import annotations
 
@@ -142,7 +135,6 @@ def render_outlined_two_line(
     ko_text: str,
     jp_im: Image.Image,
 ) -> tuple[Image.Image, float, float, float, tuple[int, int, int]]:
-    """Render two-line blue-outlined label (e.g. exlargebutton_label_playerinfo 168x96)."""
     w, h = jp_im.size
     jp_ink_h, cy = S23.measure_jp_metrics(jp_im, cy_min_ratio=0.43)
     dark_rgb = S23.sample_dark_outline_rgb(jp_im)

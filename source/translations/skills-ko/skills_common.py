@@ -1,4 +1,3 @@
-"""유닛 기술 번역 대상과 기존 아이템 패치의 보존 계약."""
 import sys
 import re
 from pathlib import Path
@@ -41,7 +40,6 @@ def human(text):
     if not isinstance(text,str): return False
     if JP.search(text): return True
     if not re.search('[A-Za-z]',text): return False
-    # 순수 능력치 표기는 이름으로 그대로 사용한다.
     return not re.fullmatch(r'(?:HP|MP|ATK|DEF|MAG|SPR|LB|EXP)(?:[+\-]\d+(?:\.\d+)?%?)?',text)
 
 def pieces(field,text):

@@ -1,4 +1,3 @@
-"""기기 아이템 패치 파일을 읽기만 하여 로컬 SHA-256과 대조한다."""
 import argparse
 import hashlib
 import json
@@ -22,7 +21,6 @@ def main():
         filename = row['file']
         remote = adb('exec-out','cat','/data/local/tmp/ffbe/mst_ko/'+filename)
         assert hashlib.sha256(remote).hexdigest() == row['sha256'], table+' sidecar'
-        # 아직 앱이 설치하지 않은 표는 sidecar만 검사하고 명확히 구분한다.
         exists = adb('shell',f'run-as {PKG} sh -c \'if [ -f files/{filename} ]; then echo present; fi\'').strip()==b'present'
         if exists:
             installed = adb('exec-out','run-as',PKG,'cat','files/'+filename)

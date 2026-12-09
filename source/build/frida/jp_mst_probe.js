@@ -1,12 +1,9 @@
-// jp_mst_probe.js — read-only probe of the master loader list (2026-11-10, diagnostic).
-// 0x1da9df0(manager) walks a std::map<string, Loader*> (begin [this+8], end node this+0x10, value at node+0x38) and for
-// each loader calls vf+0x28 (gate) then vf+0x10 (load, 0 = ok). Logs how many pass the gate before and after.
 (function () {
   const TAG = 'MSTPROBE';
   function log(s) { try { note(TAG + ' ' + s); } catch (e) { console.log(TAG + ' ' + s); } }
   const wait = setInterval(() => {
     const m = Process.findModuleByName('libgame.so'); if (!m) return; clearInterval(wait);
-    function next(n) {                       // libc++ __tree_next
+    function next(n) {
       let r = n.add(8).readPointer();
       if (!r.isNull()) { while (!r.readPointer().isNull()) r = r.readPointer(); return r; }
       while (true) { const p = n.add(0x10).readPointer(); if (p.readPointer().equals(n)) return p; n = p; }

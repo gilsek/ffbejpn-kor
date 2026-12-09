@@ -1,4 +1,3 @@
-"""적 기술 전체 표시 이름의 번역·검수 계약. 영문도 번역 대상이다."""
 import hashlib
 import re
 import sys
@@ -18,5 +17,4 @@ def manifest():return read(HERE/'manifest.json')
 def source_path():return N.OLD/'upstream/source/server/content/battle/F_MONSTER_SKILL_MST.tsv'
 def load_rows():return M.B.read_index_table(str(source_path()),'F_MONSTER_SKILL_MST')
 def human(source):
-    # 카운트다운 숫자는 표시 그대로 보존한다. 영문·일문 이름/문장은 전부 대상이다.
     return bool(re.search(r'[A-Za-z가-힣぀-ヿ一-鿿ｦ-ﾟ]',source))

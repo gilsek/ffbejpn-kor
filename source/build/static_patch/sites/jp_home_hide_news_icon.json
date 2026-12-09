@@ -4,15 +4,11 @@
     "name": "home_hide_news_icon",
     "offset": "0x164fafc",
     "expect": ["0xd10183ff"],
-    "words": ["0xd65f03c0"],
-    "note": "HomeScene::setNewsIcon: early ret to hide the offline-unused Home notice button (removable later when offline patch notes are added)"
-  },
+    "words": ["0xd65f03c0"]  },
   {
     "kind": "patch",
     "name": "home_hide_news_badge",
     "offset": "0x16555b8",
     "expect": ["0xd101c3ff"],
-    "words": ["0xd65f03c0"],
-    "note": "HomeScene::setNewsBadge: early ret to skip updating badge on the hidden Home notice button"
-  }
+    "words": ["0xd65f03c0"]  }
 ]

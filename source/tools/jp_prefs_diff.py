@@ -1,10 +1,3 @@
-"""Android SharedPreferences XML 비교 + 엔진 버전표(InitializeRequest.json) 대조.
-
-사용: python -I tools/jp_prefs_diff.py A.xml B.xml [--replies translations/server/replies/InitializeRequest.json] [--ref-xml 앱XML]
-- 키/값 기준 비교(추가/삭제/변경). 긴 값은 앞 60자만 표시.
-- --replies 지정 시 c1qYg84Q(a4hXTIm0=이름, wM9AfX6I=버전)를 keyF_<이름>/key<이름> 으로 --ref-xml 과 대조.
-읽기 전용.
-"""
 import argparse, json, sys, xml.etree.ElementTree as ET
 
 

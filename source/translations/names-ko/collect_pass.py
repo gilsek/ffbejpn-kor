@@ -1,15 +1,8 @@
-"""Collect a GalTransl name pass into translations/names-ko/names_pass<N>.json (JP name -> Korean).
-
-Rows whose Korean still has kana (except the long-vowel 'ー', changed to '~' only between Hangul) or no
-Hangul at all are left out and listed in names_pass<N>_rejected.json for a retry / manual fix.
-
-usage: python -I translations/names-ko/collect_pass.py --pass 1|2
-"""
 import argparse, json, re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-KANA = re.compile(r'[぀-ヺヽ-ヿ]')   # kana; '・' (U+30FB) and 'ー' (U+30FC) are not counted
+KANA = re.compile(r'[぀-ヺヽ-ヿ]')
 HANGUL = re.compile(r'[가-힣]')
 
 

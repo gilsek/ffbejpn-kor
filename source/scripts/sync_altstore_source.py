@@ -1,9 +1,3 @@
-"""Generate and validate AltStore Classic v2 / SideStore source JSON.
-
-Usage:
-  python -I -X utf8 scripts/sync_altstore_source.py [--ipa PATH] [--description TEXT | --notes-file PATH]
-  python -I -X utf8 scripts/sync_altstore_source.py [--ipa PATH] --check
-"""
 from __future__ import annotations
 
 import argparse
@@ -52,12 +46,12 @@ EXCLUDED_ENTITLEMENTS = frozenset({
 })
 
 MACHO_MAGICS = frozenset({
-    b'\xcf\xfa\xed\xfe',  # MH_MAGIC_64 (LE)
-    b'\xce\xfa\xed\xfe',  # MH_MAGIC (LE)
-    b'\xfe\xed\xfa\xcf',  # MH_CIGAM_64 (BE)
-    b'\xfe\xed\xfa\xce',  # MH_CIGAM (BE)
-    b'\xca\xfe\xba\xbe',  # FAT_MAGIC
-    b'\xca\xfe\xba\xbf',  # FAT_MAGIC_64
+    b'\xcf\xfa\xed\xfe',
+    b'\xce\xfa\xed\xfe',
+    b'\xfe\xed\xfa\xcf',
+    b'\xfe\xed\xfa\xce',
+    b'\xca\xfe\xba\xbe',
+    b'\xca\xfe\xba\xbf',
 })
 LC_CODE_SIGNATURE = 0x1D
 CSMAGIC_EMBEDDED_SIGNATURE = 0xFADE0CC0
@@ -124,7 +118,6 @@ def _extract_thin_macho_entitlements(slice_data: bytes) -> list[dict]:
 
 
 def extract_macho_entitlements(data: bytes) -> list[dict]:
-    """Parse thin or fat Mach-O LC_CODE_SIGNATURE and return 0xfade7171 plist dicts."""
     if len(data) < 28:
         return []
     head = data[:4]
@@ -149,7 +142,6 @@ def extract_macho_entitlements(data: bytes) -> list[dict]:
 
 
 def inspect_ipa(ipa_path: Path) -> dict:
-    """Extract Info.plist metadata, privacy strings, and Mach-O entitlements from an IPA."""
     if not ipa_path.is_file():
         raise FileNotFoundError(f'IPA not found: {ipa_path}')
 
@@ -292,7 +284,6 @@ def validate_source(
     latest_ios: dict,
     ipa_info: dict | None = None,
 ) -> list[str]:
-    """Return list of validation errors for an AltStore v2 / SideStore source dict."""
     errors: list[str] = []
     if not isinstance(doc, dict):
         return ['Root JSON must be an object']
@@ -419,7 +410,6 @@ def sync_source(
     notes_file: Path | None = None,
     date_str: str | None = None,
 ) -> dict:
-    """Build or update altstore-source.json from latest.json (and optional IPA)."""
     latest_ios = _load_latest_ios(latest_path)
 
     existing_doc: dict | None = None

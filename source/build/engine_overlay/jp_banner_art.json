@@ -38,6 +38,7 @@
   },
   "spd_20181120_bn_list_tower.png": {
    "cpk": "spdungeon1.cpk",
+   "path": "exvius/data/static/client/files/ko/vortex_banner/spd_20181120_bn_list_tower.png",
    "size": 78832
   },
   "spd_20181120_bn_list_tower_last.png": {
@@ -3553,12 +3554,24 @@
    "cpk": "spdungeon1.cpk",
    "size": 58579
   },
+  "spd_bn_top_00004.png": {
+   "cpk": "spdungeon1.cpk",
+   "path": "exvius/data/static/client/files/ko/vortex_banner/spd_bn_top_hero_nov.png",
+   "size": 62319
+  },
   "spd_bn_top_hero.png": {
    "cpk": "spdungeon1.cpk",
+   "path": "exvius/data/static/client/files/ko/vortex_banner/spd_bn_top_hero.png",
    "size": 63912
+  },
+  "spd_bn_top_hero5th.png": {
+   "cpk": "spdungeon1.cpk",
+   "path": "exvius/data/static/client/files/ko/vortex_banner/spd_bn_top_hero5th.png",
+   "size": 61696
   },
   "spd_bn_top_kadomatu.png": {
    "cpk": "spdungeon3.cpk",
+   "path": "exvius/data/static/client/files/ko/vortex_banner/spd_bn_top_kadomatu.png",
    "size": 63636
   },
   "spd_bn_toubatu_top.png": {

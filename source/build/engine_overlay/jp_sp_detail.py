@@ -1,26 +1,3 @@
-"""Home-quest (SP challenge) detail WebView page for the JP client.
-
-WHAT WAS WRONG (device log 2026-11-20 16:33:19, emulator-5554):
-    CDN  POST /<WEB>/lapis/app/php/web/statics/spChallenge.php ... -> 404 (not in the CDN root)
-    ExviusLocal: Local content unavailable: 404 POST /<WEB>/.../spChallenge.php
-The "퀘스트 상세" screen is not a native popup: the client opens `F_URL_MST` row
-`SP_CHALLENGE_DETAIL_URL` = `<WEB>/lapis/app/php/web/statics/spChallenge.php` (mst_decoded/F_URL_MST.ndjson:34)
-in a WebView. The live page was rendered by the game's web server; the offline engine ships no such file and
-has no `_cdn_fetch` branch for it, so the WebView opened on an empty navy background. This module answers that
-path with an authored Korean page, in the same way jp_gacha answers summons_list.php and jp_equip_grow answers
-arms_reward.php.
-
-THE PAGE: every group the engine currently serves (`jp_compat.GROUPS` plus this window's rotation groups, the
-same set the list uses), one card per mission with its master title / condition / description (Korean when the
-events-ko translation pairs carry the source, Japanese otherwise -- pre-resolved in jp_sp_detail_text.json by
-make_jp_sp_detail_text.py) and its reward list (Korean item names from translations/items-ko and
-jp_unit_names_ko.json). Progress/claimed come from the live player store, so the page agrees with the list.
-
-THE POST BODY: the client opens these web pages with a POST whose body is device parameters. We do not know
-whether it carries a group id, so the FIRST request logs only its KEY NAMES (never values) as
-`SP DETAIL body: <n>B keys=[...]`; if a served group / schedule / challenge id appears as a standalone number in
-the body, the page narrows to it. Without that, the whole served set is rendered (the safe default).
-"""
 from __future__ import annotations
 
 import json
@@ -56,20 +33,17 @@ def _text():
 
 
 def _ko(text):
-    """Korean for a master string when the generated map has it, else the string itself."""
     if not isinstance(text, str):
         return ''
     return (_text().get('challenges') or {}).get(text, text)
 
 
 def _name(kind, ident):
-    """Korean (or shipped Japanese) name for a reward id, or None when the table has no row."""
     table = (_text().get('names') or {}).get(str(kind)) or {}
     return table.get(str(ident))
 
 
 def _reward_items(spec):
-    """`[(label, count_text)]` from an `dX6cor8j` reward string; never raises."""
     out = []
     for entry in str(spec or '').split(','):
         fields = [f.strip() for f in entry.split(':')]
@@ -77,7 +51,7 @@ def _reward_items(spec):
             continue
         kind, ident = fields[0], fields[1]
         count = int(fields[2]) if len(fields) > 2 and fields[2].isdigit() else 1
-        if len(fields) == 2:                       # `30:30000` / `51:2000` currency shorthand
+        if len(fields) == 2:
             count, ident = int(fields[1]), '1'
         label = _CURRENCY.get(kind)
         if label:
@@ -93,7 +67,6 @@ def _reward_items(spec):
 
 
 def _period(gid, jp):
-    """(label, text) for a group's schedule window, using the same windows the list sends."""
     try:
         if gid in jp.REGULAR:
             start, end = jp._window_bounds()
@@ -123,11 +96,6 @@ def _group_name(gid, jp):
 
 
 def _body_values(body):
-    """The body's VALUES (not key names / not raw text) as one string, or '' when it cannot be parsed.
-
-    Only structured values are searched so a device parameter that happens to contain "1001" cannot
-    narrow the page. An unparsable body means "show everything" -- never a guess.
-    """
     text = body.decode('utf-8', 'replace').strip()
     values = []
 
@@ -157,7 +125,6 @@ def _body_values(body):
 
 
 def _detect(body, picked):
-    """`(group_id|None, challenge_id|None)` from the POST body's values, never from its key names."""
     text = _body_values(body)
     group_hit, quest_hit = None, None
     for gid, rows in picked:
@@ -175,7 +142,6 @@ def _detect(body, picked):
 
 
 def _log_body_keys(body):
-    """One line, key names only -- the body is device parameters and must not be echoed."""
     global _BODY_LOGGED
     if _BODY_LOGGED:
         return
@@ -208,7 +174,6 @@ _RICH_TAGS = (
 
 
 def _rich(text):
-    """원문 서식 태그(br·b·span·font)만 살리고 나머지는 이스케이프한다."""
     from html import escape
     out = escape(text, quote=False)
     for pattern, repl in _RICH_TAGS:
@@ -293,7 +258,6 @@ def _wrap(title, body):
 
 
 def render_page(fp, jp, group_id=None, highlight=None):
-    """The whole page HTML. `jp` is jp_compat (group names and the schedule windows live there)."""
     from html import escape
     player = getattr(fp.State, 'player', None)
     picked = fp.sp_challenge_picked() if hasattr(fp, 'sp_challenge_picked') else []
@@ -314,7 +278,6 @@ def render_page(fp, jp, group_id=None, highlight=None):
 
 
 def _install_page(server):
-    """Wrap every handler class's `_cdn_fetch` (see jp_gacha._install_rates_page)."""
     import contextlib
     fp = sys.modules.get('ffbe_player')
     jp = sys.modules.get('jp_compat')
@@ -377,7 +340,6 @@ def _install_page(server):
 
 
 def install(server=None):
-    """Register the page once. Safe to call twice (jp_compat.install can be re-entered by tests)."""
     global _INSTALLED
     patched = _install_page(server)
     _INSTALLED = True

@@ -1,4 +1,3 @@
-"""Read the last effective path from the locally verified release ZIPs."""
 import json
 import zipfile
 from pathlib import Path

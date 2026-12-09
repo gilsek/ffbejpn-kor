@@ -1,8 +1,3 @@
-// Companion category selector overlay on FriendSuggestScene (Android + iOS static patch).
-//
-// Reads <exvius>/friend_menu.json written by jp_friends.py (categories, selected group, un-added
-// unit counts), draws a sub-header dropdown button and popup list, writes the user's selection to
-// <exvius>/friend_cat.txt, and triggers FriendSuggestRequest on FriendSuggestScene.
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -40,7 +35,6 @@
 #define FRD_OFF_STATE 0x5ac
 #endif
 
-// ---- symbol resolution ------------------------------------------------------------------------------------
 typedef void *(*frd_shared_fn)(void);
 typedef void (*frd_rm_fn)(void *, int, void *);
 typedef void *(*frd_rect_fn)(int, float, float, float, float, const uint8_t *, int, int, int);
@@ -55,7 +49,7 @@ static frd_label_fn p_label;
 static frd_bool_fn p_touch_enabled;
 static frd_int0_fn p_width;
 static frd_int0_fn p_height;
-static int g_frd_state;  // 0 = unresolved, 1 = ready, -1 = disabled
+static int g_frd_state;
 
 #define FRD_SYM(var, type, name)                     \
   do {                                               \
@@ -114,13 +108,11 @@ static int frd_refresh_resolve(void) {
   return 1;
 }
 
-// ---- libc++ std::string helper ----------------------------------------------------------------------------
 typedef union {
   uint64_t u[3];
   char raw[24];
 } frd_str;
 
-// ---- colors / types ---------------------------------------------------------------------------------------
 static const uint8_t FRD_WHITE[3] = {255, 255, 255};
 static const uint8_t FRD_BLACK[3] = {0, 0, 0};
 static const uint8_t FRD_POPUP_BG[3] = {0, 17, 38};
@@ -190,7 +182,6 @@ static frd_ui *frd_ui_get(void *scene, int create) {
   return NULL;
 }
 
-// ---- shared file I/O (<exvius>/friend_menu.json & friend_cat.txt) -----------------------------------------
 static int frd_data_path(const char *name, char *out, size_t cap) {
   const char *dir = exvkr_exvius_dir();
   size_t dlen;
@@ -310,7 +301,6 @@ static int frd_write_cat(const char *cat_id) {
   return 1;
 }
 
-// ---- drawing ----------------------------------------------------------------------------------------------
 static void frd_push_node(frd_ui *ui, void *n) {
   if (!n) return;
   if (ui->nnodes < FRD_MAX_NODES)
@@ -440,7 +430,6 @@ static void frd_open(frd_ui *ui) {
   EXVKR_LOG("JP_FRIEND_MENU_OPEN x=%.0f y=%.0f rows=%d", ui->header.x, ui->header.y, n);
 }
 
-// ---- touch & scene refresh --------------------------------------------------------------------------------
 static int frd_hit(const frd_box *b, float px, float py) {
   return b && fabsf(px - b->x) <= b->w / 2.0f && fabsf(py - b->y) <= b->h / 2.0f;
 }
@@ -520,7 +509,6 @@ static void frd_refresh(void *scene) {
   EXVKR_LOG("JP_FRIEND_REFRESH_SENT scene=%p", scene);
 }
 
-// ---- hooks ------------------------------------------------------------------------------------------------
 int exvkr_h_frd_init_subheader(exvkr_ctx *c) {
   void *scene = (void *)c->x[0];
   exvkr_call_orig(c, frd_init_subheader);
@@ -658,16 +646,6 @@ int exvkr_h_frd_scene_dtor(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- self-companion hooks (999990001..999990005) ----------------------------------------------------------
-// SortUtil::compReinforceInfo (date-added sort) calls isFriend(a) && isFriend(b), then dereferences
-// getObjectByFriendID(a/b)->getStateChangeDate() with no NULL check. Self-companions are intentionally
-// absent from FriendUnitInfoList, so let those two call sites fall back to the tiebreaker.
-//
-// iOS Mach-O (FF EXVIUS, plain ARM64: cputype=0x100000c, cpusubtype=0x0, non-PAC):
-//   0x10012d2a4 (off 0x12d2a4): 0x940c63b0  bl #0x100446164 (FriendUnitInfoList::isFriend)
-//   0x10012d2a8 (off 0x12d2a8): 0x34001d00  cbz w0, #0x10012d648  -> LR = base + 0x12d2a8
-//   0x10012d2cc (off 0x12d2cc): 0x940c63a6  bl #0x100446164 (FriendUnitInfoList::isFriend)
-//   0x10012d2d0 (off 0x12d2d0): 0x34001bc0  cbz w0, #0x10012d648  -> LR = base + 0x12d2d0
 #ifdef __APPLE__
 #define FRD_SORT_ISFRIEND_RET1 0x12d2a8u
 #define FRD_SORT_ISFRIEND_RET2 0x12d2d0u

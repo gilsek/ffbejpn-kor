@@ -1,9 +1,3 @@
-"""Generate ``build/engine_overlay/jp_story_ko_patch.json.gz`` delta patch.
-
-Compares baseline v0.1.0 ``res/flat/*.cpk`` scenes against the current Korean
-story translations and records only the ``(stem, ffbe_id) -> message`` rows
-whose formatted ``*_event_text.txt`` line differs from the v0.1.0 baseline.
-"""
 
 from __future__ import annotations
 

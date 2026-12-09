@@ -1,19 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v4 글자 간격(이상 틈) 검출·보정.
-
-  python -I -X utf8 pipeline/v5_gap.py            # 단위 시험 (popup_ko_v2/tutoLB1.png의 26px 틈)
-
-검출 규칙
-  - 일본어 블록(상자 사방 10px) 안에서 배경 대비(|L-배경중앙값|>40) 글자 픽셀을 만든다.
-  - 가로 빈 행으로 줄을 나눈다.
-  - 줄 안에서 열의 빈 구간 폭을 재고, 띄어쓰기 폭(공백 구간 중 가장 큰 것 제외 중앙값)의
-    1.8배 이상이면서 14px 이상인 구간을 '이상 틈'으로 기록한다.
-보정 규칙
-  - 틈 왼쪽 글자를 오른쪽으로 d/2, 오른쪽 글자를 왼쪽으로 d/2 옮긴다.
-    d = 틈 폭 - 그 줄 일반 글자 간격.
-  - 줄 위아래는 반드시 빈 행에서 잡는다(위 줄 글자 꼬리를 자르지 않기 위해).
-  - 옮겨서 빈 끝부분은 바로 바깥 배경 열을 복사해 채운다.
-"""
 import json
 import sys
 from pathlib import Path
@@ -27,12 +12,12 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import v5_common as C  # noqa: E402
 
-GROW = 10          # 블록 확장 px
-SPACE_MIN = 8      # 이 폭 이상의 빈 구간을 '띄어쓰기'로 본다
-MIN_LINE_H = 5     # 이보다 얇은 줄은 무시
-MIN_COLS = 6       # 글자 열이 이보다 적으면 무시
-MAX_GAP = 60       # 이보다 넓은 빈 구간은 다른 요소 사이로 보고 제외
-TEXT_THR = 40      # 배경 대비 임계
+GROW = 10
+SPACE_MIN = 8
+MIN_LINE_H = 5
+MIN_COLS = 6
+MAX_GAP = 60
+TEXT_THR = 40
 
 
 def luma(rgb):
@@ -43,7 +28,6 @@ def luma(rgb):
 
 
 def diff_map(rgb, ksize=31):
-    """배경(큰 창 중앙값)과의 밝기 차이. 밝은 글자·어두운 글자 모두 잡힌다."""
     L = np.clip(luma(rgb), 0, 255).astype(np.uint8)
     k = ksize if ksize % 2 == 1 else ksize + 1
     bg = cv2.medianBlur(L, k)
@@ -51,7 +35,6 @@ def diff_map(rgb, ksize=31):
 
 
 def region_threshold(dsub):
-    """블록 안 Otsu로 배경 잡음과 글자를 가르고, 너무 낮은 문턱은 올린다."""
     try:
         t, _ = cv2.threshold(dsub, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     except cv2.error:
@@ -69,7 +52,6 @@ def _median(v):
 
 
 def detect_gaps(rgb, boxes, grow=GROW):
-    """[{box_id, line_x0, line_x1, y0, y1, gap_x0, gap_x1, width, space_w, letter_w, thr}, ...]"""
     diff = diff_map(rgb)
     H, W = diff.shape
     out = []
@@ -98,7 +80,6 @@ def detect_gaps(rgb, boxes, grow=GROW):
         if s is not None:
             lines.append((s, len(rowc) - 1))
         for r0, r1 in lines:
-            # 영역 경계에 닿은 줄은 옆 줄의 잘린 조각이다 — 건드리지 않는다.
             if r0 <= 0 or r1 >= len(rowc) - 1:
                 continue
             if r1 - r0 + 1 < MIN_LINE_H:
@@ -122,13 +103,10 @@ def detect_gaps(rgb, boxes, grow=GROW):
             spaces = [w for w in widths if SPACE_MIN <= w <= MAX_GAP]
             letters = [w for w in widths if w < SPACE_MIN]
             if len(spaces) >= 3:
-                # 가장 넓은 구간은 이상 틈일 수 있으므로 빼고 중앙값
                 space_w = _median(sorted(spaces)[:-1])
             elif len(spaces) == 2:
-                # 둘 중 좁은 쪽을 정상 띄어쓰기로 본다
                 space_w = float(min(spaces))
             elif len(spaces) == 1:
-                # 하나뿐이면 정상 띄어쓰기로 본다(큰 글자에서 흔함)
                 space_w = float(spaces[0])
             else:
                 space_w = max(10.0, (letters and _median(letters) or 4.0) * 2.5)
@@ -149,7 +127,6 @@ def detect_gaps(rgb, boxes, grow=GROW):
 
 
 def fix_gaps(rgba_img, gaps):
-    """RGBA 이미지에서 이상 틈을 좁힌다. 반환: (새 이미지, 실제 보정 목록)."""
     a = np.array(rgba_img.convert('RGBA'), dtype=np.uint8)
     H, W = a.shape[:2]
     done = []
@@ -169,8 +146,8 @@ def fix_gaps(rgba_img, gaps):
         t = dd - s
         band = a[y0:y1 + 1, x0:x1 + 1].copy()
         bw = band.shape[1]
-        g0 = gx0 - x0          # 틈 시작(로컬)
-        g1 = gx1 - x0          # 틈 끝(로컬)
+        g0 = gx0 - x0
+        g1 = gx1 - x0
         left_w = g0
         right_w = bw - (g1 + 1)
         if left_w <= 0 or right_w <= 0:
@@ -197,9 +174,7 @@ def fix_gaps(rgba_img, gaps):
     return Image.fromarray(a, 'RGBA'), done
 
 
-# ---------------------------------------------------------------- 단위 시험
 def selftest():
-    """popup_ko_v2/tutoLB1.png 의 '미  트' 틈(약 26px)이 잡히는지."""
     p = C.ROOT / 'popup_ko_v2' / 'tutoLB1.png'
     im = Image.open(p)
     rgb = np.asarray(C.over_bg(im), dtype=np.uint8)

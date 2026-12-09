@@ -1,18 +1,3 @@
-"""Generate build/engine_overlay/jp_break_status.json for JP break-gauge parts.
-
-Combines:
-  1. First-party-corroborated aEnigmatic datamine gist entries (312059000/312059001 from
-     315201.gl.py; 407031105 from 89601.jp.py).
-  2. FFBE Fandom Wiki Break Gauge tables cached in build/out/break_parse/wiki_pages.json
-     (16-weapon weak-weapon tables, durations, Break HP where documented, and safe
-     proportionally-reduced broken DEF/SPR where wiki left broken stats blank).
-
-Upstream's 8 entries in break_status_community.json are never overwritten; this file is
-merged at runtime by build/engine_overlay/jp_battle_source.py.
-
-Usage:
-    python -I -X utf8 build/make_jp_break_status.py
-"""
 from __future__ import annotations
 
 import json
@@ -40,11 +25,7 @@ EQUIP_ALIAS = {
     'gun': 'Gun', 'mace': 'Mace', 'fist': 'Fist', 'knuckle': 'Fist', 'claw': 'Fist',
 }
 
-# Exact mapping: F_MONSTER_PARTS_MST part_id -> (wiki_page_title, kind)
-# kind: 'cotb_int' | 'cotb_adv' | 'symbol_int' | 'symbol_adv' | 'boss'
 PART_WIKI_MAP: dict[str, tuple[str, str]] = {
-    # 心技の試練 (Challenge of the Brave) — 19 areas x 2 difficulties (38 parts)
-    # (312059000 / 312059001 are parsed directly from aEnigmatic 315201.gl.py below)
     '402039000': ('FFBE Season 1', 'cotb_int'),
     '402039001': ('FFBE Season 1', 'cotb_adv'),
     '402049000': ('Guardians of the Planet II', 'cotb_int'),
@@ -71,7 +52,6 @@ PART_WIKI_MAP: dict[str, tuple[str, str]] = {
     '307261001': ('Seekers of Peace', 'cotb_adv'),
     '306281000': ('Piercing Conviction', 'cotb_int'),
     '306281001': ('Piercing Conviction', 'cotb_adv'),
-    # Action Symbols (6 areas x 2 difficulties)
     '210141000': ('Farplane Wanderers I', 'symbol_int'),
     '210141001': ('Farplane Wanderers I', 'symbol_adv'),
     '210141200': ('Farplane Wanderers II', 'symbol_int'),
@@ -84,7 +64,6 @@ PART_WIKI_MAP: dict[str, tuple[str, str]] = {
     '210141501': ('Bound Across Time', 'symbol_adv'),
     '210141600': ('Bonds Beyond Blood', 'symbol_int'),
     '210141601': ('Bonds Beyond Blood', 'symbol_adv'),
-    # EX / Chronicle / Series bosses
     '306291000': ('Ancient Weapon: Omega Mark XII - EXT', 'boss'),
     '305791001': ('Rufus Shinra - EXT', 'boss'),
     '305391002': ('The Power to Lead Class Zero', 'boss'),
@@ -119,7 +98,6 @@ def weapon_csvs(wmap: dict[str, int]) -> tuple[str, str]:
 
 
 def parse_wiki_break(txt: str, kind: str) -> dict:
-    # 1. Break HP & Duration
     hp = None
     delta = 0
     turns = None
@@ -128,7 +106,6 @@ def parse_wiki_break(txt: str, kind: str) -> dict:
         cells = m_hp.group(1).split('||')
         hp_cell = cells[0].strip() if cells else ''
         dur_cell = cells[1].strip() if len(cells) > 1 else ''
-        # First numeric value not preceded by '+'
         m_base = re.search(r'(?<!\+)\b([0-9][0-9,]*)\b', hp_cell)
         if m_base:
             hp = int(m_base.group(1).replace(',', ''))
@@ -139,12 +116,10 @@ def parse_wiki_break(txt: str, kind: str) -> dict:
         if m_dur:
             turns = int(m_dur.group(1))
 
-    # 2. Weapons -> Break Damage
     rows = re.findall(r'\|\s*((?:\{\{Equip\|[^}]+\}\}|<br\s*/?>|\s|,)+)\s*\|\|\s*([0-9?{}]+)', txt, re.I)
     wmap: dict[str, int] = {}
     for row_idx, (wcell, val) in enumerate(rows):
         m = re.search(r'\d+', val)
-        # If wiki uses '???' (e.g. The Heir to Shinra), row 0 is weak (100), row 1+ is non-weak (5)
         dmg = int(m.group(0)) if m else (100 if row_idx == 0 else 5)
         for eq in re.findall(r'\{\{Equip\|([^}|]+)', wcell, re.I):
             canon = EQUIP_ALIAS.get(eq.strip().lower())
@@ -154,7 +129,6 @@ def parse_wiki_break(txt: str, kind: str) -> dict:
     if len(wmap) != 16:
         raise ValueError(f'expected 16 weapons, got {len(wmap)}: missing {[e for e in EQUIP_ORDER if e not in wmap]}')
 
-    # 3. Defaults when wiki has {{?}} / ???
     hp_estimated = False
     turns_estimated = False
     if hp is None:
@@ -168,7 +142,6 @@ def parse_wiki_break(txt: str, kind: str) -> dict:
         else:
             hp, delta = 1500, 0
     elif kind == 'cotb_int':
-        # Wiki pages show ADV values; scale INT to 60% if wiki only listed ADV
         hp = max(500, int(hp * 0.6))
 
     if turns is None:
@@ -186,7 +159,6 @@ def parse_wiki_break(txt: str, kind: str) -> dict:
 
 
 def estimate_broken_stats(part_row: dict) -> dict[str, int]:
-    """Derive safe broken-form base stats matching FFBE's break DEF/SPR drop."""
     atk = int(part_row.get('9NBV1XCS') or 0)
     df = int(part_row.get('Pn5w9dfh') or 0)
     mag = int(part_row.get('84FJM3PD') or 0)
@@ -220,7 +192,6 @@ def main() -> None:
 
     out_parts: dict[str, dict] = {}
 
-    # 1. Exact aEnigmatic 315201.gl.py entries (Necrolizard INT 312059000 & ADV 312059001)
     necro_wmap = {e: (100 if e in ('Great Sword', 'Fist') else 5) for e in EQUIP_ORDER}
     necro_rhe, necro_ewz = weapon_csvs(necro_wmap)
     out_parts['312059000'] = {
@@ -246,7 +217,6 @@ def main() -> None:
         'EwZ40mt3': necro_ewz,
     }
 
-    # 2. Exact variants of upstream break_status_community.json entries
     if '407031104' in upstream_parts and '407031105' in parts_by_id:
         base_baha = upstream_parts['407031104']
         out_parts['407031105'] = {
@@ -273,7 +243,6 @@ def main() -> None:
             'EwZ40mt3': base_ymir['EwZ40mt3'],
         }
 
-    # 3. Wiki-parsed entries (16-weapon tables + durations + Break HP / estimated broken stats)
     for pid, (title, kind) in sorted(PART_WIKI_MAP.items()):
         if pid in upstream_parts or pid in out_parts:
             continue
@@ -296,7 +265,6 @@ def main() -> None:
             entry['break_hp_after_first'] = parsed['break_hp'] + parsed['break_delta_after_first']
         out_parts[pid] = entry
 
-    # Validate every entry strictly before writing
     for pid, info in out_parts.items():
         assert pid not in upstream_parts, f'collision with upstream: {pid}'
         assert int(info['break_hp']) > 0, f'bad break_hp: {pid}'

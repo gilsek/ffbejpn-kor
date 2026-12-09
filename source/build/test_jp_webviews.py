@@ -1,4 +1,3 @@
-"""Unit tests for jp_webviews.py covering all internal MST WebView URLs."""
 import io
 import json
 import os
@@ -105,36 +104,30 @@ class TestJpWebviews(unittest.TestCase):
         LocalHandler._orig_calls = []
         srv = types.SimpleNamespace(Handler=LocalHandler, STATE_LOCK=None, State=types.SimpleNamespace(player=None))
         self.wv.install(srv)
-        # Idempotent second install
         self.wv.install(srv)
 
-        # GET How-to-Play
         h_get = LocalHandler('/lapis/content/howtoplay/howtoplay_vw.html', 'GET')
         h_get._cdn_fetch()
         self.assertEqual(h_get.status, 200)
         self.assertEqual(h_get.resp_headers.get('Content-Type'), 'text/html; charset=utf-8')
         self.assertIn('비전즈 월드', h_get.wfile.getvalue().decode('utf-8'))
 
-        # POST drains body and returns 200
         h_post = LocalHandler('/lapis/app/php/web/statics/parade_top.php', 'POST', body=b'userId=1&areaId=961')
         h_post._cdn_fetch()
         self.assertEqual(h_post.status, 200)
         self.assertEqual(h_post.rfile.read(), b'')
         self.assertIn('다크 비전즈', h_post.wfile.getvalue().decode('utf-8'))
 
-        # Fallback catches unknown internal HTML page
         h_fb = LocalHandler('/lapis/content/howtoplay/howtoplay_future.html', 'GET')
         h_fb._cdn_fetch()
         self.assertEqual(h_fb.status, 200)
         self.assertIn('/lapis/content/howtoplay/howtoplay_future.html', h_fb.wfile.getvalue().decode('utf-8'))
 
-        # EquipGrow notice 1294
         h_eg_notice = LocalHandler('/archives/1294', 'GET')
         h_eg_notice._cdn_fetch()
         self.assertEqual(h_eg_notice.status, 200)
         self.assertIn('46개 시즌', h_eg_notice.wfile.getvalue().decode('utf-8'))
 
-        # Passthroughs and assets MUST reach _orig
         for pt in (
             '/lapis/app/php/web/statics/summons_list.php?SummonsId=1',
             '/lapis/app/php/web/statics/arms_reward.php?EventId=70001',

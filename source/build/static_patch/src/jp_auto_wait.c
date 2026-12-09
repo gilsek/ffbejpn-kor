@@ -1,12 +1,10 @@
-// Enforce minimum reading wait when dialogue Auto-Play (MENUSETTING_MESSAGE_AUTO) is active.
-// Prevents Korean story scenes whose <wait=N> tags were stripped or set to 0/1 frames from advancing instantaneously.
 #include <stdint.h>
 #include <string.h>
 
 #include "exvkr.h"
 #include "exvkr_sites.h"
 
-#define AW_OFF_USER_CONFIG_SHARED   0x10ddb80  // not an anchor on Android (resolved via exvkr_sym)
+#define AW_OFF_USER_CONFIG_SHARED   0x10ddb80
 #define AW_STATE_NORMAL             0
 #define AW_STATE_WAIT               3
 #define AW_STATE_END_WAIT           5
@@ -30,7 +28,7 @@ typedef uint8_t (*aw_get_auto_mode_fn)(void *);
 
 static aw_config_shared_fn p_config_shared;
 static aw_get_auto_mode_fn p_get_auto_mode;
-static int aw_state;  // 0 = unresolved, 1 = ready, -1 = missing
+static int aw_state;
 
 typedef struct {
   void *mgr;
@@ -126,7 +124,6 @@ int exvkr_auto_wait_proc(exvkr_ctx *c) {
   int32_t min_wait = aw_calc_min_wait(slot->peak_bytes);
   if (pre_skip) slot->waited_frames = min_wait;
 
-  // Pause before <page> clears the current page if not enough reading time elapsed.
   if (!pre_skip && prev_state == AW_STATE_NORMAL && (prev_printed || slot->peak_bytes > 0) &&
       slot->waited_frames < min_wait && slot->waited_frames < AW_MAX_WAIT_FRAMES &&
       aw_at_page_token(mgr)) {
@@ -158,7 +155,6 @@ int exvkr_auto_wait_proc(exvkr_ctx *c) {
     min_wait = aw_calc_min_wait(slot->peak_bytes);
   }
 
-  // Pause at end-of-message before closing/advancing to the next line.
   if (!msg_skip && prev_state == AW_STATE_NORMAL &&
       (prev_printed || new_printed || slot->peak_bytes > 0) &&
       slot->waited_frames < min_wait) {

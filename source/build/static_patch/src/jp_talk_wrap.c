@@ -1,11 +1,3 @@
-// Hooks moved from build/frida/jp_talk_wrap.js (sites/jp_talk_wrap.json).
-//
-// (1) TagString::parse measures a line by summing per-character advances into s12 and breaking when s12 exceeds the
-//     width (s0). At 0x1542e20 (`fadd s12, s12, s13`) the handler rewrites the character advance (24/26 scale,
-//     punctuation 0), fits one-line names, and forces a word wrap by pushing s12 over the width. The cave applies
-//     the modified s13/s12 to ctx before the displaced fadd runs, so the original instruction still adds as before.
-// (2) A depth counter of script-text entry points decides the font of StringLabel::init / CustomLabelTTF::create.
-// (3) The dynamic "<frame>프레임 간격" repeat-button label list gets its label spacing/size and an outline.
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -13,14 +5,12 @@
 #include "exvkr.h"
 #include "exvkr_sites.h"
 
-// ---- (1) TagString::parse advance --------------------------------------------------------------
 #define TW_OFF_PARSE        0x15429b8
 #define TW_SCALE            (24.0 / 26.0)
 #define TW_NAME_WIDTH       315.0
 #define TW_PUNCT_MAX        42
 #define TW_MAX_ENTRIES      65535u
 
-// PUNCT of the Frida script: .,!?…‥~～・、。，．！？：；:;'"“”‘’「」『』()（）[]［］-－—–
 typedef struct { unsigned char n; char b[4]; } tw_punct;
 static const tw_punct TW_PUNCT[] = {
   {1, "\x2e"}, {1, "\x2c"}, {1, "\x21"}, {1, "\x3f"}, {3, "\xe2\x80\xa6"}, {3, "\xe2\x80\xa5"},
@@ -52,16 +42,15 @@ static const char *tw_entry(const void *begin, uint32_t idx, size_t *len) {
   return exvkr_str_data((const char *)begin + (size_t)idx * 24, len);
 }
 
-// TagString::parse keeps the character vector end pointer on the stack (sp+0xa0 on Android, sp+0x58 on iOS).
 #ifdef __APPLE__
 static void *tw_vec_end(exvkr_ctx *c) { return *(void *const *)((const char *)(uintptr_t)c->sp + 0x58); }
 #else
 static void *tw_vec_end(exvkr_ctx *c) { return *(void *const *)((const char *)(uintptr_t)c->sp + 0xa0); }
 #endif
 
-static int tw_layout = 0;  // 0 = not checked, 1 = installed, -1 = layout differs
+static int tw_layout = 0;
 static unsigned tw_wrapped, tw_fitted;
-static uintptr_t tw_fit_begin;  // 0 = none
+static uintptr_t tw_fit_begin;
 static double tw_fit_scale = 1.0;
 
 static int tw_resolve(void) {
@@ -106,7 +95,6 @@ int exvkr_h_talk_wrap_advance(exvkr_ctx *c) {
   double a = tw_advance(t, n, full, half);
   *p_adv = (float)a;
 
-  // character-vector end / count for the name-fit and word-wrap scans
   void *end = tw_vec_end(c);
   uint32_t count = 0;
   int have_vec = 0;
@@ -118,7 +106,6 @@ int exvkr_h_talk_wrap_advance(exvkr_ctx *c) {
     }
   }
 
-  // summon field unit name / detail-confirm subheader: keep one line, squeeze the advance instead of wrapping
   if (i == 0) {
     double d = width - TW_NAME_WIDTH;
     tw_fit_begin = 0;
@@ -131,7 +118,7 @@ int exvkr_h_talk_wrap_advance(exvkr_ctx *c) {
         for (j = 0; j < count; j++) {
           size_t nj = 0;
           const char *tj = tw_entry(begin, j, &nj);
-          if (!tj) { nl = 1; break; }  // unreadable entry: do not risk the rest
+          if (!tj) { nl = 1; break; }
           if (tw_eq(tj, nj, '<') || tw_eq(tj, nj, '\n')) { nl = 1; break; }
           tot += tw_advance(tj, nj, full, half);
         }
@@ -148,8 +135,6 @@ int exvkr_h_talk_wrap_advance(exvkr_ctx *c) {
     return 0;
   }
 
-  // word wrap: at the first character of a word (previous character is a space) measure the whole word; if it
-  // does not fit, push line_w over the width so the engine inserts <br> before this character.
   double line_w = *p_line;
   if (i == 0 || tw_eq(t, n, ' ')) return 0;
   if (!(line_w > 0.0) || !(width > 0.0)) return 0;
@@ -174,13 +159,12 @@ int exvkr_h_talk_wrap_advance(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- (2) script font route ---------------------------------------------------------------------
 #ifdef __APPLE__
-#define TW_OFF_UI_FONT     0x10a1f45  // "TT_RodinCattleya-B.ttf"
-#define TW_OFF_SCRIPT_FONT 0x10abb4c  // "FOT-SkipStd-E.otf"
+#define TW_OFF_UI_FONT     0x10a1f45
+#define TW_OFF_SCRIPT_FONT 0x10abb4c
 #else
-#define TW_OFF_UI_FONT     0x25704b7  // "font/TT_RodinCattleya-B.ttf" (NotoSansKR UI)
-#define TW_OFF_SCRIPT_FONT 0x257f7db  // "font/FOT-SkipStd-E.otf" (Binggrae script/talk)
+#define TW_OFF_UI_FONT     0x25704b7
+#define TW_OFF_SCRIPT_FONT 0x257f7db
 #define TW_OFF_SL_INIT     0x15ba654
 #define TW_OFF_CL_CREATE   0x15bb018
 #endif
@@ -189,7 +173,7 @@ int exvkr_h_talk_wrap_advance(exvkr_ctx *c) {
 #define TW_CL_CREATE_SYM "_ZN14CustomLabelTTF6createEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPKcfRKN7cocos2d4RectEi"
 
 static volatile int tw_script_depth;
-static int tw_font_state;  // 0 = not checked, 1 = installed, -1 = differs
+static int tw_font_state;
 static void *tw_ui_font, *tw_script_font;
 
 typedef struct {
@@ -201,7 +185,6 @@ typedef struct {
 
 #define TW_RO_ENTRY(jp, ko) { jp, ko, sizeof(jp) - 1, sizeof(ko) - 1 }
 
-// Hardcoded .rodata Japanese UI strings in libgame.so (unit conversion, gear/enhance dialogs, ranking/debug labels).
 static const tw_ro_entry TW_RO_MAP[] = {
   TW_RO_ENTRY("ユニット固有", "유닛 고유"),
   TW_RO_ENTRY("フレンドIDが正しくありません", "친구 ID가 올바르지 않습니다"),
@@ -343,7 +326,6 @@ int exvkr_h_talk_font_cl_create(exvkr_ctx *c) {
   return 0;
 }
 
-// The 11 script-text entry points: Frida's onEnter/onLeave depth counter, as a wrap (call original, return 1).
 #define TW_DEPTH_HANDLER(name)                 \
   int exvkr_h_##name(exvkr_ctx *c) {           \
     tw_script_depth++;                         \
@@ -372,18 +354,17 @@ TW_DEPTH_HANDLER(talk_script_depth_9)
 TW_DEPTH_HANDLER(talk_script_depth_10)
 TW_DEPTH_HANDLER(talk_script_depth_11)
 
-// ---- (3) repeat-button label list --------------------------------------------------------------
 #ifdef __APPLE__
 #define TW_OFF_CALLER_REPEAT_A  0x069faac
 #define TW_OFF_CALLER_REPEAT_B  0x0016f28
 #else
-#define TW_OFF_CALLER_REPEAT_A  0x1bace4c  // return address of the "<frame>프레임 간격" createSLL call
-#define TW_OFF_CALLER_REPEAT_B  0x16c38e8  // return address of the other createSLL call
+#define TW_OFF_CALLER_REPEAT_A  0x1bace4c
+#define TW_OFF_CALLER_REPEAT_B  0x16c38e8
 #define TW_OFF_CREATE_SLL       0x1548aa8
 #define TW_OFF_ADD_OBJ_SLL      0x14c47c0
 #define TW_OFF_ENABLE_OUTLINE   0x21143d8
 #endif
-#define TW_LIST_FLAG            EXVKR_NODE_OFF(0x324)     // StringLabelList byte cleared for the styled label
+#define TW_LIST_FLAG            EXVKR_NODE_OFF(0x324)
 #define TW_REPEAT_MAX           64
 
 #define TW_CREATE_SLL_SYM     "_ZN11LayoutUtils21createStringLabelListEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEffffPKcRKN7cocos2d7Color3BEiiibibi"
@@ -405,7 +386,6 @@ static int tw_list_has(uintptr_t p) {
 }
 static void tw_list_add(uintptr_t p) {
   if (tw_list_has(p)) return;
-  // ring: once full, the oldest (long dead) repeat list is replaced instead of new ones being dropped
   tw_repeat_lists[tw_repeat_next] = p;
   tw_repeat_next = (tw_repeat_next + 1) % TW_REPEAT_MAX;
   if (tw_repeat_n < TW_REPEAT_MAX) tw_repeat_n++;
@@ -434,11 +414,6 @@ static int tw_repeat_resolve(void) {
   return 1;
 }
 
-// createSLL onEnter: only the two repeat-button callers change the list (x5 = 22, s1 += 1.5) and raise the depth.
-// (createSLL has 10 register-heavy arguments plus two stack arguments, so a call_orig wrap would lose them; the
-// onLeave half lives in the return-site handlers instead. Frida's else-branch "delete a non-repeat return value
-// from the set" is not reproduced - there is no hook point for the return of the other ~800 call sites. Harm is
-// limited to a stale pointer being styled again if the heap reuses a dead repeat list's address.)
 int exvkr_h_talk_repeat_create(exvkr_ctx *c) {
   if (!tw_repeat_resolve()) return 0;
   uint32_t caller = (uint32_t)(c->x[30] - exvkr_base());
@@ -449,7 +424,6 @@ int exvkr_h_talk_repeat_create(exvkr_ctx *c) {
   return 0;
 }
 
-// Return sites: createSLL returned its list in x0; finish Frida's onLeave (depth--, remember the list).
 static int tw_repeat_return(exvkr_ctx *c) {
   if (!tw_repeat_resolve()) return 0;
   if (tw_repeat_depth > 0) tw_repeat_depth--;
@@ -478,7 +452,6 @@ int exvkr_h_talk_repeat_add(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- (4) ItemFrameBase name label fontSize reduction (keep 1 line, shrink fontSize when > 180px) ----
 #define TW_ITEM_NAME_MAX_W 180.0f
 
 int exvkr_h_talk_item_name_pre(exvkr_ctx *c) {

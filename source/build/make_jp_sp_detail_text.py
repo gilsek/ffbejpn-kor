@@ -1,21 +1,3 @@
-"""Generate jp_sp_detail_text.json for the home-quest (SP challenge) detail WebView.
-
-The client opens `F_URL_MST` SP_CHALLENGE_DETAIL_URL (`<WEB>/lapis/app/php/web/statics/spChallenge.php`)
-when a player asks for the home-quest detail; the offline engine has no such page, so the WebView came up
-blank (device log 2026-11-20 16:33:19, `404 (not in the CDN root)`). jp_sp_detail.py answers that path with
-an authored HTML page; this script pre-resolves the Korean text it renders, so the page needs no
-translation lookup at request time.
-
-Sources (all already in the repo, no network):
-  * challenge title / condition / description: F_SP_CHALLENGE_MST fields G4L0YIB2 / 6uvHX2JG / LVPGo73b,
-    Korean from translations/events-ko (manifest category F_SP_CHALLENGE_MST + translated.json);
-  * reward names: the JP table for each reward kind (F_ITEM_MST, F_EQUIP_ITEM_MST, F_MATERIA_MST,
-    F_IMPORTANT_ITEM_MST, F_EMBLEM_ITEM_MST, F_VISION_CARD_MST, F_RECIPE_BOOK_MST, F_UNIT_MST), Korean
-    from translations/items-ko (same manifest/translated pair) and build/engine_overlay/jp_unit_names_ko.json;
-  * anything without a translation keeps the Japanese master text.
-
-Run: python -I build/engine_overlay/make_jp_sp_detail_text.py
-"""
 from __future__ import annotations
 
 import json
@@ -29,7 +11,6 @@ OUT = HERE / 'jp_sp_detail_text.json'
 
 CHALLENGE_TABLE = 'F_SP_CHALLENGE_MST.ndjson'
 CHALLENGE_FIELDS = ('G4L0YIB2', '6uvHX2JG', 'LVPGo73b')
-# reward kind -> (master file, id token, manifest category, name field)
 REWARD_TABLES = {
     '10': ('F_UNIT_MST.ndjson', '3HriTp6B', None, 'G4L0YIB2'),
     '20': ('F_ITEM_MST.ndjson', 'tL6G9egd', 'F_ITEM_MST', 'G4L0YIB2'),
@@ -60,7 +41,6 @@ def _rows(name):
 
 
 def _translations(folder: str, category: str) -> dict:
-    """`{Japanese source: Korean}` for one manifest category (empty when the pair is missing)."""
     try:
         manifest = json.loads((TRANS / folder / 'manifest.json').read_text(encoding='utf-8'))
         translated = json.loads((TRANS / folder / 'translated.json').read_text(encoding='utf-8'))
@@ -77,7 +57,6 @@ def _translations(folder: str, category: str) -> dict:
 
 
 def main() -> int:
-    # 1. challenge text, and the reward ids actually referenced (keeps the JSON small)
     ko_by_source = _translations('events-ko', 'F_SP_CHALLENGE_MST')
     challenges, wanted, master_rows = {}, {}, 0
     for row in _rows(CHALLENGE_TABLE):
@@ -91,7 +70,6 @@ def main() -> int:
             if len(fields) >= 2 and fields[0].isdigit() and fields[1].isdigit():
                 wanted.setdefault(fields[0], set()).add(fields[1])
 
-    # 2. reward names, resolved from the master row + the translation of its Japanese name
     names = {}
     unit_ko = {}
     try:

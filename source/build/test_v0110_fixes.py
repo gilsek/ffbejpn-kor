@@ -1,9 +1,3 @@
-"""Tests for v0.1.10 bug fixes:
-1. Sub-quest completion switches (prevent re-accepting finished quests)
-2. ★6 -> ★7 awakening with ALL輝源 / Omniprism (p9Xj4Anc == '1') for Rain / Lasswell
-3. Esper battle crash (1115005/1115006/1115007 Ifrit & other field esper fights)
-4. Story companion recruitment (Fina, Lid, Nichol, Jake, Sakura)
-"""
 import os
 import site
 import sys
@@ -97,24 +91,20 @@ class TestV0110Fixes(unittest.TestCase):
         nibble = int(hex_str[idx // 4], 16)
         self.assertTrue(nibble & (8 >> (idx % 4)), f'switch {sid} ({stype}:{idx}) bit not set in {hex_str}')
 
-    # --- 1. Sub-quest switches -----------------------------------------------------------------
     def test_quest_accept_and_complete_sets_switches(self):
         p = ffbe_state.State.player
-        # Give eye drop item 20:102001100:1 needed by quest 1001001 step 100100101
         p.grant_item(20, '102001100', 1)
 
-        # Accept quest 1001001:100100101 with town switches in JcxS6A8N
         req_start = {
             'JcxS6A8N': [{'Gh92V3Tx': '1101', 'dIPkNn61': '10004001'}],
             '1sGiqV9T': [{'i9han5Sz': '1001001:100100101'}],
         }
         out = eae.HANDLERS['j5JHKq6S']({'Z': 1}, req_start)
         self.assertTrue(self._has_switch(p, '10004001'))
-        self.assertTrue(self._has_switch(p, '20004001'))  # step juA0Z4m7
+        self.assertTrue(self._has_switch(p, '20004001'))
         self._assert_switch_in_reply(out, '10004001')
         self._assert_switch_in_reply(out, '20004001')
 
-        # Complete quest 1001001:100100101 -> step dIPkNn61 (20004002) & quest dIPkNn61 must be ON
         req_end = {
             'JcxS6A8N': [{'Gh92V3Tx': '1101'}],
             '1sGiqV9T': [{'9YPZuB2i': '1001001:100100101'}],
@@ -137,7 +127,6 @@ class TestV0110Fixes(unittest.TestCase):
 
     def test_quest_switches_retro_sync_on_login_reply(self):
         p = ffbe_state.State.player
-        # Simulate an old save where quest 100100101 was marked state='2' without its switches
         p.data.setdefault('exvius_map', {}).setdefault('quests', {})['100100101'] = {
             'Z34jU7ue': '1001001', '7Svg2kdT': '100100101', '4kcAD9fW': '2', '0G7J2vfD': '',
         }
@@ -148,11 +137,10 @@ class TestV0110Fixes(unittest.TestCase):
         self._assert_switch_in_reply(out, '20004002')
         self.assertIn('XoPQ5Rs3', out)
 
-    # --- 2. Rain & Lasswell ★6 -> ★7 with ALL輝源 (Omniprism) ----------------------------------
     def test_rain_and_lasswell_6_to_7_with_omniprism(self):
         p = ffbe_state.State.player
         p.data['currencies']['gil'] = 10_000_000
-        p.grant_item(20, '900000001', 2)  # ALL輝源 x2, NO unit-specific 300005800/300005900
+        p.grant_item(20, '900000001', 2)
 
         rain = p.grant_unit('100000106', instance_id=880001)
         lass = p.grant_unit('100000206', instance_id=880002)
@@ -173,7 +161,6 @@ class TestV0110Fixes(unittest.TestCase):
         self.assertEqual(new_lass['master_id'], '100000207')
         self.assertEqual(p.item_count(20, '900000001'), 0)
 
-        # Blue Mage Fina (100025706) whose shine 300001800 is missing from F_SACRIFICE_MST
         p.grant_item(20, '900000001', 1)
         bm_fina = p.grant_unit('100025706', instance_id=880004)
         out_f = ea.HANDLERS['zf49XKg8']({'Z': 1}, {'sWc7EH69': [{'og2GHy49': str(bm_fina['instance_id']), 'p9Xj4Anc': '1'}]})
@@ -188,24 +175,21 @@ class TestV0110Fixes(unittest.TestCase):
         rain = p.grant_unit('100000106', instance_id=880003)
         out = ea.HANDLERS['zf49XKg8']({'Z': 1}, {'sWc7EH69': [{'og2GHy49': '880003', 'p9Xj4Anc': '1'}]})
         node = (out.get('sWc7EH69') or [{}])[0]
-        # Refused safely: empty old id, same id as new, still ★6
         self.assertEqual(node.get('og2GHy49'), '')
         self.assertEqual(node.get('5u7VYNEX'), '880003')
         self.assertEqual(p.roster_row('880003')['master_id'], '100000106')
 
-    # --- 3. Ifrit & other esper field battles --------------------------------------------------
     def test_ifrit_and_esper_field_bundles_valid(self):
-        # Broken jnw49dUq@1115005 / 1125105 / 1125204 overrides must be stripped
         for bad_mid in ('1115005', '1125105', '1125204'):
             self.assertNotIn(f'jnw49dUq@{bad_mid}', ffbe_state.State.replies)
 
         carrier = ffbe_state.State.replies['jnw49dUq']
         for mid, expected_mon in (
-            ('1115005', '301021000'),  # Ifrit ★1
-            ('1115006', '301021001'),  # Ifrit ★2
-            ('1115007', '301021002'),  # Ifrit ★3
-            ('1125105', '210011000'),  # Golem ★1
-            ('1125204', '205021000'),  # Shiva ★1
+            ('1115005', '301021000'),
+            ('1115006', '301021001'),
+            ('1115007', '301021002'),
+            ('1125105', '210011000'),
+            ('1125204', '205021000'),
         ):
             row = player_state.mission_row(mid)
             self.assertIsNotNone(row)
@@ -214,15 +198,12 @@ class TestV0110Fixes(unittest.TestCase):
             mons = {str(r.get('xqartN26')) for r in (fb.get('wbet57nF') or [])}
             self.assertIn(expected_mon, mons, f'{mid}: missing esper monster {expected_mon} in {mons}')
 
-        # Titan ★2/★3 (1515006/1515007) also get boss groups
         for mid in ('1515006', '1515007'):
             fb = bc.field_mission_bundle(carrier, player_state.mission_row(mid))
             self.assertTrue(fb.get('Bi6hVv34'), f'{mid}: missing Bi6hVv34')
 
-    # --- 4. Story companion recruitment --------------------------------------------------------
     def test_story_fina_recruitment_on_clear_and_retro(self):
         p = ffbe_state.State.player
-        # Having Dark Fina (100000315) or gacha NV Fina (100000377) must NOT block story Fina (100000302)
         p.grant_unit('100000315', instance_id=880010)
         p.grant_unit('100000377', instance_id=880011)
         p.data['progress']['cleared_missions'].append('1120704')
@@ -243,7 +224,6 @@ class TestV0110Fixes(unittest.TestCase):
         self.assertIn('B71MekS8', out)
         self.assertTrue(any(r.get('3HriTp6B') == '100000302' for r in out['B71MekS8']))
 
-        # On a subsequent MissionEndRequest (no B71MekS8), incremental 8gSkPD6b is emitted
         p.data['jp_story_units_granted'] = []
         p.data['roster'] = [u for u in p.data['roster'] if u['master_id'] != '100000302']
         out_end = capture_server.reply_pipeline({'ExQ7H1ok': []}, 'mission_end', '{"09HRWXDf":[{"qo3PECw6":"1120704"}]}', None, 'mission_end')
@@ -252,13 +232,11 @@ class TestV0110Fixes(unittest.TestCase):
 
     def test_story_companions_retro_from_later_arc_and_no_duplicate(self):
         p = ffbe_state.State.player
-        # Already awakened Fina to ★6 (100000306), and cleared Chapter 4 part 1 (1410806 Jake)
         p.grant_unit('100000306', instance_id=880020)
         p.data['progress']['cleared_missions'].append('1410806')
 
         out = capture_server.reply_pipeline({'B71MekS8': []}, 'login', None, None, 'login')
         mids = [u['master_id'] for u in p.data['roster']]
-        # Fina not duplicated; Lid, Nichol, Jake granted; Sakura not yet
         self.assertNotIn('100000302', mids)
         self.assertIn('100000503', mids)
         self.assertIn('100000403', mids)
@@ -266,7 +244,6 @@ class TestV0110Fixes(unittest.TestCase):
         self.assertNotIn('100000603', mids)
         self.assertTrue(any(r.get('3HriTp6B') == '100000503' for r in out['B71MekS8']))
 
-    # --- 5. MissionContinueRequest (LuCN4tU5) & PlaybackMission acks & Esper EncountInfo & Profile ---
     def test_mission_continue_deducts_lapis_and_counts_continue(self):
         p = ffbe_state.State.player
         p.data['currencies']['lapis_free'] = 500
@@ -287,11 +264,9 @@ class TestV0110Fixes(unittest.TestCase):
         for mid in ('1115005', '1115006', '1115007'):
             fb = bc.field_mission_bundle(carrier, player_state.mission_row(mid))
             self.assertEqual(jp_compat.encount_rows(mid, fb), [], f'{mid} should not attach EncountInfo')
-        # 1115006 must only have the Ifrit boss scenario groups, not 47 random dungeon groups
         fb_ifrit2 = bc.field_mission_bundle(carrier, player_state.mission_row('1115006'))
         groups = {r.get('2fY1IomW') for r in (fb_ifrit2.get('Bi6hVv34') or [])}
         self.assertEqual(groups, {'111500511', '111500512', '111500513'})
-        # Normal exploration 1110104 still gets EncountInfo
         fb_exp = bc.field_mission_bundle(carrier, player_state.mission_row('1110104'))
         self.assertTrue(jp_compat.encount_rows('1110104', fb_exp))
 
@@ -329,7 +304,6 @@ class TestV0110Fixes(unittest.TestCase):
         login_row = next(r for r in p.groups()['TJ9eL80N'] if str(r.get('og2GHy49')) == iid)
         self.assertEqual(login_row['nQ1iAGf3'], '0-9001')
 
-        # Multi-deck semicolon request must not clobber equipped card with empty second deck
         ea.HANDLERS['pB3st6Tg']({'Z': 1}, {
             'Er92Kdhm': [{
                 'xBi3L6yR': '1', 'r21y0YzS': '0',
@@ -339,7 +313,6 @@ class TestV0110Fixes(unittest.TestCase):
         })
         self.assertEqual(nv['vision_card'], '0-9001')
 
-        # Explicit single-deck unequip clears it
         ea.HANDLERS['pB3st6Tg']({'Z': 1}, {
             'Er92Kdhm': [{
                 'xBi3L6yR': '1', 'r21y0YzS': '0',
@@ -406,7 +379,6 @@ class TestV0110Fixes(unittest.TestCase):
         self.assertIn('보유 현황:', html)
         self.assertIn('보유중 ✓', html)
 
-        # Unowned player sees no badge
         p.data['jp_dictionary'] = {'unit': []}
         p.data['roster'] = []
         html_none = jp_gacha.rates_page(banner['id'])
@@ -425,7 +397,6 @@ class TestV0110Fixes(unittest.TestCase):
         self.assertEqual({r['Y58ENcB4'] for r in rep['9iW4xAFL']}, {'1'})
         vc_keys = {r['gXb32xzQ'] for r in rep['9iW4xAFL']}
         self.assertGreaterEqual(len(vc_keys), 2)
-        # Full load populates Tabs 2..5 in 9Tp2fiyB + 2MKHk9cg; single-tab omits both
         self.assertEqual({r['Y58ENcB4'] for r in rep.get('9Tp2fiyB', [])}, {'2', '3', '4', '5'})
         self.assertEqual({r['Y58ENcB4'] for r in rep.get('2MKHk9cg', [])}, {'2', '3', '4', '5'})
         rep_tab1 = jf.friend_reinforcements({}, {'I53AVzSo': [{'Y58ENcB4': '1'}]})
@@ -433,17 +404,14 @@ class TestV0110Fixes(unittest.TestCase):
         self.assertNotIn('2MKHk9cg', rep_tab1)
         self.assertEqual({r['gXb32xzQ'] for r in rep_tab1.get('9iW4xAFL', [])}, vc_keys)
 
-        # Single-friend detail emits only the target entry in E6F15aW2 (m_mode=1 updates in-place without clearing)
         det = jf.friend_detail({}, {'I53AVzSo': [{'m3Wghr1j': f1, 'K3BV17gk': '1'}]})
         self.assertNotIn('2MKHk9cg', det)
         self.assertEqual(len(det.get('E6F15aW2', [])), 1)
         self.assertEqual(det['E6F15aW2'][0]['m3Wghr1j'], f1)
 
-        # Check P8S2IV7C for Lv 130 NV+ friend and LKfgs12C / 7prvxi90 / 5th stat when present
         ri_rows = {r['m3Wghr1j']: r for r in rep['pzf5se6V']}
         if cat[0]['level'] == 130:
             self.assertEqual(ri_rows[f1].get('P8S2IV7C'), '10')
-        # Verify at least one friend in catalog has LKfgs12C and non-zero 5th stat
         has_lk = any('LKfgs12C' in jf._reinforce_row(u) for u in cat[:50])
         has_5th = any(
             int(jf._reinforce_row(u)[player_state.STAT_TOKENS[0]].split('-')[4]) > 0
@@ -459,9 +427,7 @@ class TestV0110Fixes(unittest.TestCase):
         jf.install(None)
         p = ffbe_state.State.player
         p.data['exvius_friends'] = {'relations': {}}
-        # Without monthly pass: 0 friends -> Lv 1
         self.assertEqual(jf._friend_lv(jf._state()), 1)
-        # With active monthly pass: +7 -> Lv 8
         p.data['jp_monthly_pass'] = {'start_ts': int(_time.time()), 'end_ts': int(_time.time()) + 86400, 'continues': 1}
         self.assertEqual(jf._friend_lv(jf._state()), 8)
         home_out = jf.serve_friends({}, reply_id=next(iter(jhf.HOME_CARRIERS)))
@@ -469,7 +435,6 @@ class TestV0110Fixes(unittest.TestCase):
 
     def test_20_cactuar_over_level_raise_and_reset(self):
         p = ffbe_state.State.player
-        # Grant an NV base unit (401014607 Richt) and 2 Cactuar Emperors (902000405) + 1 Eraser (902000505)
         base = p.grant_unit('401014607', instance_id='880001')
         emp1 = p.grant_unit('902000405', instance_id='880002')
         emp2 = p.grant_unit('902000405', instance_id='880003')
@@ -479,7 +444,6 @@ class TestV0110Fixes(unittest.TestCase):
         self.assertIsNotNone(emp2)
         self.assertIsNotNone(ers1)
 
-        # Raise +2 EX Lv
         req_raise = json.dumps({'f08du6EW': [{'og2GHy49': '880001', 'WbGYcN17': '880002,880003'}]})
         res_raise = ffbe_player.serve_unit_mix({}, req_raise)
         self.assertEqual(base.get('limit_ex_lv'), 2)
@@ -493,7 +457,6 @@ class TestV0110Fixes(unittest.TestCase):
         self.assertEqual(after_s.split(':')[1], '2')
         self.assertEqual(p.groups()['4ixEZ1Pt'][0]['P8S2IV7C'], '2')
 
-        # Cap refusal (> 10)
         base['limit_ex_lv'] = 10
         emp3 = p.grant_unit('902000405', instance_id='880005')
         self.assertIsNotNone(emp3)
@@ -502,14 +465,12 @@ class TestV0110Fixes(unittest.TestCase):
         self.assertIsNotNone(p.roster_row('880005'))
         self.assertNotIn('IJwN0yW3', res_over)
 
-        # Reset EX Lv -> 0 and refund 10 Emperors (902000405)
         emp_count_before = sum(1 for u in p.data['roster'] if str(u['master_id']) == '902000405')
         res_reset = ffbe_player.serve_unit_mix({}, json.dumps({'f08du6EW': [{'og2GHy49': '880001', 'WbGYcN17': '880004'}]}))
         self.assertEqual(base.get('limit_ex_lv'), 0)
         self.assertIsNone(p.roster_row('880004'))
         emp_count_after = sum(1 for u in p.data['roster'] if str(u['master_id']) == '902000405')
         self.assertEqual(emp_count_after - emp_count_before, 10)
-        # IJwN0yW3 still includes the reset base with P8S2IV7C='0'
         reset_rows = {r['og2GHy49']: r for r in res_reset['IJwN0yW3']}
         self.assertEqual(reset_rows['880001']['P8S2IV7C'], '0')
 
@@ -522,7 +483,6 @@ class TestV0110Fixes(unittest.TestCase):
         p = ffbe_state.State.player
         p.data['currencies']['lapis_free'] = 50
         p.data['counts']['unit_add'] = 0
-        # Even if F_SHOP_MST row in memory/data-pack says 100, server expand_slots must charge 10 lapis
         orig_shop_mst = player_state.shop_mst
         player_state.shop_mst = lambda sid: {'gdR2tJI9': str(sid), 'xHZj7Va5': '5', '8f7mxN3j': '100'}
         try:
@@ -563,14 +523,12 @@ class TestV0110Fixes(unittest.TestCase):
         self.assertEqual(jf._reinforce_row(nv_unit).get('P8S2IV7C'), '10')
         self.assertEqual(jf._reinforce_row(nvp_unit).get('P8S2IV7C'), '10')
 
-        # friend_suggest emits only cands in t6TEMSm0 without duplicating accepted friends across tags
         fid = str(nv_unit['friend_id'])
         p.data['exvius_friends'] = {'relations': {fid: {'type': 1, 'favorite': 0}}}
         sug = jf.friend_suggest({}, {})
         self.assertNotIn('Txkgy80q', sug)
         sug_keys = {r['gXb32xzQ'] for r in sug.get('t6TEMSm0', [])}
         self.assertNotIn(jf._vc_key(fid, nv_unit['vision_card']), sug_keys)
-        # friend_list emits accepted friends in Txkgy80q
         fl = jf.friend_list({}, {})
         fl_keys = {r['gXb32xzQ'] for r in fl.get('Txkgy80q', [])}
         self.assertIn(jf._vc_key(fid, nv_unit['vision_card']), fl_keys)
@@ -579,12 +537,10 @@ class TestV0110Fixes(unittest.TestCase):
         import jp_friends as jf
         import jp_home_features as jhf
         jf.install(None)
-        # Fresh server stub where reply_pipeline runs serve_friends inside inner
         srv = types.SimpleNamespace(
             st=self.server.st,
             reply_pipeline=lambda spec, reply_id=None: jf.serve_friends(spec, reply_id=reply_id),
         )
-        # Wrap with jp_home_features using capture_server.reply_pipeline temporarily
         orig_cs_pl = capture_server.reply_pipeline
         capture_server.reply_pipeline = srv.reply_pipeline
         try:
@@ -606,13 +562,11 @@ class TestV0110Fixes(unittest.TestCase):
         other = p.grant_unit('100000115', instance_id='880103')
         cact = p.grant_unit('902000405', instance_id='880104')
 
-        # Duplicate / self-referencing materials must be refused
         res_dup = ffbe_player.serve_unit_mix({}, json.dumps({'f08du6EW': [{'og2GHy49': '880101', 'WbGYcN17': '880102,880102'}]}))
         self.assertEqual(int(base.get('limit_ex_lv') or 0), 0)
         self.assertIsNotNone(p.roster_row('880102'))
         self.assertNotIn('IJwN0yW3', res_dup)
 
-        # Batch with 2 rows (1 normal fusion + 1 over-level) must invoke over-level handler too
         batch_req = json.dumps({'f08du6EW': [
             {'og2GHy49': '880103', 'WbGYcN17': '880104'},
             {'og2GHy49': '880101', 'WbGYcN17': '880102'},
@@ -631,7 +585,6 @@ class TestV0110Fixes(unittest.TestCase):
         uid = p.friend_id()
         gil_before = int(p.data['currencies'].get('gil', 0))
 
-        # Send gift 10 (20 gil) to accepted catalog friend
         out_send = ea.HANDLERS['9KN5rcwj']({'Z': 1}, {
             'WSH38iMI': [{'Utx8P1Qo': '10', '2L0dxwuN': f'{fid}:10'}]
         })
@@ -642,7 +595,6 @@ class TestV0110Fixes(unittest.TestCase):
         incoming = next(r for r in receipts if str(r.get('bUfq8BJ3')) == uid)
         self.assertEqual(incoming['Igd28KXq'], '0')
 
-        # Receive incoming reciprocated gift
         out_recv = ea.HANDLERS['9KN5rcwj']({'Z': 1}, {
             'WSH38iMI': [{'Utx8P1Qo': '10', '9wXIbKq2': incoming['2HqjK1F7'], '2L0dxwuN': ''}]
         })
@@ -652,7 +604,6 @@ class TestV0110Fixes(unittest.TestCase):
         gil_after = int(p.data['currencies'].get('gil', 0))
         self.assertGreater(gil_after, gil_before)
 
-        # Second receive on same receipt must not double-credit
         ea.HANDLERS['9KN5rcwj']({'Z': 1}, {
             'WSH38iMI': [{'Utx8P1Qo': '10', '9wXIbKq2': incoming['2HqjK1F7'], '2L0dxwuN': ''}]
         })
@@ -663,16 +614,13 @@ class TestV0110Fixes(unittest.TestCase):
         import hashlib
         import jp_korean
         patch_doc = json.loads((Path(OVERLAY) / 'jp_mst_ko_patch.json').read_text(encoding='utf-8'))
-        # Simulate iOS Lapis/ffbe/mst/ layout with a stale Ver41_1ks9q4Pj.dat from v0.1.0 baseline
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / 'Lapis'
             state_dir = root / 'exvius' / 'state'
             ios_mst = root / 'ffbe' / 'mst'
             state_dir.mkdir(parents=True)
             ios_mst.mkdir(parents=True)
-            # Write minimal dummy .dat for all files except Ver41, and put real baseline or mismatched Ver41
             ko_ver41 = Path(KO_MST_DIR) / 'Ver41_1ks9q4Pj.dat'
-            # Copy all 20 current ko files to native_files so verified == len(files), except Ver41 in ffbe/mst/ has 20 lines of dummy
             for bname in patch_doc['files']:
                 src = Path(KO_MST_DIR) / bname
                 if src.is_file():
@@ -692,20 +640,20 @@ class TestV0110Fixes(unittest.TestCase):
         p.data['exvius_friends'] = {'relations': {fid: {'type': 1, 'favorite': 0}}}
 
         fl = jf.friend_list({}, {})
-        self.assertTrue(fl.get('Txkgy80q'))  # pairs with 56gJBnVh
+        self.assertTrue(fl.get('Txkgy80q'))
 
         sug = jf.friend_suggest({}, {})
-        self.assertTrue(sug.get('t6TEMSm0'))  # pairs with f6yGgCj2
+        self.assertTrue(sug.get('t6TEMSm0'))
 
         det = jf.friend_detail({}, {'I53AVzSo': [{'m3Wghr1j': fid, 'K3BV17gk': '1'}]})
-        self.assertTrue(det.get('E6F15aW2'))  # pairs with 2vuhy0Ex
+        self.assertTrue(det.get('E6F15aW2'))
 
         srch = jf.friend_search({}, {'I53AVzSo': [{'m3Wghr1j': fid}]})
-        self.assertTrue(srch.get('34gR2aD9'))  # pairs with 2K05IxtX
+        self.assertTrue(srch.get('34gR2aD9'))
 
         rei = jf.friend_reinforcements({}, {})
-        self.assertTrue(rei.get('9iW4xAFL'))  # pairs with pzf5se6V
-        self.assertTrue(rei.get('Txkgy80q'))  # pairs with 56gJBnVh
+        self.assertTrue(rei.get('9iW4xAFL'))
+        self.assertTrue(rei.get('Txkgy80q'))
 
     def test_29_fragment_select_and_exchange_tickets_preserved(self):
         import jp_login_bonus as lb
@@ -714,8 +662,6 @@ class TestV0110Fixes(unittest.TestCase):
         lb._META_CACHE.clear()
         lb._MEDAL_CACHE.clear()
         try:
-            # Fragment select ticket (20:106213510), STMR exchange ticket (20:106211340),
-            # gold map (20:110001800), Gil Snapper Family (20:400000030) must be preserved verbatim.
             self.assertEqual(
                 lb._normalize_reward_row({'kind': 20, 'id': 106213510, 'count': 10}),
                 {'kind': 20, 'id': 106213510, 'count': 10},
@@ -732,18 +678,15 @@ class TestV0110Fixes(unittest.TestCase):
                 lb._normalize_reward_row({'kind': 20, 'id': 400000030, 'count': 2}),
                 {'kind': 20, 'id': 400000030, 'count': 2},
             )
-            # Gil Snapper Tower still converts to 500,000 gil per tower.
             self.assertEqual(
                 lb._normalize_reward_row({'kind': 20, 'id': 400000040, 'count': 2}),
                 {'kind': 30, 'id': 1000000, 'count': 1000000},
             )
-            # Orphaned event SP summon ticket still converts to spendable standard ticket (23:50).
             self.assertEqual(
                 lb._normalize_reward_row({'kind': 20, 'id': 106213040, 'count': 3}),
                 {'kind': 23, 'id': 50, 'count': 3},
             )
 
-            # migrate_special_tickets must NOT strip 20:106213510 or 20:106211340 from player inventory.
             p = ffbe_state.State.player
             p.data['inventory']['items'] = [
                 {'item_type': 20, 'item_id': 106213510, 'count': 10},
@@ -779,7 +722,6 @@ class TestV0110Fixes(unittest.TestCase):
                 if src.is_file():
                     (root / bname).write_bytes(src.read_bytes())
 
-            # Case A: target is already up-to-date ('ok'), only ffbe/mst/Ver4493_TK61DudV.dat is patched.
             (ios_mst / 'Ver4493_TK61DudV.dat').write_bytes(b'dummy\n' * spec['total_lines'])
             (root / 'TK61DudV.i').write_bytes(b'stale_root_idx')
             (ios_mst / 'TK61DudV.i').write_bytes(b'stale_mst_idx')
@@ -788,7 +730,6 @@ class TestV0110Fixes(unittest.TestCase):
             self.assertFalse((root / 'TK61DudV.i').exists())
             self.assertFalse((ios_mst / 'TK61DudV.i').exists())
 
-            # Case B: existing v0.1.10-hotfix user with ':ios_mst' stamp and stale root .i index.
             stamp = root / 'exvius' / 'mst_ko_patch.stamp'
             stamp.write_text(version + ':ios_mst', encoding='utf-8')
             (root / 'TK61DudV.i').write_bytes(b'stale_root_idx_from_hotfix')
@@ -800,7 +741,6 @@ class TestV0110Fixes(unittest.TestCase):
                 stamp.read_text(encoding='utf-8').strip().startswith(version + ':ios_mst_idx3|')
             )
 
-            # Case C: partial sha_mismatch (verified < len(files)) does NOT delete unmodified .dat's .i on subsequent boots.
             (root / 'Ver12_QH70YTbz.dat').write_bytes(b'corrupted_partial\n')
             stamp.unlink()
             (root / 'TK61DudV.i').write_bytes(b'rebuilt_by_client')

@@ -1,6 +1,3 @@
-"""홈 하단 배너 4장: 제미나이로 일본어만 지우고 한글을 G마켓 산스 Bold(사용자 선택 2026-11-10)로 그린다.
-homeBanner_02(「ワールド」, 다운로드 campaign_ui.cpk) + homeBanner_01/03/04_blank(resources.cpk home 아틀라스).
-글자: 하늘색 채움 + 파란 외곽선 + 파란 광채, 원본 일본어 자리(띠 안 파란 글자, y>=85) 가운데, 4장 같은 크기."""
 import sys, io, base64
 from pathlib import Path
 import numpy as np
@@ -33,7 +30,7 @@ def box(n):
 for n, (ja, ko) in B.items(): erase(n, ja)
 boxes = {n: box(n) for n in B}
 size = MAX
-for n, (ja, ko) in B.items():                     # 가장 긴 글자가 자기 배너 폭(여백 6px) 안에 들어가는 크기로 통일
+for n, (ja, ko) in B.items():
     w = Image.open(H / 'src' / n).width
     while size > 12:
         l, t, r, b = ImageFont.truetype(FONT, size).getbbox(ko, stroke_width=SW)
@@ -45,7 +42,7 @@ for n, (ja, ko) in B.items():
     s = Image.open(H / 'src' / n).convert('RGBA'); e = Image.open(H / 'er' / n).convert('RGBA')
     x0, y0, x1, y1 = boxes[n]; l, t, r, b = f.getbbox(ko, stroke_width=SW)
     cx = min(max((x0 + x1) / 2, (r - l) / 2 + 6), s.width - (r - l) / 2 - 6)
-    pos = (cx - (l + r) / 2, 100 - (t + b) / 2)        # 세로는 4장 같은 중심선(y=100)
+    pos = (cx - (l + r) / 2, 100 - (t + b) / 2)
     glow = Image.new('RGBA', s.size, (0, 0, 0, 0))
     ImageDraw.Draw(glow).text(pos, ko, font=f, fill=(70, 150, 255, 255), stroke_width=SW + 2, stroke_fill=(70, 150, 255, 255))
     glow = glow.filter(ImageFilter.GaussianBlur(2))

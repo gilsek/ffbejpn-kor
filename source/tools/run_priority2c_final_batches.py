@@ -1,20 +1,4 @@
 #!/usr/bin/env python3
-"""Batch Priority 2-C pipeline: final 191 sprites in common.cpk & resources.cpk.
-
-Breakdown of the 191 targets:
-  - 19 Already clean & verified in translations/ui-ko/sprites/labels/
-  - 6  Non-text / false-OCR or English-in-JP originals (restore untouched JP orig)
-  - 98 Deterministic 4x vector / template synthesis (debuff icons, limitup/up arrow
-       badges, largebutton_round_label_*, small overlays/campaign/status/party/wave,
-       and 26 wide header/frame/logo panels)
-  - 68 AI grid batches across 4 4x4 grids (p2c_grid_01..04 on 1536x1536) and 1 2x2
-       large tutorial grid (p2c_grid_05_large on 1408x1024)
-
-CLI:
-  python -I -X utf8 tools/run_priority2c_final_batches.py --prepare
-  python -I -X utf8 tools/run_priority2c_final_batches.py --slice
-  python -I -X utf8 tools/run_priority2c_final_batches.py --sheet
-"""
 
 from __future__ import annotations
 
@@ -49,7 +33,6 @@ CANVAS_H = P1.CANVAS_H
 BG_RGB = P1.BG_RGB
 GRID_RGB = P1.GRID_RGB
 
-# 1. 19 already clean & verified in labels/
 KEEP_CLEAN_19: dict[str, str] = {
     "campaign_time_info.png": "남음",
     "eg_orbcost.png": "소비",
@@ -72,7 +55,6 @@ KEEP_CLEAN_19: dict[str, str] = {
     "unit_skillbg_mini2.png": "슈퍼 리미트 버스트",
 }
 
-# 2. 6 non-text / false-OCR / already-EN JP originals -> restore untouched JP
 RESTORE_NON_TEXT_6: dict[str, str] = {
     "mypage_header_line.png": "(비텍스트 구분선)",
     "quest_plate_summon.png": "(비텍스트 장식 프레임)",
@@ -82,7 +64,6 @@ RESTORE_NON_TEXT_6: dict[str, str] = {
     "unit_moogle_explanation.png": "(비텍스트 모그리 일러스트)",
 }
 
-# 3. 98 local deterministic 4x vector / template synthesis items
 DEBUFF_15: list[tuple[str, str]] = [
     ("battle_icon_debuff_attack_1.png", "공"),
     ("battle_icon_debuff_attack_2.png", "공"),
@@ -101,7 +82,6 @@ DEBUFF_15: list[tuple[str, str]] = [
     ("battle_icon_debuff_mind_4.png", "정"),
 ]
 
-# (name, ko, bot_rgb, arrow_cx)
 LIMITUP_16: list[tuple[str, str, tuple[int, int, int], int]] = [
     ("unit_all_limitup.png", "ALL 한계돌파 상한 UP!!", (116, 206, 255), 198),
     ("unit_atk_limitup.png", "공격 한계돌파 상한 UP!!", (255, 128, 146), 198),
@@ -205,7 +185,6 @@ LOCAL_SYNTH_98: list[str] = (
     + WIDE_26_NAMES
 )
 
-# 4. 68 AI grid targets across 5 grids
 P2C_KO: dict[str, str] = {
     "party_load_icon1.png": "불러오기",
     "party_load_icon2.png": "불러오기",
@@ -250,7 +229,6 @@ P2C_KO: dict[str, str] = {
     "unit_awakening_frame_cursor.png": "선택",
     "unit_awakening_frame_off.png": "선택",
     "friend_support_functionalrestriction.png": "기능 제한 중\n설정 불가",
-    # Visually verified on p2c_inspect_g3g4_all.png (#031): JP text is クエストエリア効果
     "battle_areaeffect_list_headline_2.png": "퀘스트 에어리어 효과",
     "battle_baloon_count.png": "카운트 중",
     "unit_tower_editing.png": "편집 중",
@@ -278,7 +256,6 @@ P2C_KO: dict[str, str] = {
     "unit_window_powerupmaterials_braveability.png": "어빌리티 강화 소재",
 }
 
-# Sub-region crop boxes (x0, y0, x1, y1) inside full JP sprite -> paste back after extraction
 CROP_RECTS: dict[str, tuple[int, int, int, int]] = {
     "unit_tower_editing.png": (0, 0, 210, 40),
     "spd_bn_lock_lapis.png": (16, 160, 304, 232),
@@ -298,7 +275,6 @@ CROP_RECTS: dict[str, tuple[int, int, int, int]] = {
     "shop_bonus_balloon_ticket2.png": (432, 8, 584, 52),
 }
 
-# (sheet_id, cols, rows, canvas_w, canvas_h, items)
 P2C_SHEET_SPECS: list[tuple[str, int, int, int, int, list[str]]] = [
     ("p2c_grid_01", 4, 4, 1536, 1536, [
         "party_load_icon1.png", "party_load_icon2.png",
@@ -403,9 +379,6 @@ def _verify_plan_coverage() -> list[str]:
     return sorted(all_items)
 
 
-# ---------------------------------------------------------------------------
-# Local Synthesis Helpers
-# ---------------------------------------------------------------------------
 
 def _render_vector_text_boxed(
     text: str,
@@ -457,11 +430,9 @@ def _render_vector_text_boxed(
 
 
 def _render_debuff_icon(jp: Image.Image, ko_char: str) -> Image.Image:
-    """Erase JP kanji inside the 36x36 debuff shield using dynamic interior sampling."""
     arr = np.array(jp.convert("RGBA"))
     zone = np.zeros((36, 36), dtype=bool)
     zone[6:29, 3:21] = True
-    # Sample clean dark shield interior RGB inside zone so each variant keeps its tint
     interior = arr[zone & (arr[:, :, 3] > 200) & (arr[:, :, :3].max(axis=2) < 145)]
     if len(interior):
         fill_rgb = tuple(int(v) for v in np.median(interior[:, :3], axis=0))
@@ -490,7 +461,6 @@ def _render_debuff_icon(jp: Image.Image, ko_char: str) -> Image.Image:
 
 
 def _render_arrow_badge(w: int, h: int, ko: str, bot_rgb: tuple[int, int, int], arrow_cx: int) -> Image.Image:
-    """Draw 4x vector glowing green upward arrow + 1-line outlined gradient Korean text."""
     out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     s_arrow = Image.new("RGBA", (w * 4, h * 4), (0, 0, 0, 0))
     ad = ImageDraw.Draw(s_arrow)
@@ -552,17 +522,14 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         P1.update_manifest_file(manifest, fn, dst, ko, origin)
         count += 1
 
-    # A. 15 debuff icons (36x36)
     for fn, ko_char in DEBUFF_15:
         jp = R.resolve_jp_image(fn, cat_by_name.get(fn)).convert("RGBA")
         _pin(fn, _render_debuff_icon(jp, ko_char), ko_char, "p2c_debuff_icon_vector")
 
-    # B. 16 limitup / up arrow badges
     for fn, ko, bot_rgb, arrow_cx in LIMITUP_16:
         jp = R.resolve_jp_image(fn, cat_by_name.get(fn)).convert("RGBA")
         _pin(fn, _render_arrow_badge(jp.width, jp.height, ko, bot_rgb, arrow_cx), ko, "p2c_arrow_badge_vector")
 
-    # C. 14 largebutton_round_label_* (145x142): preserve upper round icon, clean bottom caption
     for fn, (ko, split_y) in LARGEBTN_ROUND_14.items():
         jp = R.resolve_jp_image(fn, cat_by_name.get(fn)).convert("RGBA")
         arr = np.array(jp)
@@ -586,8 +553,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         out.alpha_composite(txt, (0, 99))
         _pin(fn, out, ko, "p2c_round_btn_vector")
 
-    # D. 27 Small pure / icon-left / pill labels
-    # D1. common_label_shifton.png (bright cyan)
     jp = R.resolve_jp_image("common_label_shifton.png").convert("RGBA")
     _pin("common_label_shifton.png", _render_vector_text_boxed(
         "시프트 후", jp.width, jp.height,
@@ -595,7 +560,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         stroke_rgb=(8, 22, 46), stroke_px=1.1, weight=880, max_width_ratio=0.92,
     ), "시프트 후", "p2c_pure_vector")
 
-    # D2. explore_bonus_value_2.png (190x84): keep '1.5' (x < 122), add golden-orange '배'
     jp = R.resolve_jp_image("explore_bonus_value_2.png").convert("RGBA")
     arr = np.array(jp)
     arr[:, 122:, :] = 0
@@ -609,7 +573,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
     out_ev2.alpha_composite(bae, (118, 12))
     _pin("explore_bonus_value_2.png", out_ev2, "1.5배", "p2c_bonus_vector")
 
-    # D3. footer_gacha_ad.png (100x24): keep left play icon (x < 22)
     jp = R.resolve_jp_image("footer_gacha_ad.png").convert("RGBA")
     arr = np.array(jp)
     arr[:, 22:, :] = 0
@@ -621,7 +584,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
     ), (21, 0))
     _pin("footer_gacha_ad.png", out_fg, "소환 가능!", "p2c_strip_vector")
 
-    # D4. quest_ranking_num_white / yellow (32x32)
     _pin("quest_ranking_num_white.png", _render_vector_text_boxed(
         "위", 32, 32,
         font_px=21.0, top_rgb=(255, 255, 255), bot_rgb=(230, 235, 242),
@@ -633,14 +595,12 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         stroke_rgb=(22, 10, 0), stroke_px=1.8, weight=860, max_width_ratio=0.84,
     ), "위", "p2c_pure_vector")
 
-    # D5. unit_awakening_unique.png (80x44)
     _pin("unit_awakening_unique.png", _render_vector_text_boxed(
         "고유", 80, 44,
         font_px=20.0, top_rgb=(255, 255, 255), bot_rgb=(230, 236, 244),
         stroke_rgb=(10, 12, 16), stroke_px=1.8, weight=860, max_width_ratio=0.88,
     ), "고유", "p2c_pure_vector")
 
-    # D6. 5 unit_campaign_*.png (gold gradient)
     for fn, ko, fpx in [
         ("unit_campaign_gilhalf_awaking.png", "각성 시 길 반액 중!", 17.0),
         ("unit_campaign_success.png", "대성공 확률 UP 중!", 17.0),
@@ -656,7 +616,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
             shadow_alpha=0.80,
         ), ko, "p2c_campaign_vector")
 
-    # D7. 6 status / plusrecipe keeping JP left symbol
     status_6 = [
         ("unit_ex_completion.png", "강화 완료", (128, 224, 255), (68, 178, 245), (6, 18, 34), 20, 29, 22),
         ("unit_ex_possible.png", "강화 가능!", (255, 206, 92), (244, 134, 24), (24, 10, 0), 20, 29, 22),
@@ -680,7 +639,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         out_st.alpha_composite(txt, (cx, 0))
         _pin(fn, out_st, ko, "p2c_status_icon_vector")
 
-    # D8. 5 unit_party_*.png (96x25): keep metallic side brackets, inpaint colored inner bar
     for fn, ko in [
         ("unit_party_arena.png", "아레나"),
         ("unit_party_arena_atk.png", "아레나 공격"),
@@ -699,7 +657,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         ), (11, 0))
         _pin(fn, out_p, ko, "p2c_party_badge_vector")
 
-    # D9. unit_vc_category_uniqueability.png (92x18) teal pill -> black crisp text
     jp = R.resolve_jp_image("unit_vc_category_uniqueability.png").convert("RGBA")
     arr = np.array(jp)
     arr[2:16, 4:88] = np.array([64, 191, 206, 255], dtype=np.uint8)
@@ -711,7 +668,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
     ), (3, 0))
     _pin("unit_vc_category_uniqueability.png", out_vc, "특정 어빌리티 발동", "p2c_pill_vector")
 
-    # D10. 4 unit_wave*_party.png: keep left crossed swords icon
     for fn, ko, t_rgb, b_rgb in [
         ("unit_wave1_party.png", "파티 1", (255, 196, 196), (240, 112, 112)),
         ("unit_wave2_party.png", "파티 2", (196, 255, 204), (110, 232, 130)),
@@ -730,8 +686,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         ), (cx + 2, 0))
         _pin(fn, out_w, ko, "p2c_wave_party_vector")
 
-    # E. 26 Wide Header / Frame / Logo Panels
-    # E1. 3 FFBE Logos (keep top English logo y < 82, clean subtitle below)
     for fn, ko, t_rgb, b_rgb, s_rgb in [
         ("ffbe_logo_8th.png", "파멸의 환수", (226, 248, 255), (140, 204, 232), (10, 28, 48)),
         ("ffbe_logo_9th.png", "망국의 역습", (255, 232, 210), (222, 146, 118), (36, 10, 10)),
@@ -748,14 +702,12 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         ), (0, 80))
         _pin(fn, out_lg, ko, "p2c_logo_subtitle_vector")
 
-    # E2. 12 FINAL_LOCAL clean-base frames + vector text overlays
     def _load_fl_or_jp(name: str) -> Image.Image:
         fl = R.FINAL_LOCAL_DIR / name
         if fl.exists():
             return Image.open(fl).convert("RGBA")
         return R.resolve_jp_image(name, cat_by_name.get(name)).convert("RGBA")
 
-    # (fn, ko_summary, list of (text, x, y, bw, bh, fpx, top_rgb, bot_rgb, stroke_rgb, spx, align_left))
     def _paste_regions(base_im: Image.Image, regions: list[tuple]) -> Image.Image:
         out = base_im.copy()
         for text, x, y, bw, bh, fpx, t_rgb, b_rgb, s_rgb, spx, left_align in regions:
@@ -821,15 +773,12 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         base_fl = _load_fl_or_jp(fn)
         _pin(fn, _paste_regions(base_fl, regs), ko, "p2c_final_local_frame_vector")
 
-    # E3. 11 non-FL frames (targeted horizontal row-median inpaint over JP text box)
-    # dic_summon_info.png
     jp = R.resolve_jp_image("dic_summon_info.png").convert("RGBA")
     arr = P2B._inpaint_inner_box(np.array(jp), 20, 4, 132, 35, list(range(150, 260)))
     _pin("dic_summon_info.png", _paste_regions(Image.fromarray(arr, "RGBA"), [
         ("소환 마법", 24, 4, 130, 32, 17.5, GOLD_T, GOLD_B, GOLD_S, 1.4, True),
     ]), "소환 마법", "p2c_frame_inpaint_vector")
 
-    # eg_frame_big.png & eg_frame_small.png
     for fn in ("eg_frame_big.png", "eg_frame_small.png"):
         jp = R.resolve_jp_image(fn).convert("RGBA")
         arr = P2B._inpaint_inner_box(np.array(jp), 235, 42, 396, 76, list(range(205, 230)) + list(range(400, 425)))
@@ -838,14 +787,12 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
             ("강화 장비품", cx, 43, 200, 32, 18.5, (255, 252, 244), (242, 232, 212), (48, 8, 8), 1.2, False),
         ]), "강화 장비품", "p2c_frame_inpaint_vector")
 
-    # eg_nextfloor_frame.png
     jp = R.resolve_jp_image("eg_nextfloor_frame.png").convert("RGBA")
     arr = P2B._inpaint_inner_box(np.array(jp), 36, 108, 124, 140, list(range(140, 260)))
     _pin("eg_nextfloor_frame.png", _paste_regions(Image.fromarray(arr, "RGBA"), [
         ("난이도", 40, 108, 110, 32, 18.0, WHITE_T, WHITE_B, (16, 18, 22), 1.3, True),
     ]), "난이도", "p2c_frame_inpaint_vector")
 
-    # gacha_movieframe_top.png: clear bottom-right cyan pill text (x>=552, y>=55)
     jp = R.resolve_jp_image("gacha_movieframe_top.png").convert("RGBA")
     arr = np.array(jp)
     arr[55:, 552:, :] = 0
@@ -853,7 +800,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         ("트러스트 마스터", 548, 54, 92, 24, 12.5, (148, 236, 255), (56, 198, 248), (6, 22, 42), 1.3, False),
     ]), "트러스트 마스터", "p2c_frame_inpaint_vector")
 
-    # libra_registbg.png
     jp = R.resolve_jp_image("libra_registbg.png").convert("RGBA")
     arr = np.array(jp)
     arr = P2B._inpaint_inner_box(arr, 2, 2, 120, 32, list(range(220, 400)))
@@ -863,7 +809,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         ("상태이상 내성", 6, 107, 190, 28, 18.0, WHITE_T, WHITE_B, WHITE_S, 1.1, True),
     ]), "속성 내성 / 상태이상 내성", "p2c_frame_inpaint_vector")
 
-    # mypage_header2.png: keep RANK (x<70) and right counters (x>=128); replace x=70..128 ('体力 / あと')
     jp = R.resolve_jp_image("mypage_header2.png").convert("RGBA")
     arr = P2B._inpaint_inner_box(np.array(jp), 70, 8, 128, 52, list(range(132, 168)))
     _pin("mypage_header2.png", _paste_regions(Image.fromarray(arr, "RGBA"), [
@@ -871,7 +816,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
         ("남음", 69, 30, 58, 20, 13.0, WHITE_T, WHITE_B, (4, 18, 38), 1.1, False),
     ]), "RANK 체력 남음", "p2c_frame_inpaint_vector")
 
-    # 4 rb_*_frame_top.png
     for fn, ko, x0, x1 in [
         ("rb_attendancerule_frame_top.png", "참가 규칙", 230, 410),
         ("rb_reward_frame_top.png", "오늘의 참가 보상", 200, 440),
@@ -889,9 +833,6 @@ def _synthesize_local_98(cat_by_name: dict, manifest: dict, ocr_by_name: dict, u
     print(f"Synthesized & pinned {count} local P2-C sprites into {LABELS_DIR}.")
 
 
-# ---------------------------------------------------------------------------
-# AI Grid Preparation & Extraction
-# ---------------------------------------------------------------------------
 
 def _classify_p2c_kind(fn: str) -> str:
     if fn in P2C_ICON_CAPTION:
@@ -949,7 +890,6 @@ def prepare_all() -> None:
     _, cat_by_name, manifest, ocr_by_name, unit_rev = R.load_lookups()
     P2C_GRIDS_DIR.mkdir(parents=True, exist_ok=True)
 
-    # 1. Keep 19 already clean labels (assert valid & register)
     for fn, ko in KEEP_CLEAN_19.items():
         dst = LABELS_DIR / fn
         jp = R.resolve_jp_image(fn, cat_by_name.get(fn)).convert("RGBA")
@@ -957,18 +897,15 @@ def prepare_all() -> None:
         assert Image.open(dst).size == jp.size, f"{fn} size mismatch"
         P1.update_manifest_file(manifest, fn, dst, ko, "p2c_keep_clean")
 
-    # 2. Restore 6 non-text / already-EN JP originals
     for fn, ko in RESTORE_NON_TEXT_6.items():
         jp = R.resolve_jp_image(fn, cat_by_name.get(fn)).convert("RGBA")
         dst = LABELS_DIR / fn
         jp.save(dst)
         P1.update_manifest_file(manifest, fn, dst, ko, "p2c_restore_jp_nontext")
 
-    # 3. Synthesize 98 local deterministic sprites
     _synthesize_local_98(cat_by_name, manifest, ocr_by_name, unit_rev)
     MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    # 4. Prepare 5 AI grids (68 cells)
     for sheet_id, cols, rows, cw, ch, items in P2C_SHEET_SPECS:
         assert len(items) == cols * rows
         cell_w = cw // cols
@@ -1071,20 +1008,13 @@ def prepare_all() -> None:
 
 
 def _polish_rarity7_diagram(res_crop: Image.Image, jp_full: Image.Image) -> Image.Image:
-    """Render razor-sharp native 640x755 Korean text & buttons onto untouched JP crystal/moogle art."""
     arr = np.array(jp_full.convert("RGBA"))
     side_cols = list(range(38, 50)) + list(range(598, 610))
-    # Exact JP text mask bounds from connectedComponents:
-    # comp1 ribbon: x=222..435, y=6..40
-    # comp2 headline: x=134..585, y=102..149 (keep silver border at y=150..169 untouched!)
-    # comp3+4 body: x=50..608, y=184..456
-    # comp13 footnote: x=50..560, y=655..685
     arr = P2B._inpaint_inner_box(arr, 218, 8, 438, 40, list(range(200, 216)) + list(range(440, 456)))
     arr = P2B._inpaint_inner_box(arr, 134, 100, 588, 150, list(range(588, 608)))
     arr = P2B._inpaint_inner_box(arr, 50, 184, 608, 458, side_cols)
     arr = P2B._inpaint_inner_box(arr, 50, 655, 565, 686, side_cols)
 
-    # Exact screenshot UI button boxes from comps 5..12 (y=490..635)
     shot_boxes = [
         (36, 504, 136, 538, [137, 138], "일람·매각", 12.0),
         (36, 584, 136, 616, [137, 138], "유닛 강화", 12.0),
@@ -1164,7 +1094,6 @@ def _extract_p2c_cell(
             cut_ratio = 0.52
         else:
             cut_ratio = 0.54
-        # Reuse P2B's ghost-free icon_caption floodfill extraction with custom cut_ratio
         ch, cw = cell_rgb.shape[:2]
         border_pixels = np.concatenate([
             cell_rgb[:10, :40].reshape(-1, 3),

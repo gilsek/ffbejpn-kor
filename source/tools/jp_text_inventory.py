@@ -1,11 +1,3 @@
-"""JP 11.0.0 translation inventory: every master-data field that carries Japanese text, plus APK CPK text files.
-
-Read-only. Decrypts the JP masters (ffbejpdata Ver*.dat) with the Global 9.0.0 keys like tools/jp_master_probe.py,
-then counts, per table and field: records with Japanese, unique strings, characters.
-Also scans the APK's assets/cpk/*.cpk for text files (csv/txt/plist strings) with Japanese.
-
-usage: python -I tools/jp_text_inventory.py [--out build/out/inventory]
-"""
 import argparse, collections, json, re, sys, zipfile
 from pathlib import Path
 

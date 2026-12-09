@@ -1,9 +1,3 @@
-"""Tier 2-2 전체 화자 말투·1인칭 전수 교정 및 8샤드 분할 스크립트.
-
-사용법:
-  python -I -X utf8 tools/fix_all_tier2.py           # 추출 -> ds-flash 교정 -> 8샤드 분할
-  python -I -X utf8 tools/fix_all_tier2.py --apply   # rejects 취합 -> 기계검증 -> 원본 반영
-"""
 from __future__ import annotations
 
 import argparse

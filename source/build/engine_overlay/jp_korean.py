@@ -1,4 +1,3 @@
-"""JP 전투 응답에 포함된 몬스터 이름에 기존 한국어 번역을 적용하고 마스터 패치를 반영한다."""
 import base64
 import hashlib
 import json
@@ -16,32 +15,32 @@ _MST_INDEX_LOCK = threading.Lock()
 
 _DAT_IV = b'dZMjkk8gFDzKHlsx'
 _DAT_KEYS = {
-    'QH70YTbz': 'TBR67CKE',  # F_EMBED_MESSAGE_MST
-    'SsidX62G': 'UW0D8ouL',  # F_UNIT_MST
-    'WbK40XqE': 'xMV0p4Ij',  # F_PARTY_SKILL_MST
-    'c5T4PIyL': '6q3eIR9k',  # F_LIMITBURST_MST
-    'b2VdS9Pv': '6wm49Yur',  # F_EXPLORE_AREA_MST
-    '1jVfJ6CB': '0WaTe2ZH',  # F_EXPLORE_TIME_MST
-    '35SAR4Ui': 'Zkw9dR0q',  # F_UNIT_SUB_CATEGORY_GROUP_MST
-    '7FGj2bCh': 'B2Ka3kft',  # F_ABILITY_EXPLAIN_MST
-    '7zEc85n1': 'V4wZA7Hn',  # F_CLSM_ROUND_MST
-    'v5aCt9ne': 'g7VmK5a9',  # F_SEASON_EVENT_GROUP_FRIEND_LV_MST
-    'DQ71KBSd': 'uJTgZ67c',  # F_STATIC_PARTY_DECK_MST
-    '1ks9q4Pj': 'X0FA6Ewh',  # F_SHOP_MST
-    'gd74jWQn': 'gY7NiJL8',  # F_RB_SS_MST
-    'TK61DudV': '4sPQ8aXo',  # F_ABILITY_MST
-    'w5JFGPh3': 'J2u0YBPr',  # F_SACRIFICE_MST
-    'Y3H1q2XS': 'sJ57WxDK',  # F_CHAIN_GROUP_MST
-    'Da62x85q': 'zU6L4Gng',  # F_UNIT_EXPLAIN_MST
-    'i7STtbw8': 'o28ckLUb',  # F_BATTLE_SCRIPT_MST
-    '6ucn8IZ4': 'Nwj61fSm',  # F_CLSM_CAPTURE_MST
-    '1CUX0Qwr': 'L3f8nko1',  # F_ITEM_MST
-    'E7YMdK3P': 'TERM4PD7',  # F_ITEM_EXPLAIN_MST
-    'GL9t6cMF': '8Dx2QUZS',  # F_CHALLENGE_MST
-    'SuM2XA05': 'UyE6HP3h',  # F_EMBLEM_ITEM_MST
-    '2qDEnLF9': '7FmTj0hp',  # F_MEDAL_EXCHANGE_MST
-    '4b6NcpLo': 'wd1t3MPf',  # F_SP_CHALLENGE_MST
-    '1Bj4oy5Q': '9bEA2SYP',  # F_DUNGEON_MST
+    'QH70YTbz': 'TBR67CKE',
+    'SsidX62G': 'UW0D8ouL',
+    'WbK40XqE': 'xMV0p4Ij',
+    'c5T4PIyL': '6q3eIR9k',
+    'b2VdS9Pv': '6wm49Yur',
+    '1jVfJ6CB': '0WaTe2ZH',
+    '35SAR4Ui': 'Zkw9dR0q',
+    '7FGj2bCh': 'B2Ka3kft',
+    '7zEc85n1': 'V4wZA7Hn',
+    'v5aCt9ne': 'g7VmK5a9',
+    'DQ71KBSd': 'uJTgZ67c',
+    '1ks9q4Pj': 'X0FA6Ewh',
+    'gd74jWQn': 'gY7NiJL8',
+    'TK61DudV': '4sPQ8aXo',
+    'w5JFGPh3': 'J2u0YBPr',
+    'Y3H1q2XS': 'sJ57WxDK',
+    'Da62x85q': 'zU6L4Gng',
+    'i7STtbw8': 'o28ckLUb',
+    '6ucn8IZ4': 'Nwj61fSm',
+    '1CUX0Qwr': 'L3f8nko1',
+    'E7YMdK3P': 'TERM4PD7',
+    'GL9t6cMF': '8Dx2QUZS',
+    'SuM2XA05': 'UyE6HP3h',
+    '2qDEnLF9': '7FmTj0hp',
+    '4b6NcpLo': 'wd1t3MPf',
+    '1Bj4oy5Q': '9bEA2SYP',
 }
 
 _DUNGEON_MST_TOKEN = '1Bj4oy5Q'
@@ -63,7 +62,6 @@ def localize_monsters(spec, names):
 
 
 def localize_skills(spec, skills):
-    """ID·원문이 일치하는 표시 이름과 정확히 일치한 효과 표시 문구를 바꾼다."""
     if not isinstance(spec,dict) or not isinstance(spec.get('Wp39QX52'),list):
         return spec
     result=dict(spec)
@@ -103,7 +101,6 @@ def _write_dat_atomic(target, data):
 
 
 def _make_dat_decryptor(token):
-    """Build a raw AES-128-CBC decryptor for a master .dat token (cryptography -> iOS _exv_cc fallback)."""
     key_str = _DAT_KEYS.get(token)
     if not key_str:
         return None
@@ -124,7 +121,6 @@ def _make_dat_decryptor(token):
 
 
 def _decrypt_dat_line_with_cipher(line, cipher):
-    """Decrypt one AES-128-CBC master .dat line with a prebuilt Cipher or decrypt callable -> JSON dict or None."""
     if not line:
         return None
     try:
@@ -156,7 +152,6 @@ def _decrypt_dat_line_with_cipher(line, cipher):
 
 
 def _decrypt_dat_line(line, token):
-    """Decrypt one AES-128-CBC master .dat line and return the parsed JSON dict, or None."""
     if not line:
         return None
     decryptor = _make_dat_decryptor(token)
@@ -166,7 +161,6 @@ def _decrypt_dat_line(line, token):
 
 
 def _verify_dat_line(line, token):
-    """Decrypt one AES-128-CBC master .dat line and confirm it parses as a JSON object."""
     return _decrypt_dat_line(line, token) is not None
 
 
@@ -188,7 +182,6 @@ def _spec_sample_indices(spec_lines: dict) -> tuple:
 
 
 def _verify_ko_superset(lines, token: str, spec_lines: dict, sample_indices: tuple) -> bool:
-    """Confirm sampled spec['lines'] indices either match spec or decrypt to Hangul JSON."""
     if not sample_indices:
         return False
     for idx in sample_indices:
@@ -208,7 +201,6 @@ def _extract_token(bname: str) -> str:
 
 
 def _verify_dat_lines(lines, token, sample_indices=()):
-    """Verify head, middle, tail (and optional sample indices) decrypt to valid JSON dicts."""
     if not lines or not token:
         return False
     idxs = {0, len(lines) - 1}
@@ -285,27 +277,21 @@ _MST_DAT_SCAN_DIRS = (
     ('ffbe/mst_ko', ('ffbe', 'mst_ko')),
 )
 
-# Full union of all .dat tokens shipped/modified across jp_mst_ko_patch.json (25),
-# v020_gl_port (41, including 0EvyjKh8 = F_LIMITBURST_LV_MST), v021_gl_events (31),
-# plus defensive tokens RU2MH9o5 (raid734) and P3raZX89 (login bonus) = 75 tokens.
-# Used on first_run (no .mst_dat_stamps.json yet) so untouched base JP tables (~110 of ~185)
-# keep their existing .i cache unless dat_mtime_ns > idx_mtime_ns; subsequent boots use the
-# .mst_dat_stamps.json 0-hash fast-path.
 _KNOWN_MODIFIED_MST_TOKENS = frozenset((
     '0EvyjKh8', '0vf1STU2', '1Bj4oy5Q', '1CUX0Qwr', '1jVfJ6CB', '1ks9q4Pj', '1r6jb9wB',
     '24Eka6wL', '27pGMZDm', '2p79TmkL', '2qDEnLF9', '35SAR4Ui', '4b6NcpLo', '4vVe2hpL',
     '60FtuAhp', '65fHqgnT', '6J8jwSDW', '6ucn8IZ4', '7FGj2bCh', '7s4egUBN', '7zEc85n1',
-    '8i9R2qUY', '8qbVQUx5', '91D3CfxA', '9uqRjwS6', 'Af46DrVW', 'B7LnP2TH', 'B9K8ULHc',
+    '8i9R2qUY', '8qbVQUx5', '8TtR1ezF', '91D3CfxA', '94diC1bt', '9uqRjwS6', '9Zdr5ap0',
+    'Af46DrVW', 'B7LnP2TH', 'B9K8ULHc',
     'DQ71KBSd', 'Da62x85q', 'E7YMdK3P', 'Eb5ewi87', 'F2mQ87Wt', 'F4iU3HVM', 'Fvix6V0n',
-    'G9K8kLXz', 'GL9t6cMF', 'HfRPdg65', 'LM1APs6u', 'M9K0SJgR', 'Nny6xD90', 'P3raZX89',
+    'G9K8kLXz', 'GL9t6cMF', 'HfRPdg65', 'JQ1c6DCd', 'LM1APs6u', 'M9K0SJgR', 'Nny6xD90', 'P3raZX89',
     'PCm9K3no', 'QH70YTbz', 'RU2MH9o5', 'S67QEJsz', 'Snj41EiQ', 'SsidX62G', 'SuM2XA05',
     'Svq1K0rh', 'T46RpNZH', 'TK61DudV', 'WbK40XqE', 'Y3H1q2XS', 'Y9yix20c', 'ZQqB38Ns',
-    'b2VdS9Pv', 'bqR4p8SN', 'c5T4PIyL', 'gd74jWQn', 'hJRV5oB0', 'i7STtbw8', 'jTGeKc87',
+    'b2VdS9Pv', 'bqR4p8SN', 'c5T4PIyL', 'cf29diuR', 'gd74jWQn', 'hJRV5oB0', 'i7STtbw8', 'jTGeKc87',
     'jqv20D3o', 'kMnY10ry', 'psuJ5VE2', 'qRb73JSY', 'sT9k7wLE', 'sd1a2bPL', 'utBeD01i',
     'v5aCt9ne', 'vdeSoq61', 'w5JFGPh3', 'y8G2PKDk', 'yu5rvEI3',
 ))
 
-# Process-level dedup cache: resolved native_files str -> quick stat signature of watched dirs & Ver*.dat files.
 _LAST_MST_SCAN_SIG: dict[str, tuple] = {}
 
 
@@ -322,10 +308,6 @@ def _index_candidate_names(token: str, bname: str = '') -> list:
 
 
 def _unlink_index_files(native_files: Path, token: str, bname: str = '') -> tuple[int, int]:
-    """Remove stale client .i index files for one master table across Android/iOS mst directories.
-
-    Returns (removed_count, failed_count).
-    """
     candidates = _index_candidate_names(token, bname)
     if not candidates:
         return (0, 0)
@@ -349,7 +331,6 @@ def _unlink_index_files(native_files: Path, token: str, bname: str = '') -> tupl
 
 
 def _dat_sha16(path: Path) -> str:
-    """Chunked 64KB SHA-1 prefix (16 hex chars) for a master .dat file."""
     digest = hashlib.sha1()
     with path.open('rb') as fh:
         for chunk in iter(lambda: fh.read(65536), b''):
@@ -358,14 +339,12 @@ def _dat_sha16(path: Path) -> str:
 
 
 def _dat_fingerprint(path: Path, st=None) -> str:
-    """Full-file content fingerprint for a master .dat file (size + chunked sha1)."""
     if st is None:
         st = path.stat()
     return f'{st.st_size}:{_dat_sha16(path)}'
 
 
 def _parse_prev_stamp(val):
-    """Parse either {'size','mtime_ns','sha16'} or legacy 'size:sha16' stamp -> (size, mtime_ns|None, sha16)|None."""
     if isinstance(val, dict):
         try:
             size = int(val['size'])
@@ -383,7 +362,6 @@ def _parse_prev_stamp(val):
 
 
 def _mst_dirs_quick_sig(native_files: Path) -> tuple:
-    """Metadata-only snapshot of watched mst/index directories and Ver*_*.dat (size, mtime_ns)."""
     dir_sigs = []
     for parts in _MST_INDEX_DIRS:
         folder = native_files.joinpath(*parts) if parts else native_files
@@ -418,7 +396,6 @@ def _mst_dirs_quick_sig(native_files: Path) -> tuple:
 
 
 def _has_older_index_file(native_files: Path, token: str, bname: str, dat_mtime_ns: int) -> bool:
-    """Return True if any existing .i index file for this master is older than the .dat file."""
     candidates = _index_candidate_names(token, bname)
     if not candidates:
         return False
@@ -437,14 +414,6 @@ def _has_older_index_file(native_files: Path, token: str, bname: str, dat_mtime_
 
 
 def invalidate_stale_mst_indexes(native_files: Path, *, force_hash: bool = False) -> dict:
-    """Deterministically unlink stale client .i index caches whenever any Ver*_*.dat changes.
-
-    Uses an atomic stamp map (native_files/.mst_dat_stamps.json) storing
-    {size, mtime_ns, sha16}. On subsequent boots, files whose (size, mtime_ns) match the
-    stored stamp and have no older .i file reuse sha16 without re-reading the .dat file.
-    On first_run (missing stamp file), only tokens in _KNOWN_MODIFIED_MST_TOKENS or with
-    dat_mtime_ns > idx_mtime_ns are unlinked, preserving untouched base JP .i caches.
-    """
     with _MST_INDEX_LOCK:
         return _invalidate_stale_mst_indexes_locked(Path(native_files), force_hash=force_hash)
 
@@ -477,7 +446,7 @@ def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool
         first_run = True
 
     cur_stamps = {}
-    to_invalidate = {}  # token -> bname
+    to_invalidate = {}
     scanned = 0
 
     for rel_prefix, parts in _MST_DAT_SCAN_DIRS:
@@ -527,7 +496,6 @@ def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool
             elif content_changed or older_idx:
                 to_invalidate[token] = bname
 
-    # Also invalidate tokens whose .dat file disappeared (e.g. version-bumped replacement).
     for old_key in set(prev_stamps) - set(cur_stamps):
         old_bname = old_key.rsplit('/', 1)[-1]
         old_token = _extract_token(old_bname)
@@ -607,7 +575,6 @@ def _files_sig(native_files: Path, files: dict) -> str:
 
 
 def _extended_fingerprint(path: Path) -> str:
-    """Return 'name:lines:size:sha16' fingerprint for an extended .dat file."""
     raw = path.read_bytes()
     line_count = len(raw.splitlines())
     sha16 = hashlib.sha256(raw).hexdigest()[:16]
@@ -615,7 +582,6 @@ def _extended_fingerprint(path: Path) -> str:
 
 
 def apply_mst_ko_patch(server):
-    """Apply unit/master Korean line patch in place inside files/ on first launch."""
     st = getattr(server, 'st', None)
     state_file = getattr(st, 'STATE_FILE', None)
     if not state_file:
@@ -770,12 +736,6 @@ _INSTALLED = False
 
 
 def prune_removed_dungeons(native_files: Path, *, removed_ids=_REMOVED_DUNGEON_IDS) -> dict:
-    """Strip removed dungeon rows (e.g. 90009, 101101..101601) from on-device Ver*_1Bj4oy5Q.dat.
-
-    Allows v0.2.1 -> v0.2.1-hotfix upgrades on Android & iOS without re-downloading the 283 MB
-    event pack. Uses native_files/.mst_dungeon_prune.json (size + mtime_ns stamp) so subsequent
-    boots skip decryption with zero I/O overhead.
-    """
     with _MST_INDEX_LOCK:
         return _prune_removed_dungeons_locked(Path(native_files), removed_ids=removed_ids)
 
@@ -921,6 +881,11 @@ def install(server):
     if _INSTALLED:
         return
     apply_mst_ko_patch(server)
+    try:
+        import jp_area_names
+        jp_area_names.apply_to_server(server)
+    except Exception as exc:                # noqa: BLE001
+        print('JP area names skipped (%r)' % (exc,), flush=True)
     native_files = _resolve_native_files(server)
     if native_files is not None:
         prune_removed_dungeons(native_files)
@@ -932,7 +897,6 @@ def install(server):
     jp_story_patch.apply_story_ko_patch(server)
     names = json.loads(Path(__file__).with_name('jp_monster_names_ko.json').read_text(encoding='utf-8'))
     skills = json.loads(Path(__file__).with_name('jp_monster_skills_ko.json').read_text(encoding='utf-8'))
-    # capture_server는 함수를 직접 import하므로 실제 호출자의 바인딩을 감싼다.
     original = server.reply_pipeline
     def reply(*args, **kwargs):
         reply_id = kwargs.get('reply_id')

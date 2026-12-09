@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""Quota-free local CPU batch renderer for unified KO_OFFICIAL-quality button sprites (Track A & B + state pairs).
-
-Performs in one pass:
-1. Generates translations/ui-ko/sprites/keep_jp_bases.json (162 non-text / JP-identical bases).
-2. Removes symbol/non-text collisions from labels_manifest.json so state pairs stay consistent.
-3. Builds unified Korean translation lookup with pair propagation.
-4. Auto-syncs label vertical center (y_center) to each sprite's jp_orig ink bounds (-0.5px optical lift).
-5. Renders ~1,300 sprites across Preset 1..6 + upgraded Style-Synced Label/Plate Renderer (Route 7).
-6. Saves into translations/ui-ko/sprites/labels/ with sha256 manifest update & verification contact sheet.
-"""
 
 from __future__ import annotations
 
@@ -121,7 +111,6 @@ PURE_WHITE_PREFIX_RE = re.compile(
 
 
 def pair_key_for(name: str) -> str:
-    """Normalize sprite filename to shared state-pair key."""
     stem = name[:-4] if name.endswith(".png") else name
     m = re.match(r"^(.*?)([_-](?:[sl]?[12]|on|off|normal)|btn[12])$", stem, re.IGNORECASE)
     if m:
@@ -138,7 +127,6 @@ def is_active_state(name: str) -> bool:
 
 
 def measure_jp_y_center_ratio(jp_img: Image.Image, default_ratio: float = 0.475, lift_px: float = 0.5) -> float:
-    """Measure ink vertical center in jp_orig and apply optical Hangul lift."""
     arr = np.array(jp_img.convert("RGBA"))
     a = arr[..., 3]
     ys = np.where((a > 40).any(axis=1))[0]
@@ -181,7 +169,6 @@ def clean_translation(raw: str) -> str:
     txt = (raw or "").strip()
     if not txt or txt.startswith("EN<-"):
         return ""
-    # Normalize "1 / 2" spacing in fractions like "체력 1 / 2" -> "체력 1/2"
     txt = re.sub(r"(\d)\s*/\s*(\d)", r"\1/\2", txt)
     txt = re.sub(r"\s*/\s*", "\n", txt)
     return txt.strip()
@@ -195,26 +182,20 @@ def load_jp_image(rec: dict) -> Image.Image:
             im = Image.open(cand).convert("RGBA")
             if im.size == target_sz:
                 return im
-    # Fallback even if size differs slightly (will resize if needed)
     for cand in (ROOT / rec["jp_orig_path"], WORK_DIR / "in" / name):
         if cand.exists():
             return Image.open(cand).convert("RGBA").resize(target_sz, Image.Resampling.LANCZOS)
     raise FileNotFoundError(f"Missing jp_orig for {name}")
 
 
-# ---------------------------------------------------------------------------
-# Parameterized Preset Helpers with Auto y_center Sync
-# ---------------------------------------------------------------------------
 
 def render_preset_1_synced(text: str, jp_img: Image.Image) -> Image.Image:
     w, h = jp_img.size
     y_ratio = measure_jp_y_center_ratio(jp_img, default_ratio=0.475, lift_px=0.5)
     font_px = min(29.0, h * 0.56) if h >= 44 else h * 0.72
     weight = 790 if h >= 44 else 770
-    # Split long lines when narrow and multi-word
     render_txt = text
     if "\n" not in render_txt and w >= 80 and h >= 48 and len(render_txt) >= 7 and " " in render_txt:
-        # keep single line unless extreme squeeze would occur; test width first
         test_f = B.load_ko_font(int(round(font_px * B.SUPERSAMPLE)), weight=weight)
         tw = test_f.getlength(render_txt) / B.SUPERSAMPLE
         if tw > w * 1.38:
@@ -296,12 +277,10 @@ def render_preset_4_synced(
     red_glow: bool = False,
 ) -> Image.Image:
     w, h = jp_img.size
-    # Sync y_center and ink height to pair's reference jp_orig so active/inactive match cleanly
     y_ratio = measure_jp_y_center_ratio(pair_ref_img, default_ratio=0.476, lift_px=0.5)
     ink_h = measure_jp_ink_height(pair_ref_img, fallback=h * 0.54)
 
     render_txt = text
-    # Auto 2-line wrap for narrow filter labels (e.g. "★1 시작" -> "★1\n시작")
     if "\n" not in render_txt and w < 85 and h >= 36 and " " in render_txt:
         parts = render_txt.split(" ", 1)
         render_txt = f"{parts[0]}\n{parts[1]}"
@@ -377,9 +356,6 @@ def render_preset_4_synced(
         return B.alpha_composite_all(glow, stroke, face)
 
 
-# ---------------------------------------------------------------------------
-# Route 7: Upgraded Style-Synced Erased / Transparent / Inpainted Renderer
-# ---------------------------------------------------------------------------
 
 def render_route7_synced(
     rec: dict,
@@ -396,11 +372,9 @@ def render_route7_synced(
     h, w = src_arr.shape[:2]
     a = src_arr[..., 3]
 
-    # Locate boxes & masks from cached report or compute alpha fallback
     boxes = (ocr_boxes_db.get(name) or {}).get("boxes") or []
     mask_path = MASKS_DIR / name
 
-    # Check if clean erased base already exists
     base_path = None
     if (ERASED_DIR / name).exists():
         base_path = ERASED_DIR / name
@@ -419,7 +393,6 @@ def render_route7_synced(
             text_mask = mk & (a > 90)
         is_transparent_clear = False
     else:
-        # Build mask from cached ocrmask_all/masks or alpha bounding box
         if mask_path.exists():
             mk = np.array(Image.open(mask_path).convert("L").resize((w, h), Image.Resampling.NEAREST)) > 127
         else:
@@ -432,12 +405,10 @@ def render_route7_synced(
             region = cv2.dilate(region, np.ones((7, 7), np.uint8)) > 0
             m_dil &= region
 
-        # Ring test: check if text sits atop an opaque plate or floats on transparency
         ring = (cv2.dilate(m_dil.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0) & (~m_dil)
         ring_alpha = float(np.median(a[ring])) if ring.any() else 0.0
 
         if ring_alpha > 140.0:
-            # Text is painted onto a plate/button: inpaint RGB and keep alpha
             rgb_clean = cv2.inpaint(src_arr[..., :3], m_dil.astype(np.uint8) * 255, 4, cv2.INPAINT_TELEA)
             out_arr = src_arr.copy()
             out_arr[..., :3] = rgb_clean
@@ -445,10 +416,8 @@ def render_route7_synced(
             text_mask = (mk & (a > 90)) if (mk & (a > 90)).sum() >= 10 else (m_dil & (a > 90))
             is_transparent_clear = False
         else:
-            # Text floats on transparency (pure label or icon beside floating text): clear text pixels
             out_arr = src_arr.copy()
             out_arr[m_dil] = 0
-            # Also zero residual orphan semi-transparent pixels if entire sprite was text
             if (out_arr[..., 3] > 20).sum() < 0.08 * (a > 20).sum():
                 out_arr[..., :] = 0
             base = Image.fromarray(out_arr, "RGBA")
@@ -460,7 +429,6 @@ def render_route7_synced(
     if text_mask.sum() < 5:
         return jp_img.copy(), {"name": name, "route": "route7_empty_fallback"}
 
-    # Detect text lines
     if boxes:
         xyxy = [[min(p[0] for p in q), min(p[1] for p in q), max(p[0] for p in q) + 1, max(p[1] for p in q) + 1] for q in boxes]
         lines = L.lines_from(text_mask, xyxy, np.where(text_mask, 255, a).astype(np.uint8))
@@ -471,14 +439,12 @@ def render_route7_synced(
         xs = np.where(text_mask.any(axis=0))[0]
         lines = [{"x0": int(xs.min()), "y0": int(ys.min()), "x1": int(xs.max()) + 1, "y1": int(ys.max()) + 1}]
 
-    # Extract original JP typography style
     st = L.style_of(jp_img, text_mask)
     op = text_mask & (a > 120)
     if op.any():
         rgb_op = src_arr[op, :3].astype(np.float32)
         lum_op = rgb_op[:, 0] * 0.299 + rgb_op[:, 1] * 0.587 + rgb_op[:, 2] * 0.114
         sat_op = rgb_op.max(axis=1) - rgb_op.min(axis=1)
-        # Prevent muddy gray outline on outline-free bright white labels
         if float(np.percentile(lum_op, 15)) >= 180.0 and float(np.median(sat_op)) < 45.0:
             st["fill_top"] = [255.0, 255.0, 255.0]
             st["fill_bot"] = [248.0, 250.0, 255.0]
@@ -489,8 +455,6 @@ def render_route7_synced(
     if st["ow"] > 0:
         st["ow"] = min(st["ow"], max(0.9, 0.095 * gmin))
 
-    # Layout calculation (shared across state pairs via pair_key + size)
-    # Collapse literal \n back to single line if original JP only had 1 line, or split if 2+ lines
     if len(lines) >= 2:
         if "\n" in ko_text:
             ko_lines = [p.strip() for p in ko_text.split("\n") if p.strip()]
@@ -504,7 +468,6 @@ def render_route7_synced(
         ko_lines = [ko_text.replace("\n", " ").strip()]
         use = lines[:1]
 
-    # Measure pair layout key from reference member
     lkey = (pair_key_for(name), ko_text, (w, h))
     lay = layouts.get(lkey)
     base_arr = np.array(base)
@@ -519,13 +482,10 @@ def render_route7_synced(
         gh = (int(hrows.max()) - int(hrows.min()) + 1) if len(hrows) >= 3 else (ln["y1"] - ln["y0"] - 2.0 * st["ow"])
         gh = max(8.0, float(gh))
         cx = (ln["x0"] + ln["x1"]) / 2.0
-        # Apply -0.5px optical vertical lift matching KO_OFFICIAL
         cy = (ln["y0"] + ln["y1"]) / 2.0 - 0.5
         if len(use) == 1 and w >= 80 and h <= 70 and is_transparent_clear:
-            # Ensure centered horizontally when pure floating label
             cx = w / 2.0
 
-        # Estimate horizontal free span
         if is_transparent_clear and (base_arr[..., 3] > 20).sum() < 0.05 * w * h:
             max_w = max(8.0, w * 0.88 - 2.0 * st["ow"])
         else:
@@ -536,7 +496,6 @@ def render_route7_synced(
             else:
                 max_w = max(8.0, min(w * 0.88, max(span * 1.25, w * 0.72)) - 2.0 * st["ow"])
 
-        # Bold KO_OFFICIAL weight (760..810)
         raw_wt = L.weight_for(st["stroke"], gh)
         weight = int(np.clip(max(760, raw_wt), 750, 820))
         if gh < 18:
@@ -556,7 +515,6 @@ def render_route7_synced(
     out = base.copy()
     for (txt, *_), (cx, cy), w8 in zip(plan, lay["centres"], lay["weights"]):
         if st["ow"] <= 0.05:
-            # Pure fill without outline (matching KO_OFFICIAL)
             f = L.font(lay["size"] * L.SS, w8)
             b = L.ink_box(txt, lay["size"] * L.SS, w8)
             iw, ih = max(1, b[2] - b[0]), max(1, b[3] - b[1])
@@ -601,21 +559,17 @@ def render_route7_synced(
 
     if not is_transparent_clear:
         res = np.array(out)
-        res[..., 3] = a  # preserve exact original plate silhouette alpha
+        res[..., 3] = a
         out = Image.fromarray(res, "RGBA")
 
     return out, {"name": name, "route": "route7", "transparent_clear": is_transparent_clear, "ko": ko_text, "ow": round(st["ow"], 2)}
 
 
-# ---------------------------------------------------------------------------
-# Special D-mismatch Icon Pair Renderer (Resolves remaining cross-lang pairs)
-# ---------------------------------------------------------------------------
 
 def render_d_mismatch_sprite(rec: dict, ko_text: str, jp_img: Image.Image, ocr_boxes_db: dict) -> Image.Image:
     name = rec["name"]
     w, h = jp_img.size
     if name.startswith("campaignAnnounce_1-"):
-        # Transparent pill / text badge
         arr = np.array(jp_img)
         a = arr[..., 3]
         ys = np.where((a > 40).any(axis=1))[0]
@@ -630,9 +584,7 @@ def render_d_mismatch_sprite(rec: dict, ko_text: str, jp_img: Image.Image, ocr_b
         face = B.make_vertical_gradient(w, h, (255, 255, 255), (255, 232, 160) if active else (225, 225, 225), fill_m)
         return B.alpha_composite_all(glow, stroke, face)
 
-    # Icon square/badge with bottom caption
     boxes = (ocr_boxes_db.get(name) or {}).get("boxes") or []
-    # For state 1 (pressed=False) vs state 2 (pressed=True), configure caption zone
     if name.startswith("batchselection_party_icon"):
         cut_y, end_y, y_rat = 64, 92, 0.715
         stroke_rgb, glow_rgb = (18, 68, 28), (40, 210, 75)
@@ -649,14 +601,13 @@ def render_d_mismatch_sprite(rec: dict, ko_text: str, jp_img: Image.Image, ocr_b
         cut_y, end_y, y_rat = 48, 82, 0.67
         stroke_rgb, glow_rgb = (24, 34, 74), (60, 130, 255)
         font_px = 16.5
-    else:  # mypage_icon_wiki*
+    else:
         cut_y = int(h * 0.62)
         end_y = int(h * 0.89)
         y_rat = 0.755
         stroke_rgb, glow_rgb = (30, 32, 54), (90, 140, 255)
         font_px = 17.5
 
-    # Clean bottom caption band via selective OpenCV Telea inpaint (preserve alpha & top icon)
     arr = np.array(jp_img)
     hsv = cv2.cvtColor(arr[..., :3], cv2.COLOR_RGB2HSV)
     val, sat, a = hsv[..., 2], hsv[..., 1], arr[..., 3]
@@ -702,9 +653,6 @@ def render_d_mismatch_sprite(rec: dict, ko_text: str, jp_img: Image.Image, ocr_b
     return Image.fromarray(res, "RGBA")
 
 
-# ---------------------------------------------------------------------------
-# Verification Sheet Renderer
-# ---------------------------------------------------------------------------
 
 def write_verification_sheet(rendered_map: dict[str, Image.Image], catalog_by_name: dict[str, dict]) -> None:
     mid_base = B.find_first(JP_ORIG_DIR, "button_middle1.png")
@@ -773,9 +721,6 @@ def write_verification_sheet(rendered_map: dict[str, Image.Image], catalog_by_na
     canvas.convert("RGB").save(VERIFY_SHEET_PATH, optimize=True)
 
 
-# ---------------------------------------------------------------------------
-# Main Batch Pipeline
-# ---------------------------------------------------------------------------
 
 def main() -> int:
     catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
@@ -784,13 +729,11 @@ def main() -> int:
     ocr_boxes_db = json.loads(OCR_BOXES_PATH.read_text(encoding="utf-8")) if OCR_BOXES_PATH.exists() else {}
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8")) if MANIFEST_PATH.exists() else {}
 
-    # 1. Generate keep_jp_bases.json (162 non-text / JP-identical official sprites)
     keep_jp_bases = sorted(
         {r["name"] for r in catalog if r.get("sub_origin") in ("official_non_text_base", "official_identical_to_jp")}
     )
     KEEP_JP_BASES_PATH.write_text(json.dumps(keep_jp_bases, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    # 2. Remove symbol / orig-EN collisions & false OCR hits from manifest
     active_keys_ci = {k.lower() for k in manifest if k not in REMOVE_STALE_LABELS}
     removed_manifest = []
     for k in sorted(REMOVE_STALE_LABELS):
@@ -801,7 +744,6 @@ def main() -> int:
         if p.exists() and k.lower() not in active_keys_ci:
             p.unlink()
 
-    # 3. Build unified Korean translation lookup & propagate across state pairs
     ko_map: dict[str, str] = {}
     for k, v in manifest.items():
         ct = clean_translation((v or {}).get("translation", ""))
@@ -820,7 +762,6 @@ def main() -> int:
     for n, txt in EXPLICIT_TRANSLATIONS.items():
         ko_map[n] = txt
 
-    # Propagate translations across pair_key
     pair_to_ko: dict[str, str] = {}
     for n, txt in ko_map.items():
         pk = pair_key_for(n)
@@ -829,12 +770,10 @@ def main() -> int:
 
     catalog_by_name: dict[str, dict] = {}
     for r in catalog:
-        # Prefer common.cpk / resources.cpk entry if duplicated
         n = r["name"]
         if n not in catalog_by_name or r["source"] in ("common.cpk", "resources.cpk"):
             catalog_by_name[n] = r
 
-    # Collect pair reference records (state 1 preferred)
     pair_refs: dict[str, dict] = {}
     for r in catalog_by_name.values():
         if r["source"] not in ("common.cpk", "resources.cpk"):
@@ -843,7 +782,6 @@ def main() -> int:
         if pk not in pair_refs or (not is_active_state(r["name"]) and is_active_state(pair_refs[pk]["name"])):
             pair_refs[pk] = r
 
-    # 4. Select Track A+B targets + D-pair mismatches (in stable pair order)
     targets: list[dict] = []
     seen_names: set[str] = set()
     for r in catalog:
@@ -864,7 +802,6 @@ def main() -> int:
 
     targets.sort(key=lambda r: (pair_key_for(r["name"]), 1 if is_active_state(r["name"]) else 0, r["name"]))
 
-    # Cache boxtab master plates
     boxtab_plates: dict[str, Image.Image] = {}
     for col in ("green", "red"):
         for st_idx in ("1", "2"):
@@ -901,7 +838,7 @@ def main() -> int:
                 m_bt = re.match(r"^gacha_boxtab_(green|red)_([1-5])_([12])\.png$", n)
                 col, idx_s, state_s = m_bt.group(1), m_bt.group(2), m_bt.group(3)
                 plate = boxtab_plates[f"{col}_{state_s}"]
-                active = state_s == "1"  # boxtab _1 is active glow, _2 is inactive!
+                active = state_s == "1"
                 stroke_rgb = (8, 42, 30) if col == "green" else (54, 14, 10)
                 glow_rgb = ((32, 160, 120) if col == "green" else (200, 60, 40)) if active else None
                 out_img = B.render_preset_5_master_plate(
@@ -941,7 +878,6 @@ def main() -> int:
         except Exception as exc:
             errors.append({"name": n, "error": repr(exc)})
 
-    # Recompute hashes for all remaining manifest entries (guards case-insensitive collisions on NTFS)
     for k in list(manifest.keys()):
         p = LABELS_DIR / k
         if p.exists():

@@ -1,4 +1,3 @@
-"""Regression tests for v0.1.13 Session 4 fixes (battle growth/source, mission, explore, arena)."""
 from __future__ import annotations
 
 import copy
@@ -86,7 +85,6 @@ class Session4RegressionTests(unittest.TestCase):
         self.assertIsInstance(out, dict)
         self.assertEqual(u['lb_exp'], before_lb_exp)
 
-        # _lv_half must not crash with AssertionError when stats length != 6
         s_short = jbg._lv_half(1, 0, [100, 20], 1, 0)
         s_long = jbg._lv_half(1, 0, [100, 20, 30, 40, 50, 60, 70], 1, 0)
         self.assertEqual(len(s_short.split(':')), 15)
@@ -119,14 +117,12 @@ class Session4RegressionTests(unittest.TestCase):
             jbs._passes = orig_passes
 
     def test_explore_reward_rollback_setting_unopened_and_frozen_immutable(self):
-        # 1. frozen _explore_state does not mutate player.data
         fp_player = _fresh_player(mode='frozen')
         before_frozen = copy.deepcopy(fp_player.data)
         jex._explore_state(fp_player, time.time())
         self.assertEqual(fp_player.data, before_frozen)
         self.assertFalse(fp_player.dirty)
 
-        # 2. handle_setting rejects unopened slot 2
         p = _fresh_player(mode='live')
         uid = str(p.data['roster'][0]['instance_id'])
         area_id = jex.AREAS[0]['id']
@@ -135,7 +131,6 @@ class Session4RegressionTests(unittest.TestCase):
         out_set = ea.HANDLERS[jex.SETTING_REQUEST]({}, req_set)
         self.assertNotIn('2J1wCyhQ', out_set)
 
-        # 3. handle_reward rolls back completely if _apply_unit_growth raises
         decks = jex._explore_state(p, time.time())
         decks['1']['state'] = jex.EXPLORING
         decks['1']['area'] = area_id
@@ -171,7 +166,6 @@ class Session4RegressionTests(unittest.TestCase):
         finally:
             p._grant_items = orig_grant
 
-        # _matching rejects non-numeric target fallback
         out_bad = eaa.rb_matching({}, {'N7Bd3IuL': [{'fP8Nv0KZ': 'bad:target,1'}]})
         self.assertNotIn('u1h8b6zP', out_bad)
 

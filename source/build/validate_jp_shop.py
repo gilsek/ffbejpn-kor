@@ -1,12 +1,3 @@
-"""상점·교환소 JP 전환 검사 (docs/plans/2026-11-10-jp-shop.md 3장).
-
-usage: python -I -X utf8 build/validate_jp_shop.py
-1. 엔진 표 6개가 JP 11.0.0 마스터와 행 단위로 같다.
-2. 교환소 화면 목록(overlay 적용 후 catalogue)의 모든 보상·통화가 JP 마스터에 있고 충돌 유닛이 없다.
-3. 이벤트 상인(variable_store_check)의 모든 상인이 JP 메달 상인이고, 상품 보상·통화가 JP 마스터에 있다.
-4. 한국어 마스터에 상점·상인 표가 있고 가나가 남지 않았다.
-실패가 하나라도 있으면 종료 코드 1.
-"""
 import io, json, os, re, sys, types, zipfile
 from pathlib import Path
 
@@ -49,7 +40,6 @@ def main():
         src = files[tok] if folder is None else next(folder.glob('Ver*_%s.dat' % tok), None)
         return None if src is None else D.decode(src.read_bytes(), key, localized=False)[1]
 
-    # 1. engine tables == JP
     for t in TABLES:
         eng = [json.loads(l) for l in (STATIC / 'mst_decoded' / (t + '.ndjson')).open(encoding='utf-8')]
         check(eng == jp(t), '엔진 %s = JP (%d행)' % (t, len(eng)))
@@ -62,7 +52,6 @@ def main():
         kind, iid = int(kind), str(iid)
         return (kind == 10 and iid in conflict) or (kind in ids and iid not in ids[kind])
 
-    # 2. exchange screen after the overlay
     import exvius_shop_catalogue as sc
     import jp_compat
     jp_compat.install_shop(None)
@@ -76,7 +65,6 @@ def main():
     check(set(labels) == set(offers) and not any(KANA.search(v['name']) for v in labels.values()),
           '교환소 상품 이름 %d개 모두 한국어' % len(labels))
 
-    # 3. event merchants
     import exvius_actions_shops as sh
     stores = sh._table('F_TOWN_STORE_MST', 'Z20mNDvL')
     medals = sh._table('F_MEDAL_EXCHANGE_MST', 'S21FT3L8')
@@ -92,7 +80,6 @@ def main():
     check(not wrong, '이벤트 상인 상품 %d개의 보상·통화가 JP 마스터에 있음 %s' % (len(linked), wrong[:5]))
     check(not any(KANA.search(v) for s in jp_compat.STORE_LINES.values() for v in s), '고정 상인 대사 한국어')
 
-    # 4. Korean client masters
     for t in KO_TABLES:
         rows = jp(t, ROOT / 'build/out/ko_names/mst_ko')
         kana = rows and sum(1 for r in rows for v in r.values() if isinstance(v, str) and KANA.search(v))

@@ -1,15 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v5 공용 도구 — v4_common 복사 + v5 경로.
-
-  python -I -X utf8 pipeline/v5_common.py   # 자체 점검
-
-v5의 핵심
-  - 합성(마스크로 잘라 붙이기)을 하지 않는다. Nano Banana 생성본 전체를 원본 크기로
-    줄여 최종본으로 쓴다.
-  - 새 산출물은 work/v5, popup_ko_v5, sheets/pilot_v5*.png 에만 만든다.
-  - 읽기 결과는 work/v4/read 를 복사해 쓴다(다시 읽지 않는다).
-  - Nano Banana 상한은 24회(첫 생성 12 + 재생성 12).
-"""
 import base64
 import io
 import json
@@ -63,7 +52,6 @@ GW_URL = 'http://127.0.0.1:4000/v1/chat/completions'
 GW_MODEL = 'ds-flash'
 MAX_NB_CALLS = 24
 BG = (58, 58, 64)
-# 가나·한자만 잡는다. v4의 '豈-﫿' 범위는 한글 음절(AC00-D7AF)까지 포함하므로 쓰지 않는다.
 JA_RE = re.compile('[ぁ-ゖァ-ヺー-ヾ㐀-䶿一-鿿'
                    '豈-﫿ｦ-ﾝ々-〇]')
 GENAI = 'https://generativelanguage.googleapis.com/v1beta'
@@ -88,7 +76,6 @@ def ensure_dirs():
 
 
 def copy_seed():
-    """work/v4/read, work/v4/trans 를 work/v5 로 복사(없는 파일만)."""
     for src_d, dst_d in ((SEED_READ_D, READ_D), (SEED_TRANS_D, TRANS_D)):
         for p in sorted(src_d.glob('*.json')):
             dst = dst_d / p.name
@@ -96,7 +83,6 @@ def copy_seed():
                 shutil.copy2(p, dst)
 
 
-# ---------------------------------------------------------------- keys
 def gemini_key():
     k = os.environ.get('GEMINI_API_KEY', '').strip()
     if k:
@@ -126,7 +112,6 @@ def gateway_key():
     return k
 
 
-# ---------------------------------------------------------------- json files
 def read_json(path, default=None):
     p = Path(path)
     if not p.exists():
@@ -149,7 +134,6 @@ def load_boxes(name):
 
 
 def merged_boxes(name):
-    """boxes 좌표 + read 의 is_japanese/ja 를 합친 상자 목록(읽기 순서)."""
     coords = {b['id']: b for b in load_boxes(name)}
     reads = read_json(READ_D / (name + '.json'), []) or []
     out = []
@@ -162,7 +146,6 @@ def merged_boxes(name):
     return out
 
 
-# ---------------------------------------------------------------- http
 class HttpError(Exception):
     def __init__(self, code, body=''):
         super().__init__('HTTP %s: %s' % (code, body[:300]))
@@ -197,7 +180,6 @@ def http_get(url, headers, timeout=120):
         raise HttpError(0, 'URLError: %s' % (e.reason,))
 
 
-# ---------------------------------------------------------------- usage / cost
 def usage_add(tag, meta, model='', stage='', batch=False, images=0):
     if not meta and not images:
         return
@@ -277,7 +259,6 @@ def build_cost(pages=12):
     return out
 
 
-# ---------------------------------------------------------------- gemini single
 def img_part(im_or_path, mime='image/png'):
     if isinstance(im_or_path, (str, Path)):
         data = Path(im_or_path).read_bytes()
@@ -333,7 +314,6 @@ def gemini_image_bytes(resp):
     raise SystemExit('응답에 이미지 없음')
 
 
-# ---------------------------------------------------------------- batch
 class BatchTimeout(Exception):
     pass
 
@@ -423,7 +403,6 @@ def batch_run(model, reqs, display, interval=90, max_wait=1800, poll_log=None):
     return out, {'batch': True, 'name': name, 'waited': waited, 'state': state}
 
 
-# ---------------------------------------------------------------- NB budget
 def nb_state():
     return read_json(NB_COUNTER_F, {'count': 0, 'calls': []}) or {'count': 0, 'calls': []}
 
@@ -460,7 +439,6 @@ def nb_single(name, parts, tag, purpose='gen', timeout=300):
                        extra_config={'responseModalities': ['TEXT', 'IMAGE']})
 
 
-# ---------------------------------------------------------------- image helpers
 def over_bg(im):
     rgba = im.convert('RGBA')
     bg = Image.new('RGBA', rgba.size, BG + (255,))
@@ -589,7 +567,6 @@ def levenshtein(a, b):
     return prev[-1]
 
 
-# ---------------------------------------------------------------- glossary
 def load_glossary(ja_texts):
     rel = {}
     if not DICT_F.exists():

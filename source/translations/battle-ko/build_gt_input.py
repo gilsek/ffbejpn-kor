@@ -1,9 +1,3 @@
-"""미연결 JP 전투 대사 전체를 중복 제거해 GalTransl 입력으로 추출한다.
-
-python -I -X utf8 translations/battle-ko/build_gt_input.py
-4필드(본문 뒤 플래그) 조각만 뽑을 때는 --tail-only와 별도 --project를 쓴다.
-토큰이 있는 설정은 build/out 작업 폴더 안에서만 복사한다.
-"""
 import argparse
 import hashlib
 import json
@@ -17,7 +11,6 @@ import apply_ko_battle as B
 
 
 def write_checked(path, data):
-    """진행 중 번역의 입력을 다른 내용으로 덮어쓰지 않는다."""
     text = json.dumps(data, ensure_ascii=False, indent=1) + '\n'
     if path.exists() and path.read_text(encoding='utf-8') != text:
         raise ValueError('기존 입력과 다른 추출 결과: ' + str(path))
@@ -35,8 +28,6 @@ def main():
     project = args.project.resolve()
     src = next((B.NC.OLD / 'downloads/ffbejpdata-archive-org').glob(f'Ver*_{B.TOKEN}.dat'))
     rows = B.NC.D.decode(src.read_bytes(), B.KEY)[1]
-    # 전투 전용 gt_output을 아직 읽지 않아도 되는 원래 번역 범위.
-    # 꼬리 플래그 몫은 이미 전투 번역에 있는 본문까지 메모리로 보고 중복을 뺀다.
     existing = B.translations(include_battle=args.tail_only)
     names = B.NC.name_sources()[0]
     records, occurrences = {}, 0
@@ -66,10 +57,8 @@ def main():
     manifest = {'source_file': src.name, 'source_sha256': hashlib.sha256(src.read_bytes()).hexdigest(),
                 'occurrences': occurrences, 'unique_messages': len(values),
                 'characters': sum(len(r['source']) for r in values), 'records': values}
-    # 꼬리 플래그 몫은 기존 3필드 manifest를 덮어쓰지 않도록 별도 파일에 둔다.
     manifest_path = ROOT / 'translations/battle-ko' / ('manifest_tail.json' if args.tail_only else 'manifest.json')
     write_checked(manifest_path, manifest)
-    # 설정 내용/토큰을 출력하지 않는다. build/out은 Git 제외 경로다.
     config = project / 'config.yaml'
     if not config.exists():
         shutil.copyfile(args.config_from / 'config.yaml', config)

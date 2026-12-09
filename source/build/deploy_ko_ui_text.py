@@ -1,4 +1,3 @@
-"""현재 설치본과 입력 사본이 같은 경우에만 UI 텍스트 APK를 설치·해시 검증한다."""
 import argparse
 import hashlib
 import json
@@ -23,7 +22,6 @@ def main():
     expected={name:digest(a.apk_dir/name) for name in old}
     for name in old:
         if name!='base.apk':assert old[name]==expected[name],'split 변경 금지'
-    # patch_ko_ui_text.py가 만든 비대상 보존 검사 보고서를 필수로 요구한다.
     report=json.loads((a.apk_dir/'report.json').read_text(encoding='utf-8'))
     assert expected==report['output']
     installed=adb('install-multiple','-r',*[str(a.apk_dir/n) for n in sorted(old)])

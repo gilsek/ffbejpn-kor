@@ -1,15 +1,3 @@
-"""Korean story: rebuild the JP scene CPKs with the Korean translations.
-
-Port of the Memorial BatchStoryPatcher (ffbe_offline_modfix/artifacts/chapter1-ko/BatchStoryPatcher.cs):
-  *_event_text.txt  row id in the translation -> keep the leading <name=...>(<br>) tag and the trailing
-                    <wait>/<keywait>/<invalid_touchwait> tags of the original, body = Korean with
-                    [PAGE] -> <page><br>, newline -> <br>.  (BatchStoryPatcher dropped a trailing <keywait>.)
-  *_event_teller.txt speaker id -> Korean name (from the translation rows' "name" for that id, else the name table).
-Translations: translations/chapter1-ko/gt_output (Memorial) + translations/story-gap-ko/gt_output (2026-11-09).
-Output: build/out/ko_story/flat_ko/<scene>.cpk (+ report.json). build/deploy_ko_story.py puts them on the device.
-
-usage: python -I build/apply_ko_story.py [--archive D:/Downloads/ffbejpdata/ffbejpdata] [--only 111010101,...]
-"""
 import argparse, csv, json, re, struct, sys
 from pathlib import Path
 
@@ -18,7 +6,7 @@ sys.path.insert(0, str(ROOT / 'tools/vendor'))
 from cricodecs import cpk  # noqa: E402
 
 HANGUL = re.compile(r'[\uac00-\ud7a3]')
-JP_CHAR = re.compile(r'[\u3040-\u30fa\u30fd-\u30ff\u4e00-\u9fff]')   # \ubc88\uc5ed \ud589\uc758 name\uc774 \uc77c\ubcf8\uc5b4\ub85c \ub0a8\uc544 \uc788\uc73c\uba74 \uc774\ub984\ud45c\ub85c \ub118\uae34\ub2e4
+JP_CHAR = re.compile(r'[\u3040-\u30fa\u30fd-\u30ff\u4e00-\u9fff]')
 NAME_TAG = re.compile(r'^((?:<invalid_touchwait>)?[\r\n \t\u3000]*<name(?:_npc)?=([^>]+)>(?:<br>)?)', re.IGNORECASE)
 TAIL = re.compile(r'((?:<wait=\d+>|<keywait>|<invalid_touchwait>|<br>|\s)+)$', re.IGNORECASE)
 PAGE_TAG_RE = re.compile(r'((?:<wait=\d+>|<keywait>)*)<page>(?:<br>)?', re.IGNORECASE)
@@ -36,7 +24,7 @@ def load_translations():
             d = tr.setdefault(f.stem.split('__', 1)[0].lower(), {})
             for r in rows:
                 if isinstance(r, dict) and r.get('ffbe_id') is not None and HANGUL.search(r.get('message', '')):
-                    d[str(r['ffbe_id'])] = r   # later sources (story-gap) fill what the Memorial set lacks
+                    d[str(r['ffbe_id'])] = r
     return tr
 
 
@@ -52,7 +40,7 @@ def load_names():
 def split_rows(data):
     try:
         text = data.decode('utf-8-sig')
-    except UnicodeDecodeError:   # 5 old scenes store Shift-JIS; Korean can only be written as UTF-8
+    except UnicodeDecodeError:
         text = data.decode('cp932')
     nl = '\r\n' if '\r\n' in text else '\n'
     return text.split(nl), nl, data.startswith(b'\xef\xbb\xbf')
@@ -63,7 +51,7 @@ def join_rows(lines, nl, bom):
     return b'\xef\xbb\xbf' + b if bom else b
 
 
-COMMA = '‚'   # rows are "id,text" and the client splits on every ASCII comma (no JP row has one in its text)
+COMMA = '‚'
 
 
 def ko_body(msg, page_tags=None):
@@ -82,11 +70,9 @@ def patch_scene(data, rows, names, stats):
     try:
         pkg = cpk.Cpk.load_bytes(data, encoding='cp932')
         infos = list(pkg.file_infos())
-        [i.full_path for i in infos]   # names decode lazily; fail here, not halfway through the rebuild
+        [i.full_path for i in infos]
         renamed = []
     except RuntimeError:
-        # File names that are not valid CP932 on Windows (143 Dropbox "競合コピー" junk copies, 3 real names):
-        # read with those bytes as '_' (same byte length), rebuild, then put the original name bytes back.
         data, renamed = sanitize_names(data)
         pkg = cpk.Cpk.load_bytes(data, encoding='cp932')
         infos = list(pkg.file_infos())
@@ -121,7 +107,7 @@ def patch_scene(data, rows, names, stats):
         for line in lines:
             sid, sep, name = line.partition(',')
             ko = speaker_ko.get(sid.strip()) or names.get(name.strip()) if sep else None
-            if ko and JP_CHAR.search(ko):   # 일본어 name은 버리고 이름표를 다시 본다
+            if ko and JP_CHAR.search(ko):
                 ko = names.get(name.strip())
             if sep and ko:
                 out.append(sid + ',' + ko.replace(',', COMMA)); stats['speakers'] += 1
@@ -138,7 +124,6 @@ def patch_scene(data, rows, names, stats):
 
 
 def utf_mask(buf):
-    """CRI @UTF table mask (XOR stream; applying it twice restores the input)."""
     out, m = bytearray(buf), 0x655f
     for i in range(len(out)):
         out[i] ^= m & 0xff
@@ -147,7 +132,6 @@ def utf_mask(buf):
 
 
 def toc_strings(buf):
-    """(table start, table size, masked?, plain table) of the TOC chunk."""
     i = buf.find(b'TOC ', 0x10)
     size = struct.unpack('<Q', buf[i + 8:i + 16])[0]
     t = bytes(buf[i + 16:i + 16 + size])
@@ -155,7 +139,6 @@ def toc_strings(buf):
     return i + 16, size, masked, (utf_mask(t) if masked else t)
 
 
-# whole CP932 double-byte characters: a trail byte can be ASCII (ソ = 83 5C, i.e. a '\' path separator)
 CP932_MB = re.compile(rb'[\x81-\x9f\xe0-\xfc][\x40-\xfc]|[\x80-\xff]')
 
 
@@ -191,7 +174,6 @@ def main():
     ap.add_argument('--only', default='')
     args = ap.parse_args()
     tr, names = load_translations(), load_names()
-    # 장면 teller 화자 이름도 이름표(name_sources + names_pass)를 쓴다. 기존 name替换表 CSV가 우선.
     sys.path.insert(0, str(ROOT / 'tools'))
     import name_coverage as NC
     known = dict(NC.name_sources()[0])
@@ -215,8 +197,6 @@ def main():
         if data:
             (dest / path.name).write_bytes(data)
             stats['scenes'] += 1; stats['bytes'] += len(data)
-    # Fixed speakers: <name=100000..100014> (Rain, Lasswell, Fina ...) are not in the scene tellers; the client
-    # reads them from map_common.cpk common_teller.txt (MapDrawManager::initCommonData, group "common").
     common = Path(args.archive) / 'map_common.cpk'
     pkg = cpk.Cpk.load_bytes(common.read_bytes(), encoding='cp932')
     infos = list(pkg.file_infos()); replace = {}
@@ -230,8 +210,6 @@ def main():
                 out.append(sid + ',' + ko.replace(',', COMMA) if ko else line)
                 stats['speakers'] += bool(ko)
             replace[info.full_path] = join_rows(out, nl, bom)
-    # In place, NOT cpk.create: a rebuilt map_common.cpk lost its ID table (ITOC) and changed CpkMode 2 -> 3, and the
-    # town map then drew nothing but the minimap (2026-11-09, docs/plans/2026-11-09-town-map.md).
     import cpk_inplace
     (dest / common.name).write_bytes(cpk_inplace.patch(common.read_bytes(), replace))
     stats['common_teller'] = 'map_common.cpk'

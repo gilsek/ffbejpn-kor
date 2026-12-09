@@ -1,11 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v3 5단계 — 자동 점검: 글자 간격 검사 + 다시 읽어 대조.
-
-  python -I -X utf8 pipeline/v3_check.py [--names a,b]
-  python -I -X utf8 pipeline/v3_check.py --selftest
-
-출력: work/v3/check/<name>.json
-"""
 import argparse
 import json
 import re
@@ -37,7 +30,6 @@ def strip_space(s):
     return re.sub(r'\s+', '', s or '')
 
 
-# 전각/반각 부호 차이는 뜻이 아니라 표기 차이이므로 재생성 판단에서만 접는다.
 PUNCT_FOLD = str.maketrans({'！': '!', '？': '?', '、': ',', '。': '.', '：': ':',
                             '；': ';', '（': '(', '）': ')', '～': '~'})
 

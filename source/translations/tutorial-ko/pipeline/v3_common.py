@@ -1,12 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v3 파이프라인 공용 도구 — Gemini 호출·키·사용량·Nano Banana 카운터·그림 도우미.
-
-  python -I -X utf8 translations/tutorial-ko/pipeline/v3_common.py   # 자체 점검
-
-- GEMINI_API_KEY: 환경 변수 → winreg HKCU\\Environment. 키는 어디에도 출력하지 않는다.
-- usage: work/v3/usage.json (tag → [usageMetadata, ...])
-- Nano Banana 호출 상한 12회: work/v3/nb_counter.json (시도 1회마다 +1, 재시도 포함)
-"""
 import base64
 import io
 import json
@@ -63,7 +55,6 @@ def ensure_dirs():
         d.mkdir(parents=True, exist_ok=True)
 
 
-# ---------------------------------------------------------------- keys
 def gemini_key():
     k = os.environ.get('GEMINI_API_KEY', '').strip()
     if k:
@@ -93,7 +84,6 @@ def gateway_key():
     return k
 
 
-# ---------------------------------------------------------------- json files
 def read_json(path, default=None):
     p = Path(path)
     if not p.exists():
@@ -115,7 +105,6 @@ def load_boxes(name):
     return read_json(BOXES_D / (name + '.json'), [])
 
 
-# ---------------------------------------------------------------- http
 class HttpError(Exception):
     def __init__(self, code, body=''):
         super().__init__('HTTP %s: %s' % (code, body[:300]))
@@ -135,7 +124,6 @@ def http_post(url, body, headers, timeout=300):
         raise HttpError(0, 'URLError: %s' % (e.reason,))
 
 
-# ---------------------------------------------------------------- usage
 def usage_add(tag, meta, model=''):
     if not meta:
         return
@@ -147,7 +135,6 @@ def usage_add(tag, meta, model=''):
     write_json(USAGE_F, bucket)
 
 
-# ---------------------------------------------------------------- gemini
 def img_part(im_or_path):
     if isinstance(im_or_path, (str, Path)):
         data = Path(im_or_path).read_bytes()
@@ -159,7 +146,6 @@ def img_part(im_or_path):
 
 
 def gemini_call(model, parts, tag, thinking=False, timeout=300, retries=1):
-    """Gemini generateContent. thinking=True면 thinkingLevel low, 400이면 빼고 1회 재시도."""
     body = {'contents': [{'role': 'user', 'parts': parts}]}
     if thinking:
         body['generationConfig'] = {'thinkingConfig': {'thinkingLevel': 'low'}}
@@ -201,7 +187,6 @@ def gemini_image_bytes(resp):
     raise SystemExit('Nano Banana 응답에 이미지 없음')
 
 
-# ---------------------------------------------------------------- NB budget
 def nb_state():
     return read_json(NB_COUNTER_F, {'count': 0, 'calls': []}) or {'count': 0, 'calls': []}
 
@@ -211,7 +196,6 @@ class BudgetExhausted(Exception):
 
 
 def nb_call(name, parts, tag, purpose='gen', timeout=300):
-    """Nano Banana 1회. 모든 시도(재시도 포함)가 상한에 포함된다."""
     st = nb_state()
     if st.get('count', 0) >= MAX_NB_CALLS:
         raise BudgetExhausted('Nano Banana 상한 %d회 소진' % MAX_NB_CALLS)
@@ -238,9 +222,7 @@ def nb_call(name, parts, tag, purpose='gen', timeout=300):
     raise last
 
 
-# ---------------------------------------------------------------- image helpers
 def over_bg(im):
-    """RGBA/P 투명부를 BG로 깔아 RGB로 만든다."""
     rgba = im.convert('RGBA')
     bg = Image.new('RGBA', rgba.size, BG + (255,))
     return Image.alpha_composite(bg, rgba).convert('RGB')
@@ -255,7 +237,6 @@ def crop_pad(im, box, pad=4):
 
 
 def crop_pad_xy(im, box, pad_x, pad_y):
-    """가로로 넓게 — 번역문이 상자 폭을 넘는 경우까지 담는다."""
     x0 = max(0, int(box['x']) - pad_x)
     y0 = max(0, int(box['y']) - pad_y)
     x1 = min(im.width, int(box['x']) + int(box['w']) + pad_x)
@@ -264,7 +245,6 @@ def crop_pad_xy(im, box, pad_x, pad_y):
 
 
 def draw_boxes(im, boxes):
-    """RGB 이미지에 빨간 상자+번호를 덧그린다."""
     ov = im.copy()
     d = ImageDraw.Draw(ov)
     for b in boxes:
@@ -310,7 +290,6 @@ def levenshtein(a, b):
     return prev[-1]
 
 
-# ---------------------------------------------------------------- glossary
 def load_glossary(ja_texts):
     rel = {}
     if not DICT_F.exists():

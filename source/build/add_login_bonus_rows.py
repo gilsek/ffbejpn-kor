@@ -1,41 +1,3 @@
-"""Append the JP weekly login-bonus windows to F_LOGIN_BONUS_MST (client .dat + engine ndjson).
-
-The JP table is a list of weekly campaigns: id, start YMD, end YMD, rewards `day@kind:id:count,...`, kuplo
-dialogue. Its last row is 507 (20260406-20260412), so today has NO row and WeeklyLoginBonusScene's
-`getCurrentLoginBonusMst(processDay)` returns null (the scene stores it with no null check: notes.md SS2.4).
-This script appends 508.. covering 20260413 through 2035-12-31 in non-overlapping seven-day windows with the
-lapis rewards the user chose.
-
-KOREAN DIALOGUE (2026-11-12). The `VC9F3eJn` (kuplo) column is Japanese in the JP archive, and an earlier run
-of this script copied row 507's Japanese dialogue into every appended row AND re-encrypted rows 1..507 from
-the JP source, wiping the Korean that had already been deployed. The dialogue is now restored:
-  * rows 1..507: `translations/events-ko/patches.json` -> F_LOGIN_BONUS_MST (patch key = row id - 1, ids 59..507),
-    falling back to build/out/ko_names/mst_ko.bak_grades/Ver63_P3raZX89.dat (the old Korean deployment);
-  * rows 508..1015: a row whose Japanese dialogue equals a 1..507 Japanese dialogue reuses that row's Korean
-    (whole string first, then line by line on the `@`-separated lines). Anything that cannot be matched stays
-    Japanese and is listed in report.json `unmatched_rows` -- no other row's translation is substituted.
-Every patched row is checked against its Japanese original for the same `@`, <br>, <color=...>, </color> and
-<next> counts (a mismatch aborts the run), and all other columns and the row count/order are left untouched.
-
-Outputs (ONLY under build/out/login_bonus/ plus the two deployed copies below):
-  Ver63_P3raZX89.dat          the CLIENT master (rows 1..507 Korean + 508.. new, re-encrypted per row).
-  Ver63_P3raZX89.dat.ja_bak   the Korean-deployment copy that was replaced (kept from the first run only).
-  F_LOGIN_BONUS_MST.ndjson    the ENGINE data copy (mst_decoded) = the existing rows + the new ones.
-  F_LOGIN_BONUS_MST.ndjson.ja_bak  the engine copy that was replaced (kept from the first run only).
-  rows_add.ndjson             only the new rows.
-  report.json                 counts, windows, Korean/Japanese row counts, unmatched ids, deploy commands.
-The script also refreshes build/out/ko_names/mst_ko/Ver63_P3raZX89.dat (client) and the engine
-mst_decoded/F_LOGIN_BONUS_MST.ndjson so a rerun cannot silently go back to Japanese.
-
-Deploy (this script never touches the device):
-  python -I build/deploy_ko_names.py --serial <adb> --only P3raZX89
-  (deploy_ko_names overwrites files/Ver63_P3raZX89.dat when present and removes files/P3raZX89.i, the
-  row-offset index, which must be rebuilt after the row lengths change)
-  engine: tar -cf build/out/jp_offline/engine_static.tar -C build/out/jp_offline/engine static
-          then push/extract engine_static.tar as usual (docs/REPORT_09..., install step 2)
-
-usage: python -I build/add_login_bonus_rows.py [--src DIR] [--out DIR]
-"""
 import argparse
 import hashlib
 import json
@@ -53,7 +15,7 @@ from ffbe_crypto import cbc_decrypt, cbc_encrypt, key16  # noqa: E402
 from decode_client_data import json_record  # noqa: E402
 from jp_login_bonus import WEEKLY_REWARDS  # noqa: E402  (one home for the chosen rewards)
 
-TOKEN, FILE_KEY, VERSION = 'P3raZX89', '8xQP3fUZ', 63      # JP client: gamedata.xml F_LOGIN_BONUS_MST=63
+TOKEN, FILE_KEY, VERSION = 'P3raZX89', '8xQP3fUZ', 63
 FIRST_ID = 508
 FIRST_START = date(2026, 4, 13)
 LAST_END = date(2035, 12, 31)
@@ -64,7 +26,6 @@ ID_FIELD, START_FIELD, END_FIELD, REWARD_FIELD, DIALOGUE_FIELD = (
     'a3ZcU6gv', 'IFQ70DYS', 'c46Ayz8I', 'dX6cor8j', 'VC9F3eJn')
 LAST_ROW_ID = '507'
 
-# Korean dialogue sources / deployment copies (see the module docstring).
 PATCHES = ROOT / 'translations' / 'events-ko' / 'patches.json'
 KO_BACKUP_DIR = ROOT / 'build' / 'out' / 'ko_names' / 'mst_ko.bak_grades'
 KO_DEPLOY = ROOT / 'build' / 'out' / 'ko_names' / 'mst_ko'
@@ -83,7 +44,6 @@ def sha(path):
 
 
 def windows():
-    """[(id, start, end)] non-overlapping seven-day windows, 20260413..2035-12-31 (last one may be shorter)."""
     out, ident, cur = [], FIRST_ID, FIRST_START
     while cur <= LAST_END:
         end = min(cur + timedelta(days=SPAN_DAYS - 1), LAST_END)
@@ -94,7 +54,6 @@ def windows():
 
 
 def check_rewards():
-    """The chosen string must be the JP `day@kind:id:count` shape with exactly one entry per day 1..7."""
     days = {}
     for part in WEEKLY_REWARDS.split(','):
         day, sep, rest = part.strip().partition('@')
@@ -110,7 +69,6 @@ def check_rewards():
 
 
 def strip_manual_pad(plain):
-    """The decrypted row as UTF-8 text WITHOUT its manual pad byte block (cbc_decrypt strips only one layer)."""
     pad = plain[-1] if plain else 0
     if 1 <= pad <= 16 and plain.endswith(bytes([pad]) * pad):
         return plain[:-pad].decode('utf-8')
@@ -118,21 +76,19 @@ def strip_manual_pad(plain):
 
 
 def dat_plains(path, k16):
-    """The decrypted rows of a client .dat (one base64 ciphertext per line)."""
     if not path.is_file():
         return []
     return [cbc_decrypt(k16, line) for line in path.read_text(encoding='ascii').splitlines() if line.strip()]
 
 
 def load_ko_dialogues(k16):
-    """row id -> Korean VC9F3eJn: patches.json first (key = row id - 1), then the old Korean deployment."""
     ko = {}
     patches = json.loads(PATCHES.read_text(encoding='utf-8')).get('F_LOGIN_BONUS_MST', {})
     for key, entry in patches.items():
         if str(key).isdigit() and isinstance(entry, dict):
             value = entry.get(DIALOGUE_FIELD)
             if value:
-                ko[str(int(key) + 1)] = value     # patch key 58..506 -> row id 59..507
+                ko[str(int(key) + 1)] = value
     for plain in dat_plains(KO_BACKUP, k16):
         row = json_record(plain)
         ident, value = str(row.get(ID_FIELD)), row.get(DIALOGUE_FIELD)
@@ -142,7 +98,6 @@ def load_ko_dialogues(k16):
 
 
 def build_dialogue_maps(jp_rows, ko_by_id):
-    """Japanese dialogue -> Korean, whole string and per `@` line; conflicting mappings are dropped."""
     whole, line_map, bad_whole, bad_line = {}, {}, set(), set()
     for row in jp_rows:
         ident = str(row.get(ID_FIELD))
@@ -167,7 +122,6 @@ def build_dialogue_maps(jp_rows, ko_by_id):
 
 
 def translate_dialogue(jp_text, whole, line_map):
-    """Korean for a Japanese dialogue, or None when it cannot be matched (leave the Japanese untouched)."""
     if not jp_text:
         return ''
     if jp_text in whole:
@@ -182,7 +136,6 @@ def translate_dialogue(jp_text, whole, line_map):
 
 
 def check_tags(jp_text, ko_text, where):
-    """`@`, <br>, <color=...>, </color> and <next> counts must be identical to the Japanese original."""
     def counts(text):
         return {'@': text.count('@'), '<br>': text.count('<br>'), '</color>': text.count('</color>'),
                 '<next>': text.count('<next>'), '<color=...>': len(COLOR_TAG.findall(text))}
@@ -191,7 +144,6 @@ def check_tags(jp_text, ko_text, where):
 
 
 def set_field(raw, field, value):
-    """Replace one string value in a raw JSON record, keeping every other byte (key order, escapes) as is."""
     needle = '"%s":"' % field
     assert raw.count(needle) == 1, '%s: field not found exactly once' % field
     start = raw.index(needle) + len(needle)
@@ -209,7 +161,6 @@ def set_field(raw, field, value):
 
 
 def patch_dialogue(raw, jp_text, ko_text, where):
-    """Raw row text with its dialogue replaced; every other column is verified unchanged."""
     check_tags(jp_text, ko_text, where)
     patched = set_field(raw, DIALOGUE_FIELD, ko_text)
     before, after = json.loads(raw), json.loads(patched)
@@ -221,12 +172,6 @@ def patch_dialogue(raw, jp_text, ko_text, where):
 
 
 def new_row_texts(rows, base_plain, base_row):
-    """Reward/date/id substitution on row 507's OWN raw JSON text.
-
-    The dialogue column carries JSON escapes (`<\\/color>`), so re-serialising the parsed dict would change
-    bytes the client has always read; the text is spliced instead of rebuilt. `base_plain` is the decrypted
-    row WITHOUT its manual pad (cbc_encrypt adds that back with double_pad=True).
-    """
     pad = base_plain[-1]
     assert 1 <= pad <= 16 and base_plain[-pad:] == bytes([pad]) * pad, 'row 507: no manual pad'
     text = base_plain[:-pad].decode('utf-8')
@@ -274,14 +219,12 @@ def main():
     dialogue_parts = str(base_row.get(DIALOGUE_FIELD) or '').split('@')
     assert len(dialogue_parts) == 7 and all('<next>' in part for part in dialogue_parts), 'row 507 dialogue shape'
 
-    # --- Korean dialogue: patches.json + the old Korean deployment, matched onto every row -------------
     ko_by_id = load_ko_dialogues(k16)
     whole, line_map = build_dialogue_maps(rows, ko_by_id)
-    unmatched = []          # row ids that stay Japanese (no source matched); reported, never substituted
+    unmatched = []
     korean = 0
 
     def localise(raw, jp_text, ident):
-        """Raw row text with the Korean dialogue, or the original text when nothing matches."""
         nonlocal korean
         ko_text = ko_by_id.get(ident) or translate_dialogue(jp_text, whole, line_map)
         if not jp_text:
@@ -300,7 +243,7 @@ def main():
         raw = strip_manual_pad(plain)
         localised = localise(raw, jp_text, ident)
         if localised == raw:
-            client_lines.append(encoded)                     # keep the bytes the client already reads
+            client_lines.append(encoded)
         else:
             changed_rows += 1
             client_lines.append(cbc_encrypt(k16, localised.encode('utf-8'), double_pad=double_pad))
@@ -321,7 +264,6 @@ def main():
     client = out / CLIENT_NAME
     client.write_text('\n'.join(client_lines + encrypted) + '\n', encoding='ascii')
 
-    # the engine's own copy: existing rows with id < 508, then the new ones in the same json formatting
     engine_rows = []
     if ENGINE_NDJSON.is_file():
         with open(ENGINE_NDJSON, encoding='utf-8') as fh:
@@ -336,7 +278,7 @@ def main():
                 if isinstance(row, dict) and str(row.get(ID_FIELD, '')).isdigit() and int(row[ID_FIELD]) < FIRST_ID:
                     engine_rows.append(row)
     assert len(engine_rows) == 507, 'engine ndjson has %d old rows' % len(engine_rows)
-    for row in engine_rows:                                  # the engine copy gets the same Korean column
+    for row in engine_rows:
         ident = str(row.get(ID_FIELD))
         jp_text = str(row.get(DIALOGUE_FIELD) or '')
         ko_text = ko_by_id.get(ident) or translate_dialogue(jp_text, whole, line_map)
@@ -354,7 +296,6 @@ def main():
     engine_merged = out / ENGINE_NDJSON.name
     engine_merged.write_text(''.join(dump(row) + '\n' for row in engine_rows + add), encoding='utf-8')
 
-    # integrity: covered days are contiguous, sorted and do not overlap; today must be inside one window
     today = date.today()
     covered, cursor = [], FIRST_START
     for ident, start, end in plan:
@@ -365,7 +306,6 @@ def main():
     assert cursor - timedelta(days=1) == LAST_END, 'coverage ends %s' % (cursor - timedelta(days=1))
     assert any(start <= today <= end for _, start, end in covered), 'today is not covered'
 
-    # --- verify what was written: row count/order, Korean rows, Japanese rows left ------------------
     result = [json_record(plain) for plain in dat_plains(client, k16)]
     assert len(result) == len(client_lines) + len(encrypted), 'result row count %d' % len(result)
     assert [str(r.get(ID_FIELD)) for r in result] == [str(i) for i in range(1, len(result) + 1)], 'result ids'
@@ -376,7 +316,6 @@ def main():
     assert jp_found == len(unmatched), 'Japanese rows left %d != unmatched %d' % (jp_found, len(unmatched))
     assert empty_found == sum(1 for r in rows if not r.get(DIALOGUE_FIELD)), 'empty dialogue rows changed'
 
-    # refresh the deployed copies; keep the file that was there (Japanese) as *.ja_bak, once
     def refresh_copy(target, backup):
         if target.is_file() and not backup.is_file() and target.read_bytes() != client.read_bytes():
             shutil.copyfile(target, backup)

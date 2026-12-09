@@ -1,14 +1,3 @@
-"""대사집(스토리·전투·맵) 100% 정밀 전수조사 진단 스크립트 (읽기 전용).
-
-사용법:
-  python -I -X utf8 tools/audit_dialogue_ko.py
-
-산출물 (build/out/dialogue_audit/):
-  - summary.md
-  - issues_story.jsonl
-  - issues_battle.jsonl
-  - issues_map.jsonl
-"""
 from __future__ import annotations
 
 import json
@@ -27,7 +16,6 @@ import apply_ko_story as S  # noqa: E402
 ARCH = Path('D:/Downloads/ffbejpdata/ffbejpdata')
 OUT_DIR = ROOT / 'build/out/dialogue_audit'
 
-# 일본어 말투 판별
 JP_POLITE = re.compile(
     r'(?:です|(?<![覚済澄騙励悩冷醒])ます|ました|ません|でしょう|でしょうか|ください|下さい|ございます|いたします|致します|'
     r'おります|存じ|いらっしゃい|なさって|ませんか|ましょう)'
@@ -41,7 +29,6 @@ JP_CASUAL_END = re.compile(
     r'ないから|するから|だから|の[。！？!?…]*$)[。！？!?\s…・]*$'
 )
 
-# 한국어 말투 판별
 KO_POLITE = re.compile(
     r'(?:[요죠]|습니다|습니까|세요|셔요|시오|십쇼|십시오|시다니|시군요|시네요|군요|네요|거든요|잖아요|나요|까요|'
     r'을게요|ㄹ게요|을래요|ㄹ래요|할게요|할래요|에요|예요|이에요|데요|던데요|던가요|신가요|인가요|건가요|한가요|'
@@ -59,7 +46,6 @@ KO_CASUAL = re.compile(
     r'[.!?~…\s"\'\)\]]*$'
 )
 
-# 1인칭 충돌
 KO_I_CASUAL = re.compile(r'(?:^|[\s,‚"\'(])(?:나|내|내가|나는|나도|나를|나한테|나에게|나의|난)(?:[\s,‚.!?\'"\)]|$)')
 KO_I_POLITE = re.compile(
     r'(?:^|[\s,‚"\'(])(?:제가|저는|저도|저를|저한테|저에게|저의|'
@@ -124,7 +110,6 @@ def check_fp_clash(ko: str, ko_tone: str) -> str | None:
 
 
 def load_story_translations_all():
-    """번역 JSON 전량을 출처·파일명 정보와 함께 로드한다 (빈 번역/일본어 잔존 포함)."""
     tr = {}
     sources = [
         ('chapter1-ko', ROOT / 'translations/chapter1-ko/gt_output'),
@@ -181,7 +166,7 @@ def load_cpk_safe(path: Path):
 def audit_story(common_tellers: dict[str, str], tr: dict, ko_name_map: dict[str, str]):
     speaker_stats = defaultdict(Counter)
     fina_by_prefix = defaultdict(Counter)
-    scene_tones = defaultdict(lambda: defaultdict(Counter))  # scene -> speaker -> Counter(polite/casual)
+    scene_tones = defaultdict(lambda: defaultdict(Counter))
     term_counts = Counter()
     issues = []
     cpk_err = 0
@@ -268,7 +253,6 @@ def audit_story(common_tellers: dict[str, str], tr: dict, ko_name_map: dict[str,
                     st['jp_left'] += 1
                     row_issues.append('jp_left')
 
-                # 구조 검사
                 if not ko_msg.strip():
                     st['empty'] += 1
                     row_issues.append('struct_err:empty')
@@ -281,14 +265,12 @@ def audit_story(common_tellers: dict[str, str], tr: dict, ko_name_map: dict[str,
                     st['page_mismatch'] += 1
                     row_issues.append(f'struct_err:page_mismatch(jp={jp_pages},ko={ko_pages})')
 
-                # 용어 집계
                 for _, words in TERM_GROUPS:
                     for w in words:
                         c = ko_msg.count(w)
                         if c:
                             term_counts[w] += c
 
-                # 피나 시즌/챕터 분포
                 if sp_jp == 'フィーナ':
                     prefix = stem[:2] if len(stem) >= 2 else stem
                     fst = fina_by_prefix[prefix]
@@ -318,7 +300,6 @@ def audit_story(common_tellers: dict[str, str], tr: dict, ko_name_map: dict[str,
                         'ko': ko_msg,
                     })
 
-    # 장면 내 말투 혼재(speaker_drift)
     drifts = []
     for scene, sp_map in sorted(scene_tones.items()):
         for sp_jp, cnt in sp_map.items():
@@ -488,7 +469,6 @@ def write_jsonl(path: Path, rows: list[dict]):
 def build_summary(story_res: dict, battle_res: dict, map_res: dict) -> str:
     lines = ['# 대사집 전수조사 진단 리포트\n']
 
-    # 1. 총괄
     s_issues = Counter()
     for it in story_res['issues']:
         for tag in it['issues']:
@@ -511,7 +491,6 @@ def build_summary(story_res: dict, battle_res: dict, map_res: dict) -> str:
     lines.append(f"- **맵 NPC 대사**: 총 {map_res['stats']['total']:,}행")
     lines.append(f"  - 결함 행 {len(map_res['issues']):,}건: {dict(m_issues)}\n")
 
-    # 2. 스토리 화자별 Top 30
     lines.append('## 2. 스토리 화자별 말투 현황 (Top 30)\n')
     lines.append('| 화자(JP) | 총행 | JP존대 | JP반말 | KO존대 | KO반말 | 과잉존댓말 | 과잉반말 | 1인칭충돌 | 일본어잔존 | 페이지불일치 |')
     lines.append('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
@@ -525,7 +504,6 @@ def build_summary(story_res: dict, battle_res: dict, map_res: dict) -> str:
         )
     lines.append('')
 
-    # 3. 피나 시즌/챕터별(장면 ID 앞 2자리) 분포
     lines.append('## 3. 피나(フィーナ) 장면 접두사별 과잉 존댓말 분포\n')
     lines.append('| 장면 접두사 | 총행 | JP존대 | JP반말 | KO존대 | KO반말 | 과잉존댓말 |')
     lines.append('|---|---:|---:|---:|---:|---:|---:|')
@@ -536,7 +514,6 @@ def build_summary(story_res: dict, battle_res: dict, map_res: dict) -> str:
         )
     lines.append('')
 
-    # 4. 피나 동일 장면 내 말투 혼재 Top 20
     fina_drifts = [d for d in story_res['drifts'] if d['speaker_jp'] == 'フィーナ']
     lines.append(f"## 4. 피나(フィーナ) 동일 장면 내 말투 혼재 (총 {len(fina_drifts)}장면, 상위 20개)\n")
     lines.append('| 장면 ID | KO존대 | KO반말 |')
@@ -545,7 +522,6 @@ def build_summary(story_res: dict, battle_res: dict, map_res: dict) -> str:
         lines.append(f"| `{d['scene']}` | {d['polite']} | {d['casual']} |")
     lines.append('')
 
-    # 5. 전투 화자별 Top 30
     lines.append('## 5. 전투 대사 화자별 말투 현황 (Top 30)\n')
     lines.append('| 화자(KO) | 총행 | JP존대 | JP반말 | KO존대 | KO반말 | 과잉존댓말 | 과잉반말 | 1인칭충돌 |')
     lines.append('|---|---:|---:|---:|---:|---:|---:|---:|---:|')
@@ -557,7 +533,6 @@ def build_summary(story_res: dict, battle_res: dict, map_res: dict) -> str:
         )
     lines.append('')
 
-    # 6. 고유명사·용어 흔들림
     lines.append('## 6. 주요 고유명사·용어 표기 흔들림\n')
     lines.append('| 계열 | 스토리 | 전투 | 맵 |')
     lines.append('|---|---|---|---|')
@@ -568,7 +543,6 @@ def build_summary(story_res: dict, battle_res: dict, map_res: dict) -> str:
         lines.append(f'| {label} | {s_str or "-"} | {b_str or "-"} | {m_str or "-"} |')
     lines.append('')
 
-    # 7. 대표 샘플
     lines.append('## 7. 대표 결함 샘플\n')
     lines.append('### 피나 과잉 존댓말 (스토리, 최대 10건)')
     cnt = 0

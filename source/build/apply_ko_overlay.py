@@ -1,10 +1,3 @@
-"""Build the Korean overlay: Offline story CPKs with Korean text in every language column.
-
-usage: python -I build/apply_ko_overlay.py --release <release dir> --tables <dir of <stem>_event_text_sg.txt>
-                                            --out <overlay dir>
-Output tree mirrors the zip entry paths (native/common_lang/sd/event/..../VerNN_<stem>.cpk), i.e. the app's files dir.
-Rows are merged by id: ids present in the Korean table replace all 8 language columns, other rows stay untouched.
-"""
 import argparse, collections, glob, json, re, sys, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools' / 'vendor'))
@@ -43,7 +36,6 @@ for stem, (z, n) in sorted(entries.items()):
             p = [p[0]] + ko[p[0]][:len(p) - 1] + p[len(ko[p[0]]) + 1:]; hit += 1
         rows.append(p)
     c.replace_bytes(sg_i, (eol.join('^'.join(r) for r in rows) + eol).encode('utf-8'))
-    # legacy "id,text" sibling: Korean in column 1
     traw = c.file_bytes(txt_i).decode('utf-8'); teol = '\r\n' if '\r\n' in traw else '\n'
     trows = []
     for line in traw.split(teol):

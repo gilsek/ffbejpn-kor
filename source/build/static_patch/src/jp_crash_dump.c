@@ -1,7 +1,3 @@
-// Async-signal-safe native crash dumper (Android + iOS arm64).
-// Writes PC/LR/SP/FP and up to 20 safely-probed FP-chain frame offsets to
-// <exvkr_files_dir()>exvkr_crash_pending.txt, then chains to the previous signal handler
-// with the original (sig, info, uctx) so Android ART implicit null checks remain intact.
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -48,7 +44,6 @@ static int g_probe_pipe[2] = { -1, -1 };
 #ifdef __APPLE__
 static const int g_sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };
 #else
-// Android: omit SIGABRT to avoid ART/JNI abort noise; capture hardware faults only.
 static const int g_sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE };
 #endif
 #define NUM_SIGS ((int)(sizeof(g_sigs) / sizeof(g_sigs[0])))
@@ -72,7 +67,6 @@ static const char *sig_name(int sig) {
   }
 }
 
-// Async-signal-safe output helpers (no stdio/malloc).
 static void write_all(int fd, const char *buf, size_t len) {
   size_t off = 0;
   while (off < len) {
@@ -219,8 +213,6 @@ static void crash_signal_handler(int sig, siginfo_t *info, void *uctx) {
 #endif
   }
 
-  // Protect Android ART implicit null-check SIGSEGV (and external libraries) by
-  // chaining immediately with original (sig, info, uctx) when PC is outside our modules.
   if (sig == SIGSEGV && !in_patched_modules(pc)) {
     chain_old_handler(sig, info, uctx);
     return;
@@ -234,7 +226,6 @@ static void crash_signal_handler(int sig, siginfo_t *info, void *uctx) {
   if (g_crash_path[0]) {
     int fd = open(g_crash_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
     if (fd >= 0) {
-      // Write primary registers first so an invalid FP never loses PC/LR.
       write_str(fd, "sig=");
       write_str(fd, sig_name(sig));
       write_str(fd, "\nsi_code=");
@@ -356,7 +347,6 @@ static void do_crash_dump_init(void) {
   }
 #endif
 
-  /* shortcut: sigaltstack is per-thread; worker-thread stack overflow dumps may be lost */
   stack_t ss;
   memset(&ss, 0, sizeof(ss));
   ss.ss_sp = g_altstack;

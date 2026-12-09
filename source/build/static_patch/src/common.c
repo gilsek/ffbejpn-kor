@@ -1,4 +1,3 @@
-// Shared helpers for the static patch shim (functions declared under "common.c" in exvkr.h).
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -18,7 +17,6 @@
 #include "exvkr_ios_syms.h"
 #endif
 
-// ---- libgame exports --------------------------------------------------------------------------------------
 #ifndef __APPLE__
 static void *g_libgame;
 static int g_sym_dlopen_logged;
@@ -58,7 +56,6 @@ void *exvkr_sym(const char *mangled) {
   return p;
 }
 
-// ---- paths ------------------------------------------------------------------------------------------------
 #ifdef __APPLE__
 int exvkr_is_dev(void) { return 0; }
 
@@ -115,7 +112,6 @@ const char *exvkr_exvius_dir(void) {
   return g_exvius_dir[0] ? g_exvius_dir : NULL;
 }
 
-// ---- files ------------------------------------------------------------------------------------------------
 char *exvkr_read_file(const char *path, size_t *len) {
   int fd;
   size_t cap = 4096, n = 0;
@@ -161,11 +157,7 @@ char *exvkr_read_file(const char *path, size_t *len) {
 
 int exvkr_file_exists(const char *path) { return path && access(path, F_OK) == 0; }
 
-// ---- libc++ std::string -----------------------------------------------------------------------------------
 #ifdef __APPLE__
-// Apple ARM64 libc++ (_LIBCPP_ABI_ALTERNATE_STRING_LAYOUT), 24 bytes:
-//   short: (p[23] & 0x80) == 0, size = p[23], data at p+0 (inline, capacity 22)
-//   long : (p[23] & 0x80) != 0, p+0 = data, p+8 = size, p+16 = cap | (1ULL << 63)
 #define EXVKR_STR_ASSIGN_SYM \
   "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKc"
 #define EXVKR_STR_DTOR_SYM "_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEED1Ev"
@@ -239,10 +231,6 @@ void exvkr_str_destroy(void *s) {
   memset(s, 0, 24);
 }
 #else
-// NDK libc++ (std::__ndk1), 24 bytes:
-//   short: byte0 bit0 == 0, size = byte0>>1, data at +1 (inline, capacity 22)
-//   long : word0 = cap|1, word1 = size, word2 = data pointer
-// Writing goes through the game's own libc++_shared.so so allocation and destruction pair up.
 #define EXVKR_STR_ASSIGN_SYM \
   "_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKc"
 #define EXVKR_STR_DTOR_SYM "_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEED1Ev"
@@ -302,7 +290,7 @@ void exvkr_str_assign(void *s, const char *v) {
 
 void exvkr_str_init(void *s, const char *v) {
   if (!s) return;
-  memset(s, 0, 24);  // a zeroed 24-byte block is a valid empty short string in libc++'s layout
+  memset(s, 0, 24);
   exvkr_str_assign(s, v);
 }
 
@@ -315,7 +303,6 @@ void exvkr_str_destroy(void *s) {
 }
 #endif
 
-// ---- Bridge (Android JNI / iOS runtime) -------------------------------------------------------------------
 #ifdef __APPLE__
 char *exvkr_bridge(const char *method, const char *signature, int nargs, const char *const *args) {
   (void)signature;
@@ -447,7 +434,6 @@ void exvkr_open_account_manager(void) {
 }
 #endif
 
-// ---- shared state / tables --------------------------------------------------------------------------------
 volatile int exvkr_in_gacha_subheader;
 
 static int icon_cmp(const void *key, const void *elem) {
@@ -463,7 +449,6 @@ const char *exvkr_icon_fallback(const char *name) {
   return hit ? hit[1] : NULL;
 }
 
-// ---- lockless local-load failure diagnostics (CRI/MST threads -> GL thread) --------------------------------
 #define EXVKR_LOCAL_FAIL_TTL_SEC 30
 
 static uint32_t g_missing_seq;

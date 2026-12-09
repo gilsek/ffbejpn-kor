@@ -1,11 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v3 2단계 — 일본어 상자 번역 (게이트웨이 ds-flash + 용어집).
-
-  python -I -X utf8 pipeline/v3_trans.py [--names a,b] [--force]
-
-입력: work/v3/read/<name>.json
-출력: work/v3/trans/<name>.json  [{"id","ja","ko"}, ...] (일본어 상자만)
-"""
 import argparse
 import json
 import re

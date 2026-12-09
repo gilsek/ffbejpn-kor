@@ -1,0 +1,7 @@
+[
+  {"handler": "gate_lock_force_check", "offset": "0x1be0570", "kind": "attach",
+   "expect": "0x36000100",
+   "note": "GateScene::touchEnded tbz w0,#0,0x1be0590 after AreaMst::haveMoveDestination (x20=AreaMst*); force w0=1 for a locked area id so the original isOpenMoveArea check runs"},
+  {"handler": "gate_lock_is_open_move_area", "symbol": "_ZN8GateUtil14isOpenMoveAreaEP7AreaMst", "kind": "replace",
+   "note": "GateUtil::isOpenMoveArea(AreaMst*) returns false (0) for a locked area id (+0x88); GateScene::touchEnded 0x1be057c then ends the tap with no popup and no move"}
+]

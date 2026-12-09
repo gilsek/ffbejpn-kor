@@ -20,7 +20,6 @@ m9, m11 = man(n9), man(n11)
 print('triplets 9.0.0', len(m9), '11.0.0', len(m11))
 same = sum(1 for t in m11 if t in m9 and m9[t] == m11[t]); print('identical token+table+key', same,
       'same token diff key', sum(1 for t in m11 if t in m9 and m9[t][1] != m11[t][1]), 'new in 11', sum(1 for t in m11 if t not in m9))
-# try decode JP live .dat with 11.0.0 keys
 src = OLD/'downloads/ffbejpdata-archive-org'; ok = fail = nokey = 0; failed = []
 for f in sorted(src.glob('Ver*_*.dat')):
     t = f.stem.split('_',1)[1]
@@ -28,7 +27,6 @@ for f in sorted(src.glob('Ver*_*.dat')):
     try: D.decode(f.read_bytes(), m11[t][1], localized=m11[t][0].startswith('F_TEXT')); ok += 1
     except Exception as e: fail += 1; failed.append((f.name, m11[t][0]))
 print('JP .dat with 11.0.0 keys: ok', ok, 'fail', fail, 'nokey', nokey, failed[:5])
-# strings of interest
 for pat in [rb'https?://[\x21-\x7e]{6,80}', rb'(?:Localiz|setCurrentLanguage)[\x21-\x7e]{0,60}', rb'[a-z]{2}(?:-[A-Z]{2})?_sg\.txt|_sg\b']:
     for name, n in (('11', n11), ('9', n9)):
         hits = collections.Counter(x.group().decode('latin-1') for x in re.finditer(pat, n))

@@ -1,4 +1,3 @@
-"""JP live master .dat -> Offline(global 9.0.0) key decrypt probe. Read-only; writes summary json only."""
 import sys, json, zipfile, collections
 from pathlib import Path
 OLD = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix')

@@ -1,13 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v4 3단계 — Nano Banana(gemini-nano-banana-2.1)로 한국어 글자를 그린다 (Batch API).
-
-  python -I -X utf8 pipeline/v4_nb.py [--names a,b]
-
-입력: popup_dec/<name>.png, work/boxes/<name>.json, work/v4/trans/<name>.json
-출력: work/v4/nb_raw/<name>.png
-상한 16회(첫 생성 12 + 재생성 4): work/v4/nb_counter.json
-**이미 work/v4/nb_raw/<name>.png 가 있으면 절대 다시 생성하지 않는다.**
-"""
 import argparse
 import sys
 from pathlib import Path
@@ -86,7 +77,6 @@ def save_img(name, resp, tag, stage, batch, purpose):
 
 
 def gen_batch(names):
-    """nb_raw 가 없는 장만 한 배치로 생성한다."""
     todo = [n for n in names if not (C.NB_RAW_D / (n + '.png')).exists()]
     if not todo:
         C.log('  nb: 모두 캐시 있음(재생성 금지)')
@@ -139,7 +129,6 @@ def regen_used():
 
 
 def regen_batch(items):
-    """items: [(name, corrections)]. 재생성은 전체 4회까지."""
     cap = max(0, 4 - regen_used())
     if cap <= 0:
         C.log('  ! 재생성 상한 4회 소진 — 건너뜀')

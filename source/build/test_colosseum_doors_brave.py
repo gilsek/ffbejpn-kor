@@ -1,7 +1,3 @@
-"""Unit tests for Colosseum JP fixes, Brave 260000420 / drop table cleanup, Doors in shop, and 1x4bG2J8 rewards.
-
-Run: python -I -X utf8 build/test_colosseum_doors_brave.py
-"""
 from __future__ import annotations
 
 import copy
@@ -83,10 +79,8 @@ class TestColosseumFixes(unittest.TestCase):
         p = _fresh_player()
         _set_zero_clsm_orbs(p)
         self.assertEqual(p.orb_view('clsm')[0], 0)
-        # Arena still cannot spend 'clsm' orbs when 0.
         self.assertFalse(p.spend_orbs('clsm', 1))
 
-        # Colosseum lottery + start succeeds with 0 Arena orbs, spawns encounter, and syncs JP NRG=5.
         p.data['rank']['nrg'] = 41
         lot_req = {'wPBq3it9': [{'i5pd8xr3': '10101'}]}
         lot_out = handlers['Un16HuNI'](None, lot_req)
@@ -102,13 +96,10 @@ class TestColosseumFixes(unittest.TestCase):
         self.assertEqual(p.data['rank']['nrg'], 36)
         self.assertEqual(start_out['3oU9Ktb7'][0]['B6kyCQ9M'], '36')
 
-        # Retrying start while the battle is already active must NOT deduct another 5 NRG.
         start_retry = handlers['4uCSA3ko'](None, start_req)
         self.assertIn('y35YvQjZ', start_retry)
         self.assertEqual(p.data['rank']['nrg'], 36)
 
-        # When Arena orbs are 5 and NRG < 5, Colosseum start still succeeds without blocking or underflow
-        # and does NOT decrement Arena orbs.
         p.data['orbs']['clsm'] = {'point': 5, 'anchor_utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
         p.data['rank']['nrg'] = 3
         end_req = {'wPBq3it9': [{'i5pd8xr3': '10101', 'VR3DuS2M': '2'}]}
@@ -118,7 +109,6 @@ class TestColosseumFixes(unittest.TestCase):
         self.assertIn('y35YvQjZ', start_out2)
         self.assertEqual(p.orb_view('clsm')[0], 5)
         self.assertEqual(p.data['rank']['nrg'], 3)
-        # Arena spending still decrements normally outside Colosseum.
         self.assertTrue(p.spend_orbs('clsm', 1))
         self.assertEqual(p.orb_view('clsm')[0], 4)
 
@@ -127,12 +117,10 @@ class TestColosseumFixes(unittest.TestCase):
         p = _fresh_player()
         _set_zero_clsm_orbs(p)
 
-        # Calling start without lottery first on an unlocked round auto-picks an encounter.
         start_out = handlers['4uCSA3ko'](None, {'wPBq3it9': [{'i5pd8xr3': '10101', 'Jnt7cCV5': '0'}]})
         self.assertIsInstance(start_out, dict)
         self.assertIn('y35YvQjZ', start_out)
 
-        # Calling start on a locked round must NEVER return an encounter-less battle start reply.
         locked_out = handlers['4uCSA3ko'](None, {'wPBq3it9': [{'i5pd8xr3': '30101', 'Jnt7cCV5': '0'}]})
         self.assertTrue(locked_out is None or 'pZY6Vw70' not in locked_out)
 
@@ -141,13 +129,11 @@ class TestColosseumFixes(unittest.TestCase):
         rnd_mst = ps._load_ndjson('F_CLSM_ROUND_MST.ndjson', 'LiQ36UFf')
         prog_mst = ps._load_ndjson('F_CLSM_PROGRESS_MST.ndjson', 'i5pd8xr3')
 
-        # 30501..30505 absent in JP client .dat -> removed in-memory; 30405 terminates at '0'.
         self.assertEqual(prog_mst['30405']['ewPqs8h6'], '0')
         for removed in ('30501', '30502', '30503', '30504', '30505'):
             self.assertNotIn(removed, prog_mst)
             self.assertNotIn(removed, rnd_mst)
 
-        # Every Grade 3 JP round 30101..30405 has valid parseable, creditable JP rewards.
         for rid, (want_first, want_rep) in jp_compat._JP_CLSM_GRADE3_REWARDS.items():
             row = rnd_mst[rid]
             self.assertEqual(row['1x4bG2J8'], want_first)
@@ -158,7 +144,6 @@ class TestColosseumFixes(unittest.TestCase):
                 for item in parsed:
                     self.assertTrue(p._can_credit(item), f'uncreditable {rid}.{col}: {item}')
 
-        # Boss clear on 30105 grants 5-field JP Vision Card 27:900020101:1:100:1 + 4hPYneL3 projection.
         handlers = ea._all_handlers()
         model = ec._state()
         model['unlocked'].extend(['30105', '30405'])
@@ -180,14 +165,12 @@ class TestColosseumFixes(unittest.TestCase):
         self.assertEqual(p.data['vision_cards'][-1]['level'], 1)
         self.assertIn('30201', ec._state()['unlocked'])
 
-        # Repeat boss clear on 30105 credits JP repeat reward 20:201000900:55:100.
         item_before = p.item_count(20, 201000900)
         handlers['Un16HuNI'](None, {'wPBq3it9': [{'i5pd8xr3': '30105'}]})
         handlers['4uCSA3ko'](None, {'wPBq3it9': [{'i5pd8xr3': '30105', 'Jnt7cCV5': '0'}]})
         handlers['3zgbapQ7'](None, {'wPBq3it9': [{'i5pd8xr3': '30105', 'VR3DuS2M': '2'}]})
         self.assertEqual(p.item_count(20, 201000900), item_before + 55)
 
-        # Boss clear on 30405 grants VC 900020101 and does NOT unlock nonexistent 30501.
         model = ec._state()
         model['highest'] = '30405'
         ec._save(model)
@@ -222,9 +205,7 @@ class TestBraveAndShops(unittest.TestCase):
     def test_01_dungeon_key_drop_table_skips_chronicle_medals(self):
         jp_compat._DUNGEON_KEY_DROPS_CACHE.clear()
         table = jp_compat._dungeon_key_drop_table()
-        # Dungeon 700201 has 4TMf2Kjy = '20:235036700,20:260000290'; mission 70020101 must resolve to 260000290.
         self.assertTrue(table.get('70020101', '').startswith('20:260000290:'), table.get('70020101'))
-        # Dungeon 701001 has 4TMf2Kjy = '20:235045400,20:260000390'; mission 70100101 must resolve to 260000390.
         self.assertTrue(table.get('70100101', '').startswith('20:260000390:'), table.get('70100101'))
 
     def test_02_brave_and_all_12_doors_in_shops_and_purchasable(self):
@@ -234,9 +215,9 @@ class TestBraveAndShops(unittest.TestCase):
 
         details, products, offers = sc.catalogue()
         by_did = {d['3X1gLufw']: d for d in details}
-        self.assertIn('1500059', by_did)  # Gil Shop
-        self.assertIn('1500218', by_did)  # Raid Coin Exchange preserved
-        self.assertIn('1500016', by_did)  # Red Star Quartz Exchange
+        self.assertIn('1500059', by_did)
+        self.assertIn('1500218', by_did)
+        self.assertIn('1500016', by_did)
         self.assertEqual(by_did['1500016']['0GgK6ytT'], '20:106211240')
 
         gil_prods = {p_row['P4puB2ch'].split(':')[0] + ':' + p_row['P4puB2ch'].split(':')[1]: p_row
@@ -244,7 +225,6 @@ class TestBraveAndShops(unittest.TestCase):
         rsq_prods = {p_row['P4puB2ch'].split(':')[0] + ':' + p_row['P4puB2ch'].split(':')[1]: p_row
                      for p_row in products if p_row['3X1gLufw'] == '1500016'}
 
-        # Brave 260000420 present in Gil shop, unlimited, purchasable.
         self.assertIn('20:260000420', gil_prods)
         brave_prod = gil_prods['20:260000420']
         self.assertEqual(brave_prod['uYcL8IQ1'], '-1')
@@ -255,7 +235,6 @@ class TestBraveAndShops(unittest.TestCase):
         self.assertEqual(p.item_count(20, 260000420), 5)
         self.assertEqual(p.currencies['gil'], gil_before - int(brave_prod['e4mG8jTc']) * 5)
 
-        # All 12 Door units present & purchasable in BOTH Gil Shop and Red Star Quartz Exchange.
         for uid in DOOR_IDS:
             key = '10:' + uid
             self.assertIn(key, gil_prods, f'{key} missing from Gil shop')
@@ -324,7 +303,6 @@ class TestMissionClear1x4Rewards(unittest.TestCase):
 
     def test_02_chamber_of_challenges_doors_and_red_star_quartz_repeatable(self):
         p = _fresh_player()
-        # 9050105 (gQR24kST=8): 10:903001401:1:100:1,10:903001401:1:100:1 (Mini Def Door x2)
         doors_before = sum(1 for u in p.data['roster'] if str(u['master_id']) == '903001401')
         out1 = self._run_clear('9050105', via_pipeline=True)
         doors_after1 = sum(1 for u in p.data['roster'] if str(u['master_id']) == '903001401')
@@ -333,17 +311,14 @@ class TestMissionClear1x4Rewards(unittest.TestCase):
         self.assertIn('B71MekS8', out1)
         self.assertEqual(sum(1 for u in out1['B71MekS8'] if u.get('3HriTp6B') == '903001401'), doors_after1)
 
-        # Duplicate MissionEnd without a new begin_attempt must NOT double-credit.
         dup_out = er.repeat_challenge_rewards({'09HRWXDf': [{}]}, '9050105', _clear_req('9050105'))
         self.assertEqual(sum(1 for u in p.data['roster'] if str(u['master_id']) == '903001401'), doors_after1)
         self.assertNotIn('REB5tAL9', dup_out['09HRWXDf'][0])
 
-        # Second real clear repeats Door rewards!
         out2 = self._run_clear('9050105', via_pipeline=True)
         self.assertEqual(sum(1 for u in p.data['roster'] if str(u['master_id']) == '903001401'), doors_before + 4)
         self.assertIn('0@10:903001401:1@0,0@10:903001401:1@0', out2['09HRWXDf'][0].get('REB5tAL9', ''))
 
-        # 9020382 (gQR24kST=8): 20:106211240:40:100 (Red Star Quartz x40)
         rsq_before = p.item_count(20, 106211240)
         out_r1 = self._run_clear('9020382', via_pipeline=True)
         self.assertEqual(p.item_count(20, 106211240), rsq_before + 40)
@@ -358,7 +333,6 @@ class TestMissionClear1x4Rewards(unittest.TestCase):
 
     def test_03_lapis_and_3field_item_repeatable_and_preserves_existing_reb(self):
         p = _fresh_player()
-        # 1110103 (gQR24kST=0): 50:0:100:100 (Lapis x100) + preserves existing challenge REB5tAL9.
         lapis0 = p.currencies['lapis_free']
         out1 = self._run_clear('1110103', existing_reb='0@50:1:30@0')
         self.assertGreaterEqual(p.currencies['lapis_free'], lapis0 + 100)
@@ -373,7 +347,6 @@ class TestMissionClear1x4Rewards(unittest.TestCase):
         self.assertGreaterEqual(p.currencies['lapis_free'], lapis1 + 100)
         self.assertIn('0@50:1:100@0', out2['09HRWXDf'][0].get('REB5tAL9', ''))
 
-        # 9110101 (gQR24kST=9): 3-field item '20:290060100:20' is repeatable.
         cnt0 = p.item_count(20, 290060100)
         out_i1 = self._run_clear('9110101')
         self.assertEqual(p.item_count(20, 290060100), cnt0 + 20)
@@ -387,13 +360,11 @@ class TestMissionClear1x4Rewards(unittest.TestCase):
     def test_04_onetime_equip_moogle_emblem_non_duplication_and_failed_battle(self):
         p = _fresh_player()
 
-        # Failed battle (cleared=False) must NOT grant anything or mark claims.
         equip_before = next((int(r['Qy5EvcK1']) for r in p.equip_item_rows() if r['J1YX9kmM'] == '404000600'), 0)
         out_fail = self._run_clear('7050102', cleared=False)
         self.assertNotIn('REB5tAL9', out_fail['09HRWXDf'][0])
         self.assertNotIn('7050102:0', p.data.get('exvius_mission_1x4_claims', []))
 
-        # 1) 7050102: 4-field equip '21:404000600:1:100' -> one-time only.
         out_e1 = self._run_clear('7050102')
         equip_after1 = next((int(r['Qy5EvcK1']) for r in p.equip_item_rows() if r['J1YX9kmM'] == '404000600'), 0)
         self.assertEqual(equip_after1, equip_before + 1)
@@ -406,7 +377,6 @@ class TestMissionClear1x4Rewards(unittest.TestCase):
         self.assertEqual(equip_after2, equip_after1)
         self.assertNotIn('0@21:404000600:1@0', out_e2['09HRWXDf'][0].get('REB5tAL9', ''))
 
-        # 2) 1910805: 7-field trust moogle '10:904000105:1:100:1:0:100000006' -> one-time only.
         moogle_before = sum(1 for u in p.data['roster'] if str(u['master_id']) == '904000105')
         out_m1 = self._run_clear('1910805')
         moogle_after1 = sum(1 for u in p.data['roster'] if str(u['master_id']) == '904000105')
@@ -419,7 +389,6 @@ class TestMissionClear1x4Rewards(unittest.TestCase):
         self.assertEqual(sum(1 for u in p.data['roster'] if str(u['master_id']) == '904000105'), moogle_after1)
         self.assertNotIn('0@10:904000105:1@0', out_m2['09HRWXDf'][0].get('REB5tAL9', ''))
 
-        # 3) 33010306 (gQR24kST='5' story cutscene): 3-field emblem '26:4000499:1' -> one-time only + 3Ys8WPS6.
         out_emb1 = self._run_clear('33010306', story_scene=True, via_pipeline=True)
         self.assertIn('0@26:4000499:1@0', out_emb1['09HRWXDf'][0].get('REB5tAL9', ''))
         self.assertIn('3Ys8WPS6', out_emb1)
@@ -429,7 +398,6 @@ class TestMissionClear1x4Rewards(unittest.TestCase):
         out_emb2 = self._run_clear('33010306', story_scene=True, via_pipeline=True)
         self.assertNotIn('0@26:4000499:1@0', out_emb2['09HRWXDf'][0].get('REB5tAL9', ''))
 
-        # 4) 4021117 (gQR24kST='5'): 5-field VC '27:100005201:1:100:1' -> one-time only + 4hPYneL3.
         vc0 = len(p.data.get('vision_cards') or [])
         out_vc1 = self._run_clear('4021117', story_scene=True, via_pipeline=True)
         self.assertEqual(len(p.data.get('vision_cards') or []), vc0 + 1)
@@ -441,7 +409,6 @@ class TestMissionClear1x4Rewards(unittest.TestCase):
         self.assertEqual(len(p.data.get('vision_cards') or []), vc0 + 1)
         self.assertNotIn('0@27:100005201:1@0', out_vc2['09HRWXDf'][0].get('REB5tAL9', ''))
 
-        # 5) 9111405 (gQR24kST='9'): 9-field STMR moogle '10:906000103:1:100:1:0:0:0:1100024605' -> one-time only.
         stmr_before = sum(1 for u in p.data['roster'] if str(u['master_id']) == '906000103')
         out_s1 = self._run_clear('9111405')
         self.assertEqual(sum(1 for u in p.data['roster'] if str(u['master_id']) == '906000103'), stmr_before + 1)
@@ -457,14 +424,12 @@ class TestMissionClear1x4Rewards(unittest.TestCase):
         import exvius_actions_modes as eam
 
         p = _fresh_player()
-        mid = '10000101'  # Survival mission
+        mid = '10000101'
         missions = ps._load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6')
         mrow = missions[mid]
         orig_1x4 = mrow.get('1x4bG2J8')
         mrow['1x4bG2J8'] = '20:106211240:40:100'
         chal_rows = ps._load_ndjson('F_CHALLENGE_MST.ndjson', None)['__rows__']
-        # Mode-only challenge row paid by eam._challenges (not in disk CHALLENGE_MST) so _finish
-        # exercises BOTH _credit_mission_clear_1x4 AND _challenges writing REB5tAL9 in one call.
         mode_chal = {
             'qo3PECw6': mid, 'V36ygRYs': '99999901', 'Pzn5h0Ga': '68', 'dX6cor8j': '20:106213260:3',
         }
@@ -488,14 +453,11 @@ class TestMissionClear1x4Rewards(unittest.TestCase):
             }
             self.assertTrue(eam._finish('survival', f, req, switches=False))
             self.assertEqual(p.item_count(20, 106211240), rsq_before + 40)
-            # Disk challenges 100001010 & 100001013 (+2) + mode_chal 99999901 (+3) = +5
             self.assertEqual(p.item_count(20, 106213260), chal_before + 5)
             tokens1 = [t for t in f['last_end']['result'][0].get('REB5tAL9', '').split(',') if t]
             self.assertEqual(tokens1.count('0@20:106211240:40@0'), 1, tokens1)
             self.assertEqual(tokens1.count('20:106213260:3'), 1, tokens1)
 
-            # Second clear: mode challenge already paid (no new mode reward), 1x4bG2J8 repeatable token
-            # must still be preserved exactly once (no duplication).
             er.begin_attempt(p, mid)
             f['active'] = {
                 'mission': mid, 'dungeon': str(mrow['U9iHsau3']), 'area': str(mrow['uv60hgDW']),
@@ -507,7 +469,6 @@ class TestMissionClear1x4Rewards(unittest.TestCase):
             tokens2 = [t for t in f['last_end']['result'][0].get('REB5tAL9', '').split(',') if t]
             self.assertEqual(tokens2, ['0@20:106211240:40@0'])
 
-            # Direct _challenges check: overlapping token already in base_result is not duplicated.
             p.data['progress']['paid_challenges'][mid].discard('99999901')
             p.data['progress']['cleared_challenges'][mid].discard('99999901')
             merged = eam._challenges(

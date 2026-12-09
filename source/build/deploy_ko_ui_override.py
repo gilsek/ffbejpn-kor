@@ -1,8 +1,3 @@
-"""Push the Korean replacements for single images inside downloaded CPKs (build/frida/jp_ui_override.js).
-
-translations/ui-ko/sprites/campaign_ui/manifest.json -> /data/local/tmp/ffbe/ui_ko/<name> + index.txt (sha256 checked).
-usage: python -I build/deploy_ko_ui_override.py --serial <device-ip>:5555
-"""
 import argparse, hashlib, json, subprocess, tempfile
 from pathlib import Path
 

@@ -1,11 +1,3 @@
-"""스토리 대사 행 밀림(Alignment Shift) 정밀 탐지 스크립트.
-
-사용법:
-  python -I -X utf8 tools/detect_line_shifts.py
-
-산출물:
-  build/out/dialogue_audit/line_shift_suspects.md
-"""
 from __future__ import annotations
 
 import re
@@ -88,7 +80,6 @@ def main():
                         'ko': ko_raw,
                     })
 
-    # 장면별 2건 이상 이상 행이 있는 장면 우선 정렬
     multi_scenes = [(sc, items) for sc, items in scene_anomalies.items() if len(items) >= 2]
     multi_scenes.sort(key=lambda x: (-len(x[1]), x[0]))
     single_count = sum(1 for items in scene_anomalies.values() if len(items) == 1)

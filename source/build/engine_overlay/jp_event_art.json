@@ -3553,9 +3553,17 @@
       "cpk": "spdungeon1.cpk",
       "size": 58579
     },
+    "spd_bn_top_00004.png": {
+      "cpk": "spdungeon1.cpk",
+      "size": 62319
+    },
     "spd_bn_top_hero.png": {
       "cpk": "spdungeon1.cpk",
       "size": 63912
+    },
+    "spd_bn_top_hero5th.png": {
+      "cpk": "spdungeon1.cpk",
+      "size": 61696
     },
     "spd_bn_top_kadomatu.png": {
       "cpk": "spdungeon3.cpk",
@@ -3577,9 +3585,10 @@
   "by_area": {
     "1000": "spd_bn_top_hero.png",
     "1001": "spd_bn_top_hero.png",
-    "1003": "spd_bn_top_hero.png",
-    "1004": "spd_bn_top_hero.png",
-    "1005": "spd_bn_top_hero.png",
+    "1002": "spd_bn_top_00004.png",
+    "1003": "spd_bn_top_00004.png",
+    "1004": "spd_bn_top_hero5th.png",
+    "1005": "spd_bn_top_hero5th.png",
     "1006": "spd_bn_top_kadomatu.png",
     "1007": "spd_bn_top_kadomatu.png",
     "1104": "spd_20230329_bn_list_rengoku0401.png",
@@ -4597,7 +4606,7 @@
   "neutral": "spd_bn_list_dummy.png",
   "neutral_note": "blank plate shipped in the JP spdungeon1.cpk; no event/facility title (not spd_bn_list_00003.png, which reads 経験の間)",
   "note": "build/make_jp_event_art.py; JP spdungeon CPK banners (real or stand-in) plus Altema wiki images for areas without one. jp_compat reads by_area; art.path is the Frida size-keyed swap source. by_global is the legacy (empty) map.",
-  "stamp": "v021-gl-events-r1",
+  "stamp": "v023-tower13",
   "version": 4,
   "by_dungeon": {
     "90002": "event_902.png",

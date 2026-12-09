@@ -1,25 +1,3 @@
-"""FFBE GL 155유닛 이식 한국어 번역 파이프라인 소스·용어집·GalTransl 입력 생성기.
-
-기존 작업 파일은 일절 수정하지 않고, 오직 ``translations/gl-units-ko/`` 내부에만
-산출물을 생성한다:
-
-1. ``manifest.json``          — 전수 매핑(18개 마스터 표·누락 3표·누락 필드 전부,
-                                원 GL ID ↔ 리매핑 최종 ID, 출처별 자동 확보 상태)
-2. ``pretranslated_ko.json``  — 즉시 적용 가능한 확정 번역본 (155유닛 427행 (GL) 태그 포함,
-                                187장비, 99마테리아, 69직업, 3작품, 10서브카테고리,
-                                95 VC 발동조건, 93 VC BGM/경험치, 파라미터 메시지,
-                                JP mst_ko·skills-ko·items-ko 자동 재활용분 전부)
-3. ``Dict/gpt_dict.txt``      — GalTransl 영→한 통합 용어집 (CoW + 155유닛 + 187장비 +
-                                99마테리아 + 69직업 + 전투/상태이상/속성/종족 + 자동매칭 스킬)
-4. ``gt_input/*.json``        — 순수 미번역 영문 고유 문자열만 카테고리별 분할
-                                (batch1_mechanics, batch2_items_vc, batch3_lore_quotes)
-5. ``config.yaml``            — GalTransl 8.5.0 en2ko / ds-flash 설정 (GATEWAY_KEY 자리표시자)
-6. ``name替换表.csv``          — GalTransl 화자명 치환표
-7. ``translation_guideline.md`` — FFBE GL 영→한 번역 지침
-
-실행:
-  python -I -X utf8 translations/gl-units-ko/build_source.py
-"""
 
 from __future__ import annotations
 
@@ -77,7 +55,6 @@ def clean_text_whitespace(text: str) -> str:
 
 
 def wire_text(text: str, is_param_msg: bool = False) -> str:
-    """네이티브 JSON 리더 및 Ha9G5sCS 구분자 계약 준수."""
     out = text.replace('"', "”").replace("\\", "＼")
     out = out.replace("\r\n", "<br>").replace("\n", "<br>").replace("\r", "<br>")
     if is_param_msg:
@@ -91,7 +68,6 @@ def make_rid(category: str, source: str) -> str:
 
 
 def protect_for_gt(source: str) -> tuple[str, list[str]]:
-    """<br>은 개행(\n)으로 변환하고, 색상 태그·변수는 __FFBE_NNN__으로 보호한다."""
     msg = re.sub(r"<br\s*/?>", "\n", source, flags=re.IGNORECASE)
     tokens: list[str] = []
 
@@ -140,7 +116,6 @@ def valid_ko(text: str) -> bool:
 
 
 def build_jp_en_to_ko_bridges(tokens: dict[str, tuple[str, str]], ftext_cache: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
-    """JP 마스터 ID를 연결고리로 F_TEXT 영문 ↔ ko_names/mst_ko 한글 정확한 1:1 대조표를 만든다."""
     specs = [
         ("ability_name", "F_ABILITY_MST", "Ga5V42LZ", "G4L0YIB2", "F_TEXT_ABILITY_NAME.ndjson", "MST_ABILITY_NAME_"),
         ("ability_desc", "F_ABILITY_EXPLAIN_MST", "Ga5V42LZ", "T7aEx3Mj", "F_TEXT_ABILITY_EXPLAIN_SHORT.ndjson", "MST_ABILITY_SHORTDESCRIPTION_"),
@@ -202,7 +177,6 @@ def build_jp_en_to_ko_bridges(tokens: dict[str, tuple[str, str]], ftext_cache: d
             if not _is_bridge_pair_safe(en, best_ko, is_desc=is_desc, is_sublimation=is_sublimation):
                 continue
             if is_desc and len(cnt) > 1:
-                # 영문이 physical/magic/hybrid를 명시하지 않는데 JP가 물리/마법으로 갈리면 자동 재활용 차단
                 en_low = en.lower()
                 has_phys = any("물리" in k for k in cnt)
                 has_mag = any("마법" in k for k in cnt)
@@ -223,19 +197,16 @@ def build_jp_en_to_ko_bridges(tokens: dict[str, tuple[str, str]], ftext_cache: d
             en = ft.get(ft_pref + rid, "")
             if not en or en in BLANK_TOKENS or not ko:
                 continue
-            # 순수 능력치 표기(HP+10% 등)는 한글이 없어도 재사용 허용
             is_stat_only = bool(re.fullmatch(r"(?:HP|MP|ATK|DEF|MAG|SPR|LB|EXP)(?:\s*[+\-]\d+(?:\.\d+)?%?)?", en))
             if not is_stat_only and not valid_ko(ko):
                 continue
             if JP_RE.search(ko):
                 continue
-            # 색상 태그 개수가 일치하는 항목만 채택
             if len(re.findall(r"<color=", en)) != len(re.findall(r"<color=", ko)):
                 continue
             votes[en][ko] += 1
         bridges[bucket] = _select_unambiguous(votes, is_desc=(bucket in desc_buckets))
 
-    # F_SUBLIMATION_RECIPE_MST (oV3yjI6u & 47s39AqP)
     ft_sub = ftext_cache["F_TEXT_SUBLIMATION_EXPLAIN.ndjson"]
     sub_votes: dict[str, Counter[str]] = defaultdict(Counter)
     for row in load_ko_mst_table("F_SUBLIMATION_RECIPE_MST", tokens):
@@ -251,7 +222,6 @@ def build_jp_en_to_ko_bridges(tokens: dict[str, tuple[str, str]], ftext_cache: d
             sub_votes[en][ko] += 1
     bridges["sublimation"] = _select_unambiguous(sub_votes, is_desc=True, is_sublimation=True)
 
-    # 교차 재사용 풀 (동일 영문 설명/명칭을 가진 어빌리티·LB 간 — 마법 설명은 별도 magic_desc만 사용)
     desc_cross: dict[str, str] = {}
     for b in ("ability_desc", "lb_desc", "sublimation"):
         for en, ko in bridges[b].items():
@@ -264,7 +234,6 @@ def build_jp_en_to_ko_bridges(tokens: dict[str, tuple[str, str]], ftext_cache: d
             name_cross.setdefault(en, ko)
     bridges["combat_name_cross"] = name_cross
 
-    # 기존 translations/skills-ko 및 items-ko의 일본어 원문→한국어 번역 풀 (GL 원시 필드가 일본어 원문인 경우 보조 대조용)
     jp_to_ko: dict[str, str] = {}
     for rel in ("translations/skills-ko", "translations/items-ko"):
         mdir = ROOT / rel
@@ -287,7 +256,6 @@ def resolve_unit_ko(
     ffbe_by_p7: dict[str, list[tuple[str, dict]]],
     late_31: dict[str, dict],
 ) -> tuple[str, str]:
-    """(순수 한국어명, 출처 태그) 반환."""
     p7 = uid[:7]
     if p7 in late_31:
         entry = late_31[p7]
@@ -295,7 +263,6 @@ def resolve_unit_ko(
             return entry["bs_ko"], "glossary_late_31"
         return entry["ko"], "glossary_late_31"
 
-    # 1순위: ffbeequip-units_ko.json (정확한 uid + wikiEntry 검증으로 JP 충돌 오염 차단)
     if uid in ffbe_units:
         info = ffbe_units[uid]
         we = (info.get("wikiEntry") or "").replace("_", " ")
@@ -321,7 +288,6 @@ def main() -> None:
     selected_prefixes = set(audit["target_prefixes"])
     selected_unit_ids = set(audit["target_unit_ids"])
 
-    # F_TEXT 파일 일괄 로드
     ftext_files = [
         "F_TEXT_UNITS_NAME.ndjson",
         "F_TEXT_JOB_NAME.ndjson",
@@ -358,7 +324,6 @@ def main() -> None:
     ]
     ft = {fn: load_ftext(fn) for fn in ftext_files}
 
-    # 공식 FFBE Equip KO 로드
     ffbe_units: dict[str, dict] = json.loads(FFBEEQUIP_UNITS_KO.read_text(encoding="utf-8"))
     ffbe_by_p7: dict[str, list[tuple[str, dict]]] = defaultdict(list)
     for uid, info in ffbe_units.items():
@@ -367,7 +332,6 @@ def main() -> None:
     ffbe_data: list[dict] = json.loads(FFBEEQUIP_DATA_KO.read_text(encoding="utf-8"))
     ffbe_data_by_id = {str(x["id"]): x for x in ffbe_data}
 
-    # GL / JP 마스터 로드 및 port_gl_units와 동일한 의존성 폐포 계산
     masters = P.Masters(DECODED_DIR)
     gl = {t: masters.rows(t, gl=True) for t in P.PORT_TABLES}
     jp = {t: masters.rows(t, gl=False) for t in P.PORT_TABLES}
@@ -380,7 +344,6 @@ def main() -> None:
     gl_only_vcs = {v for v in vc_gl - vc_jp if v[:7] in selected_prefixes}
     reached = P.compute_closure(gl, selected_prefixes, selected_unit_ids, set(P.PREFIX_REMAP), gl_only_vcs)
 
-    # 어빌리티 리매핑(281건) 계산
     jp_ability_cols = list(jp["F_ABILITY_MST"][0].keys())
     reached_ab_ids = {
         str(r["Ga5V42LZ"]) for r in gl["F_ABILITY_MST"]
@@ -390,11 +353,9 @@ def main() -> None:
         gl["F_ABILITY_MST"], jp["F_ABILITY_MST"], reached_ab_ids, jp_ability_cols
     )
 
-    # JP mst_ko ↔ F_TEXT 영한 브리지 구축
     tokens = P.token_manifest()
     bridges = build_jp_en_to_ko_bridges(tokens, ft)
 
-    # 수집 컨테이너
     locations: list[dict] = []
     records: dict[str, dict] = {}
     resolved_by_rid: dict[str, dict] = {}
@@ -402,7 +363,6 @@ def main() -> None:
     placeholder_clears: dict[str, dict[str, dict[str, str]]] = defaultdict(lambda: defaultdict(dict))
     table_stats: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
 
-    # 유닛 영문명 -> 순수 한글명 맵 (상점 설명 '5★ White Knight Noel' 등 자동 매칭 & 용어집용)
     unit_en_to_ko: dict[str, str] = {}
     equip_en_to_ko: dict[str, str] = {}
     materia_en_to_ko: dict[str, str] = {}
@@ -422,7 +382,6 @@ def main() -> None:
         src = clean_text_whitespace(en_source)
         if not src or src in BLANK_TOKENS:
             return
-        # batch 그룹 구분용 키 (동일 영문이라도 combat vs lore 분리 유지)
         rid = make_rid(gt_group, src)
         loc = {
             "table": table,
@@ -465,9 +424,6 @@ def main() -> None:
         else:
             table_stats[table]["needs_ai"] += 1
 
-    # -----------------------------------------------------------------------
-    # 1. F_UNIT_MST (427행, 155캐릭터)
-    # -----------------------------------------------------------------------
     late_31 = glossary["late_31_units"]
     ported_units = sorted(
         [r for r in gl["F_UNIT_MST"] if str(r["3HriTp6B"]) in selected_unit_ids],
@@ -488,9 +444,6 @@ def main() -> None:
             "en": en, "ko_pure": ko_pure, "ko_display": ko_display, "source": ko_src,
         })
 
-    # -----------------------------------------------------------------------
-    # 2. F_UNIT_EXPLAIN_MST (427행 × 6컬럼)
-    # -----------------------------------------------------------------------
     ue_col_specs = [
         ("fYhnz5N9", "F_TEXT_UNIT_DESCRIPTION.ndjson", "MST_UNIT_EXPLAIN_DESCRIPTION_"),
         ("J5QKLzW7", "F_TEXT_UNIT_FUSION.ndjson", "MST_UNIT_EXPLAIN_FUSION_"),
@@ -521,9 +474,6 @@ def main() -> None:
                     ko_src = "unit_shop_rule"
             register("F_UNIT_EXPLAIN_MST", orig_uid, final_uid, col, en, "lore_quotes", ko_value=ko_val, ko_source=ko_src)
 
-    # -----------------------------------------------------------------------
-    # 3. F_JOB_MST (누락 표 1 — GL 전용 69직업)
-    # -----------------------------------------------------------------------
     jp_job_ids = {str(r["IWv3u1xX"]) for r in jp["F_JOB_MST"]}
     gl_job_by_id = {str(r["IWv3u1xX"]): r for r in gl["F_JOB_MST"]}
     ref_job_ids = sorted({
@@ -543,9 +493,6 @@ def main() -> None:
         job_en_to_ko[en] = ko_val
         register("F_JOB_MST", jid, jid, "G4L0YIB2", en, "jobs", ko_value=ko_val, ko_source=ko_src)
 
-    # -----------------------------------------------------------------------
-    # 4. F_EQUIP_ITEM_MST (187행) & F_EQUIP_ITEM_EXPLAIN_MST (누락 표 2 — 187행)
-    # -----------------------------------------------------------------------
     jp_eq_ids = {str(r["J1YX9kmM"]) for r in jp["F_EQUIP_ITEM_MST"]}
     ported_eqs = sorted(
         [r for r in gl["F_EQUIP_ITEM_MST"]
@@ -567,7 +514,6 @@ def main() -> None:
         equip_en_to_ko[en] = ko_val
         register("F_EQUIP_ITEM_MST", eid, eid, "G4L0YIB2", en, "items_names", ko_value=ko_val, ko_source=ko_src)
 
-        # F_EQUIP_ITEM_EXPLAIN_MST (T7aEx3Mj short, VC9F3eJn long)
         for col, ft_file, pref, br_key in (
             ("T7aEx3Mj", "F_TEXT_ITEM_EQUIP_SHORT.ndjson", "MST_EQUIP_ITEM_SHORTDESCRIPTION_", "equip_short"),
             ("VC9F3eJn", "F_TEXT_ITEM_EQUIP_LONG.ndjson", "MST_EQUIP_ITEM_LONGDESCRIPTION_", "equip_long"),
@@ -579,9 +525,6 @@ def main() -> None:
             register("F_EQUIP_ITEM_EXPLAIN_MST", eid, eid, col, ex_en, "items_vc",
                      ko_value=ko_ex, ko_source="jp_mst_ko_bridge" if ko_ex else None)
 
-    # -----------------------------------------------------------------------
-    # 5. F_MATERIA_MST (99행)
-    # -----------------------------------------------------------------------
     jp_mat_ids = {str(r["H5jBL0Vf"]) for r in jp["F_MATERIA_MST"]}
     ported_mats = sorted(
         [r for r in gl["F_MATERIA_MST"]
@@ -603,9 +546,6 @@ def main() -> None:
         materia_en_to_ko[en] = ko_val
         register("F_MATERIA_MST", mid, mid, "G4L0YIB2", en, "items_names", ko_value=ko_val, ko_source=ko_src)
 
-    # -----------------------------------------------------------------------
-    # 6. F_MAGIC_MST (27행) & F_MAGIC_EXPLAIN_MST (누락 표 3 — 27행)
-    # -----------------------------------------------------------------------
     jp_mg_ids = {str(r["QV1HE7Wq"]) for r in jp["F_MAGIC_MST"]}
     ported_mgs = sorted(
         [r for r in gl["F_MAGIC_MST"]
@@ -622,14 +562,10 @@ def main() -> None:
 
         en_desc = ft["F_TEXT_MAGIC_EXPLAIN_SHORT.ndjson"].get("MST_MAGIC_SHORTDESCRIPTION_" + mid, "")
         if en_desc and en_desc not in BLANK_TOKENS:
-            # 마법 설명은 물리 어빌리티와 오매칭을 막기 위해 magic_desc만 직접 참조
             ko_d = bridges["magic_desc"].get(en_desc)
             register("F_MAGIC_EXPLAIN_MST", mid, mid, "T7aEx3Mj", en_desc, "mechanics",
                      ko_value=ko_d, ko_source="jp_mst_ko_bridge" if ko_d else None)
 
-    # -----------------------------------------------------------------------
-    # 7. F_ABILITY_MST (7,068행) & F_ABILITY_EXPLAIN_MST (7,066행)
-    # -----------------------------------------------------------------------
     jp_ab_ids = {str(r["Ga5V42LZ"]) for r in jp["F_ABILITY_MST"]}
     gl_ab_by_id = {str(r["Ga5V42LZ"]): r for r in gl["F_ABILITY_MST"]}
     gl_ab_ex_by_id = {str(r["Ga5V42LZ"]): r for r in gl["F_ABILITY_EXPLAIN_MST"]}
@@ -660,7 +596,6 @@ def main() -> None:
         register("F_ABILITY_MST", orig_aid, final_aid, "G4L0YIB2", en_name, "mechanics",
                  ko_value=ko_n, ko_source=ko_src)
 
-        # Ha9G5sCS 내 MST_ABILITY_PARAM_MSG_*
         ha = str(row.get("Ha9G5sCS", ""))
         for pm_key in sorted(set(PARAM_MSG_RE.findall(ha))):
             pm_en = ft["F_TEXT_ABILITY_PARAM_MSG.ndjson"].get(pm_key) or param_msgs_gloss.get(pm_key, {}).get("en", pm_key)
@@ -669,7 +604,6 @@ def main() -> None:
                      ko_value=pm_ko, ko_source="glossary_param_msg" if pm_ko else None,
                      extra={"param_key": pm_key})
 
-        # F_ABILITY_EXPLAIN_MST
         jp_res_ab = glossary.get("jp_residual_ability_explains", {})
         if orig_aid in gl_ab_ex_by_id and not (final_aid in jp_ab_ex_ids and orig_aid == final_aid):
             ex_row = gl_ab_ex_by_id[orig_aid]
@@ -687,9 +621,6 @@ def main() -> None:
                 register("F_ABILITY_EXPLAIN_MST", orig_aid, final_aid, "T7aEx3Mj", en_desc, "mechanics",
                          ko_value=ko_d, ko_source=ko_dsrc)
 
-    # -----------------------------------------------------------------------
-    # 8. F_LIMITBURST_MST (406행) & F_LIMITBURST_LV_MST (Ha9G5sCS 75행)
-    # -----------------------------------------------------------------------
     jp_lb_keys = {P.row_key("F_LIMITBURST_MST", r) for r in jp["F_LIMITBURST_MST"]}
     ported_lbs = sorted(
         [r for r in gl["F_LIMITBURST_MST"]
@@ -718,7 +649,6 @@ def main() -> None:
                      ko_value=pm_ko, ko_source="glossary_param_msg" if pm_ko else None,
                      extra={"param_key": pm_key})
 
-    # F_LIMITBURST_LV_MST Ha9G5sCS
     for row in gl["F_LIMITBURST_LV_MST"]:
         if P.row_key("F_LIMITBURST_LV_MST", row) not in reached["F_LIMITBURST_LV_MST"]:
             continue
@@ -734,9 +664,6 @@ def main() -> None:
                      ko_value=pm_ko, ko_source="glossary_param_msg" if pm_ko else None,
                      extra={"param_key": pm_key})
 
-    # -----------------------------------------------------------------------
-    # 9. F_NV_EX_CLASS_UP_MST (210행 — 70 NV 유닛 × EX+1~3 전부)
-    # -----------------------------------------------------------------------
     jp_nv_composite = {(str(r["JPW8Vs40"]), str(r["f8vk4JrD"])) for r in jp["F_NV_EX_CLASS_UP_MST"]}
     ported_nv_rows = sorted(
         [r for r in gl["F_NV_EX_CLASS_UP_MST"]
@@ -752,10 +679,6 @@ def main() -> None:
         if en and en not in BLANK_TOKENS:
             register("F_NV_EX_CLASS_UP_MST", f"{orig_id}:{lv}", f"{final_id}:{lv}", "q4mpoKz2", en, "lore_quotes")
 
-    # -----------------------------------------------------------------------
-    # 10. F_VISION_CARD_MST (93행), F_VISION_CARD_EXPLAIN_MST (93행 × 7컬럼),
-    #     F_VISION_CARD_ABILITY_ACT_COND_MST (95행)
-    # -----------------------------------------------------------------------
     jp_vc_keys = {P.row_key("F_VISION_CARD_MST", r) for r in jp["F_VISION_CARD_MST"]}
     ported_vcs = sorted(
         [r for r in gl["F_VISION_CARD_MST"]
@@ -796,7 +719,6 @@ def main() -> None:
                 continue
             ko_val, ko_src = None, None
             if col == "1ux5sP4L":
-                # JP ko_names 관례: 영문 OST 제목은 ♪ 접두만 붙여 원제 유지
                 ko_val = en if en.startswith("♪") else f"♪{en}"
                 ko_src = "vc_bgm_passthrough"
             elif col == "J5QKLzW7":
@@ -826,9 +748,6 @@ def main() -> None:
                  ko_value=ko_val, ko_source="glossary_vc_cond" if ko_val else None,
                  extra={"cond_key": cond_key})
 
-    # -----------------------------------------------------------------------
-    # 11. F_SUBLIMATION_RECIPE_MST (1,146행 — 'something' 더미 140행 정화 포함)
-    # -----------------------------------------------------------------------
     jp_sub_keys = {P.row_key("F_SUBLIMATION_RECIPE_MST", r) for r in jp["F_SUBLIMATION_RECIPE_MST"]}
     ported_subs = sorted(
         [r for r in gl["F_SUBLIMATION_RECIPE_MST"]
@@ -847,7 +766,6 @@ def main() -> None:
             raw = clean_text_whitespace(row.get(col, ""))
             if not en or en in BLANK_TOKENS:
                 if raw == "something":
-                    # GL NV 브레이브 어빌리티 승화 더미 문자열 제거 대상으로 명시 기록
                     placeholder_clears["F_SUBLIMATION_RECIPE_MST"][final_k][col] = ""
                     sub_placeholder_count += 1
                 continue
@@ -855,9 +773,6 @@ def main() -> None:
             register("F_SUBLIMATION_RECIPE_MST", orig_k, final_k, col, en, "mechanics",
                      ko_value=ko_val, ko_source="jp_mst_ko_bridge" if ko_val else None)
 
-    # -----------------------------------------------------------------------
-    # 12. F_GAME_TITLE_MST (3행) & F_UNIT_SUB_CATEGORY_MST (10행)
-    # -----------------------------------------------------------------------
     for tid, info in sorted(glossary["game_titles"].items()):
         register("F_GAME_TITLE_MST", tid, tid, "G4L0YIB2", info["en"], "system",
                  ko_value=info["ko"], ko_source="glossary_game_title")
@@ -866,9 +781,6 @@ def main() -> None:
         register("F_UNIT_SUB_CATEGORY_MST", cid, cid, "G4L0YIB2", info["en"], "system",
                  ko_value=info["ko"], ko_source="glossary_sub_category")
 
-    # -----------------------------------------------------------------------
-    # GalTransl 입력 배치 생성 (순수 미번역 고유 문자열만 카테고리별 분할)
-    # -----------------------------------------------------------------------
     gt_input_dir = HERE / "gt_input"
     gt_input_dir.mkdir(parents=True, exist_ok=True)
     for old_file in gt_input_dir.glob("*.json"):
@@ -893,7 +805,6 @@ def main() -> None:
 
     for bprefix in sorted(untranslated_by_batch):
         recs = sorted(untranslated_by_batch[bprefix], key=lambda r: (r["tables"][0], r["source_en"]))
-        # 파일당 최대 64~80문구, 최대 8,000자 (lore/quotes는 긴 문장이 많아 6,500자 컷)
         max_items = 64 if bprefix == "batch3_lore_quotes" else 80
         max_chars = 6500 if bprefix == "batch3_lore_quotes" else 8000
         chunks: list[list[dict]] = []
@@ -934,9 +845,6 @@ def main() -> None:
         total_gt_entries += len(recs)
         total_gt_chars += b_chars
 
-    # -----------------------------------------------------------------------
-    # Dict/gpt_dict.txt 통합 생성 (영→한)
-    # -----------------------------------------------------------------------
     dict_dir = HERE / "Dict"
     dict_dir.mkdir(parents=True, exist_ok=True)
     dict_entries: list[tuple[str, str, str]] = []
@@ -954,15 +862,12 @@ def main() -> None:
         seen_dict_keys.add(e)
         dict_entries.append((e, k, note))
 
-    # 1) CoW & FFBE 전투/시스템 핵심 용어
     for en, ko, note in glossary["cow_and_system_terms"]:
         add_dict(en, ko, note)
 
-    # 2) GL 155캐릭터 공식/확정 한국어명 (순수명 — 본문/설명 내 캐릭터명 일관 유지)
     for en, ko in sorted(unit_en_to_ko.items(), key=lambda kv: (-len(kv[0]), kv[0])):
         add_dict(en, ko, "GL 이식 유닛 명칭")
 
-    # 3) GL 187장비 & 99마테리아 & 69직업 확정 한국어명
     for en, ko in sorted(equip_en_to_ko.items()):
         add_dict(en, ko, "장비 명칭")
     for en, ko in sorted(materia_en_to_ko.items()):
@@ -970,13 +875,11 @@ def main() -> None:
     for en, ko in sorted(job_en_to_ko.items()):
         add_dict(en, ko, "직업 명칭")
 
-    # 4) 서브카테고리 & 게임 타이틀
     for info in glossary["unit_sub_categories"].values():
         add_dict(info["en"], info["ko"], "유닛 카테고리")
     for info in glossary["game_titles"].values():
         add_dict(info["en"], info["ko"], "출전 작품명")
 
-    # 5) FF 공식 마법명 (단일 일반 영단어 오탐 방지: 4자 이상·일반어 제외)
     generic_en_words = {
         "fire", "ice", "water", "wind", "earth", "light", "dark", "holy", "drain",
         "blind", "sleep", "silence", "poison", "slow", "stop", "haste", "protect",
@@ -991,7 +894,6 @@ def main() -> None:
         if len(en) >= 4 and en.lower() not in generic_en_words and HANGUL_RE.search(ko):
             add_dict(en, ko, "FF 공식 마법명")
 
-    # 6) 실제 gt_input 문장에 등장하는 다단어 JP 공용 어빌리티명만 선별 수록 (사전 노이즈 차단)
     gt_corpus = "\n".join(
         rec["source_en"] for rid, rec in records.items() if rid not in resolved_by_rid
     )
@@ -1011,9 +913,6 @@ def main() -> None:
     ]
     (dict_dir / "gpt_dict.txt").write_text("\n".join(dict_lines) + "\n", encoding="utf-8")
 
-    # -----------------------------------------------------------------------
-    # pretranslated_ko.json 저장 (즉시 적용 가능 포맷)
-    # -----------------------------------------------------------------------
     pretranslated_payload = {
         "_meta": {
             "description": "즉시 적용 가능한 GL 155유닛 한국어 확정 패치본 (공식 ffbeequip + 확정 glossary + JP mst_ko 자동 매칭분)",
@@ -1037,9 +936,6 @@ def main() -> None:
         encoding="utf-8",
     )
 
-    # -----------------------------------------------------------------------
-    # manifest.json 저장
-    # -----------------------------------------------------------------------
     total_items = len(locations)
     total_auto_items = sum(s["auto_resolved"] for s in table_stats.values())
     total_ai_items = sum(s["needs_ai"] for s in table_stats.values())
@@ -1081,9 +977,6 @@ def main() -> None:
         encoding="utf-8",
     )
 
-    # -----------------------------------------------------------------------
-    # GalTransl config.yaml / name替换表.csv / translation_guideline.md / run_galtransl.py
-    # -----------------------------------------------------------------------
     config_yaml = """backendSpecific:
   OpenAI-Compatible:
     tokens:
@@ -1192,9 +1085,6 @@ if __name__ == "__main__":
 """
     (HERE / "run_galtransl.py").write_text(runner_py, encoding="utf-8", newline="\n")
 
-    # -----------------------------------------------------------------------
-    # 콘솔 리포트 출력
-    # -----------------------------------------------------------------------
     print("=== GL 155-UNIT TRANSLATION SOURCE BUILD COMPLETE ===")
     print(json.dumps(manifest["summary"], ensure_ascii=False, indent=2))
     print("\n=== BY TABLE ===")

@@ -1,16 +1,3 @@
-"""Korean coverage of JP master NAMES (speakers, units, areas ...) from the Memorial-era name sources.
-
-Sources (ffbe_offline_modfix/artifacts unless noted):
-  curated   deployment/build_master_name_patches.py CURATED_NAME_MAP (read with ast, not imported)
-  teller    deployment/unified_teller_ko_map.json  name_map (JP/EN name -> KO), npc_id_to_ko, unit_prefix7_to_ko
-  equip     ffbeequip-units_ko.json (unit id -> KO), ffbeequip-data_ko.json (equipment/materia id -> KO)
-  titles    title-localization-audit/playback-title-ko.csv (jp,ko)
-  ch1       chapter1-ko/csv_exports/*.csv (japanese -> korean)
-  dict      chapter1-ko/Dict/gpt_dict.txt, name替换表/替換表.csv, this repo translations/story-gap-ko/name替换表.csv
-Writes build/out/inventory/name_coverage.json (+ missing_names.json: table -> [unique JP names without Korean]).
-
-usage: python -I tools/name_coverage.py
-"""
 import ast, csv, json, re, sys, zipfile, collections
 from pathlib import Path
 
@@ -23,11 +10,10 @@ import decode_client_data as D  # noqa: E402
 
 JP = re.compile(r'[぀-ヿ一-鿿]')
 HANGUL = re.compile(r'[가-힣]')
-LEFT_JP = re.compile(r'[぀-ヺヽ-ヿ一-鿿]')   # kana/kanji, not '・' or 'ー'
-# table -> (id field, [name fields])   ids verified against ffbeequip / Memorial patch code where noted
+LEFT_JP = re.compile(r'[぀-ヺヽ-ヿ一-鿿]')
 TABLES = {
-    'F_NPC_MST': ('Qvb5N1WT', ['G4L0YIB2']),            # speakers (NPC)
-    'F_CHARACTER_MST': ('GBjEs49R', ['G4L0YIB2']),      # speakers (story characters)
+    'F_NPC_MST': ('Qvb5N1WT', ['G4L0YIB2']),
+    'F_CHARACTER_MST': ('GBjEs49R', ['G4L0YIB2']),
     'F_UNIT_MST': ('3HriTp6B', ['G4L0YIB2', 'cnLF6Cz1']),
     'F_GUEST_UNIT_MST': (None, ['9qh17ZUf']),
     'F_EQUIP_ITEM_MST': ('J1YX9kmM', ['G4L0YIB2']),
@@ -44,14 +30,12 @@ TABLES = {
 
 
 def equipment_names():
-    """FFBE Equip의 한국어 이름만 실제 장비/마테리아 ID에 연결한다."""
     rows = json.loads((A / 'ffbeequip-data_ko.json').read_text(encoding='utf-8'))
     candidates = collections.defaultdict(set)
     for row in rows:
         name = row.get('name', '').strip()
         if HANGUL.search(name) and not LEFT_JP.search(name):
             candidates[str(row['id'])].add(name)
-    # 중복 ID의 서로 다른 번역은 임의로 고르지 않는다.
     return {rid: next(iter(values)) for rid, values in candidates.items() if len(values) == 1}
 
 
@@ -61,7 +45,7 @@ def curated_map():
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(getattr(t, 'id', '') == 'CURATED_NAME_MAP' for t in node.targets):
             out = {}
-            for k, v in zip(node.value.keys, node.value.values):   # literal pairs only (a few entries are computed)
+            for k, v in zip(node.value.keys, node.value.values):
                 try:
                     out[ast.literal_eval(k)] = ast.literal_eval(v)
                 except (ValueError, TypeError):
@@ -74,7 +58,6 @@ def name_sources():
     by_name, unit_ko, npc_ko, p7 = {}, {}, {}, {}
     def add(jp, ko):
         jp, ko = (jp or '').strip(), (ko or '').strip()
-        # half-translated values (e.g. "가가라 사암 동굴・かすかな足跡" in older Memorial data) are not Korean
         if jp and ko and HANGUL.search(ko) and not LEFT_JP.search(ko) and jp not in by_name:
             by_name[jp] = ko
     for k, v in curated_map().items():
@@ -101,7 +84,6 @@ def name_sources():
             for row in csv.reader(f.open(encoding='utf-8-sig')):
                 if len(row) >= 2 and row[0] not in ('SRC_Name', 'jp'):
                     add(row[0], row[1])
-    # 화자 이름 추가 초벌 번역표. 위 출처에 없는 이름만 채운다(먼저 온 항목 우선).
     extra = ROOT / 'translations/names-ko/speaker_extra.csv'
     if extra.exists():
         for row in csv.reader(extra.open(encoding='utf-8')):

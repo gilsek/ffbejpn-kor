@@ -26,7 +26,6 @@ for tab in jp:
     if tab not in off: continue
     print('==',tab,'fields',list(jp[tab][0].keys())[:8])
     print(' sample',json.dumps(jp[tab][0],ensure_ascii=False)[:260])
-    # find id col: first col with all-unique values
     cols=list(jp[tab][0].keys()); idc=next((c for c in cols if len({str(r.get(c)) for r in jp[tab]})==len(jp[tab])),cols[0])
     a={str(r.get(idc)) for r in jp[tab]}; b={str(r.get(idc)) for r in off[tab]}
     new=sorted(a-b); print(' idcol',idc,'jp',len(a),'off',len(b),'jp-only',len(new),'off-only',len(b-a))

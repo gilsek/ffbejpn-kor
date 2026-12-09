@@ -1,32 +1,27 @@
-"""JP-only summon projection adjustments; installed by android_game.start."""
 
-# Extra tickets exposed alongside group 10020 so universal EX tickets and banner-matched collab/series
-# tickets (preserved from login bonuses instead of downgraded to generic rare tickets) work natively.
-# Mirrors `k_extra_tickets` in build/static_patch/src/jp_offline_gacha.c 1-to-1.
 EXTRA_TICKETS = {
-    # ticket_id: (item_type, item_id, min_rarity, allowed_banner_ids_or_None)
     10:   (23, 160,       '3', None),
     11:   (23, 170,       '4', None),
     12:   (23, 180,       '5', None),
-    9001: (20, 106224700, '3', frozenset({99920030})),  # SINoALICE
-    9002: (20, 106223500, '5', frozenset({99920024})),  # Xenogears
-    9003: (20, 106232020, '5', frozenset({99920037})),  # Dai no Daiboken (5*)
-    9011: (20, 106232010, '3', frozenset({99920037})),  # Dai no Daiboken (Pickup)
-    1516: (23, 10117,     '3', frozenset({99920006})),  # DQMSL
-    9004: (20, 106212250, '4', frozenset({99211010})),  # FFBE WOTV
-    9005: (20, 106223100, '5', frozenset({99210005})),  # FFV
-    9006: (20, 106212210, '5', frozenset({99210007})),  # FFVII
-    9007: (20, 106216600, '4', frozenset({99210007})),  # FFVII
-    9008: (20, 106216800, '4', frozenset({99210007})),  # FFVII
-    1048: (23, 10010,     '3', frozenset({99210008})),  # FFVIII
-    1616: (23, 10165,     '3', frozenset({99210008})),  # FFVIII
-    1109: (23, 10016,     '3', frozenset({99210009})),  # FFIX
-    1543: (23, 10125,     '3', frozenset({99210010})),  # FFX
-    1089: (23, 10014,     '3', frozenset({99210012})),  # FFXII
-    1032: (23, 10009,     '3', frozenset({99210013})),  # FFXIII
-    9009: (20, 106231620, '5', frozenset({99210013})),  # FFXIII
-    9010: (20, 106212660, '5', frozenset({99211003})),  # FF Type-0
-    1069: (23, 10012,     '3', frozenset({99211003})),  # FF Type-0
+    9001: (20, 106224700, '3', frozenset({99920030})),
+    9002: (20, 106223500, '5', frozenset({99920024})),
+    9003: (20, 106232020, '5', frozenset({99920037})),
+    9011: (20, 106232010, '3', frozenset({99920037})),
+    1516: (23, 10117,     '3', frozenset({99920006})),
+    9004: (20, 106212250, '4', frozenset({99211010})),
+    9005: (20, 106223100, '5', frozenset({99210005})),
+    9006: (20, 106212210, '5', frozenset({99210007})),
+    9007: (20, 106216600, '4', frozenset({99210007})),
+    9008: (20, 106216800, '4', frozenset({99210007})),
+    1048: (23, 10010,     '3', frozenset({99210008})),
+    1616: (23, 10165,     '3', frozenset({99210008})),
+    1109: (23, 10016,     '3', frozenset({99210009})),
+    1543: (23, 10125,     '3', frozenset({99210010})),
+    1089: (23, 10014,     '3', frozenset({99210012})),
+    1032: (23, 10009,     '3', frozenset({99210013})),
+    9009: (20, 106231620, '5', frozenset({99210013})),
+    9010: (20, 106212660, '5', frozenset({99211003})),
+    1069: (23, 10012,     '3', frozenset({99211003})),
 }
 
 PRESERVED_TICKET_ITEMS = frozenset(
@@ -35,8 +30,6 @@ PRESERVED_TICKET_ITEMS = frozenset(
 
 
 def normalize_ticket_rarity(rar):
-    """Normalize JP F_TICKET_MST.9fW0TePj weighted strings (e.g. '4:95000000,...#4:90000000,...')
-    to their minimum guaranteed base rarity integer string so int() casts in roll_gacha succeed."""
     s = str(rar if rar is not None else '').strip()
     if not s or s.isdigit():
         return s
@@ -70,7 +63,6 @@ def _default_gold_button(cost, draws):
 
 
 def _detail_button(cost, draws):
-    """Buttons sized 304x136 for GachaDetailScene (layout == 0), matching its price/icon geometry."""
     kind = str((cost or {}).get('kind') or ('free' if isinstance(cost, dict) else ''))
     if kind == 'friend_point':
         return 'gacha_btn_n2' if int(draws or 1) > 1 else 'gacha_btn_n'
@@ -89,8 +81,6 @@ def _detail_button(cost, draws):
 
 
 def normalize_banner_for_jp(banner, gacha):
-    """Route banners between GachaPayDetailScene (layout=1, preview stage + 626x184 banner + 204x96 gold buttons)
-    and GachaDetailScene (layout=0, 640x392 banner + 304x136 buttons) without mutating the input."""
     b = dict(banner)
     cost = b.get('cost')
     cost0 = cost[0] if isinstance(cost, list) and cost else (cost if isinstance(cost, dict) else {})
@@ -105,8 +95,6 @@ def normalize_banner_for_jp(banner, gacha):
     else:
         kind = 'free'
     if has_steps:
-        # 2 = new step-up (isNewStepUpGacha: full-screen bg from GachaDetailMst+0xf0 + 640x220 strip);
-        # an authored value (0 = old step-up, 640x420 banner slot) wins (2026-11-16 old-layout test).
         b['gacha_layout'] = int(banner.get('stepup_layout', 2))
         return b
     layout = 1 if (field_units and not has_boxes and kind in ('lapis', 'free')) else 0
@@ -134,12 +122,7 @@ def wire_type(banner, code, original):
         return 2
     if tab_group == 'collaborations':
         return 3
-    # JP has no GL Limited Time tab (50). Box type 7 is already a JP FREE type;
-    # changing it to 1 incorrectly moves coin-funded boxes onto the lapis tab.
     value = original(banner, code)
-    # GL's explicit tab='limited' wins over item costs in gacha_archive.wire_type.
-    # JP files ordinary ticket/coin/free/friend summons on its free tab. Preserve
-    # structural step, select/exchange and box codes so their native flows survive.
     costs = banner.get('cost')
     entries = costs if isinstance(costs, list) else [costs or {}]
     if (not banner.get('steps') and not banner.get('selection') and not banner.get('boxes')
@@ -153,7 +136,6 @@ STAR = {1: '★1', 2: '★2', 3: '★3', 4: '★4', 5: '★5', 6: '★6', 7: 'NV
 
 
 def _unit_mst_names():
-    """Lazily cache unit_id -> display name (F_UNIT_MST.G4L0YIB2) for runtime fallback."""
     global _UNIT_NAMES_MST
     if _UNIT_NAMES_MST is None:
         names = {}
@@ -195,7 +177,6 @@ def _unit_mst_names():
 
 
 def _unit_series_map():
-    """Lazily cache unit_id -> series_id (F_UNIT_MST.woghJa61) for owned-unit matching."""
     global _UNIT_SERIES
     if _UNIT_SERIES is None:
         series = {}
@@ -216,7 +197,6 @@ def _unit_series_map():
 
 
 def _owned_unit_sets():
-    """Return (owned_unit_ids, owned_series_ids) from the active player state."""
     owned_ids = set()
     owned_series = set()
     try:
@@ -246,7 +226,6 @@ def _owned_unit_sets():
 
 
 def rates_page(banner_id):
-    """Korean drop-rate page for the JP client's rate WebView (summons_list.php?SummonsId=<id>)."""
     import json as _json
     from html import escape
     from pathlib import Path as _Path
@@ -328,8 +307,6 @@ _UNIT_NAMES_MST = None
 
 
 def _install_rates_page():
-    """The JP client opens .../web/statics/summons_list.php?SummonsId=<id>; the Global engine only knows
-    /exvius/gacha-rates/<id>.html and answered 404 (blank rate screen, device log 2026-11-16 09:06)."""
     import re
     import sys
     import gacha_rates
@@ -349,13 +326,6 @@ def _install_rates_page():
 
 
 def _nvplus_pattern(res, ps, banner):
-    """Force the NV+ summon animation (JP pattern grade 8) when the TOP award is an NV+ unit.
-
-    The engine reports NV and NV+ with the same rarity (F_UNIT_MST `9fW0TePj` = 7 for both), so the
-    rarity alone cannot select the grade-8 pattern (`6228`/`6227`, ending in `gacha_r4_c4_nvplus`).
-    The NV+ flag is `F_UNIT_MST` `5Mgpv8hJ` (1 = NV, 2 = NV+). Only the highest award rarity counts:
-    an NV+ that is not the best pull must not upgrade the animation. Never raises.
-    """
     if not res:
         return res
     try:
@@ -384,13 +354,6 @@ def _nvplus_pattern(res, ps, banner):
 
 def install(gacha):
     original_units = gacha.gacha_field_units
-    # Season banners pose every top-rarity unit of the banner (user decision 2026-11-16); the engine's own
-    # one-unit limit stays for banners without preview_units.
-    # Brave Shift on the field: the client groups units by NV series (F_UNIT_MST JPW8Vs40 -> UnitMst+0x20c)
-    # and shift order (I3SKJ4q0 -> +0x214); BRAVE SHIFT steps the shown unit from order 0 to order 1
-    # (GachaPayDetailScene::onSceneVisible 0x1ad4cf4, UnitMstList::getNeoVisionShiftUnit 0x1c714e4). Posing
-    # the order-1 row (336000127 Alice/Half Nightmare) made it shift into itself, so pose the series' order-0
-    # row (336000117 Alice) and let the button reveal the other form. Repeats collapse to one page.
     try:
         import player_state
         unit_mst = player_state.unit_mst
@@ -418,10 +381,6 @@ def install(gacha):
             out.append(key)
         return out or [str(u) for u in ids[:1]]
     gacha.gacha_field_units = field_units
-    # GachaPayDetailScene::getUnitInfoList (0x1adeb94) runs parseSetUnitInfo and getBannerInfoList (0x1adec44) runs
-    # parseSetBannerInfo on BOTH detail rows (scene +0x5b0 single, +0x5b8 multi) into ONE vector each.
-    # Strip field units and bannerInfo from the secondary (11-summon) row so units don't repeat and the small
-    # detail banner stays at 1 static entry without swiping.
     original_detail_row = gacha._gacha_detail_row
 
     def detail_row(b, art, detail_id, *args, **kwargs):
@@ -446,8 +405,6 @@ def install(gacha):
     def jp_cost(cost, draws=1, item_id=0):
         wire = original_cost(cost, draws, item_id)
         if not wire and isinstance(cost, dict) and cost.get('kind', 'free') == 'free':
-            # JP Confirm treats an empty cost map as a ticket and dereferences a null ItemMst.
-            # A zero-lapis entry takes its valid lapis branch. Empty None cost (e.g. 60001 ticket-only) stays ''.
             return '50:1:0:1'
         if not wire and isinstance(cost, list) and cost and all(isinstance(c, dict) and c.get('kind', 'free') == 'free' for c in cost):
             return '50:1:0:1'
@@ -493,8 +450,6 @@ def install(gacha):
             ps.ticket_group_items = jp_ticket_group_items
         if hasattr(ps, 'PlayerState'):
             rare_ticket_ids = (50, 70, 210, 220, 230, 240, 250)
-            # 2026-11-17: dev-time refill (below 50 -> 99) disabled from 0.1.2 by user decision.
-            # Tickets already in a save are kept and spent normally.
             JP_RARE_TICKET_REFILL = False
 
             def _ensure_rare_tickets(player):
@@ -580,8 +535,6 @@ def install(gacha):
             ps.PlayerState.important_item_rows = jp_imp_rows
             ps.PlayerState.currency_groups = jp_cur_groups
             ps.PlayerState.roll_gacha = jp_roll_gacha
-            # Raid box summon (gacha_box.roll) draws through PlayerState.roll_gacha and then RE-derives
-            # pattern_id from the award rarity, dropping the NV+ grade for a box that hands one out.
             try:
                 import gacha_box as _gacha_box
                 _orig_box_roll = _gacha_box.roll
@@ -594,17 +547,10 @@ def install(gacha):
                 pass
     except Exception:
         pass
-    # Season x series banners (build/make_jp_season_banners.py, 2026-11-16).
     try:
         import player_state as ps
-        # The engine drops pool units without a row in the GLOBAL text table F_TEXT_UNITS_NAME (a nameless award
-        # crashed the Global client). The JP client names units from its own data, and 310 JP-only units (18 whole
-        # banners) have no Global row, so the filter must not apply here. Pools are validated against JP F_UNIT_MST
-        # by the generator.
         ps._only_named = lambda rows: rows
         import gacha_archive as ga
-        # A banner that states its own 'season' stays there: the Global collaboration detector also matches art
-        # names (WOTV) and would move series banners out of their season and re-sort the collaboration group.
         original_collab = ga._collaboration
         ga._collaboration = lambda banner: '' if banner.get('season') else original_collab(banner)
 
@@ -618,9 +564,6 @@ def install(gacha):
         ]
     except Exception as exc:  # noqa: BLE001
         print(f'JP: season banner patches NOT installed ({exc!r})', flush=True)
-    # Step-up moogle + balloon: GachaDetailScene::setStepUpLayout (0x1af8d1c) skips both when GachaMst+0x70
-    # (setExplainLong, wire 'VC9F3eJn' -- GachaMstResponse::readParam key order) is empty. The engine never sends
-    # it, so authored banners carry 'mog_message' and it is added to their GachaMst row (2026-11-16).
     try:
         original_groups = gacha.gacha_groups
 

@@ -1,11 +1,3 @@
-"""Story coverage for THIS app's archive: JP event text rows vs the Memorial Korean machine translation.
-
-For every CPK in the JP 11.0.0 archive (ffbejpdata), reads *_event_text.txt rows that contain Japanese and checks
-whether translations/chapter1-ko/gt_output/<scene>.json has the same row id with Korean.
-(translations/translation-gap/ did this against the Memorial 11.1.2 asset packs; this repeats it for 11.0.0.)
-
-usage: python -I tools/story_gap_audit.py [--archive D:/Downloads/ffbejpdata/ffbejpdata] [--out build/out/inventory]
-"""
 import argparse, collections, json, re, sys
 from pathlib import Path
 

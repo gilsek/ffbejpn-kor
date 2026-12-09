@@ -1,4 +1,3 @@
-"""Complete Chapter 1 Monster Translations (235 distinct monsters)"""
 
 CH1_MONSTER_TRANSLATIONS = {
     "ウェアラット": "웨어랫",

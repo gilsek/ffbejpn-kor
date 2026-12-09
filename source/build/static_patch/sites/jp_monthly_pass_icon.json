@@ -4,15 +4,11 @@
     "name": "monthly_pass_unmask",
     "offset": "0x164ea08",
     "expect": ["0x52800021"],
-    "words": ["0x52800001"],
-    "note": "HomeScene::setMonthlyPassIcon: pass false instead of true to SpriteButton::setButtonMask(bool) so the active Monthly Pass icon renders at full brightness instead of dimmed/disabled"
-  },
+    "words": ["0x52800001"]  },
   {
     "kind": "patch",
     "name": "monthly_pass_open_webview",
     "offset": "0x1a296f8",
     "expect": ["0xd10203ff", "0xf9002bf5"],
-    "words": ["0x5284e0e1", "0x17f08623"],
-    "note": "GameScene::pushEndOfMonthlyPass: mov w1, #9991; b HomeScene::pushInformationScene(int) so tapping the Home Monthly Pass icon opens our Korean Monthly Pass status/benefits WebView"
-  }
+    "words": ["0x5284e0e1", "0x17f08623"]  }
 ]

@@ -1,4 +1,3 @@
-"""OCR 미연결 후보를 현재 APK 원본 픽셀과 대조한다. 미번역 확정 집계가 아니다."""
 import argparse
 from collections import Counter
 import io

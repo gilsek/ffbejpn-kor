@@ -1,15 +1,9 @@
-"""Tests for build/engine_overlay/jp_battle_growth.py.
-
-Runs the engine modules in-process against the JP decoded masters and a fake live player.
-Run:  python -I -X utf8 build/test_jp_battle_growth.py   (PYTHONIOENCODING=utf-8)
-"""
 import copy
 import json
 import os
 import site
 import sys
 
-# `python -I` hides the user site, where the engine's PyYAML lives; the test needs it.
 sys.path.append(site.getusersitepackages())
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -61,7 +55,6 @@ def player():
 
 def fresh_player():
     ffbe_state.State.player = player_state.PlayerState(player_state.default_state(), mode='live')
-    # Start with an empty party so tests control exact party members.
     ffbe_state.State.player.data['roster'] = []
     ffbe_state.State.player.data['party']['decks'][0]['members'] = []
     return ffbe_state.State.player
@@ -89,7 +82,6 @@ def add_unit(master_id, iid, level=1, tmr=None, stmr=None, lb_level=1, lb_exp=0)
     return u
 
 
-# --- 1. install idempotency & _lv_half compatibility ------------------------------------------------
 bg.install(None)
 wrapped_credit = fb._credit_mission_rewards
 wrapped_lv_half = fb._lv_half
@@ -101,10 +93,9 @@ check(
     repr(fb._lv_half(3, 120, [100, 20, 30, 25, 15, 18], 2, 45)),
 )
 
-# --- 2. lb_exp_for_mission & give_unit_lb -----------------------------------------------------------
-normal_mission = player_state.mission_row('1110405')   # cost 15, waves 1
-raid_mission = player_state.mission_row('7220101')     # subtype 2, cost kind 1, cost 1
-eg_mission = player_state.mission_row('7860101')       # subtype 6
+normal_mission = player_state.mission_row('1110405')
+raid_mission = player_state.mission_row('7220101')
+eg_mission = player_state.mission_row('7860101')
 
 check('lb_exp normal: NRG * 100', bg.lb_exp_for_mission(normal_mission) == 1500, repr(bg.lb_exp_for_mission(normal_mission)))
 check('lb_exp raid: orb * 250', bg.lb_exp_for_mission(raid_mission) == 250, repr(bg.lb_exp_for_mission(raid_mission)))
@@ -112,13 +103,12 @@ check('lb_exp equip grow: 125', bg.lb_exp_for_mission(eg_mission) == 125, repr(b
 check('lb_exp None: 0', bg.lb_exp_for_mission(None) == 0)
 
 fresh_player()
-u_lb = add_unit('100000115', 910000001, lb_level=1, lb_exp=0)  # max_lb=20, step 2=1450
+u_lb = add_unit('100000115', 910000001, lb_level=1, lb_exp=0)
 used = bg.give_unit_lb(u_lb, 1500)
 check('give_unit_lb: used=1500', used == 1500, repr(used))
 check('give_unit_lb: leveled 1->2 exp=50', u_lb['lb_level'] == 2 and u_lb['lb_exp'] == 50,
       repr((u_lb['lb_level'], u_lb['lb_exp'])))
 
-# Cap at max_lb -> lb_exp must become 0 and overflow not used.
 u_lb_cap = add_unit('100000115', 910000002, lb_level=19, lb_exp=0)
 steps = bg._lb_steps(str(player_state.limit_burst('100000115')['PR2HIc71']))
 need_20 = steps[20]
@@ -128,9 +118,8 @@ check('give_unit_lb cap: max_lb=20, lb_exp=0', u_lb_cap['lb_level'] == 20 and u_
       repr((u_lb_cap['lb_level'], u_lb_cap['lb_exp'])))
 check('give_unit_lb already max: used=0', bg.give_unit_lb(u_lb_cap, 500) == 0 and u_lb_cap['lb_exp'] == 0)
 
-# --- 3. gain_unit_trust -----------------------------------------------------------------------------
 fresh_player()
-u_tmr = add_unit('100000115', 910000010, tmr=0)  # ordinary unit, no STMR
+u_tmr = add_unit('100000115', 910000010, tmr=0)
 add, rw = bg.gain_unit_trust(player(), u_tmr, rng=FakeRng([0.29]))
 check('gain_unit_trust <0.30: +10 points', add == 10 and u_tmr['affinity_points'] == ['10', ''] and rw == [],
       repr((add, u_tmr['affinity_points'], rw)))
@@ -147,11 +136,10 @@ u_mog = add_unit('904000101', 910000012, tmr=0)
 add, rw = bg.gain_unit_trust(player(), u_mog, rng=FakeRng([0.0]))
 check('gain_unit_trust moogle: ignored', add == 0 and u_mog['affinity_points'] == ['0', ''])
 
-# --- 4. TMR 100% reward grant once ------------------------------------------------------------------
 fresh_player()
 player().data.setdefault('inventory', {})['equipment'] = []
 player().data.setdefault('inventory', {})['items'] = []
-u_990 = add_unit('100000115', 910000020, tmr=990)  # TMR = 21:303002800:1
+u_990 = add_unit('100000115', 910000020, tmr=990)
 eq_before = sum(int(r.get('count', 0)) for r in player().data['inventory']['equipment'] if str(r.get('item_id')) == '303002800')
 add, rw = bg.gain_unit_trust(player(), u_990, rng=FakeRng([0.10]))
 eq_after = sum(int(r.get('count', 0)) for r in player().data['inventory']['equipment'] if str(r.get('item_id')) == '303002800')
@@ -162,13 +150,11 @@ check('TMR 990->1000: equip credited', eq_after == eq_before + 1, repr((eq_befor
 check('TMR 990->1000: claimed key saved', '0:21:303002800:1' in (u_990.get('affinity_reward_claimed') or []),
       repr(u_990.get('affinity_reward_claimed')))
 
-# Even if points are manually dropped and re-reached, claimed prevents duplicate grant.
 u_990['affinity_points'] = ['990', '']
 add2, rw2 = bg.gain_unit_trust(player(), u_990, rng=FakeRng([0.10]))
 eq_after2 = sum(int(r.get('count', 0)) for r in player().data['inventory']['equipment'] if str(r.get('item_id')) == '303002800')
 check('TMR reclaim: no duplicate reward', add2 == 10 and rw2 == [] and eq_after2 == eq_after)
 
-# Materia TMR (unit 100000317 -> 22:504204590:1)
 u_mat = add_unit('100000317', 910000021, tmr=990, stmr=500)
 mat_before = player().item_count(22, 504204590)
 add_m, rw_m = bg.gain_unit_trust(player(), u_mat, rng=FakeRng([0.05]))
@@ -177,7 +163,6 @@ check('Materia TMR 990->1000: credited & STMR kept',
       add_m == 10 and u_mat['affinity_points'] == ['1000', '500'] and mat_after == mat_before + 1 and len(rw_m) == 1,
       repr((add_m, u_mat['affinity_points'], mat_before, mat_after, rw_m)))
 
-# --- 5. Trust bonus drop ----------------------------------------------------------------------------
 fresh_player()
 u_b0 = add_unit('100000115', 910000030, tmr=0)
 u_b1 = add_unit('100000115', 910000031, tmr=1000)
@@ -195,17 +180,11 @@ check('add_bonus_drop: item granted +2', bonus_rw == {'kind': 20, 'id': 10100010
 check('add_bonus_drop: 09HRWXDf doubled', spec_drop['09HRWXDf'][0]['xF9Sr1a6'] == '20:101000100:4',
       repr(spec_drop['09HRWXDf'][0]))
 
-# --- 6. credit_mission_rewards integration (Qic38SuC, A90DrNfp, bonus drop, max-level) ------------
 fresh_player()
 u1 = add_unit('100000115', 910000040, level=1, tmr=20, lb_level=1, lb_exp=0)
-u2 = add_unit('100000317', 910000041, level=120, tmr=1000, stmr=450, lb_level=1, lb_exp=0)  # max_lv=120
+u2 = add_unit('100000317', 910000041, level=120, tmr=1000, stmr=450, lb_level=1, lb_exp=0)
 set_party(u1, u2)
 
-# Mission 1110405: cost=15 -> LB EXP 1500.
-# RNG sequence per MissionEnd:
-#   u1 gain_unit_trust: 0.10 (< 0.30 -> +10 TMR: 20 -> 30)
-#   u2 gain_unit_trust: skipped (already tmr=1000, no rng consumed)
-#   add_bonus_drop:     0.05 (< 0.103 -> extra 20:101000100:1)
 bg._RNG = FakeRng([0.10, 0.05], pick=0)
 exvius_repeat.begin_attempt(player(), '1110405')
 req_body = {
@@ -250,7 +229,6 @@ check('integration bonus drop: bag +2 (1 normal + 1 bonus) & csv doubled',
       repr((bag_before, bag_after, res_row.get('xF9Sr1a6'))))
 check('integration B71MekS8 present for projection', 'B71MekS8' in reply, repr(sorted(reply.keys())))
 
-# Case B: zero unit EXP (S4U09svH=0), LB/TMR still write Qic38SuC & A90DrNfp with f12=0.
 fresh_player()
 u3 = add_unit('100000115', 910000050, level=1, tmr=0, lb_level=1, lb_exp=0)
 set_party(u3)
@@ -269,14 +247,12 @@ check('zero-exp: Qic38SuC written with f12=0, f9 0->10, LB updated',
       repr((u3_b[9:13], u3_a[9:13])))
 check('zero-exp: A90DrNfp written', row0.get('A90DrNfp') == '910000050:1500', repr(row0.get('A90DrNfp')))
 
-# --- 7. Duplicate MissionEnd guard (no new begin_attempt) -------------------------------------------
 snap_before_dup = copy.deepcopy(player().data)
 bg._RNG = FakeRng([0.0, 0.0])
 reply_dup = fb.credit_mission_rewards(req_zero_exp, {'09HRWXDf': [{}]})
 check('duplicate MissionEnd: state unchanged', player().data == snap_before_dup)
 check('duplicate MissionEnd: no Qic38SuC added', 'Qic38SuC' not in reply_dup['09HRWXDf'][0], repr(reply_dup))
 
-# --- summary ----------------------------------------------------------------------------------------
 failed = [name for name, ok, _ in RESULTS if not ok]
 print('\n%d/%d passed' % (len(RESULTS) - len(failed), len(RESULTS)))
 if failed:

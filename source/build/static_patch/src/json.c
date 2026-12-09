@@ -1,5 +1,3 @@
-// Minimal JSON reader for the static patch shim (no external libraries).
-// Arrays/objects keep insertion order; keys are looked up with a linear scan.
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,12 +7,12 @@
 
 struct exvkr_json {
   int type;
-  double num;      // EXVKR_JNUM value, 0/1 for EXVKR_JBOOL
-  char *str;       // EXVKR_JSTR text (malloc'd, NUL-terminated)
+  double num;
+  char *str;
   int len;
   int cap;
   exvkr_json **items;
-  char **keys;     // objects only
+  char **keys;
 };
 
 static exvkr_json *node_new(int type) {
@@ -98,7 +96,6 @@ static int hex4(const char **pp, unsigned *out) {
   return 1;
 }
 
-// "..." -> malloc'd UTF-8; NULL on syntax error.
 static char *parse_string(jparser *ps) {
   const char *p = ps->p;
   if (*p != '"') return NULL;
@@ -129,8 +126,8 @@ static char *parse_string(jparser *ps) {
           unsigned hi;
           p++;
           if (!hex4(&p, &hi)) goto fail;
-          if (hi >= 0xDC00 && hi <= 0xDFFF) goto fail;  // stray low surrogate
-          if (hi >= 0xD800 && hi <= 0xDBFF) {           // high surrogate: need its pair
+          if (hi >= 0xDC00 && hi <= 0xDFFF) goto fail;
+          if (hi >= 0xD800 && hi <= 0xDBFF) {
             unsigned lo;
             if (p[0] != '\\' || p[1] != 'u') goto fail;
             p += 2;
@@ -138,7 +135,7 @@ static char *parse_string(jparser *ps) {
             if (lo < 0xDC00 || lo > 0xDFFF) goto fail;
             hi = 0x10000u + ((hi - 0xD800u) << 10) + (lo - 0xDC00u);
           }
-          if (hi == 0) goto fail;  // we return C strings; embedded NUL is not representable
+          if (hi == 0) goto fail;
           if (!str_grow(&out, &cap, n + 4)) goto fail;
           n += (size_t)utf8_encode(out + n, hi);
           continue;
@@ -160,7 +157,6 @@ fail:
   return NULL;
 }
 
-// Validates the JSON number grammar; returns the end pointer or NULL.
 static const char *num_end(const char *p) {
   if (*p == '-') p++;
   if (*p == '0') {

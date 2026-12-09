@@ -1,18 +1,3 @@
-"""추가 증분 데이터 팩(rev5 data-013, rev6 data-014 등) 산출물 검사기.
-
-기준선 latest.json 의 기존 packs 는 그대로이고 새 팩 하나만 덧붙었는지, zip 내용이
-ui_ko manifest, 최신 기준선 index.txt, --extra-file, --extra-dir/--extra-dir-replace 와
-모두 sha256 단위로 일치하는지 확인한다.
-
-사용 예:
-  python -I -X utf8 build/verify_extra_pack.py \
-      --base D:/Release/ffbejpn-kor/data/latest.json \
-      --new build/out/release/rev6/latest.json \
-      --pack build/out/release/rev6/jpkr-data-014.zip \
-      --ui-manifest build/out/release/rev6/data-014_ui_manifest.json \
-      --extra-dir-replace static/client/files/ko/vortex_banner=translations/banners-ko/vortex_banner_ko \
-      --app-update --allow-min-app-bump
-"""
 
 import argparse
 import re
@@ -63,7 +48,6 @@ def sha256_bytes(body):
 
 
 def find_base_index(base_manifest, failures, base_zip=None, min_lines=1):
-    """기준선의 최신 ui_ko/index.txt. packs 를 뒤(최신)에서부터 순회해 기준선 sha 일치 + min_lines 이상만 채택."""
     packs = base_manifest.get('packs') or []
     pack_sha_by_name = {
         str(p.get('url', '')).rsplit('/', 1)[-1]: p.get('sha256')
@@ -146,7 +130,6 @@ def load_base_pack_names(base_manifest):
 
 
 def expand_extra_dirs(specs, failures, expect_existing=False, base_names=None):
-    """<zip_prefix>=<local_dir> 목록을 {zip_entry_name: local_path} 맵으로 전개한다."""
     out = {}
     flag_name = '--extra-dir-replace' if expect_existing else '--extra-dir'
     for spec in specs or []:
@@ -228,11 +211,9 @@ def main():
     base_packs = base.get('packs') or []
     new_packs = new.get('packs') or []
 
-    # (a) 기준선 packs 가 완전히 그대로인지.
     if new_packs[:len(base_packs)] != base_packs:
         failures.append('(a) 기준선 packs 가 그대로 유지되지 않았습니다')
 
-    # (b) 팩이 정확히 하나만 늘었는지.
     if len(new_packs) != len(base_packs) + 1:
         failures.append(f'(b) 팩 수 불일치: {len(new_packs)} != {len(base_packs)} + 1')
 
@@ -240,7 +221,6 @@ def main():
     if not extra:
         failures.append('(b) 새 팩 항목이 없습니다')
 
-    # (c) zip 파일 크기·sha256.
     if extra:
         if not args.pack.is_file():
             failures.append(f'(c) 팩 파일이 없습니다: {args.pack}')
@@ -254,18 +234,17 @@ def main():
             if args.pack.name != str(extra.get('url', '')).rsplit('/', 1)[-1]:
                 failures.append(f'(c) url 파일명이 팩 이름과 다릅니다: {extra.get("url")}')
 
-    # (d) zip 엔트리 수·경로·index.txt·추가 파일/디렉터리 sha256.
     has_ui_ko = bool(ui_manifest)
     base_lines, base_source = (None, None)
     if has_ui_ko:
         min_base_lines = (int(args.expected_base_index_lines) if args.expected_base_index_lines is not None
                           else (REV5_MIN_BASE_INDEX_LINES if int(base.get('revision') or 0) >= 5 else 1))
         base_lines, base_source = find_base_index(base, failures, args.base_zip, min_lines=min_base_lines)
-    expected_ui_entries = (len(ui_manifest) + 1) if has_ui_ko else 0  # PNGs + ui_ko/index.txt
+    expected_ui_entries = (len(ui_manifest) + 1) if has_ui_ko else 0
     expected_total_entries = expected_ui_entries + len(all_extra_map)
     expected_new_files_delta = expected_ui_entries + len(extra_dir_new)
 
-    ui_entries = {}  # bare filename -> sha256
+    ui_entries = {}
     index_lines_count = 0
     if args.pack.is_file():
         try:
@@ -328,7 +307,6 @@ def main():
         except (OSError, zipfile.BadZipFile) as exc:
             failures.append(f'(d) zip 을 열지 못했습니다: {exc}')
 
-    # (e) ui_ko PNG 전수 sha256 대조 (ui_ko/ 접두사 제거 후 정확히 매칭).
     if has_ui_ko:
         manifest_names = set(str(key) for key in ui_manifest)
         pack_names = set(ui_entries.keys())
@@ -344,7 +322,6 @@ def main():
         if mismatch:
             failures.append(f'(e) PNG sha256 불일치 {len(mismatch)}장: {mismatch[:5]}')
 
-    # (f) revision·minAppVersionCode·app/iosApp.
     base_revision = base.get('revision')
     if new.get('revision') != (base_revision + 1 if isinstance(base_revision, int) else None):
         failures.append(f'(f) revision {new.get("revision")} != 기준선 {base_revision} + 1')
@@ -375,7 +352,6 @@ def main():
     if not re.fullmatch(r'\d{4}\.\d{2}\.\d{2}\.' + str(new.get('revision')), str(new.get('version', ''))):
         failures.append(f'(f) version 형식이 다릅니다: {new.get("version")}')
 
-    # 파생 값 일관성.
     if extra:
         if new.get('files') != base.get('files', 0) + expected_new_files_delta:
             failures.append(f'files {new.get("files")} != 기준선 {base.get("files")} + {expected_new_files_delta}')

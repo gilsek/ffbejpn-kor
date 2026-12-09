@@ -40,6 +40,11 @@
     "kind": "replace"
   },
   {
+    "handler": "qol_shop_buy_max",
+    "symbol": "_ZN16StoreCommonScene17getMaxPurchaseNumEiiii",
+    "kind": "replace"
+  },
+  {
     "handler": "qol_bs_cutin_touch_ended",
     "symbol": "_ZN31LibraryUnitBraveShiftCutinScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE",
     "kind": "replace"

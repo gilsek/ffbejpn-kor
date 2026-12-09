@@ -1,19 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v5 2단계 — Nano Banana(gemini-nano-banana-2.1)로 그림 전체를 다시 그린다 (Batch API).
-
-  python -I -X utf8 pipeline/v5_nb.py [--names a,b]
-
-v4와 다른 점
-  - 상자에 잘라 붙이지 않는다. 모델이 돌려준 그림 전체를 원본 크기로 줄여 최종본으로 쓴다.
-  - 지시문이 엄격하다: 주어진 한국어를 그대로, 일본어 줄보다 길지 않게, 기울기·회전·색·외곽선·
-    그림자·굵기를 바꾸지 말고, 일본어가 있던 자리에 같은 각도로 놓는다.
-  - 상자 좌표는 참고용으로만 준다.
-
-입력: popup_dec/<name>.png, work/v5/trans/<name>.json, work/boxes
-출력: work/v5/nb_raw/<name>.png, 재생성은 work/v5/nb_raw/<name>_r1.png
-상한 24회(첫 생성 12 + 재생성 12): work/v5/nb_counter.json
-**이미 있는 nb_raw 는 절대 다시 만들지 않는다.**
-"""
 import argparse
 import sys
 from pathlib import Path
@@ -155,7 +140,6 @@ def regen_used():
 
 
 def regen_batch(items):
-    """items: [(name, corrections)]. 재생성은 장당 1회(_r1 캐시), 전체 12회까지."""
     cap = max(0, min(12, C.nb_remaining()))
     if cap <= 0:
         C.log('  ! 재생성 상한 소진 — 건너뜀')

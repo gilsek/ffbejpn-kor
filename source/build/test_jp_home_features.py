@@ -1,4 +1,3 @@
-"""Unit tests for jp_home_features.py and Monthly Pass SP Login Bonus (2001/2002)."""
 import os
 import sys
 import types
@@ -35,13 +34,11 @@ class TestJpHomeFeatures(unittest.TestCase):
         self.assertEqual(mp1['continues'], 1)
         self.assertTrue(p.dirty)
 
-        # Before expiry: unchanged
         p.dirty = False
         mp2 = self.hf.ensure_monthly_pass(p, now=t0 + 86400)
         self.assertEqual(mp2['continues'], 1)
         self.assertFalse(p.dirty)
 
-        # At/after expiry: auto-renew + increment continues
         t1 = t0 + 30 * 86400
         mp3 = self.hf.ensure_monthly_pass(p, now=t1)
         self.assertEqual(mp3['start_ts'], t1)
@@ -104,7 +101,6 @@ class TestJpHomeFeatures(unittest.TestCase):
             self.assertEqual(notices['9991']['oIra47LK'], '1')
             self.assertIn('monthly_pass.html', notices['9991']['1X65WPLU'])
 
-            # Prepends 2512 & 2008 before existing Gate gXrD1h58 areas without dropping 954/961
             gate_out = cs.reply_pipeline(
                 {'gXrD1h58': [{'uv60hgDW': '954', 'RdV4nK8w': '0'}, {'uv60hgDW': '961', 'RdV4nK8w': '1'}]},
                 'X07iYtp5',
@@ -115,7 +111,6 @@ class TestJpHomeFeatures(unittest.TestCase):
                 for k in ('BGFw7qi4', '2oL4dNFy', 'uwHx3jk0', 'XY5ZfS0w', '0dh7yRIN'):
                     self.assertEqual(r.get(k), self.hf.OPEN_UNTIL, f'unexpected {k}')
 
-            # Normalizes ParadeEntryRequest (Q46YTgWo) RdV4nK8w and ranking/period dates
             entry_out = cs.reply_pipeline(
                 {'gXrD1h58': [{'uv60hgDW': '2502', 'RdV4nK8w': '1'}]},
                 'Q46YTgWo',
@@ -158,17 +153,14 @@ class TestJpHomeFeatures(unittest.TestCase):
         banners = jlb._assign_sp_banners(slots)
         self.assertEqual(banners[-1], 'login_top_banner_monthly.png')
 
-        # Same calendar day reconnect advances Monthly Pass day +1
         _, slots_same = jlb._advance_sp_slots(None, p, block, 20261121, 2, pool)
         mp_same = [s for s in slots_same if s['slot'] == jlb.MONTHLY_PASS_SP_SLOT][0]
         self.assertEqual(mp_same['day'], 2)
 
-        # Next calendar day advances to day 3
         _, slots_next = jlb._advance_sp_slots(None, p, block, 20261122, 3, pool)
         mp_next = [s for s in slots_next if s['slot'] == jlb.MONTHLY_PASS_SP_SLOT][0]
         self.assertEqual(mp_next['day'], 3)
 
-        # 30-day completion auto-resets to day 1 on alternate pass (2002 -> 2001) and renews jp_monthly_pass
         mp_next['day'] = 30
         block['sp_slots'] = [mp_next]
         prev_cont = p.data['jp_monthly_pass']['continues']
@@ -178,7 +170,6 @@ class TestJpHomeFeatures(unittest.TestCase):
         self.assertEqual(mp_wrap['day'], 1)
         self.assertEqual(p.data['jp_monthly_pass']['continues'], prev_cont + 1)
 
-        # Monthly Pass WebView page & ?reset_mp=1
         import jp_webviews as jwv
         html = jwv.render_webview('/lapis/content/monthly_pass.html', '', player=p)
         self.assertIn('먼슬리 패스 현황 및 혜택', html)
@@ -265,18 +256,15 @@ class TestJpHomeFeatures(unittest.TestCase):
         self.assertEqual((sid0, idx0, total), ('70001', 0, 46))
         self.assertEqual(end0, t0 + jeg.SEASON_DURATION_SECONDS)
 
-        # After 7 days -> auto-advance to 70003
         sid1, idx1, _, _, _ = jeg.ensure_season(ps, p, now=t0 + jeg.SEASON_DURATION_SECONDS)
         self.assertEqual((sid1, idx1), ('70003', 1))
 
-        # Manual advance -> 70004 and resets points/claimed
         jeg.eg_state(p)['points'] = 999999
         sid2, idx2, _, _, _ = jeg.advance_season(ps, p, now=t0 + 10)
         self.assertEqual((sid2, idx2), ('70004', 2))
         self.assertEqual(jeg.eg_state(p)['points'], 0)
         self.assertEqual(jeg.eg_state(p)['claimed_rewards'], [])
 
-        # Claiming all 62 tiers auto-advances to 70005
         jeg.eg_state(p)['points'] = 10_000_000
         jeg.credit_point_rewards(ps, p)
         self.assertEqual(jeg.eg_state(p)['season_id'], '70005')
@@ -289,7 +277,6 @@ class TestJpHomeFeatures(unittest.TestCase):
         self.assertIn('300,000 길', html)
         self.assertNotIn('30:300000', html)
 
-        # Verify ?reset_season=1 returns HTTP 200 directly with switched banner (no 302 redirect)
         import io
         class _FakeHandler:
             def __init__(self, path):

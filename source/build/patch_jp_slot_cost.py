@@ -1,13 +1,3 @@
-"""Patch slot expansion cost (F_SHOP_MST IDs 10..15) from 100 to 10 Lapis.
-
-Updates both:
-  - build/out/ko_names/mst_ko/Ver41_1ks9q4Pj.dat (PKCS#7 padded AES-CBC)
-  - build/out/jp_offline/engine/static/mst_decoded/F_SHOP_MST.ndjson
-and verifies decryption round-trip + PKCS#7 padding.
-
-Usage:
-    python -I -X utf8 build/patch_jp_slot_cost.py
-"""
 import hashlib
 import json
 import sys

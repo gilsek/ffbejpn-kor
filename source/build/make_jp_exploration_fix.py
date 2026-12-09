@@ -1,14 +1,3 @@
-"""Generate build/engine_overlay/jp_exploration_fix.json from JP CPKs and master tables.
-
-Scans all `.cpk` map/event binaries linked to exploration missions (`F_MISSION_MST.Y4VoF8yu == 2`)
-for:
-  1. Field treasure chest opcodes (`H`/`M`, 0x48/0x4d) matching `content/field_treasures.json`.
-  2. Scripted ScenarioBattle opcodes (`G`, 0x47) mapped via `responses.json[29JRaDbd][YjHhvN65]`
-     and verified against `F_BATTLE_GROUP_MST.tsv`.
-
-Usage:
-    python -I -X utf8 build/make_jp_exploration_fix.py
-"""
 import io
 import json
 import re
@@ -46,7 +35,6 @@ def _read_battle_tsv(name, app):
 
 
 def load_battle_groups(app):
-    """Return battle group IDs whose rows all reference parts present in both F_MONSTER_PARTS_MST and F_MONSTER_MST."""
     parts_ok = {c[0] for c in _read_battle_tsv('F_MONSTER_PARTS_MST.tsv', app) if c and c[0].isdigit()}
     mons_ok = {c[0] for c in _read_battle_tsv('F_MONSTER_MST.tsv', app) if c and c[0].isdigit()}
     valid_parts = parts_ok & mons_ok
@@ -160,8 +148,6 @@ def main():
         if str(r.get('Y4VoF8yu')) == '2'
     }
 
-    # Index CPK resources already known for each mission from field_treasures.json (covers Season 1-3 story map.bin files
-    # like 111010600, 550450500, 550712200 whose dungeon ID != CPK prefix).
     cat_res_by_mid = {}
     for row in ft_list:
         res_stems = [str(x).replace('.cpk', '') for x in (row.get('resources') or []) if x]
@@ -190,7 +176,6 @@ def main():
             for r in res_map.get(rid, []):
                 own_stems.add(r['pJ56sAEo'][:-4])
 
-        # Also check F_MAP_EVENT_MST rows explicitly keyed by mission ID or dungeon ID.
         me_stems = set()
         dun = str(m.get('U9iHsau3') or '')
         for key in {k for k in (mid, dun) if k}:
@@ -201,8 +186,6 @@ def main():
                     for res in res_map.get(rid, []):
                         me_stems.add(res['pJ56sAEo'][:-4])
 
-        # Check shared map CPKs (<dun>0100.cpk, <mid[:6]>0100.cpk, <mid>00.cpk) for non-story-1xx dungeons
-        # (111060100.cpk is an anniversary map, whereas Gran­shelt Underground 11106 uses 111010600.cpk).
         shared_map_stems = set()
         if not mid.startswith('1'):
             for prefix in {k for k in (dun + '01', mid[:6] + '01', mid) if k}:
@@ -216,8 +199,6 @@ def main():
                 if _keep_tid_for_mission(tid, ft_cat[tid], mid, all_mission_ids):
                     tids.add(tid)
 
-        # Shared map.bin CPKs: keep scenario groups unconditionally, and keep chests
-        # if they belong to this mission/dungeon prefix or if own event CPKs had none.
         for stem in sorted(shared_map_stems - own_stems - me_stems):
             t, sb = scan_cpk(stem, ft_cat, sb_map, valid_bgs, scan_cache)
             sbids.update(sb)
@@ -236,8 +217,6 @@ def main():
         if tids:
             stem_treasures[stem] = tids
 
-    # Check if any existing tagged chests in ft_cat should not be dropped when resolving,
-    # keeping only what CPK scans actually proved.
     out = {
         'mission_treasures': mission_treasures,
         'stem_treasures': stem_treasures,

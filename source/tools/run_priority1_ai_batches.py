@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Batch Priority 1 AI grid pipeline: prepare 16 font-size-locked grids and slice outputs."""
 
 from __future__ import annotations
 
@@ -30,8 +29,6 @@ ARTIFACT_DIR = Path(
     r"C:\Users\USER\.gemini\antigravity\brain\af0e94c4-9f1d-4fec-9bee-6455d436e2b0"
 )
 
-# Summon tabs are FFBE / FF SERIES / COLLAB (build/make_stepup_tab_label.py, user decision 2026-11-16).
-# The AI grid slices must not overwrite them with the JP meaning (유료/무료/교환소).
 PROTECTED_LABELS = {
     "gacha_tab_pay_1.png", "gacha_tab_pay_2.png",
     "gacha_tab_free_1.png", "gacha_tab_free_2.png",
@@ -92,9 +89,8 @@ ALREADY_DONE_12 = {
     "quest_button_mission_details1.png",
 }
 
-# Series font height overrides (native JP pixel height) so sibling states/tabs share identical font scale
 SERIES_HEIGHT_OVERRIDE: list[tuple[str, int]] = [
-    ("achieve_tab_", 19),   # _1=19..20, _2=17..19 -> keep consistent
+    ("achieve_tab_", 19),
     ("battle_multipleparty_tab_", 20),
     ("gacha_tab_", 20),
     ("quest_tab_raid_", 20),
@@ -146,7 +142,6 @@ SERIES_HEIGHT_OVERRIDE: list[tuple[str, int]] = [
     ("quest_ev_btn_party_or", 20),
 ]
 
-# Translation normalization overrides for 2-line / compact fit on small badges
 KO_OVERRIDE: dict[str, str] = {
     "ability_bonus.png": "어빌리티\nBONUS!",
     "friend_bonus.png": "친구\nBONUS!",
@@ -180,7 +175,6 @@ KO_OVERRIDE: dict[str, str] = {
 }
 
 SHEET_SPECS: list[tuple[str, int, int, str, list[str]]] = [
-    # Group 1: s21 effect / glow / bar items (56 items, 4 sheets)
     (
         "p1_s21_01", 4, 4, "s21",
         [
@@ -229,7 +223,6 @@ SHEET_SPECS: list[tuple[str, int, int, str, list[str]]] = [
             "colo_nextpoint.png", "eg_getcoin.png",
         ],
     ),
-    # Group 2: ctab (92 items, 6 sheets)
     (
         "p1_ctab_01", 2, 7, "ctab",
         [
@@ -306,7 +299,6 @@ SHEET_SPECS: list[tuple[str, int, int, str, list[str]]] = [
             "unit_tab_trustcoin_transform_1.png", "unit_tab_trustcoin_transform_2.png",
         ],
     ),
-    # Group 3: bbaked (90 items, 6 sheets)
     (
         "p1_bbaked_01", 4, 4, "bbaked",
         [
@@ -440,7 +432,6 @@ def update_manifest_file(manifest: dict, name: str, path: Path, translation: str
 def prepare_all() -> None:
     catalog, cat_by_name, manifest, ocr_by_name, unit_rev = R.load_lookups()
 
-    # 1a. Restore 31 plain white/cyan items in s21 from step5_flat_backup
     restored_plain = 0
     for fn in sorted(PLAIN_31_IN_S21):
         src = FLAT_BACKUP_DIR / fn
@@ -457,7 +448,6 @@ def prepare_all() -> None:
         )
         restored_plain += 1
 
-    # 1b. Copy the 12 verified AI grid test sprites into labels/
     copied_12 = 0
     for fn in sorted(ALREADY_DONE_12):
         src = SLICED_TEST_DIR / fn
@@ -477,7 +467,6 @@ def prepare_all() -> None:
     MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Restored {restored_plain} plain s21 items + installed {copied_12} test sprites into labels/.")
 
-    # 2. Build all 16 Priority 1 grid sheets
     P1_GRIDS_DIR.mkdir(parents=True, exist_ok=True)
     all_seen: list[str] = []
     for sheet_id, cols, rows, grp, items in SHEET_SPECS:
@@ -609,7 +598,6 @@ def _extract_ability_orb_button(
     jp: Image.Image,
     bg_med: np.ndarray,
 ) -> Image.Image:
-    """Keep round JP orb emblem at 1:1 and composite unclipped wide bottom caption."""
     px, py, nw, nh = paste_box_rel
     ch, cw = cell_rgb.shape[:2]
     jp_w, jp_h = jp.size
@@ -642,7 +630,6 @@ def _extract_ability_orb_button(
 
 
 def _render_violet_slot_badge(fn: str, jp: Image.Image) -> Image.Image:
-    """Keep JP violet panel 1:1 and draw crisp native Korean badge text."""
     arr = np.array(jp.convert("RGBA"))
     sub = arr[13:27, 244:286]
     ym = (sub[:, :, 0] > 150) & (sub[:, :, 1] > 140) & (sub[:, :, 2] < 130)
@@ -662,7 +649,6 @@ def _render_violet_slot_badge(fn: str, jp: Image.Image) -> Image.Image:
 
 
 def _render_shop_balloon_button(fn: str, jp: Image.Image) -> Image.Image:
-    """Keep JP balloon and magnifying glass 1:1 and draw crisp native Korean caption."""
     arr = np.array(jp.convert("RGBA"))
     for y in range(22, 42):
         c0 = arr[y, 512, :3].astype(float)
@@ -688,7 +674,6 @@ def _render_shop_balloon_button(fn: str, jp: Image.Image) -> Image.Image:
 
 
 def _build_crisp_diamond_sprite(fn: str, jp: Image.Image, ko: str) -> Image.Image:
-    """Reconstruct text-free diamond plate from JP top symmetry + render 4x vector KO caption."""
     jp_w, jp_h = jp.size
     jp_arr = np.array(jp.convert("RGBA"))
     a = jp_arr[:, :, 3].copy()
@@ -816,7 +801,6 @@ def extract_sprite_generic(
         arr[:, :, 3] = jp_arr[:, :, 3]
         return Image.fromarray(arr, "RGBA")
 
-    # Flood-fill background removal for effect / bar_label / icon_caption
     mx = min(28, px - 4) if px > 6 else 0
     my = min(24, py - 4) if py > 6 else 0
     rx0, rx1 = max(3, px - mx), min(cw - 3, px + nw + mx)
@@ -862,7 +846,6 @@ def extract_sprite_generic(
     rgba[:, :, 3] = np.clip(np.round(alpha), 0, 255).astype(np.uint8)
 
     if kind == "icon_caption":
-        # Resize pasted box tightly back and keep upper JP alpha without reviving old JP caption ghosts
         crop_icon = Image.fromarray(rgba[py - ry0 : py - ry0 + nh, px - rx0 : px - rx0 + nw], "RGBA").resize((jp_w, jp_h), Image.Resampling.LANCZOS)
         c_arr = np.array(crop_icon)
         cut_y = int(round(jp_h * 0.62))
@@ -871,7 +854,6 @@ def extract_sprite_generic(
 
     if kind == "bar_label":
         if fn_is_112x48_badge(jp_w, jp_h):
-            # Fit full extracted text+shadow bbox into full horizontal width [2..jp_w-2] at JP vertical ink band [j_iy0..j_iy1]
             ys, xs = np.where(rgba[:, :, 3] > 20)
             if len(xs) >= 10:
                 fg_crop = Image.fromarray(rgba[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1], "RGBA")
@@ -885,13 +867,11 @@ def extract_sprite_generic(
                 out = Image.new("RGBA", (jp_w, jp_h), (0, 0, 0, 0))
                 out.paste(fg_rz, ((jp_w - fw) // 2, j_iy0 + (jh - fh) // 2), fg_rz)
                 return out
-        # Preserve original paste rect directly (keeps underline / wide spans intact)
         crop_bar = Image.fromarray(rgba[py - ry0 : py - ry0 + nh, px - rx0 : px - rx0 + nw], "RGBA").resize((jp_w, jp_h), Image.Resampling.LANCZOS)
         b_arr = np.array(crop_bar)
         b_arr[:, :, 3] = np.maximum(b_arr[:, :, 3], np.where(jp_arr[:, :, 3] > 30, np.minimum(jp_arr[:, :, 3], 255), 0))
         return Image.fromarray(b_arr, "RGBA")
 
-    # Floating effect label: vertical-locked fitting inside JP ink bbox
     ys, xs = np.where(rgba[:, :, 3] > 20)
     if len(xs) < 10:
         return Image.fromarray(rgba, "RGBA").resize((jp_w, jp_h), Image.Resampling.LANCZOS)
@@ -937,7 +917,7 @@ def slice_completed(group_filter: str | None = None) -> None:
 
         for cell in meta_doc["cells"]:
             fn = cell["name"]
-            if fn in PROTECTED_LABELS:  # drawn by another script; never overwrite
+            if fn in PROTECTED_LABELS:
                 continue
             gx0, gy0, gcw, gch = cell["cell_box"]
             px, py, nw, nh = cell["paste_box"]

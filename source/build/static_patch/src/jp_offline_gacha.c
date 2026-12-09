@@ -1,5 +1,3 @@
-// Hooks moved from build/frida/jp_offline.js (gacha banner paths): rematch label, and the gacha list/detail
-// banner fit (jp_offline.js:47-64, 157-246).
 #include <stdint.h>
 #include <string.h>
 
@@ -8,19 +6,14 @@
 
 static float fabsf_(float v) { return v < 0 ? -v : v; }
 
-// ---- ResultBaseScene::setRematchBtn: one-line label for reinforcement (jp_offline.js:47-64) -----------
-// JP 11.0.0 draws the reinforcement variant as <size=20>helper</size><br><size=26>rematch</size>, even with
-// an empty helper. The call inside setRematchBtn only selects the label/arrow layout; returning 0 to that
-// single caller falls back to the game's one-line layout (Y - 5). Every other query, the retry action
-// included, stays original.
 #ifdef __APPLE__
 #define OFF_REMATCH_RET 0x328
 #else
 #define OFF_REMATCH_RET 0x314
 #endif
 
-static int g_rematch = -1;          // -1 unresolved, 1 ready, 0 layout differs
-static const char *g_rematch_ret;   // setRematchBtn + OFF_REMATCH_RET (`tbz` on Android; `cbz` on iOS)
+static int g_rematch = -1;
+static const char *g_rematch_ret;
 
 static int rematch_ok(void) {
   void *fn;
@@ -31,9 +24,9 @@ static int rematch_ok(void) {
   if (fn) {
     memcpy(&w, (const char *)fn + OFF_REMATCH_RET, sizeof w);
 #ifdef __APPLE__
-    if ((w & 0x7e000000u) == 0x36000000u || (w & 0x7e000000u) == 0x34000000u) {  // tbz/tbnz or cbz/cbnz
+    if ((w & 0x7e000000u) == 0x36000000u || (w & 0x7e000000u) == 0x34000000u) {
 #else
-    if ((w & 0x7e000000u) == 0x36000000u) {  // tbz / tbnz
+    if ((w & 0x7e000000u) == 0x36000000u) {
 #endif
       g_rematch_ret = (const char *)fn + OFF_REMATCH_RET;
       g_rematch = 1;
@@ -46,7 +39,7 @@ static int rematch_ok(void) {
 int exvkr_h_offline_rematch_label(exvkr_ctx *c) {
   static int reported;
   uint64_t lr;
-  if (!rematch_ok()) return 0;  // original (same as the Frida hook not being installed)
+  if (!rematch_ok()) return 0;
   lr = c->x[30];
   exvkr_call_orig(c, offline_rematch_label);
   if ((const char *)(uintptr_t)lr == g_rematch_ret) {
@@ -59,9 +52,6 @@ int exvkr_h_offline_rematch_label(exvkr_ctx *c) {
   return 1;
 }
 
-// ---- Gacha list / detail banner fit (jp_offline.js:157-246) -------------------------------------------
-// Fit & center the banner proportionally inside each scene's LayoutCache box and sync GachaTopScene
-// pressed overlays.
 typedef int (*gs_geti)(void *);
 typedef void (*gs_setff)(void *, float, float);
 typedef float (*gs_getf)(void *);
@@ -73,7 +63,7 @@ static gs_setff p_sprite_size;
 static gs_ptr p_anchor, p_get_banner;
 static gs_getf p_getx, p_gety, p_lc_w, p_lc_h;
 static gs_setf p_setx, p_sety;
-static int g_fns;  // 0 unresolved, 1 ready, -1 failed
+static int g_fns;
 
 static int gacha_fns(void) {
   if (g_fns) return g_fns > 0;
@@ -98,12 +88,11 @@ static int gacha_fns(void) {
   return 1;
 }
 
-static volatile int g_top_list_depth;  // GachaTopScene::setListLayout nesting
-static int g_in_scrl_add;              // inside GachaDetailScrlObj::addObject
-static void *g_last_lc;                // last LayoutCacheList::getObject result during addObject
+static volatile int g_top_list_depth;
+static int g_in_scrl_add;
+static void *g_last_lc;
 static unsigned g_fit_reports;
 
-// Per-object (dx, dy) box slack, the Frida script's scrlOffsets Map.
 #define SCRL_MAX 64
 static struct { void *obj; float dx, dy; } g_offs[SCRL_MAX];
 static int g_offs_n;
@@ -120,7 +109,7 @@ static void offs_set(void *obj, float dx, float dy) {
   for (i = 0; i < g_offs_n; i++) {
     if (g_offs[i].obj == obj) { g_offs[i].dx = dx; g_offs[i].dy = dy; return; }
   }
-  if (g_offs_n >= SCRL_MAX) offs_del(g_offs[0].obj);  // keep the newest
+  if (g_offs_n >= SCRL_MAX) offs_del(g_offs[0].obj);
   g_offs[g_offs_n].obj = obj;
   g_offs[g_offs_n].dx = dx;
   g_offs[g_offs_n].dy = dy;
@@ -142,9 +131,6 @@ int exvkr_h_offline_gacha_list_depth(exvkr_ctx *c) {
   return 1;
 }
 
-// SpriteButton::initForChangeSprite(int, float, float, int, GameSprite*, GameSprite*, int, bool):
-// x2 = the banner art sprite, x3 = the change/light sprite (the Frida script's a[2]/a[3]). The button's
-// height comes from the art sprite, so the light frame takes the art sprite's size.
 int exvkr_h_offline_gacha_sprite_size(exvkr_ctx *c) {
   void *art = (void *)(uintptr_t)c->x[2];
   void *change = (void *)(uintptr_t)c->x[3];
@@ -159,7 +145,7 @@ int exvkr_h_offline_gacha_sprite_size(exvkr_ctx *c) {
 }
 
 int exvkr_h_offline_gacha_last_lc(exvkr_ctx *c) {
-  if (!g_in_scrl_add) return 0;  // original, untouched
+  if (!g_in_scrl_add) return 0;
   exvkr_call_orig(c, offline_gacha_last_lc);
   g_last_lc = (void *)(uintptr_t)c->x[0];
   return 1;
@@ -176,7 +162,7 @@ static void gacha_fit(void *obj) {
   src_w = p_sprite_w(node);
   src_h = p_sprite_h(node);
   if (src_w <= 0 || src_h <= 0) return;
-  if (*(const uint8_t *)((const char *)obj + EXVKR_NODE_OFF(0x350)) != 0) {  // key-item banner box
+  if (*(const uint8_t *)((const char *)obj + EXVKR_NODE_OFF(0x350)) != 0) {
     lc_w = 640;
     lc_h = 268;
   } else if (g_last_lc) {
@@ -233,18 +219,14 @@ int exvkr_h_offline_gacha_scrl_del(exvkr_ctx *c) {
   return 0;
 }
 
-// ---- Multi-ticket summon 10 -> 11 label & TicketMstList collab/EX injection ----------------------------
 
-// GachaTicketConfirmScene::setLayout at 0x1b04144 (bl ParamList::setValue("num", w2)):
-// Keep w22 at 10 for the cost badge (`IntToString(w22)` at 0x1b042c0), while showing "11회 소환" on the
-// button label when 10 tickets are used (`10+1` 연차); 2..9 tickets show 2..9 draws as before.
 int exvkr_h_offline_gacha_ticket_multi_label(exvkr_ctx *c) {
   if ((uint32_t)c->x[2] == 10u) c->x[2] = 11u;
   return 0;
 }
 
 typedef struct {
-  int32_t gacha_id;   // 0 = universal EX ticket (any banner with ticket_group_id > 0)
+  int32_t gacha_id;
   int32_t ticket_id;
   int32_t item_type;
   int32_t item_id;
@@ -252,30 +234,28 @@ typedef struct {
 } exvkr_extra_ticket_t;
 
 static const exvkr_extra_ticket_t k_extra_tickets[] = {
-  // Universal EX tickets (allow on all banners with a ticket group so players can spend EX tickets too)
   {0,        10,   23, 160,       "BLUE"},
   {0,        11,   23, 170,       "YELLOW"},
   {0,        12,   23, 180,       "RED"},
-  // Banner-matched Collab & FF Series tickets (mirrors jp_gacha.py EXTRA_TICKETS)
-  {99920030, 9001, 20, 106224700, "BLUE"},    // SINoALICEコラボ記念召喚チケット
-  {99920024, 9002, 20, 106223500, "RED"},     // ゼノギアスユニット確定召喚チケット
-  {99920037, 9003, 20, 106232020, "RED"},     // ダイの大冒険コラボユニット1体確定召喚チケット2023/5
-  {99920037, 9011, 20, 106232010, "BLUE"},    // 魔宮の心臓 ピックアップ召喚チケット
-  {99920006, 1516, 23, 10117,     "BLUE"},    // ピックアップDQMSL召喚フェスチケット2021/6
-  {99211010, 9004, 20, 106212250, "YELLOW"},  // FFBE幻影戦争リリース記念 10連召喚チケット
-  {99210005, 9005, 20, 106223100, "RED"},     // FFVユニット確定召喚チケット
-  {99210007, 9006, 20, 106212210, "RED"},     // FFVIIユニット★5確定スペシャルチケット
-  {99210007, 9007, 20, 106216600, "YELLOW"},  // [再会の花]召喚チケット
-  {99210007, 9008, 20, 106216800, "YELLOW"},  // [片翼の天使]召喚チケット
-  {99210008, 1048, 23, 10010,     "BLUE"},    // FFVIIIピックアップ召喚チケット
-  {99210008, 1616, 23, 10165,     "BLUE"},    // ピックアップFFVIII召喚フェスチケット2021/11/10
-  {99210009, 1109, 23, 10016,     "BLUE"},    // FFIXピックアップ召喚チケット
-  {99210010, 1543, 23, 10125,     "BLUE"},    // ピックアップFFX -アルベド族の少女リュック- 召喚フェスチケット
-  {99210012, 1089, 23, 10014,     "BLUE"},    // FFXIIピックアップ召喚チケット
-  {99210013, 1032, 23, 10009,     "BLUE"},    // FFXIII-2ピックアップ召喚チケット
-  {99210013, 9009, 20, 106231620, "RED"},     // 【FFXIII】・【叛旗を翻す者たち】カテゴリ NV確定召喚チケット2023/4
-  {99211003, 9010, 20, 106212660, "RED"},     // FF零式ユニット★5確定スペシャルチケット
-  {99211003, 1069, 23, 10012,     "BLUE"},    // FF零式ピックアップ召喚チケット
+  {99920030, 9001, 20, 106224700, "BLUE"},
+  {99920024, 9002, 20, 106223500, "RED"},
+  {99920037, 9003, 20, 106232020, "RED"},
+  {99920037, 9011, 20, 106232010, "BLUE"},
+  {99920006, 1516, 23, 10117,     "BLUE"},
+  {99211010, 9004, 20, 106212250, "YELLOW"},
+  {99210005, 9005, 20, 106223100, "RED"},
+  {99210007, 9006, 20, 106212210, "RED"},
+  {99210007, 9007, 20, 106216600, "YELLOW"},
+  {99210007, 9008, 20, 106216800, "YELLOW"},
+  {99210008, 1048, 23, 10010,     "BLUE"},
+  {99210008, 1616, 23, 10165,     "BLUE"},
+  {99210009, 1109, 23, 10016,     "BLUE"},
+  {99210010, 1543, 23, 10125,     "BLUE"},
+  {99210012, 1089, 23, 10014,     "BLUE"},
+  {99210013, 1032, 23, 10009,     "BLUE"},
+  {99210013, 9009, 20, 106231620, "RED"},
+  {99211003, 9010, 20, 106212660, "RED"},
+  {99211003, 1069, 23, 10012,     "BLUE"},
 };
 
 static int array_has_ticket(void *arr, int32_t ticket_id, int32_t item_type, int32_t item_id) {

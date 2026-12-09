@@ -1,4 +1,3 @@
-"""적 기술 전체 번역의 명시적 보정. GalTransl 원출력은 보존한다."""
 import json
 import sys
 from pathlib import Path

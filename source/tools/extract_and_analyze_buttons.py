@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Extract, classify, localize-audit, and visualize all button-like UI sprites.
-
-Reads read-only game archives and translation manifests, extracts button-like
-sprites to build/out/button_sprites/, checks localization status and state-pair
-mismatches, and emits catalog.json, summary.json, gallery.html, and PNG sheets.
-"""
 
 from __future__ import annotations
 
@@ -39,7 +33,6 @@ JP_ORIG_DIR = OUT_DIR / "jp_orig"
 CURRENT_DIR = OUT_DIR / "current"
 SHEETS_DIR = OUT_DIR / "sheets"
 
-# Exact KEEP_JP set mirrored from build/apply_ko_ui.py
 KEEP_JP = {
     "window_caption.png",
     "window_section.png",
@@ -73,7 +66,6 @@ CATEGORIES = [
     "F_layout_only_btn",
 ]
 
-# Non-button status/rank/resist/stat overlays to exclude unless referenced as button
 EXCLUDE_NON_BUTTON_RE = re.compile(
     r"^(?:"
     r"unit_status_label_|"
@@ -86,7 +78,6 @@ EXCLUDE_NON_BUTTON_RE = re.compile(
     re.I,
 )
 
-# Standalone / frame button-like filename matcher
 BUTTON_NAME_RE = re.compile(
     r"(?:"
     r"btn|button|_label_|txtlabel|^sort_label_|^cre_label_|^sq_label_|"
@@ -107,7 +98,6 @@ LAYOUT_BTN_NODE_RE = re.compile(
     re.I,
 )
 
-# Generic blank button bases / non-text symbol frames
 BLANK_BASE_NAME_RE = re.compile(
     r"(?:"
     r"^(?:ex)?largebutton_square_icon_off\.png$|"
@@ -127,7 +117,6 @@ BLANK_BASE_NAME_RE = re.compile(
     re.I,
 )
 
-# Un-OCRed or size-mismatch-excluded JP text buttons (visually verified)
 KNOWN_JP_UNPATCHED_CANDIDATES = {
     "homeBanner_05.png",
     "middlebutton_label_flick.png",
@@ -141,7 +130,6 @@ KNOWN_JP_UNPATCHED_CANDIDATES = {
     "testbanner_04.png",
 }
 
-# Unpatched items visually verified on contact sheets as English, stars, or blank frames
 VISUALLY_VERIFIED_NON_JP_UNPATCHED = {
     "sort_label_exlv_l1.png",
     "sort_label_rare4_s1.png",
@@ -169,13 +157,11 @@ JA_CHAR_RE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 
 
 def parse_rect(text: str) -> tuple[int, int, int, int]:
-    """Parse plist rect string into (x, y, w, h)."""
     n = [int(float(x)) for x in re.findall(r"-?\d+(?:\.\d+)?", text)]
     return n[0], n[1], n[2], n[3]
 
 
 def frame_info(meta: dict) -> tuple[tuple[int, int, int, int], bool]:
-    """Extract (rect, rotated) from a plist frame metadata dict."""
     if "textureRect" in meta:
         return parse_rect(meta["textureRect"]), bool(meta.get("textureRotated", False))
     if "frame" in meta:
@@ -184,7 +170,6 @@ def frame_info(meta: dict) -> tuple[tuple[int, int, int, int], bool]:
 
 
 def crop_atlas_frame(atlas: Image.Image, meta: dict) -> tuple[Image.Image, bool, int, int]:
-    """Crop and un-rotate a single sprite frame from a Cocos2d plist atlas."""
     (x, y, w, h), rot = frame_info(meta)
     crop = atlas.crop((x, y, x + (h if rot else w), y + (w if rot else h)))
     if rot:
@@ -193,7 +178,6 @@ def crop_atlas_frame(atlas: Image.Image, meta: dict) -> tuple[Image.Image, bool,
 
 
 def load_ocr_map() -> dict[str, dict]:
-    """Load OCR index from build/out/sprite_work/ocr.json keyed by frame name."""
     if not OCR_JSON_PATH.exists():
         return {}
     rows = json.loads(OCR_JSON_PATH.read_text("utf-8"))
@@ -201,13 +185,11 @@ def load_ocr_map() -> dict[str, dict]:
 
 
 def load_manifests() -> tuple[dict, dict, dict, dict, dict]:
-    """Load official, custom, labels, generated, and campaign_ui sprite manifests."""
     labels_manifest = json.loads((SPRITES_KO_DIR / "labels_manifest.json").read_text("utf-8"))
     generated_manifest = json.loads((SPRITES_KO_DIR / "generated_manifest.json").read_text("utf-8"))
     campaign_manifest = json.loads((SPRITES_KO_DIR / "campaign_ui" / "manifest.json").read_text("utf-8"))
     official_rows = json.loads((SPRITES_KO_DIR / "official_index.json").read_text("utf-8"))
 
-    # Key official rows by (plist_norm, sprite) and also track sprite-only fallback info
     official_by_plist_frame: dict[tuple[str, str], dict] = {}
     official_by_sprite: dict[str, list[dict]] = defaultdict(list)
     for row in official_rows:
@@ -231,7 +213,6 @@ def load_manifests() -> tuple[dict, dict, dict, dict, dict]:
 
 
 def load_button_base_hints() -> set[str]:
-    """Load known button base names from build/out/button_bases/ if available."""
     hints: set[str] = set()
     if BUTTON_BASES_LIST.exists():
         data = json.loads(BUTTON_BASES_LIST.read_text("utf-8"))
@@ -250,7 +231,6 @@ def load_button_base_hints() -> set[str]:
 
 
 def load_world_icon_metadata() -> dict[str, str]:
-    """Map world_icon/raw filenames to source downloaded CPK names."""
     mapping: dict[str, str] = {}
     if WORLD_DUMP_TSV.exists():
         for line in WORLD_DUMP_TSV.read_text("utf-8").splitlines():
@@ -263,7 +243,6 @@ def load_world_icon_metadata() -> dict[str, str]:
 
 
 def scan_apk_cpks() -> tuple[dict[str, dict], dict[str, list[dict]], dict[str, list[dict]]]:
-    """Scan common.cpk, resources.cpk, and layout.cpk in memory (read-only)."""
     frames_data: dict[str, dict] = {}
     standalone_data: dict[str, list[dict]] = defaultdict(list)
 
@@ -277,7 +256,6 @@ def scan_apk_cpks() -> tuple[dict[str, dict], dict[str, list[dict]], dict[str, l
         atlas_textures_used: set[str] = set()
         loaded_atlases: dict[str, Image.Image] = {}
 
-        # First pass: parse all plists and crop frames
         for path_str, info in sorted(entries.items()):
             if not path_str.lower().endswith(".plist"):
                 continue
@@ -312,7 +290,6 @@ def scan_apk_cpks() -> tuple[dict[str, dict], dict[str, list[dict]], dict[str, l
                 else:
                     frames_data[frame_name]["placements"].append(placement)
 
-        # Second pass: collect standalone PNGs outside plist atlases
         for path_str, info in sorted(entries.items()):
             if not path_str.lower().endswith(".png") or path_str in atlas_textures_used:
                 continue
@@ -330,7 +307,6 @@ def scan_apk_cpks() -> tuple[dict[str, dict], dict[str, list[dict]], dict[str, l
                 }
             )
 
-    # Scan layout.cpk CSV references
     layout_refs: dict[str, list[dict]] = defaultdict(list)
     layout_archive = cpk.Cpk.load_bytes((CPK_DIR / "layout.cpk").read_bytes(), encoding="cp932")
     for info in layout_archive.file_infos():
@@ -351,13 +327,10 @@ def scan_apk_cpks() -> tuple[dict[str, dict], dict[str, list[dict]], dict[str, l
 
 
 def is_blank_base_name(name: str, has_text_signal: bool) -> bool:
-    """Return True if filename denotes a blank/9-slice button frame or symbol without baked text."""
     if name in KEEP_JP or BLANK_BASE_NAME_RE.match(name):
         return True
     if has_text_signal:
         return False
-    # Catch patterns like button_large1.png, button_middle_long2.png, etc.,
-    # but do NOT mark specific gameplay-word buttons like button_item1.png
     m = re.match(r"^(?:ex)?largebutton_(.+)\.png$|^button_(.+)\.png$|^minibutton_(.+)\.png$", name, re.I)
     if m:
         body = next(g for g in m.groups() if g is not None).lower()
@@ -383,7 +356,6 @@ def classify_category(
     has_text_signal: bool,
     base_hints: set[str],
 ) -> str:
-    """Assign each included sprite to one of the 6 button categories."""
     if is_layout_only:
         return "F_layout_only_btn"
 
@@ -423,7 +395,6 @@ def classify_category(
     if is_blank_base_name(name, has_text_signal) or (name in base_hints and not has_text_signal):
         return "E_base_or_symbol_btn"
 
-    # Default remaining button sprites -> B_baked_button or D if pure icon/banner
     if re.search(r"(?:btn|button|battle_com_|battle_flick|telepo|pausebutton|playbutton|close_btn)", low):
         return "B_baked_button"
 
@@ -433,14 +404,12 @@ def classify_category(
 
 
 def is_en_temp_entry(entry: dict) -> bool:
-    """Determine if a labels_manifest.json entry is an EN temporary replacement."""
     tr = str(entry.get("translation", ""))
     src = str(entry.get("source", ""))
     return tr == "EN" or tr.startswith("EN<-") or ("영어 그대로" in src)
 
 
 def classify_labels_sub_origin(entry: dict) -> str:
-    """Identify how a KO_LABELS sprite was produced."""
     if entry.get("method") == "image_gen":
         return "image_gen"
     if entry.get("origin"):
@@ -454,13 +423,11 @@ def classify_labels_sub_origin(entry: dict) -> str:
 
 
 def images_visually_identical(img_a: Image.Image, img_b: Image.Image) -> bool:
-    """Fast exact or near-identical check (resizing img_b to img_a if needed)."""
     if img_a.size != img_b.size:
         b_cmp = img_b.convert("RGBA").resize(img_a.size, Image.Resampling.LANCZOS)
     else:
         b_cmp = img_b.convert("RGBA")
     a_cmp = img_a.convert("RGBA")
-    # Check max channel difference across bytes
     ab = a_cmp.tobytes()
     bb = b_cmp.tobytes()
     if ab == bb:
@@ -478,7 +445,6 @@ def resolve_localization(
     ocr_entry: dict | None,
     is_world_cpk: bool,
 ) -> dict:
-    """Apply build/apply_ko_ui.py precedence (official -> custom -> labels -> campaign_ui)."""
     labels_manifest, generated_manifest, campaign_manifest, official_maps, custom_files = manifests
     official_by_pf = official_maps["by_pf"]
 
@@ -486,7 +452,6 @@ def resolve_localization(
     patch_file: Path | None = None
     resized_on_patch = False
 
-    # Step 1: official_index (requires exact plist+frame match and not in KEEP_JP)
     official_row = None
     if name not in KEEP_JP:
         for pl in placements:
@@ -501,24 +466,20 @@ def resolve_localization(
             applied_patch = "official"
             patch_file = cand
 
-    # Step 2: custom overrides official
     if name in custom_files:
         applied_patch = "custom"
         patch_file = custom_files[name]
 
-    # Step 3: labels overrides custom and official
     if name in labels_manifest:
         cand = SPRITES_KO_DIR / "labels" / name
         if cand.exists():
             applied_patch = "labels"
             patch_file = cand
 
-    # Step 4: Frida campaign_ui runtime override (homeBanner_02*.png)
     if name.startswith("homeBanner_02") and (SPRITES_KO_DIR / "campaign_ui" / name).exists():
         applied_patch = "campaign_ui"
         patch_file = SPRITES_KO_DIR / "campaign_ui" / name
 
-    # Load current image
     current_img: Image.Image | None = None
     if patch_file is not None:
         p_img = Image.open(patch_file).convert("RGBA")
@@ -529,7 +490,6 @@ def resolve_localization(
     elif jp_img is not None:
         current_img = jp_img.copy()
 
-    # Determine semantic status & sub_origin
     has_ocr_ja = bool(ocr_entry and JA_CHAR_RE.search(str(ocr_entry.get("ja", ""))))
     is_keep_jp = name in KEEP_JP
 
@@ -552,14 +512,12 @@ def resolve_localization(
             status = "NON_TEXT_OR_ORIG_EN"
             sub_origin = "official_non_text_base"
         elif jp_img is not None and current_img is not None and images_visually_identical(jp_img, current_img):
-            # Official image byte/pixel-identical to JP original (already EN, numeric, or symbol)
             status = "NON_TEXT_OR_ORIG_EN"
             sub_origin = "official_identical_to_jp"
         else:
             status = "KO_OFFICIAL"
             sub_origin = "official_direct"
     else:
-        # Unpatched
         if name in VISUALLY_VERIFIED_NON_JP_UNPATCHED:
             status = "NON_TEXT_OR_ORIG_EN"
             sub_origin = "orig_en_or_symbol"
@@ -598,9 +556,7 @@ def resolve_localization(
 
 
 def make_pair_key(name: str) -> tuple[str, bool] | None:
-    """Derive a state-pair normalization key and return (key, is_strict_state_suffix)."""
     stem = name[:-4] if name.lower().endswith(".png") else name
-    # Skip campaign numbered variants homeBanner_02_w1..7 or numbered world icons home_world_1..10
     if re.search(r"(?:_w\d+|banner_\d+|_\d{2,})$", stem, re.I):
         return None
 
@@ -608,7 +564,6 @@ def make_pair_key(name: str) -> tuple[str, bool] | None:
     if m:
         return m.group(1), True
 
-    # Digit state 1/2 (e.g. button_item1/2, _label_foo_1/_2, gacha_boxtab_green_1_1/_2)
     m_sep = re.match(r"^(.*?)[_-]([12])$", stem)
     if m_sep and m_sep.group(1):
         return m_sep.group(1), False
@@ -620,7 +575,6 @@ def make_pair_key(name: str) -> tuple[str, bool] | None:
 
 
 def analyze_state_pairs(records: list[dict]) -> dict:
-    """Group state variants by stem and detect localization status mismatches."""
     by_name = {r["name"]: r for r in records}
     groups: dict[str, list[dict]] = defaultdict(list)
     strict_flags: dict[str, bool] = {}
@@ -633,8 +587,6 @@ def analyze_state_pairs(records: list[dict]) -> dict:
         groups[stem_key].append(r)
         strict_flags[stem_key] = strict_flags.get(stem_key, False) or is_strict
 
-    # Discard series like menu_icon1..9 where sibling 3..9 exists (and no -on/-off)
-    # Wait: check against ALL record stems starting with stem_key + [3-9]
     all_stems = {n[:-4] for n in by_name}
     filtered_groups: dict[str, list[dict]] = {}
     for stem_key, members in groups.items():
@@ -654,7 +606,6 @@ def analyze_state_pairs(records: list[dict]) -> dict:
         statuses = {m["status"] for m in members}
         if len(statuses) <= 1:
             continue
-        # Simplify KO family vs KO family check: flag both raw status diff and cross-family diff
         families = {
             ("KO" if s.startswith("KO_") else s) for s in statuses
         }
@@ -687,7 +638,6 @@ def analyze_state_pairs(records: list[dict]) -> dict:
 
 
 def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    """Load Korean-capable system font with graceful fallback."""
     candidates = (
         [
             "C:/Windows/Fonts/malgunbd.ttf",
@@ -711,7 +661,6 @@ def load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFo
 
 
 def draw_checkerboard(img: Image.Image, box: tuple[int, int, int, int], tile: int = 8) -> None:
-    """Draw a dark charcoal checkerboard inside box so white & black UI art both pop."""
     x0, y0, x1, y1 = box
     draw = ImageDraw.Draw(img)
     c1 = (34, 38, 46)
@@ -724,7 +673,6 @@ def draw_checkerboard(img: Image.Image, box: tuple[int, int, int, int], tile: in
 
 
 def fit_paste(canvas: Image.Image, sprite_path: str | None, box: tuple[int, int, int, int]) -> None:
-    """Paste sprite centered & proportionally scaled inside box without upscaling tiny sprites too aggressively."""
     x0, y0, x1, y1 = box
     draw_checkerboard(canvas, box)
     if not sprite_path:
@@ -768,7 +716,6 @@ def render_comparison_sheet(
     base_filename: str,
     max_per_page: int = 80,
 ) -> list[str]:
-    """Render 4-column comparison contact sheets (JP -> Current) and return written relative paths."""
     SHEETS_DIR.mkdir(parents=True, exist_ok=True)
     font_h = load_font(20, bold=True)
     font_sub = load_font(13, bold=False)
@@ -811,7 +758,6 @@ def render_comparison_sheet(
                 width=1,
             )
 
-            # Status pill & filename
             st = rec["status"]
             pill_col = STATUS_COLORS.get(st, (90, 96, 110))
             short_st = st.replace("NON_TEXT_OR_ORIG_EN", "NON_TEXT")
@@ -826,7 +772,6 @@ def render_comparison_sheet(
             max_name_chars = 36
             draw.text((cx + 8, cy + 6), trunc_text(rec["name"], max_name_chars), font=font_name, fill=(230, 236, 245))
 
-            # Two boxes: JP -> Current
             box_y0, box_y1 = cy + 28, cy + 96
             left_box = (cx + 8, box_y0, cx + 196, box_y1)
             right_box = (cx + 234, box_y0, cx + 422, box_y1)
@@ -836,7 +781,6 @@ def render_comparison_sheet(
             draw.text((cx + 12, box_y0 + 2), "JP", font=font_meta, fill=(170, 180, 200))
             draw.text((cx + 238, box_y0 + 2), "CUR", font=font_meta, fill=(170, 180, 200))
 
-            # Bottom info line
             dim = f"{rec.get('w', '?')}x{rec.get('h', '?')}"
             cat_short = rec["category"].split("_")[0]
             note = rec.get("ko_translation") or rec.get("ocr_ja") or rec.get("sub_origin") or ""
@@ -858,7 +802,6 @@ def render_mismatch_sheet(
     base_filename: str = "02_state_pair_mismatches.png",
     max_groups_per_page: int = 20,
 ) -> list[str]:
-    """Render paired state-mismatch sheet showing all members of each pair side-by-side."""
     SHEETS_DIR.mkdir(parents=True, exist_ok=True)
     font_h = load_font(20, bold=True)
     font_sub = load_font(13, bold=False)
@@ -949,7 +892,6 @@ def render_mismatch_sheet(
 
 
 def build_gallery_html(summary: dict, records: list[dict], mismatches: dict) -> str:
-    """Generate standalone dark-theme HTML gallery with embedded JSON data."""
     payload = json.dumps(
         {"summary": summary, "records": records, "mismatches": mismatches},
         ensure_ascii=False,
@@ -1116,13 +1058,11 @@ def main() -> int:
 
     frames_data, standalone_data, layout_refs = scan_apk_cpks()
 
-    # Build lookup for standalone PNGs by basename and full path
     standalone_by_basename: dict[str, list[dict]] = defaultdict(list)
     for spath, entries in standalone_data.items():
         for e in entries:
             standalone_by_basename[e["basename"]].append(e)
 
-    # Track which button-node layout refs exist vs missing
     btn_node_refs_by_name: dict[str, list[dict]] = defaultdict(list)
     all_layout_refs_by_basename: dict[str, list[dict]] = defaultdict(list)
     for img_ref, refs in layout_refs.items():
@@ -1132,10 +1072,8 @@ def main() -> int:
             if LAYOUT_BTN_NODE_RE.search(ref["node"]):
                 btn_node_refs_by_name[img_ref].append(ref)
 
-    # Assemble candidate sprites keyed by unique sprite name
     candidates: dict[str, dict] = {}
 
-    # 1. Atlas frames from common.cpk and resources.cpk
     for fname, fdata in sorted(frames_data.items()):
         if EXCLUDE_NON_BUTTON_RE.match(fname):
             continue
@@ -1148,7 +1086,6 @@ def main() -> int:
             or fname in custom_files
             or fname in official_maps["by_sprite"]
         )
-        # Strict inclusion: button-like name, KEEP_JP button frame, button_bases, OR btn-node ref with button/icon context
         if (
             BUTTON_NAME_RE.search(fname)
             or fname in KEEP_JP
@@ -1165,7 +1102,6 @@ def main() -> int:
                 "is_layout_only": False,
             }
 
-    # 2. Standalone PNGs in common.cpk / resources.cpk matching button/banner names or btn layout nodes
     for spath, entries in sorted(standalone_data.items()):
         for e in entries:
             bname = e["basename"]
@@ -1195,7 +1131,6 @@ def main() -> int:
                         "is_layout_only": False,
                     }
 
-    # 3. Downloaded CPKs (world_icon/raw from campaign_ui.cpk and world2.cpk) + campaign_ui overrides
     if WORLD_RAW_DIR.exists():
         for png_path in sorted(WORLD_RAW_DIR.glob("*.png")):
             fname = png_path.name
@@ -1218,7 +1153,6 @@ def main() -> int:
                 "is_layout_only": False,
             }
 
-    # Also add campaign_ui manifest overrides (e.g. homeBanner_02_w1..w7.png)
     for fname in sorted(campaign_manifest.keys()):
         if fname in candidates:
             continue
@@ -1242,14 +1176,12 @@ def main() -> int:
                 "is_layout_only": False,
             }
 
-    # 4. Layout-only button-node refs absent from common.cpk / resources.cpk
     for img_ref, refs in sorted(btn_node_refs_by_name.items()):
         bname = Path(img_ref).name
         if bname in candidates or bname in frames_data or bname in standalone_by_basename:
             continue
         if EXCLUDE_NON_BUTTON_RE.match(bname):
             continue
-        # Only pull genuine button/tab/footer/banner/menu/close/play/pause layout refs (skip dummy/item/unit icons)
         if not BUTTON_NAME_RE.search(bname) and not re.search(
             r"(pause|play|return|attack|defense|special|summon|change|reset|btn|button|tab|banner|footer)",
             bname,
@@ -1268,7 +1200,6 @@ def main() -> int:
             "is_layout_only": True,
         }
 
-    # Classify, resolve localization, save PNGs, and build records
     records: list[dict] = []
     for fname in sorted(candidates.keys()):
         item = candidates[fname]
@@ -1361,7 +1292,6 @@ def main() -> int:
     by_name = {r["name"]: r for r in records}
     mismatch_report = analyze_state_pairs(records)
 
-    # Render contact sheets
     jp_remaining_apk = [
         r for r in records if r["status"] == "JP_REMAINING" and r["source"] in ("common.cpk", "resources.cpk")
     ]
@@ -1381,11 +1311,9 @@ def main() -> int:
         max_groups_per_page=18,
     )
 
-    # Representative KO sample across all KO sub-origins
     ko_records = [r for r in records if r["status"].startswith("KO_")]
     ko_sample: list[dict] = []
     seen_so: dict[str, int] = Counter()
-    # prioritize diversity of sub_origin & category
     for target_so in (
         "campaign_override",
         "gmarket_footer",
@@ -1409,7 +1337,6 @@ def main() -> int:
     )
 
     en_temp_records = [r for r in records if r["status"] == "EN_TEMP"]
-    # Pick diverse prefixes for EN_TEMP sample (max 80)
     en_sample: list[dict] = []
     prefix_counts: dict[str, int] = Counter()
     for r in en_temp_records:
@@ -1454,7 +1381,6 @@ def main() -> int:
         max_per_page=80,
     )
 
-    # Cross-tabulate counts
     cat_counts = Counter(r["category"] for r in records)
     status_counts = Counter(r["status"] for r in records)
     sub_origin_counts = Counter(r["sub_origin"] for r in records)

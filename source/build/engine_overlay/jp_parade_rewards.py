@@ -1,14 +1,3 @@
-"""Dark Visions (DV) & Dark Visions Abyss offline reward schedule and virtual rank tier system.
-
-- Replaces the hard-coded first-season schedule ('65000') with JP schedules:
-  * DV Abyss areas 2000..2008 -> '68001'..'68009'
-  * Dark Visions areas        -> '65077' (latest JP DV milestone schedule)
-- Calibrates per-stage base points so every DV/Abyss area can reach its schedule's
-  max milestone and the 1,000,000-point virtual rank #1 tier regardless of stage count
-  (JP F_MISSION_MST `e3RBi8EF` holds IDs like 10000/10011 rather than base points).
-- Computes a score-based virtual rank (30,000 -> 1) and grants cumulative ranking tier
-  rewards (Dark Matter + Lapis) immediately per season when thresholds are crossed.
-"""
 from html import escape
 
 DV_DEFAULT_SCHEDULE = '65077'
@@ -16,9 +5,8 @@ ABYSS_AREA_MIN = 2000
 ABYSS_AREA_MAX = 2008
 ABYSS_SCHEDULE_BASE = 68001
 DARK_MATTER_ITEM_ID = '235018200'
-MAX_PARTS_PER_STAGE = 70_000  # 30k damage + 10k*4 (received/deaths/turns/chain)
+MAX_PARTS_PER_STAGE = 70_000
 
-# Ascending score thresholds: (min_score, cutoff_rank, tier_key, reward_spec)
 RANK_TIERS = (
     (100_000,   10000, 'tier_10000', '20:235018200:100'),
     (250_000,    5000, 'tier_5000',  '20:235018200:150'),
@@ -41,14 +29,12 @@ def is_abyss_area(area) -> bool:
 
 
 def parade_schedule_for_area(area) -> str:
-    """Return the JP F_SEASON_EVENT_REWARD_MST schedule ID for a DV/Abyss area."""
     if is_abyss_area(area):
         return str(ABYSS_SCHEDULE_BASE + (int(str(area)) - ABYSS_AREA_MIN))
     return DV_DEFAULT_SCHEDULE
 
 
 def virtual_rank_for_score(score: int) -> int:
-    """Map personal season score to a monotonic virtual rank (0 if unranked, 30000..1)."""
     s = int(score or 0)
     if s <= 0:
         return 0

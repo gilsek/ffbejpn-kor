@@ -1,15 +1,3 @@
-"""엔진 정적 표(mst_decoded)를 JP 11.0.0 마스터와 대조한다.
-
-usage: python -I -X utf8 tools/audit_engine_tables.py
-출력: build/out/audit/engine_tables.json, 화면 요약
-분류:
-  same       JP와 행 단위로 같음
-  jp         이미 JP로 교체됨(.global 보관본 있음, 내용 = JP)
-  differs    같은 열, 행 내용이 다름
-  columns    열 구성이 다름(엔진 코드가 쓰는 열이 JP에 없을 수 있음)
-  no_jp      JP 마스터에 표가 없음(영문판 전용)
-used = 엔진 소스(.py)에서 표 이름이 나오는 파일 수.
-"""
 import io, json, sys, zipfile
 from pathlib import Path
 

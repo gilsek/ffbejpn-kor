@@ -1,12 +1,3 @@
-"""GalTransl input for the story rows the Memorial translation lacks (JP 11.0.0 archive).
-
-Rows = JP *_event_text.txt rows with Japanese whose id has no Korean in translations/chapter1-ko/gt_output
-(the same test as tools/story_gap_audit.py). Record format and cleaning follow
-translations/translation-gap/build_gt_input.py (ffbe_id, optional speaker name, message).
-Output: <project>/gt_input/<scene>.json + manifest.json.
-
-usage: python -I translations/story-gap-ko/build_gt_input.py [--project build/out/story_gap_gt] [--archive ...]
-"""
 import argparse, json, re, sys
 from pathlib import Path
 

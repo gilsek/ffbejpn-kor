@@ -1,17 +1,4 @@
 # -*- coding: utf-8 -*-
-"""게임 안내 팝업 3장의 일본어 글자만 한국어로 바꾸는 파일럿.
-
-  python -I translations/tutorial-ko/pipeline/pilot_nb.py
-
-단계:
-  1) 원문 읽기   overlay 그림 + 상자 → Gemini flash-lite → work/read/<name>.json
-  2) 번역        일본어 상자만 LiteLLM ds-flash → work/trans/<name>.json
-  3) 한글로 바꿔  Nano Banana 1회/장 → work/nb_raw/<name>.png (+ work/pilot_usage.json)
-  4) 합성        마스크(상자+4px, 페더 2px) → popup_ko/<name>.png
-  5) 비교 시트   sheets/pilot_nb21.png
-
-popup_dec/ 원본은 읽기 전용. 출력은 work/·popup_ko/·sheets/ 안에만.
-"""
 import base64
 import io
 import json
@@ -26,8 +13,8 @@ from pathlib import Path
 
 from PIL import Image, ImageFilter
 
-HERE = Path(__file__).resolve().parent            # .../tutorial-ko/pipeline
-ROOT = HERE.parent                               # .../tutorial-ko
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
 POPUP = ROOT / 'popup_dec'
 WORK = ROOT / 'work'
 READ_D = WORK / 'read'
@@ -46,8 +33,8 @@ READ_MODEL = 'gemini-3.1-flash-lite'
 NB_MODEL = 'gemini-nano-banana-2.1'
 GW_URL = 'http://127.0.0.1:4000/v1/chat/completions'
 GW_MODEL = 'ds-flash'
-GROW = 4          # 마스크 사방 확장 px
-FEATHER = 2       # 경계 페더 px
+GROW = 4
+FEATHER = 2
 SHEET_MAX_W = 2000
 
 JA_RE = re.compile(r'[぀-ヿ㐀-䶿一-鿿豈-﫿]')
@@ -57,7 +44,6 @@ def log(*a):
     print(*a, flush=True)
 
 
-# ---------------------------------------------------------------- keys / http
 def gemini_key():
     k = os.environ.get('GEMINI_API_KEY', '').strip()
     if k:
@@ -87,7 +73,6 @@ def gateway_key():
 
 
 def http_json(url, body, headers, timeout=300, retries=1):
-    """POST JSON. 재시도는 HTTP 5xx/429일 때만 `retries`회."""
     data = json.dumps(body, ensure_ascii=False).encode('utf-8')
     attempt = 0
     while True:
@@ -163,7 +148,6 @@ def parse_json_array(text):
     return json.loads(m.group(0))
 
 
-# ---------------------------------------------------------------- 1) read
 READ_PROMPT = (
     'You are given a screenshot of a game tutorial popup with numbered red boxes. '
     'For each box id, transcribe the text inside the box. '
@@ -199,7 +183,6 @@ def step_read(name, usage):
             'ja': str(it.get('ja') or ''),
             'is_japanese': bool(it.get('is_japanese')),
         }
-    # 상자 순서·전체 보장
     out = []
     for i in ids:
         if i in got:
@@ -212,7 +195,6 @@ def step_read(name, usage):
     return out
 
 
-# ---------------------------------------------------------------- 2) trans
 def load_glossary(ja_texts):
     rel = {}
     if not DICT_F.exists():
@@ -231,7 +213,6 @@ def load_glossary(ja_texts):
 
 
 def translate_image(name, items, usage):
-    """items: [{id, ja, is_japanese}] → [{id, ja, ko}] (일본어 상자만)."""
     out_f = TRANS_D / (name + '.json')
     ja_items = [x for x in items if x['is_japanese'] and x['ja'].strip()]
     if not ja_items:
@@ -285,7 +266,6 @@ def translate_image(name, items, usage):
     return out
 
 
-# ---------------------------------------------------------------- 3) nano banana
 NB_PROMPT_TMPL = """Edit this game tutorial popup image: replace the Japanese text in each box below with the given Korean text.
 For each location (x, y, w, h): replace the Japanese with the specified Korean, keeping the original font feel, weight, color, outline, shadow, size and alignment. Change NOTHING else — not the artwork, captions, icons, English, or numbers.
 
@@ -300,7 +280,6 @@ def step_nb(name, trans, orig_path, usage):
         log('  nb_raw exists, skip')
         return
     if not trans:
-        # 일본어 없으면 원본 그대로 복사 (호출 0)
         Image.open(orig_path).save(out_f, format='PNG')
         log('  nb: 일본어 없음 — 원본 복사')
         return
@@ -325,9 +304,7 @@ def step_nb(name, trans, orig_path, usage):
     log('  nb: ok (%d bytes)' % len(data))
 
 
-# ---------------------------------------------------------------- 4) composite
 def merged_boxes(name, read_items):
-    """boxes 좌표 + read의 is_japanese/ja → [{x,y,w,h,is_japanese}, ...]"""
     coords = {b['id']: b for b in json.loads((BOXES_D / (name + '.json')).read_text(encoding='utf-8'))}
     out = []
     for r in read_items:
@@ -343,7 +320,6 @@ def merged_boxes(name, read_items):
 
 
 def build_mask(size, boxes_json):
-    """is_japanese 상자 +GROW px → 0..255 마스크(L), 페더 FEATHER px."""
     from PIL import ImageDraw
     m = Image.new('L', size, 0)
     d = ImageDraw.Draw(m)
@@ -362,20 +338,16 @@ def to_rgba(im):
 
 
 def rgba_to_mode(rgba, orig, solid_mask):
-    """원본 모드로 되돌린다. 마스크 밖은 원본 픽셀을 그대로 유지."""
     if orig.mode == 'RGBA':
         return rgba
     if orig.mode == 'P':
-        # 원본 P 복사 → 마스크 안만 새 색으로 교체(팔레트에 없으면 추가)
         out = orig.copy()
         pal = orig.getpalette() or []
-        # 팔레트 색 목록
         colors = [tuple(pal[i:i + 3]) for i in range(0, len(pal), 3)] if pal else []
         rgba_px = rgba.load()
         out_px = out.load()
         sm = solid_mask.load()
         w, h = rgba.size
-        # 마스크 안 픽셀만 처리
         add = {}
         for yy in range(h):
             for xx in range(w):
@@ -384,7 +356,6 @@ def rgba_to_mode(rgba, orig, solid_mask):
                 px = rgba_px[xx, yy]
                 key = px[:3]
                 if px[3] == 0:
-                    # 투명: 원본 투명 인덱스 유지 or 0
                     continue
                 if key in add:
                     out_px[xx, yy] = add[key]
@@ -397,7 +368,6 @@ def rgba_to_mode(rgba, orig, solid_mask):
                     pal.extend(key)
                     add[key] = idx
                 else:
-                    # 팔레트 포화 → 가장 가까운 색
                     best, bd = 0, 1 << 30
                     for i, c in enumerate(colors):
                         d = sum((c[j] - key[j]) ** 2 for j in range(3))
@@ -407,11 +377,9 @@ def rgba_to_mode(rgba, orig, solid_mask):
                 out_px[xx, yy] = idx
                 add.setdefault(key, idx)
         out.putpalette(pal + [0] * (768 - len(pal)) if len(pal) < 768 else pal[:768])
-        # 투명 정보 유지
         if 'transparency' in orig.info:
             out.info['transparency'] = orig.info['transparency']
         return out
-    # 그 외: RGBA로
     return rgba
 
 
@@ -428,7 +396,6 @@ def step_composite(name, read_items, usage=None):
     orig_rgba = to_rgba(orig)
     out_rgba = orig_rgba.copy()
     out_rgba.paste(nb_rgba, (0, 0), mask)
-    # 단단 마스크(페더 전) — P 모드 교체 영역용
     from PIL import ImageDraw
     solid = Image.new('L', orig.size, 0)
     d = ImageDraw.Draw(solid)
@@ -437,7 +404,6 @@ def step_composite(name, read_items, usage=None):
             continue
         d.rectangle([b['x'] - GROW, b['y'] - GROW,
                      b['x'] + b['w'] + GROW - 1, b['y'] + b['h'] + GROW - 1], fill=255)
-    # 검증: feathered alpha==0인 픽셀이 원본과 동일해야 함
     mf = mask.load()
     oa = orig_rgba.load()
     na = out_rgba.load()
@@ -449,11 +415,9 @@ def step_composite(name, read_items, usage=None):
                 checked += 1
                 if oa[xx, yy] != na[xx, yy]:
                     mismatch += 1
-    # 모드 맞춰 저장
     if orig.mode == 'RGBA':
         out_img = out_rgba
     elif orig.mode == 'P':
-        # 마스크 밖은 원본 P 인덱스 그대로, 안만 교체
         out_img = rgba_to_mode(out_rgba, orig, solid)
     else:
         out_img = out_rgba.convert(orig.mode)
@@ -462,7 +426,6 @@ def step_composite(name, read_items, usage=None):
     if orig.mode == 'P' and 'transparency' in orig.info:
         save_kw['transparency'] = orig.info['transparency']
     out_img.save(out_p, format='PNG', **save_kw)
-    # 저장 후 재검증 (모드 변환 포함)
     saved = Image.open(out_p)
     saved_rgba = to_rgba(saved)
     sa = saved_rgba.load()
@@ -479,7 +442,6 @@ def step_composite(name, read_items, usage=None):
     return {'checked': checked2, 'mismatch': mismatch2, 'mode': orig.mode}
 
 
-# ---------------------------------------------------------------- 5) sheet
 def step_sheet(results):
     SHEETS_D.mkdir(parents=True, exist_ok=True)
     cols = []
@@ -511,7 +473,6 @@ def step_sheet(results):
     log('  sheet: %s %s' % (out, sheet.size))
 
 
-# ---------------------------------------------------------------- main
 def main():
     for d in (READ_D, TRANS_D, NB_RAW_D, KO_D, SHEETS_D):
         d.mkdir(parents=True, exist_ok=True)
@@ -534,7 +495,6 @@ def main():
         report.append((name, len(read_items), n_ja, len(trans), comp))
     step_sheet(report)
 
-    # usage 요약
     tok = {}
     for key, metas in usage.items():
         for m in metas:

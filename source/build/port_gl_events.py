@@ -1,50 +1,3 @@
-"""Exvius KR v0.2.1 -- Track 3: GL Events & Clash of Wills Master Data & Incremental Pack Builder.
-
-Cumulatively merges v0.2.1 GL Events + Clash of Wills (182 playable standalone GL
-candidate areas + 7 shared JP areas / 11 GL dungeons = 335 dungeons, 1,359 playable
-missions) on top of JP 11.0.0 Korean masters + v0.2.0 GL 155-unit/108-VC port masters
-(never erasing v0.2.0 units, VCs, equips, materias, abilities, or icons).
-
-Design contract (docs/plans/v021-gl-events-port-spec.md):
-  1. Base master inheritance:
-       v020_gl_port/static/mst_decoded/*.ndjson (41 tables, cumulative JP+v0.2.0)
-       -> ko_names/mst_ko/Ver*_<tok>.dat + jp_mst_ko_patch.json (JP Korean text)
-       -> jp_offline/engine/static/mst_decoded/*.ndjson (non-text fallback)
-  2. v0.2.0 reuse & continuation:
-       Loads v0.2.0 ability_remap (9900001..9900281) from v020_gl_port/summary.json;
-       reuses equips/materias/items/abilities/icons already present in v0.2.0;
-       assigns any new colliding v0.2.1 abilities starting at 9901001+.
-  3. Deterministic collision remapping & normalization:
-       - Areas: 14 active remaps from vortex_5x5_manifest.json (7100->9530,
-         7101->9531, 9800..9811) + 13 non-exposed colliding areas at 9820+.
-       - Dungeons: 25 colliding dungeons at 980000+ (active 14 first, then 11).
-       - Missions: 22 active colliding missions matching sp_challenge_v021.json
-         (98000001..98000022) + 18 non-exposed colliding missions at 98000023+.
-       - Challenges: filters out 20 stale JP Behemoth rows (710001010..710001053)
-         on CoW S1 (7100->9530); remaps colliding PKs to 1200000001+.
-       - Switches: severs unreachable prereqs from filtered-out story missions,
-         synthesizes JP type='101' rows (8vAYn3IX=980000001+, QLfe23bu=15000+),
-         and asserts 100% BFS reachability + 0 bit collisions + no type>=9000.
-       - Captures: filters unported monster refs, remaps colliding PKs to 2010000001+.
-       - Icons: remaps colliding icons (8993055, 9000002) to 1600000001+, merges
-         referenced GL icons + 16 synthetic icons without duplicating v0.2.0 PKs.
-       - AI: merges 143 new + 4 colliding AI groups (106, 109, 325141004, 508001000)
-         cloned to 2070000001..2070000004.
-       - CoW mission normalization: gQR24kST='50'->'0', CQN15Hgr='50'->'0'.
-       - Fallbacks: orphan battle BGs 100075/106014->100001; mission 9000405
-         first-clear 22:1500000005:1:100; mission 10660804 first-clear GL-1074
-         materials 20:1209001433..1436 x140.
-  4. Full reward/quest/emblem/USC/morale/gambit/resource merge + Korean localization
-     (translations/gl-events-ko/translated_ko.json + vortex_5x5_manifest.json).
-  5. Exports build/engine_overlay/gl_remap.json & rebuilds build/engine_overlay/jp_valid_ids.json
-     with a strict ZERO Null-Item assertion across all missions, challenges, drops,
-     CoW rewards, USC rewards, quests, non-CoW season/raid rewards, recipes, and 16 shops.
-  6. Re-encodes all modified Ver*_*.dat masters (round-trip exact) and packages
-     build/out/v021_gl_events/jpkr-gl-events-r1.zip + summary.json.
-
-Usage:
-  python -I -X utf8 build/port_gl_events.py
-"""
 
 from __future__ import annotations
 
@@ -72,9 +25,6 @@ sys.path.insert(0, str(ROOT / "build" / "engine_overlay"))
 import port_gl_units as P  # noqa: E402
 from jp_versions import VERSION_BUMP  # noqa: E402
 
-# --------------------------------------------------------------------------- #
-# Spec constants
-# --------------------------------------------------------------------------- #
 SPEC_COLLIDING_AREAS = frozenset({
     "7100", "7101", "970", "1007", "1104",
     "906", "912", "913", "960", "964", "966", "967", "968", "969",
@@ -82,8 +32,6 @@ SPEC_COLLIDING_AREAS = frozenset({
     "1101", "1102", "1103", "1108",
 })
 SPEC_SHARED_AREAS = frozenset({"899", "1199"})
-# Split GL-only Raid/Dungeon entries 90002..90005 out of JP Challenge of the Brave (902..905)
-# into dedicated GL event areas 9812..9815 (4-2, wire=53) without pulling JP 90201..90501 duplicates.
 SPLIT_GL_DUNGEON_TO_AREA: dict[str, str] = {
     "90002": "9812",
     "90003": "9813",
@@ -99,13 +47,11 @@ SPLIT_GL_AREA_SPEC: dict[str, tuple[str, str, str]] = {
 OP1027_ABILITY_IDS = frozenset({str(x) for x in range(918284, 918293)} | {"918378"})
 SPEC_FIELD_EFFECT_IDS = frozenset({"900000015", "900000018", "900000032"})
 
-# 20 stale JP Behemoth Chronicle Battle challenge rows left on GL CoW S1 (7100)
 STALE_COW_S1_CHALLENGES = frozenset(
     f"7100010{tier}{slot}" for tier in range(1, 6) for slot in range(0, 4)
 )
 COW_S1_RAW_MISSIONS = frozenset({f"7100010{tier}" for tier in range(1, 6)})
 
-# CoW echelon/level mission name suffixes and progressive battle BG helper
 COW_TIER_LABEL_KO: dict[int, str] = {
     1: "(1단계 · Lv.15)",
     2: "(2단계 · Lv.35)",
@@ -116,11 +62,9 @@ COW_TIER_LABEL_KO: dict[int, str] = {
 
 
 def cow_progressive_bg_id(raw_area_id: str, tier: int) -> str:
-    """Return CoW 5-tier progressive battle BG ID (S06 9500: 1000060..64, others: 1000052..56)."""
     t = max(1, min(5, int(tier)))
     return str(1000059 + t) if str(raw_area_id) == "9500" else str(1000051 + t)
 
-# Deterministic fallback rewards (spec §1.2 & §6.2)
 MISSION_9000405_FALLBACK_REWARD = "22:1500000005:1:100"
 MISSION_10660804_FALLBACK_REWARDS = (
     "20:1209001433:140:100",
@@ -129,7 +73,6 @@ MISSION_10660804_FALLBACK_REWARDS = (
     "20:1209001436:140:100",
 )
 
-# Clean KO overrides for extra reward items absent from build_v021_source extraction
 EXTRA_ITEM_KO = {
     "1209001163": {
         "name": "데일리 코인",
@@ -158,7 +101,6 @@ EXTRA_ITEM_KO = {
     },
 }
 
-# Clean KO overrides for EX+2 awakening recipe books self-healed from v0.2.0 F_NV_EX_CLASS_UP_MST
 EXTRA_RECIPE_KO = {
     "1000000497": {
         "book": "아스트라이우스 암+",
@@ -213,13 +155,10 @@ def parse_reward_tokens(text: object, out: dict[str, set[str]]) -> None:
             out[segs[0]].add(segs[1])
 
 
-# Dead GL-only EX+1 exchange items with no active shop/exchange anywhere in JP/GL offline server:
-#   1209001443 = Regular VC Select Ticket, 1209001713 = 2B EX Ability Coin, 1209001714 = A2 EX Ability Coin
 DEAD_NV_EX_ITEM_IDS = frozenset({"1209001443", "1209001713", "1209001714"})
 
 
 def _normalize_fixed_reward_rate(raw: str) -> str:
-    """Normalize non-100 rate fields (fields[3]) on fixed reward tuples so exvius_rewards.parse never raises."""
     if not raw:
         return ""
     out: list[str] = []
@@ -237,22 +176,6 @@ def _normalize_fixed_reward_rate(raw: str) -> str:
 def normalize_nv_ex_class_up_rewards(
     nv_ex_rows: list[dict],
 ) -> tuple[list[dict], dict[str, int]]:
-    """Normalize GL F_NV_EX_CLASS_UP_MST dX6cor8j rows for JP UnitExClassUpStatusScene.
-
-    JP libgame.so UnitExClassUpStatusScene (unlike GL, which added isFoundVisionCard()
-    checking tokens[0] only) triggers setLayoutObtainVisionCard() whenever ANY token in
-    dX6cor8j has kind=27, but setLayoutObtainVisionCard() parses splitInt(dX6cor8j, ":")[1]
-    (token 0's ID only) without splitting by "," first.
-      1) Rows without kind 10/26 where kind=27 appears after another token (10 GL Premium
-         EX+1 rows with dead VC-select-ticket 20:1209001443:* and shop-less NieR EX coins
-         20:1209001713:* / 20:1209001714:*): drop the dead shop-less item tokens and prepend
-         the same group's EX+3 signature Vision Card (27:<ex3_vc_id>:1:100:1) at index 0
-         before 27:900020101:3:100:1, matching the other 51 GL NV EX+1 rows.
-      2) Rows starting with kind 10/26 (STMR Moogle) that also contain 27:900020101:<cnt>
-         (61 GL EX+2 rows): strip 27:900020101 from EX+2 (preventing State 12 -> blank
-         setLayoutObtainVisionCard) and fold its count into the same group's EX+3
-         27:900020101 token so total EX+1..3 VC EXP rewards are 100% preserved.
-    """
     rows = copy.deepcopy(nv_ex_rows)
     by_grp_lv: dict[tuple[str, str], dict] = {
         (str(r.get("JPW8Vs40", "")), str(r.get("f8vk4JrD", ""))): r for r in rows
@@ -273,8 +196,6 @@ def normalize_nv_ex_class_up_rewards(
         if "27" not in kinds:
             continue
 
-        # Case 1: GL Premium EX+1 rows where token 0 is not kind 27 (e.g. 20:1209001443:1,...).
-        # Drop dead shop-less ticket/coin tokens and prepend the group's EX+3 signature VC.
         if kinds[0] != "27" and "10" not in kinds and "26" not in kinds:
             grp = str(r.get("JPW8Vs40", ""))
             ex3 = by_grp_lv.get((grp, "3"))
@@ -303,7 +224,6 @@ def normalize_nv_ex_class_up_rewards(
             ex1_reordered += 1
             continue
 
-        # Case 2: Row has kind 10/26 (setLayoutReward) AND kind 27 (State 12 -> blank VC screen).
         if ("10" in kinds or "26" in kinds) and "27" in kinds:
             kept: list[str] = []
             removed_cactuar = 0
@@ -321,7 +241,6 @@ def normalize_nv_ex_class_up_rewards(
             ex2_cactuar_folded += 1
             cactuar_count_folded += removed_cactuar
 
-            # Fold removed Metal Gigantuar VC count into the same group's EX+3 row.
             ex3 = by_grp_lv.get((str(r.get("JPW8Vs40", "")), "3"))
             assert ex3 is not None, f"missing EX+3 row for {r.get('JPW8Vs40')}"
             ex3_toks = [t.strip() for t in str(ex3.get("dX6cor8j") or "").split(",") if t.strip()]
@@ -415,7 +334,6 @@ def load_ftext_map(text_dir: Path, filename: str) -> dict[str, str]:
 
 
 class BaseMasterLoader:
-    """Cumulative master loader: v0.2.0 ndjson -> dev_overlay/mst_ko (VERSION_BUMP) -> ko_names/mst_ko -> JP mst_decoded."""
 
     def __init__(
         self,
@@ -547,20 +465,6 @@ def verify_and_sever_switches(
     jp_missions_base: list[dict],
     pinned: dict | None = None,
 ) -> tuple[list[dict], dict[str, str]]:
-    """Sever unreachable prereq switches and synthesize JP type='101' F_SWITCH_MST rows.
-
-    When `pinned` (from gl_remap_v021_pinned.json) is supplied, every existing switch ID,
-    (5opcUT9t, QLfe23bu) bit position, and step-4b mission clear switch is pinned to its
-    exact v0.2.1 slot, retired slots remain reserved in F_SWITCH_MST & gl_remap['switches']
-    (zero gaps, 100% save & gl-events-r1 compatibility), and brand-new switches are
-    allocated strictly above the v0.2.1 maximum.
-
-    Returns (new_switch_rows, switch_orig_to_new).
-    Asserts:
-      1. Every non-empty/non-zero juA0Z4m7/dIPkNn61 exists in final F_SWITCH_MST with 5opcUT9t < 9000.
-      2. Zero (5opcUT9t, QLfe23bu) bit collisions with base JP F_SWITCH_MST.
-      3. 100% BFS reachability of all ported dungeons and missions from unlocked roots.
-    """
     jp_granted = {
         s for r in jp_missions_base for s in parse_switch_list(r.get("dIPkNn61"))
     }
@@ -577,7 +481,6 @@ def verify_and_sever_switches(
             and int(jp_sw_by_id[sid]["5opcUT9t"]) < 9000
         )
 
-    # 1. Sever any prereq switch not granted by surviving target missions (or identical JP mission switch)
     allowed_prereqs = target_granted | {
         s for s in jp_granted if is_identical_jp_switch(s)
     }
@@ -591,7 +494,6 @@ def verify_and_sever_switches(
         kept = [s for s in parse_switch_list(row.get("juA0Z4m7")) if s in allowed_prereqs]
         row["juA0Z4m7"] = format_switch_list(kept, row.get("juA0Z4m7"))
 
-    # 2. Iterative BFS reachability from unlocked roots; sever any cyclic/unreachable prereq edges
     area_by_id = {str(r["uv60hgDW"]): r for r in ported_areas}
     dun_by_id = {str(r["U9iHsau3"]): r for r in ported_dungeons}
     jp_free_switches = {s for s in jp_granted if is_identical_jp_switch(s)}
@@ -641,7 +543,6 @@ def verify_and_sever_switches(
                 kept = [s for s in parse_switch_list(m.get("juA0Z4m7")) if s in unlocked_sw]
                 m["juA0Z4m7"] = format_switch_list(kept, m.get("juA0Z4m7"))
 
-    # 3. Synthesize JP standard type='101' rows for all non-identical switches
     referenced_sw: set[str] = set()
     for row in ported_areas:
         referenced_sw.update(parse_switch_list(row.get("juA0Z4m7")))
@@ -698,7 +599,6 @@ def verify_and_sever_switches(
             "QLfe23bu": new_bit,
         }
 
-    # 4. Rewrite juA0Z4m7 / dIPkNn61 on ported rows
     def rewrite_sw(val: object) -> str:
         sws = [switch_orig_to_new.get(s, s) for s in parse_switch_list(val)]
         return format_switch_list(sws, val)
@@ -711,10 +611,6 @@ def verify_and_sever_switches(
         row["juA0Z4m7"] = rewrite_sw(row.get("juA0Z4m7"))
         row["dIPkNn61"] = rewrite_sw(row.get("dIPkNn61"))
 
-    # 4b. Synthesize clear switches for any ported GL mission with empty dIPkNn61
-    #     (e.g. 175 CoW + 135 GL Story Event + GL Daily Gil 10380101) so
-    #     UserSwitchInfo::isSwitchOn() flips NEW -> CLEAR on completion.
-    #     Keep juA0Z4m7 untouched (e.g. CoW stays "0" so all 5 tiers stay selectable).
     for row in sorted(ported_missions, key=lambda r: int(r["qo3PECw6"])):
         if parse_switch_list(row.get("dIPkNn61")):
             continue
@@ -742,8 +638,6 @@ def verify_and_sever_switches(
             "QLfe23bu": new_bit,
         }
 
-    # 4c. Preserve retired pinned v0.2.1 switches & F_SWITCH_MST rows so existing saves
-    #     and gl-events-r1 clients see zero gaps and zero bit-position shifts.
     for orig_sid, new_sid in pinned_switches.items():
         switch_orig_to_new.setdefault(orig_sid, new_sid)
     for new_sid, (sw_type, bit_idx) in pinned_sw_pos.items():
@@ -758,7 +652,6 @@ def verify_and_sever_switches(
         new_switch_rows_by_id[k] for k in sorted(new_switch_rows_by_id, key=int)
     ]
 
-    # 5. Final hard assertions
     empty_clear_mids = [
         str(r["qo3PECw6"])
         for r in ported_missions
@@ -789,7 +682,6 @@ def verify_and_sever_switches(
                     st = int(final_sw_by_id[sid]["5opcUT9t"])
                     assert st < 9000, f"GL-only switch type {st} on {kind_label}: {sid}"
 
-    # Verify post-rewrite 100% BFS reachability
     unlocked_final = set(jp_free_switches)
     reach_d_f: set[str] = set()
     reach_m_f: set[str] = set()
@@ -902,7 +794,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         v020_mst_dir, jp_mst_dir, ko_mst_dir, patch_path, tokens, dev_mst_dir=dev_mst_dir
     )
 
-    # Load upstream event JSONs
     ev_arch = json.loads((upstream_dir / "event_archive.json").read_text(encoding="utf-8"))
     ev_enc = json.loads((upstream_dir / "event_encounters.json").read_text(encoding="utf-8"))
     ev_bat = json.loads((upstream_dir / "event_battles.json").read_text(encoding="utf-8"))
@@ -910,7 +801,6 @@ def build_v021(args: argparse.Namespace) -> dict:
     clash_rewards = json.loads((upstream_dir / "content" / "clash_level_rewards.json").read_text(encoding="utf-8"))
     perm_shops = json.loads((upstream_dir / "content" / "permanent_shops.json").read_text(encoding="utf-8"))
 
-    # Load F_TEXT fallback maps for any transitive abilities/items/explains not in translated_ko
     ft_ab_name = load_ftext_map(text_dir, "F_TEXT_ABILITY_NAME.ndjson")
     ft_ab_desc = load_ftext_map(text_dir, "F_TEXT_ABILITY_EXPLAIN_SHORT.ndjson")
     ft_param_msg = load_ftext_map(text_dir, "F_TEXT_ABILITY_PARAM_MSG.ndjson")
@@ -920,9 +810,6 @@ def build_v021(args: argparse.Namespace) -> dict:
     ft_morale_before = load_ftext_map(text_dir, "F_TEXT_MORALE_BEFORE_BATTLE_RULE_EXPLAIN.ndjson")
     ft_morale_in = load_ftext_map(text_dir, "F_TEXT_MORALE_IN_BATTLE_RULE_EXPLAIN.ndjson")
 
-    # ----------------------------------------------------------------------- #
-    # [2/10] Determine exact v0.2.1 event scope (182 standalone + 7 shared)
-    # ----------------------------------------------------------------------- #
     log("[2/10] computing exact 182 standalone + 7 shared JP areas scope")
     base_areas = loader.base("F_AREA_MST")
     base_dungeons = loader.base("F_DUNGEON_MST")
@@ -997,9 +884,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         f"{len(target_mids)} missions"
     )
 
-    # ----------------------------------------------------------------------- #
-    # [3/10] Deterministic collision remaps (Areas, Dungeons, Missions, Challenges, Icons, AI)
-    # ----------------------------------------------------------------------- #
     pinned_path = overlay_dir / "gl_remap_v021_pinned.json"
     pinned_remap: dict = (
         json.loads(pinned_path.read_text(encoding="utf-8"))
@@ -1030,7 +914,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         f"switches={len(pinned_remap.get('switches') or {})}, "
         f"switch_positions={len(pinned_remap.get('switch_positions') or {})})"
     )
-    # 3a. Area remaps: 14 active from vortex_5x5_manifest.json + 13 extra at 9820+
     manifest_area_remap: dict[str, str] = {
         str(k): str(v) for k, v in manifest["gl_area_remap"]["raw_to_served"].items()
     }
@@ -1061,7 +944,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         all_used_area_ids.add(served_a)
     area_remap_rev = {v: k for k, v in area_remap.items()}
 
-    # 3b. Dungeon remaps: 14 active colliding first, then 11 non-exposed at 980000+
     all_used_dun_ids = jp_dun_ids | set(gl_dun_by_id) | set(pinned_dungeons.values())
     coll_duns_all = sorted(target_duns & jp_dun_ids, key=int)
     coll_duns_active = [
@@ -1081,7 +963,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         dungeon_remap[orig_d] = served_d
         all_used_dun_ids.add(served_d)
 
-    # 3c. Mission remaps: exact 22 active from sp_challenge_v021.json + 18 extra at 98000023+
     sp_m_remap: dict[str, str] = {
         str(k): str(v)
         for k, v in sp_challenge_doc["_meta"]["deterministic_remap_rules"][
@@ -1117,7 +998,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         all_used_mis_ids.add(served_m)
     mission_remap_rev = {v: k for k, v in mission_remap.items()}
 
-    # 3d. Icon remaps (2 colliding banner icons 8993055, 9000002 -> 1600000001+)
     base_icons = loader.base("F_ICON_MST")
     base_icon_by_id = {str(r["0HUPxDf1"]): r for r in base_icons}
     gl_icon_by_id = {str(r["0HUPxDf1"]): r for r in loader.gl("F_ICON_MST")}
@@ -1152,9 +1032,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         f"(22 active + {len(mission_remap)-22} extra), icons={len(icon_remap)}"
     )
 
-    # ----------------------------------------------------------------------- #
-    # [4/10] Collect ALL reward/recipe/ability/monster/AI/emblem entities
-    # ----------------------------------------------------------------------- #
     log("[4/10] collecting full reward, recipe, ability, monster, AI, and emblem closures")
     base_items = loader.base("F_ITEM_MST")
     base_item_ex = loader.base("F_ITEM_EXPLAIN_MST")
@@ -1208,10 +1085,8 @@ def build_v021(args: argparse.Namespace) -> dict:
     gl_gambit = loader.base("F_TFA_GAMBIT_MST")
     gl_gambit_evt = loader.base("F_TFA_GAMBIT_EVENT_MST")
 
-    # Collect ALL reward references across every v0.2.1 source
     ref_rewards: dict[str, set[str]] = defaultdict(set)
 
-    # (a) Ported missions & challenges (dX6cor8j only for challenges; reward cols for missions)
     for mid in target_mids:
         mr = gl_mis_by_id[mid]
         for v in mr.values():
@@ -1225,20 +1100,16 @@ def build_v021(args: argparse.Namespace) -> dict:
         if str(ch.get("qo3PECw6")) in target_mids and str(ch.get("V36ygRYs")) not in STALE_COW_S1_CHALLENGES:
             parse_reward_tokens(ch.get("dX6cor8j"), ref_rewards)
 
-    # (b) Explicit fallback rewards (9000405 -> 1500000005, 10660804 -> 1209001433..1436)
     parse_reward_tokens(MISSION_9000405_FALLBACK_REWARD, ref_rewards)
     for rw in MISSION_10660804_FALLBACK_REWARDS:
         parse_reward_tokens(rw, ref_rewards)
 
-    # (c) CoW clash_level_rewards.json & 16 permanent_shops.json
     walk_json_rewards(clash_rewards, ref_rewards)
     walk_json_rewards(perm_shops, ref_rewards)
 
-    # (d) F_UNIT_SERIES_CHALLENGE_MST (391 rows)
     for row in gl_usc_rows:
         parse_reward_tokens(row.get("dX6cor8j"), ref_rewards)
 
-    # (e) Non-CoW F_SEASON_EVENT_REWARD_MST + raid_archive.json + raid_rewards.json
     for row in loader.gl("F_SEASON_EVENT_REWARD_MST"):
         pv = str(row.get("pvS5A4kE", ""))
         if pv.isdigit() and not (7000000 <= int(pv) < 8000000):
@@ -1248,7 +1119,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         if rp.is_file():
             walk_json_rewards(json.loads(rp.read_text(encoding="utf-8")), ref_rewards)
 
-    # (f) sp_challenge_v021.json (553 rows + panel full-clear & line rewards)
     for row in sp_challenge_doc["rows"]:
         parse_reward_tokens(row.get("dX6cor8j"), ref_rewards)
     for gm in sp_challenge_doc["groups"]:
@@ -1256,7 +1126,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         for lr in gm.get("panel_line_rewards") or ():
             parse_reward_tokens(lr, ref_rewards)
 
-    # (g) Union with all translated reward entities so nothing translated is left unmerged
     ref_rewards["20"].update(tr_tables.get("F_ITEM_MST", {}).keys())
     ref_rewards["21"].update(tr_tables.get("F_EQUIP_ITEM_MST", {}).keys())
     ref_rewards["22"].update(tr_tables.get("F_MATERIA_MST", {}).keys())
@@ -1264,8 +1133,6 @@ def build_v021(args: argparse.Namespace) -> dict:
     ref_rewards["60"].update(tr_tables.get("F_RECIPE_MST", {}).keys())
     ref_rewards["60"].update(tr_tables.get("F_RECIPE_BOOK_MST", {}).keys())
 
-    # (g2) Self-heal ALL v0.2.0 F_NV_EX_CLASS_UP_MST & F_UNIT_CLASS_UP_MST costs & rewards
-    # (prevents unit_ex_class_up Refused("unknown master product") -> 4-star EX+0 bug on Richt/Eithne/2B/A2/FF)
     v20_nv_ex_rows = loader.base("F_NV_EX_CLASS_UP_MST")
     v20_unit_cu_rows = loader.base("F_UNIT_CLASS_UP_MST")
     for row in v20_nv_ex_rows:
@@ -1275,7 +1142,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         parse_reward_tokens(row.get("KCk8u0am"), ref_rewards)
         parse_reward_tokens(row.get("dX6cor8j"), ref_rewards)
 
-    # (h) Transitive recipe closure (outputs + materials + GL recipes consuming new event items)
     expanded_recipes: set[str] = set(ref_rewards["60"])
     changed = True
     while changed:
@@ -1327,7 +1193,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         f"emblems={len(new_emblem_ids)}, field_effects={len(new_fe_ids)}"
     )
 
-    # Collect all abilities referenced by new equips, materias, morale actions, op 1027, translated_ko
     needed_ab_ids: set[str] = set(OP1027_ABILITY_IDS) | set(tr_tables.get("F_ABILITY_MST", {}).keys())
     for eid in new_equip_ids:
         row = gl_equip_by_id[eid]
@@ -1348,7 +1213,6 @@ def build_v021(args: argparse.Namespace) -> dict:
                 if aid and aid in gl_ab_by_id:
                     needed_ab_ids.add(aid)
 
-    # Transitive BFS over Ha9G5sCS for passive/triggered sub-abilities (e.g. CoW gear effects)
     ab_queue = list(needed_ab_ids)
     while ab_queue:
         aid = ab_queue.pop()
@@ -1360,7 +1224,6 @@ def build_v021(args: argparse.Namespace) -> dict:
                 needed_ab_ids.add(tok)
                 ab_queue.append(tok)
 
-    # Resolve abilities against base (JP+v0.2.0) + v020_ability_remap; new collisions start above pinned v0.2.1 max
     jp_ab_cols = list(base_abilities[0].keys())
     used_ab_ids = set(base_ab_by_id) | set(gl_ab_by_id) | set(v020_ability_remap.values()) | set(pinned_abilities.values())
     next_v021_ab = max(
@@ -1404,29 +1267,22 @@ def build_v021(args: argparse.Namespace) -> dict:
     ability_remap_all: dict[str, str] = {**v020_ability_remap, **v021_ability_remap}
     ab_replacer = P.make_token_replacer(ability_remap_all)
 
-    # Rewrite ability references inside newly ported ability rows themselves
     for row in new_ability_rows:
         for col, val in list(row.items()):
             if isinstance(val, str) and col not in ("0HUPxDf1", "Ga5V42LZ", "G4L0YIB2"):
                 row[col] = ab_replacer(val)
 
-    # Do NOT port GL-only F_EFFECT_MST rows whose .bmb VFX files are absent from JP/v0.2.0 CPKs
-    # (libgame.so safely null-checks missing EffectMst*, matching port_gl_units.py contract).
     log(
         f"      abilities: needed={len(needed_ab_ids)}, new_rows={len(new_ability_rows)}, "
         f"v020_remap_reused={ab_reused_v20}, same_reused={ab_reused_same}, "
         f"v021_new_remaps={len(v021_ability_remap)} ({v021_ability_remap})"
     )
 
-    # ----------------------------------------------------------------------- #
-    # [5/10] Build ported Area / Dungeon / Mission / Challenge / Switch / Capture / AI / Monster rows
-    # ----------------------------------------------------------------------- #
     log("[5/10] constructing ported Area, Dungeon, Mission, Challenge, Switch, Capture, AI, Monster rows")
     orphan_bg_fb: dict[str, str] = {
         str(k): str(v) for k, v in (res_entries.get("orphan_battle_bg_fallback") or {}).items()
     }
 
-    # Build area title map from vortex_5x5_manifest.json (847 JP + 113 GL)
     manifest_jp_titles = {
         str(it["served_area_id"]): P.safe_master_text(str(it["title_ko"]))
         for it in active_jp_items
@@ -1438,7 +1294,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         if it.get("title_ko")
     }
 
-    # Update JP active areas in base_areas with vortex_5x5_manifest Korean titles
     jp_area_titles_updated = 0
     for row in base_areas:
         aid = str(row["uv60hgDW"])
@@ -1446,14 +1301,12 @@ def build_v021(args: argparse.Namespace) -> dict:
             row["G4L0YIB2"] = manifest_jp_titles[aid]
             jp_area_titles_updated += 1
 
-    # Helper for translation lookup
     def lookup_ko(table: str, orig_id: str, col: str, fallback: str = "") -> str:
         t_row = tr_tables.get(table, {}).get(orig_id)
         if t_row and isinstance(t_row.get(col), str) and t_row[col].strip():
             return P.safe_master_text(t_row[col])
         return P.safe_master_text(fallback)
 
-    # 5a. Ported F_AREA_MST (182 standalone GL areas + 4 split GL areas 9812..9815)
     cow_season_banners: list[dict] = list(res_entries.get("cow_season_banners") or [])
     cow_icon_by_raw_area: dict[str, str] = {
         str(e["raw_area_id"]): str(e["icon_id"]) for e in cow_season_banners
@@ -1486,7 +1339,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         row["juA0Z4m7"] = "0"
         ported_areas.append(row)
 
-    # 5b. Ported F_DUNGEON_MST (334 dungeons: 324 standalone + 4 split + 6 shared)
     cow_blue_pearl_dungeons = frozenset({"952701", "952801", "952901"})
     ported_dungeons: list[dict] = []
     for orig_did in sorted(target_duns, key=int):
@@ -1511,7 +1363,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         row["G4L0YIB2"] = lookup_ko("F_DUNGEON_MST", orig_did, "G4L0YIB2", row.get("G4L0YIB2", ""))
         ported_dungeons.append(row)
 
-    # 5c. Ported F_MISSION_MST (1,359 playable missions)
     ported_missions: list[dict] = []
     cow_normalized_cnt = 0
     orphan_bg_replaced = 0
@@ -1550,7 +1401,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         row["G4L0YIB2"] = mis_name
         ported_missions.append(row)
 
-    # 5d. Ported F_SWITCH_MST synthesis & reachability gate (pinned to v0.2.1 IDs & bit positions)
     base_switches = loader.base("F_SWITCH_MST")
     jp_sw_by_id = {str(r["8vAYn3IX"]): r for r in base_switches}
     gl_sw_by_id = {str(r["8vAYn3IX"]): r for r in loader.gl("F_SWITCH_MST")}
@@ -1564,7 +1414,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         pinned=pinned_remap,
     )
 
-    # 5e. Ported F_CHALLENGE_MST (filter out 20 stale JP Behemoth rows on CoW S1!)
     all_used_chal_ids = (
         set(jp_chal_ids)
         | {str(r["V36ygRYs"]) for r in gl_chal_rows}
@@ -1605,7 +1454,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         ported_challenges.append(row)
     assert skipped_stale_cow_s1 == 20, f"expected 20 stale CoW S1 Behemoth challenges skipped, got {skipped_stale_cow_s1}"
 
-    # 5f. Ported F_MONSTER_DICTIONARY_MST, F_MONSTER_DICTIONARY_EXPLAIN_MST, F_MONSTER_SKILL_SET_MST
     base_mon_dic = loader.base("F_MONSTER_DICTIONARY_MST")
     base_mon_ex = loader.base("F_MONSTER_DICTIONARY_EXPLAIN_MST")
     base_mon_ss = loader.base("F_MONSTER_SKILL_SET_MST")
@@ -1633,7 +1481,6 @@ def build_v021(args: argparse.Namespace) -> dict:
     ]
     merged_mon_ids = jp_mon_ids | {str(r["V9j8wJcC"]) for r in new_mon_dic}
 
-    # 5g. Ported F_CAPTURE_MST
     base_captures = loader.base("F_CAPTURE_MST")
     jp_cap_pks = {str(r["1tA8EWxe"]) for r in base_captures}
     gl_cap_rows = loader.gl("F_CAPTURE_MST")
@@ -1668,7 +1515,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         row["ABv20RFN"] = P.safe_master_text(str(row.get("ABv20RFN", "")))
         ported_captures.append(row)
 
-    # 5h. Ported F_AI_MST (143 new + 4 colliding cloned to 2070000001..2070000004)
     base_ai_rows = loader.base("F_AI_MST")
     jp_ai_by_id: dict[str, list[dict]] = defaultdict(list)
     for r in base_ai_rows:
@@ -1721,22 +1567,16 @@ def build_v021(args: argparse.Namespace) -> dict:
         f"ai_groups={ai_new_groups}+{len(ai_remap)} remapped"
     )
 
-    # ----------------------------------------------------------------------- #
-    # [6/10] Localize & merge rewards, recipes, abilities, emblems, morale, gambit, USC, SP_CHALLENGE, resources
-    # ----------------------------------------------------------------------- #
     log("[6/10] merging rewards, recipes, abilities, emblems, USC, morale, gambit, SP_CHALLENGE, resources")
 
     def resolve_ability_text(final_aid: str, orig_aid: str, raw_name: str, raw_desc: str) -> tuple[str, str]:
-        # 1. Exact translated_ko table entry
         ko_nm = tr_tables.get("F_ABILITY_MST", {}).get(orig_aid, {}).get("G4L0YIB2")
         ko_ds = tr_tables.get("F_ABILITY_EXPLAIN_MST", {}).get(orig_aid, {}).get("T7aEx3Mj")
-        # 2. If remapped from an existing JP/v0.2.0 ability (e.g. 100730/107010/217620), inherit its Korean name/desc
         if not ko_nm and orig_aid in base_ab_by_id:
             ko_nm = str(base_ab_by_id[orig_aid].get("G4L0YIB2", "")).strip()
         if not ko_ds and orig_aid in ex_ab_ex_ids:
             base_ex_map = {str(r["Ga5V42LZ"]): str(r.get("T7aEx3Mj", "")) for r in base_ability_ex}
             ko_ds = base_ex_map.get(orig_aid, "").strip()
-        # 3. F_TEXT English -> translated_ko / v020 by_en fallback
         en_nm = ft_ab_name.get(f"MST_ABILITY_NAME_{orig_aid}") or P.clean_text_whitespace(raw_name)
         en_ds = ft_ab_desc.get(f"MST_ABILITY_SHORTDESCRIPTION_{orig_aid}") or P.clean_text_whitespace(raw_desc)
         if not ko_nm and en_nm:
@@ -1755,7 +1595,6 @@ def build_v021(args: argparse.Namespace) -> dict:
             )
         return P.safe_master_text(ko_nm or ""), P.safe_master_text(ko_ds or "")
 
-    # 6a. F_ITEM_MST & F_ITEM_EXPLAIN_MST
     item_ex_cols = list(base_item_ex[0].keys())
     new_items: list[dict] = []
     new_item_ex: list[dict] = []
@@ -1781,7 +1620,6 @@ def build_v021(args: argparse.Namespace) -> dict:
                 ex_row["VC9F3eJn"] = lookup_ko("F_ITEM_EXPLAIN_MST", iid, "VC9F3eJn", tr_by_en.get(en_l, en_l))
             new_item_ex.append(ex_row)
 
-    # 6b. F_EQUIP_ITEM_MST & F_EQUIP_ITEM_EXPLAIN_MST (apply ability_remap_all!)
     equip_ex_cols = list(base_equip_ex[0].keys())
     new_equips: list[dict] = []
     new_equip_ex: list[dict] = []
@@ -1803,7 +1641,6 @@ def build_v021(args: argparse.Namespace) -> dict:
             ex_row["VC9F3eJn"] = lookup_ko("F_EQUIP_ITEM_EXPLAIN_MST", eid, "VC9F3eJn", ex_row.get("VC9F3eJn", ""))
             new_equip_ex.append(ex_row)
 
-    # 6c. F_MATERIA_MST (apply ability_remap_all!)
     new_materias: list[dict] = []
     for mid_m in new_mat_ids:
         row = dict(gl_mat_by_id[mid_m])
@@ -1816,7 +1653,6 @@ def build_v021(args: argparse.Namespace) -> dict:
             row["cnLF6Cz1"] = ko_nm
         new_materias.append(row)
 
-    # 6d. F_IMPORTANT_ITEM_MST & F_IMPORTANT_ITEM_EXPLAIN_MST
     imp_ex_cols = list(base_imp_ex[0].keys())
     new_imps: list[dict] = []
     new_imp_ex: list[dict] = []
@@ -1833,7 +1669,6 @@ def build_v021(args: argparse.Namespace) -> dict:
                     ex_row[col] = lookup_ko("F_IMPORTANT_ITEM_EXPLAIN_MST", iid, col, ex_row.get(col, ""))
             new_imp_ex.append(ex_row)
 
-    # 6e. F_RECIPE_MST & F_RECIPE_BOOK_MST
     new_recipes: list[dict] = []
     for rid_rec in new_rec_ids:
         row = dict(gl_rec_by_id[rid_rec])
@@ -1851,7 +1686,6 @@ def build_v021(args: argparse.Namespace) -> dict:
             row["G4L0YIB2"] = lookup_ko("F_RECIPE_BOOK_MST", rbid, "G4L0YIB2", row.get("G4L0YIB2", ""))
         new_recbooks.append(row)
 
-    # 6f. F_ABILITY_MST & F_ABILITY_EXPLAIN_MST localization + MST_ABILITY_PARAM_MSG resolution
     ab_ex_cols = list(base_ability_ex[0].keys())
     new_ability_ex: list[dict] = []
     for row in new_ability_rows:
@@ -1877,7 +1711,6 @@ def build_v021(args: argparse.Namespace) -> dict:
             new_ability_ex.append(ex_row)
             ex_ab_ex_ids.add(final_aid)
 
-    # 6h. F_FIELD_EFFECT_MST (+3)
     new_field_effects: list[dict] = []
     for fid in new_fe_ids:
         row = dict(gl_fe_by_id[fid])
@@ -1885,7 +1718,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         row["VC9F3eJn"] = lookup_ko("F_FIELD_EFFECT_MST", fid, "VC9F3eJn", row.get("VC9F3eJn", ""))
         new_field_effects.append(row)
 
-    # 6i. F_EMBLEM_ITEM_MST (182 GL-only emblems)
     new_emblems: list[dict] = []
     for emid in new_emblem_ids:
         row = dict(gl_emblem_by_id[emid])
@@ -1893,7 +1725,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         row["T7aEx3Mj"] = lookup_ko("F_EMBLEM_ITEM_MST", emid, "T7aEx3Mj", row.get("T7aEx3Mj", ""))
         new_emblems.append(row)
 
-    # 6j. F_SEASON_EVENT_REWARD_MST (non-CoW GL-only rows)
     base_season_rew = loader.base("F_SEASON_EVENT_REWARD_MST")
     jp_ser_pks = {str(r["rYGk3Q7t"]) for r in base_season_rew}
     new_season_rew: list[dict] = []
@@ -1907,7 +1738,6 @@ def build_v021(args: argparse.Namespace) -> dict:
             new_season_rew.append(out_row)
             jp_ser_pks.add(pk)
 
-    # 6k. F_SP_CHALLENGE_MST (+553 pre-verified Korean rows from sp_challenge_v021.json)
     base_sp_chal = loader.base("F_SP_CHALLENGE_MST")
     jp_sp_cols = list(base_sp_chal[0].keys())
     jp_sp_pks = {str(r["V36ygRYs"]) for r in base_sp_chal}
@@ -1925,7 +1755,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         jp_sp_pks.add(qid)
     assert len(new_sp_chal) == 553, f"expected 553 sp_challenge rows, got {len(new_sp_chal)}"
 
-    # 6l. GL-only server tables (USC, Morale, Gambit)
     merged_usc: list[dict] = []
     for row in gl_usc_rows:
         out_r = dict(row)
@@ -1977,11 +1806,8 @@ def build_v021(args: argparse.Namespace) -> dict:
         merged_morale_in.append(out_r)
 
     merged_gambit = [dict(r) for r in gl_gambit]
-    # F_TFA_GAMBIT_EVENT_MST.pvS5A4kE stores CoW season IDs 7100000..7100034
-    # (exvius_fortuna.py looks up str(7100000 + season_index(area))), not area_ids.
     merged_gambit_evt = [dict(r) for r in gl_gambit_evt]
 
-    # 6m. Resource tables (F_RESOURCE_MST, F_RESOURCE_MAP_MST, F_BATTLE_BG_MST, F_ICON_MST)
     base_res = loader.base("F_RESOURCE_MST")
     res_pks = {str(r["9ZCEWn0z"]) for r in base_res}
     res_files = {str(r["pJ56sAEo"]) for r in base_res}
@@ -1995,9 +1821,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         res_pks.add(pk)
         res_files.add(fn)
 
-    # Repoint 12 unshipped JP SP4 preview rows (127034..127045: 700010304..700010405.cpk) to existing
-    # res/flat/ stubs so LumpDownloadCheckScene::checkResourceVersionEv ("일괄 다운로드") resolves
-    # 5,739 / 5,739 F_RESOURCE_MAP_MST entries without LocalLoad:cri_missing (-3997).
     unshipped_sp4_stubs = {
         **{str(rid): ("300", "999000101.cpk") for rid in (*range(127034, 127040), *range(127041, 127046))},
         "127040": ("200", "151010100.cpk"),
@@ -2034,7 +1857,6 @@ def build_v021(args: argparse.Namespace) -> dict:
             continue
         new_bg.append(dict(r))
         bg_pks.add(pk)
-    # Ensure orphan BG fallback target (100001) resolves to a valid JP battleBg1.cpk entry
     for fb_bg in sorted(set(orphan_bg_fb.values())):
         if fb_bg not in bg_pks:
             tmpl = next((r for r in base_bg if str(r["DYTx1Is3"]) == "100021"), base_bg[0])
@@ -2043,7 +1865,6 @@ def build_v021(args: argparse.Namespace) -> dict:
             new_bg.append(alias)
             bg_pks.add(fb_bg)
 
-    # F_ICON_MST: add remapped icons (1600000001+), all referenced GL icons missing from base, + 16 synthetic icons
     icon_cols = list(base_icons[0].keys())
     have_icon_pks = set(base_icon_by_id)
     new_icons: list[dict] = []
@@ -2068,9 +1889,6 @@ def build_v021(args: argparse.Namespace) -> dict:
             ic = str(r.get("0HUPxDf1", "")).strip()
             if ic and ic != "0":
                 all_needed_icon_ids.add(ic)
-    # Known upstream GL F_ICON_MST filename mislinks:
-    # - 9000112 ("Save Your Elf") wrongly pointed to global_spd_bn_list_00091.png (Noctis Unit Intro Quest);
-    #   repoint to event_992.png (clean Save Your Elf banner in spdungeon_gl.cpk & jp_event_art.json).
     ICON_FILENAME_OVERRIDES: dict[str, str] = {
         "9000112": "event_992.png",
     }
@@ -2092,10 +1910,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         assert ic not in have_icon_pks, f"CoW season icon ID collision: {ic}"
         add_icon_row(ic, str(crow.get("title_ko", "")), str(crow["filename"]))
 
-    # Self-heal v0.2.0 Vision Card activation rules & full F_MISSION_MST.Kn03YQLk rule closure:
-    # merge all missing GL F_RULE_MST rows referenced by F_VISION_CARD_ABILITY_ACT_COND_MST
-    # (9501..9520) and ported_missions (Kn03YQLk), remap Tomb Raider series 90008 -> 20023 in
-    # rule 9502, and unify "의지의 격돌" -> "이계의 결전".
     base_rules = loader.base("F_RULE_MST")
     rule_cols = list(base_rules[0].keys())
     base_rule_ids = {str(r["Nd1B6ioG"]) for r in base_rules}
@@ -2151,10 +1965,8 @@ def build_v021(args: argparse.Namespace) -> dict:
                 row[col] = P.safe_master_text(row.get(col, ""))
         new_rules.append(row)
 
-    # Normalize GL F_NV_EX_CLASS_UP_MST dX6cor8j rewards for JP UnitExClassUpStatusScene
     normalized_nv_ex_rows, nv_ex_fix_stats = normalize_nv_ex_class_up_rewards(v20_nv_ex_rows)
 
-    # DCInside #118161: raise Blue Pearl (푸른 구슬, 1209002041) stack limit 999 -> 99999 so CoW S33~35 (1,800) fit in one stack.
     blue_pearl_updated = False
     for it_row in base_items + new_items:
         if str(it_row.get("tL6G9egd")) == "1209002041":
@@ -2162,7 +1974,6 @@ def build_v021(args: argparse.Namespace) -> dict:
             blue_pearl_updated = True
     assert blue_pearl_updated, "1209002041 (푸른 구슬) not found in F_ITEM_MST!"
 
-    # Assemble all final merged tables
     merged: dict[str, list[dict]] = {
         "F_AREA_MST": base_areas + ported_areas,
         "F_DUNGEON_MST": base_dungeons + ported_dungeons,
@@ -2204,11 +2015,7 @@ def build_v021(args: argparse.Namespace) -> dict:
         "F_TFA_GAMBIT_EVENT_MST": merged_gambit_evt,
     }
 
-    # ----------------------------------------------------------------------- #
-    # [7/10] Strict integrity & ZERO Null-Item assertions + rebuild jp_valid_ids.json
-    # ----------------------------------------------------------------------- #
     log("[7/10] running strict integrity, PK uniqueness, unsafe-char, and ZERO Null-Item gates")
-    # 7a. PK uniqueness on single-PK tables
     single_pks = {
         "F_AREA_MST": "uv60hgDW",
         "F_DUNGEON_MST": "U9iHsau3",
@@ -2244,7 +2051,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         pks = [str(r[pk_col]) for r in merged[tbl]]
         assert len(pks) == len(set(pks)), f"duplicate PK in {tbl} ({pk_col}): {len(pks)} vs {len(set(pks))}"
 
-    # 7b. Verify v0.2.0 inheritance preserved (all v0.2.0 units, VCs, equips, materias, abilities, icons, resources)
     v20_units = loader.base("F_UNIT_MST")
     v20_vcs = loader.base("F_VISION_CARD_MST")
     final_ab_ids = {str(r["Ga5V42LZ"]) for r in merged["F_ABILITY_MST"]}
@@ -2252,7 +2058,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         assert new_a in final_ab_ids, f"v0.2.0 remapped ability {old_a}->{new_a} lost!"
     assert "1500000005" in {str(r["H5jBL0Vf"]) for r in merged["F_MATERIA_MST"]}, "materia 1500000005 missing"
 
-    # 7c. Verify zero unsafe JSON/wire characters in all newly added/modified text rows
     unsafe_hits = []
     for tbl, new_list in (
         ("F_AREA_MST", ported_areas),
@@ -2283,7 +2088,6 @@ def build_v021(args: argparse.Namespace) -> dict:
                     unsafe_hits.append((tbl, col, val[:50]))
     assert not unsafe_hits, f"unsafe wire characters found: {unsafe_hits[:5]}"
 
-    # 7d. Verify every ported mission's battle BG exists in merged F_BATTLE_BG_MST
     merged_bg_ids = {str(r["DYTx1Is3"]) for r in merged["F_BATTLE_BG_MST"]}
     bad_bgs = [
         (r["qo3PECw6"], r["DYTx1Is3"])
@@ -2293,7 +2097,6 @@ def build_v021(args: argparse.Namespace) -> dict:
     ]
     assert not bad_bgs, f"dangling battle BG refs on ported missions: {bad_bgs[:10]}"
 
-    # 7e. Verify zero CoW subType=50 / costType=50 remain on ported missions
     bad_cow = [
         r["qo3PECw6"]
         for r in ported_missions
@@ -2301,7 +2104,6 @@ def build_v021(args: argparse.Namespace) -> dict:
     ]
     assert not bad_cow, f"unnormalized CoW missions: {bad_cow[:5]}"
 
-    # 7f. Verify all 20 stale CoW S1 Behemoth challenges are absent on remapped CoW S1 missions
     cow_s1_served_mids = {mission_remap[m] for m in COW_S1_RAW_MISSIONS}
     leaked_behemoth = [
         r["V36ygRYs"]
@@ -2310,7 +2112,6 @@ def build_v021(args: argparse.Namespace) -> dict:
     ]
     assert not leaked_behemoth, f"stale CoW S1 challenges leaked: {leaked_behemoth}"
 
-    # 7g. Build cumulative jp_valid_ids.json (JP + v0.2.0 + v0.2.1) & assert ZERO Null-Items!
     valid_by_kind = {
         "10": sorted({str(r["3HriTp6B"]) for r in v20_units}),
         "20": sorted({str(r["tL6G9egd"]) for r in merged["F_ITEM_MST"]}),
@@ -2334,9 +2135,6 @@ def build_v021(args: argparse.Namespace) -> dict:
                 null_items.append((k, iid, "missing_from_F_RECIPE_MST"))
     assert not null_items, f"Null-Item gate FAILED ({len(null_items)}): {null_items[:15]}"
 
-    # 7g2. Hard EX/Unit awakening closure gate: 100% of ALL KCk8u0am and dX6cor8j entries
-    # across ALL rows of F_NV_EX_CLASS_UP_MST (2,163) and F_UNIT_CLASS_UP_MST (1,924) must exist
-    # in merged v0.2.1 masters AND jp_valid_ids.json (and F_RECIPE_MST for kind 60).
     assert len(normalized_nv_ex_rows) == 2163, f"unexpected F_NV_EX_CLASS_UP_MST rows: {len(normalized_nv_ex_rows)}"
     assert len(v20_unit_cu_rows) == 1924, f"unexpected F_UNIT_CLASS_UP_MST rows: {len(v20_unit_cu_rows)}"
     awakening_refs: dict[str, set[str]] = defaultdict(set)
@@ -2357,11 +2155,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         f"EX/Unit awakening master closure gate FAILED ({len(awakening_missing)}): {awakening_missing[:15]}"
     )
 
-    # 7g3. Hard JP UnitExClassUpStatusScene display compatibility gate across all 2,163 rows:
-    # - Any row triggering setLayoutObtainVisionCard (contains kind=27) MUST have kind=27 at
-    #   token 0 with a valid VisionCardMst ID, and MUST NOT also have kind 10/26 (which would
-    #   trigger State 12 -> setLayoutObtainVisionCard reading token 0's unit/emblem ID -> NULL).
-    # - Any row triggering setLayoutReward (contains kind 10/26) MUST have kind 10/26 at token 0.
     v20_vc_ids = {str(r["5giCMUd2"]) for r in v20_vcs}
     ex_display_broken: list[tuple[str, str, str, str]] = []
     for r in normalized_nv_ex_rows:
@@ -2387,7 +2180,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         f"UnitExClassUpStatusScene display gate FAILED ({len(ex_display_broken)}): {ex_display_broken[:10]}"
     )
 
-    # Also verify all ported equip/materia/morale/op1027 ability references exist in final F_ABILITY_MST
     dangling_abs: list[tuple[str, str, str]] = []
     for r in new_equips:
         for col in EQUIP_ABILITY_COLS:
@@ -2410,14 +2202,12 @@ def build_v021(args: argparse.Namespace) -> dict:
             dangling_abs.append(("OP1027", a, a))
     assert not dangling_abs, f"dangling ability refs: {dangling_abs[:10]}"
 
-    # Also verify all referenced emblems exist in merged F_EMBLEM_ITEM_MST
     merged_emblem_ids = {str(r["0w6XzofV"]) for r in merged["F_EMBLEM_ITEM_MST"]}
     for s_obj in clash_rewards.get("seasons", {}).values():
         for lv_obj in s_obj.get("levels", {}).values():
             for em in lv_obj.get("emblems", []):
                 assert str(em) in merged_emblem_ids, f"missing CoW emblem {em}"
 
-    # 7h. Hard Vision Card + Mission Kn03YQLk F_RULE_MST closure & unit-match verification gate
     merged_rules_by_id = {str(r["Nd1B6ioG"]): r for r in merged["F_RULE_MST"]}
     missing_vc_rules = [
         (str(r["5giCMUd2"]), rid)
@@ -2469,7 +2259,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         for col in ("G4L0YIB2", "6uvHX2JG", "rmhN3X5F")
     ), "legacy term '의지의 격돌' leaked in F_RULE_MST"
 
-    # 7i. Hard save-compatibility gate: ZERO ID or F_SWITCH_MST bit-position shifts vs pinned v0.2.1 baseline
     if pinned_remap:
         cur_maps = {
             "areas": area_remap,
@@ -2519,9 +2308,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         "0 v0.2.1 ID/switch-bit shifts"
     )
 
-    # ----------------------------------------------------------------------- #
-    # [8/10] Write overlay JSONs (gl_remap.json + jp_valid_ids.json) & static/mst_decoded/*.ndjson
-    # ----------------------------------------------------------------------- #
     log("[8/10] writing gl_remap.json, jp_valid_ids.json, and static/mst_decoded/*.ndjson")
     gl_remap_doc = {
         "areas": dict(sorted(area_remap.items(), key=lambda kv: int(kv[0]))),
@@ -2551,7 +2337,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         json.dumps(new_valid_doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
 
-    # Sync 35 distinct CoW season banners into overlay jp_event_art.json (by_area + by_dungeon)
     event_art_path = overlay_dir / "jp_event_art.json"
     if cow_season_banners and event_art_path.is_file():
         art_doc = json.loads(event_art_path.read_text(encoding="utf-8"))
@@ -2565,7 +2350,6 @@ def build_v021(args: argparse.Namespace) -> dict:
         }
         for sa, fn in cow_fn_by_served_area.items():
             by_area[sa] = fn
-        # Pin Save Your Elf (Area 992 / Dungeon 99201) to event_992.png (avoid Noctis mislink).
         by_area["992"] = "event_992.png"
         by_dungeon["99201"] = "event_992.png"
         for orig_did in sorted(target_duns, key=int):
@@ -2579,7 +2363,6 @@ def build_v021(args: argparse.Namespace) -> dict:
             json.dumps(art_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
 
-    # Sync progressive battle_bg_id & (form1_sprite, form2_sprite) pairs into overlay gl_cow_rewards.json
     cow_rewards_path = overlay_dir / "gl_cow_rewards.json"
     if cow_rewards_path.is_file():
         cow_doc = json.loads(cow_rewards_path.read_text(encoding="utf-8"))
@@ -2607,7 +2390,6 @@ def build_v021(args: argparse.Namespace) -> dict:
                 cap_f1 = (cap_by_raw_mid.get(t1_rm) or [""])[0]
                 cap_f2 = (cap_by_raw_mid.get(t5_rm) or [""])[0]
                 if enc_sp and enc_sp != cap_f1 and enc_sp != cap_f2:
-                    # S09 Aldhibah: event_encounters uses 900000058 (Base), F_CAPTURE_MST uses variant 900000060/061
                     f1_sp = enc_sp
                     f2_sp = str(int(enc_sp) + 1)
                 else:
@@ -2651,9 +2433,6 @@ def build_v021(args: argparse.Namespace) -> dict:
     for table in written_tables:
         dump_ndjson(static_out / f"{table}.ndjson", merged[table])
 
-    # ----------------------------------------------------------------------- #
-    # [9/10] Re-encode all modified .dat masters (round-trip exact)
-    # ----------------------------------------------------------------------- #
     log("[9/10] re-encoding modified Ver*_*.dat masters (round-trip exact verify)")
     mst_out = out_dir / "res" / "mst"
     mst_out.mkdir(parents=True, exist_ok=True)
@@ -2708,9 +2487,6 @@ def build_v021(args: argparse.Namespace) -> dict:
     )
     log(f"      re-encoded {len(encoded_dats)} .dat masters (all round-trip exact)")
 
-    # ----------------------------------------------------------------------- #
-    # [10/10] Package complete jpkr-gl-events-r1.zip & write summary.json
-    # ----------------------------------------------------------------------- #
     log("[10/10] packaging jpkr-gl-events-r1.zip and writing summary.json")
     flat_dir = out_dir / "assets_pack" / "flat"
     required_cpks = (
@@ -2724,9 +2500,6 @@ def build_v021(args: argparse.Namespace) -> dict:
     bgm_files = sorted(p.name for p in flat_dir.glob("bgm_*.acb"))
     assert len(bgm_files) == 6, f"expected 6 BGM .acb files, got {bgm_files}"
 
-    # Mirror every modified .dat that exists in dev_overlay/mst_ko/ (shipped to files/ffbe/mst_ko/
-    # by jpkr-data-012) or VERSION_BUMP into ffbe/mst_ko/ as well as res/mst/ so runtime localize()
-    # (which checks ffbe/mst_ko/ before files/) never serves stale copies on Android or iOS.
     mst_ko_dats = sorted(
         d for d in encoded_dats if d in loader.dev_dats_by_name or d in bumped_dat_names
     )

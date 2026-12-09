@@ -1,29 +1,8 @@
-// jp_cpk_dump.js — one-shot dump of the decrypted JP spdungeon CPK banners (2026-11-13). TEST USE ONLY.
-//
-// Appended to the Frida script only by `build/deploy_jp_frida.py --cpk-dump`, and even then it does nothing
-// unless the list file /data/local/tmp/ffbe/dump_banners exists (push build/out/seal_room/banner_files.tsv there:
-// "cpk<TAB>file<TAB>size" rows). Without both, no hook is installed and the game runs exactly as before.
-//
-// Why on the device: spdungeon1..9.cpk are encrypted on PC, but the game's CRI loader decrypts them. In JP 11.0.0
-// (libgame.so sha256 54ef0fe9...) the texture path is
-//   CriFileLoader::texture(name) 0x15dd6b0 -> CriFileLoader::load(const char*, size_t*) 0x15dceb0
-//   -> TextureLoader::getTextureForBinary(key, bytes, len) -> cocos2d::Image::initWithImageData(bytes, len)
-// with nothing in between, so the buffer load() returns is already the plain PNG. This script binds each
-// spdungeon CPK on the shared CriFileLoader (same call jp_parade_res.js uses), then calls load() for every listed
-// name on the GL thread (inside Director::mainLoop, a time budget per frame) and writes the bytes unchanged.
-//
-// Output: /sdcard/Android/data/com.exvius.jpkorean.app/files/cpk_dump/ (adb can pull it without run-as);
-// if the app cannot create that, files/cpk_dump/ (needs a debuggable build + run-as). _log.tsv records every
-// name (name, cpk, size, status); _done is written at the end. Files already present with the listed size are
-// skipped, so a restart resumes. Collect with build/collect_cpk_banner_dump.py --pull.
 (function () {
   const TAG = 'JP_CPK_DUMP';
   const LIST = '/data/local/tmp/ffbe/dump_banners';
   const FLAT = '/data/local/tmp/ffbe/';
   const PKG = 'com.exvius.jpkorean.app';
-  // run 1: the app could not create its own Android/data dir (no Java getExternalFilesDir here), so it fell back to
-  // files/cpk_dump (not pullable from a non-debuggable build). Pre-create the external dir with adb, and also try the
-  // world-writable staging dir; the internal copy is removed after a successful dump elsewhere.
   const INTERNAL = '/data/data/' + PKG + '/files/cpk_dump/';
   const OUT_DIRS = ['/storage/emulated/0/Android/data/' + PKG + '/files/cpk_dump/', FLAT + 'cpk_dump/', INTERNAL];
   const FRAME_BUDGET_MS = 30, START_DELAY_FRAMES = 600, BIND_TIMEOUT_FRAMES = 600;
@@ -31,9 +10,6 @@
 
   const g = n => Module.getGlobalExportByName(n);
   const c_access = new NativeFunction(g('access'), 'int', ['pointer', 'int']);
-  // Cleanup mode (deploy_jp_frida.py --cpk-dump-clean): /data/local/tmp/ffbe/dump_cleanup present -> delete every
-  // regular file in files/cpk_dump/ and the dir itself, then stop (no dump). Needed because a non-debuggable build
-  // has no run-as, so adb cannot remove the app-private copy.
   if (c_access(Memory.allocUtf8String(FLAT + 'dump_cleanup'), 0) === 0) {
     try {
       const opendir = new NativeFunction(g('opendir'), 'pointer', ['pointer']);
@@ -44,7 +20,7 @@
       const d = opendir(Memory.allocUtf8String(INTERNAL));
       if (d.isNull()) { log('CLEANUP nothing (no ' + INTERNAL + ')'); return; }
       const names = [];
-      for (;;) {  // bionic arm64 dirent: d_ino u64, d_off s64, d_reclen u16, d_type u8, d_name[256] at +19
+      for (;;) {
         const e = readdir(d); if (e.isNull()) break;
         const name = e.add(19).readUtf8String();
         if (name !== '.' && name !== '..' && name.indexOf('/') < 0) names.push(name);
@@ -57,22 +33,22 @@
     } catch (e) { log('CLEANUP error ' + e.stack); }
     return;
   }
-  if (c_access(Memory.allocUtf8String(LIST), 0) !== 0) return;  // dump mode off: install nothing
+  if (c_access(Memory.allocUtf8String(LIST), 0) !== 0) return;
 
   const c_open = new NativeFunction(g('open'), 'int', ['pointer', 'int', 'int']);
   const c_read = new NativeFunction(g('read'), 'long', ['int', 'pointer', 'long']);
   const c_write = new NativeFunction(g('write'), 'long', ['int', 'pointer', 'long']);
   const c_close = new NativeFunction(g('close'), 'int', ['int']);
   const c_mkdir = new NativeFunction(g('mkdir'), 'int', ['pointer', 'int']);
-  const c_stat_size = (function () {  // file size via open+lseek (no struct stat layout needed)
+  const c_stat_size = (function () {
     const lseek = new NativeFunction(g('lseek'), 'long', ['int', 'long', 'int']);
     return function (path) {
       const fd = c_open(Memory.allocUtf8String(path), 0, 0); if (fd < 0) return -1;
       const n = Number(lseek(fd, 0, 2)); c_close(fd); return n;
     };
   })();
-  const O_WR = 0x241;  // O_WRONLY | O_CREAT | O_TRUNC
-  const O_APPEND_WR = 0x441;  // O_WRONLY | O_CREAT | O_APPEND
+  const O_WR = 0x241;
+  const O_APPEND_WR = 0x441;
   function readText(path) {
     const fd = c_open(Memory.allocUtf8String(path), 0, 0); if (fd < 0) return null;
     const parts = [];
@@ -104,9 +80,6 @@
     }
     return null;
   }
-  // Export over adb reverse (run 2: neither Android/data nor /data/local/tmp is writable by the app, and a
-  // non-debuggable build has no run-as). PC side: build/recv_cpk_dump.py listens on 127.0.0.1:EXPORT_PORT after
-  // `adb reverse tcp:EXPORT_PORT tcp:EXPORT_PORT`. Stream: per file "F<TAB>name<TAB>size<LF>" + bytes, then "END<LF>".
   const EXPORT_PORT = 38917;
   function exportInternal() {
     try {
@@ -132,7 +105,7 @@
       log('EXPORTED files=' + sent + ' bytes=' + bytes);
     } catch (e) { log('export error ' + e.stack); }
   }
-  function removeInternal() {  // drop the run-1 copy once the dump landed somewhere pullable
+  function removeInternal() {
     let n = 0;
     for (const k of order) for (const e of byCpk[k]) if (c_unlink(Memory.allocUtf8String(INTERNAL + e.name)) === 0) n++;
     for (const f of ['_log.tsv', '_probe', '_done']) c_unlink(Memory.allocUtf8String(INTERNAL + f));
@@ -140,12 +113,8 @@
     log('internal copy removed files=' + n);
   }
 
-  // ---- list ----
   const text = readText(LIST);
   if (!text) { log('list unreadable ' + LIST); return; }
-  // Optional 4th column "pin": the name also exists in another bound CPK (spdungeon3/4 share Chronicle_FF10_2;
-  // spd_20200427_bn_top came back 924,418 B instead of spdungeon1's 525,276), so bind this CPK under a fresh key
-  // with a raised CRI binder priority (CriFileLoader::bindCpk passes loader+0x38 to criFsBinder_SetPriority).
   const byCpk = {}, order = [], pinned = {};
   for (const line of text.split(/\r?\n/)) {
     const c = line.split('\t'); if (c.length < 3 || c[0] === 'cpk' || !/\.cpk$/.test(c[0])) continue;
@@ -157,18 +126,17 @@
   let total = 0; for (const k of order) total += byCpk[k].length;
   log('list ' + total + ' files in ' + order.length + ' cpk');
 
-  // ---- libgame anchors (JP 11.0.0 sha256 54ef0fe9...) ----
   const OFF = { bindCpk: 0x15dc78c, mgrGet: 0x15a246c, isExist: 0x15ddafc, loaderSync: 0x15dc894, load: 0x15dceb0, freeBuf: 0x15d6210 };
   const WORDS = {
-    0x15dc78c: [0xd101c3ff, 0xf9001bf7, 0xa90457f6, 0xa9054ff4, 0xa9067bfd, 0x910183fd, 0xd53bd056],  // CriFileLoader::bindCpk(std::string const&, int)
-    0x15a246c: [0xa9bf7bfd, 0x910003fd, 0xf000c6e8, 0x9118a108, 0x8dffd08, 0x360000a8, 0xf000c6e0],    // holder accessor ([holder] = CriFileLoader*)
-    0x15ddafc: [0xa9be4ff4, 0xa9017bfd, 0x910043fd, 0xaa0103f3, 0xaa0003f4, 0x97ffe159],              // CriFileLoader::isExist(char const*)
-    0x15dc894: [0xa9be4ff4, 0xa9017bfd, 0x910043fd, 0xf9401414, 0x9100c013, 0xeb13029f],              // CriFileLoader::sync()
-    0x15dceb0: [0xd10143ff, 0xf90013f5, 0xa9034ff4, 0xa9047bfd, 0x910103fd, 0xd53bd055, 0xf94016a8],  // CriFileLoader::load(char const*, size_t*) sync -> new[] buffer
-    0x15d6210: [0xb4000040, 0x17ecd1d3],                                                              // buffer free (delete[] if non-null)
+    0x15dc78c: [0xd101c3ff, 0xf9001bf7, 0xa90457f6, 0xa9054ff4, 0xa9067bfd, 0x910183fd, 0xd53bd056],
+    0x15a246c: [0xa9bf7bfd, 0x910003fd, 0xf000c6e8, 0x9118a108, 0x8dffd08, 0x360000a8, 0xf000c6e0],
+    0x15ddafc: [0xa9be4ff4, 0xa9017bfd, 0x910043fd, 0xaa0103f3, 0xaa0003f4, 0x97ffe159],
+    0x15dc894: [0xa9be4ff4, 0xa9017bfd, 0x910043fd, 0xf9401414, 0x9100c013, 0xeb13029f],
+    0x15dceb0: [0xd10143ff, 0xf90013f5, 0xa9034ff4, 0xa9047bfd, 0x910103fd, 0xd53bd055, 0xf94016a8],
+    0x15d6210: [0xb4000040, 0x17ecd1d3],
   };
 
-  function stdString(str) {  // libc++ std::string (bindCpk takes std::string const&)
+  function stdString(str) {
     const data = Memory.allocUtf8String(str); const len = str.length; const obj = Memory.alloc(24);
     if (len <= 22) { obj.writeU8(len << 1); Memory.copy(obj.add(1), data, len + 1); }
     else { obj.writeU64(uint64(len + 1).or(1)); obj.add(8).writeU64(len); obj.add(16).writePointer(data); }
@@ -196,8 +164,8 @@
 
     let out = null, logFd = -1, frames = 0, loaderFrames = 0, state = 'wait', ci = 0, fi = 0, bindFrames = 0;
     const stat = { ok: 0, skip: 0, missing: 0, load_null: 0, write_fail: 0, size_diff: 0, error: 0 };
-    const keep = [];  // keep NativeStrings alive while native code may hold them (GC -> SIGSEGV)
-    let seenPrio = null;  // pinned binds only: criFsBinder_SetPriority(id, prio) calls made inside our bindCpk
+    const keep = [];
+    let seenPrio = null;
     if (Object.keys(pinned).length) {
       const sp = m.findExportByName('criFsBinder_SetPriority');
       if (sp) Interceptor.attach(sp, { onEnter(a) { if (seenPrio) seenPrio.push([a[0].toInt32(), a[1].toInt32()]); } });
@@ -216,18 +184,14 @@
       return c_access(Memory.allocUtf8String(p), 0) === 0 ? p : null;
     }
     function bindNext(loader) {
-      // Always bind: a first name visible through another CPK (spdungeon4 shares one name with spdungeon3)
-      // does not mean this CPK is mounted (run 1: 163 spdungeon4 files missing). bindCpk skips a key already bound.
       const cpk = order[ci];
-      const src = stagedPath(cpk) || cpk;  // bare name -> FileUtils::fullPathForFilename (installed files dir)
+      const src = stagedPath(cpk) || cpk;
       if (pinned[cpk]) return bindPinned(loader, cpk, src);
       try { const ss = stdString(src); keep.push(ss); bindCpk(loader, ss.obj, 2); log('bind ' + cpk + ' <- ' + src); }
       catch (e) { log('bind failed ' + cpk + ' ' + e); }
       return false;
     }
     function bindPinned(loader, cpk, src) {
-      // A key already in the loader's map is skipped by bindCpk, so try the plain name first and then "./" + name
-      // (same file through FileUtils, different map key) until criFsBinder_SetPriority is seen for our bind.
       const prioPtr = loader.add(0x38), old = prioPtr.readS32();
       for (const key of (src[0] === '/' ? [src] : [src, './' + src])) {
         seenPrio = [];
@@ -298,7 +262,7 @@
           if (logFd >= 0) c_close(logFd);
           log('DONE ' + JSON.stringify(stat) + ' total=' + total + ' out=' + out);
           if (out !== INTERNAL && stat.ok > 0) removeInternal();
-          else if (out === INTERNAL) setTimeout(exportInternal, 100);  // Frida's own thread, not the GL thread
+          else if (out === INTERNAL) setTimeout(exportInternal, 100);
         }
       } catch (e) { log('frame error ' + e.stack); state = 'done'; }
     } });

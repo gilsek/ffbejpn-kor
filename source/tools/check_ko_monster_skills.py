@@ -1,4 +1,3 @@
-"""실제 엔진 표 전 행의 번역과 효과 명령 보존을 검사한다."""
 import copy
 import json
 import sys

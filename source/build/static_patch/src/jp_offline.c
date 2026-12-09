@@ -1,4 +1,3 @@
-// Hooks moved from build/frida/jp_offline.js (sites/jp_offline.json).
 #include <fcntl.h>
 #include <stdio.h>
 #include <sys/stat.h>
@@ -15,8 +14,6 @@
 #define OFFLINE_PATH_MAX 256
 #endif
 
-// CommonUtils::isRefundPeriod — end-service date gate (2026-02-08 JST). Always 1 = normal title flow.
-// Runs the original first (exercises exvkr_call_orig) and logs what it would have returned.
 int exvkr_h_offline_refund_period(exvkr_ctx *c) {
   static unsigned hits;
   exvkr_call_orig(c, offline_refund_period);
@@ -26,8 +23,6 @@ int exvkr_h_offline_refund_period(exvkr_ctx *c) {
   return 1;
 }
 
-// GateScene::touchEnded 0x1be0594 `cmp w23,w26` — Rm (map-type event) area switch.
-// w23 = touched tile areaId, w26 = RmEventInfo::getAreaId (iOS: w21 touched, w0 current).
 static int rm_list_loaded, rm_list_n;
 static int rm_list[512];
 
@@ -77,19 +72,17 @@ int exvkr_h_offline_gate_tap(exvkr_ctx *c) {
   if (touched == current) { write_rm_area(touched); return 0; }
   char *info = EXVKR_FN(char *(*)(void), OFF_RMEVENTINFO_SHARED)();
   if (!info) return 0;
-  *(int32_t *)(info + 8) = touched;          // RmEventInfo+8 = areaId (getAreaId reads it)
+  *(int32_t *)(info + 8) = touched;
 #ifdef __APPLE__
-  c->x[0] = (uint32_t)touched;               // w0 == w21 -> RmEntryScene branch
+  c->x[0] = (uint32_t)touched;
 #else
-  c->x[26] = (uint32_t)touched;              // w26 == w23 -> RmEntryScene branch
+  c->x[26] = (uint32_t)touched;
 #endif
   write_rm_area(touched);
   if (exvkr_should_log(++switches)) EXVKR_LOG("RM_AREA_SWITCH %d -> %d n=%u", current, touched, switches);
   return 0;
 }
 
-// SealAreaListScene::touchEnded 0x19a1440 `cmp w0,w21` (jp_offline.js:531-549) — the seal-room copy of the
-// gate switch: 0x19a143c `ldr w0,[x8,#0x88]` = touched tile areaId, w21 = RmEventInfo::getAreaId.
 int exvkr_h_offline_seal_tap(exvkr_ctx *c) {
   int touched = (int32_t)c->x[0], current = (int32_t)c->x[21];
   EXVKR_LOG("HOOK_HIT SEAL_TAP area=%d rmCurrent=%d", touched, current);
@@ -98,7 +91,7 @@ int exvkr_h_offline_seal_tap(exvkr_ctx *c) {
   char *info = EXVKR_FN(char *(*)(void), OFF_RMEVENTINFO_SHARED)();
   if (!info) return 0;
   *(int32_t *)(info + 8) = touched;
-  c->x[21] = (uint32_t)touched;              // w21 == w0 -> RmEntryScene branch
+  c->x[21] = (uint32_t)touched;
   write_rm_area(touched);
   EXVKR_LOG("SEAL_RM_AREA_SWITCH %d -> %d", current, touched);
   return 0;

@@ -1,11 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v5 6단계 — 비교 시트(원본 | v4 | v5), 6장씩 a·b 두 장.
-
-  python -I -X utf8 pipeline/v5_sheet.py
-
-출력: sheets/pilot_v5.png, sheets/pilot_v5_a.png(1~6), sheets/pilot_v5_b.png(7~12).
-폭이 1400px을 넘으면 축소한다.
-"""
 import sys
 from pathlib import Path
 

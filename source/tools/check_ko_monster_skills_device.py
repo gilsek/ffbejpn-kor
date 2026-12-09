@@ -1,4 +1,3 @@
-"""기기를 변경하지 않고 설치 APK·번역 사전·시작 로그를 검증한다."""
 import argparse
 import hashlib
 import io

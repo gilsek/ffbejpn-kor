@@ -1,17 +1,3 @@
-"""Apply translations/unit-ko/masters_a.json to the base masters, one encrypted line at a time.
-
-The base is build/out/ko_names/mst_ko.bak_unit_a/<file> when that backup exists (it holds the state
-before this script's first run), otherwise the original download. mst_ko itself is not usable as a
-base: after one run its jp fields already hold the Korean text, so every entry would skip. Changed
-rows are re-encrypted with the file's double_pad rule;
-unchanged rows are written back byte-identical. A verification pass re-decrypts the output and
-reports remaining Japanese, tag/variable mismatches and ASCII quote/backslash defects.
-
-ORDER: build/apply_ko_battle.py rebuilds Ver797_i7STtbw8.dat from the JP download and drops these rows,
-so run this AFTER apply_ko_battle.py (and after build/ko_masters.py).
-
-usage: python -I -X utf8 build/apply_ko_unit_masters.py
-"""
 import collections
 import json
 import re
@@ -37,7 +23,6 @@ JP = re.compile(r'[぀-ヺヽ-ヿ一-鿿]')
 TOKEN = re.compile(r'<[^>]*>|\{[0-9]+\}')
 COMMA_DELIM = re.compile(r',(?! )')
 
-# table -> (file token, EncodeKey), verified against build/out/jp_offline/orig split_config.arm64_v8a.apk
 TABLES = {
     'F_UNIT_SUB_CATEGORY_GROUP_MST': ('35SAR4Ui', 'Zkw9dR0q'),
     'F_PARTY_SKILL_MST': ('WbK40XqE', 'xMV0p4Ij'),
@@ -57,18 +42,10 @@ def tokens(value):
 
 
 def base_file(token):
-    """Pre-apply base for one table: the unit_a backup if it exists, else the original download.
-
-    Re-running on an already applied mst_ko would skip everything (jp no longer matches), so the
-    backup taken on the first run is preferred. Files without a backup never existed in mst_ko
-    before the first run, so the untouched download is their original.
-    """
     found = sorted(OUT.glob(f'Ver*_{token}.dat'))
     if found:
         bak = BAK / found[0].name
         if bak.exists():
-            # Another script owns this file (Ver797 <- apply_ko_battle.py): layer on its CURRENT output so
-            # its later improvements survive; values already equal to our ko count as applied.
             return found[0]
     return sorted((OLD / 'downloads/ffbejpdata-archive-org').glob(f'Ver*_{token}.dat'))[0]
 
@@ -123,14 +100,12 @@ def main():
         dest = OUT / src.name
         OUT.mkdir(parents=True, exist_ok=True)
         if src == dest:
-            # The live file was the base: keep its pre-apply copy, but never overwrite an existing one.
             BAK.mkdir(parents=True, exist_ok=True)
             backup = BAK / dest.name
             if not backup.exists():
                 shutil.copy2(dest, backup)
         dest.write_text('\n'.join(out) + '\n', encoding='ascii')
 
-        # Verification: decrypt the written file, parse every row, count Japanese left, compare tokens.
         check_lines, check_rows = load_rows(dest, k16)
         jp_after = sum(1 for row in check_rows for fld in target_fields
                        if isinstance(row.get(fld), str) and JP.search(row[fld]))
@@ -139,12 +114,10 @@ def main():
             row = check_rows[int(i)]
             for fld, pair in entry.items():
                 if row.get(fld) == pair['jp']:
-                    continue  # skipped or unchanged
+                    continue
                 ko = row.get(fld, '')
                 if tokens(pair['jp']) != tokens(ko):
                     tag_bad += 1
-                # jp '、' is translated as ', ' (or '‚' in F_BATTLE_SCRIPT_MST); that comma is prose
-                # punctuation, so only ':' and delimiter commas (no following space) are compared.
                 if (pair['jp'].count(':'), len(COMMA_DELIM.findall(pair['jp']))) != \
                         (ko.count(':'), len(COMMA_DELIM.findall(ko))):
                     sep_bad += 1

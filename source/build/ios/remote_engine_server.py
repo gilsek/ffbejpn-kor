@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Step 3: Remote offline game engine HTTP server for iOS testing.
-
-Stages the pure-Python upstream offline engine + build/engine_overlay + JP engine hooks
-(reusing JP_VERSIONS / JP_PRELOAD / JP_TUTORIAL from build/jp_offline_build.py) and
-exposes:
-  POST /__log                 device native log collector (writes stdout & device_remote.log)
-  POST /__bridge/<method>     ExvURLProtocol / C shim bridge to android_game.<method>(game, *args)
-  GET/POST /lapis/resource/*  local Korean overlay & ffbejpdata CDN file server (with engine fallback)
-  *                           all other game HTTP calls -> android_game.request(...)
-"""
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -31,7 +21,6 @@ UPSTREAM_SRC = ROOT.parent / 'ffbe_offline_modfix/upstream/source'
 FFBEJPDATA = Path('D:/Downloads/ffbejpdata/ffbejpdata')
 LOG_FILE = ROOT / 'build/out/ios_static_patch/device_remote.log'
 
-# Resource search roots (highest priority first)
 RESOURCE_DIRS = [
     ROOT / 'build/out/release/dev_overlay/mst_ko',
     ROOT / 'build/out/release/dev_overlay/flat_ko',
@@ -52,7 +41,6 @@ def stage_engine_app():
         shutil.rmtree(APP_DIR)
     APP_DIR.mkdir(parents=True, exist_ok=True)
 
-    # 1) Non-.pyc JSON / YAML / data assets from app.imy
     with zipfile.ZipFile(APP_IMY) as z:
         for info in z.infolist():
             if info.is_dir() or info.filename.endswith('.pyc'):
@@ -61,7 +49,6 @@ def stage_engine_app():
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(z.read(info.filename))
 
-    # 2) Pure-Python modules from upstream source trees
     for sub in ('server', 'exvius', 'memorial/android/src/main/python'):
         sdir = UPSTREAM_SRC / sub
         if not sdir.is_dir():
@@ -72,14 +59,12 @@ def stage_engine_app():
             rel = p.relative_to(sdir)
             if rel.suffix == '.pyc':
                 continue
-            # Avoid pulling build/harness scripts from exvius/ if not needed; only .py modules
             if sub == 'exvius' and rel.suffix != '.py':
                 continue
             dst = APP_DIR / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(p, dst)
 
-    # 3) Repo engine overlay (build/engine_overlay/) overrides everything else
     overlay_dir = ROOT / 'build/engine_overlay'
     for p in sorted(overlay_dir.rglob('*')):
         if not p.is_file():
@@ -91,7 +76,6 @@ def stage_engine_app():
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(p, dst)
 
-    # 4) Patch android_game.py using jp_offline_build.py's exact JP hooks
     src = Path(JPB.ENGINE_SRC).read_text(encoding='utf-8')
     for anchor, repl, after in (
         ('    root = Path(writable_root)\n', JPB.JP_VERSIONS, False),
@@ -103,7 +87,6 @@ def stage_engine_app():
         src = src.replace(anchor, (anchor + repl) if after else (repl + anchor))
     (APP_DIR / 'android_game.py').write_text(src, encoding='utf-8')
 
-    # Ensure JP version registry (gamedata.xml) exists inside STATIC_DATA
     JPB.engine_data()
 
 

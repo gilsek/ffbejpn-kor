@@ -1,21 +1,3 @@
-"""Korean map texts: resident names (map_teller.txt) and field / NPC lines, shop and place labels (map_text.txt)
-inside every JP map CPK (934 files that carry them), patched IN PLACE (tools/cpk_inplace.py).
-
-Translations, JP text -> Korean (translations/map-ko/):
-  * map_text_ko.json   field / NPC lines: ../ffbe-jp-korean map_text + map_text2 (GalTransl), plus the strings
-                       none of them covered, translated 2026-11-09 (gemini-3.8-flash-high, tags kept)
-  * map_teller_ko.json resident names: ../ffbe-jp-korean names_npc, this project's name dictionary
-                       (tools/name_coverage.py), plus new translations
-  `--merge` rebuilds both files from those sources (needs ../ffbe-jp-korean and build/out/ko_map/new_translations.json);
-  a plain run only reads translations/map-ko/.
-
-Rows are "id,text" and the client splits on every ASCII comma, so Korean commas become U+201A (as in the story).
-In place, not cpk.create: a rebuilt CPK loses its ID table (ITOC) and the client stops finding files by id
-(map_common.cpk drew a black town map, 2026-11-09).
-
-usage: python -I -X utf8 build/apply_ko_map.py [--merge] [--archive D:/Downloads/ffbejpdata/ffbejpdata]
-output: build/out/ko_map/flat_ko/<name>.cpk, build/out/ko_map/report.json
-"""
 import argparse, glob, json, re, sys
 from pathlib import Path
 

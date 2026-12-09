@@ -1,11 +1,3 @@
-"""End-to-end tests for the グランス城・探索 (7640101 / 7640102) monster reconstruction.
-
-Covers the overlay module `build/engine_overlay/jp_glance_castle.py`, its generated data
-`jp_glance_castle_monsters.json`, and the real request path (encrypted
-DungeonResourceLoadMstListRequest through LocalGame/capture_server).
-
-Run:  python -I -X utf8 build/test_jp_glance_castle.py
-"""
 from __future__ import annotations
 
 import json
@@ -27,7 +19,7 @@ DATA = os.path.join(OVERLAY, 'jp_glance_castle_monsters.json')
 GENERATOR = os.path.join(ROOT, 'build', 'make_jp_glance_castle.py')
 
 os.environ['MST_DIR'] = MST
-os.environ['STATE'] = '0'                       # never persist a test save
+os.environ['STATE'] = '0'
 sys.path.insert(0, ENGINE)
 sys.path.insert(0, OVERLAY)
 
@@ -92,7 +84,6 @@ class GlanceCastleTests(unittest.TestCase):
     def setUp(self):
         fp.State.player = _fresh_player()
 
-    # --- helpers -------------------------------------------------------------------------------
     def field_bundle(self, mid):
         return bc.field_mission_bundle(cs.State.replies['jnw49dUq'], ps.mission_row(mid))
 
@@ -124,7 +115,6 @@ class GlanceCastleTests(unittest.TestCase):
         return self.exchange('DungeonResourceLoadMstListRequest',
                              {'1zTjkp5B': [{'6uIYE15X': mid}]})
 
-    # --- data / generator ----------------------------------------------------------------------
     def test_01_data_covers_the_fifteen_actors_only(self):
         self.assertEqual(len(self.doc['monsters']), 15)
         self.assertEqual(len(self.doc['parts']), 15)
@@ -134,7 +124,7 @@ class GlanceCastleTests(unittest.TestCase):
             '305241000', '305241001', '310001004'})
         base_monsters = {row['xqartN26'] for row in _read_tsv('F_MONSTER_MST')}
         base_parts = {row['xqartN26'] for row in _read_tsv('F_MONSTER_PARTS_MST')}
-        for pid in self.actors:  # the whole premise: every id was absent from the JP index
+        for pid in self.actors:
             self.assertNotIn(pid, base_monsters)
             self.assertNotIn(pid, base_parts)
         for mid, info in self.doc['missions'].items():
@@ -172,7 +162,6 @@ class GlanceCastleTests(unittest.TestCase):
                     self.assertEqual(int(parts[pid]['fh31sk7B']), hp)
         self.assertLess(int(parts['301141000']['fh31sk7B']), BOSS_HP['301141001'])
         self.assertLess(int(parts['305241000']['fh31sk7B']), BOSS_HP['305241001'])
-        # Five-body Imp formations keep their aggregate inside the tier's Chimera budget.
         self.assertEqual(int(parts['104061001']['fh31sk7B']) * 5, BOSS_HP['301141001'])
         easy_budget = int(parts['301141000']['fh31sk7B'])
         self.assertLessEqual(abs(int(parts['104061000']['fh31sk7B']) * 5 - easy_budget), 4)
@@ -183,7 +172,6 @@ class GlanceCastleTests(unittest.TestCase):
                                 cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    # --- derivation and the real request -------------------------------------------------------
     def test_04_field_bundle_contains_every_actor_and_original_groups(self):
         for mid, count in MISSIONS.items():
             with self.subTest(mission=mid):
@@ -193,9 +181,8 @@ class GlanceCastleTests(unittest.TestCase):
                 self.assertEqual(monsters, set(self.doc['missions'][mid]['actors']))
                 self.assertEqual(parts, monsters)
                 self.assertEqual(len(bundle['Bi6hVv34']), 31 if mid == '7640101' else 15)
-                self.assertNotIn('an6TB4WS', bundle)  # field missions open no combat phase
+                self.assertNotIn('an6TB4WS', bundle)
                 self.assertTrue(bundle.get('1IfDqR4n'))
-                # the skill rows the borrowed sets reference are all served
                 served = {row['6E5u1xrs'] for row in bundle.get('Wp39QX52', [])}
                 for row in bundle['bV34YIJQ']:
                     set_id = row['A5x02C6a']
@@ -231,7 +218,7 @@ class GlanceCastleTests(unittest.TestCase):
         loaded = source.load('F_MONSTER_MST')
         self.assertEqual(len(loaded), len(_read_tsv('F_MONSTER_MST')) + 15)
         ids = [row['xqartN26'] for row in loaded]
-        self.assertEqual(len(ids), len(set(ids)))  # nothing appended twice
+        self.assertEqual(len(ids), len(set(ids)))
         for mid in ('1110100', '1110101', '10050101'):
             with self.subTest(mission=mid):
                 if ps.mission_row(mid) is None:

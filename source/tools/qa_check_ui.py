@@ -30,7 +30,6 @@ for i, (s, d) in enumerate(zip(inp, out)):
     if len(s_tags) != len(d_tags):
         tag_issues.append((fid, s_tags, d_tags))
     
-    # Check extreme length inflation (UI buttons breaking layout)
     if len(s_msg) <= 10 and len(d_msg) > 25:
         length_warnings.append((fid, s_msg, d_msg))
 

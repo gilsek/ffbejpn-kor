@@ -1,9 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v3 7단계 — 비교 시트(원본 | v3 최종), 6줄.
-
-  python -I -X utf8 pipeline/v3_sheet.py
-출력: sheets/pilot_v3.png (폭 1400 초과 시 축소)
-"""
 import sys
 from pathlib import Path
 

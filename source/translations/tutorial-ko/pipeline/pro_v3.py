@@ -1,17 +1,4 @@
 # -*- coding: utf-8 -*-
-"""Nano Banana Pro 3차(12장, Batch API). 2차에서 줄별 px 높이 지시를 빼고 1차 글자 크기 지시로 되돌림(사용자: 1차 크기가 나음).
-
-  python -I -X utf8 pipeline/pro_v2.py
-
-1차와 다른 점
-  - 입력을 검정 배경에 합쳐 RGB로 보낸다(투명 여백이 흰색으로 바뀌던 문제).
-  - 최종본에서 원본 알파가 255 미만인 픽셀(여백·하단 그림자)은 원본 그대로 되돌린다.
-  - 줄마다 색(원본 픽셀에서 계산)을 지시문에 넣는다(글자 높이 px는 넣지 않음).
-  - 굵게 만들기·드롭섀도 추가·캡처 흐림·캡처 속 숫자/라벨 삭제를 명시적으로 금지한다.
-  - imageSize 2K(1K와 같은 가격), Batch API(실패 시 일반 호출로 넘어가지 않고 멈춘다).
-
-출력: work/pro3/raw/<name>.png, popup_ko_pro3/<name>.png. 이미 있는 raw는 다시 만들지 않는다.
-"""
 import json
 import sys
 from pathlib import Path
@@ -96,7 +83,6 @@ def rows_for(name, arr):
         b = boxes.get(t['id'])
         ja_l, ko_l = t['ja'].split('\n'), t['ko'].split('\n')
         if b and len(ja_l) > 1 and len(ja_l) == len(ko_l):
-            # 여러 줄 상자는 줄마다 상자를 나눠 따로 지시(⏎ 기호가 그림에 그려지던 문제, 2026-11-20)
             hh = b['h'] / len(ja_l)
             col = line_color(arr, b)
             for k, (j, ko) in enumerate(zip(ja_l, ko_l)):
@@ -104,7 +90,7 @@ def rows_for(name, arr):
                            % (b['x'], b['y'] + round(k * hh), b['w'], round(hh), col, j, ko))
         elif b:
             col = line_color(arr, b)
-            if len(ja_l) > 1:  # 한국어가 한 줄로 온 여러 줄 상자: 기호 없이 줄 수만 알린다
+            if len(ja_l) > 1:
                 col += ', %d lines like the original' % len(ja_l)
             out.append('%d, %d, %d, %d | %s | %s -> %s'
                        % (b['x'], b['y'], b['w'], b['h'], col, br(t['ja']), br(t['ko'])))

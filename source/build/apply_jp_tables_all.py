@@ -1,8 +1,3 @@
-"""엔진 정적 표 중 JP 마스터에 있는 표를 JP로 교체한다 (docs/plans/2026-11-10-jp-engine-tables.md).
-
-usage: python -I -X utf8 build/apply_jp_tables_all.py [--dry]
-KEEP(검수 대상)과 JP에 없는 표는 건드리지 않는다. 영문판 원본은 <name>.ndjson.global로 한 번만 보관.
-"""
 import subprocess, sys, zipfile
 from pathlib import Path
 

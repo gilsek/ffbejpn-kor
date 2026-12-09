@@ -1,4 +1,3 @@
-"""현재 APK의 준비된 한국어 UI 라벨만 연결한다. 기존 그림·엔진을 보존한다."""
 import argparse, hashlib, io, json, plistlib, re, shutil, sys, zipfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -51,7 +50,6 @@ def main():
             replace={}
             for png,im in atlases.items():
                 before=Image.open(io.BytesIO(c.file_bytes(by[png].toc_index))).convert('RGBA')
-                # 교체 범위를 복원하면 모든 픽셀이 원본과 일치해야 한다.
                 restored=im.copy()
                 for x,y,w,h in rects[png]:restored.paste(before.crop((x,y,x+w,y+h)),(x,y))
                 assert restored.tobytes()==before.tobytes(),png

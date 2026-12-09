@@ -1,4 +1,3 @@
 [
-  {"handler": "local_fail_notice_ok", "symbol": "_ZN9GameScene10onNoticeOkEi", "kind": "replace",
-   "note": "NoticeScene OK callback: the -3997 (-0xf9d) CONNECT_ERROR / CRI-installer popup retries HttpConnector+CriFileInstaller in the original (infinite loop offline). Switch to TitleScene(4) instead, the same thing the engine's own -3993 (MST_LOAD_FAILED) handler does. All other notice ids keep the original handler."}
+  {"handler": "local_fail_notice_ok", "symbol": "_ZN9GameScene10onNoticeOkEi", "kind": "replace"}
 ]

@@ -1,4 +1,3 @@
-// Battle-only speed-up (1x / 2x / 4x Multi-Tick on cocos2d::Scheduler::update).
 #include <stdint.h>
 #include <time.h>
 

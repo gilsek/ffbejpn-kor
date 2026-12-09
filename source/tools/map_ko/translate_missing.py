@@ -1,5 +1,3 @@
-"""Translate the map_text / map_teller strings no existing translation covers (build/out/ko_map/missing.json).
-Model: ds-flash via the LiteLLM gateway (http://127.0.0.1:4000). Tags must survive unchanged. Resumable (cache file)."""
 import sys, re, json, os, time, urllib.request, urllib.error, concurrent.futures as cf
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]

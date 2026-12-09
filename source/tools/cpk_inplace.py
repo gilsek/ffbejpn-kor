@@ -1,10 +1,3 @@
-"""Replace files inside a CRI CPK without rebuilding it.
-
-The game breaks on a fully rebuilt CPK (cricodecs `cpk.create`): file IDs are renumbered and the GTOC group
-file list (Fdata) is dropped, and dialog/window panels stop rendering (2026-11-09). This keeps the original
-header/TOC/ETOC/GTOC layout and only appends the new file bodies at the end, pointing the TOC rows at them.
-File/TOC CRC checks are switched off in the header (CRI's CRC algorithm is not zlib crc32).
-"""
 import struct, sys
 from pathlib import Path
 
@@ -37,7 +30,6 @@ def _put(d, off, slot, t, enc):
 
 
 def patch(orig: bytes, replace: dict, encoding='cp932') -> bytes:
-    """replace: {'dir/name.ext': new bytes}. Returns the new CPK bytes."""
     d = bytearray(orig)
     hdr, hsize, henc = _table(d, 0)
     toc_off = hdr.value(0, 'TocOffset')

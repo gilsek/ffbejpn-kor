@@ -1,8 +1,3 @@
-"""기존 번역만 JP 전투 대사 마스터와 전투 응답 이름에 연결한다.
-
-python -I -X utf8 build/apply_ko_battle.py
-명령 번호/인자/구분자는 보존하고, 정확히 일치하는 번역만 사용한다.
-"""
 import csv
 import json
 import re
@@ -30,12 +25,6 @@ def normalize(text):
 
 
 def split_chunk(chunk):
-    """대사 조각을 (액터, 화자, 본문, 꼬리)로 나눈다. 대사 형식이 아니면 None.
-
-    3필드(액터,화자,본문)와 본문 뒤에 숫자/빈 플래그가 붙은 4필드 이상
-    (액터,화자,본문,1 / 액터,화자,본문,)을 다룬다. 본문 자체에 ASCII 쉼표가 있는
-    조각은 번역문으로 바꾸면 명령 인자 수가 달라지므로 손대지 않는다.
-    """
     parts = chunk.split(',')
     if len(parts) < 3 or not parts[0].isdigit():
         return None
@@ -49,14 +38,12 @@ def split_chunk(chunk):
 
 
 def join_chunk(actor, speaker, body, tail=None):
-    """split_chunk이 돌려준 꼬리 플래그를 원래 모양 그대로 다시 붙인다."""
     if tail is None:
         return ','.join((actor, speaker, body))
     return ','.join((actor, speaker, body, tail))
 
 
 def wire(text):
-    # ASCII comma/colon are battle-command delimiters, not printable punctuation.
     return safe(text).replace(',', '‚').replace(':', '：').replace('\r', '').replace('\n', '<br>')
 
 
@@ -71,7 +58,6 @@ def translations(include_battle=True):
             add(row.get('japanese'), row.get('korean'))
             if row.get('korean') and NC.HANGUL.search(row['korean']) and not NC.LEFT_JP.search(row['korean']):
                 exported[normalize(row['japanese'])] = wire(row['korean'])
-    # 이전 번역의 원문과 현재 gt_output을 (장면, 행 ID)로 결합한다.
     db = NC.A / 'chapter1-ko/script_meta.sqlite'
     translated = load_translations()
     with sqlite3.connect(db.resolve().as_uri() + '?mode=ro', uri=True) as conn:
@@ -80,8 +66,6 @@ def translations(include_battle=True):
             if row:
                 add(jp, row.get('message'))
     result = {jp: next(iter(values)) for jp, values in candidates.items() if len(values) == 1}
-    # 1장 CSV의 명시적 일문→한국어 대응을 우선한다. 장면 재번역과의 문체 차이로
-    # 이미 확인한 전투 대사가 충돌 항목으로 빠지지 않도록 한다.
     result.update(exported)
     if include_battle:
         manifest = ROOT / 'translations/battle-ko/manifest.json'
@@ -93,7 +77,6 @@ def translations(include_battle=True):
                 for row in json.loads(f.read_text(encoding='utf-8-sig')):
                     jp = source.get(row.get('ffbe_id'))
                     ko = row.get('message', '')
-                    # 대사 창(2줄 × 24자)에 맞게 줄인 문장. 원번역이 바뀌었으면 쓰지 않는다.
                     fit = fits.get(row.get('ffbe_id'))
                     if fit and fit['ko'] == ko:
                         ko = fit['fit']
@@ -107,13 +90,11 @@ def patch_row(row, dialogue, names, counts, missing):
     chunks = row.get(FIELD, '').split(':')
     for i, chunk in enumerate(chunks):
         parsed = split_chunk(chunk)
-        # 알려진 대사 형식만 처리. 알 수 없는 명령/복합 인자는 그대로 둔다.
         if parsed is None:
             continue
         actor, speaker, body, tail = parsed
         ko = dialogue.get(normalize(body))
         if ko and ko != body:
-            # 대사 창 줄 맞춤(원문 2줄 이하인 대사만). 맞출 수 없으면 그대로 두고 집계.
             if body.count('<br>') < 2:
                 fitted = LF.fit(ko, sep='<br>')
                 if fitted is None:
@@ -132,7 +113,6 @@ def patch_row(row, dialogue, names, counts, missing):
             counts['speakers_changed'] += 1
         chunks[i] = join_chunk(actor, speaker, body, tail)
     result[FIELD] = ':'.join(chunks)
-    # 모든 명령의 위치와 쉼표 인자 수가 보존되어야 한다.
     old = row.get(FIELD, '').split(':')
     assert len(old) == len(chunks)
     for before, after in zip(old, chunks):
@@ -168,7 +148,6 @@ def main():
             out.append(line)
     dest = ROOT / 'build/out/ko_names/mst_ko'; dest.mkdir(parents=True, exist_ok=True)
     (dest / src.name).write_text('\n'.join(out) + '\n', encoding='ascii')
-    # 몬스터 표/CSV에 실제로 있는 이름으로 배포 사전을 한정한다.
     monster_names = set()
     manifest = NC.masters()
     for table in ('F_MONSTER_DICTIONARY_MST', 'F_MONSTER_SKILL_SET_MST'):
@@ -179,7 +158,6 @@ def main():
     for row in csv.DictReader((ROOT / 'translations/chapter1-ko/csv_exports/chapter1_monsters.csv').open(encoding='utf-8-sig')):
         monster_names.add(row['japanese'])
     names = {jp: ko for jp, ko in names.items() if jp in monster_names}
-    # 수신 데이터의 몬스터 이름 전용. 능력치·드롭·ID는 변경하지 않는다.
     overlay = ROOT / 'build/engine_overlay/jp_monster_names_ko.json'
     overlay.write_text(json.dumps(names, ensure_ascii=False, sort_keys=True, indent=1) + '\n', encoding='utf-8')
     OUT.mkdir(parents=True, exist_ok=True)

@@ -111,107 +111,75 @@
     "handler": "crash_guard_rule_broken_piece",
     "offset": "0x14fadac",
     "kind": "attach",
-    "expect": "0x9101e001",
-    "note": "MissionUtil::isBrokenPieceMission add x1, x0, #0x78 right after bl RuleMstList::getObject"
-  },
+    "expect": "0x9101e001"  },
   {
     "handler": "crash_guard_rule_static_party",
     "offset": "0x14faaa0",
     "kind": "attach",
-    "expect": "0x2a1f03e1",
-    "note": "MissionUtil::isStaticPartyMission mov w1, wzr right after bl RuleMstList::getObject"
-  },
+    "expect": "0x2a1f03e1"  },
   {
     "handler": "crash_guard_rule_type_mission",
     "offset": "0x14f9470",
     "kind": "attach",
-    "expect": "0xa940aa68",
-    "note": "MissionUtil::getRuleTypeByMission ldp x8, x10, [x19, #8] right after bl RuleMstList::getObject"
-  },
+    "expect": "0xa940aa68"  },
   {
     "handler": "crash_guard_rule_type_cond",
     "offset": "0x14fa548",
     "kind": "attach",
-    "expect": "0xa940aa68",
-    "note": "MissionUtil::getRuleTypeCondList ldp x8, x10, [x19, #8] right after bl RuleMstList::getObject"
-  },
+    "expect": "0xa940aa68"  },
   {
     "handler": "crash_guard_bu_auto_skill",
     "symbol": "_ZN10BattleUnit9autoSkillEP12SkillMstBase",
-    "kind": "replace",
-    "note": "Save/restore BattleUnit::m_pExecSkill (+0x360 Android / +0x318 iOS) around autoSkill"
-  },
+    "kind": "replace"  },
   {
     "handler": "crash_guard_bu_auto_skill_bind",
     "offset": "0x133067c",
     "kind": "attach",
-    "expect": "0xaa1403e0",
-    "note": "BattleUnit::autoSkill mov x0, x20 right after bl BattleUtils::setSkillParams(x20=skill, x21=mst, x19=unit)"
-  },
+    "expect": "0xaa1403e0"  },
   {
     "handler": "crash_guard_bu_nvx_skill",
     "symbol": "_ZN10BattleUnit8nvxSkillEP12SkillMstBase",
-    "kind": "replace",
-    "note": "Save/restore BattleUnit::m_pExecSkill (+0x360 Android / +0x318 iOS) around nvxSkill"
-  },
+    "kind": "replace"  },
   {
     "handler": "crash_guard_bu_nvx_skill_bind",
     "offset": "0x1341fcc",
     "kind": "attach",
-    "expect": "0xaa1403e0",
-    "note": "BattleUnit::nvxSkill mov x0, x20 right after bl BattleUtils::setSkillParams(x20=skill, x21=mst, x19=unit)"
-  },
+    "expect": "0xaa1403e0"  },
   {
     "handler": "crash_guard_bus_get_skill_id",
     "symbol": "_ZN15BattleUnitSkill10getSkillIDEv",
-    "kind": "replace",
-    "note": "Defense-in-depth NULL this guard on BattleUnitSkill::getSkillID (4B branch on 0x1328a6c; ret+setSkillID untouched)"
-  },
+    "kind": "replace"  },
   {
     "handler": "crash_guard_map_char_update_anime_chip",
     "offset": "0x157403c",
     "kind": "attach",
-    "expect": "0x3607f276",
-    "note": "MapCharacter::updateAnime tbz w22, #0, 0x1573e88 (x19=self, x23=m_mapData); clear w22 when MapChipData* is NULL or OOB"
-  },
+    "expect": "0x3607f276"  },
   {
     "handler": "crash_guard_map_event_update_chip",
     "offset": "0x1577ae0",
     "kind": "attach",
-    "expect": "0x36000c00",
-    "note": "MapEventData::update tbz w0, #0, 0x1577c60 (x19=self); clear w0 when m_mapData or MapChipData* is NULL or OOB"
-  },
+    "expect": "0x36000c00"  },
   {
     "handler": "crash_guard_unit_detail_lb_name",
     "offset": "0x1682f64",
     "kind": "attach",
-    "expect": "0x910303e0",
-    "note": "UnitDetailObj::setLayout add x0, sp, #0xc0 before bl std::string::basic_string(x1=x25+0x48); substitute empty std::string when LimitBurstMst* (x25) is NULL"
-  },
+    "expect": "0x910303e0"  },
   {
     "handler": "crash_guard_edge_cgg_read",
     "symbol": "_ZN12EdgeAnimeCgg4readEPN7cocos2d7__ArrayEb",
-    "kind": "replace",
-    "note": "Guard NULL/empty cocos2d::__Array* in EdgeAnimeCgg::read (monster library missing monster_cgg_<id>.csv)"
-  },
+    "kind": "replace"  },
   {
     "handler": "crash_guard_edge_cgs_read",
     "symbol": "_ZN12EdgeAnimeCgs4readEPN7cocos2d7__ArrayEb",
-    "kind": "replace",
-    "note": "Guard NULL/empty cocos2d::__Array* in EdgeAnimeCgs::read (monster library missing monster_cgs_<id>_*.csv)"
-  },
+    "kind": "replace"  },
   {
     "handler": "crash_guard_edge_init_tex",
     "symbol": "_ZN9EdgeAnime4initEiPN7cocos2d9Texture2DEP12EdgeAnimeCggbb",
-    "kind": "replace",
-    "note": "Guard NULL Texture2D* / EdgeAnimeCgg* in EdgeAnime::init (monster library missing monster_img_<id>.png)"
-  },
+    "kind": "replace"  },
   {
     "handler": "crash_guard_monster_explain_get",
     "symbol": "_ZN21MonsterExplainMstList9getObjectEi",
-    "kind": "replace",
-    "note": "Return static empty ExplainMst when MonsterExplainMstList::getObject misses (LibraryMonsterDetailScene::setLayout)"
-  },
+    "kind": "replace"  },
   {
     "handler": "crash_guard_party_deck_linked_info",
     "symbol": "_ZN13PartyDeckUtil22setPartyDeckLinkedInfoEP13UserPartyDeckP17UserBeastDeckInfo",
@@ -220,6 +188,37 @@
   {
     "handler": "crash_guard_layout_cache_get_point",
     "symbol": "_ZN11LayoutCache8getPointERKN7cocos2d4Vec2E",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_scene_change_null",
+    "symbol": "_ZN9BaseScene11changeSceneEPS_bi",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_party_active_deck",
+    "symbol": "_ZN15UnitPartyCommon18onChangeActiveDeckEi",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_party_slot_count",
+    "offset": "0x16ab588",
+    "kind": "attach",
+    "expect": "0xf9400268"
+  },
+  {
+    "handler": "crash_guard_convert_world_space",
+    "symbol": "_ZNK7cocos2d4Node19convertToWorldSpaceERKNS_4Vec2E",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_area_map_mission",
+    "symbol": "_ZN20ReadyForMissionScene16isEnabledAreaMapEv",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_party_get_count",
+    "symbol": "_ZN17BasePartyInfoList8getCountEv",
     "kind": "replace"
   }
 ]

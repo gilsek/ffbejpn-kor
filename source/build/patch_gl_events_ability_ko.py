@@ -21,7 +21,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TRANSLATED_KO = ROOT / "translations" / "gl-events-ko" / "translated_ko.json"
 
-# ability_id -> (Korean name, English name, Korean short description, English short description)
 ABILITY_KO: dict[str, tuple[str, str, str, str]] = {
     "911769": ("장난감 기사", "Toy Knight", "3턴 동안 공격·방어 상승", "Boost ATK and DEF for three turns"),
     "911770": ("장난감 마도사", "Toy Mage", "3턴 동안 마력·정신 상승", "Boost MAG and SPR for three turns"),

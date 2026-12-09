@@ -1,4 +1,3 @@
-"""GL 재사용 이름에서 확인한 JP 표기 차이를 명시적으로 보정한다."""
 import json
 import re
 import sys

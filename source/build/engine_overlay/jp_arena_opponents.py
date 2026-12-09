@@ -1,9 +1,3 @@
-"""Arena 5-unit opponent generator (local dummy tiers 0.80..1.50 + remote player 2.00x hook).
-
-Produces standardized 5-unit Arena opponents for offline play and provides a
-RemotePlayerProvider + HybridOpponentMixer extension point so future server
-snapshots can mix real players (2.00x lucky bonus) into the dummy pool.
-"""
 from __future__ import annotations
 
 import json
@@ -11,7 +5,7 @@ import os
 import random
 import secrets
 
-PLAYER_BONUS_RATE = 200  # 2.00x lucky bonus for real player snapshots (hundredths)
+PLAYER_BONUS_RATE = 200
 DEFAULT_CANDIDATE_COUNT = 12
 DEFAULT_PLAYER_RATIO = 0.25
 
@@ -69,8 +63,6 @@ KR_USER_NAMES = (
     '모그리귀여워',
 )
 
-# 5 rating brackets keyed by minimum Arena points (UbQ26oH4):
-# Each sub-tier: (rate_min, rate_max, rarities, lv_min, lv_max, rank_min, rank_max, eq_cap, ab_cap, comment)
 _BRACKETS = (
     (30_000, 'master', (
         (80, 95, ('7',), 90, 110, 110, 150, 1, 1, '가볍게 몸풀기 중'),
@@ -112,7 +104,6 @@ def _clean_name(name: str) -> str:
 
 
 def _load_pools_by_rarity() -> dict[str, list[dict]]:
-    """Load and cache playable JP units grouped by rarity ('3'..'6' from F_UNIT_MST, '7' from catalog)."""
     global _POOLS_BY_RARITY_CACHE
     if _POOLS_BY_RARITY_CACHE is not None:
         return _POOLS_BY_RARITY_CACHE
@@ -121,7 +112,6 @@ def _load_pools_by_rarity() -> dict[str, list[dict]]:
 
     pools: dict[str, list[dict]] = {'3': [], '4': [], '5': [], '6': [], '7': []}
 
-    # '7' (NV/NV+): catalog units with BiS gear/abilities
     here = os.path.dirname(os.path.abspath(__file__))
     path = os.path.join(here, 'jp_friend_catalog.json')
     try:
@@ -153,7 +143,6 @@ def _load_pools_by_rarity() -> dict[str, list[dict]]:
         except (TypeError, ValueError):
             continue
 
-    # '3'..'6': playable non-enhancer JP units (< 900_000_000)
     units_mst = _load_ndjson('F_UNIT_MST.ndjson', UNIT_KEY)
     for mid, row in units_mst.items():
         if not str(mid).isdigit() or int(mid) >= 900_000_000:
@@ -199,7 +188,6 @@ def _sample_distinct(items: list, k: int) -> list:
 
 
 def _pick_names(count: int) -> list[str]:
-    """Pick unique display names: ~78% FFBE theme, ~22% Korean user nicknames."""
     ffbe = list(FFBE_THEME_NAMES)
     kr = list(KR_USER_NAMES)
     for pool in (ffbe, kr):
@@ -226,7 +214,6 @@ def _compute_opponent_points(player_points: int, rate: int) -> int:
 
 
 class LocalDummyProvider:
-    """Generates 5-unit dummy Arena opponents scaled by the player's Arena points."""
 
     def generate(
         self,
@@ -282,7 +269,6 @@ class LocalDummyProvider:
                 'party': party,
             })
 
-        # Shuffle display order so tiers and rates are naturally mixed.
         for i in range(len(out) - 1, 0, -1):
             j = secrets.randbelow(i + 1)
             out[i], out[j] = out[j], out[i]
@@ -290,14 +276,12 @@ class LocalDummyProvider:
 
 
 class RemotePlayerProvider:
-    """Extension hook for future server-backed real player Arena defense squads."""
 
     def fetch(self, count: int = 4) -> list[dict]:
         return []
 
 
 def normalize_remote_player(raw: dict) -> dict | None:
-    """Normalize a future server player defense snapshot into the standard 5-unit schema."""
     if not isinstance(raw, dict):
         return None
     opp_id = str(raw.get('opponent_id') or raw.get('friend_id') or '')
@@ -338,7 +322,6 @@ def normalize_remote_player(raw: dict) -> dict | None:
 
 
 class HybridOpponentMixer:
-    """Combines mostly local dummy opponents with occasional 2.00x remote players."""
 
     def __init__(
         self,
@@ -390,7 +373,6 @@ def pick_candidates(
 
 
 def candidate_row_string(opp: dict) -> str:
-    """Serialize one opponent into Tr9m32i1 (TI6deE8P) 11-column candidate string."""
     leader = opp['party'][0]
     name = _clean_name(opp.get('display_name') or '')
     opp_points = int(opp.get('points') or 0)
@@ -414,7 +396,6 @@ _LADDER_CACHE: dict[str, list[dict]] = {}
 
 
 def _get_season_ladder(season_id: str = '496') -> list[dict]:
-    """Build and cache a deterministic 120-entry dummy Arena ranking ladder for a season."""
     sid = str(season_id or '496')
     cached = _LADDER_CACHE.get(sid)
     if cached is not None:
@@ -426,7 +407,6 @@ def _get_season_ladder(season_id: str = '496') -> list[dict]:
     rng.shuffle(all_names)
 
     ladder: list[dict] = []
-    # Smoothly distributed points from ~35,000 down to ~15 across 120 dummy rankers
     for idx in range(120):
         if idx < 10:
             pts = int(35000 - idx * 1700 + rng.randint(-150, 150))
@@ -488,7 +468,6 @@ def _get_season_ladder(season_id: str = '496') -> list[dict]:
 
 
 def compute_player_rank(points: int, season_id: str = '496') -> int:
-    """Return 1-based Arena rank (0 when points <= 0 = unranked)."""
     pts = int(points or 0)
     if pts <= 0:
         return 0
@@ -508,7 +487,6 @@ RANKING_REWARD_MESSAGE_KO = (
 
 
 def format_ranking_reward_message(season_id: str = '496') -> str:
-    """Return localized ranking reward summary text for RbRankingScene scroll area."""
     return RANKING_REWARD_MESSAGE_KO
 
 
@@ -530,7 +508,6 @@ def _serialize_ranking_entry(entry: dict) -> str:
 
 
 def build_ranking_lists(arena: dict, player, term: int = 1, req: dict | None = None) -> list[dict]:
-    """Build YQN6zx3R rows for dispType '1', '2', and '3'."""
     sid = str((arena or {}).get('season_id') or '496')
     user = (arena or {}).get('user') or {}
     pts = int(user.get('UbQ26oH4') or 0)
@@ -577,7 +554,6 @@ def build_ranking_lists(arena: dict, player, term: int = 1, req: dict | None = N
             'is_player': True,
         })
 
-    # Sort descending by points; player wins ties
     ladder.sort(key=lambda r: (-r['points'], 0 if r['is_player'] else 1))
     my_idx = None
     for idx, entry in enumerate(ladder, 1):
@@ -633,7 +609,6 @@ def build_ranking_lists(arena: dict, player, term: int = 1, req: dict | None = N
 
 
 def build_all_ranking_lists(arena: dict, player, req: dict | None = None) -> list[dict]:
-    """Build YQN6zx3R rows for both weekly (term=1) and monthly (term=3) rankings."""
     rows: list[dict] = []
     for term in (1, 3):
         rows.extend(build_ranking_lists(arena, player, term=term, req=req))

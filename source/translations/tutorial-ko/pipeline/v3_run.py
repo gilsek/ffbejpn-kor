@@ -1,10 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v3 전체 실행 — 읽기 → 번역 → 생성 → 합성(+틈 보정) → 점검 → 재생성 → 시트.
-
-  python -I -X utf8 pipeline/v3_run.py [--names a,b] [--force-read]
-
-Nano Banana 상한 12회. 자동 보정 후에도 남은 문제는 목록으로만 남긴다.
-"""
 import argparse
 import json
 import sys

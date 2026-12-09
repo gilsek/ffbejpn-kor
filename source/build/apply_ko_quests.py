@@ -1,14 +1,3 @@
-"""Korean for the town sub-quest and town-screen texts still in Japanese (2026-11-10).
-
-F_QUEST_SUB_MST: 7EuJK9ZL description, 42ZNoa7B objective, K50szcYX step names (comma-separated list), 96ej0dxb client
-("？？？(ナシャトの町)"), G4L0YIB2 names left half-translated. F_QUEST_MST: 96ej0dxb client.
-Base = the already patched files in build/out/ko_names/mst_ko (names), so earlier work is kept.
-
-  --translate  translate the strings no translation covers yet (gemini-3.8-flash-high via the local proxy) into
-               translations/quests-ko/translated.json (resumable)
-  (always)     patch -> build/out/ko_names/mst_ko/<same file>, report build/out/ko_quests/report.json
-deploy: python -I -X utf8 build/deploy_ko_names.py --serial <adb> --only myGc0U5v,2Px75LpY,QJF37LcR,v34C8PdG,ASh8IH0b,6P9XZ7ts,94diC1bt
-"""
 import argparse, hashlib, json, re, sys, time, urllib.error, urllib.request, concurrent.futures as cf
 from pathlib import Path
 
@@ -25,20 +14,19 @@ TAG = re.compile(r'<[^>]*>')
 COMMA = '‚'
 FIELDS = {'F_QUEST_SUB_MST': ('7EuJK9ZL', '42ZNoa7B', 'K50szcYX', '96ej0dxb', 'G4L0YIB2'),
           'F_QUEST_MST': ('96ej0dxb',),
-          # town screens (2026-11-10): explanation, shop names / owners / lines, leftover names
           'F_TOWN_EXPLAIN_MST': ('VC9F3eJn',),
           'F_TOWN_STORE_MST': ('G4L0YIB2', 'mBVN12cS'),
           'F_TOWN_STORE_COMMENT_MST': ('85DIQ1nK',),
           'F_TOWN_MST': ('G4L0YIB2',),
           'F_NPC_MST': ('G4L0YIB2',)}
-LISTS = {'K50szcYX'}                          # comma-separated lists: translate item by item
+LISTS = {'K50szcYX'}
 URL, MODEL = 'http://127.0.0.1:8317/v1/chat/completions', 'gemini-3.8-flash-high'
 
 
 def table_rows(table):
     token, key = N.masters()[table]
     src = next(MST_KO.glob(f'Ver*_{token}.dat'), None)
-    if src is None:                            # not patched before: start from the JP original
+    if src is None:
         orig = next((N.OLD / 'downloads/ffbejpdata-archive-org').glob(f'Ver*_{token}.dat'))
         src = MST_KO / orig.name
         src.write_bytes(orig.read_bytes())

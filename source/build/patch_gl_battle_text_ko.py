@@ -21,9 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TABLE_PATH = ROOT / "build" / "engine_overlay" / "gl_battle_text_ko.json"
 
-# skill_id -> (Korean name, English source name kept in skills_by_name)
 SKILL_RENAMES: dict[str, tuple[str, str]] = {
-    # v0.2.1-hotfix2 review: "Spirit Burn" is 영혼 연소 in FFBE-KO, not 영혼의 불꽃.
     "900182": ("영혼 연소", "Spirit Burn"),
 }
 
@@ -43,7 +41,6 @@ def apply(doc: dict, *, dry_run: bool = False) -> list[str]:
             changes.append(f"skills_by_name[{en!r}]: {old_name!r} -> {ko!r}")
             if not dry_run:
                 by_name[en] = ko
-        # Drop stale reverse keys that would resurrect the old wording.
         for key, val in list(by_name.items()):
             if val == old_id and key != en and old_id != ko:
                 changes.append(f"skills_by_name[{key!r}] dropped (stale {old_id!r})")

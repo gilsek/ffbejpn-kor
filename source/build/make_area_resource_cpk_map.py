@@ -1,17 +1,3 @@
-"""F_RESOURCE_MAP_MST -> area resource CPK table for the Frida parade pack binder.
-
-The JP client binds an area's map pack from F_AREA_MST.q4f9IdMs (comma separated resource ids) by
-looking each id up in F_RESOURCE_MAP_MST and binding the resource whose name ends ".cpk"
-(AreaMapManager::bindAreaMapCpkAsync 0x1a43838; RmResourceCommon::bindMapResourceCpk 0x165aa68).
-`build/frida/jp_parade_res.js` repeats that lookup from this table because the parade entry path
-never runs the client's own area bind.
-
-Writes build/engine_overlay/area_resource_cpk.json:
-  {"resources": {"<resource id>": "<cpk file name>"},
-   "areas": {"<area id>": {"name": ..., "map": "<map image>", "cpks": ["<cpk file name>"]}}}
-
-usage: python -I -X utf8 build/make_area_resource_cpk_map.py
-"""
 import json
 import os
 

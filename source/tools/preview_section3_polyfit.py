@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Generate Section 3 proof sheet (22_section3_preview_comparison.png).
-
-Compares:
-  Part A (6 items): Why old ocrmask_all failed (dark ink smudges / lost icons & balloons)
-  Part B (24 items): Clean horizontal polynomial (np.polyfit) background restoration +
-                     Font #2 (Noto Sans KR ExtraBold) calibrated 1:1 to JP height & vertical center.
-"""
 
 from __future__ import annotations
 
@@ -32,10 +25,7 @@ OLD_OCRMASK_KO = ROOT / "build/out/sprite_work/ocrmask_all/ko"
 OLD_OCRMASK_ERASED = ROOT / "build/out/sprite_work/ocrmask_all/erased"
 
 
-# Per-sprite / per-family geometry configuration for clean horizontal polyfit.
-# (source_for_plate, inner_x0, inner_x1, inner_y0, inner_y1, pad_x, pad_y, sample_w, active)
 FAMILY_CFG: dict[str, tuple[str | None, int, int, int, int, int, int, int, bool]] = {
-    # source_for_plate=None -> use self JP image; else borrow cleanest plate sibling (narrowest text)
     "achieve_tab_achieve_1.png": (None, 12, 104, 15, 57, 6, 4, 16, True),
     "achieve_tab_achieve_2.png": (None, 12, 104, 22, 55, 6, 3, 18, False),
     "achieve_tab_arena_1.png": ("achieve_tab_achieve_1.png", 12, 104, 15, 57, 6, 4, 16, True),
@@ -64,7 +54,6 @@ FAMILY_CFG: dict[str, tuple[str | None, int, int, int, int, int, int, int, bool]
 
 
 def detect_text_bbox_and_style(fn: str, inner: tuple[int, int, int, int]) -> dict:
-    """Measure exact white/light glyph core height jp_h, center jp_cy, full ink+outline mask, and palette."""
     jp = np.array(R.resolve_jp_image(fn))
     h, w = jp.shape[:2]
     ix0, ix1, iy0, iy1 = inner
@@ -81,10 +70,8 @@ def detect_text_bbox_and_style(fn: str, inner: tuple[int, int, int, int]) -> dic
     lum = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
     sat = rgb.max(axis=2) - rgb.min(axis=2)
 
-    # Strict pure-white / neutral glyph fill inside OCR mask (avoids counting bright cyan/mint plate glow)
     core = region & (rgb[:, :, 0] > 210) & (rgb[:, :, 1] > 210) & (rgb[:, :, 2] > 210) & (sat < 48)
     if core.sum() < 16:
-        # Unselected muted-fill tabs (e.g. rb_tabbutton_monthly1)
         blur = cv2.GaussianBlur(lum, (13, 13), 3.0)
         core = region & ((lum - blur > 22.0) | ((rgb.min(axis=2) > 165) & (sat < 45)))
     if core.sum() < 12:
@@ -94,11 +81,9 @@ def detect_text_bbox_and_style(fn: str, inner: tuple[int, int, int, int]) -> dic
     jp_h = int(cys.max() - cys.min() + 1)
     jp_cy = float(cys.min() + cys.max()) / 2.0
 
-    # Tightly dilate ONLY from strict glyph core (+/-6px horiz, +/-4px vert) to avoid bloated OCR mask spill
     k_core = cv2.getStructuringElement(cv2.MORPH_RECT, (13, 9))
     erase_mask = (cv2.dilate(core.astype(np.uint8), k_core) > 0) & safe
 
-    # Darkest pixels near the glyph core (text outline!)
     near_core = (cv2.dilate(core.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))) > 0) & ~core & safe
     if near_core.sum() < 8:
         near_core = region
@@ -122,7 +107,6 @@ def detect_text_bbox_and_style(fn: str, inner: tuple[int, int, int, int]) -> dic
 
 
 def erase_plate_polyfit(fn: str, cfg: tuple[str | None, int, int, int, int, int, int, int, bool]) -> Image.Image:
-    """Reconstruct clean inner button plate using 2D Coons-patch (h >= 60) or horizontal polyfit (h < 60)."""
     src_fn, ix0, ix1, iy0, iy1, _, _, _, _ = cfg
     plate_fn = src_fn or fn
     im = R.resolve_jp_image(plate_fn).convert("RGBA")
@@ -144,7 +128,6 @@ def erase_plate_polyfit(fn: str, cfg: tuple[str | None, int, int, int, int, int,
         by0 = max(iy0 + 2, by0)
         by1 = min(iy1 - 2, by1)
         if bx1 > bx0 and by1 > by0:
-            # Ensure top/bottom boundary strips have no residual dark outline by smoothing slightly along x inside plate
             top_row = np.median(arr[max(0, by0 - 2) : by0, :, :3], axis=0).astype(np.float32)
             bot_row = np.median(arr[by1 : min(h, by1 + 2), :, :3], axis=0).astype(np.float32)
             top_sm = cv2.GaussianBlur(top_row[ix0:ix1][None, :, :], (9, 1), 2.2)[0]
@@ -202,7 +185,6 @@ def render_ko_on_clean_plate(
     ko_text: str,
     cfg: tuple[str | None, int, int, int, int, int, int, int, bool],
 ) -> Image.Image:
-    """Render Font #2 (Noto Sans KR ExtraBold) onto clean_bg matching JP height & vertical center."""
     _, ix0, ix1, iy0, iy1, _, _, _, active = cfg
     jp_meta = detect_text_bbox_and_style(fn, (ix0, ix1, iy0, iy1))
     w, h = clean_bg.size
@@ -214,7 +196,6 @@ def render_ko_on_clean_plate(
     font_px = max(11.0, target_h * 1.10)
     fill_mask = None
     best_bbox = None
-    # Fit height ~ target_h and width <= max_w cleanly
     for _ in range(18):
         font = B.load_ko_font(max(8, int(round(font_px * SS))), weight=850)
         probe = ImageDraw.Draw(Image.new("L", (1, 1)))
@@ -225,7 +206,6 @@ def render_ko_on_clean_plate(
             font_px *= max_w / gw * 0.98
         elif abs(gh - target_h) > 0.7:
             step = target_h / max(1.0, gh)
-            # Limit single step to avoid flip-flop
             font_px *= max(0.75, min(1.25, step))
         else:
             break
@@ -236,7 +216,6 @@ def render_ko_on_clean_plate(
     gw_ss = r - l
     gh_ss = b - t
     x_ss = (w * SS - gw_ss) / 2.0 - l
-    # Place exact bbox vertical center at target_cy
     cy_from_baseline = (t + b) / 2.0
     baseline_ss = target_cy * SS - cy_from_baseline
 
@@ -251,7 +230,6 @@ def render_ko_on_clean_plate(
     fill_bot = jp_meta["fill_bot"]
     stroke_rgb = jp_meta["stroke_rgb"]
 
-    # Build vertical gradient over text span in HR space
     grad_hr = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
     arr_g = np.zeros((h * SS, w * SS, 4), dtype=np.uint8)
     ty0 = max(0, int(round(baseline_ss + t)))
@@ -326,7 +304,6 @@ def main() -> int:
 
     preview_names = list(FAMILY_CFG.keys())
 
-    # Layout sheet <= 3600px height
     sheet_w = 2160
     header_h = 104
     sub_a_h = 46
@@ -355,7 +332,6 @@ def main() -> int:
     d.text((28, 16), "22. [3번 시안] 이전 ocrmask 실패 원인 vs 신규 2차곡선(polyfit) 클린 복원 + 폰트 2번 합성 미리보기", font=f_title, fill=(242, 246, 255))
     d.text((28, 56), "위쪽: 예전에 배경 얼룩/아이콘 소실로 보류했던 방식(사용 안 함)  |  아래쪽: 24종 대표 탭·리본 — AI 할당량 0회 코드 복원 & JP 높이 1:1 합성", font=f_sub, fill=(170, 198, 232))
 
-    # Section A header
     y = header_h
     d.rectangle([20, y, sheet_w - 20, y + sub_a_h - 6], fill=(56, 26, 28))
     d.text((34, y + 9), "A. 사용 안 할 예전 방식 (ocrmask_all) — 외곽선 잔존으로 인한 검은 먹물 번짐 & 아이콘·말풍선 소실 사례 6건", font=f_sec, fill=(255, 195, 195))
@@ -382,7 +358,6 @@ def main() -> int:
 
     y += rows_a * row_h_a + 18
 
-    # Section B header
     d.rectangle([20, y, sheet_w - 20, y + sub_b_h - 6], fill=(22, 48, 42))
     d.text((34, y + 12), "B. 신규 클린 복원 (형제 깨끗한 테두리 보존 + 2차곡선 polyfit 배경 복원 + 폰트 2번 JP 높이/중심 1:1 합성) — AI 호출 0회", font=f_sec, fill=(165, 255, 220))
     y += sub_b_h

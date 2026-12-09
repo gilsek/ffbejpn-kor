@@ -10,7 +10,3 @@ with open(path, "r", encoding="utf-8") as f:
 print(f"Total entries: {len(data)}")
 for i, item in enumerate(data[50:75], start=50):
     print(f"{i+1:02d}. [{item.get('ffbe_id')}]: {item['message']}")
-
-
-
-

@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""레이드 화면 배경(RaidMenuInfo 7DTnc2Lt)을 일본판 raid1.cpk 파일 이름으로 바꾸는 표를 만든다.
-
-영문판 엔진의 raid_archive.json은 레이드마다 `event_<구역>.png`(영문판 이름)를 배경으로 넘긴다. 일본판 팩에는
-그 이름이 없어서 클라이언트가 배경을 못 찾고 빈칸으로 둔다(2026-11-14, 6260 봉인된 화산). 이 스크립트는
-구역 -> 일본판 raid1.cpk 파일 대응표(TSV: area, file[, confidence, ...])를 읽어,
-파일이 실제 일본판 raid1.cpk TOC(135개)에 있는지 확인한 뒤 build/engine_overlay/jp_raid_bg.json 을 쓴다.
-jp_compat._jp_raid_event 가 이 표로 menu_background 를 바꾼다.
-
-usage:
-  python -I -X utf8 build/make_jp_raid_bg.py --map <TSV> [--min-confidence low] [--cpk <raid1.cpk>]
-"""
 import argparse
 import csv
 import json
@@ -21,9 +10,6 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build/engine_overlay/jp_raid_bg.json'
 RANK = {'high': 3, 'medium': 2, 'low': 1, 'none': 0, '': 0}
 
-# Exact file inventory of JP 11.0.0 /data/local/tmp/ffbe/flat/raid1.cpk (135 files).
-# NOTE: Ver49_raid1_common is the Global CPK extract and lacks 38 JP files (while containing 24 GL-only
-# names such as raid_efreet.png / raid_titan.png / raid_kh2.png / raid_mandragora.png / raid_bahamut01.png).
 JP_RAID1_FILES = frozenset((
     'DV_8th.png', 'DV_9th.png', 'DV_finale1.png', 'DV_finale2.png',
     'darkvisions_ranking.png', 'darkvisions_ranking20210419.png', 'darkvisionsabyss_ranking.png',

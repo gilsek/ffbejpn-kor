@@ -1,4 +1,3 @@
-"""Adversarial & round-trip verification for ``jp_story_patch.py``."""
 
 from __future__ import annotations
 
@@ -50,7 +49,6 @@ class StoryPatchTests(unittest.TestCase):
         self.assertLessEqual(PATCH_GZ.stat().st_size, 2 * 1024 * 1024)
 
     def test_unit_formatting_bom_sjis_multipage_comma(self):
-        # 1. BOM + multi-[PAGE] + comma + tail preserved
         orig_text = (
             '\ufeff1001,<name=피나><br>옛날 대사<wait=30><page><br>두번째<keywait><page><br>세번째<keywait>\r\n'
             '1002,유지되는 줄\r\n'
@@ -64,7 +62,6 @@ class StoryPatchTests(unittest.TestCase):
         )
         self.assertIn('1002,유지되는 줄\r\n', decoded)
 
-        # 2. No BOM + CP932 (Shift-JIS) source -> UTF-8 without BOM
         sjis_bytes = '2001,日本語テキスト\n'.encode('cp932')
         out2 = jsp._apply_row_updates(sjis_bytes, {'2001': '한국어 텍스트'})
         self.assertFalse(out2.startswith(b'\xef\xbb\xbf'))
@@ -100,7 +97,6 @@ class StoryPatchTests(unittest.TestCase):
             flat_dir = nf / 'ffbe' / 'flat'
             flat_dir.mkdir(parents=True)
 
-            # Extract all target baseline CPKs from v0.1.0 zips
             wanted = {f'res/flat/{stem}.cpk': stem for stem in scenes}
             extracted = 0
             for zpath in sorted(BASELINE_DIR.glob('jpkr-data-*.zip')):
@@ -121,12 +117,10 @@ class StoryPatchTests(unittest.TestCase):
                 elapsed = time.monotonic() - t0
                 print(f'FULL_CORPUS_PATCH count={extracted} elapsed={elapsed:.2f}s', flush=True)
 
-                # Verify stamp written
                 stamp_path = root / jsp.STAMP_NAME
                 self.assertTrue(stamp_path.is_file())
                 self.assertEqual(stamp_path.read_text(encoding='utf-8').strip(), f'{version}:{jsp.STAMP_TAG}')
 
-                # Second call should fast-path via stamp
                 t1 = time.monotonic()
                 jsp.apply_story_ko_patch(srv)
                 self.assertLess(time.monotonic() - t1, 0.2)
@@ -136,7 +130,6 @@ class StoryPatchTests(unittest.TestCase):
                 else:
                     os.environ['EXVIUS_NATIVE_FILES_DIR'] = old_env
 
-            # Angle 1: Verify EVERY patched CPK loads cleanly in cricodecs and matches flat_ko
             for stem, row_updates in scenes.items():
                 patched_path = flat_dir / f'{stem}.cpk'
                 patched_bytes = patched_path.read_bytes()
@@ -170,11 +163,9 @@ class StoryPatchTests(unittest.TestCase):
                     for rid, msg in row_updates.items():
                         self.assertIn(rid, got_map, f'Missing row {rid} in {stem}')
                         expected_frag = jsp._ko_body(msg, '<page><br>')
-                        # Compare without <page>/<wait>/<keywait> tags
                         clean = lambda s: re.sub(r'<[^>]+>', '', s)
                         self.assertEqual(clean(aks.NAME_TAG.sub('', got_map[rid])).strip(), clean(expected_frag).strip())
 
-            # Angle 2: Idempotency check on 20 samples (including any sanitized/non-CP932)
             sample_stems = sorted(scenes.keys())[:20]
             for stem in sample_stems:
                 p = flat_dir / f'{stem}.cpk'

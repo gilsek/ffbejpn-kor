@@ -1,27 +1,3 @@
-"""Point F_DUNGEON_MST rows whose icon id is 0 at the shared dummy map icon.
-
-Why: GateDungeonScene::setListLayout (+0x38c/+0x3b0 = 0x1bc03ec/0x1bc040c) calls the 5-parameter
-overload LayoutUtils::getOrCreateSpriteBatchNode(string const&, CriFileLoader*, int, int, unsigned)
-(0x154709c) with IconMstList::getFileName(DungeonMst+0x58). JP F_DUNGEON_MST has 16 rows with
-`0HUPxDf1` == "0" and F_ICON_MST has no row with id 0, so getFileName returns "" (0x1cafec0), the
-texture load fails, and the body hands a null SpriteBatchNode to GameLayer::addChild(2,3,null)
-(Ref::retain(null) = SIGSEGV). See build/out/vortex_season/dungeon_crash.md.
-Rewriting those ids to 9001 (F_ICON_MST -> dummy_mapicon_000.png, already used by 27 dungeons and 26
-of them in served areas) removes the empty name.
-
-Target: the Korean F_DUNGEON_MST that build/deploy_ko_names.py pushes
-(build/out/ko_names/mst_ko/Ver1339_1Bj4oy5Q.dat -> /data/local/tmp/ffbe/mst_ko/).
-apply_ko_names.py regenerates that file from the JP release master, so run this AFTER it.
-Idempotent: a second run finds no icon-0 rows and rewrites nothing. The pre-patch bytes are kept once
-as <name>.bak; unchanged rows stay byte-identical.
-
-Rebuild+deploy: python -I -X utf8 build/apply_ko_names.py   (regenerates from JP -> icon 0 comes back)
-                python -I -X utf8 build/patch_dungeon_icon_zero.py
-                python -I build/deploy_ko_names.py --serial <adb> --only 1Bj4oy5Q
-deploy_ko_names.py also removes the app-side files/1Bj4oy5Q.i row-index (row lengths change here).
-
-usage: python -I -X utf8 build/patch_dungeon_icon_zero.py [--file PATH]
-"""
 import argparse
 import json
 import sys
@@ -35,12 +11,12 @@ sys.path.insert(0, str(ROOT / 'tools/upstream_ref'))
 from ffbe_crypto import cbc_decrypt, cbc_encrypt, key16   # noqa: E402
 from decode_client_data import json_record                # noqa: E402
 
-TOKEN, KEY = '1Bj4oy5Q', '9bEA2SYP'   # tools/name_coverage.masters()['F_DUNGEON_MST']
-ICON_KEY = '0HUPxDf1'                 # DungeonMst.iconId (+0x58, getIconId 0x1cc95f8)
-DUNGEON_ID = 'U9iHsau3'               # DungeonMst.dungeonId (+0x24)
-AREA_ID = 'uv60hgDW'                  # DungeonMst.areaId (+0x4c)
-DUMMY_ICON = '9001'                   # F_ICON_MST -> dummy_mapicon_000.png
-TARGET = ROOT / ('build/out/ko_names/mst_ko/Ver1339_%s.dat' % TOKEN)   # Ver<VERSION>_<TOKEN>.dat
+TOKEN, KEY = '1Bj4oy5Q', '9bEA2SYP'
+ICON_KEY = '0HUPxDf1'
+DUNGEON_ID = 'U9iHsau3'
+AREA_ID = 'uv60hgDW'
+DUMMY_ICON = '9001'
+TARGET = ROOT / ('build/out/ko_names/mst_ko/Ver1339_%s.dat' % TOKEN)
 ICON_MST = ROOT / 'build/out/jp_offline/engine/static/mst_decoded/F_ICON_MST.ndjson'
 
 
@@ -76,7 +52,7 @@ def main():
                 k16, json.dumps(row, ensure_ascii=False, separators=(',', ':')).encode('utf-8'),
                 double_pad=double_pad))
         else:
-            fixed.append(line)                 # byte-identical: not re-encrypted
+            fixed.append(line)
 
     bak = path.with_name(path.name + '.bak')
     if changed:
@@ -84,7 +60,6 @@ def main():
             bak.write_bytes(path.read_bytes())
         path.write_text('\n'.join(fixed) + '\n', encoding='ascii')
 
-    # ---- verify the artifact by re-reading it ----
     produced = [line for line in path.read_text(encoding='ascii').splitlines() if line.strip()]
     if len(produced) != len(original):
         raise SystemExit('artifact check failed: %d rows -> %d rows' % (len(original), len(produced)))

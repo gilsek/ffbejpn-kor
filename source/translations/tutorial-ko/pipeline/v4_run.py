@@ -1,12 +1,4 @@
 # -*- coding: utf-8 -*-
-"""v4 전체 실행 — 읽기(배치) → 번역 → 생성(배치) → 합성 → 점검(배치) → 단독확인(배치)
-→ 재생성(배치) → 시트 → 비용 집계.
-
-  python -I -X utf8 pipeline/v4_run.py [--names a,b] [--force-read]
-
-- 이미 work/v4/nb_raw/<name>.png 가 있으면 다시 생성하지 않는다.
-- 각 배치 단계는 30분을 넘으면 그 단계만 일반 호출로 바꾼다(notes.md에 기록).
-"""
 import argparse
 import json
 import sys
@@ -36,7 +28,6 @@ def _corrections(chk):
 
 
 def _load_checks(names):
-    """디스크의 check json 을 in-memory 형식(confirmed 키 int)으로 읽는다."""
     out = {}
     for n in names:
         chk = C.read_json(C.CHECK_D / (n + '.json'))
@@ -84,7 +75,6 @@ def run(names, start='read'):
         nja = sum(1 for b in reg if (conf.get(b) or {}).get('reason') == 'ja')
         return (nja, len(reg))
 
-    # 재생성 상한(4회)이 있으므로 일본어 잔존이 있는 장을 먼저 고른다.
     ordered = sorted(((n, chk) for n, chk in checks.items() if chk.get('regen_boxes')),
                      key=lambda kv: _severity(kv[1]), reverse=True)
     items = [(n, _corrections(chk)) for n, chk in ordered]

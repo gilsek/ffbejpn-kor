@@ -1,4 +1,3 @@
-"""기술 번역의 명시적 검수 보정. 원본/번역 캐시는 수정하지 않는다."""
 import json
 import sys
 from pathlib import Path
@@ -82,7 +81,6 @@ def main():
     retained={records[jp]:{'source':jp,'translation':ko,'reason':'원래 영문인 약칭·병기 고유 코드 보존'}
               for jp,ko in RETAIN.items() if jp in records}
     fixes.update({rid:v['translation'] for rid,v in retained.items()})
-    # 반각 장음 기호만 남은 번역은 표시용 전각 대시로 통일한다.
     for path in sorted((C.PROJECT/'gt_output').glob('*.json')):
         try:rows=C.read(path)
         except json.JSONDecodeError:continue

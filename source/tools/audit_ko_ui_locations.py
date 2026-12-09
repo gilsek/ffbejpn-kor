@@ -1,4 +1,3 @@
-"""현재 APK의 실제 프레임과 공식 한국어 이미지 위치/크기를 읽기 전용 대조한다."""
 import argparse,json,plistlib,sys,zipfile
 from collections import Counter,defaultdict
 from pathlib import Path

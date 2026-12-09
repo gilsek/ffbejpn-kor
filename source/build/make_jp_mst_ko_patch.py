@@ -1,11 +1,3 @@
-"""Build a compact line-level delta patch from v0.1.0 release data packs to current ko_names/mst_ko.
-
-Compares build/out/ko_names/mst_ko/*.dat against the baseline res/mst/*.dat entries stored in
-build/out/release/v0.1.0/jpkr-data-*.zip (excluding files overridden by dev_overlay/mst_ko), emits
-build/engine_overlay/jp_mst_ko_patch.json, and verifies round-trip SHA-256 identity per file.
-
-usage: python -I -X utf8 build/make_jp_mst_ko_patch.py
-"""
 import hashlib
 import json
 import zipfile
@@ -19,7 +11,6 @@ OUT = ROOT / 'build/engine_overlay/jp_mst_ko_patch.json'
 
 
 def load_baseline_masters(targets):
-    """Read baseline res/mst/*.dat byte payloads from the v0.1.0 release packs."""
     baseline = {}
     for zpath in sorted(PACK_DIR.glob('jpkr-data-*.zip')):
         with zipfile.ZipFile(zpath) as zf:
@@ -33,7 +24,6 @@ def load_baseline_masters(targets):
 
 
 def apply_patch_bytes(base_bytes, spec):
-    """Apply a single file spec onto baseline bytes and return the reconstructed bytes."""
     lines = base_bytes.decode('ascii').splitlines()
     if len(lines) != spec['total_lines']:
         raise ValueError(f"Line count mismatch: {len(lines)} != {spec['total_lines']}")
@@ -44,7 +34,6 @@ def apply_patch_bytes(base_bytes, spec):
 
 
 def main():
-    """Generate build/engine_overlay/jp_mst_ko_patch.json and verify round-trip SHA-256."""
     dev_overrides = {p.name for p in DEV_OVERLAY_MST.glob('*.dat')} if DEV_OVERLAY_MST.is_dir() else set()
     targets = {
         p.name: p

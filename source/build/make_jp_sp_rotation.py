@@ -37,20 +37,14 @@ DEFAULT_OUT = ROOT / 'build/engine_overlay/jp_sp_rotation.json'
 
 WINDOW_DAYS = 3
 WINDOW_GROUPS = 5
-# Stable seed for the deterministic order. Changing it re-deals every window, so treat it as fixed.
 SEED = 20261120
 
-# Groups jp_compat serves permanently (GROUPS before the 2026-11-20 additions). They are never rotation
-# candidates: 5572 is the 5xxx exception (the 레인&라스웰 蒼珠 mission), the rest are 1xxx/3xxx.
 SERVED_GROUPS = frozenset(
     ['1001', '1101', '1201', '4001',
      '1502', '5247', '5269', '5289', '5382', '5412', '5479',
      '6001', '6007', '6008', '6009', '6010']
     + [str(3000 + i) for i in range(1, 8)] + ['5572'])
 
-# Condition codes with a live progress path in the engine. Each entry is (meaning, evidence). The set is the
-# 2026-11-20 classification's table; the evidence column names where the score/read path lives in
-# ffbe_offline_modfix/upstream/source/server (the same tree the app ships).
 SUPPORTED = {
     '1':  ('각성(섬광)', 'exvius_actions_shops.py:1069'),
     '2':  ('아레나 전투 횟수', 'ffbe_player.py:3160 ARENA_BATTLE_CNT; exvius_arena.py:289'),
@@ -98,11 +92,6 @@ SUPPORTED = {
     '77': ('미션 클리어(지정 유닛)', 'ffbe_player.py:1453-1470'),
     '79': ('특정 미션 클리어', 'jp_compat.py:player_progress'),
 }
-# Codes deliberately NOT in SUPPORTED, because no progress path exists (13 kinds):
-#   4 아레나 랭킹pt, 34 암흑 투기장 보스, 64 동행자 설정, 65 미션 그룹 N개 클리어 (measured: 557201-203 refuse quietly),
-#   66 장비 +1, 69 미션 BATTLE 스테이지, 80 NV+ 각성, 81 누적 데미지, 83-87 ROAD TO GLORY 기믹.
-# 900 (NV ex level) IS read by ffbe_player.player_progress (3167-3168) but no F_SP_CHALLENGE row used it in
-# the 2026-11-20 classification, so it is left out here to reproduce the measured set exactly.
 
 PERM_BANDS = {'1000s', '3000s', '6000s', '7000s', '9000s', '20000s'}
 EVENT_WORDS = ('イベント', '降臨', 'レイド', 'コラボ', '討伐', '記念', 'キャンペーン', '期間限定')

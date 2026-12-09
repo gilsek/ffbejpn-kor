@@ -1,19 +1,3 @@
-"""Extract & render FFBE unit motion animations directly from local CPKs.
-
-Decodes JP CPK payloads using the exact in-place CryptUtil transform from
-``libgame.so`` (0x0147ddbc, applied whenever CPK TOC ``UserString`` is
-non-empty), decompresses CRILAYLA payloads, parses ``unit_cgg_<uid>.csv`` and
-``unit_<motion>_cgs_<uid>.csv`` matching ``EdgeAnimeCgg::read`` /
-``EdgeAnimeCgs::read`` / ``EdgeAnimeCggPart::getSprite`` /
-``EdgeAnime::setCggSprite``, and exports Animated WebP (and/or GIF) motions.
-
-Usage:
-  python -I -X utf8 build/export_missing_unit_motions.py --audit-only
-  python -I -X utf8 build/export_missing_unit_motions.py ^
-      --uids 401008507,401016707,401016717,401020407,401013607,401014607 ^
-      --out-dir build/out/v020_gl_port/motion_proto ^
-      --formats webp_lossless,webp_lossy,gif --verify-sheet
-"""
 from __future__ import annotations
 
 import argparse
@@ -38,7 +22,6 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 from inspect_cpk import utf_table  # noqa: E402
 
-# Mapping from docs/gacha-table.html MOTIONS tab key -> FFBE CPK CGS prefix.
 MOTION_MAP: list[tuple[str, str]] = [
     ('1idle', 'idle'),
     ('standby', 'standby'),
@@ -54,7 +37,6 @@ DEFAULT_GACHA_HTML = ROOT / 'docs/gacha-table.html'
 
 
 def _find_main_repo_root() -> Path:
-    """Resolve main checkout root when running inside a git worktree."""
     try:
         common = subprocess.check_output(
             ['git', 'rev-parse', '--git-common-dir'],
@@ -75,9 +57,6 @@ def _default_jp_zip_dir() -> Path:
     return ROOT / 'build/out/release/v0.1.0'
 
 
-# ---------------------------------------------------------------------------
-# CRI CPK reader + JP CryptUtil decryptor + CRILAYLA decompressor
-# ---------------------------------------------------------------------------
 
 def _unmask_cpk_utf(buf: bytearray, off: int) -> None:
     size = struct.unpack_from('<Q', buf, off + 8)[0]
@@ -142,7 +121,6 @@ def _crilayla_decompress(src: bytes) -> bytes:
 
 
 def decrypt_jp_cpk_payload(data: bytes, filename: str) -> bytes:
-    """Exact port of libgame.so @ 0x0147ddbc (CryptUtil with MASK=0xFF)."""
     n = len(data)
     half = n >> 1
     if half == 0:
@@ -193,7 +171,6 @@ def _parse_cpk_toc_file(cpk_path: Path) -> tuple[int, list[dict]]:
 
 
 def extract_cpk_files(source: Path | bytes, wanted: set[str]) -> dict[str, bytes]:
-    """Extract, decrypt (if UserString non-empty), and decompress wanted CPK members."""
     if not wanted:
         return {}
     found: dict[str, bytes] = {}
@@ -228,11 +205,6 @@ def extract_cpk_files(source: Path | bytes, wanted: set[str]) -> dict[str, bytes
 
 
 def build_cpk_unit_index(gl_cpk: Path, jp_zip_dir: Path) -> dict[str, dict]:
-    """Scan GL unit32.cpk and JP unit1..31.cpk inside jpkr-data-010/011.zip.
-
-    Returns ``{uid: {'source': ('file', path) | ('zip', zip_path, member), 'files': set[str]}}``.
-    GL unit32.cpk takes precedence if a UID ever appears in both.
-    """
     uid_index: dict[str, dict] = {}
     pat = re.compile(r'^unit_(?:anime|cgg|.+_cgs)_(\d+)\.(?:png|csv)$')
 
@@ -263,12 +235,8 @@ def build_cpk_unit_index(gl_cpk: Path, jp_zip_dir: Path) -> dict[str, dict]:
     return uid_index
 
 
-# ---------------------------------------------------------------------------
-# Exact libgame.so EdgeAnime CGG / CGS parser & RGBA compositor
-# ---------------------------------------------------------------------------
 
 def parse_cgg(csv_bytes: bytes) -> list[list[dict]]:
-    """Parse unit_cgg_<uid>.csv matching EdgeAnimeCgg::read (0x015c45ec)."""
     groups: list[list[dict]] = []
     text = csv_bytes.decode('utf-8', errors='replace')
     for ln in text.splitlines():
@@ -290,10 +258,10 @@ def parse_cgg(csv_bytes: bytes) -> list[list[dict]]:
                 'anchor': anchor,
                 'pos_x': float(toks[b]),
                 'pos_y': float(toks[b + 1]),
-                'flip': int(toks[b + 2]),       # 1=FlipX, 2=FlipY, 3=FlipX+FlipY
-                'blend': int(toks[b + 3]),      # 0=normal alpha, 1=GL_ONE,GL_ONE additive
-                'opacity': int(toks[b + 4]),    # 0..100
-                'rotate': int(toks[b + 5]),     # degrees; Cocos2d setRotation(-rotate) -> CCW
+                'flip': int(toks[b + 2]),
+                'blend': int(toks[b + 3]),
+                'opacity': int(toks[b + 4]),
+                'rotate': int(toks[b + 5]),
                 'img_x': int(round(float(toks[b + 6]))),
                 'img_y': int(round(float(toks[b + 7]))),
                 'img_w': int(round(float(toks[b + 8]))),
@@ -305,10 +273,6 @@ def parse_cgg(csv_bytes: bytes) -> list[list[dict]]:
 
 
 def parse_cgs(csv_bytes: bytes) -> list[tuple[int, float, float, int]]:
-    """Parse unit_<motion>_cgs_<uid>.csv matching EdgeAnimeCgs::read (0x015c4ec4).
-
-    Returns list of ``(cgg_index, offset_x, offset_y, delay_60fps)``.
-    """
     frames: list[tuple[int, float, float, int]] = []
     text = csv_bytes.decode('utf-8', errors='replace')
     for ln in text.splitlines():
@@ -323,7 +287,6 @@ def parse_cgs(csv_bytes: bytes) -> list[tuple[int, float, float, int]]:
 
 
 def _transform_part(sheet_rgba: Image.Image, part: dict) -> Image.Image:
-    """Crop, flip (in local texture UV space), then rotate CCW (Cocos2d -rotate)."""
     x0, y0, w, h = part['img_x'], part['img_y'], part['img_w'], part['img_h']
     crop = sheet_rgba.crop((x0, y0, x0 + w, y0 + h))
     flip = part['flip']
@@ -353,16 +316,6 @@ def _composite_group_into_canvas(
     frame_oy: float,
     part_cache: dict[tuple, np.ndarray],
 ) -> None:
-    """Composite one CGG group onto a float32 straight-RGBA canvas (H, W, 4).
-
-    Matches EdgeAnime::setCggSprite (0x015c7498):
-      - Iterates parts in REVERSE order (N-1 down to 0) so part 0 is frontmost.
-      - blend == 0: standard Porter-Duff source-over.
-      - blend == 1: OpenGL GL_ONE, GL_ONE additive blending converted cleanly
-        for transparent RGBA output so dark/black backgrounds become fully
-        transparent (alpha=0) and luminous glow renders cleanly over both dark
-        and light web backgrounds.
-    """
     ch, cw = canvas.shape[:2]
     for part in reversed(parts):
         opacity = part['opacity']
@@ -381,7 +334,6 @@ def _composite_group_into_canvas(
         px = int(round(part['pos_x'] + frame_ox)) - origin_x
         py = int(round(part['pos_y'] + frame_oy)) - origin_y
 
-        # Clip to canvas bounds
         sx0 = max(0, -px)
         sy0 = max(0, -py)
         dx0 = max(0, px)
@@ -394,7 +346,6 @@ def _composite_group_into_canvas(
         sy1 = sy0 + (dy1 - dy0)
 
         src = arr[sy0:sy1, sx0:sx1]
-        # Exact libgame.so opacity scaling: int(opacity * 255.0 / 100.0) / 255.0
         op_scale = int(opacity * 255.0 / 100.0) / 255.0
         if op_scale <= 0.0:
             continue
@@ -406,19 +357,15 @@ def _composite_group_into_canvas(
         dst_a = dst[..., 3:4]
 
         if part['blend'] == 1:
-            # Premultiplied additive: GL_ONE, GL_ONE
             add_rgb = src_rgb * src_a
             out_premul = np.clip(dst_rgb * dst_a + add_rgb, 0.0, 1.0)
             lum_a = np.max(add_rgb, axis=-1, keepdims=True)
             out_a = np.clip(dst_a + lum_a * (1.0 - dst_a), 0.0, 1.0)
-            # Ensure out_a >= max(out_premul) so unpremultiplied RGB stays in [0, 1]
-            # and out_rgb * out_a == out_premul exactly.
             out_a = np.maximum(out_a, np.max(out_premul, axis=-1, keepdims=True))
             out_rgb = np.where(out_a > 1e-6, out_premul / np.maximum(out_a, 1e-6), 0.0)
             dst[..., :3] = out_rgb
             dst[..., 3:4] = out_a
         else:
-            # Standard Porter-Duff src-over
             inv_a = 1.0 - src_a
             out_a = src_a + dst_a * inv_a
             out_premul = src_rgb * src_a + dst_rgb * dst_a * inv_a
@@ -433,17 +380,11 @@ def render_motion_frames(
     cgs_frames: list[tuple[int, float, float, int]],
     part_cache: dict[tuple, np.ndarray] | None = None,
 ) -> tuple[list[Image.Image], list[int]]:
-    """Render all frames of a motion onto a shared tight-cropped canvas.
-
-    Returns ``(frames_rgba, delays_60fps)``. All frames share the exact same
-    canvas size and origin so the character never jitters between frames.
-    """
     if part_cache is None:
         part_cache = {}
     if not cgs_frames:
         return [], []
 
-    # 1. Compute conservative union bounding box across all frames in this motion
     min_x, min_y = 10**9, 10**9
     max_x, max_y = -10**9, -10**9
     for cgg_idx, fox, foy, _ in cgs_frames:
@@ -471,7 +412,6 @@ def render_motion_frames(
     cw = max_x - min_x
     ch = max_y - min_y
 
-    # 2. Composite each frame (caching identical (cgg_idx, fox, foy) frames)
     rendered_arrays: list[np.ndarray] = []
     delays: list[int] = []
     frame_cache: dict[tuple[int, int, int], np.ndarray] = {}
@@ -491,7 +431,6 @@ def render_motion_frames(
         rendered_arrays.append(u8)
         delays.append(max(1, delay))
 
-    # 3. Tight-crop all frames uniformly to the union of non-transparent pixels
     union_alpha = np.zeros((ch, cw), dtype=np.uint8)
     for arr in rendered_arrays:
         np.maximum(union_alpha, arr[..., 3], out=union_alpha)
@@ -505,9 +444,6 @@ def render_motion_frames(
     return frames, delays
 
 
-# ---------------------------------------------------------------------------
-# Encoders: Animated WebP (lossless / lossy) and Animated GIF
-# ---------------------------------------------------------------------------
 
 def save_animated_webp(
     frames: list[Image.Image],
@@ -517,7 +453,6 @@ def save_animated_webp(
     quality: int = 80,
     method: int = 4,
 ) -> int:
-    """Save RGBA frames as Animated WebP (8-bit alpha, exact 60fps timing)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     durations = [max(16, int(round(d * 1000.0 / 60.0))) for d in delays_60fps]
     if len(frames) == 1:
@@ -547,11 +482,9 @@ def save_animated_webp(
 
 
 def _rgba_to_gif_frame(im: Image.Image, alpha_threshold: int = 48) -> Image.Image:
-    """Quantize one RGBA frame to 255 colors + index 255 transparency for GIF."""
     arr = np.asarray(im)
     alpha = arr[..., 3]
     opaque_mask = alpha >= alpha_threshold
-    # Quantize RGB using Pillow FASTOCTREE on opaque pixels (premultiplied-clean)
     rgb = Image.fromarray(arr[..., :3], 'RGB')
     pal_im = rgb.quantize(colors=255, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
     pal_arr = np.asarray(pal_im).copy()
@@ -569,7 +502,6 @@ def save_animated_gif(
     delays_60fps: list[int],
     out_path: Path,
 ) -> int:
-    """Save RGBA frames as Animated GIF (binary alpha, 10ms centisecond timing)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     durations = [max(20, int(round(d * 100.0 / 60.0)) * 10) for d in delays_60fps]
     p_frames = [_rgba_to_gif_frame(f) for f in frames]
@@ -590,12 +522,8 @@ def save_animated_gif(
     return out_path.stat().st_size
 
 
-# ---------------------------------------------------------------------------
-# Batch worker (grouped by CPK source to avoid re-reading large zips)
-# ---------------------------------------------------------------------------
 
 def _process_cpk_batch(task: dict) -> dict:
-    """Worker function: extract and render all requested UIDs from one CPK."""
     src_spec = task['source']
     uids: list[str] = task['uids']
     uid_files: dict[str, list[str]] = task['uid_files']
@@ -669,18 +597,13 @@ def _process_cpk_batch(task: dict) -> dict:
     return stats
 
 
-# ---------------------------------------------------------------------------
-# Visual verification contact sheet generator (dark bg + light bg)
-# ---------------------------------------------------------------------------
 
 def _pick_representative_frame(im: Image.Image) -> Image.Image:
-    """Pick the most visually active frame (middle/peak non-transparent pixel count)."""
     n = getattr(im, 'n_frames', 1)
     if n <= 1:
         return im.convert('RGBA')
     best_i = 0
     best_score = -1
-    # Sample up to 16 frames across the animation
     step = max(1, n // 16)
     for i in range(0, n, step):
         im.seek(i)
@@ -713,14 +636,6 @@ def generate_verification_sheets(
     out_dir: Path,
     unit_names: dict[str, str] | None = None,
 ) -> list[Path]:
-    """Generate dark-bg and light-bg QA contact sheets for human/visual inspection.
-
-    Sheet 1 (``verify_sheet_dark_vs_light.png``): All UIDs × (1idle, standby, 3atk, magicatk, limitatk, win)
-    on BOTH dark (#0b101b, matching gacha-table.html) and light (#f0f3f8) backgrounds
-    to prove zero black-box artifacts on additive aura/glow layers.
-    Sheet 2 (``verify_sheet_filmstrip.png``): Multi-frame progression of ``1idle`` and
-    ``limitatk`` on dark backgrounds at 2x zoom.
-    """
     unit_names = unit_names or {}
     font_sm = _load_qa_font(11)
     font_md = _load_qa_font(13)
@@ -731,7 +646,6 @@ def generate_verification_sheets(
     hdr_h = 32
     pad = 8
 
-    # Sheet 1: Dark vs Light split per unit (2 rows per unit: dark + light)
     W = label_w + len(cols) * cell_w + pad * 2
     H = hdr_h + len(uids) * (cell_h * 2 + pad) + pad
     sheet1 = Image.new('RGBA', (W, H), (11, 16, 27, 255))
@@ -780,7 +694,6 @@ def generate_verification_sheets(
     sheet1.save(p1)
     out_paths.append(p1)
 
-    # Sheet 2: Multi-frame filmstrip of 1idle (all frames up to 6) + limitatk (6 keyframes) on dark bg
     film_cols = 6
     fcw, fch = 160, 145
     W2 = label_w + film_cols * fcw + pad * 2
@@ -828,12 +741,8 @@ def generate_verification_sheets(
     return out_paths
 
 
-# ---------------------------------------------------------------------------
-# Missing-form discovery (against gacha-table.html + optional manifest)
-# ---------------------------------------------------------------------------
 
 def load_gacha_form_uids(html_path: Path) -> tuple[set[str], set[str], dict[str, str], set[str], dict[str, str]]:
-    """Return (base_uids, bs_uids, gif_remap, no_gif, unit_names) from gacha-table.html."""
     html = html_path.read_text(encoding='utf-8')
     m = re.search(r'<script id="gacha-data"[^>]*>(.*?)</script>', html, re.S)
     if not m:
@@ -915,7 +824,6 @@ def main() -> None:
     formats = [f.strip() for f in args.formats.split(',') if f.strip()]
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Group UIDs by source CPK so each CPK zip member is read only once
     batches: dict[tuple, list[str]] = {}
     for uid in target_uids:
         if uid in uid_index:
@@ -951,7 +859,6 @@ def main() -> None:
     elapsed = time.perf_counter() - t_render
     print(f'[render] Exported {len(all_stats)} forms in {elapsed:.2f}s (workers={workers})')
 
-    # Summarize per-format totals and averages
     fmt_totals = {f: 0 for f in formats}
     fmt_counts = {f: 0 for f in formats}
     for uid in target_uids:
@@ -973,7 +880,6 @@ def main() -> None:
         cnt = fmt_counts[f]
         tot = fmt_totals[f]
         avg = tot / cnt if cnt else 0
-        # Estimate for 519 forms (3,566 motions: 519*6 + 452 win = 3,566; or 519*7 = 3,633 upper bound)
         est_3566_mb = avg * 3566 / (1024 * 1024)
         est_3633_mb = avg * 3633 / (1024 * 1024)
         summary['formats'][f] = {

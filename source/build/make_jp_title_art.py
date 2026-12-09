@@ -1,12 +1,3 @@
-"""Title NEW GAME button art: the titlebutton_label_info.png frame (88x32) redrawn as 새 게임.
-
-The JP title draws the info button label from the title atlas frame titlebutton_label_info.png
-(image/ui/title/title.plist, textureRect {{1616,2},{88,32}} in 11.0.0). build/apply_ko_ui.py places every
-translations/ui-ko/sprites/custom/*.png into whichever atlas frame has that name, so this writes the frame there.
-Style sampled from the original »info glyphs: white fill, blue (30,85,161) outline.
-
-usage: python -I build/make_jp_title_art.py [--text "새 게임"] [--preview out.png]
-"""
 import argparse
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -24,7 +15,7 @@ def render_button(text: str, out_path: Path, preview: str | None = None) -> None
     cell = Image.new('RGBA', SIZE, (0, 0, 0, 0))
     draw = ImageDraw.Draw(cell)
     stroke = 2
-    for size in range(20, 8, -1):     # largest font (max 20, like the official labels) that fits the frame
+    for size in range(20, 8, -1):
         font = ImageFont.truetype(FONT, size)
         l, t, r, b = draw.textbbox((0, 0), text, font=font, stroke_width=stroke)
         if r - l <= w - 2 and b - t <= h - 2:

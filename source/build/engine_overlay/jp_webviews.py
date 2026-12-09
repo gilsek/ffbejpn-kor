@@ -1,9 +1,3 @@
-"""Unified Korean HTML WebView handler for JP offline internal `<NOTICE>` and `<WEB>` pages.
-
-Wraps every HTTP handler class's ``_cdn_fetch`` (matching ``jp_sp_detail.py``) so
-in-game WebViews (How-to-Play guides, event tops, reward/ranking notices, help,
-news, credits, and legal/policy pages) return clean Korean HTML instead of 404.
-"""
 from __future__ import annotations
 
 import contextlib
@@ -696,7 +690,6 @@ def _render_monthly_pass(player, query='', switched=False):
 
 
 def render_webview(clean_path, query='', player=None):
-    """Return Korean HTML string if `clean_path` is an internal WebView route, else None."""
     norm = re.sub(r'/+', '/', clean_path or '/')
     if _is_passthrough(norm):
         return None
@@ -704,7 +697,6 @@ def render_webview(clean_path, query='', player=None):
     if norm.endswith('/lapis/content/monthly_pass.html') or norm == '/lapis/content/monthly_pass.html':
         return _render_monthly_pass(player, query)
 
-    # Exact or suffix matches for static pages
     for suffix, spec in _STATIC_PAGES.items():
         if norm == suffix or norm.endswith(suffix):
             return _build_static_html(spec)
@@ -798,7 +790,6 @@ def render_webview(clean_path, query='', player=None):
             ])],
         ))
 
-    # Fallback for any other internal WebView URL
     if any(m in norm for m in FALLBACK_MARKERS) and (
         norm.endswith('.html') or norm.endswith('.php') or norm.endswith('/')
     ):
@@ -840,7 +831,6 @@ def _install_on_handlers(server=None):
             if _is_passthrough(re.sub(r'/+', '/', clean)):
                 return _orig(self)
 
-            # Peek route first using player if available (read-only)
             lock = getattr(_srv, 'STATE_LOCK', None)
             player = getattr(getattr(_fp, 'State', None), 'player', None) if _fp is not None else None
             norm_clean = re.sub(r'/+', '/', clean or '/')
@@ -900,7 +890,6 @@ def _install_on_handlers(server=None):
 
 
 def install(server=None):
-    """Install the unified Korean WebView handler once (idempotent)."""
     global _INSTALLED
     patched = _install_on_handlers(server)
     _INSTALLED = True

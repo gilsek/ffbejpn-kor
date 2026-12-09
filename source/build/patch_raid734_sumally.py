@@ -1,34 +1,3 @@
-"""Write the JP F_SUMALLY_REWARD_MST rows for raid 734 (SumallyId 400107).
-
-Why: the raid tab's Rewards button opens GateMissionRaidRewardScene, and its ranking tab
-(RAID_REWARD_TAB 1, getRewardInfoList 0x1bd81b4) reads
-`SumallyRewardMstList::getRewardList(SumallyId)` (0x1cac648) from the native master F_SUMALLY_REWARD_MST.
-JP 11.0.0 ships no 400107 rows even though banner 60003's URL points at SumallyId=400107
-(`bahamut_raid.php?SumallyId=400107`), so the list would be empty. This script rebuilds the six rank bands
-from the 734 event's own post-prune personal milestones (upstream raid_rewards.json through
-jp_compat._jp_raid_event, the same source the raid mail uses) and re-encrypts the JP master.
-
-Row shape copied from the shipped 4001xx rows (SumallyRewardMstResponse::readParam 0x1de0604):
-  L84eYzxv SumallyId (+0x24) | ip94Nqb7 rank low (+0x28) | XM4Ca3PF rank high (+0x2c)
-  dX6cor8j rewards (+0x30: ','-split, each entry RbUtil::getItemParamFromItemInfo 0x14dfa80)
-  fbcj5Aq9 title (+0x48) | Wk1v6upb desc (+0x60) | E93RGBky '-' (+0x78)
-  vs48LZrt reward frame 0 (+0x90) | q8z1w5No display order (+0x94)
-Reward entry format per getItemParamFromItemInfo: kind 10 reads id/count/type where type is the 5th
-integer, so units are "10:id:count:100:1"; every other kind reads id/count only (20 looks up F_ITEM_MST
-itself), so "kind:id:count:100" matches the shipped rows. Every reward id is first checked against the JP
-masters with jp_compat._jp_raid_has_reward.
-
-Bands/grouping: the 50 pruned milestones are sorted by points and split 9/9/8/8/8/8; the top-scoring group
-fills the best rank band, so the table mirrors the event's progression. Each band's reward string is at most
-9 entries, within the shipped maximum (9).
-
-Output (device NOT touched; deploy separately):
-  build/out/raid734/mst_ko/Ver128_RU2MH9o5.dat   -> /data/local/tmp/ffbe/mst_ko/ (jp_offline.js localize)
-  build/out/raid734/F_SUMALLY_REWARD_MST.400107.ndjson
-  build/out/raid734/sumally_400107_report.json
-
-usage: python -I -X utf8 build/patch_raid734_sumally.py
-"""
 import hashlib
 import json
 import os
@@ -42,18 +11,17 @@ SRC_DIR = OLD / 'downloads/ffbejpdata-archive-org'
 JP_STATIC = ROOT / 'build/out/jp_offline/engine/static'
 OUT = ROOT / 'build/out/raid734'
 
-TOKEN, KEY = 'RU2MH9o5', '8HXr5ZMb'      # name_coverage.masters()['F_SUMALLY_REWARD_MST']
-SUMALLY_ID = '400107'                    # 60003 banner URL: bahamut_raid.php?SumallyId=400107
+TOKEN, KEY = 'RU2MH9o5', '8HXr5ZMb'
+SUMALLY_ID = '400107'
 TITLE = '1주년 고마워 쿠포 랭킹 보상'
-# The six bands of the shipped 4001xx rows, best rank first.
 BANDS = [(1, 1000), (1001, 10000), (10001, 30000), (30001, 50000), (50001, 100000), (100001, 9999999)]
-MAX_ENTRIES = 9                          # the master's largest shipped reward string
+MAX_ENTRIES = 9
 
 os.environ.setdefault('MST_DIR', str(JP_STATIC / 'mst_decoded'))
 os.environ.setdefault('TEXT_DIR', str(JP_STATIC / 'text_decoded'))
-sys.path.insert(0, str(UPSTREAM))        # ffbe_crypto
-sys.path.insert(0, str(ROOT / 'tools/upstream_ref'))   # decode_client_data
-sys.path.insert(0, str(ROOT / 'build/engine_overlay'))  # jp_compat
+sys.path.insert(0, str(UPSTREAM))
+sys.path.insert(0, str(ROOT / 'tools/upstream_ref'))
+sys.path.insert(0, str(ROOT / 'build/engine_overlay'))
 
 import jp_compat                                    # noqa: E402
 from ffbe_crypto import cbc_decrypt, cbc_encrypt, key16   # noqa: E402
@@ -61,15 +29,13 @@ from decode_client_data import json_record          # noqa: E402
 
 
 def entry_text(entry):
-    """One reward string entry, formatted the way the shipped rows do (see module docstring)."""
     kind, iid, count = entry['kind'], entry['id'], entry['count']
-    if kind == 10:                      # unit: 5th integer is the type field
+    if kind == 10:
         return '10:%d:%d:100:1' % (iid, count)
     return '%d:%d:%d:100' % (kind, iid, count)
 
 
 def pruned_rewards():
-    """(points, reward row) for every 734 reward the JP masters can resolve, ascending by points."""
     table = json.loads((UPSTREAM / 'raid_rewards.json').read_text(encoding='utf-8'))
     event = next(e for e in table['events'] if str(e.get('event_id')) == '734')
     pruned = jp_compat._jp_raid_event(event)
@@ -146,7 +112,6 @@ def main():
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text('\n'.join(kept + added) + '\n', encoding='ascii')
 
-    # Re-read the artifact: the unchanged lines must be byte-identical and the six rows must decrypt back.
     produced = [line for line in dest.read_text(encoding='ascii').splitlines() if line.strip()]
     if produced[:len(kept)] != kept:
         raise SystemExit('artifact check failed: unchanged master lines were rewritten')

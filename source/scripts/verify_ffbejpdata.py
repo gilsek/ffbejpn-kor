@@ -1,4 +1,3 @@
-"""Verify a local copy of archive.org item ffbejpdata against ffbejpdata_files.xml (size always, md5 with --md5)."""
 import sys, os, hashlib, xml.etree.ElementTree as ET
 root = sys.argv[1]; do_md5 = '--md5' in sys.argv
 tree = ET.parse(os.path.join(root, 'ffbejpdata_files.xml'))

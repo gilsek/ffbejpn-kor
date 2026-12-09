@@ -1,4 +1,3 @@
-"""Read-only: JP map_text/map_teller lines of every map CPK vs the translations in ../ffbe-jp-korean."""
 import sys, re, json, glob
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]

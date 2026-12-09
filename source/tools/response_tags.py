@@ -1,5 +1,3 @@
-"""GameResponseFactory::createResponseData tag -> response class map for an arm64 libgame.so.
-usage: python -I tools/response_tags.py <libgame.so> <out.json>"""
 import sys, re, json
 from elftools.elf.elffile import ELFFile
 from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM

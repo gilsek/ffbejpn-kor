@@ -1,8 +1,3 @@
-"""JP 표에 원래 영어로 있던 아이템 이름/설명을 소량 수동 번역한다.
-
-진행 중인 GalTransl 입력은 바꾸지 않는다. BGM의 영문 정식 곡명·HP+10% 같은
-능력치 표기는 유지하고, 영어 고유 아이템 이름과 일반 설명만 함께 마무리한다.
-"""
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))

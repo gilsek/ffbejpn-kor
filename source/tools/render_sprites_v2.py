@@ -1,20 +1,3 @@
-"""Ultra-High-Fidelity Sprite Renderer (v2.1) - OCR Box Guided + Exact 1:1 Glyph Style.
-
-Follows user specifications:
-1. Official Game Font: build/out/ko_font/ko_game_font.ttf
-2. Text Style Extraction:
-   - Inner fill: true glyph core average / vertical gradient (top to bottom)
-   - Stroke: outline ring color & thickness (1px for <20px, 2px for >=20px)
-   - Glow / Shadow: 5px outer diffusion (vibrant blue glow for s2 buttons, drop shadow for buttons)
-   - Pairs (s1/s2, btn1/btn2, normal/on): 100% pixel-perfect layout and font size synchronization
-3. Erasing:
-   - Transparent labels: clear alpha to 0 (no artifacts)
-   - Solid/textured: Telea inpainting on dilated text mask
-4. 4x Super-Sampling Anti-Aliasing (SSAA):
-   - Render at 4x scale -> Lanczos downscale to 1x
-   - Korean visual optical vertical centering
-   - Multilayer composition: Glow/Shadow -> Stroke -> Gradient Fill -> Highlight
-"""
 import json
 import sys
 from pathlib import Path
@@ -40,14 +23,11 @@ SSAA = 4
 
 
 def get_sprite_boxes(orig_img, name):
-    """Detect text bounding boxes using RapidOCR with fallback."""
     w, h = orig_img.size
 
-    # Diamond button special case
     if 'Diamond' in name:
         return [(int(w * 0.18), int(h * 0.58), int(w * 0.82), int(h * 0.76), 11)]
 
-    # Rarity max 2-line special case
     if 'raritymax' in name:
         return [
             (int(w * 0.10), int(h * 0.46), int(w * 0.90), int(h * 0.62), 11),
@@ -69,17 +49,14 @@ def get_sprite_boxes(orig_img, name):
             bh = by2 - by1
             bw = bx2 - bx1
             if bh >= 8 and bw >= 8 and (bh < h * 0.95 or bw < w * 0.95):
-                # ignore top door icon in escape_icon1
                 if 'escape' in name and by1 < h * 0.5:
                     continue
-                # Calculate true glyph height (~78% of OCR detection bounding box)
                 th = max(9, int(bh * 0.78))
                 boxes.append((bx1, by1, bx2, by2, th))
 
     boxes.sort(key=lambda b: b[1])
 
     if not boxes:
-        # Fallback from alpha
         arr = np.array(orig_img)
         alpha = arr[:, :, 3]
         if np.mean(alpha == 0) > 0.35:
@@ -96,7 +73,6 @@ def get_sprite_boxes(orig_img, name):
 
 
 def extract_box_style(orig_img, name, box):
-    """Extract fill gradient, stroke color/width, and glow/shadow from the detected box."""
     bx1, by1, bx2, by2, th = box
     w, h = orig_img.size
     arr = np.array(orig_img)
@@ -105,18 +81,15 @@ def extract_box_style(orig_img, name, box):
 
     is_transparent = np.mean(alpha == 0) > 0.35
 
-    # Crop to box with 2px margin
     my1, my2 = max(0, by1 - 2), min(h, by2 + 3)
     mx1, mx2 = max(0, bx1 - 2), min(w, bx2 + 3)
 
     box_rgb = rgb[my1:my2, mx1:mx2]
     box_alpha = alpha[my1:my2, mx1:mx2]
 
-    # Mask text core inside box
     if is_transparent:
         core_mask = box_alpha > 50
     else:
-        # Background color around box perimeter
         edge_pts = np.concatenate([box_rgb[0, :, :], box_rgb[-1, :, :], box_rgb[:, 0, :], box_rgb[:, -1, :]], axis=0)
         bg_col = np.median(edge_pts, axis=0)
         diff = np.linalg.norm(box_rgb.astype(float) - bg_col, axis=2)
@@ -125,18 +98,14 @@ def extract_box_style(orig_img, name, box):
             ((box_rgb[:, :, 0] > 180) & (box_rgb[:, :, 1] > 140) & (box_rgb[:, :, 2] < 130))
         )
 
-    # Full mask
     mask = np.zeros((h, w), dtype=np.uint8)
     mask[my1:my2, mx1:mx2] = core_mask.astype(np.uint8) * 255
 
-    # Refine core
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
     dilated_stroke = cv2.dilate(mask, kernel, iterations=1)
 
-    # Colors
     core_pts = rgb[mask > 0]
     if len(core_pts) > 0:
-        # Top vs Bottom gradient
         y_pts = np.where(mask > 0)[0]
         mid_y = (y_pts.min() + y_pts.max()) // 2
         top_pts = rgb[(mask > 0) & (np.arange(h)[:, None] <= mid_y)]
@@ -148,7 +117,6 @@ def extract_box_style(orig_img, name, box):
         top_col = np.array([255, 255, 255])
         bot_col = np.array([255, 255, 255])
 
-    # Stroke color from ring
     stroke_ring = dilated_stroke - mask
     if np.sum(stroke_ring > 0) > 0:
         stroke_col = np.median(rgb[stroke_ring > 0], axis=0).astype(int)
@@ -157,7 +125,6 @@ def extract_box_style(orig_img, name, box):
 
     stroke_width = 1 if th < 20 else 2
 
-    # Glow detection (especially for s2 and btn2)
     has_blue_glow = False
     glow_col = None
     has_shadow = False
@@ -165,7 +132,6 @@ def extract_box_style(orig_img, name, box):
     if '_s2' in name or '-on' in name:
         has_blue_glow = True
         glow_col = (0, 85, 255, 235)
-        # Blue s2 button text gradient: top white, bottom cyan-blue
         top_col = np.array([255, 255, 255])
         bot_col = np.array([135, 180, 255])
         stroke_col = np.array([0, 35, 110])
@@ -176,7 +142,6 @@ def extract_box_style(orig_img, name, box):
         bot_col = np.array([245, 250, 255])
         stroke_col = np.array([15, 85, 145])
     elif '_s1' in name:
-        # Metallic silver gradient
         top_col = np.array([175, 168, 168])
         bot_col = np.array([85, 78, 78])
         stroke_col = np.array([20, 20, 20])
@@ -205,11 +170,9 @@ def extract_box_style(orig_img, name, box):
 
 
 def inpaint_text_regions(orig_img, styles):
-    """Inpaint text regions cleanly."""
     arr = np.array(orig_img)
     h, w = arr.shape[:2]
 
-    # Combine all masks
     full_mask = np.zeros((h, w), dtype=np.uint8)
     for s in styles:
         full_mask = np.maximum(full_mask, s['mask'])
@@ -230,7 +193,6 @@ def inpaint_text_regions(orig_img, styles):
 
 
 def render_sprite_ssaa(base_img, text_chunks, styles, fs_override=None):
-    """Render Korean text chunks with 4x SSAA."""
     w, h = base_img.size
     w4, h4 = w * SSAA, h * SSAA
     base4 = base_img.resize((w4, h4), Image.Resampling.LANCZOS)
@@ -274,11 +236,9 @@ def render_sprite_ssaa(base_img, text_chunks, styles, fs_override=None):
         tw4 = bb[2] - bb[0]
         th_actual4 = bb[3] - bb[1]
 
-        # Centering with Korean optical correction
         tx4 = cx4 - tw4 // 2 - bb[0]
         ty4 = cy4 - th_actual4 // 2 - bb[1] - int(0.5 * SSAA)
 
-        # 1. Glow / Shadow
         if st['has_blue_glow']:
             d_glow4.text(
                 (tx4, ty4), text, font=font4,
@@ -294,7 +254,6 @@ def render_sprite_ssaa(base_img, text_chunks, styles, fs_override=None):
                 stroke_fill=(0, 0, 0, 160)
             )
 
-        # 2. Stroke
         st_col = (int(st['stroke_col'][0]), int(st['stroke_col'][1]), int(st['stroke_col'][2]), 255)
         d_stroke4.text(
             (tx4, ty4), text, font=font4,
@@ -303,10 +262,8 @@ def render_sprite_ssaa(base_img, text_chunks, styles, fs_override=None):
             stroke_fill=st_col
         )
 
-        # 3. Inner fill mask
         d_fill4.text((tx4, ty4), text, font=font4, fill=255)
 
-        # 4. Vertical gradient fill
         top_c = st['top_col']
         bot_c = st['bot_col']
         for y in range(max(0, ty4), min(h4, ty4 + th_actual4 + 1)):
@@ -314,14 +271,12 @@ def render_sprite_ssaa(base_img, text_chunks, styles, fs_override=None):
             c = (1 - t) * top_c + t * bot_c
             grad4[y, max(0, tx4):min(w4, tx4 + tw4)] = [int(c[0]), int(c[1]), int(c[2]), 255]
 
-        # Top 1px highlight
         if SSAA >= 2 and not st['is_transparent']:
             for y in range(max(0, ty4), min(h4, ty4 + int(1.2 * SSAA))):
                 grad4[y, max(0, tx4):min(w4, tx4 + tw4)] = np.minimum(
                     255, grad4[y, max(0, tx4):min(w4, tx4 + tw4)].astype(int) + 25
                 ).astype(np.uint8)
 
-    # Blur glow/shadow
     has_any_glow = any(s['has_blue_glow'] for s in styles)
     has_any_shadow = any(s['has_shadow'] for s in styles)
     if has_any_glow:
@@ -331,14 +286,12 @@ def render_sprite_ssaa(base_img, text_chunks, styles, fs_override=None):
 
     grad_img4 = Image.fromarray(grad4, 'RGBA')
 
-    # Composite layers
     comp4 = base4.copy()
     if has_any_glow or has_any_shadow:
         comp4.alpha_composite(glow_canvas4)
     comp4.alpha_composite(stroke_canvas4)
     comp4.paste(grad_img4, (0, 0), fill_mask4)
 
-    # Downscale back to 1x
     final_1x = comp4.resize((w, h), Image.Resampling.LANCZOS)
     final_1x.putalpha(base_img.getchannel('A'))
 
@@ -355,29 +308,23 @@ def main():
     ocr_map = {it['name']: it for it in ocr}
 
     TARGET_GROUPS = [
-        # 1-8: Gray s1 & Blue s2 pairs (4 pairs = 8 sprites)
         ('sort_label_attack_s1.png', 'sort_label_attack_s2.png'),
         ('sort_label_defense_s1.png', 'sort_label_defense_s2.png'),
         ('sort_label_magic_s1.png', 'sort_label_magic_s2.png'),
         ('sort_label_unitlist_s1.png', 'sort_label_unitlist_s2.png'),
 
-        # 9-12: Battle Button pairs (_btn1 & _btn2, 2 pairs = 4 sprites)
         ('battle_com_targetmonster_btn1.png', 'battle_com_targetmonster_btn2.png'),
         ('battle_com_targetparty_btn1.png', 'battle_com_targetparty_btn2.png'),
 
-        # 13-14: 2-line label pair (normal & on, 1 pair = 2 sprites)
         ('gacha_btn_raritymax_info_normal.png', 'gacha_btn_raritymax_info_on.png'),
 
-        # 15-17: Large labels (3 sprites)
         ('cre_label_accessory_1.png',),
         ('cre_label_magic_black_1.png',),
         ('battle_txt_1turndamage.png',),
 
-        # 18-19: Tabs (2 sprites)
         ('achieve_tab_arena_1.png',),
         ('gacha_boxtab_green_1_1.png',),
 
-        # 20: Header / Info (1 sprite)
         ('gacha_arenaticketinfo.png',),
     ]
 
@@ -407,11 +354,9 @@ def main():
             else:
                 chunks = [ko_raw]
 
-            # Inpaint
             base1 = inpaint_text_regions(im1, st1)
             base2 = inpaint_text_regions(im2, st2)
 
-            # Synchronize pair geometry
             for s1_box, s2_box in zip(st1, st2):
                 cx_sync = (s1_box['cx'] + s2_box['cx']) // 2
                 cy_sync = (s1_box['cy'] + s2_box['cy']) // 2
@@ -423,7 +368,6 @@ def main():
                 s1_box['th'] = th_sync
                 s2_box['th'] = th_sync
 
-            # Render
             res1, fs_sync = render_sprite_ssaa(base1, chunks, st1)
             res2, _ = render_sprite_ssaa(base2, chunks, st2, fs_override=fs_sync)
 
@@ -455,7 +399,6 @@ def main():
             processed_rows.append((n, im, res, ocr_map[n]['ja'], ' / '.join(chunks), fs))
             print(f"[SNGL] {n:35} : '{styles[0]['th']}px' -> '{' / '.join(chunks)}' (fs={fs})")
 
-    # Generate 3x Magnified Comparison Sheets
     print("\nGenerating 3x Magnified Comparison Sheets for Human Verification...")
 
     per_sheet = 10
@@ -489,7 +432,6 @@ def main():
             disp_orig = orig.resize((disp_w, disp_h), Image.Resampling.NEAREST if scale >= 2.0 else Image.Resampling.LANCZOS)
             disp_fin = final_img.resize((disp_w, disp_h), Image.Resampling.NEAREST if scale >= 2.0 else Image.Resampling.LANCZOS)
 
-            # Checkered background for alpha transparency preview
             bg_box = Image.new('RGB', (disp_w, disp_h), (50, 50, 56))
             for gy in range(0, disp_h, 8):
                 for gx in range(0, disp_w, 8):

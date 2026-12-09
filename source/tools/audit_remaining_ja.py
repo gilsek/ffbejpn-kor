@@ -1,7 +1,3 @@
-"""Read-only: Japanese text still present in the EFFECTIVE masters (mst_ko file if patched, else JP original).
-Compares with build/out/inventory/masters_japanese.json (pre-translation) -> per-table done/remaining.
-usage: python -I -X utf8 tools/audit_remaining_ja.py [--out build/out/inventory_now]
-"""
 import argparse, collections, json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))

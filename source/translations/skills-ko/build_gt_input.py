@@ -1,4 +1,3 @@
-"""유닛 기술 전체의 표시 문자열과 기존 한국어를 고정한다."""
 import hashlib
 import shutil
 import sys
@@ -46,7 +45,6 @@ def main():
               'unique_total':len(records),'unique_reused':len(reused),'unique_new':len(needed),
               'new_characters':sum(len(r['source']) for r in needed),'files':len(batches)}
     C.write_checked(C.HERE/'manifest.json',manifest)
-    # 기존 아이템 검수에서 확인한 수치 동치만 동일 원문/번역 쌍으로 재사용한다.
     exceptions={k.replace('item_','skill_',1):v for k,v in C.read(C.I.HERE/'number_equivalents.json').items()
                 if k.replace('item_','skill_',1) in records}
     C.write_checked(C.HERE/'number_equivalents.json',exceptions)

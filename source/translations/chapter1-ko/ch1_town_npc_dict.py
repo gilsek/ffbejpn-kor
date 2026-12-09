@@ -1,4 +1,3 @@
-"""Chapter 1 Town NPC Dialogue Translations"""
 
 CH1_TOWN_NPC_TRANSLATIONS = {
     "120001": "일루메아 마을",

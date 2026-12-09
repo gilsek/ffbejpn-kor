@@ -1,21 +1,3 @@
-"""Dynamic NV / NV+ Companion & Friend Catalog overlay (2026-11-20).
-
-Replaces the static sample list in friends.yaml with a category-browsable
-catalog of all 507 playable NV / NV+ units (build/engine_overlay/jp_friend_catalog.json)
-carrying full BiS presets (EX+3, max Lv 130/120, max LB, max pots/doors/EX stats,
-STMR/TMR + BiS gear & materia for normal and Brave Shift forms, Vision Card,
-and R3/L60 Esper).
-
-Workflow in-game:
-  * FriendSuggestScene (iAs67PhJ) serves the selected category's un-added units
-    and syncs <FFBE_DATA>/friend_menu.json for the native category dropdown.
-  * FriendRequest (j0A5vQd8) enforces native friend capacity (F_TEAM_LV_MST
-    base Q7Lwvb9q + shop FriendCntAdd counts['friend']) and immediately accepts
-    the requested unit as a full friend (type=1).
-  * FriendDelete (a2d6omAy) removes the friend and returns it to the catalog's
-    suggestion pool.
-  * FriendSearch (3siZRSU4) finds any catalog unit by its 9-digit unit_id.
-"""
 from __future__ import annotations
 
 import copy
@@ -31,19 +13,16 @@ _INSTALLED = False
 DATE_FMT = '%Y-%m-%d %H:%M:%S'
 VCINFO_TAG = '9iW4xAFL'
 VCINFO_LEGACY_TAG = '2MKHk9cg'
-FRIEND_VC_LIST_TAG = 'Txkgy80q'      # FriendVisionCardInfoResponse (pairs with 56gJBnVh)
-FRIEND_VC_DETAIL_TAG = 'E6F15aW2'    # FriendVisionCardInfoResponse(1) (pairs with 2vuhy0Ex)
-FRIEND_VC_SUGGEST_TAG = 't6TEMSm0'   # FriendVisionCardInfoResponse(0, 5) (pairs with f6yGgCj2)
-FRIEND_VC_SEARCH_TAG = '34gR2aD9'    # FriendVisionCardInfoResponse(0, 4) (pairs with 2K05IxtX)
+FRIEND_VC_LIST_TAG = 'Txkgy80q'
+FRIEND_VC_DETAIL_TAG = 'E6F15aW2'
+FRIEND_VC_SUGGEST_TAG = 't6TEMSm0'
+FRIEND_VC_SEARCH_TAG = '34gR2aD9'
 FRIEND_LV_TAG = 'UaPBS5H0'
 DEFAULT_CAT = 'nvp'
 SELF_COMPANION_PREFIX = '99999000'
 SELF_COMPANION_IDS = frozenset('%s%d' % (SELF_COMPANION_PREFIX, i) for i in range(1, 6))
 REINFORCEMENT_SETTING_REQ = 'ZSq2y7EX'
 
-# Official F_SEASON_EVENT_GROUP_FRIEND_LV_MST (Ver39_v5aCt9ne.dat) thresholds:
-# Lv 1 (0..1), Lv 2 (2..3), Lv 3 (4..5), Lv 4 (6..7), Lv 5 (8..9),
-# Lv 6 (10..14), Lv 7 (15..19), Lv 8 (20..24), Lv 9 (25..29), Lv 10 (30+).
 _FRIEND_LV_THRESHOLDS = (
     (30, 10),
     (25, 9),
@@ -172,8 +151,6 @@ def _state() -> dict:
 
 def _save(state: dict) -> None:
     from ffbe_state import State
-    # Preserve State.player.data['counts']['friend'] (FriendCntAdd shop expansions).
-    # Accepted friends live solely in exvius_friends['relations'].
     State.player.data['exvius_friends'] = state
     State.player.dirty = True
 
@@ -191,7 +168,6 @@ def _capacity() -> int:
 
 
 def _vc_key(fid: str, vc_id: str) -> str:
-    # No '-' inside key: ReinforcementResponse splits nQ1iAGf3 on '-' and takes field [1].
     return '%s_%s' % (fid, vc_id)
 
 
@@ -200,7 +176,6 @@ def _pack_slots(values: list) -> str:
 
 
 def _load_ex_meta() -> dict:
-    """Lazily cache per-series EX bonus stats, EX unlocked skills (LKfgs12C), and sublimated skills (7prvxi90)."""
     global _EX_META
     if _EX_META is not None:
         return _EX_META
@@ -409,7 +384,6 @@ def _accepted_entries(state: dict) -> list[tuple[dict, dict]]:
     by_id = cat['by_id']
     rels = state.get('relations') or {}
     out = []
-    # Preserve catalog sort order for accepted friends
     for entry in cat['units']:
         fid = str(entry['friend_id'])
         rel = rels.get(fid)
@@ -519,11 +493,6 @@ def _custom_weapon_wire(customs: dict, eq_ids: list[str]) -> str:
 
 
 def self_companion_entries(player=None) -> list[dict]:
-    """Build up to 5 self-companion entries from special_party('7') deck 0 (slots 0..4 -> tabs 1..5).
-
-    Synthetic IDs '999990001'..'999990005' are never stored in exvius_friends['relations'] or
-    returned by load_friends().
-    """
     import player_state as ps
     if player is None:
         from ffbe_state import State
@@ -695,7 +664,6 @@ def self_companion_entries(player=None) -> list[dict]:
                 _int(exbonus[idx], 0),
             )
 
-        # EX unlocked skills (LKfgs12C): series NV-EX level unlocks + acquired EX-bonus kind-7 skills
         series = meta['unit_series'].get(uid, '')
         unlocked_skills: list[str] = []
         seen_sk: set[str] = set()
@@ -715,7 +683,6 @@ def self_companion_entries(player=None) -> list[dict]:
         if unlocked_skills:
             row['LKfgs12C'] = ','.join(unlocked_skills)
 
-        # Sublimation / Crown awakenings (7prvxi90) & slot bitmask (T9Apq5fS)
         unit_subs = sub_skills_map.get(iid)
         if isinstance(unit_subs, dict) and unit_subs:
             sub_parts = []
@@ -730,7 +697,6 @@ def self_companion_entries(player=None) -> list[dict]:
         if iid in sub_slots_map:
             row['T9Apq5fS'] = str(_int(sub_slots_map[iid], 0))
 
-        # Brave Shift starting form flag (w1JG7i9j)
         if iid in deck0_bs:
             bs_flag = _int(deck0_bs.get(iid), 0)
         elif 'brave_shift' in loadout:
@@ -743,12 +709,10 @@ def self_companion_entries(player=None) -> list[dict]:
         if loadout.get('skin_id') not in (None, ''):
             row['2c8nqLrM'] = str(loadout['skin_id'])
 
-        # Item World custom weapon abilities (7yPoWe4Z) across normal & shift equipment
         cw_wire = _custom_weapon_wire(customs, eq_norm + eq_bs)
         if cw_wire:
             row['7yPoWe4Z'] = cw_wire
 
-        # Esper & Esper Board (XZ4Kh7Ic + Th31onuv; never set i5pd8xr3)
         esper_id = 0
         if isinstance(beast_deck0, list) and slot < len(beast_deck0):
             esper_id = _int(beast_deck0[slot], 0)
@@ -766,7 +730,6 @@ def self_companion_entries(player=None) -> list[dict]:
                     if board:
                         row['Th31onuv'] = board
 
-        # Companion Vision Cards (9iW4xAFL) with synthetic keys f'{fid}_0' / f'{fid}_1'
         vc_rows: list[dict] = []
         shift_vc = shift_vc_cand if has_shift else None
         if norm_vc is not None:
@@ -801,7 +764,6 @@ def self_companion_entries(player=None) -> list[dict]:
             row['5giCMUd2'] = str(shift_vc['vc_id'])
             row['nQ1iAGf3'] = '0-0|0-%s_1' % fid
 
-        # 9Tbns0eI commits the object on client readParam — keep it last.
         row['9Tbns0eI'] = fid
         out.append({
             'slot': slot,
@@ -839,7 +801,6 @@ def _ope(out: dict, deleted: str = '') -> dict:
 
 
 def _monthly_pass_friend_bonus() -> int:
-    """Return F_LIMITED_PASS_MST.yn38A09g (+7 Friend Lv) when Monthly Pass is active."""
     try:
         from ffbe_state import State
         player = State.player
@@ -864,12 +825,6 @@ def _friend_lv(state: dict) -> int:
 
 
 def friend_bonus_pct(state: dict | None = None) -> tuple[int, int]:
-    """(quest gil %, unit EXP %) granted by the current Friend Lv.
-
-    F_SEASON_EVENT_GROUP_FRIEND_LV_MST effects: quest gil +10..60% (Lv1 10, +5 per
-    level, Lv10 60) and quest unit EXP +5..50% (5 * Lv, capped at 50).
-    `state` defaults to the accepted-friend state used by `_friend_lv_row`.
-    """
     if state is None:
         state = _state()
     lv = _friend_lv(state)
@@ -882,9 +837,9 @@ def _friend_lv_row(state: dict) -> dict:
     cnt = sum(1 for r in (state.get('relations') or {}).values() if r.get('type') == 1)
     lv = _friend_lv(state)
     return {
-        '7oi9fet2': str(lv),   # UserFriendLvInfo::m_friendLv (1..10, never 0)
-        'Ey50pR6I': str(cnt),  # UserFriendLvInfo::m_reinforceCnt
-        'AH3JW1Ds': str(cnt),  # UserFriendLvInfo::m_judgeReinforceCnt
+        '7oi9fet2': str(lv),
+        'Ey50pR6I': str(cnt),
+        'AH3JW1Ds': str(cnt),
     }
 
 
@@ -990,8 +945,6 @@ def friend_reinforcements(spec, req):
         out['pzf5se6V'] = pzf_rows
         _attach_vc_rows(out, VCINFO_TAG, vc_rows)
     else:
-        # Full load / MissionEnd refresh (req_tab == '-1' or omitted):
-        # Tab 1 goes in pzf5se6V + 9iW4xAFL (clearing); Tabs 2..5 ride 9Tp2fiyB + 2MKHk9cg (non-clearing).
         _populate_all_tab_reinforcements(out, by_tab, acc_units)
 
     out['56gJBnVh'] = [_friend_list_row(u, rel, 1, now) for u, rel in accepted]
@@ -1001,7 +954,6 @@ def friend_reinforcements(spec, req):
 
 
 def reinforcement_setting(spec, req):
-    """ReinforcementSettingRequest (ZSq2y7EX): return updated reinforcements + LhVz6aD2 projection."""
     out = friend_reinforcements(spec, req)
     out.setdefault('LhVz6aD2', [{}])
     return out
@@ -1093,7 +1045,6 @@ def friend_request(spec, req):
 
 
 def friend_agree(spec, req):
-    # Immediate acceptance already happens on request; treat agree identically.
     cat = _load_catalog()
     state = _state()
     target = _target(req)
@@ -1188,22 +1139,21 @@ def friend_favorite(spec, req):
 
 
 _HANDLERS = {
-    'iAs67PhJ': friend_suggest,         # FriendSuggestRequest
-    'j0A5vQd8': friend_request,         # FriendRequest
-    'a2d6omAy': friend_delete,          # FriendDeleteRequest
-    'u7Id4bMg': friend_list,            # FriendListRequest
-    'AJhnI37s': friend_reinforcements,  # GetReinforcementInfoRequest
-    REINFORCEMENT_SETTING_REQ: reinforcement_setting,  # ReinforcementSettingRequest
-    '7kG0JAvE': friend_detail,          # FriendDetailRequest
-    '1oE3Fwn4': friend_favorite,        # FriendFavoriteRequest
-    '3siZRSU4': friend_search,          # FriendSearchRequest
-    'kx13SLUY': friend_agree,           # FriendAgreeRequest
-    '1nbWRV9w': friend_refuse,          # FriendRefuseRequest
+    'iAs67PhJ': friend_suggest,
+    'j0A5vQd8': friend_request,
+    'a2d6omAy': friend_delete,
+    'u7Id4bMg': friend_list,
+    'AJhnI37s': friend_reinforcements,
+    REINFORCEMENT_SETTING_REQ: reinforcement_setting,
+    '7kG0JAvE': friend_detail,
+    '1oE3Fwn4': friend_favorite,
+    '3siZRSU4': friend_search,
+    'kx13SLUY': friend_agree,
+    '1nbWRV9w': friend_refuse,
 }
 
 
 def serve_friends(spec, reply_id=None):
-    """Pipeline serve_friends replacement: seed accepted friends & menu at boot."""
     import ffbe_friends as ff
     from ffbe_state import State
     if State.player is None:
@@ -1236,7 +1186,6 @@ def serve_friends(spec, reply_id=None):
 
 
 def load_friends(path=None) -> list[dict]:
-    """Return catalog friends formatted for exvius_actions_shops.gift_update."""
     from ffbe_state import State
     if State.player is not None:
         entries = [u for u, _ in _accepted_entries(_state())]

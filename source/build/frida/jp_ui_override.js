@@ -1,16 +1,3 @@
-// jp_ui_override.js — Korean replacements for single UI images inside downloaded CPKs (2026-11-10).
-//
-// Images such as homeBanner_02.png (home bottom "ワールド" banner) are not in the APK atlases: the client finds them by
-// bare name with criFsBinder_Find in a downloaded CPK (files/campaign_ui.cpk, copied from /data/local/tmp/ffbe/flat/)
-// where every file is encrypted with its own key stream (same length as the PNG). Instead of re-encrypting the CPK,
-// the decoded PNG is swapped at cocos2d::Image::initWithImageData: when criFsBinder_Find resolves a name listed in
-// /data/local/tmp/ffbe/ui_ko/index.txt, its extract size is remembered, and the next decode of exactly that many bytes
-// gets /data/local/tmp/ffbe/ui_ko/<name> instead (device check 2026-11-10: the decode follows the find directly,
-// decoded length == CriFsBinderFileInfo.extract_size). Files: translations/ui-ko/sprites/campaign_ui/, pushed by
-// build/deploy_ko_ui_override.py.
-// When replacing homeBanner_02.png, check the story world number (1, 3, 4, 5, 6, 7) recorded in the app state
-// file world_icon.txt (written by jp_mission.py). If present, prefer homeBanner_02_w<N>.png; otherwise fall back
-// to the default homeBanner_02.png.
 (function () {
   const TAG = 'UIKO';
   function log(s) { try { note(TAG + ' ' + s); } catch (e) { console.log(TAG + ' ' + s); } }
@@ -36,7 +23,7 @@
     const find = m.findExportByName('criFsBinder_Find');
     const init = m.findExportByName('_ZN7cocos2d5Image17initWithImageDataEPKhl');
     if (!find || !init) { log('symbols missing, not installed'); return; }
-    const cache = {}, pending = new Map();   // extract size -> name
+    const cache = {}, pending = new Map();
     let fed = 0;
     Interceptor.attach(find, {
       onEnter(a) {
@@ -49,13 +36,10 @@
         if (ext > 0) pending.set(ext, this.n);
       },
     });
-    // Picks the file name to feed: homeBanner_02.png -> homeBanner_02_w<N>.png when world_icon.txt holds a story world
-    // and that file exists; any failure keeps the default name silently.
     function pickName(n) {
       if (n !== 'homeBanner_02.png') return n;
       try {
         const res = readAll(WORLD_FILE);
-        // no record yet (no story mission started since this feature) -> season 1 (user decision 2026-11-14)
         const val = res && res[1] > 0 ? res[0].readUtf8String(res[1]).trim() : '1';
         if (['1', '3', '4', '5', '6', '7'].indexOf(val) !== -1) {
           const cand = 'homeBanner_02_w' + val + '.png';

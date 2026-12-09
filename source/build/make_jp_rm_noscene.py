@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
-"""장면 파일이 없는 Rm(지도형 이벤트) 스토리 노드 목록 -> build/engine_overlay/jp_rm_noscene.json
-
-스토리 전용 노드(F_MISSION_MST.8xi6Xvyk == '0')는 장면 cpk(리소스 id 3xxxxxxxx)가 대사를 재생하고 미션을 끝낸다.
-그 장면이 일판 자료에도, 채워 넣은 자료(build/out/en_story_fill)에도 없으면 맵만 뜨고 끝나지 않는다
-(2026-11-13 기기: 8660101, 장면 397960101 행 없음). 엔진(jp_compat.install_rm_modes)이 이 목록의 노드를
-입장 없이 클리어한 것으로 넘긴다.
-
-실행: python -I -X utf8 build/make_jp_rm_noscene.py
-"""
 import json
+import subprocess
+import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MST = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
-JP_FILES = Path(r'D:\Downloads\ffbejpdata\ffbejpdata')
 FILL = ROOT / 'build/out/en_story_fill'
+PACKS = ROOT / 'build/out/v021_hotfix_packs'
 AREAS = ROOT / 'build/engine_overlay/jp_rm_areas.json'
 OUT = ROOT / 'build/engine_overlay/jp_rm_noscene.json'
+STUB = '999000101.cpk'
+LOCAL_FLAT = ('build/out/ko_story/flat_ko', 'build/out/ko_map/flat_ko',
+              'build/out/release/dev_overlay/flat_ko', 'build/out/en_story_fill/flat_ko')
 
 
 def ndjson(path):
@@ -33,17 +30,76 @@ def area_ids():
     return out
 
 
-def main():
+def common_root():
+    try:
+        res = subprocess.run(['git', 'rev-parse', '--git-common-dir'], cwd=str(ROOT),
+                             capture_output=True, text=True, check=True)
+    except Exception:
+        return None
+    path = Path(res.stdout.strip())
+    if not path.is_absolute():
+        path = ROOT / path
+    return path.resolve().parent
+
+
+def data_pack_dirs():
+    dirs = []
+    for base in (ROOT, common_root()):
+        if base is None:
+            continue
+        path = base / 'build/out/release/v0.1.0'
+        if path.is_dir() and path not in dirs:
+            dirs.append(path)
+    return dirs
+
+
+def client_cpk_names():
+    names = set()
+    for rel in LOCAL_FLAT:
+        folder = ROOT / rel
+        if folder.is_dir():
+            names |= {p.name for p in folder.glob('*.cpk')}
+    for folder in data_pack_dirs():
+        for pack in sorted(folder.glob('jpkr-data-*.zip')):
+            with zipfile.ZipFile(pack) as archive:
+                for name in archive.namelist():
+                    if name.startswith(('res/flat/', 'ffbe/flat_ko/')) and name.endswith('.cpk'):
+                        names.add(name.rsplit('/', 1)[-1])
+    ui = PACKS / 'jpkr-ui-ko-r1.zip'
+    if ui.is_file():
+        with zipfile.ZipFile(ui) as archive:
+            for name in archive.namelist():
+                if name.startswith('ffbe/flat_ko/') and name.endswith('.cpk'):
+                    names.add(name.rsplit('/', 1)[-1])
+    return names
+
+
+def resource_rows():
     res = {str(r['Nnb20keZ']): r for r in ndjson(MST / 'F_RESOURCE_MAP_MST.ndjson')}
     add = FILL / 'resource_map_add.ndjson'
     if add.is_file():
         res.update({str(r['Nnb20keZ']): r for r in ndjson(add)})
-    fill_files = {p.name for p in (FILL / 'flat_ko').glob('*.cpk')}
+    events = PACKS / 'jpkr-gl-events-r2.zip'
+    if events.is_file():
+        with zipfile.ZipFile(events) as archive:
+            name = 'static/mst_decoded/F_RESOURCE_MAP_MST.ndjson'
+            if name in archive.namelist():
+                res.update({str(r['Nnb20keZ']): r for r in
+                            (json.loads(line) for line in
+                             archive.read(name).decode('utf-8').splitlines() if line.strip())})
+    return res
+
+
+def collect():
+    names = client_cpk_names()
+    if not names:
+        raise SystemExit('no client cpk set: data packs missing under %s'
+                         % (', '.join(str(d) for d in data_pack_dirs()) or 'build/out/release/v0.1.0'))
+    res = resource_rows()
 
     def has_scene(rid):
-        row = res.get(rid)
-        name = row.get('pJ56sAEo') if row else None
-        return bool(name) and (name in fill_files or (JP_FILES / name).is_file())
+        name = str((res.get(rid) or {}).get('pJ56sAEo') or '')
+        return bool(name) and name != STUB and name in names
 
     areas = area_ids()
     missions, by_area, story_total = {}, {}, 0
@@ -52,17 +108,33 @@ def main():
         if area not in areas or str(r.get('8xi6Xvyk') or '0') != '0':
             continue
         story_total += 1
-        scenes = [x for x in str(r.get('q4f9IdMs') or '').split(',') if len(x) == 9 and x[0] == '3']
+        scenes = [x for x in str(r.get('q4f9IdMs') or '').split(',')
+                  if len(x) == 9 and x[0] in ('3', '4')]
         if scenes and not any(has_scene(x) for x in scenes):
             mid = str(r['qo3PECw6'])
             missions[mid] = {'area': area, 'name': r.get('G4L0YIB2', ''), 'scenes': scenes}
             by_area[area] = by_area.get(area, 0) + 1
-    OUT.write_text(json.dumps({'missions': missions}, ensure_ascii=False, indent=1, sort_keys=True) + '\n',
-                   encoding='utf-8')
-    print('Rm areas %d, story-only nodes %d, no scene %d -> %s' % (len(areas), story_total, len(missions), OUT))
+    return {'missions': missions}, story_total, by_area, len(names)
+
+
+def main(argv):
+    doc, story_total, by_area, cpk_count = collect()
+    text = json.dumps(doc, ensure_ascii=False, indent=1, sort_keys=True) + '\n'
+    if '--check' in argv:
+        pos = argv.index('--check')
+        target = Path(argv[pos + 1]) if len(argv) > pos + 1 else OUT
+        current = target.read_text(encoding='utf-8') if target.is_file() else ''
+        if current != text:
+            raise SystemExit('jp_rm_noscene.json is stale: run python -I -X utf8 build/make_jp_rm_noscene.py '
+                             'and commit the regenerated list')
+        print('jp_rm_noscene.json up to date (%d missions, %d client cpk)' % (len(doc['missions']), cpk_count))
+        return
+    OUT.write_text(text, encoding='utf-8')
+    print('Rm areas %d, story-only nodes %d, no scene %d, client cpk %d -> %s'
+          % (len(area_ids()), story_total, len(doc['missions']), cpk_count, OUT))
     for a in sorted(by_area, key=int):
         print('  area %s: %d' % (a, by_area[a]))
 
 
 if __name__ == '__main__':
-    main()
+    main(sys.argv[1:])

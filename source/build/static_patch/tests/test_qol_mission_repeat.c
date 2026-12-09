@@ -1,9 +1,3 @@
-// Host unit test for MissionStartScene::moveMapInit() MissionResultInfo::shared()->clear() hook
-// (build/static_patch/src/jp_qol.c, v0.2.1-hotfix3 #118166).
-//
-// Build & run on macOS/Linux host (or macmini):
-//   cc -Wall -Wextra -Werror -I build/static_patch/tests/mock_inc -I build/static_patch/src \
-//      build/static_patch/tests/test_qol_mission_repeat.c -o /tmp/test_qol_mr && /tmp/test_qol_mr
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -73,7 +67,6 @@ int main(void) {
   exvkr_ctx c;
   memset(&c, 0, sizeof(c));
 
-  // 1. Missing symbols must be a safe no-op returning 0 (attach continues original moveMapInit).
   g_hide_syms = 1;
   g_mri_syms_resolved = 0;
   p_mri_shared = NULL;
@@ -83,8 +76,6 @@ int main(void) {
   check(exvkr_h_qol_mission_start_move_map_init(&c) == 0 && g_mock_mri.accumulated_items == 42,
         "missing symbols safe no-op returns 0");
 
-  // 2. Normal MissionRepeat transition: clears previous run's accumulated MissionResultInfo
-  //    before Run 2..N starts, preventing N(N+1)/2 quadratic reward inflation.
   g_hide_syms = 0;
   g_mri_syms_resolved = 0;
   g_return_null_singleton = 0;
@@ -95,17 +86,13 @@ int main(void) {
     int ret = exvkr_h_qol_mission_start_move_map_init(&c);
     check(ret == 0, "moveMapInit attach hook returns 0");
     check(g_mock_mri.accumulated_items == 0, "MissionResultInfo cleared before battle start");
-    // Simulate 1x drops earned in battle & sent via MissionEndRequest.
     g_mock_mri.accumulated_items += 20;
     repeat_total_sent += g_mock_mri.accumulated_items;
-    // Simulate MissionResultResponse leaving 1x in MissionResultInfo (which MissionRepeatEndScene
-    // does NOT clear before looping back to MissionStartScene).
   }
   check(repeat_total_sent == 200, "10 repeat runs send exact linear 10x (200), not 55x (1100)");
   check(g_shared_calls == 10 && g_mock_mri.clear_calls == 10,
         "shared() and clear() invoked once per moveMapInit");
 
-  // 3. NULL singleton pointer must not crash or call clear().
   g_return_null_singleton = 1;
   int prev_clears = g_mock_mri.clear_calls;
   check(exvkr_h_qol_mission_start_move_map_init(&c) == 0 && g_mock_mri.clear_calls == prev_clears,

@@ -1,4 +1,3 @@
-# Download archive.org item ffbejpdata (resumable, size-verified, small master files first).
 import json, os, sys, urllib.request, urllib.parse, subprocess
 from concurrent.futures import ThreadPoolExecutor
 ITEM = 'ffbejpdata'

@@ -1,4 +1,3 @@
-"""GalTransl 전체 검수에서 확인한 3건을 재현 가능하게 보정한다."""
 import argparse
 import json
 from pathlib import Path

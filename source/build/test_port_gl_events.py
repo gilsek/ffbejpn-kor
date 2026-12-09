@@ -1,23 +1,3 @@
-"""Test suite for Exvius KR v0.2.1 GL Events master builder & incremental pack.
-
-Verifies:
-  - Cumulative v0.2.0 inheritance preservation (zero dropped/mutated v0.2.0 rows)
-  - v0.2.0 ability_remap reuse + v0.2.1 new collisions starting at 9901001+
-  - 182 standalone GL areas (113 active matching vortex_5x5_manifest.json + 69 non-exposed)
-    + 7 shared JP areas (11 GL dungeons) = 335 dungeons, 1,359 missions
-  - Exact gl_remap.json schema & bidirectional consistency
-  - CoW normalization (gQR24kST/CQN15Hgr == '0'), stale CoW S1 Behemoth challenge filter,
-    orphan BG fallback (100075/106014 -> 100001), mission 9000405 & 10660804 fallbacks
-  - F_SWITCH_MST JP type='101' synthesis, 0 bit collisions, 0 type>=9000, 100% BFS reachability
-  - All auxiliary tables (emblems, field effects, USC, morale, gambit, sp_challenge, resources)
-  - ZERO Null-Items across all missions, challenges, drops, CoW, USC, quests, raids, recipes, and 16 shops
-  - jp_valid_ids.json cumulative rebuild covering kind 10, 20, 21, 22, 23, 27, 60
-  - .dat round-trip fidelity (incl. Ver603_4b6NcpLo.dat) and jpkr-gl-events-r1.zip integrity
-  - Unit tests for switch severing/synthesis and reward CSV append helpers
-
-Run:
-  python -I -X utf8 -m unittest -v build/test_port_gl_events.py
-"""
 
 from __future__ import annotations
 
@@ -59,10 +39,10 @@ class TestPortGlEventsUnit(unittest.TestCase):
         self.assertEqual(out2, out)
 
     def test_switch_synthesis_severs_broken_prereqs_and_cycles(self):
-        areas = [{"uv60hgDW": "9530", "juA0Z4m7": "900499999"}]  # broken prereq
+        areas = [{"uv60hgDW": "9530", "juA0Z4m7": "900499999"}]
         dungeons = [
-            {"U9iHsau3": "980000", "uv60hgDW": "9530", "juA0Z4m7": "900400001"},  # broken
-            {"U9iHsau3": "980001", "uv60hgDW": "9530", "juA0Z4m7": "900400002"},  # granted by m1
+            {"U9iHsau3": "980000", "uv60hgDW": "9530", "juA0Z4m7": "900400001"},
+            {"U9iHsau3": "980001", "uv60hgDW": "9530", "juA0Z4m7": "900400002"},
         ]
         missions = [
             {"qo3PECw6": "98000001", "U9iHsau3": "980000", "juA0Z4m7": "0", "dIPkNn61": "900400002"},
@@ -85,7 +65,7 @@ class TestPortGlEventsUnit(unittest.TestCase):
         for row in new_rows:
             self.assertEqual(row["5opcUT9t"], "101")
             self.assertGreaterEqual(int(row["8vAYn3IX"]), 980000001)
-            self.assertGreater(int(row["QLfe23bu"]), 15000)  # skipped colliding JP bit 15000
+            self.assertGreater(int(row["QLfe23bu"]), 15000)
 
     def test_switch_synthesis_allocates_clear_switches_for_empty_dipknn61(self):
         areas = [{"uv60hgDW": "9530", "juA0Z4m7": "0"}]
@@ -97,12 +77,10 @@ class TestPortGlEventsUnit(unittest.TestCase):
         ]
         jp_sw = {"1001": {"8vAYn3IX": "1001", "5opcUT9t": "101", "QLfe23bu": "15000"}}
         new_rows, _ = PGE.verify_and_sever_switches(areas, dungeons, missions, jp_sw, {}, [])
-        # Deterministic sorted int(qo3PECw6) allocation: 71030101 < 98000018 < 98000019
         by_mid = {m["qo3PECw6"]: m for m in missions}
         self.assertEqual(by_mid["71030101"]["dIPkNn61"], "980000001")
         self.assertEqual(by_mid["98000018"]["dIPkNn61"], "980000002")
         self.assertEqual(by_mid["98000019"]["dIPkNn61"], "980000003")
-        # CoW juA0Z4m7 remains "0" so all tiers stay freely selectable
         for m in missions:
             self.assertEqual(m["juA0Z4m7"], "0")
         self.assertEqual(len(new_rows), 3)
@@ -111,8 +89,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
     def test_switch_synthesis_pinned_reserves_retired_slots_and_zero_shifts(self):
         areas = [{"uv60hgDW": "9530", "juA0Z4m7": "0"}]
         dungeons = [{"U9iHsau3": "953001", "uv60hgDW": "9530", "juA0Z4m7": "0"}]
-        # Retired switch 90001080 is absent from missions; surviving 90001139 and new 90099999 are present.
-        # Mission 98000018 has pinned 4b clear switch; new mission 99999901 gets a fresh slot above max.
         missions = [
             {"qo3PECw6": "9001301", "U9iHsau3": "953001", "juA0Z4m7": "0", "dIPkNn61": "90001139"},
             {"qo3PECw6": "90099901", "U9iHsau3": "953001", "juA0Z4m7": "0", "dIPkNn61": "90099999"},
@@ -126,13 +102,13 @@ class TestPortGlEventsUnit(unittest.TestCase):
         }
         pinned = {
             "switches": {
-                "90001080": "980000056",  # retired
-                "90001139": "980000062",  # surviving
+                "90001080": "980000056",
+                "90001139": "980000062",
             },
             "switch_positions": {
-                "980000056": ["101", "15055"],  # retired slot reserved
+                "980000056": ["101", "15055"],
                 "980000062": ["101", "15061"],
-                "980001322": ["101", "16321"],  # pinned 4b clear switch
+                "980001322": ["101", "16321"],
             },
             "mission_clear_switches": {
                 "98000018": "980001322",
@@ -144,7 +120,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
         rows_by_id = {r["8vAYn3IX"]: r for r in new_rows}
         by_mid = {m["qo3PECw6"]: m for m in missions}
 
-        # Surviving & retired pinned mappings keep exact IDs & bit positions
         self.assertEqual(sw_map["90001080"], "980000056")
         self.assertEqual(sw_map["90001139"], "980000062")
         self.assertEqual(by_mid["9001301"]["dIPkNn61"], "980000062")
@@ -153,7 +128,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
         self.assertEqual((rows_by_id["980000062"]["5opcUT9t"], rows_by_id["980000062"]["QLfe23bu"]), ("101", "15061"))
         self.assertEqual((rows_by_id["980001322"]["5opcUT9t"], rows_by_id["980001322"]["QLfe23bu"]), ("101", "16321"))
 
-        # New switch & new 4b mission allocate strictly above pinned max (980001322 / bit 16321)
         new_gl_sid = sw_map["90099999"]
         new_4b_sid = by_mid["99999901"]["dIPkNn61"]
         self.assertGreater(int(new_gl_sid), 980001322)
@@ -167,7 +141,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
             PGU.remap_rule_condition("1003:0:11001@1003:0:11010"),
             "1003:0:11001@1003:0:11010",
         )
-        # Verify .mst_dat_stamps.json deterministic index invalidation
         self.assertEqual(
             PGU.remap_rule_condition("1021:0:90000001"),
             "1021:0:90000001",
@@ -188,8 +161,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
             ffbe_mst_ko.mkdir(parents=True)
             idx_ko = ffbe_mst_ko / "7s4egUBN.i"
 
-            # Simulate an upgrading device: .dat was extracted with an OLDER mtime than
-            # the pre-existing stale 7s4egUBN.i index cache.
             dat.write_bytes(b"line1\nline2\n" * 64)
             idx.write_bytes(b"stale-index-bytes")
             idx_ko.write_bytes(b"stale-index-ko")
@@ -197,7 +168,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
             os.utime(idx, (1700005000, 1700005000))
             os.utime(idx_ko, (1700005000, 1700005000))
 
-            # 1) First run (no .mst_dat_stamps.json yet) -> MUST unlink stale .i files
             res1 = jp_korean.invalidate_stale_mst_indexes(native_files)
             self.assertTrue(res1["first_run"])
             self.assertGreaterEqual(res1["unlinked"], 2)
@@ -205,7 +175,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
             self.assertFalse(idx_ko.exists())
             self.assertTrue((native_files / ".mst_dat_stamps.json").is_file())
 
-            # 2) Client rebuilds fresh 7s4egUBN.i (newer mtime); .dat unchanged -> MUST NOT unlink
             idx.write_bytes(b"fresh-index-bytes")
             os.utime(idx, (1700006000, 1700006000))
             res2 = jp_korean.invalidate_stale_mst_indexes(native_files)
@@ -213,8 +182,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
             self.assertEqual(res2["unlinked"], 0)
             self.assertTrue(idx.is_file())
 
-            # 3) Pack update replaces Ver269_7s4egUBN.dat with DIFFERENT content while
-            # preserving an archive mtime OLDER than 7s4egUBN.i -> MUST unlink!
             dat.write_bytes(b"line1\nline2-updated\n" * 64)
             os.utime(dat, (1700000100, 1700000100))
             res3 = jp_korean.invalidate_stale_mst_indexes(native_files)
@@ -222,20 +189,17 @@ class TestPortGlEventsUnit(unittest.TestCase):
             self.assertEqual(res3["unlinked"], 1)
             self.assertFalse(idx.exists())
 
-            # 4) Fresh .i recreated, then unchanged .dat -> MUST NOT unlink
             idx.write_bytes(b"fresh-index-v2")
             os.utime(idx, (1700007000, 1700007000))
             res4 = jp_korean.invalidate_stale_mst_indexes(native_files)
             self.assertEqual(res4["unlinked"], 0)
             self.assertTrue(idx.is_file())
 
-            # 5) Secondary check: same content, but .dat mtime becomes newer than .i -> MUST unlink
             os.utime(dat, (1700008000, 1700008000))
             res5 = jp_korean.invalidate_stale_mst_indexes(native_files)
             self.assertEqual(res5["unlinked"], 1)
             self.assertFalse(idx.exists())
 
-            # 6) Middle-byte same-length edit on a 200KB .dat with older archive mtime -> MUST unlink!
             big_payload = bytearray(b"A" * (200 * 1024))
             dat.write_bytes(big_payload)
             os.utime(dat, (1700000300, 1700000300))
@@ -245,7 +209,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
             self.assertEqual(jp_korean.invalidate_stale_mst_indexes(native_files)["unlinked"], 0)
             self.assertTrue(idx.is_file())
 
-            # 6a) Real pack replacement: new archive mtime (still older than .i), same size -> hashes & unlinks
             big_payload[100 * 1024] = ord("B")
             dat.write_bytes(big_payload)
             os.utime(dat, (1700000350, 1700000350))
@@ -253,7 +216,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
             self.assertEqual(res6["unlinked"], 1)
             self.assertFalse(idx.exists())
 
-            # 6b) Synthetic identical-mtime same-size byte edit -> detected with force_hash=True
             idx.write_bytes(b"fresh-index-200k-b")
             os.utime(idx, (1700009500, 1700009500))
             big_payload[100 * 1024] = ord("D")
@@ -263,7 +225,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
             self.assertEqual(res6b["unlinked"], 1)
             self.assertFalse(idx.exists())
 
-            # 7) Failed unlink (OSError) must NOT advance the stamp so next run retries!
             idx.write_bytes(b"locked-index")
             os.utime(idx, (1700010000, 1700010000))
             big_payload[100 * 1024] = ord("C")
@@ -310,14 +271,12 @@ class TestPortGlEventsUnit(unittest.TestCase):
             os.utime(unchanged_dat, (1700000000, 1700000000))
             os.utime(unchanged_idx, (1700005000, 1700005000))
 
-            # 1) first_run preserves unchanged 0xkPiwVI.i while unlinking known-modified 7s4egUBN.i and 0EvyjKh8.i
             res1 = jp_korean.invalidate_stale_mst_indexes(native_files)
             self.assertTrue(res1["first_run"])
             self.assertFalse(mod_idx.exists())
             self.assertFalse(lb_lv_idx.exists())
             self.assertTrue(unchanged_idx.is_file())
 
-            # 2) Immediate repeat in same process hits process-level dedup (<1ms, 0 hashes)
             hash_calls = []
             orig_sha = jp_korean._dat_sha16
             try:
@@ -329,7 +288,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
                 self.assertTrue(res2.get("cached"))
                 self.assertEqual(hash_calls, [])
 
-                # 3) Simulate fresh process boot (clear in-memory dedup) -> fast-path skips SHA-1!
                 jp_korean._LAST_MST_SCAN_SIG.clear()
                 res3 = jp_korean.invalidate_stale_mst_indexes(native_files)
                 self.assertFalse(res3["first_run"])
@@ -338,7 +296,6 @@ class TestPortGlEventsUnit(unittest.TestCase):
             finally:
                 jp_korean._dat_sha16 = orig_sha
 
-            # 4) Backward compatibility with legacy "size:sha16" string stamps
             stamp_path = native_files / ".mst_dat_stamps.json"
             cur_stamps = json.loads(stamp_path.read_text(encoding="utf-8"))
             legacy = {k: f"{v['size']}:{v['sha16']}" for k, v in cur_stamps.items()}
@@ -386,29 +343,23 @@ class TestPortGlEventsUnit(unittest.TestCase):
             prev_installed = jp_korean._INSTALLED
             try:
                 jp_korean._INSTALLED = False
-                # 1) Python server startup (install) runs before mid-process pack extraction
                 jp_korean.install(server)
                 self.assertFalse(idx.exists())
 
-                # 2) Client has a valid 7s4egUBN.i for the pre-update .dat
                 idx.write_bytes(b"pre-update-index")
                 os.utime(idx, (1700006000, 1700006000))
 
-                # 3) Pack extraction replaces Ver269_7s4egUBN.dat mid-process (archive mtime older than .i)
                 dat.write_bytes(b"v021-rule-line-updated\n" * 64)
                 os.utime(dat, (1700000200, 1700000200))
 
-                # Unrelated request does not trigger the InitializeRequest check
                 server.reply_pipeline({"ok": 1}, reply_id="X07iYtp5")
                 self.assertTrue(idx.is_file())
 
-                # 4) InitializeRequest arrives -> 7s4egUBN.i MUST be unlinked before it returns
                 out = server.reply_pipeline({"c1qYg84Q": []}, reply_id="75fYdNxq")
                 self.assertEqual(out, {"c1qYg84Q": []})
                 self.assertEqual(idx_exists_during_init, [False])
                 self.assertFalse(idx.exists())
 
-                # 5) Client rebuilds fresh 7s4egUBN.i -> subsequent InitializeRequest keeps it intact
                 idx.write_bytes(b"v021-fresh-index")
                 os.utime(idx, (1700007000, 1700007000))
                 server.reply_pipeline({"c1qYg84Q": []}, reply_id="75fYdNxq")
@@ -456,7 +407,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             r21 = _load_ndjson(self.static_dir / f"{tbl}.ndjson")
             self.assertGreaterEqual(len(r21), len(r20), f"{tbl} shrank")
             if tbl == "F_VISION_CARD_ABILITY_ACT_COND_MST":
-                # Only intentional v0.2.1 terminology normalization ("의지의 격돌" -> "이계의 결전")
                 norm_r20 = [
                     {
                         **row,
@@ -466,11 +416,9 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                 ]
                 self.assertEqual(r21[: len(r20)], norm_r20, f"{tbl} unexpectedly mutated v0.2.0 rows")
             elif tbl == "F_NV_EX_CLASS_UP_MST":
-                # Only intentional v0.2.1 JP UnitExClassUpStatusScene dX6cor8j normalization
                 norm_r20, _ = PGE.normalize_nv_ex_class_up_rewards(r20)
                 self.assertEqual(r21, norm_r20, f"{tbl} unexpectedly mutated v0.2.0 rows")
             elif tbl == "F_ITEM_MST":
-                # Only intentional v0.2.1-hotfix2 #118161 Blue Pearl (1209002041) stack cap 999 -> 99999
                 norm_r20 = [
                     ({**row, "9J6uRe8f": "99999"} if str(row.get("tL6G9egd")) == "1209002041" else row)
                     for row in r20
@@ -479,7 +427,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             else:
                 self.assertEqual(r21[: len(r20)], r20, f"{tbl} mutated v0.2.0 base rows")
 
-        # v0.2.0 281 remapped abilities + v0.2.1 new remaps starting at 9901001+
         ab_ids = {str(r["Ga5V42LZ"]) for r in _load_ndjson(self.static_dir / "F_ABILITY_MST.ndjson")}
         v20_ab_remap = self.v020_summary["ability_remap"]
         self.assertEqual(len(v20_ab_remap), 281)
@@ -491,7 +438,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             self.assertIn(str(new_id), ab_ids)
             self.assertEqual(self.gl_remap["abilities"].get(orig_id), new_id)
 
-        # Materia 1500000005 present exactly once (reused from v0.2.0, never duplicated)
         mats = _load_ndjson(self.static_dir / "F_MATERIA_MST.ndjson")
         self.assertEqual(sum(1 for r in mats if str(r["H5jBL0Vf"]) == "1500000005"), 1)
 
@@ -517,20 +463,17 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             {v: k for k, v in self.gl_remap["missions"].items()},
         )
 
-        # Exact 14 active area remaps from vortex_5x5_manifest.json
         manifest_remap = self.manifest["gl_area_remap"]["raw_to_served"]
         for raw_a, served_a in manifest_remap.items():
             self.assertEqual(self.gl_remap["areas"].get(raw_a), served_a)
         self.assertEqual(self.gl_remap["areas"]["7100"], "9530")
         self.assertEqual(self.gl_remap["areas"]["7101"], "9531")
-        # 13 extra non-exposed colliding areas map cleanly to 9820+
         extra_areas = {
             k: v for k, v in self.gl_remap["areas"].items() if k not in manifest_remap
         }
         self.assertEqual(len(extra_areas), 13)
         self.assertTrue(all(9820 <= int(v) <= 9899 for v in extra_areas.values()))
 
-        # Exact 22 active colliding missions from sp_challenge_v021.json
         sp_m = self.sp_doc["_meta"]["deterministic_remap_rules"][
             "colliding_active_gl_missions_raw_to_served"
         ]
@@ -538,7 +481,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             self.assertEqual(self.gl_remap["missions"].get(raw_m), served_m)
         self.assertEqual(len(self.gl_remap["missions"]), 40)
 
-        # Exact 4 colliding AI groups
         self.assertEqual(
             self.gl_remap["ai"],
             {
@@ -556,19 +498,16 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         challenges = _load_ndjson(self.static_dir / "F_CHALLENGE_MST.ndjson")
         bgs = {str(r["DYTx1Is3"]): r for r in _load_ndjson(self.static_dir / "F_BATTLE_BG_MST.ndjson")}
 
-        # All 910 active Vortex areas present with Korean titles
         for st in self.manifest["subtabs"]:
             for it in st["items"]:
                 aid = str(it["served_area_id"])
                 self.assertIn(aid, areas, f"active Vortex area {aid} missing from F_AREA_MST")
                 self.assertEqual(areas[aid]["G4L0YIB2"], PGU.safe_master_text(it["title_ko"]))
 
-        # JP 7100 preserved, GL CoW S1 on 9530 & S2 on 9531
         self.assertIn("크로니클 배틀", areas["7100"]["G4L0YIB2"])
         self.assertEqual(areas["9530"]["G4L0YIB2"], "이계의 결전: 이계의 여제 (GL)")
         self.assertEqual(areas["9531"]["G4L0YIB2"], "이계의 결전: 시간을 초월한 용 (GL)")
 
-        # Chronicle prefix swap fix (7004 -> 3부, 7003 -> 외전) + terminology unifications
         self.assertEqual(areas["7004"]["G4L0YIB2"], "[FFBE 3부] 크로니클 배틀 (허무의 의지)")
         self.assertEqual(areas["7003"]["G4L0YIB2"], "[FFBE 외전] 크로니클 배틀 (폭주 테트라실피드)")
         for ff_aid in ("9802", "9809", "1066", "9810"):
@@ -576,7 +515,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         self.assertIn("카이로스", areas["1055"]["G4L0YIB2"])
         self.assertIn("카이로스", areas["1059"]["G4L0YIB2"])
 
-        # Zero manifest vs areas_dungeons_missions_ko.json mismatches for active GL areas
         adm = json.loads((KO_DIR / "areas_dungeons_missions_ko.json").read_text(encoding="utf-8"))
         for st in self.manifest["subtabs"]:
             for it in st["items"]:
@@ -596,7 +534,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                             f"manifest vs adm_ko mismatch for GL area {raw_aid}",
                         )
 
-        # 2 shared JP areas (899, 1199) have all 6 remaining GL dungeons
         shared_entries = self.manifest["shared_jp_areas_with_gl_dungeons"]
         self.assertEqual({str(e["area_id"]) for e in shared_entries}, {"899", "1199"})
         for entry in shared_entries:
@@ -605,12 +542,10 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                 self.assertIn(did, dungeons)
                 self.assertEqual(str(dungeons[did]["uv60hgDW"]), str(entry["area_id"]))
 
-        # CoW normalization: zero subType=50 or costType=50
         for mid, m in missions.items():
             self.assertNotEqual(str(m.get("gQR24kST")), "50", f"CoW subType=50 on {mid}")
             self.assertNotEqual(str(m.get("CQN15Hgr")), "50", f"CoW costType=50 on {mid}")
 
-        # CoW S1 stale JP Behemoth challenges filtered out on 98000018..22 while JP 71000101..05 intact
         cow_s1_served = {self.gl_remap["missions"][f"7100010{i}"] for i in range(1, 6)}
         self.assertEqual(
             [r for r in challenges if str(r.get("qo3PECw6")) in cow_s1_served],
@@ -619,12 +554,10 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         jp_behemoth = [r for r in challenges if str(r.get("qo3PECw6")) == "71000101"]
         self.assertEqual(len(jp_behemoth), 4)
 
-        # Fallback rewards on 9000405 and 10660804
         self.assertIn("22:1500000005:1:100", str(missions["9000405"]["1x4bG2J8"]))
         for mat_id in ("1209001433", "1209001434", "1209001435", "1209001436"):
             self.assertIn(f"20:{mat_id}:140:100", str(missions["10660804"]["1x4bG2J8"]))
 
-        # Orphan BGs replaced and 100001 exists in F_BATTLE_BG_MST
         self.assertIn("100001", bgs)
         for mid in ("99100101", "99100102", "99100103", "99110101", "99110102"):
             self.assertEqual(str(missions[mid]["DYTx1Is3"]), "100001")
@@ -641,8 +574,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             self.assertEqual(r["5opcUT9t"], "101")
             self.assertGreaterEqual(int(r["QLfe23bu"]), 15000)
 
-        # Every ported GL mission (incl. all 175 CoW, 135 GL Story Events, 10380101) must have
-        # a non-empty dIPkNn61 pointing to a valid type-101 F_SWITCH_MST row.
         missions_all = _load_ndjson(self.static_dir / "F_MISSION_MST.ndjson")
         v20_m_cnt = len(_load_ndjson(V020_DIR / "static" / "mst_decoded" / "F_MISSION_MST.ndjson")) if (V020_DIR / "static" / "mst_decoded" / "F_MISSION_MST.ndjson").is_file() else 17924
         ported_m = missions_all[v20_m_cnt:]
@@ -656,7 +587,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             self.assertTrue(sids, f"missing clear switch on {cow_mid}")
             for sid in sids:
                 self.assertEqual(sw_by_id[sid]["5opcUT9t"], "101")
-        # CoW tiers stay freely selectable (juA0Z4m7 == "0")
         self.assertEqual(by_mid["98000018"]["juA0Z4m7"], "0")
         self.assertEqual(by_mid["98000022"]["juA0Z4m7"], "0")
 
@@ -710,8 +640,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         self.assertIn("1600000002", icons)
         self.assertEqual(len(icons), len(_load_ndjson(self.static_dir / "F_ICON_MST.ndjson")))
 
-        # All 35 CoW seasons must have distinct F_ICON_MST IDs (1600000101..1600000135),
-        # distinct cow_s01..35_bn_list.png banners in F_AREA_MST & jp_event_art.json
         areas = {str(r["uv60hgDW"]): r for r in _load_ndjson(self.static_dir / "F_AREA_MST.ndjson")}
         art_doc = json.loads((OVERLAY_DIR / "jp_event_art.json").read_text(encoding="utf-8"))
         cow_st = next(st for st in self.manifest["subtabs"] if st.get("coord") == "4-3")
@@ -730,7 +658,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         self.assertEqual(len(seen_cow_icons), 35)
         self.assertEqual(len(seen_cow_files), 35)
 
-        # Area 992 ("Save Your Elf") icon 9000112 must point to event_992.png (not Noctis 00091)
         self.assertEqual(str(areas["992"]["0HUPxDf1"]), "9000112")
         self.assertEqual(icons["9000112"]["qtkvrS60"], "event_992.png")
         self.assertEqual(art_doc["by_area"].get("992"), "event_992.png")
@@ -742,7 +669,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             self.assertIn(k, kinds)
         valid_sets = {k: set(v) for k, v in kinds.items()}
 
-        # Verify exact match with final merged tables
         self.assertEqual(
             valid_sets["20"],
             {str(r["tL6G9egd"]) for r in _load_ndjson(self.static_dir / "F_ITEM_MST.ndjson")},
@@ -764,11 +690,9 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             {str(r["staFu8U1"]) for r in _load_ndjson(self.static_dir / "F_RECIPE_BOOK_MST.ndjson")},
         )
 
-        # Daily Coin 1209001163 & Xenostone 1209001426 & Volt Drop 1209002133 present
         for iid in ("1209001163", "1209000976", "1209001426", "1209002133", "1209001433"):
             self.assertIn(iid, valid_sets["20"])
 
-        # Re-audit permanent_shops (16 shops), clash_level_rewards, USC, and sp_challenge_v021
         checked: dict[str, set[str]] = defaultdict(set)
         PGE.walk_json_rewards(
             json.loads((UPSTREAM_DIR / "content" / "permanent_shops.json").read_text(encoding="utf-8")),
@@ -803,7 +727,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             self.assertIsNone(zf.testzip(), "ZIP CRC error")
             names = set(zf.namelist())
 
-            # Every entry passes updater allowlist and has unique destination
             seen_targets = set()
             for arc in names:
                 self.assertTrue(PGU._check_updater_destination(arc), f"disallowed arcname: {arc}")
@@ -811,7 +734,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                 self.assertNotIn(tgt, seen_targets, f"duplicate updater target: {tgt}")
                 seen_targets.add(tgt)
 
-            # 4 CPKs + 6 BGMs + key .dat masters + .ndjson tables
             for cpk in (
                 "res/flat/monster_gl.cpk",
                 "res/flat/battleBg_gl.cpk",
@@ -830,9 +752,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             self.assertNotIn("static/v021_gl_events_resource_entries.json", names)
             self.assertIn("static/mst_decoded/F_SP_CHALLENGE_MST.ndjson", names)
 
-            # Every modified .dat overlapping dev_overlay/mst_ko (shipped by jpkr-data-012)
-            # must be mirrored to ffbe/mst_ko/ with byte-identical contents to res/mst/ so
-            # runtime localize() (ffbe/mst_ko/ before files/) never serves stale copies.
             for mst_ko_name in (
                 "Ver1339_1Bj4oy5Q.dat",
                 "Ver2029_24Eka6wL.dat",
@@ -846,7 +765,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                     f"res/mst vs ffbe/mst_ko mismatch for {mst_ko_name}",
                 )
 
-            # Verify VERSION_BUMP row counts & 313 no-scene stubs preserved in Ver766_B7LnP2TH.dat
             _, key_mis = tokens["F_MISSION_MST"]
             mis_rows, _ = PGU.decode_dat(zf.read("res/mst/Ver2029_24Eka6wL.dat"), key_mis)
             self.assertEqual(len(mis_rows), 19277)
@@ -854,7 +772,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             _, key_rmap = tokens["F_RESOURCE_MAP_MST"]
             rmap_rows, _ = PGU.decode_dat(zf.read("res/mst/Ver766_B7LnP2TH.dat"), key_rmap)
             self.assertEqual(len(rmap_rows), 5739)
-            # 313 no-scene stubs + 11 repointed unshipped SP4 event rows (127034..127039, 127041..127045) = 324
             self.assertEqual(sum(1 for r in rmap_rows if r.get("pJ56sAEo") == "999000101.cpk"), 324)
             rmap_by_id = {str(r.get("Nnb20keZ")): r for r in rmap_rows}
             for sp4_ev in (*range(127034, 127040), *range(127041, 127046)):
@@ -868,7 +785,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             for bgm in self.summary["pack"]["bgms"]:
                 self.assertIn(bgm, rmap_files, f"GL BGM {bgm} missing from Ver766_B7LnP2TH.dat")
 
-            # Verify 5,739 / 5,739 F_RESOURCE_MAP_MST rows resolve to files shipped in the 14 data packs
             main_rel_v010 = Path(r"C:\Users\USER\Documents\Projects\exvius-offline-ko\build\out\release\v0.1.0")
             if main_rel_v010.is_dir():
                 shipped_flat: set[str] = set()
@@ -893,7 +809,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                 ]
                 self.assertEqual(missing_rmap, [], f"Unshipped F_RESOURCE_MAP_MST targets: {missing_rmap[:10]}")
 
-            # Round-trip decode key .dat masters directly from the ZIP and compare to .ndjson
             for tbl, dat_name in (
                 ("F_SP_CHALLENGE_MST", "Ver603_4b6NcpLo.dat"),
                 ("F_MISSION_MST", "Ver2029_24Eka6wL.dat"),
@@ -931,7 +846,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         recbook_by_id = {str(r["staFu8U1"]): r for r in _load_ndjson(self.static_dir / "F_RECIPE_BOOK_MST.ndjson")}
         icons_by_id = {str(r["0HUPxDf1"]): r for r in _load_ndjson(self.static_dir / "F_ICON_MST.ndjson")}
 
-        # 100% of ALL KCk8u0am and dX6cor8j entries across ALL 2,163 + 1,924 rows exist in v0.2.1 masters + jp_valid_ids
         checked: dict[str, set[str]] = defaultdict(set)
         for rows in (nv_ex_rows, unit_cu_rows):
             for r in rows:
@@ -948,7 +862,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                     missing.append((k, iid, "missing_F_RECIPE_MST"))
         self.assertEqual(missing, [], f"Unresolved EX/Unit awakening refs: {missing[:10]}")
 
-        # Verify newly self-healed GL EX+1 items & EX+2 recipe books have Korean names and packed icon
         self.assertEqual(items_by_id["1209001443"]["G4L0YIB2"], "상시 비전 카드 선택 티켓")
         self.assertEqual(items_by_id["1209001713"]["G4L0YIB2"], "교환 코인 (2B EX 어빌리티)")
         self.assertEqual(items_by_id["1209001714"]["G4L0YIB2"], "교환 코인 (A2 EX 어빌리티)")
@@ -985,10 +898,8 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         for rid in gl_vc_rule_ids:
             self.assertIn(rid, rules_by_id)
 
-        # Rule 9502 Tomb Raider series remap 90008 -> 20023
         self.assertEqual(rules_by_id["9502"]["Pzn5h0Ga"], "1003:0:20023")
 
-        # VC 401011101 -> rule 9519 -> Richt (401014907) & Eithne (401016507, 401016527)
         vc_401011101 = [r for r in vc_conds if str(r["5giCMUd2"]) == "401011101"]
         self.assertTrue(any(str(r["9qQg2zjH"]) == "9519" for r in vc_401011101))
         r9519_units = {
@@ -999,7 +910,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         for uid in ("401014907", "401016507", "401016527"):
             self.assertIn(uid, r9519_units)
 
-        # Every 1001/1003/1021 clause across all 9 GL rules matches >= 1 real unit in F_UNIT_MST
         units = _load_ndjson(V020_DIR / "static" / "mst_decoded" / "F_UNIT_MST.ndjson")
         unit_ids = {str(u["3HriTp6B"]) for u in units}
         unit_series = {str(u.get("taQ69cIx", "")) for u in units}
@@ -1025,7 +935,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                     for v in vals:
                         self.assertIn(v, unit_cats, f"rule {rid} unmatched category {v}")
 
-        # Canonical CoW terminology ("이계의 결전", zero "의지의 격돌")
         self.assertFalse(any("의지의 격돌" in str(r.get("6uvHX2JG", "")) for r in vc_conds))
         self.assertFalse(
             any(
@@ -1063,7 +972,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         self.assertEqual(len(nv_ex_rows), 2163)
         by_key = {(str(r["JPW8Vs40"]), str(r["f8vk4JrD"])): r for r in nv_ex_rows}
 
-        # Every row must satisfy JP UnitExClassUpStatusScene display invariants AND server field grammar
         for r in nv_ex_rows:
             raw = str(r.get("dX6cor8j") or "").strip()
             if not raw:
@@ -1090,23 +998,21 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                     f"dead token {dead_id} remained in {r['JPW8Vs40']} EX+{r['f8vk4JrD']}: {raw}",
                 )
 
-        # All 10 GL Premium EX+1 rows must start with their EX+3 signature VC + 3x Metal Gigantuar VC
         expected_gl_premium_ex1 = {
-            "401013807": "27:401004801:1:100:1,27:900020101:3:100:1",  # 2B
-            "401013907": "27:401004801:1:100:1,27:900020101:3:100:1",  # A2
-            "401014907": "27:401007001:1:100:1,27:900020101:3:100:1",  # Richt
-            "401015607": "27:401008701:1:100:1,27:900020101:3:100:1",  # Hyoh & Panthera
-            "401015707": "27:401008801:1:100:1,27:900020101:3:100:1",  # Frostlord
-            "401016307": "27:401010701:1:100:1,27:900020101:3:100:1",  # Xon
-            "401016507": "27:401011101:1:100:1,27:900020101:3:100:1",  # Eithne
-            "401016527": "27:401011101:1:100:1,27:900020101:3:100:1",  # Eithne (alt)
-            "401016607": "27:401011401:1:100:1,27:900020101:3:100:1",  # Wilhelm
-            "401016627": "27:401011401:1:100:1,27:900020101:3:100:1",  # Wilhelm (alt)
+            "401013807": "27:401004801:1:100:1,27:900020101:3:100:1",
+            "401013907": "27:401004801:1:100:1,27:900020101:3:100:1",
+            "401014907": "27:401007001:1:100:1,27:900020101:3:100:1",
+            "401015607": "27:401008701:1:100:1,27:900020101:3:100:1",
+            "401015707": "27:401008801:1:100:1,27:900020101:3:100:1",
+            "401016307": "27:401010701:1:100:1,27:900020101:3:100:1",
+            "401016507": "27:401011101:1:100:1,27:900020101:3:100:1",
+            "401016527": "27:401011101:1:100:1,27:900020101:3:100:1",
+            "401016607": "27:401011401:1:100:1,27:900020101:3:100:1",
+            "401016627": "27:401011401:1:100:1,27:900020101:3:100:1",
         }
         for grp, expected in expected_gl_premium_ex1.items():
             self.assertEqual(by_key[(grp, "1")]["dX6cor8j"], expected)
 
-        # Spot-check EX+2 and EX+3 for Richt (401014907), Eithne (401016507), Esther (401016707)
         self.assertEqual(
             by_key[("401014907", "2")]["dX6cor8j"],
             "10:906000103:1:100:1:0:0:0:1401014907,23:110260:1:100,22:1500000230:1",
@@ -1131,7 +1037,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             "27:401011701:1:100:1,27:900020101:12:100:1,22:1500000277:1",
         )
 
-        # Verify summary records exact normalization counts
         sf = self.summary["special_fixes"]
         self.assertEqual(sf["nv_ex1_vc_reordered"], 10)
         self.assertEqual(sf["nv_ex1_dead_tokens_removed"], 12)
@@ -1143,7 +1048,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         self.assertTrue(pinned_path.is_file(), f"missing pinned baseline: {pinned_path}")
         pinned = json.loads(pinned_path.read_text(encoding="utf-8"))
 
-        # 1. Zero shifted IDs across all 7 gl_remap tables vs v0.2.1 baseline
         shifted_ids = []
         for cat in ("areas", "dungeons", "missions", "challenges", "abilities", "ai", "switches"):
             pin_map = pinned[cat]
@@ -1152,11 +1056,9 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                 if k in cur_map and str(cur_map[k]) != str(old_v):
                     shifted_ids.append((cat, k, str(old_v), str(cur_map[k])))
         self.assertEqual(shifted_ids, [], f"gl_remap ID shifts vs v0.2.1: {shifted_ids[:10]}")
-        # Also verify retired switch slots remain reserved in gl_remap['switches'] (e.g. 90001139 -> 980000062)
         self.assertEqual(self.gl_remap["switches"]["90001139"], "980000062")
         self.assertEqual(len(self.gl_remap["switches"]), len(pinned["switches"]))
 
-        # 2. Zero shifted (5opcUT9t, QLfe23bu) bit positions in F_SWITCH_MST
         switches = _load_ndjson(self.static_dir / "F_SWITCH_MST.ndjson")
         sw_pos = {str(r["8vAYn3IX"]): (str(r["5opcUT9t"]), str(r["QLfe23bu"])) for r in switches}
         shifted_bits = [
@@ -1167,7 +1069,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         self.assertEqual(shifted_bits, [], f"F_SWITCH_MST bit shifts vs v0.2.1: {shifted_bits[:10]}")
         self.assertEqual(sw_pos["980000062"], ("101", "15061"))
 
-        # 3. Zero shifted step-4b mission clear switches across all surviving missions
         missions = {str(r["qo3PECw6"]): r for r in _load_ndjson(self.static_dir / "F_MISSION_MST.ndjson")}
         shifted_clear = [
             (mid, str(old_sid), str(missions[mid].get("dIPkNn61") or ""))
@@ -1182,7 +1083,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         missions = {str(r["qo3PECw6"]): r for r in _load_ndjson(self.static_dir / "F_MISSION_MST.ndjson")}
         mon_dic = {str(r["V9j8wJcC"]): r for r in _load_ndjson(self.static_dir / "F_MONSTER_DICTIONARY_MST.ndjson")}
 
-        # 1. All 10 CoW progressive BGs registered in F_BATTLE_BG_MST (9ZCEWn0z=1000000) & battleBg_gl.cpk
         expected_cow_bgs = [str(x) for x in range(1000052, 1000057)] + [str(x) for x in range(1000060, 1000065)]
         bg_cpk_path = V021_DIR / "assets_pack" / "flat" / "battleBg_gl.cpk"
         bg_hdr, bg_mems, _ = PGU.read_cpk(bg_cpk_path.read_bytes())
@@ -1198,7 +1098,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             self.assertIn(jpg_fn, bg_files, f"missing {jpg_fn} in battleBg_gl.cpk")
             self.assertIn(ssbp_fn, bg_files, f"missing {ssbp_fn} in battleBg_gl.cpk")
 
-        # 2. monster_gl.cpk (CpkMode=1, Align=2048, Sorted=1) contains all 34 Form-1/Form-2 pairs (incl. 900000059)
         mon_cpk_path = V021_DIR / "assets_pack" / "flat" / "monster_gl.cpk"
         mon_hdr, mon_mems, _ = PGU.read_cpk(mon_cpk_path.read_bytes())
         self.assertEqual(mon_hdr.get("CpkMode"), 1)
@@ -1212,7 +1111,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         }
         self.assertIn("900000059", mon_cpk_ids, "S09 Aldhibah Evo 900000059 missing from monster_gl.cpk")
 
-        # 3. Verify all 35 seasons / 175 CoW missions in F_MISSION_MST & gl_cow_rewards.json
         m2c = cow_doc["mission_to_cow"]
         self.assertEqual(len(m2c), 175)
         form_pairs = 0
@@ -1295,7 +1193,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                 self.assertEqual(str(missions[mid]["uv60hgDW"]), aid)
                 self.assertEqual(str(missions[mid]["U9iHsau3"]), did)
 
-        # JP 902..905 remain pure JP 도전의 방 without 90002..90005 attached
         for jp_aid in ("902", "903", "904", "905"):
             self.assertEqual(areas[jp_aid]["G4L0YIB2"], "도전의 방")
         gl_duns_under_902_905 = [
@@ -1303,7 +1200,6 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             if str(r.get("uv60hgDW")) in ("902", "903", "904", "905") and str(r["U9iHsau3"]).startswith("9000")
         ]
         self.assertEqual(gl_duns_under_902_905, [])
-        # Mission clear switches 9000201..9000405 preserved at 980000042..980000052
         expected_clear_sw = {
             "9000201": "980000042", "9000202": "980000043", "9000203": "980000044",
             "9000301": "980000045", "9000302": "980000046", "9000303": "980000047",

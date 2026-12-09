@@ -1,9 +1,4 @@
-// 장면 자료가 없는 Rm 스토리 노드(build/engine_overlay/jp_rm_noscene.json): 들어가면 클리어.
-// 이 노드들은 지도만 뜨고 미션을 끝낼 장면 스크립트가 없다. 지도 화면이 뜬 뒤 미션 종료 화면
-// (GameSceneFactory::createGameScene case 13009 = RmMissionEndScene, RmEndRequest를 보냄)으로 넘긴다.
-// 미션 id는 UserState+0x118 (RmBattleScene::exitRmWaveResult가 같은 값을 읽는다).
-// 목록은 deploy_jp_frida.py가 아래 배열에 채운다.
-const JP_RM_NOSCENE = /*__RM_NOSCENE__*/[];
+const JP_RM_NOSCENE =  [];
 function installJpRmNoscene(m, note) {
   const ids = new Set(JP_RM_NOSCENE.map(Number));
   if (!ids.size) { note('RM_NOSCENE list empty; hook not installed'); return; }

@@ -20,7 +20,6 @@ DEV_PKG = 'com.exvius.jpkorean.app'
 DEVICE_FFBE = '/data/local/tmp/ffbe/'
 ART_PREFIX = 'exvius/data/static/'
 APK_ORDER = ('base', 'split_config.arm64_v8a', 'split_config.xhdpi', 'split_config.ja')
-# 기기 ffbe/ 루트에 남아 있지만 현재 코드가 읽지 않는 파일(docs/plans/static-port/dev-vs-release.md 28행)
 LEGACY_FFBE = ('gacha_authored.json', 'jp_banner_art.json')
 
 
@@ -93,8 +92,6 @@ def art_refs():
             refs[fname] = src
     if missing:
         raise SystemExit('맵이 참조하는 그림이 engine/static에 없음: ' + ', '.join(missing[:5]))
-    # 개발판 그림: 릴리스 팩(build_release_data_jp.py)과 jp_offline.js ART_DEV_OVERRIDE가 같은 규칙으로
-    # dev_overlay/art 를 이름(basename) 단위로 static 그림 위에 덮는다. 같은 이름이면 dev_overlay가 이긴다.
     dev_art = DEV_OVERLAY / 'art'
     if dev_art.is_dir():
         for src in sorted(dev_art.glob('*.png')):
@@ -125,7 +122,6 @@ def push_mst(serial, files):
         adb(serial, 'push', *sorted(srcs), DEVICE_FFBE + 'mst_ko/')
     targets = ' '.join(DEVICE_FFBE + 'mst_ko/' + name for name in sorted(files))
     shell(serial, 'chmod 644 ' + targets)
-    # 행 길이가 바뀐 .dat 에 옛 행 인덱스 files/<token>.i 가 남으면 엉뚱한 행을 읽는다. 지우면 클라이언트가 다시 만든다.
     script = ('n=0; for f in ' + targets + '; do b=${f##*/}; t=${b#*_}; t=${t%.dat}; '
               'if [ -f files/$b ]; then cp $f files/$b && n=$((n+1)); fi; rm -f files/$t.i; done; '
               'echo installed-copies-replaced $n')
@@ -269,7 +265,6 @@ def main():
     if mst_bad:
         push_mst(args.serial, mst_bad)
 
-    # 확인: 방금 푸시한 항목만 다시 해시해 남은 불일치가 0인지 본다.
     remaining_art = remaining_mst = 0
     if art_bad:
         after = parse_sha256sum(shell(args.serial, 'sha256sum ' + ' '.join(

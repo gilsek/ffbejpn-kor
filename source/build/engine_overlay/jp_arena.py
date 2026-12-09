@@ -1,9 +1,7 @@
-"""JP 11.0.0 Arena compatibility overlay (matchmaking, ranking ladder, rewards, medal board)."""
 from __future__ import annotations
 
 
 def install():
-    """Populate Arena trade-board group dates/name and accept 5-field unit rewards on JP."""
     try:
         import exvius_arena as ar
 
@@ -51,16 +49,16 @@ def install():
             import secrets as _ar_sec
 
             _ARENA_GROWTH_UNITS = (
-                '10:900000301:1:100:1',             # 킹 터프 포트 (HP)
-                '10:900001301:1:100:1',             # 킹 매지 포트 (MP)
-                '10:900002301:1:100:1',             # 킹 파워 포트 (공격)
-                '10:900003301:1:100:1',             # 킹 데프 포트 (방어)
-                '10:900004301:1:100:1',             # 킹 인텔리 포트 (마력)
-                '10:900005301:1:100:1',             # 킹 스필 포트 (정신)
-                '10:905000104:1:100:1',             # 킹 버스트 포트 (LB)
-                '10:902000405:1:100:1',             # 자보텐 엠페러
-                '10:904000105:1:100:1:0:100000001', # 트러스트 모그리 ALL 10%
-                '10:904000105:1:100:1:0:100000005', # 트러스트 모그리 ALL 50%
+                '10:900000301:1:100:1',
+                '10:900001301:1:100:1',
+                '10:900002301:1:100:1',
+                '10:900003301:1:100:1',
+                '10:900004301:1:100:1',
+                '10:900005301:1:100:1',
+                '10:905000104:1:100:1',
+                '10:902000405:1:100:1',
+                '10:904000105:1:100:1:0:100000001',
+                '10:904000105:1:100:1:0:100000005',
             )
 
             def _draw_growth_unit():
@@ -71,7 +69,6 @@ def install():
             ar._draw_growth_unit = _draw_growth_unit
 
             def reward_entries(text):
-                """Original item triples, 5-field JP unit descriptors, and 23:60 -> instant growth units."""
                 rewards = []
                 for packed in str(text or '').split(','):
                     if not packed:
@@ -253,8 +250,6 @@ def install():
                     if model['active']:
                         if model['active']['target'] == target:
                             return ar._reply(safe_spec, model, 2)
-                        # Client is on the opponent selection list choosing a new rival: clear stale abandoned battle
-                        # instead of refusing into an empty-cipher (-3997) error.
                         model['active'] = None
                     opp_rank_order = opp.get('rank_order') or _jao.compute_player_rank(
                         opp.get('points') or 250,
@@ -479,7 +474,6 @@ def install():
                 eaa.HANDLERS[rid] = fn
                 _ea.HANDLERS[rid] = fn
 
-            # Auto-include board center piece ('0:0') when client omits it on initial open.
             orig_rb_board_open = eaa.rb_board_open
 
             def _rb_board_open(spec, req):
@@ -506,7 +500,6 @@ def install():
             eaa.HANDLERS['hqzU9Qc5'] = _rb_board_open
             _ea.HANDLERS['hqzU9Qc5'] = _rb_board_open
 
-            # Populate RbRankingScene top (dispType=1) and around-me (dispType=3) ranking tables.
             orig_rb_ranking = eaa.rb_ranking
 
             def _rb_ranking(spec, req):
@@ -521,7 +514,6 @@ def install():
             eaa.HANDLERS['kcW85SfU'] = _rb_ranking
             _ea.HANDLERS['kcW85SfU'] = _rb_ranking
 
-            # Ensure season 497 has weekly ranking rewards in F_RB_SS_REWARD_MST (JP ships up to 496).
             try:
                 ss_rew = _ea._mst('F_RB_SS_REWARD_MST.ndjson', None)
                 rows_list = ss_rew.get('__rows__') if isinstance(ss_rew, dict) else None
@@ -533,7 +525,6 @@ def install():
             except Exception:  # noqa: BLE001
                 pass
 
-            # Localize Arena season/bonus rules to Korean and lift forbidden ability restrictions.
             try:
                 ss_mst = _ea._mst('F_RB_SS_MST.ndjson', '6Z9DxQFf')
                 if isinstance(ss_mst, dict):
@@ -562,7 +553,6 @@ def install():
             except Exception:  # noqa: BLE001
                 pass
 
-            # Arena party selector (special_party('2') + igrz05CY) + +100% unit bonus + rank-based weekly rewards.
             def _arena_party():
                 player = _fs.State.player
                 p2 = player.special_party('2')
@@ -669,8 +659,6 @@ def install():
             ar._unit_bonus = _arena_unit_bonus
             ar.settle_weekly_reward = _settle_weekly_reward
 
-            # Persist and project Arena party (partyType='2': UC91b2Vj/IqkX0gV1/Bin1S0Wc + igrz05CY)
-            # separately from Normal party, and answer IsNeedValidateRequest (er5xMIj6).
             import ffbe_player as _fp
             import ffbe_pipeline as _fpl
             import player_state as _ps

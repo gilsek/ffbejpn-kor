@@ -1,4 +1,3 @@
-"""Search decompressed text-ish contents of CPKs. usage: cpk_grep.py needle -- cpk..."""
 import sys
 from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8')

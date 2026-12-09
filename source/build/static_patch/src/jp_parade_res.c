@@ -1,21 +1,3 @@
-// Hooks moved from build/frida/jp_parade_res.js (sites/jp_parade_res.json).
-//
-// 봉인의 방 -> "Battle at Visectrum's Peak" (area 954) crashes offline: ParadeEntryRequest enters the area
-// outside the normal area/gate flow, so the area pack is never mounted and the first map draw asks the loader for
-// map954_1.jpg, gets null, and Texture2D::getContentSize(null) SIGSEGVs. This repeats the area bind at the parade
-// entry points (and right before the map layout), from the staged release folder, and redirects un-installed CPK
-// binds to the staged folder.
-//
-// The area -> CPK table is build/engine_overlay/area_resource_cpk.json (make_area_resource_cpk_map.py, from
-// F_RESOURCE_MAP_MST), copied to files/exvius/ by jp_offline_build.py. The client's own path:
-//   AreaScene::initialize -> AreaMapManager::bindAreaMapCpkAsync -> CriFileLoader::bindCpk(name, 2) -> sync()
-// Local (non-export) offsets are used exactly as in the script; their first instruction words are checked before
-// any use (like the script's ANCHOR words).
-//
-// State (the three entry points fire in a row for one area): the loader's own bound-file map is the authority
-// (isExist(<area map image>)); on top of that a small per-loader/area cache remembers what we already mounted, so
-// the entry-point burst (initialize -> loadFiles -> initialize) does not bind the same CPKs again, and a
-// re-entrancy flag keeps the bindAreaMapCpkAsync hook from re-entering the mount while it runs.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,7 +6,6 @@
 #include "exvkr.h"
 #include "exvkr_sites.h"
 
-// AreaMst / AreaMapManager / ParadeEventInfoList fields (jp_parade_res.js:156, 166, 290, 291, 368, 374).
 #define PR_OFF_AREA_ID      0x88
 #define PR_OFF_AREA_IDS     0x28
 #define PR_OFF_MGR_FLAG     0x50
@@ -34,17 +15,16 @@
 #define PR_OFF_LIST_ARRAY   0x30
 #define PR_CCARRAY_ITEMS    0x10
 
-// Local functions (no export), verified by PR_W_* below on Android.
 #ifdef __APPLE__
-#define PR_OFF_BIND_CPK     0x00a0bc4  // CriFileLoader::bindCpk(std::string const&, int)
-#define PR_OFF_MGR_GET      0x007bb14  // CriFileLoader holder accessor ([holder] = CriFileLoader*)
-#define PR_OFF_IS_EXIST     0x00a1908  // CriFileLoader::isExist(char const*) -> bool
-#define PR_OFF_LOADER_SYNC  0x00a0c94  // CriFileLoader::sync()
+#define PR_OFF_BIND_CPK     0x00a0bc4
+#define PR_OFF_MGR_GET      0x007bb14
+#define PR_OFF_IS_EXIST     0x00a1908
+#define PR_OFF_LOADER_SYNC  0x00a0c94
 #else
-#define PR_OFF_BIND_CPK     0x15dc78c  // CriFileLoader::bindCpk(std::string const&, int)
-#define PR_OFF_MGR_GET      0x15a246c  // CriFileLoader holder accessor ([holder] = CriFileLoader*)
-#define PR_OFF_IS_EXIST     0x15ddafc  // CriFileLoader::isExist(char const*) -> bool
-#define PR_OFF_LOADER_SYNC  0x15dc894  // CriFileLoader::sync()
+#define PR_OFF_BIND_CPK     0x15dc78c
+#define PR_OFF_MGR_GET      0x15a246c
+#define PR_OFF_IS_EXIST     0x15ddafc
+#define PR_OFF_LOADER_SYNC  0x15dc894
 
 static const uint32_t PR_W_BIND[] = {0xd101c3ff, 0xf9001bf7, 0xa90457f6, 0xa9054ff4, 0xa9067bfd, 0x910183fd,
                                      0xd53bd056};
@@ -83,18 +63,17 @@ typedef void *(*pr_list_shared_fn)(void);
 static pr_get_area_fn p_get_now_area;
 static pr_shared_fn p_area_shared;
 static pr_shared_fn p_mgr_get;
-static pr_bind_area_fn p_bind_area_orig;  // resolved lazily from EXVKR_ORIG_parade_bind_area_map
+static pr_bind_area_fn p_bind_area_orig;
 static pr_bind_cpk_fn p_bind_cpk;
 static pr_sync_fn p_loader_sync;
 static pr_is_exist_fn p_is_exist;
 static pr_str_assign_fn p_str_assign;
 static pr_list_shared_fn p_list_shared;
-static void *p_bind_area_sym;  // availability test only; calls go through the orig trampoline
-static int pr_state;           // 0 = unknown, 1 = ready, -1 = disabled
+static void *p_bind_area_sym;
+static int pr_state;
 
-static volatile int pr_busy;  // mount / ensure is running
+static volatile int pr_busy;
 
-// ---- small helpers ----------------------------------------------------------------------------------------
 static char g_pool[PR_POOL_N][PR_POOL_SIZE];
 static unsigned g_pool_i;
 
@@ -104,7 +83,6 @@ static char *pr_pool_take(void) {
   return p;
 }
 
-// Persistent copy of a path handed to CRI as char* (JS pooledCstr kept them alive forever). Few distinct cpks.
 static const char *pr_intern(const char *s) {
   static const char *tab[256];
   static int n;
@@ -144,7 +122,6 @@ static int pr_ready(void) {
   return 1;
 }
 
-// libc++ std::string (std::string const& or std::string*) -> NUL-terminated copy.
 static void pr_stdstr_key(const void *s, char *out, size_t cap) {
   size_t n = 0;
   const char *d;
@@ -182,8 +159,6 @@ static int pr_is_exist(void *loader, const char *name) {
   return p_is_exist(loader, name);
 }
 
-// Staged release folder first (flat_ko = Korean rebuild, then flat), then the installed files dir (release packs
-// unpack straight into files/, 2026-11-17).
 static const char *pr_staged_path(const char *name) {
   const char *flat = exvkr_ffbe_dir();
   const char *files = exvkr_files_dir();
@@ -205,7 +180,6 @@ static const char *pr_staged_path(const char *name) {
   return NULL;
 }
 
-// CriFileLoader::bindCpk(path, 2) with a real libc++ std::string temporary (char* raises bad_alloc, :71).
 static int pr_bind_one(void *loader, const char *path) {
   _Alignas(8) unsigned char ss[24];
   size_t n = 0;
@@ -213,7 +187,7 @@ static int pr_bind_one(void *loader, const char *path) {
   if (!loader || !path || !p_bind_cpk) return 0;
   exvkr_str_init(ss, path);
   d = exvkr_str_data(ss, &n);
-  if (!d || n != strlen(path)) {  // libc++_shared missing: do not hand an empty name to the binder
+  if (!d || n != strlen(path)) {
     exvkr_str_destroy(ss);
     EXVKR_LOG("PARADE_RES std::string unavailable for %s", path);
     return 0;
@@ -223,7 +197,6 @@ static int pr_bind_one(void *loader, const char *path) {
   return 1;
 }
 
-// ---- area_resource_cpk.json -------------------------------------------------------------------------------
 static exvkr_json *g_map;
 static int g_map_tried;
 
@@ -268,7 +241,6 @@ static void pr_add(pr_names *l, const char *name) {
   if (l->n < PR_MAX_NAMES) l->name[l->n++] = name;
 }
 
-// Areas whose packs the master forgot (jp_parade_res.js:229).
 typedef struct {
   int id;
   const char *cpk;
@@ -298,7 +270,6 @@ static const exvkr_json *pr_by_area(const exvkr_json *table, int area_id) {
   return exvkr_json_get(exvkr_json_get(table, "areas"), key);
 }
 
-// "108600,400716" -> resource rows -> cpk names (jp_parade_res.js:159).
 static void pr_add_ids(pr_names *l, const char *ids, const exvkr_json *table) {
   char buf[256];
   char *p;
@@ -329,7 +300,6 @@ static void pr_collect_names(const exvkr_json *table, int area_id, const char *i
   if (ids) pr_add_ids(l, ids, table);
 }
 
-// First name of a possibly comma-separated map list (the script's isExist check; see the memo).
 static const char *pr_first_component(const char *m, char *out, size_t cap) {
   size_t n, s = 0;
   if (!m || !out || !cap) return NULL;
@@ -350,11 +320,10 @@ static const char *pr_first_map(int area_id, const exvkr_json *by, char *out, si
   return pr_first_component(m, out, cap);
 }
 
-// ---- mounted-area state -----------------------------------------------------------------------------------
 typedef struct {
   uintptr_t loader;
   int area;
-  char map[96];  // first map image we verified (empty = bound, nothing to verify with)
+  char map[96];
 } pr_cache_entry;
 
 static pr_cache_entry g_cache[PR_CACHE_MAX];
@@ -392,8 +361,6 @@ static void pr_cache_put(uintptr_t loader, int area, const char *map) {
   }
 }
 
-// The loader's own bound-file map is authoritative; the cache only covers areas with no map image name and
-// avoids re-binding during the entry-point burst.
 static int pr_already_mounted(uintptr_t loader, int area_id, const char *map_name) {
   pr_cache_entry *e = pr_cache_find(loader, area_id);
   if (e) {
@@ -408,7 +375,6 @@ static int pr_already_mounted(uintptr_t loader, int area_id, const char *map_nam
   return 0;
 }
 
-// ---- mount ------------------------------------------------------------------------------------------------
 static void pr_call_bind_area_map(void *area) {
   if (!p_bind_area_sym || !p_area_shared || !area) return;
   if (!p_bind_area_orig) p_bind_area_orig = (pr_bind_area_fn)exvkr_orig_fn(parade_bind_area_map);
@@ -433,7 +399,6 @@ static int pr_bind_names(const char *site, const pr_names *l, void *loader) {
   return bound;
 }
 
-// jp_parade_res.js:152 mountInner
 static void pr_mount_inner(const char *site) {
   void *area_p, *loader;
   const exvkr_json *table;
@@ -478,8 +443,6 @@ static void pr_mount_inner(const char *site) {
   if (bound) pr_sync(loader);
   visible = map_name ? pr_is_exist(loader, map_name) : 0;
   if (map_name && !visible && p_bind_area_sym && p_area_shared) {
-    // The staged path did not reach the binder (e.g. the app cannot open the staged folder): bind again through
-    // the client's own area bind, which resolves the cpk from the installed files dir (jp_parade_res.js:204).
     pr_call_bind_area_map(area_p);
     pr_sync(loader);
     EXVKR_LOG("PARADE_RES %s area=%d staged bind not visible -> bindAreaMapCpkAsync", site, area_id);
@@ -498,7 +461,6 @@ static void pr_mount(const char *site) {
   pr_busy = 0;
 }
 
-// jp_parade_res.js:239 ensureAreaMounted
 static void pr_ensure_inner(const char *site, int area_id, void *area_p, int sync_first) {
   const exvkr_json *table, *by;
   pr_names names;
@@ -535,7 +497,6 @@ static void pr_ensure(const char *site, int area_id, void *area_p, int sync_firs
   pr_busy = 0;
 }
 
-// ---- hook handlers ----------------------------------------------------------------------------------------
 int exvkr_h_parade_area_init(exvkr_ctx *c) {
   (void)c;
   pr_mount("ParadeAreaScene::initialize");
@@ -554,7 +515,6 @@ int exvkr_h_parade_dungeon_init(exvkr_ctx *c) {
   return 0;
 }
 
-// onLeave of the client's own area bind: fill in the packs its table forgot.
 int exvkr_h_parade_bind_area_map(exvkr_ctx *c) {
   void *area = (void *)(uintptr_t)c->x[1];
   exvkr_call_orig(c, parade_bind_area_map);
@@ -569,7 +529,6 @@ int exvkr_h_parade_set_layout_area_map(exvkr_ctx *c) {
   return 0;
 }
 
-// Redirect un-installed CPK binds to the staged folder (jp_parade_res.js:302).
 int exvkr_h_parade_cri_bind_cpk(exvkr_ctx *c) {
   static unsigned hits;
   const char *orig = (const char *)(uintptr_t)c->x[2];
@@ -594,13 +553,12 @@ int exvkr_h_parade_cri_bind_cpk(exvkr_ctx *c) {
     if (!exvkr_file_exists(slot)) return 0;
   }
   if (strcmp(slot, orig) == 0) return 0;
-  c->x[2] = (uint64_t)(uintptr_t)pr_intern(slot);  // the binder may keep the char*: never reuse the buffer
+  c->x[2] = (uint64_t)(uintptr_t)pr_intern(slot);
   if (exvkr_should_log(++hits))
     EXVKR_LOG("PARADE_RES criFsBinder_BindCpk %s -> %s", basebuf, slot);
   return 0;
 }
 
-// onLeave of CriUtils::getCpkPathWithFileName: an empty result becomes the staged path (jp_parade_res.js:334).
 int exvkr_h_parade_cpk_path(exvkr_ctx *c) {
   static unsigned hits;
   void *sret = (void *)(uintptr_t)c->x[8];
@@ -623,8 +581,6 @@ int exvkr_h_parade_cpk_path(exvkr_ctx *c) {
   return 1;
 }
 
-// ParadeEntryScene::setAreaMst: move this area's row to index 0 so the first-match sub-type scan returns it
-// (jp_parade_res.js:362; the offline gate serves one row per parade tile, all sub-type 1, so 954 always won).
 int exvkr_h_parade_entry_area(exvkr_ctx *c) {
   static unsigned hits;
   const void *area = (const void *)(uintptr_t)c->x[1];
@@ -666,7 +622,6 @@ int exvkr_h_parade_entry_area(exvkr_ctx *c) {
   return 0;
 }
 
-// Block Dark Visions / Abyss departure when the selected parade deck has 0 units.
 int exvkr_h_parade_touch_mission_start(exvkr_ctx *c) {
   typedef int (*get_active_deck_fn)(void *);
   typedef void *(*deck_list_shared_fn)(void);

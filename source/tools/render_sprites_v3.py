@@ -1,27 +1,3 @@
-"""Ultra-High-Fidelity Sprite Renderer (v3.3) - NotoSansKR-VF & Official Style Tuned.
-
-Specifications:
-1. Font: C:\\Windows\\Fonts\\NotoSansKR-VF.ttf (Variable Font)
-   - Large titles & battle buttons: Weight 900, thick contrast stroke
-   - Standard labels & tabs: Weight 800, solid contrast stroke
-   - Font height: strictly 92~98% of original Japanese glyph height
-2. Transparent background labels (sort_label_*_s1/s2, cre_label_*, battle_txt_*):
-   - Directly rendered onto clean transparent canvas (w, h, 0, 0, 0, 0) with their own alpha.
-3. Inpainting on textured/solid buttons:
-   - Precise text glyph mask (dilated 2px), inpaint with Telea without smudging outer frames.
-4. High contrast text rendering:
-   - battle_com_*_btn1 and gacha_arenaticketinfo: crisp white text with dark contrast outline.
-   - achieve_tab_* and gacha_boxtab_*: crisp white text with dark contrast outline.
-   - sort_label_*_s2: white-to-cyan gradient with vibrant royal blue glow.
-   - sort_label_*_s1: metallic silver gradient with dark stroke and subtle shadow.
-5. Correct translations:
-   - sort_label_magic_* -> '마법'
-   - sort_label_unitlist_* -> '유닛\n목록' (2 lines)
-6. Quantitative verification:
-   - (a) Gen Alpha > 20 ratio
-   - (b) Residual Japanese text matching in core (< 3%)
-   - (c) Text-to-background contrast comparison
-"""
 import json
 import sys
 from pathlib import Path
@@ -52,7 +28,6 @@ SSAA = 4
 
 
 def is_transparent_label(name, orig_img=None):
-    """Check if the sprite is a floating label on a transparent canvas."""
     if name.startswith(('sort_label_', 'cre_label_', 'battle_txt_')):
         return True
     if orig_img is not None:
@@ -66,12 +41,10 @@ def is_transparent_label(name, orig_img=None):
 
 
 def get_text_layout(orig_img, name):
-    """Get text bounding box and layout."""
     w, h = orig_img.size
     arr = np.array(orig_img)
     alpha = arr[:, :, 3]
 
-    # For transparent labels, true alpha span is exact
     if is_transparent_label(name, orig_img):
         y_idx, x_idx = np.where(alpha > 40)
         if len(y_idx):
@@ -108,7 +81,6 @@ def get_text_layout(orig_img, name):
 
 
 def render_sprite(orig_img, name, ko_text, layout, fs_override=None):
-    """Render Korean sprite using NotoSansKR-VF with weight and 90-100% glyph height matching."""
     w, h = orig_img.size
     w4, h4 = w * SSAA, h * SSAA
     bx1, by1, bx2, by2, th, cx, cy = layout
@@ -120,11 +92,9 @@ def render_sprite(orig_img, name, ko_text, layout, fs_override=None):
     lines = ko_text.split('\n')
     is_multiline = len(lines) > 1
 
-    # Base canvas
     if is_trans:
         base4 = Image.new('RGBA', (w4, h4), (0, 0, 0, 0))
     else:
-        # Inpaint text region
         crop = arr[by1:by2, bx1:bx2]
         crop_rgb = crop[:, :, :3]
         crop_alpha = crop[:, :, 3]
@@ -146,8 +116,6 @@ def render_sprite(orig_img, name, ko_text, layout, fs_override=None):
         base = Image.fromarray(np.dstack([clean_rgb, arr[:, :, 3]]))
         base4 = base.resize((w4, h4), Image.Resampling.LANCZOS)
 
-    # Style definitions & font weight
-    # Large titles: 900, Standard buttons & labels: 800
     font_weight = 800
     stroke_w = 1.0
     has_blue_glow = False
@@ -206,7 +174,6 @@ def render_sprite(orig_img, name, ko_text, layout, fs_override=None):
         stroke_col = (15, 20, 35, 255)
         stroke_w = 1.8 if th >= 20 else 1.2
 
-    # Font sizing to reach strictly 92~98% of original Japanese glyph height
     stroke_w4 = int(stroke_w * SSAA)
     line_spacing4 = int(3 * SSAA)
 
@@ -245,7 +212,6 @@ def render_sprite(orig_img, name, ko_text, layout, fs_override=None):
 
     start_y4 = cy4 - total_h4 // 2 - int(0.5 * SSAA)
 
-    # 4x Layer Drawing
     glow4 = Image.new('RGBA', (w4, h4), (0, 0, 0, 0))
     d_glow = ImageDraw.Draw(glow4)
 
@@ -279,7 +245,6 @@ def render_sprite(orig_img, name, ko_text, layout, fs_override=None):
     elif has_shadow:
         glow4 = glow4.filter(ImageFilter.GaussianBlur(radius=int(1.2 * SSAA)))
 
-    # Vertical Gradient Fill
     grad4 = np.zeros((h4, w4, 4), dtype=np.uint8)
     for y in range(max(0, start_y4), min(h4, start_y4 + total_h4 + 1)):
         t = (y - start_y4) / max(1, total_h4)
@@ -308,27 +273,22 @@ def main():
     ocr_map = {it['name']: it for it in ocr}
 
     TARGET_GROUPS = [
-        # 1-8: Gray s1 & Blue s2 pairs (4 pairs = 8 sprites)
         ('sort_label_attack_s1.png', 'sort_label_attack_s2.png'),
         ('sort_label_defense_s1.png', 'sort_label_defense_s2.png'),
         ('sort_label_magic_s1.png', 'sort_label_magic_s2.png'),
         ('sort_label_unitlist_s1.png', 'sort_label_unitlist_s2.png'),
 
-        # 9-14: Battle Button pairs (_btn1 & _btn2, 3 pairs = 6 sprites)
         ('battle_com_targetmonster_btn1.png', 'battle_com_targetmonster_btn2.png'),
         ('battle_com_targetparty_btn1.png', 'battle_com_targetparty_btn2.png'),
         ('battle_multipleparty_decision_btn1.png', 'battle_multipleparty_decision_btn2.png'),
 
-        # 15-17: Large labels (3 sprites)
         ('cre_label_accessory_1.png',),
         ('cre_label_magic_black_1.png',),
         ('battle_txt_1turndamage.png',),
 
-        # 18-19: Tabs (2 sprites)
         ('achieve_tab_arena_1.png',),
         ('gacha_boxtab_green_1_1.png',),
 
-        # 20: Header / Info (1 sprite)
         ('gacha_arenaticketinfo.png',),
     ]
 
@@ -386,18 +346,15 @@ def main():
             processed_rows.append((n, im, fin, ocr_map[n]['ja'], ko_text, fs, layout))
             print(f"[SNGL] {n:38} : '{layout[4]}px' -> '{ko_text}' (fs={fs})")
 
-    # Run Quantitative Verification on all 20
     print("\nRunning Quantitative Verification across all 20 sprites...")
     for name, orig_img, fin_img, ja, ko, fs, layout in processed_rows:
         orig = np.array(orig_img)
         gen = np.array(Image.open(GEN_DIR / name))
         fin = np.array(fin_img)
 
-        # (a) Gen Alpha > 20
         gen_a_pct = np.mean(gen[:, :, 3] > 20) * 100
         orig_a_pct = np.mean(orig[:, :, 3] > 20) * 100
 
-        # (b) Residual Japanese text strictly inside original text bbox
         bx1, by1, bx2, by2, orig_th, _, _ = layout
         orig_crop = orig[by1:by2, bx1:bx2]
         fin_crop = fin[by1:by2, bx1:bx2]
@@ -413,7 +370,6 @@ def main():
         else:
             res_ja_pct = 0.0
 
-        # (c) Text Contrast: |L_text - L_bg|
         if is_transparent_label(name, orig_img):
             fin_text_lum = fin[fin[:, :, 3] > 100, :3].mean() if np.sum(fin[:, :, 3] > 100) else 0
             orig_text_lum = orig[orig[:, :, 3] > 100, :3].mean() if np.sum(orig[:, :, 3] > 100) else 0
@@ -435,7 +391,6 @@ def main():
             fin_b = fin_lum[~fin_t_mask & (fin[:, :, 3] > 100)].mean()
             contrast_ko = abs(fin_t - fin_b)
 
-        # Height ratio: actual rendered height vs original height
         lines = ko.split(' / ')
         f_weight = 900 if ('battle' in name or 'cre_label' in name or 'decision' in name) else 800
         sw = 2 if ('btn' in name or 'decision' in name) else 1
@@ -462,7 +417,6 @@ def main():
         })
         print(f"  {name:38} | h:{rendered_h:2d}px/{target_h:2d}px ({h_ratio_pct:4.1f}%) | (a) A>20: {gen_a_pct:5.1f}% | (b) Res JA: {res_ja_pct:5.2f}% | (c) Cont: {contrast_ko:5.1f} vs {contrast_orig:5.1f}")
 
-    # Generate 3x Magnified Comparison Sheets
     print("\nGenerating 3x Magnified Comparison Sheets for Human Verification...")
 
     per_sheet = 10

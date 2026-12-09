@@ -1,7 +1,3 @@
-"""Regression tests for v0.1.14 Brave Shift deck persistence and CPK TOC/GTOC uppercase sort repair.
-
-Run: PYTHONIOENCODING=utf-8 python -I -X utf8 build/test_v0114_fixes.py
-"""
 from __future__ import annotations
 
 import json
@@ -148,7 +144,6 @@ class BraveShiftPersistenceTests(unittest.TestCase):
         }))
         self.assertEqual(deck.get('brave_shift', {}).get(iid), 1)
 
-        # Save slot 0 with brave_shift=0, then load it
         save_req = {
             'b7Ay4Ju8': [{
                 'YLi31qam': '1', 'o0T4S52k': '0', 'G4L0YIB2': 'Saved',
@@ -174,7 +169,6 @@ class BraveShiftPersistenceTests(unittest.TestCase):
                           '2A6fYiEC': m_csv, 'w1JG7i9j': f'{iid}:1'}],
         }))
         spec = {'LhVz6aD2': [{}]}
-        # Unsaved slot 99 -> refusal returns spec unchanged
         ea.HANDLERS['Q7jV6pno'](spec, {'b7Ay4Ju8': [{'YLi31qam': '1', 'o0T4S52k': '99', 'r21y0YzS': str(deck['id']), 'xBi3L6yR': '1'}]})
         self.assertEqual(deck.get('brave_shift', {}).get(iid), 1)
 
@@ -236,7 +230,6 @@ class CpkTocSortTests(unittest.TestCase):
                         self.assertEqual(res1, 'sorted', f'{name} expected sorted, got {res1}')
                         new_bytes = cpk_path.read_bytes()
                         _verify_cpk_sorted_and_intact(self, old_bytes, new_bytes, name)
-                        # Idempotent on second run
                         self.assertEqual(jsp.fix_cpk_toc_sort(cpk_path), 'ok', f'{name} not idempotent')
                         checked.add(stem)
 

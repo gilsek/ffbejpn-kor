@@ -1,25 +1,3 @@
-"""Apply translations/unit-ko/fixes_b.json to the Korean unit-related masters.
-
-Target: build/out/ko_names/mst_ko/{F_UNIT_MST, F_UNIT_EXPLAIN_MST, F_UNIT_SUB_CATEGORY_MST,
-F_JOB_MST, F_ABILITY_MST, F_ABILITY_EXPLAIN_MST, F_LIMITBURST_MST}. Only the rows named in the
-fix file are re-encrypted; every other line stays byte-identical. Before overwriting, the target
-files are copied to build/out/ko_names/mst_ko.bak_unit_b/.
-
-The fix file entry holds {"jp", "ko_now", "ko"}: apply only when the pre-run value still equals ko_now
-(otherwise skip + warn), then verify the original JP value matches "jp" too. The pre-run value comes
-from mst_ko.bak_unit_b/<file> when that backup exists, so re-running after the fixes are already in
-mst_ko still matches ko_now; otherwise the live file is the base and is copied to the backup first
-(an existing backup is never overwritten).
-
-Built-in validation (after writing): every row of the 7 files is re-decrypted and JSON-parsed,
-the remaining kana/kanji count is measured, tag/＠ structure is compared with the JP original,
-and ASCII '"' / '\\' are counted. Report: build/out/ko_names/report_unit_fix_b.json
-
-ORDER: build/apply_ko_names.py, build/apply_ko_skills.py and build/ko_masters.py regenerate these files
-and drop the fixes, so run this LAST, after all three.
-
-usage: python -I -X utf8 build/fix_ko_unit_masters.py [--dry-run]
-"""
 import argparse, collections, json, re, shutil, sys, zipfile
 from pathlib import Path
 
@@ -49,7 +27,6 @@ TAG = re.compile(r'<[^<>]*>|\{[^}]*\}')
 
 
 def manifest():
-    """11.0.0 (JP) libgame.so table -> (token, key)."""
     with zipfile.ZipFile(APK) as z:
         native = z.read('lib/arm64-v8a/libgame.so')
     man = {}
@@ -94,9 +71,6 @@ def main():
             print('NO FILE', table, tok); continue
         src = next(ARCHIVE.glob(f'Ver*_{tok}.dat'), None)
         k16 = key16(key)
-        # The ko_now check needs the value before this script's first run. Once the fixes are in,
-        # mst_ko no longer equals ko_now, so re-runs read that state from the backup instead. A
-        # missing backup means the live file is still unpatched; it becomes the base and is copied.
         base_path = BAK / dst.name
         if not base_path.exists():
             base_path = dst
@@ -120,7 +94,7 @@ def main():
             modified = False
             for fld, d in fields.items():
                 if row.get(fld) == d['ko']:
-                    continue  # already applied
+                    continue
                 if base_row.get(fld) != d['ko_now']:
                     report['skipped'].append({'table': table, 'row_id': rid, 'field': fld,
                                               'reason': 'ko_now mismatch', 'base': base_row.get(fld),
@@ -153,7 +127,6 @@ def main():
                                     'fields_changed': dict(applied), 'total_rows': len(lines)}
         print(f'{table} ({dst.name}): {changed} rows changed {dict(applied)}')
 
-    # ---- validation on the effective files ------------------------------------
     for table in TABLES:
         if table not in man:
             continue

@@ -1,12 +1,3 @@
-"""Generate a standalone interactive GitHub Pages HTML gacha table viewer (`docs/gacha-table.html`).
-
-Reads:
-  - build/engine_overlay/gacha_authored.json
-  - build/engine_overlay/jp_unit_names_ko.json
-  - build/out/jp_offline/engine/static/mst_decoded/F_UNIT_MST.ndjson (optional, for JP names & stats)
-
-usage: python -I -X utf8 build/make_jp_gacha_page.py [--out PATH]
-"""
 from __future__ import annotations
 
 import argparse
@@ -80,7 +71,6 @@ DEFAULT_OUT = ROOT / 'docs/gacha-table.html'
 DEFAULT_MOTIONS_DIR = Path(os.environ.get('EXVKR_MOTIONS_DIR') or r'D:\Release\ffbejpn-kor\docs\motions')
 LOCAL_MOTION_RE = re.compile(r'^(\d+)_(1idle|standby|2move|3atk|magicatk|limitatk|win)\.webp$')
 
-# GL prefixes remapped in port_gl_units.py due to JP unit ID collisions.
 GL_PREFIX_REMAP = {
     '4010085': '4010201',
     '4010086': '4010202',
@@ -91,17 +81,12 @@ GL_PREFIX_REMAP = {
     '4010146': '4010207',
 }
 GL_REMAPPED_PREFIXES = set(GL_PREFIX_REMAP.values())
-# JP NV units whose root sprite/GIF in arandooku/ffbe-sprites is overwritten by GL 7★ Kaito/Godrea/Foo.
 COLLIDING_JP_SPRITE_UIDS = {'401008507', '401008607', '401008707'}
-# Remapped GL 5★ units whose non-colliding animated GIFs exist under original GL IDs.
 GIF_REMAP = {
     '401020105': '401008505',
     '401020205': '401008605',
     '401020305': '401008705',
 }
-# Ability icon files absent from lyrgard/ffbeEquip:
-# - ability_5000006.png is exported locally from GL release Ver167_item1_common.cpk
-# - ability_6000500.png (JP-only boost skill icon, 13 skills) falls back to ability_77.png
 LOCAL_ONLY_ABILITY_ICONS = {'ability_5000006.png'}
 ABILITY_ICON_FALLBACK = {'ability_6000500.png': 77}
 
@@ -748,7 +733,6 @@ def _load_vision_cards(gacha_uids: set[str], ko_map: dict[tuple[str, str, str], 
 
     ab_rows = _read_ndjson_subset(ABILITY_MST_PATH, 'Ga5V42LZ', needed_ab_ids)
     ab_exp_rows = _read_ndjson_subset(ABILITY_EXPLAIN_PATH, 'Ga5V42LZ', needed_ab_ids)
-    # In F_VISION_CARD_MST: em5hx4FX=HP, L0MX7edB=MP, o7Ynu1XP=ATK, 6tyb58Kc=DEF, Y9H6TWnv=MAG, sa8Ewx3H=SPR
     vc_stat_fields = (
         ('HP', 'em5hx4FX'), ('MP', 'L0MX7edB'), ('공격', 'o7Ynu1XP'),
         ('방어', '6tyb58Kc'), ('마력', 'Y9H6TWnv'), ('정신', 'sa8Ewx3H'),
@@ -806,7 +790,6 @@ def build_skills_payload(needed_series: set[str], ko_map: dict[tuple[str, str, s
                     needed_mg_ids.add(mid)
                     bucket.append([1, mid, rar, lv, nv, ex])
 
-    # Hidden / latent abilities (F_UNIT_SERIES_HIDDEN_SKILL_MST -> F_HIDDEN_SKILL_MST chain)
     if needed_series and HIDDEN_SKILL_LINK_PATH.is_file() and HIDDEN_SKILL_MST_PATH.is_file():
         hs_table: dict[str, dict] = {}
         with HIDDEN_SKILL_MST_PATH.open(encoding='utf-8') as fh:

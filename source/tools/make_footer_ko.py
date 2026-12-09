@@ -1,6 +1,3 @@
-"""홈 하단 6버튼(footer_btn_*_on/off, 영문판 영어 스프라이트): 제미나이로 영어 글자만 지우고 한글을 폰트로 그린다.
-원본 영어 글자 모양에 맞춤: 둥근 고딕 볼드(G마켓 산스 Bold, 배너와 같은 폰트), 흰 채움, 얇은 어두운 외곽선,
-오른쪽 아래 그림자; on 은 파란 광채를 더한다. 가운데 정렬, 영어 글자의 세로 중심, 6개 같은 크기."""
 import sys, io, base64
 from pathlib import Path
 import numpy as np
@@ -26,14 +23,14 @@ def erase(n, en):
     g = Image.open(io.BytesIO(base64.b64decode(u.split(',', 1)[1]))).convert('RGB').resize(s.size, Image.LANCZOS)
     oa = np.array(s); a = oa[..., 3:4]
     Image.fromarray(np.concatenate([np.where(a >= 200, np.array(g), oa[..., :3]), a], 2).astype('uint8'), 'RGBA').save(dst)
-def text_rows(n):                       # 영어 흰 글자(밝고 채도 낮은 픽셀)의 세로 범위
+def text_rows(n):
     o = np.array(Image.open(H / 'src' / n).convert('RGBA')).astype(int)
     w = (o[..., :3].min(2) > 215) & (o[..., 3] > 200); w[:55] = 0
     ys, xs = np.where(w); return xs.min(), ys.min(), xs.max(), ys.max()
 for n, en, ko, s in NAMES: erase(n, en)
 boxes = {n: text_rows(n) for n, *_ in NAMES}
-cy = 75.0                               # 세로 중심(사용자 요청 2026-11-10: 68.5 에서 내림)
-size = 19                              # 사용자 요청 2026-11-10: 25 가 너무 커서 줄임(「아이템」 폭 약 58px, 영어 글자 폭 53~80px 수준)
+cy = 75.0
+size = 19
 print('size', size, 'cy', cy, boxes)
 f = ImageFont.truetype(FONT, size)
 for n, en, ko, st in NAMES:
@@ -50,7 +47,7 @@ for n, en, ko, st in NAMES:
     layer = Image.new('RGBA', s.size, (0, 0, 0, 0))
     ImageDraw.Draw(layer).text(pos, ko, font=f, fill=(255, 255, 255, 255), stroke_width=2, stroke_fill=(25, 25, 30, 255))
     out.alpha_composite(layer)
-    a = np.maximum(np.array(s.getchannel('A')), np.array(out.getchannel('A')))   # 글자가 원래 투명한 곳에 걸치면 살린다
+    a = np.maximum(np.array(s.getchannel('A')), np.array(out.getchannel('A')))
     out.putalpha(Image.fromarray(a.astype('uint8'))); out.save(H / 'final' / n)
 S = 3; sheet = Image.new('RGB', (6 * (100 * S + 10) + 10, 4 * (100 * S + 10) + 10), (40, 40, 50))
 for i, (n, *_r) in enumerate(NAMES):

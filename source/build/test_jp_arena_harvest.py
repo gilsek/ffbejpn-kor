@@ -1,4 +1,3 @@
-"""Unit tests for v0.1.9 Arena overlay (jp_arena) and Exploration Harvest Points (jp_compat)."""
 import json
 import sys
 import types
@@ -10,7 +9,6 @@ ENGINE_APP = ROOT / 'build/out/ios_engine_runtime/app'
 OVERLAY_DIR = ROOT / 'build/engine_overlay'
 MST_DIR = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
 
-# Insert ENGINE_APP first, then OVERLAY_DIR so OVERLAY_DIR takes precedence at index 0.
 for p in (str(ENGINE_APP), str(OVERLAY_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)

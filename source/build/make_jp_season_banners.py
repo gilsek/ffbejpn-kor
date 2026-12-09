@@ -134,41 +134,33 @@ COLLAB_NAMES_KO = {
 }
 
 COLLAB_SERIES_ORDER = [
-    # 1. FF 외전 / 스퀘어 에닉스 FF 연관
     'WOFF',
     'FINAL FANTASY Record Keeper',
     'CRYSTAL DEFENDERS',
     'キングスナイト WoDD',
-    # 2. 드래곤 퀘스트 시리즈
     'DQXIS',
     'DQMSL',
     'ドラゴンクエスト ダイの大冒険',
     'ドラゴンクエスト列伝 ロトの紋章',
-    # 3. 성검전설 시리즈
     '聖剣伝説',
     '聖剣伝説2',
     '聖剣伝説3',
     '聖剣伝説LoM',
     '聖剣伝説 VoM',
-    # 4. 사가 시리즈
     'RomancingSa・Ga',
     'RomancingSa・Ga2',
     'RomancingSa・Ga3',
     'SaGa Frontier',
     'SaGa Frontier2',
     'ImperialSaGa',
-    # 5. 킹덤 하츠 시리즈
     'KH',
     'キングダム ハーツIII',
     'キングダム ハーツ ダーク ロード',
-    # 6. 브레이블리 시리즈
     'BRAVELYDEFAULT',
     'BRAVELYSECOND',
     'BRAVELYDEFAULTFE',
-    # 7. 니어 / 시노앨리스
     'NieR:Automata',
     'SINoALICE',
-    # 8. 스퀘어 에닉스 명작 RPG
     'ゼノギアス',
     'クロノ・クロス',
     'ヴァルキリープロファイル',
@@ -176,12 +168,10 @@ COLLAB_SERIES_ORDER = [
     'オクトパストラベラー',
     'アクトレイザー',
     'パラサイト・イヴ',
-    # 9. 만화 / 애니메이션 콜라보
     '鋼の錬金術師',
     '魔法陣グルグル',
     '南国少年パプワくん',
     'リコドキッ！',
-    # 10. 타사 게임 / 아티스트 콜라보
     'モンスターハンターエクスプロア',
     'ブレイブ フロンティア',
     'TERRA BATTLE',
@@ -192,14 +182,13 @@ COLLAB_SERIES_ORDER = [
 COLLAB_ORDER_MAP = {title: idx for idx, title in enumerate(COLLAB_SERIES_ORDER)}
 
 TIER_WEIGHTS = {
-    'low': 0.40,   # base ★3-★4 (plus ★1-★2 placed into low tier)
-    'mid': 0.30,   # base ★5 (plus ★6 placed into mid tier)
-    'high': 0.30,  # base ★7 (NV)
+    'low': 0.40,
+    'mid': 0.30,
+    'high': 0.30,
 }
 
 DEFAULT_JP_ART_TOP = 'gacha_20250630_allNVplus_11ren_top.png'
 
-# Regexes matching JP `gacha_<date>_<theme>_top.png` themes (excluding NOT_SUMMON).
 SERIES_ART_RX = {
     'FFBE': r'(?<![A-Z0-9])FFBE(?!幻|anniv)',
     'FFBE幻影戦争': r'WOTV',
@@ -505,8 +494,6 @@ def main():
             r = json.loads(line)
             engine_units[r['3HriTp6B']] = r
 
-    # Compute collab totals and canonical FF/collab title ids; FFBE splits into 13 thematic pools,
-    # non-FFBE series merge across seasons (with small spin-offs merged into main entries).
     collab_totals = collections.Counter()
     for rec in draft:
         if rec['group'] == 'collab':
@@ -634,8 +621,8 @@ def main():
 
     ffbe_keys = [(FFBE_TAB_GROUP, k) for k, _, _ in FFBE_THEMES if (FFBE_TAB_GROUP, k) in grouped]
     ff_series_sort_order = {
-        '11012': (10007, 1),  # CCFF7 directly after FFVII
-        '11004': (10010, 1),  # FFX-2 directly after FFX
+        '11012': (10007, 1),
+        '11004': (10010, 1),
     }
     ff_series_keys = sorted(
         (k for k in grouped if k[0] == FF_SERIES_TAB_GROUP),
@@ -742,7 +729,6 @@ def main():
                 )
                 used_default_art = False
             else:
-                # 상세 화면 무대 대표 유닛: NV 배너는 NV 전원을 세우고, NV가 없는 구 배너는 ★5(없으면 최고 등급)를 세운다.
                 top_rarity = max(int(p['rarity']) for p in pool)
                 floor = 7 if top_rarity == 7 else (5 if top_rarity >= 5 else top_rarity)
                 preview = [

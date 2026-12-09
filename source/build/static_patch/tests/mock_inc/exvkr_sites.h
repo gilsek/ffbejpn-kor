@@ -1,9 +1,3 @@
-// Host unit-test stub for the generated build/out/static_patch_<profile>/gen/exvkr_sites.h.
-//
-// The host tests include src/jp_ui_override.c + src/jp_ui_override_art.c directly and provide their own
-// EXVKR_ORIG_* values (0x1000u + n) so exvkr_call_orig_abs() can be faked without the real site table.
-// Only the handlers the tests drag in are declared; keep the values in sync with the #defines at the top of
-// tests/test_jp_ui_override_art.c.
 #pragma once
 
 #ifndef EXVKR_ORIG_uiovr_binder_find

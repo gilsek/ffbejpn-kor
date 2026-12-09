@@ -1,4 +1,3 @@
-"""장비·마테리아 이름의 ID 대응, 이름 외 필드 불변, 암호화 행을 검증한다."""
 import json
 import sys
 from pathlib import Path
@@ -12,7 +11,6 @@ from apply_ko_names import safe
 
 def main():
     if (ROOT / 'translations/items-ko/patches.json').exists():
-        # 설명·검색 필드와 JP 명칭 보정이 추가된 이후에는 확장된 계약으로 검증한다.
         from check_ko_items import main as check_items
         check_items()
         return

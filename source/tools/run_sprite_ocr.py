@@ -1,12 +1,3 @@
-"""Run Japanese OCR over build/out/sprite_work/in/*.png.
-
-Supports:
-- Per-file caching in build/out/sprite_work/cache/
-- Parallel chunks via --chunk-id and --num-chunks
-- Real-time progress reporting
-
-usage: python -u tools/run_sprite_ocr.py [--chunk-id 0] [--num-chunks 4] [--merge]
-"""
 import argparse
 import io
 import json
@@ -127,7 +118,6 @@ def merge_and_generate_ocr_json():
     glossary = load_glossary()
     all_files = sorted(IN_DIR.glob('*.png'))
 
-    # Collect cache
     ocr_results = {}
     missing_count = 0
     for f in all_files:
@@ -142,13 +132,11 @@ def merge_and_generate_ocr_json():
 
     items = []
     
-    # Track ja -> ko usage to enforce consistency
     ja_to_ko = dict(glossary)
     for spr_name, (ja, ko) in records_map.items():
         if ja not in ja_to_ko:
             ja_to_ko[ja] = ko
 
-    # Suffixes for paired buttons
     pair_suffixes = ['_on.png', '_off.png', '_s1.png', '_s2.png', '_1.png', '_2.png', '_3.png', '_press.png', '_selected.png', '_dis.png']
 
     for f in all_files:
@@ -159,7 +147,6 @@ def merge_and_generate_ocr_json():
         w = ocr_data.get('w', 0)
         h = ocr_data.get('h', 0)
 
-        # 1. Human ground truth
         if fname in records_map:
             ja, ko = records_map[fname]
             items.append({
@@ -170,7 +157,6 @@ def merge_and_generate_ocr_json():
             })
             continue
 
-        # 2. Check if OCR text has Japanese characters
         if not text:
             continue
         if NON_JP_RE.match(text):
@@ -178,7 +164,6 @@ def merge_and_generate_ocr_json():
         if not JP_CHAR_RE.search(text):
             continue
 
-        # If it's a known non-JP symbol or misrecognition (e.g. single weird kanji on an icon)
         uncertain = False
         if score < 0.65 or len(text) <= 1:
             uncertain = True
@@ -194,20 +179,16 @@ def merge_and_generate_ocr_json():
             'uncertain': uncertain
         })
 
-    # Consistency pass for paired sprites:
-    # If sprite A has ja/ko and sprite B is the companion button (e.g. button_1 and button_2), unify ja and ko
     item_by_name = {it['name']: it for it in items}
     for it in list(items):
         name = it['name']
         for sfx in pair_suffixes:
             if name.endswith(sfx):
                 base = name[:-len(sfx)]
-                # check companion suffixes
                 for other_sfx in pair_suffixes:
                     comp_name = base + other_sfx
                     if comp_name != name and comp_name in item_by_name:
                         comp = item_by_name[comp_name]
-                        # Propagate human-verified or known translation
                         if not it['uncertain'] and comp['uncertain']:
                             comp['ja'] = it['ja']
                             comp['ko'] = it['ko']
@@ -222,7 +203,6 @@ def merge_and_generate_ocr_json():
                             it['ko'] = comp['ko']
                 break
 
-    # Final sort
     items.sort(key=lambda x: x['name'])
     
     out_path = WORK_DIR / 'ocr.json'

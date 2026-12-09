@@ -1,20 +1,3 @@
-"""Build the JP offline summon list (user decisions 2026-11-08, docs/plans/2026-11-08-jp-gacha-seasons.md).
-
-  * Global banners released up to 2024-08-31 (Global service end): taken from the engine's own Global data
-    (catalogue / community / named / standard / authored), grouped later by the engine's gacha_archive seasons.
-  * JP banners from 2024-09-01: from the JP client's own banner art (build/jp_gacha_art.json, gacha_YYYYMMDD_*_top.png).
-  * Reruns (復刻 / reprint / rerun) are excluded. Exchange / crown / ticket / box / select / free banners are left out
-    (separate scope: tickets & exchange).
-  * Pool = the banner's ★5 and NV units only (one summonable form per unit family), all at the same rate, no guarantee.
-    Units must exist in BOTH the JP client (F_UNIT_MST) and the engine's unit table, or the engine cannot grant them.
-  * JP banners: the series comes from the image name (FFBE / FF5 / WOTV ...); NV-only banners (allNV, NV pickup ...) use
-    every NV unit. Banners whose series cannot be told are reported, not guessed.
-
-usage: python -I build/make_jp_banners.py [--out DIR]
-writes build/engine_overlay/gacha_authored.json (+ empty Global banner files, gacha_only.txt cleared),
-       build/engine_overlay/jp_banner_art.json  (Global art file -> device path, read by build/frida/jp_offline.js),
-       build/out/jp_offline/gacha/report.json   (counts, unmatched banners, dropped units).
-"""
 import copy, io, json, os, re, sys, zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -28,11 +11,8 @@ OVERLAY = ROOT / 'build/engine_overlay'
 REPORT = ROOT / 'build/out/jp_offline/gacha'
 GL_END = '2024-08-31'
 JP_FROM = '20240901'
-SEASON5 = '20241227'          # altema storykouryakuitiran-20949: 5th season added after the 2024-12-27 maintenance
-DEVICE_FILES = 'exvius/data/static'   # relative to /data/data/<pkg>/files
-# JP F_UNIT_MST id -> different character in the engine's Global F_UNIT_MST (name and stats both differ)
-# NOTE: Engine now uses JP F_UNIT_MST.ndjson; all former GL-conflict IDs (401008507 ヨシキリ,
-# 401008607 スターライトエレナ, 401008707 イバラ, 401014207/14307/14507/14607) are native JP NV units.
+SEASON5 = '20241227'
+DEVICE_FILES = 'exvius/data/static'
 ID_CONFLICT: set[str] = set()
 
 os.environ.update(GACHA_ONLY='all', GACHA_CAMPAIGN='all', GACHA_STANDARD='1', GACHA_CATALOGUE='1',
@@ -45,7 +25,7 @@ import decode_client_data as D  # noqa: E402
 RERUN = re.compile(r'復刻|reprint|rerun|re-run|encore', re.I)
 NOT_SUMMON = re.compile(r'exchange|crown|ticket|_box|box_|kakera|select|choice|free|stmogu|start_dash|item', re.I)
 VARIANT = re.compile(r'_(single|1500|11ren|22ren)$')
-JP_SERIES = [  # (regex on the image theme, JP F_GAME_TITLE_MST id) -- longest names first
+JP_SERIES = [
     (r'WOTV', '11010'), (r'FFBE', '11001'), (r'FF5', '10005'), (r'FF11', '10011'), (r'FF6', '10006'),
     (r'FF7', '10007'), (r'FF8', '10008'), (r'FF9', '10009'), (r'FF4', '10004'), (r'FF16', '10016'), (r'FF15', '10015'),
 ]
@@ -63,14 +43,11 @@ def jp_masters():
     return jp('F_UNIT_MST'), {r['tL6G9egd'] for r in jp('F_ITEM_MST')}, {r['2dfixko3'] for r in jp('F_IMPORTANT_ITEM_MST')}
 
 
-# Tables whose primary ids a reward can name (unit, item, equipment, materia, key item, esper, vision card, recipe ...).
 REWARD_TABLES = ('F_ITEM_MST', 'F_EQUIP_ITEM_MST', 'F_MATERIA_MST', 'F_IMPORTANT_ITEM_MST', 'F_UNIT_MST', 'F_BEAST_MST',
                  'F_VISION_CARD_MST', 'F_RECIPE_MST', 'F_EMBLEM_MST', 'F_TICKET_MST', 'F_ITEM_EXT_BEAST_MST')
 
 
 def jp_universe():
-    """Every primary id in the JP reward-capable tables (first column of each row). A reward/unit id outside this set
-    is Global-only: the JP client has no row for it (the 8th-anniversary ticket mail crashed the mail list, 2026-11-09)."""
     native = zipfile.ZipFile(OLD / 'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk').read('lib/arm64-v8a/libgame.so')
     man = {}
     for m in D.TRIPLET.finditer(native):
@@ -92,7 +69,6 @@ def jp_universe():
 
 
 def drop_gl_rewards(value, ok, dropped):
-    """Remove reward entries ({kind,id,...} or {reward:{kind,id}}) whose id the JP client does not have. In place."""
     if isinstance(value, dict):
         for v in value.values():
             drop_gl_rewards(v, ok, dropped)
@@ -107,7 +83,6 @@ def drop_gl_rewards(value, ok, dropped):
 
 
 def summonable(unit_ids, rarity_of):
-    """One form per unit family (id without its last digit): the lowest rarity that is >= 5."""
     best = {}
     for u in unit_ids:
         r = rarity_of.get(u)
@@ -125,9 +100,7 @@ def fair(units, rarity_of):
 
 
 def preview_unit(banner, keep, english_names, rarity_of):
-    """Match named featured families, in banner-name order; never substitute an unrelated unit."""
     community = banner.get('community') or {}
-    # the Global featured list as shipped (before Global-only units are filtered out of the field list)
     featured = [str(u) for u in banner.get('_featured_shipped', community.get('unit_ids')) or []]
     if isinstance(banner.get('pool'), dict):
         featured += [str(u) for tier in banner['pool'].get('tiers') or [] for u in tier.get('featured') or []]
@@ -143,14 +116,11 @@ def preview_unit(banner, keep, english_names, rarity_of):
 
 
 def lapis_price(draws):
-    """Play price (2026-11-17 user decision): single 50 lapis, 11-draw 500; other counts 50 per draw."""
     n = int(draws or 1)
     return 500 if n >= 11 else 50 * n
 
 
 def one_lapis(value, draws=1):
-    """Lapis price by draw count, including secondary offers and steps; other currencies are unchanged.
-    A cost dict takes the draws of the banner/offer/step that holds it. (Name kept: callers predate the price.)"""
     if isinstance(value, dict):
         d = value.get('draws', draws)
         return {k: (lapis_price(d) if k == 'amount' and value.get('kind') == 'lapis' else one_lapis(v, d))
@@ -161,8 +131,6 @@ def one_lapis(value, draws=1):
 
 
 def pool_units(pool, base_units):
-    """Unit ids a pool can give. A tier without a unit list means "every unit of that rarity" (engine-resolved);
-    expand it here to the JP-known units of that base rarity so nothing Global-only can be drawn."""
     if isinstance(pool, list):
         return [str(e['unit_id']) for e in pool if isinstance(e, dict) and e.get('unit_id')]
     if isinstance(pool, dict):
@@ -188,7 +156,6 @@ def png_dims(path):
 
 
 def art_index():
-    """basename -> (device-relative path, (w, h)|None) for every Global art file in the engine's static tree."""
     idx = {}
     dims = {}
     roots = [STATIC / 'cpk_extract', STATIC / 'gacha_community', STATIC / 'client/files']
@@ -219,9 +186,6 @@ def main():
     engine_units = {}
     for line in open(STATIC / 'mst_decoded/F_UNIT_MST.ndjson', encoding='utf-8'):
         r = json.loads(line); engine_units[r['3HriTp6B']] = r
-    # Not summonable (2026-11-09, docs/plans/2026-11-09-unit-id-mismatch.md):
-    #  * JP `A86KwrGh` = 0: NPC/guest rows (e.g. 100014905 Madam: all stats 0, no abilities, list icon falls back to Rain)
-    #  * ID_CONFLICT: the same id is a different character in JP and in the engine's Global table
     rarity_of = {r['3HriTp6B']: int(r['9fW0TePj']) for r in jp_units
                  if r['3HriTp6B'] in engine_units and str(r.get('9fW0TePj', '')).isdigit()
                  and str(r.get('A86KwrGh', '1')) != '0' and r['3HriTp6B'] not in ID_CONFLICT}
@@ -230,7 +194,7 @@ def main():
     for u, r in rarity_of.items():
         fam_min[u[:-1]] = min(r, fam_min.get(u[:-1], 99))
     base_units = {5: sorted(u for u, r in rarity_of.items() if r == 5 and fam_min[u[:-1]] == 5),
-                  7: sorted(u for u, r in rarity_of.items() if r == 7 and fam_min[u[:-1]] == 7)}   # 7 = NV
+                  7: sorted(u for u, r in rarity_of.items() if r == 7 and fam_min[u[:-1]] == 7)}
     report = {'dropped_units': Counter(), 'unmatched_jp': [], 'empty_pool': [], 'excluded_rerun': [],
               'excluded_not_summon': [], 'excluded_not_lapis': [], 'preview_audit': [],
               'dropped_field_units': Counter(), 'dropped_rewards': Counter()}
@@ -238,7 +202,7 @@ def main():
 
     def reward_ok(kind, rid):
         rid = str(rid)
-        if str(kind) == '10':                      # unit reward: must be grantable by the engine and drawable by JP
+        if str(kind) == '10':
             return rid in rarity_of or (rid in universe and rid in engine_units and rid not in ID_CONFLICT)
         return rid in universe
 
@@ -251,7 +215,7 @@ def main():
     for b in gl:
         bid = str(b['id'])
         if bid not in listed:
-            continue                                   # alias / duplicate the archive already collapses
+            continue
         rel = str((b.get('community') or {}).get('release') or b.get('release') or '')
         if rel and rel[:10] > GL_END:
             continue
@@ -264,12 +228,9 @@ def main():
         ok = (kind in ('lapis', 'friend_point', 'free') or (kind == 'item' and cid in jp_items)
               or (kind == 'important' and cid in jp_important)
               or (not kind and str(b.get('ticket_group_id') or '') == '10010'))
-        if not ok:     # a ticket / event currency the JP client does not know: cannot be shown or spent
+        if not ok:
             report['excluded_not_lapis'].append(f"{bid} {name} ({kind} {cid})"); continue
         b = copy.deepcopy(b)
-        # Global-only ids anywhere else in the banner (2026-11-09, docs/plans/2026-11-09-gl-jp-audit.md):
-        #  * community.unit_ids = the units posed on the detail field (GachaDetailMst t6aQ1voV)
-        #  * bonus / box / reward-pool rewards (granted by the summon itself)
         com = b.get('community')
         if isinstance(com, dict) and com.get('unit_ids'):
             before = [str(u) for u in com['unit_ids']]
@@ -304,8 +265,6 @@ def main():
                 b['secondary_offer'].pop('guarantee', None)
         has_preview = bool(b.get('preview_units') if 'preview_units' in b else (b.get('community') or {}).get('unit_ids'))
         if has_preview and not b.get('steps') and not b.get('boxes') and kind in ('lapis', 'free'):
-            # GachaPayDetailScene's detail slot (`gacha_pay_main_banner`) is 626x184 wide; swap tall 640x392 detail
-            # images for their wide variant (or list banner) when available so they are not pillarboxed or cropped.
             bart = b.get('art') or {}
             detail = str(bart.get('detail_banner') or '')
             dh = (img_dims.get(detail) or (0, 0))[1]
@@ -320,7 +279,6 @@ def main():
         out.append(b)
     n_gl = len(out)
 
-    # ---- JP banners from the JP client's own art ----
     art = json.loads((ROOT / 'build/jp_gacha_art.json').read_text(encoding='utf-8'))
     themes = {}
     for nm in sorted(art):
@@ -354,8 +312,6 @@ def main():
             wide_cands.extend([f'gacha_{date}_{th}_single.png', f'gacha_{date}_{th}_01.png'])
         wide_cands.append(f'gacha_{date}_{base}_01.png')
         if preview:
-            # GachaPayDetailScene has a 626x184 wide banner slot; prefer *_single / *_01 or fall back to *_top
-            # instead of bare gacha_<date>_<base>.png (which is often 640x392 for GachaDetailScene).
             detail = next((d for d in wide_cands if d in art), top)
         else:
             detail = next((d for d in [f'gacha_{date}_{base}.png'] + wide_cands if d in art), top)
@@ -373,13 +329,8 @@ def main():
         })
     n_jp = len(out) - n_gl
 
-    # ---- Global art the JP client has to be fed (not in the JP CPKs) ----
-    # The JP client only draws names its CRI file system finds, so each Global art file gets a STAND-IN: an existing
-    # JP CPK image this list never shows, with a byte size no other indexed image has. The banner is served under the
-    # stand-in name; build/frida/jp_offline.js swaps the decoded bytes for the Global PNG (matched by that size).
     sizes = Counter(v['size'] for v in art.values())
     used_jp = {(b.get('art') or {}).get(k) for b in out if b.get('source') == 'jp' for k in ('banner', 'detail_banner')}
-    # Only the gacha CPKs: the banner CPKs are not bound while the summon screen loads (run29: list stayed empty).
     pool = [n for n, v in sorted(art.items()) if sizes[v['size']] == 1 and n.endswith('.png') and n not in used_jp
             and v['cpk'].startswith('gacha') and re.match(r'gacha_\d{8}_', n)]
     standin, feed, missing = {}, {}, []
@@ -401,9 +352,6 @@ def main():
                 feed[sub] = {'path': idx[n], 'size': art[sub]['size'], 'global': n}
             a[key] = standin[n]
     subs = pool
-    # Event/gate tile art (event_<area>.png): the same size-keyed stand-in mechanism, registered by
-    # build/make_jp_event_art.py. Keep the entries when this script regenerates the map, or the gate rows
-    # would fall back to the dummy plate again (build/out/vortex_season/crash_analysis.md section 4).
     _event_map = ROOT / 'build/engine_overlay/jp_event_art.json'
     if _event_map.is_file():
         feed.update((json.loads(_event_map.read_text(encoding='utf-8')).get('art') or {}))
@@ -414,10 +362,8 @@ def main():
     (OVERLAY / 'gacha_authored.json').write_text(json.dumps(authored, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     empty = '{"banners": [], "campaigns": {}, "standard": []}\n'
     for f in ('gacha_catalogue.json', 'gacha_community.json', 'gacha_named.json', 'gacha_standard.json'):
-        (OVERLAY / f).write_text(empty, encoding='utf-8')    # everything now lives in gacha_authored.json
+        (OVERLAY / f).write_text(empty, encoding='utf-8')
     (OVERLAY / 'gacha_only.txt').write_text('', encoding='utf-8')
-    # Rewrite only `art`: the other top-level keys (stamp from build/make_jp_event_art.py, note, ...) must survive,
-    # or the engine table and the device table would lose their version match.
     art_path = OVERLAY / 'jp_banner_art.json'
     document = {'art': feed}
     if art_path.is_file():
@@ -443,8 +389,6 @@ def main():
 
 
 if __name__ == '__main__':
-    # --out DIR: write the overlay files and report.json to DIR instead (build/engine_overlay is baked into every
-    # APK build, so generate + validate elsewhere first, then copy in one go)
     if len(sys.argv) == 3 and sys.argv[1] == '--out':
         OVERLAY = REPORT = Path(sys.argv[2]).resolve()
     main()

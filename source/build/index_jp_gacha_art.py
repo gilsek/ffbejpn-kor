@@ -1,6 +1,3 @@
-"""Index the JP gacha/banner CPKs (names + extracted sizes) -> build/jp_gacha_art.json.
-usage: python -I build/index_jp_gacha_art.py <dir with gacha1..6.cpk, banner1/2.cpk>
-The CPKs are the ones the JP client reads from /data/local/tmp/ffbe/flat/ (pulled with adb)."""
 import io, json, sys
 from pathlib import Path
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')

@@ -1,4 +1,3 @@
-"""Download the complete public data release to PC with resume and SHA-256 checks."""
 import concurrent.futures
 import hashlib
 import json

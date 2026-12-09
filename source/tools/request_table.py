@@ -1,4 +1,3 @@
-"""Extract per-request wire parameters (request id, EncodeKey, url) from libgame.so getters (no execution)."""
 import re, struct, zipfile, json, sys
 from pathlib import Path
 def table(native):

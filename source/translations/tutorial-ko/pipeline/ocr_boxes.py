@@ -1,21 +1,3 @@
-"""튜토리얼 팝업 그림(640x755)에서 글자 줄 상자와 글자 획 마스크를 뽑는다 (2026-11-18).
-
-tools/ocr_text_mask.py의 PP-OCRv4 검출기(yaml 가짜 모듈 차단, det만 사용)와
-tools/lama_erase.py의 auto_mask(획 마스크)를 재사용한다. 인식(recognition)은 쓰지 않는다 —
-글자 판독은 다음 단계에서 Gemini가 한다.
-
-  python -I translations/tutorial-ko/pipeline/ocr_boxes.py --names a,b,c --out translations/tutorial-ko/work
-  python -I translations/tutorial-ko/pipeline/ocr_boxes.py --all --out translations/tutorial-ko/work
-
-출력 (--out 아래):
-  boxes/<name>.json  [{"id","x","y","w","h","score"}, ...]  위→아래, 왼→오 순 번호
-  masks/<name>.png   원본 크기 L모드, 흰색=글자 획(상자 안만), 3px 팽창
-  overlay/<name>.png 원본 위에 빨간 상자+번호 (다음 단계 Gemini에 보낼 그림)
-  ocr_notes.md       실행 기록(장별 상자 수, 제외한 오검출)
-
-검출은 2배 확대 후 좌표를 되돌린다(작은 UI 글자 보존). 그림 면적 30% 이상인 상자는
-오검출로 제외하고 ocr_notes.md에 남긴다.
-"""
 import argparse
 import json
 import re
@@ -28,21 +10,20 @@ import cv2
 import numpy as np
 from PIL import Image
 
-HERE = Path(__file__).resolve().parent            # translations/tutorial-ko/pipeline
-POPUP_DIR = HERE.parent / 'popup_dec'             # 입력 (수정 금지)
-PROJECT_ROOT = HERE.parents[2]                    # exvius-offline-ko
+HERE = Path(__file__).resolve().parent
+POPUP_DIR = HERE.parent / 'popup_dec'
+PROJECT_ROOT = HERE.parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / 'tools'))
 from ocr_text_mask import BG, detector            # noqa: E402  (yaml 차단 + TextDetector 설정)
 from lama_erase import auto_mask                  # noqa: E402
 
-SCALE = 2                                          # 작은 글자용 2배 확대 후 좌표 복원
-PAD = 16                                           # 가장자리 글자용 여백
-HUGE_FRAC = 0.30                                   # 그림 면적 30% 이상 상자는 오검출로 제외
-GROW = 3                                           # 획 마스크 팽창 px
+SCALE = 2
+PAD = 16
+HUGE_FRAC = 0.30
+GROW = 3
 
 
 def detect(det, img):
-    """rapidocr TextDetector.__call__와 같지만 elapse 대신 스코어를 남긴다."""
     h, w = img.shape[:2]
     det.preprocess_op = det.get_preprocess(max(h, w))
     pre = det.preprocess_op(img)
@@ -65,13 +46,11 @@ def detect(det, img):
 
 
 def composite(rgba):
-    """투명부를 BG색으로 깔고 RGB 배열로 만든다 (검출·오버레이 공용)."""
     a = rgba[:, :, 3:4].astype(np.float32) / 255.0
     return (rgba[:, :, :3] * a + np.array(BG, np.float32) * (1 - a)).astype(np.uint8)
 
 
 def quads_of(det, rgba):
-    """2배 확대 + pad 후 검출, 좌표를 원본 크기로 되돌린 [(quad, score), ...]."""
     comp = composite(rgba)
     h, w = comp.shape[:2]
     big = cv2.resize(comp, (w * SCALE, h * SCALE), interpolation=cv2.INTER_CUBIC)
@@ -83,20 +62,12 @@ def quads_of(det, rgba):
 
 
 def sort_lines(items):
-    """위→아래, 같은 줄은 왼→오.
-
-    상자 '중심 y'로 정렬한 뒤 중심이 기준 중심의 0.5*max(높이) 안에 드는 상자를 같은 줄로 묶는다.
-    - 기준(첫 상자)을 고정해 한 상자가 여러 줄을 잇는 연쇄 합병을 막는다(연쇄 합병은 y 역전의 원인).
-    - 겹침 기준 대신 중심 기준이므로, 높이가 큰 상자(40px) 옆의 짧은 글자 줄(560~565)이
-      그 큰 상자에 끌려 묶이지 않는다(tuto10000_1의 39px 역전).
-    줄은 중심 오름차순(생성 순서)으로, 줄 안은 x 오름차순으로 번호를 매긴다.
-    """
     keyed = sorted(items, key=lambda b: (b['y'] + b['h'] / 2, b['x']))
     lines = []
     for b in keyed:
         c = b['y'] + b['h'] / 2
         best, best_d = None, None
-        for ln in lines:                   # 가장 가까운 줄 하나에만 가입(먼 줄로 새는 것 방지)
+        for ln in lines:
             d = abs(c - ln['c'])
             if d <= 0.5 * max(ln['h'], b['h']) and (best_d is None or d < best_d):
                 best, best_d = ln, d
@@ -111,7 +82,6 @@ def sort_lines(items):
 
 
 def process(det, name, src, out_root):
-    """한 장 처리 → (통계 dict). 실패하면 'error' 키를 남긴다."""
     t0 = time.perf_counter()
     rgba = np.array(Image.open(src).convert('RGBA'))
     H, W = rgba.shape[:2]
@@ -128,7 +98,7 @@ def process(det, name, src, out_root):
         if bw <= 3 or bh <= 3:
             continue
         rec = {'x': x0, 'y': y0, 'w': bw, 'h': bh, 'score': round(s, 3)}
-        if bw * bh >= HUGE_FRAC * W * H:         # 그림 전체 30% 이상 → 오검출
+        if bw * bh >= HUGE_FRAC * W * H:
             rec['area_frac'] = round(bw * bh / (W * H), 3)
             dropped.append(rec)
             continue
@@ -144,7 +114,6 @@ def process(det, name, src, out_root):
     (bdir / f'{name}.json').write_text(
         json.dumps(boxes, ensure_ascii=False, indent=2), encoding='utf-8')
 
-    # 획 마스크: 원본 크기, 상자 안만, 3px 팽창
     region = np.zeros((H, W), np.uint8)
     for b in boxes:
         cv2.rectangle(region, (b['x'], b['y']), (b['x'] + b['w'] - 1, b['y'] + b['h'] - 1), 255, -1)
@@ -154,7 +123,6 @@ def process(det, name, src, out_root):
     mask = cv2.bitwise_and(cv2.dilate(text, ker), region)
     Image.fromarray(mask).save(mdir / f'{name}.png')
 
-    # 오버레이: 빨간 상자 + 번호
     ov = comp.copy()
     for b in boxes:
         cv2.rectangle(ov, (b['x'], b['y']), (b['x'] + b['w'] - 1, b['y'] + b['h'] - 1), (255, 0, 0), 2)
@@ -170,7 +138,6 @@ def process(det, name, src, out_root):
 
 
 def resolve_names(raw, missing_log):
-    """없는 이름은 같은 group의 첫 페이지로 바꾼다."""
     names = []
     for n in raw:
         if (POPUP_DIR / f'{n}.png').exists():
@@ -212,7 +179,7 @@ def main():
     for n in names:
         try:
             st = process(det, n, POPUP_DIR / f'{n}.png', a.out)
-        except Exception as e:                      # 한 장 실패가 전체를 멈추지 않게
+        except Exception as e:
             st = {'name': n, 'boxes': 0, 'excluded': [], 'sec': 0.0, 'error': repr(e)}
         stats.append(st)
         err = f" ERROR={st['error']}" if 'error' in st else ''

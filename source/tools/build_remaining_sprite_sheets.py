@@ -1,23 +1,4 @@
 #!/usr/bin/env python3
-"""Generate diagnostic and review contact sheets for all Korean/remaining UI sprites.
-
-Outputs (under build/out/button_sprites/sheets/):
-  13_two_line_and_equipfav_diagnosis.png
-      - Detailed pixel/layout diagnosis of middlebutton_label_equipfav.png (why it appears
-        horizontally squished and vertically separated in-game)
-      - All 15 two-line labels from Steps 1/2/4 + middleButton_label_delete.png case-collision check
-  14_remaining_pure_text_labels_p1..pN.png
-      - Remaining pure floating transparent text labels outside Steps 1~4
-        (sort_label_*, tabNavi_txt-*, pure A_label_overlay, non-catalog OCR unit/fellow labels)
-  15_bg_C_tab_buttons_all.png
-      - All 94 C_tab_button sprites (background-bearing tabs for image_gen)
-  16_bg_B_baked_buttons_all.png
-      - All 115 B_baked_button sprites (baked button+icon+text for image_gen)
-  17_bg_D_icon_menu_banners_p1..p2.png
-      - All 181 D_icon_menu_banner_btn sprites (icon+text/banner buttons for image_gen)
-  18_bg_A_plates_and_badges_p1..pN.png
-      - All 375 background/icon-bearing A_label_overlay sprites + 12 unpinned unit UI sprites
-"""
 
 from __future__ import annotations
 
@@ -52,14 +33,12 @@ KO_GAME_FONT = ROOT / "build/out/ko_font/ko_game_font.ttf"
 
 
 def load_cjk_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    """Load merged Hangul+JP font so JP kanji/kana and KO text both render without tofu boxes."""
     if KO_GAME_FONT.exists():
         return ImageFont.truetype(str(KO_GAME_FONT), size=size)
     return B.load_ui_font(size, bold=False)
 
 
 def load_lookups() -> tuple[list[dict], dict[str, dict], dict[str, dict], dict[str, dict], dict[str, dict]]:
-    """Load catalog, manifests, OCR, and unit review lookups."""
     catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
     cat_by_name = {r["name"]: r for r in catalog}
     manifest_raw = json.loads(LABELS_MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -72,7 +51,6 @@ def load_lookups() -> tuple[list[dict], dict[str, dict], dict[str, dict], dict[s
 
 
 def resolve_jp_image(name: str, cat_entry: dict | None = None) -> Image.Image | None:
-    """Resolve the untouched JP original PNG for a sprite name."""
     candidates: list[Path] = []
     if cat_entry and cat_entry.get("jp_orig_path"):
         candidates.append(ROOT / cat_entry["jp_orig_path"])
@@ -86,7 +64,6 @@ def resolve_jp_image(name: str, cat_entry: dict | None = None) -> Image.Image | 
 
 
 def resolve_cur_image(name: str, cat_entry: dict | None = None) -> tuple[Image.Image | None, str]:
-    """Resolve the latest current image on disk (labels/ takes precedence over snapshot current_path)."""
     lbl_p = LABELS_DIR / name
     if lbl_p.exists():
         return Image.open(lbl_p).convert("RGBA"), "labels/"
@@ -104,7 +81,6 @@ def resolve_texts(
     ocr_by_name: dict[str, dict],
     unit_rev: dict[str, dict],
 ) -> tuple[str, str]:
-    """Return (ja_text, ko_text) best guess from available dictionaries."""
     u = unit_rev.get(name, {})
     o = ocr_by_name.get(name, {})
     m = manifest.get(name, {}) if isinstance(manifest.get(name), dict) else {}
@@ -131,7 +107,6 @@ def resolve_texts(
 
 
 def get_step1_to_4_names(catalog: list[dict]) -> set[str]:
-    """Collect the exact set of 311 pure-text button labels unified in Steps 1~4."""
     s1 = {
         r["name"]
         for r in catalog
@@ -159,7 +134,6 @@ def get_step1_to_4_names(catalog: list[dict]) -> set[str]:
 
 
 def classify_has_bg_or_icon(name: str, jp_im: Image.Image) -> bool:
-    """Return True if sprite has an opaque plate, frame, or non-text icon requiring image_gen."""
     if (ERASED_DIR / name).exists() or (FINAL_LOCAL_DIR / name).exists():
         return True
     arr = np.array(jp_im)
@@ -174,7 +148,6 @@ def classify_has_bg_or_icon(name: str, jp_im: Image.Image) -> bool:
 
 
 def measure_ink_stats(im: Image.Image) -> tuple[int, int, int]:
-    """Return (ink_w, ink_h, max_vertical_gap_px) for alpha>40."""
     a = np.array(im.convert("RGBA"))[..., 3] > 40
     ys, xs = np.where(a)
     if len(ys) == 0:
@@ -188,34 +161,27 @@ def truncate_text(txt: str, max_chars: int = 34) -> str:
     return txt if len(txt) <= max_chars else txt[: max_chars - 1] + "…"
 
 
-# ---------------------------------------------------------------------------
-# Sheet 13: equipfav Diagnosis + All 15 Two-Line Labels + Case Collision
-# ---------------------------------------------------------------------------
 
 def build_sheet_13_diagnosis(
     cat_by_name: dict[str, dict],
     manifest: dict[str, dict],
 ) -> Path:
-    """Build diagnostic sheet explaining middlebutton_label_equipfav.png and all 15 2-line labels."""
     out_path = SHEETS_DIR / "13_two_line_and_equipfav_diagnosis.png"
     f_h1 = B.load_ui_font(20, bold=True)
     f_h2 = B.load_ui_font(15, bold=True)
     f_bd = B.load_ui_font(12, bold=True)
     f_sm = B.load_ui_font(11, bold=False)
 
-    # Top diagnostic block
     equip_base_p = ROOT / "build/out/button_sprites/jp_orig/B_baked_button/unit_equip_button1.png"
-    equip_base = Image.open(equip_base_p).convert("RGBA")  # 170x72
+    equip_base = Image.open(equip_base_p).convert("RGBA")
     jp_fav = resolve_jp_image("middlebutton_label_equipfav.png", cat_by_name.get("middlebutton_label_equipfav.png"))
     ko_fav = Image.open(LABELS_DIR / "middlebutton_label_equipfav.png").convert("RGBA")
 
-    # Simulate exact 118x52 layout node resize (layout_unit_detail_common.csv: 45,302,118,52)
     jp_fav_118 = jp_fav.resize((118, 52), Image.Resampling.LANCZOS)
     ko_fav_118 = ko_fav.resize((118, 52), Image.Resampling.LANCZOS)
     jp_comp_118 = B.composite_on_base(equip_base_p, jp_fav_118)
     ko_comp_118 = B.composite_on_base(equip_base_p, ko_fav_118)
 
-    # Collect all 15 two-line labels from Steps 1, 2, 4
     two_line_items: list[tuple[str, str, str]] = []
     for n, t in S1.TWO_LINE_KO.items():
         two_line_items.append(("Step1", n, t))
@@ -246,7 +212,6 @@ def build_sheet_13_diagnosis(
     draw.text((pad, pad), "13. 한국어 라벨 완성도 진단 — '즐겨찾기 / 장비' 뭉개짐 원인 & 2줄 라벨 15개 전수 점검", font=f_h1, fill=(244, 247, 252))
     draw.text((pad, pad + 30), "layout_unit_detail_common.csv 의 118x52 강제 가로 압축(71.1%) + base_ink_h=16px 고정 + mask.getbbox() 9px 줄간격 버그 재현", font=f_sm, fill=(172, 184, 204))
 
-    # Draw diagnosis card
     dy = pad + 60
     draw.rounded_rectangle((pad, dy, width - pad, dy + diag_h), radius=8, fill=(24, 28, 36), outline=(210, 150, 60), width=2)
     draw.text((pad + 14, dy + 10), "[핵심 원인] middlebutton_label_equipfav.png (166x52) 가 인게임 118x52 노드에서 가로 71.1%로 강제 압축됨", font=f_h2, fill=(255, 220, 120))
@@ -275,7 +240,6 @@ def build_sheet_13_diagnosis(
     for i, line in enumerate(diag_notes):
         draw.text((pad + 14, notes_y + i * 20), line, font=f_sm, fill=(226, 232, 242))
 
-    # Section 2: All 15 two-line labels
     sy = dy + diag_h + 14
     draw.text((pad, sy), "Step 1·2·4 의 2줄 라벨 15개 전수 점검 (JP 원본 vs 현재 labels/ vs 버튼 합성)", font=f_h2, fill=(140, 210, 255))
     gy = sy + 28
@@ -303,7 +267,6 @@ def build_sheet_13_diagnosis(
         for (x0, y0, bw, bh), im in zip(boxes, (jp_im, cur_im, comp_im)):
             B.paste_fit(canvas, im, (x0, y0, x0 + bw, y0 + bh), max_scale=1.25)
 
-    # Footer note: Windows case collision check
     fy = gy + n_rows * row_h + 10
     draw.rounded_rectangle((pad, fy, width - pad, fy + 50), radius=6, fill=(26, 32, 42), outline=(80, 120, 170))
     draw.text((pad + 12, fy + 8), "[파일명 대소문자 충돌 점검] middleButton_label_delete.png (common.cpk, 166x52) <-> middlebutton_label_delete.png (resources.cpk, 166x52)", font=f_bd, fill=(170, 225, 255))
@@ -313,9 +276,6 @@ def build_sheet_13_diagnosis(
     return out_path
 
 
-# ---------------------------------------------------------------------------
-# Generic Paginated Contact Sheet Renderer
-# ---------------------------------------------------------------------------
 
 def render_paginated_sheets(
     items: list[dict],
@@ -329,7 +289,6 @@ def render_paginated_sheets(
     show_cur: bool = True,
     card_width: int | None = None,
 ) -> list[Path]:
-    """Render items into one or more crisp PNG contact sheets under max_sheet_h."""
     if not items:
         return []
     f_h1 = B.load_ui_font(19, bold=True)
@@ -407,9 +366,6 @@ def render_paginated_sheets(
     return out_paths
 
 
-# ---------------------------------------------------------------------------
-# Main Grouping & Generation
-# ---------------------------------------------------------------------------
 
 def make_record(
     idx: int,
@@ -455,11 +411,9 @@ def main() -> int:
     catalog, cat_by_name, manifest, ocr_by_name, unit_rev = load_lookups()
     done_pure_311 = get_step1_to_4_names(catalog)
 
-    # 1. Sheet 13: Diagnosis
     s13_path = build_sheet_13_diagnosis(cat_by_name, manifest)
     print(f"Wrote {s13_path.name}")
 
-    # Partition remaining text-bearing catalog items
     rem_text = [
         r
         for r in catalog
@@ -485,17 +439,14 @@ def main() -> int:
         else:
             a_bg_items.append(r)
 
-    # Non-catalog OCR unit/fellow items (75 items)
     ocr_extra = [r for r in ocr_by_name.values() if r["name"] not in cat_by_name]
 
-    # Unpinned unit UI items outside catalog and manifest (12 items, e.g., unit_resist_normal '耐', unit_attack_normal '攻', unit_gachalabel_nvplus)
     rev_inv = json.loads(ACTUAL_UNIT_INV_PATH.read_text(encoding="utf-8"))["inventory"]
     unit_unpinned = [
         r for r in rev_inv
         if r["classification"] != "nontext_or_latin" and r["name"] not in manifest and r["name"] not in cat_by_name
     ]
 
-    # 2. Sheet 14: Remaining Pure Transparent Text Labels
     pure_records: list[dict] = []
     idx_counter = 1
     for r in sorted(sort_and_tab_items, key=lambda x: x["name"]):
@@ -519,7 +470,6 @@ def main() -> int:
     )
     print("Wrote Sheet 14:", [p.name for p in s14_paths])
 
-    # 3. Sheet 15: C_tab_button (94 items)
     c_records = [
         make_record(i + 1, r["name"], r, manifest, ocr_by_name, unit_rev)
         for i, r in enumerate(sorted(c_tab_items, key=lambda x: x["name"]))
@@ -536,7 +486,6 @@ def main() -> int:
     )
     print("Wrote Sheet 15:", [p.name for p in s15_paths])
 
-    # 4. Sheet 16: B_baked_button (115 items)
     b_records = [
         make_record(i + 1, r["name"], r, manifest, ocr_by_name, unit_rev)
         for i, r in enumerate(sorted(b_baked_items, key=lambda x: x["name"]))
@@ -553,7 +502,6 @@ def main() -> int:
     )
     print("Wrote Sheet 16:", [p.name for p in s16_paths])
 
-    # 5. Sheet 17: D_icon_menu_banner_btn (181 items)
     d_records = [
         make_record(i + 1, r["name"], r, manifest, ocr_by_name, unit_rev)
         for i, r in enumerate(sorted(d_icon_items, key=lambda x: x["name"]))
@@ -569,7 +517,6 @@ def main() -> int:
     )
     print("Wrote Sheet 17:", [p.name for p in s17_paths])
 
-    # 6. Sheet 18: Background-bearing A_label_overlay (375) + unpinned unit UI (12)
     a_bg_records: list[dict] = []
     bg_all_sorted = sorted(a_bg_items, key=lambda x: (1 if (x["w"] >= 400 or x["h"] >= 140) else 0, x["name"]))
     for i, r in enumerate(bg_all_sorted, 1):
@@ -590,7 +537,6 @@ def main() -> int:
         row_h=84,
         max_sheet_h=3750,
     )
-    # Render large/wide panels separately with taller rows, continuing page numbering
     start_p = len(s18_norm) + 1
     s18_large_tmp = render_paginated_sheets(
         large_bg_a,
