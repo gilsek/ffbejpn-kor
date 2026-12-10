@@ -55,7 +55,11 @@ class JpGlobalCleanupTests(unittest.TestCase):
         valid = json.loads((OVERLAY_DIR / 'jp_valid_ids.json').read_text(encoding='utf-8'))
         kinds = {str(k): set(map(str, v)) for k, v in valid['kinds'].items()}
         data = json.loads((OVERLAY_DIR / 'content/trust_exchange.json').read_text(encoding='utf-8'))
-        self.assertEqual(len(data['rows']), 8)
+        self.assertEqual(len(data['rows']), 7)
+        self.assertEqual(
+            [r for r in data['rows'] if '240000100' in str(r.get('7iJpH5zZ'))],
+            [],
+        )
         for r in data['rows']:
             parts = str(r['7iJpH5zZ']).split(':')
             self.assertIn(parts[0], kinds)

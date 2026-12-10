@@ -2513,26 +2513,26 @@ class TestV021GLFragmentTrialsAndShop(unittest.TestCase):
 
 
 class TestMasterCardShopAndSublimation(unittest.TestCase):
-    def test_01_trust_shop_sells_master_card_and_sublimation_consumes_it(self):
+    def test_01_raid_coin_shop_sells_master_card_and_sublimation_consumes_it(self):
         p = _fresh_player()
         details, products, offers = sc.catalogue()
-        trust = next(d for d in details if d['6uvHX2JG'] == '트러스트 코인 교환')
-        self.assertEqual(trust['0GgK6ytT'], '23:300')
+        raid = next(d for d in details if d['6uvHX2JG'] == '레이드 코인 교환소')
+        self.assertEqual(raid['0GgK6ytT'], '20:106301500')
         card = next(
             pr for pr in products
-            if pr['3X1gLufw'] == trust['3X1gLufw'] and pr['P4puB2ch'].startswith('20:240000100:')
+            if pr['3X1gLufw'] == raid['3X1gLufw'] and pr['P4puB2ch'].startswith('20:240000100:')
         )
         offer = offers[card['jPV7Xc4N']]
-        self.assertEqual(offer['price'], 3000)
+        self.assertEqual(offer['price'], 100)
         self.assertEqual(offer['limit'], 2147483647)
-        self.assertEqual(tuple(offer['cost']), (23, '300'))
+        self.assertEqual(tuple(offer['cost']), (20, '106301500'))
         self.assertEqual(offer['rewards'], [{'kind': 20, 'id': 240000100, 'count': 1}])
 
-        p.grant_item(23, 300, 10000)
+        p.grant_item(20, 106301500, 10000)
         out = sc.purchase({}, {'4mrD6JuA': [{'jPV7Xc4N': card['jPV7Xc4N'], 'Qy5EvcK1': '1'}]})
         self.assertIn('4owH1uT2', out)
         self.assertEqual(p.item_count(20, 240000100), 1)
-        self.assertEqual(p.item_count(23, 300), 7000)
+        self.assertEqual(p.item_count(20, 106301500), 9900)
 
         p.data['roster'].clear()
         unit = p.grant_unit('100046607')
@@ -3699,18 +3699,32 @@ class TestTrustShopNameAndMasterCardRow(unittest.TestCase):
                 if line.startswith('ITEM_EXCHANGE_SUBHEADER,')]
         self.assertEqual(rows, [['ITEM_EXCHANGE_SUBHEADER', '트러스트 상점', '']])
 
-    def test_02_master_card_is_listed_by_the_native_trust_exchange(self):
-        data = json.loads((OVERLAY_DIR / 'content' / 'trust_exchange.json').read_text(encoding='utf-8'))
-        cards = [row for row in data['rows']
-                 if str(row.get('7iJpH5zZ')) == '20:240000100:1']
+    def test_02_raid_coin_reply_carries_the_master_card(self):
+        out = sc.entry({}, {'hyKs6Sn9': [{'JV8AIH3n': '4'}]})
+        products = out.get('TPrh6Ay3') or []
+        cards = [row for row in products if str(row.get('P4puB2ch')) == '20:240000100:1']
         self.assertEqual(len(cards), 1)
-        card = cards[0]
-        self.assertEqual(str(card['Yc8Mm6y7']), '3000')
-        self.assertEqual(str(card['5Fix0IX9']), '1')
-        self.assertEqual(str(card['Hp54A9JM']), '-1')
-        self.assertEqual(str(card['T7aEx3Mj']), '마스터카드')
+        self.assertEqual(str(cards[0]['e4mG8jTc']), '100')
+        self.assertEqual(str(cards[0]['uYcL8IQ1']), '-1')
+        razors = [row for row in products if str(row.get('P4puB2ch')).startswith('10:902000505:')]
+        self.assertEqual(len(razors), 1)
+        self.assertEqual(str(razors[0]['e4mG8jTc']), '100')
         valid = json.loads((OVERLAY_DIR / 'jp_valid_ids.json').read_text(encoding='utf-8'))
         self.assertIn('240000100', valid['kinds']['20'])
+        self.assertIn('902000505', valid['kinds']['10'])
+
+    def test_03_trust_shop_and_native_exchange_no_longer_carry_it(self):
+        trust = sc.entry({}, {'hyKs6Sn9': [{'JV8AIH3n': '3'}]})
+        self.assertEqual(
+            [row for row in trust.get('TPrh6Ay3') or [] if '240000100' in str(row.get('P4puB2ch'))],
+            [],
+        )
+        data = json.loads((OVERLAY_DIR / 'content' / 'trust_exchange.json').read_text(encoding='utf-8'))
+        self.assertEqual(len(data['rows']), 7)
+        self.assertEqual(
+            [row for row in data['rows'] if '240000100' in str(row.get('7iJpH5zZ'))],
+            [],
+        )
 
 
 class TestHeroTowerReturnRules(unittest.TestCase):
