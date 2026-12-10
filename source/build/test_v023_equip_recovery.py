@@ -329,11 +329,17 @@ class TestEquipRecoverySources(unittest.TestCase):
                             for n in (self.state.dir / 'backups').glob('*.json')))
         self.assertIn('backup', report)
 
-    def test_15_unit_missing_from_the_roster_is_skipped(self):
+    def test_15_another_accounts_unit_is_never_a_candidate(self):
+        # M2: a request log / backup can name a unit this save does not hold (it belonged to another
+        # account served on the same device). That is reported, never adopted and then "skipped".
         data = _save([_unit(UID)])
         self.state.backup(_save([_unit(UID, _slots(s1=GEAR)), _unit(UID2, _slots(s1=GEAR2))]))
         self.assertEqual(self._run(data, _equips(GEAR, GEAR2)), 1)
-        self.assertIn('unit_missing', [s['reason'] for s in data['jp_equip_recovery']['skipped']])
+        reasons = [s['reason'] for s in data['jp_equip_recovery']['skipped']]
+        self.assertNotIn('unit_missing', reasons)
+        self.assertTrue([s for s in data['jp_equip_recovery']['sources']
+                         if s.get('kind') == 'backup' and s.get('foreign_units')])
+        self.assertEqual(data['roster'][0]['equipment']['1'], GEAR)
 
     def test_16_a_state_folder_with_only_campaign_json_still_recovers(self):
         # H1: the account panel/backup layout is created lazily; a player who never opened it still lost

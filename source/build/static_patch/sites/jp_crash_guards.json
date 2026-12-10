@@ -220,19 +220,5 @@
     "handler": "crash_guard_party_get_count",
     "symbol": "_ZN17BasePartyInfoList8getCountEv",
     "kind": "replace"
-  },
-  {
-    "kind": "patch",
-    "name": "shop_exchange_currency_item_guard",
-    "offset": "0x19273d8",
-    "expect": ["0xf9400008"],
-    "words": ["0xb4000960"]
-  },
-  {
-    "kind": "patch",
-    "name": "beast_mix_list_null_item_skip",
-    "offset": "0x1d5c744",
-    "expect": ["0x39442008"],
-    "words": ["0xb4fffe80"]
   }
 ]

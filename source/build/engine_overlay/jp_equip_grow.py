@@ -1357,7 +1357,55 @@ def _refuse_reply(eae, eam, ea, ps, spec, message: str) -> dict:
     )
 
 
-def _inspect_custom_state(ps, data) -> tuple[set[str], list[str], list[str]]:
+CUSTOM_QUARANTINE_KEY = 'custom_quarantine'
+
+
+def _custom_state_of(ps, cid_s: str, rec, equips: dict, cache: dict) -> tuple[str, str]:
+    """Classify one `exvius_equip_grow.custom` record.
+
+    'valid'    -- the master serves its base item and every learned ability: serve it.
+    'unloaded' -- the base row is missing from F_EQUIP_ITEM_MST: KEEP it (a crafted item is the player's
+                  data; a pack that lost a row must not delete it), exactly as before.
+    'bad'      -- unusable right now (id below the custom band, not an object, unknown ability id). The
+                  record is quarantined, never deleted, and returns when the master makes it valid again.
+    """
+    if not _is_custom_id(cid_s):
+        return 'bad', f'custom equip id {cid_s!r} is below {CUSTOM_OFFSET}'
+    if not isinstance(rec, dict):
+        return 'bad', f'custom equip {cid_s} is not an object'
+    base_id = str(rec.get('base_item_id') or '')
+    if not base_id or equips.get(base_id) is None:
+        allow_unloaded_gl = False
+        if _is_gl_equip_id(base_id):
+            if 'has_gl_equips' not in cache:
+                cache['has_gl_equips'] = any(_is_gl_equip_id(k) for k in equips)
+            allow_unloaded_gl = not cache['has_gl_equips']
+        if not allow_unloaded_gl:
+            return 'unloaded', f'base {base_id!r} is missing from F_EQUIP_ITEM_MST'
+    slots = parse_slots(rec.get('ex_learn', '')) + parse_slots(rec.get('before_ex_learn', ''))
+    if any(slots):
+        if 'abilities' not in cache:
+            cache['abilities'] = _ability_table(ps)
+        abilities = cache['abilities']
+        if abilities:
+            bad_ab = [a for a in slots if a and abilities.get(str(a)) is None]
+            if bad_ab:
+                return 'bad', f'custom equip {cid_s} names unknown ability id {bad_ab[0]}'
+    return 'valid', ''
+
+
+def _custom_validator(ps, equips: dict):
+    """`jp_equip_recover` rule: a custom record may be restored only when the live masters serve it."""
+    cache: dict = {}
+
+    def ok(cid_s, rec):
+        state, reason = _custom_state_of(ps, str(cid_s), rec, equips, cache)
+        return state == 'valid', reason
+
+    return ok
+
+
+def _inspect_custom_state(ps, data, reasons: dict | None = None) -> tuple[set[str], list[str], list[str]]:
     issues: list[str] = []
     valid_cids: set[str] = set()
     bad_cids: list[str] = []
@@ -1377,48 +1425,84 @@ def _inspect_custom_state(ps, data) -> tuple[set[str], list[str], list[str]]:
             if _is_custom_id(cid_s) and isinstance(rec, dict):
                 valid_cids.add(cid_s)
         return valid_cids, bad_cids, issues
-    abilities = None
-    has_gl_equips = None
+    cache: dict = {}
     for cid, rec in list(customs.items()):
         cid_s = str(cid)
-        if not _is_custom_id(cid_s):
-            issues.append(f'custom equip id {cid_s!r} is below {CUSTOM_OFFSET}')
+        state, reason = _custom_state_of(ps, cid_s, rec, equips, cache)
+        if state == 'bad':
+            issues.append(reason)
             bad_cids.append(cid_s)
-            continue
-        if not isinstance(rec, dict):
-            issues.append(f'custom equip {cid_s} is not an object')
-            bad_cids.append(cid_s)
-            continue
-        base_id = str(rec.get('base_item_id') or '')
-        if not base_id or equips.get(base_id) is None:
-            allow_unloaded_gl = False
-            if _is_gl_equip_id(base_id):
-                if has_gl_equips is None:
-                    has_gl_equips = any(_is_gl_equip_id(k) for k in equips)
-                allow_unloaded_gl = not has_gl_equips
-            if not allow_unloaded_gl:
-                # A crafted item is the player's data: a master that lost its base row must not delete it.
-                print(f'state: custom equip {cid_s} names base {base_id!r} that is missing from '
-                      f'F_EQUIP_ITEM_MST -- keeping it (pack may be incomplete)', flush=True)
-                valid_cids.add(cid_s)
-                continue
-        slots = parse_slots(rec.get('ex_learn', '')) + parse_slots(rec.get('before_ex_learn', ''))
-        bad_ab = []
-        if any(slots):
-            if abilities is None:
-                abilities = _ability_table(ps)
-            if abilities:
-                bad_ab = [a for a in slots if a and abilities.get(str(a)) is None]
-        if bad_ab:
-            issues.append(f'custom equip {cid_s} names unknown ability id {bad_ab[0]}')
-            bad_cids.append(cid_s)
-            continue
-        valid_cids.add(cid_s)
+            if reasons is not None:
+                reasons[cid_s] = reason
+        elif state == 'unloaded':
+            print(f'state: custom equip {cid_s}: {reason} -- keeping it (pack may be incomplete)', flush=True)
+            valid_cids.add(cid_s)
+        else:
+            valid_cids.add(cid_s)
     if isinstance(eg, dict) and isinstance(eg.get('run'), dict):
         run_cid = str(eg['run'].get('custom_id') or '')
         if run_cid not in valid_cids:
             issues.append(f'active equip grow run references missing custom equip {run_cid!r}')
     return valid_cids, bad_cids, issues
+
+
+def _quarantine_customs(data: dict, bad_cids, reasons: dict) -> int:
+    """Park unusable custom definitions instead of deleting them (a hotfix must never destroy player data).
+
+    The definition is kept verbatim under `exvius_equip_grow.custom_quarantine`; a slot that still wears
+    it is quarantined by the ordinary equipment pass (`jp_orphan_equipment`), so both come back together
+    once the base/ability master serves the record again (`_restore_quarantined_customs`).
+    """
+    eg = data.get('exvius_equip_grow') if isinstance(data, dict) else None
+    customs = eg.get('custom') if isinstance(eg, dict) else None
+    if not isinstance(customs, dict) or not bad_cids:
+        return 0
+    quarantine = eg.get(CUSTOM_QUARANTINE_KEY)
+    if not isinstance(quarantine, dict):
+        quarantine = eg[CUSTOM_QUARANTINE_KEY] = {}
+    moved = 0
+    for cid in bad_cids:
+        rec = customs.pop(cid, None)
+        if not isinstance(rec, dict):
+            continue
+        quarantine[str(cid)] = {
+            'rec': rec,
+            'reason': str(reasons.get(cid) or 'invalid custom equip'),
+            'at': int(time.time()),
+        }
+        moved += 1
+        print(f'state: quarantined custom equip {cid!r} (kept, not deleted): {reasons.get(cid) or ""}', flush=True)
+    return moved
+
+
+def _restore_quarantined_customs(ps, data: dict) -> int:
+    """Put a quarantined custom definition back once the live masters can serve it again."""
+    eg = data.get('exvius_equip_grow') if isinstance(data, dict) else None
+    quarantine = eg.get(CUSTOM_QUARANTINE_KEY) if isinstance(eg, dict) else None
+    if not isinstance(quarantine, dict) or not quarantine:
+        return 0
+    equips = _equip_table(ps)
+    if not equips:
+        return 0                      # a half-applied pack cannot judge: keep everything quarantined
+    customs = eg.get('custom')
+    if not isinstance(customs, dict):
+        customs = eg['custom'] = {}
+    cache: dict = {}
+    restored = 0
+    for cid, entry in list(quarantine.items()):
+        rec = entry.get('rec') if isinstance(entry, dict) else entry
+        if not isinstance(rec, dict):
+            continue
+        state, _reason = _custom_state_of(ps, str(cid), rec, equips, cache)
+        if state == 'bad':
+            continue                  # only a record the masters call unusable stays parked
+        customs[str(cid)] = rec
+        quarantine.pop(cid, None)
+        restored += 1
+        print(f'state: restored quarantined custom equip {cid} (base {rec.get("base_item_id")})', flush=True)
+    if not quarantine:
+        eg.pop(CUSTOM_QUARANTINE_KEY, None)
+    return restored
 
 
 _TLS = threading.local()
@@ -1849,14 +1933,14 @@ def install_preload() -> None:
         if not isinstance(out, dict):
             return out
         migrate_legacy_custom_ids(out)
-        valid_cids, bad_cids, _ = _inspect_custom_state(ps, out)
+        # A custom definition is player data. park what cannot be served right now instead of deleting it,
+        # and put back anything an earlier build quarantined once the masters can serve it again.
+        _restore_quarantined_customs(ps, out)
+        reasons: dict[str, str] = {}
+        valid_cids, bad_cids, _ = _inspect_custom_state(ps, out, reasons=reasons)
+        _quarantine_customs(out, bad_cids, reasons)
         eg = out.get('exvius_equip_grow')
         if isinstance(eg, dict):
-            customs = eg.get('custom')
-            if isinstance(customs, dict) and bad_cids:
-                for bad in bad_cids:
-                    customs.pop(bad, None)
-                    print(f'state: dropped invalid custom equip {bad!r} from exvius_equip_grow.custom', flush=True)
             if isinstance(eg.get('run'), dict) and str(eg['run'].get('custom_id') or '') not in valid_cids:
                 print(f'state: cleared broken active equip_grow run referencing {eg["run"].get("custom_id")!r}', flush=True)
                 eg['run'] = None
@@ -1875,7 +1959,8 @@ def install_preload() -> None:
                 try:
                     import jp_equip_recover as _jp_equip_recover
                     if _jp_equip_recover.is_active_state_file(load_path):
-                        _jp_equip_recover.run(out, equips, valid_cids, state_file=load_path)
+                        _jp_equip_recover.run(out, equips, valid_cids, state_file=load_path,
+                                              custom_ok=_custom_validator(ps, equips))
                 except Exception as exc:  # noqa: BLE001 - a repair attempt must never block the boot
                     print(f'state: equip recovery unavailable ({exc!r})', flush=True)
             # A missing master row is an incomplete data pack, NOT save corruption. Put back anything a
@@ -1940,6 +2025,9 @@ def install_preload() -> None:
                      if int(n) > int(owned_after.get(iid, 0))}
             for iid, n in _quarantined_owners(out.get(ORPHAN_EQUIP_KEY)).items():
                 floor[iid] = max(int(floor.get(iid, 0)), int(n))
+            # A custom equip id is not a bag item: the floor rule (and its inventory row) only exists for
+            # real equipment. Keeping a crafted id in `inventory.equipment` would serve a ghost row.
+            floor = {iid: n for iid, n in floor.items() if n > 0 and not _is_custom_id(iid)}
             ensure_equipment_floor(out, floor)
         if not getattr(_TLS, 'raw_missing_vcs', False):
             scrub_unowned_vision_cards(out)

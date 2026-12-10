@@ -43,8 +43,15 @@ ACCIDENT_UTC = datetime(2026, 12, 9, 15, 45, 30, tzinfo=timezone.utc)
 ACCIDENT_MARGIN = timedelta(hours=14)
 EQUIP_ID_MIN = 1_100_000_021
 EQUIP_ID_MAX = 1_100_000_841
+CUSTOM_OFFSET = 1_520_000_000
 RECOVERY_KEY = 'jp_equip_recovery'
-RECOVERY_VERSION = 2
+RECOVERY_VERSION = 3
+#: `_normalise` parks a crafted item it cannot serve here instead of deleting it; recovery must not
+#: resurrect a definition the engine already knows about.
+CUSTOM_QUARANTINE_KEY = 'custom_quarantine'
+CUSTOM_KEY = 'custom'
+ORPHAN_EQUIP_KEY = 'jp_orphan_equipment'
+MAX_RESTORED_CUSTOMS = 40
 FIELDS = ('equipment', 'shift_equipment')
 UNIT_EQUIP_WIRE = '93Y6evuT'
 UNIT_EQUIP_REQUEST = 'pB3st6Tg'
@@ -52,7 +59,7 @@ UNIT_EQUIP_ROWS = 'Er92Kdhm'
 REPORT_DIRNAME = 'recovery'
 #: Deep-copied before the rewrite. Only these four blocks are mutated; the rest of the save (progress
 #: sets, quests, beast data, ...) is shared read-only, which keeps the boot pass off the big structures.
-CLONE_KEYS = ('roster', 'party', 'exvius_party_register', 'inventory')
+CLONE_KEYS = ('roster', 'party', 'exvius_party_register', 'inventory', 'exvius_equip_grow')
 BOOT_BUDGET_SECONDS = 3.0
 MAX_REQUESTS_FILES = 4000
 MAX_REQUESTS_RECORDS = 200
@@ -156,10 +163,25 @@ def _mtime(path: str) -> datetime | None:
         return None
 
 
-def _id_ok(iid, equips: dict) -> bool:
-    """Hotfix band AND a row in the master served right now -- otherwise `load()` refuses to serve."""
+def _is_custom_id(value) -> bool:
+    """A crafted `equip grow` item id (never a row in `F_EQUIP_ITEM_MST`)."""
+    text = str(value or '')
+    return text.isascii() and text.isdigit() and int(text) >= CUSTOM_OFFSET
+
+
+def _id_ok(iid, equips: dict, customs=None) -> bool:
+    """Served right now: hotfix band in the master, or a crafted item the save owns.
+
+    `customs` holds the crafted ids currently defined in `exvius_equip_grow.custom` (including the ones
+    this pass just restored). A crafted id has no master row -- it is served from the definition -- so the
+    band rule must not reject it.
+    """
     text = str(iid or '')
-    if not text.isdigit() or not EQUIP_ID_MIN <= int(text) <= EQUIP_ID_MAX:
+    if not text.isdigit():
+        return False
+    if customs and text in customs:
+        return True
+    if not EQUIP_ID_MIN <= int(text) <= EQUIP_ID_MAX:
         return False
     return equips.get(text) is not None
 
@@ -343,19 +365,28 @@ def _name_before_accident(name: str) -> bool:
     return stamp <= cutoff
 
 
-def _candidates(state_dir: str, data, equips: dict, deadline: float):
+def _candidates(state_dir: str, data, equips: dict, deadline: float, customs=None):
     """Newest pre-accident evidence per (unit, field, slot); first source to speak for a slot wins.
 
     Returns `{'cands', 'sources', 'observed', 'truncated', 'blocked'}`. `truncated` says the boot budget
     cut the scan short (a later boot can still find more); `blocked` holds the in-band ids the sources name
     but the served master has no row for, which is a hole in the data pack rather than bad evidence.
+    `customs` are the crafted item ids the save defines (restored by this pass included): a slot that wore
+    one is a valid candidate even though the master never carries that id.
     """
-    found = {'cands': {}, 'sources': [], 'observed': {}, 'truncated': False, 'blocked': set()}
+    found = {'cands': {}, 'sources': [], 'observed': {}, 'truncated': False, 'blocked': set(),
+             'foreign': 0}
     cands, sources, observed = found['cands'], found['sources'], found['observed']
     if not isinstance(data, dict):
         return found
     needed = {(uid, field, slot) for uid, field, slot, val in _iter_equipment(data)
               if val in ('', '0')}
+    # M2: the request log is shared by every account this device ever served, so a unit id can belong
+    # to someone else. Only a unit the roster holds right now can be repaired (the party register and
+    # the decks are copies of roster units, never new ones), so any other id is not evidence here.
+    roster_uids = {str(unit.get('instance_id') or '') for unit in (data.get('roster') or [])
+                   if isinstance(unit, dict)}
+    roster_uids.discard('')
 
     def see(snapshot):
         for iid, n in _holdings(snapshot).items():
@@ -365,7 +396,11 @@ def _candidates(state_dir: str, data, equips: dict, deadline: float):
         key = (str(uid or ''), str(field or ''), str(slot or ''))
         if not all(key) or key[1] not in FIELDS or key in cands:
             return False
-        if not _id_ok(iid, equips):
+        if key[0] not in roster_uids:
+            # Another account's unit (a request log outlives an account switch): never a candidate.
+            found['foreign'] += 1
+            return False
+        if not _id_ok(iid, equips, customs):
             text = str(iid or '')
             # An id inside the band the hotfix owns, with no master row: the pack is missing it. Remember it
             # so the caller can refuse to spend the one-shot flag on an incomplete master.
@@ -428,8 +463,12 @@ def _candidates(state_dir: str, data, equips: dict, deadline: float):
                             'skipped': 'account_mismatch'})
             continue
         see(snapshot)
+        before_foreign = found['foreign']
         taken = adopt_save(snapshot, 'backup:' + name)
-        sources.append({'kind': 'backup', 'file': name, 'mtime': _iso(when), 'adopted': taken})
+        entry = {'kind': 'backup', 'file': name, 'mtime': _iso(when), 'adopted': taken}
+        if found['foreign'] > before_foreign:
+            entry['foreign_units'] = found['foreign'] - before_foreign
+        sources.append(entry)
 
     # 2. the active account's own copy, when it predates the accident.
     index = _read_json(os.path.join(state_dir, 'accounts', 'index.json'))
@@ -441,12 +480,15 @@ def _candidates(state_dir: str, data, equips: dict, deadline: float):
             snapshot = _read_json(path)
             taken = 0
             entry = {'kind': 'account', 'file': active_id, 'mtime': _iso(when), 'adopted': 0}
+            before_foreign = found['foreign']
             if isinstance(snapshot, dict) and _same_account(snapshot, data):
                 see(snapshot)
                 taken = adopt_save(snapshot, 'account:' + active_id)
             elif isinstance(snapshot, dict):
                 entry['skipped'] = 'account_mismatch'
             entry['adopted'] = taken
+            if found['foreign'] > before_foreign:
+                entry['foreign_units'] = found['foreign'] - before_foreign
             sources.append(entry)
 
     # 3. UnitEquip requests logged before the accident, newest first, under a byte/time budget.
@@ -455,6 +497,8 @@ def _candidates(state_dir: str, data, equips: dict, deadline: float):
         found['truncated'] = True
     if taken is not None:
         entry = {'kind': 'requests', 'adopted': taken}
+        if found['foreign']:
+            entry['foreign_units'] = found['foreign']
         if truncated:
             entry['truncated'] = True
         sources.append(entry)
@@ -470,6 +514,109 @@ def _candidates(state_dir: str, data, equips: dict, deadline: float):
                     if iid not in ('', '0') and add(uid, field, slot, iid, 'party_register'):
                         taken += 1
     sources.append({'kind': 'party_register', 'adopted': taken})
+    return found
+
+
+def _iter_customs(snapshot):
+    """`(cid, rec)` for every crafted item a save (or a backup) defines."""
+    eg = snapshot.get('exvius_equip_grow') if isinstance(snapshot, dict) else None
+    customs = eg.get(CUSTOM_KEY) if isinstance(eg, dict) else None
+    for cid, rec in (customs or {}).items() if isinstance(customs, dict) else ():
+        yield str(cid), rec
+
+
+def _default_custom_ok(equips: dict):
+    """The live-master rule without the engine: the base item must be served right now."""
+    def ok(cid_s, rec):
+        if not _is_custom_id(cid_s):
+            return False, 'not_a_custom_id'
+        if not isinstance(rec, dict):
+            return False, 'not_an_object'
+        base_id = str(rec.get('base_item_id') or '')
+        if not base_id or equips.get(base_id) is None:
+            return False, 'base_missing:%s' % (base_id or '?')
+        return True, ''
+    return ok
+
+
+def _collect_customs(state_dir: str, data, equips: dict, custom_ok, deadline: float):
+    """Crafted-item definitions the save lost, rebuilt from pre-accident evidence.
+
+    Hotfix2 deleted every definition it could not resolve (`_normalise` popped it) and emptied the slots
+    that wore it. A backup/account copy taken before the accident still carries `exvius_equip_grow.custom`,
+    so the base item and the chosen abilities come back verbatim. A record the live masters cannot serve
+    yet is parked in `custom_quarantine` (the engine's own revive path) instead of being dropped.
+
+    Returns `{'customs': {cid: {'rec', 'source'}}, 'rejected': {cid: {...}}, 'sources': [...],
+    'truncated': bool}`.
+    """
+    found = {'customs': {}, 'rejected': {}, 'sources': [], 'truncated': False}
+    customs = found['customs']
+    known = {cid for cid, _rec in _iter_customs(data)}
+    eg = data.get('exvius_equip_grow') if isinstance(data, dict) else None
+    quarantine = eg.get(CUSTOM_QUARANTINE_KEY) if isinstance(eg, dict) else None
+    if isinstance(quarantine, dict):
+        known.update(str(cid) for cid in quarantine)
+
+    def consider(cid, rec, source):
+        cid = str(cid or '')
+        if not cid or cid in known:
+            return 0
+        known.add(cid)
+        ok, reason = custom_ok(cid, rec)
+        if not ok:
+            found['rejected'][cid] = {'rec': rec, 'reason': reason, 'source': source}
+            return 0
+        customs[cid] = {'rec': rec, 'source': source}
+        return 1
+
+    def adopt(snapshot, label):
+        return sum(consider(cid, rec, label) for cid, rec in _iter_customs(snapshot))
+
+    backups_dir = os.path.join(state_dir, 'backups')
+    try:
+        names = sorted(os.listdir(backups_dir), reverse=True)
+    except OSError:
+        names = []
+    tried = read_bytes = 0
+    for name in names:
+        if len(customs) >= MAX_RESTORED_CUSTOMS:
+            break
+        if not (name.startswith('campaign-') and name.endswith('.json')):
+            continue
+        if tried >= MAX_BACKUP_FILES or read_bytes >= MAX_BACKUP_BYTES:
+            break
+        if time.monotonic() > deadline:
+            found['truncated'] = True
+            break
+        path = os.path.join(backups_dir, name)
+        when = _mtime(path)
+        if when is None or when >= ACCIDENT_UTC:
+            continue
+        try:
+            read_bytes += int(os.path.getsize(path))
+        except OSError:
+            continue
+        tried += 1
+        snapshot = _read_json(path)
+        if not isinstance(snapshot, dict) or not _same_account(snapshot, data):
+            continue
+        taken = adopt(snapshot, 'backup:' + name)
+        if taken:
+            found['sources'].append({'kind': 'backup', 'file': name, 'mtime': _iso(when), 'customs': taken})
+
+    index = _read_json(os.path.join(state_dir, 'accounts', 'index.json'))
+    active_id = str((index or {}).get('active_id') or '') if isinstance(index, dict) else ''
+    if active_id:
+        path = os.path.join(state_dir, 'accounts', active_id, 'campaign.json')
+        when = _mtime(path)
+        if os.path.isfile(path) and when is not None and when < ACCIDENT_UTC:
+            snapshot = _read_json(path)
+            if isinstance(snapshot, dict) and _same_account(snapshot, data):
+                taken = adopt(snapshot, 'account:' + active_id)
+                if taken:
+                    found['sources'].append({'kind': 'account', 'file': active_id, 'mtime': _iso(when),
+                                             'customs': taken})
     return found
 
 
@@ -597,7 +744,7 @@ def _sync_faces(data, uid: str, field: str, slot: str, iid: str) -> list:
     return filled
 
 
-def _apply(data, cands: dict, equips: dict, caps: dict):
+def _apply(data, cands: dict, equips: dict, caps: dict, customs=None):
     """Apply the candidates to a copy of the writable blocks.
 
     Returns `(work, restored, skipped, synced)`. `synced` holds the slots this run only repaired on the
@@ -629,7 +776,7 @@ def _apply(data, cands: dict, equips: dict, caps: dict):
             # still says '0' brings the empty slot back at the next party load. Copy the value the player
             # ALREADY has -- never the candidate, which would change what is worn. The wire string stays
             # client-owned (plan §2.3); only the server-side loadout/deck faces are written.
-            if _id_ok(current, equips):
+            if _id_ok(current, equips, customs):
                 synced.append({'unit': uid, 'field': field, 'slot': slot, 'id': current,
                                'faces': _sync_faces(work, uid, field, slot, current)})
             skipped.append({'unit': uid, 'field': field, 'slot': slot, 'id': iid,
@@ -652,11 +799,13 @@ def _apply(data, cands: dict, equips: dict, caps: dict):
                          'source': cand['source'], 'faces': _sync_faces(work, uid, field, slot, iid)})
     if not restored:
         return work, [], skipped, synced
-    ensure_equipment_floor(work, dict(Counter(rec['id'] for rec in restored)))
+    # A crafted item is not a bag item: the inventory floor only exists for master equipment.
+    ensure_equipment_floor(work, {iid: n for iid, n in Counter(rec['id'] for rec in restored).items()
+                                  if not (customs and iid in customs)})
     return work, restored, skipped, synced
 
 
-def _verify(work, restored, equips: dict, caps: dict) -> list:
+def _verify(work, restored, equips: dict, caps: dict, customs=None) -> list:
     """Re-read every slot this run wrote; any mismatch rejects the whole change."""
     problems = []
     if not isinstance(work, dict):
@@ -665,7 +814,7 @@ def _verify(work, restored, equips: dict, caps: dict) -> list:
               for unit in (work.get('roster') or []) if isinstance(unit, dict)}
     for rec in restored:
         iid = rec['id']
-        if not _id_ok(iid, equips):
+        if not _id_ok(iid, equips, customs):
             problems.append('master_missing:%s' % (iid,))
         unit = roster.get(rec['unit'])
         if not isinstance(unit, dict) or rec['field'] not in unit:
@@ -679,9 +828,31 @@ def _verify(work, restored, equips: dict, caps: dict) -> list:
             problems.append('quantity_cap:%s' % (iid,))
     bag = _bag_owners(work)
     for iid, n in Counter(rec['id'] for rec in restored).items():
+        if customs and iid in customs:
+            continue                  # crafted items are served from their definition, not the bag
         if int(bag.get(iid, 0)) < int(n):
             problems.append('floor_missing:%s' % (iid,))
+    problems.extend(_custom_share_problems(work, customs, [rec['id'] for rec in restored]))
     return problems
+
+
+def _custom_share_problems(work, customs, ids=None) -> list:
+    """M1: one crafted object is one object -- no more than one roster unit may wear it.
+
+    The roster is the owner count (`_roster_owners` takes one unit's normal/shift faces as one copy);
+    the party register and the decks are copies of the same unit, so counting them would duplicate.
+    """
+    if not customs:
+        return []
+    worn = _roster_owners(work)
+    out = []
+    for iid in (customs if ids is None else ids):
+        iid = str(iid)
+        if iid not in customs:
+            continue
+        if int(worn.get(iid, 0)) > 1:
+            out.append('custom_shared:%s' % (iid,))
+    return out
 
 
 def _backup_pre_recovery(state_dir: str, state_file: str = '') -> str:
@@ -721,14 +892,17 @@ def _write_report(state_dir: str, now: datetime, report: dict) -> str:
 
 
 def run(data, equips: dict, valid_cids=None, *, state_file: str = '', now=None,
-        band_min=None) -> int:
-    """Recover empty slots once per save. Returns the number of restored slots; never raises.
+        band_min=None, custom_ok=None) -> int:
+    """Recover empty slots and lost crafted items once per save; never raises.
 
-    `band_min` is the band-coverage floor the master must reach (`EQUIP_BAND_MIN_ROWS` by default); the unit
-    tests set it to 0 for their two-row toy masters.
+    Returns the number of restored slots. `band_min` is the band-coverage floor the master must reach
+    (`EQUIP_BAND_MIN_ROWS` by default); the unit tests set it to 0 for their two-row toy masters.
+    `custom_ok(cid, rec) -> (ok, reason)` is the engine's live-master rule for a crafted item; without it a
+    conservative rule (base item served right now) is used.
     """
     try:
-        return _run(data, equips, valid_cids, state_file=state_file, now=now, band_min=band_min)
+        return _run(data, equips, valid_cids, state_file=state_file, now=now, band_min=band_min,
+                    custom_ok=custom_ok)
     except Exception as exc:  # noqa: BLE001 - a recovery attempt must never block the boot
         print('state: equip recovery aborted (%r)' % (exc,), flush=True)
         return 0
@@ -738,14 +912,90 @@ def _record(data, block: dict) -> None:
     data[RECOVERY_KEY] = block
 
 
-def _run(data, equips: dict, valid_cids, *, state_file: str = '', now=None, band_min=None) -> int:
+def _apply_customs(work: dict, found: dict, now_ts: int) -> tuple[list, bool]:
+    """Write the crafted definitions a pass rebuilt; park what the masters cannot serve yet.
+
+    Returns `(restored, parked)`. `parked` is True when a rejected definition was moved into
+    `exvius_equip_grow.custom_quarantine`, which the engine revives on a later boot once the base/ability
+    master carries it again -- a definition is never dropped.
+    """
+    customs_new = found.get('customs') or {}
+    rejected = found.get('rejected') or {}
+    if not customs_new and not rejected:
+        return [], False
+    eg = work.get('exvius_equip_grow')
+    if not isinstance(eg, dict):
+        eg = work['exvius_equip_grow'] = {}
+    customs = eg.get(CUSTOM_KEY)
+    if not isinstance(customs, dict):
+        customs = eg[CUSTOM_KEY] = {}
+    restored = []
+    for cid, item in customs_new.items():
+        rec = copy.deepcopy(item.get('rec'))
+        if not isinstance(rec, dict):
+            continue
+        customs[cid] = rec
+        restored.append({'custom': cid, 'base': str(rec.get('base_item_id') or ''),
+                         'abilities': str(rec.get('ex_learn') or ''), 'source': item.get('source')})
+    parked = False
+    if rejected:
+        quarantine = eg.get(CUSTOM_QUARANTINE_KEY)
+        if not isinstance(quarantine, dict):
+            quarantine = eg[CUSTOM_QUARANTINE_KEY] = {}
+        for cid, item in rejected.items():
+            if cid in customs or cid in quarantine:
+                continue
+            rec = copy.deepcopy(item.get('rec'))
+            if not isinstance(rec, dict):
+                continue
+            quarantine[cid] = {'rec': rec, 'reason': str(item.get('reason') or ''), 'at': now_ts,
+                               'source': str(item.get('source') or '')}
+            parked = True
+            print('state: custom equip %s kept in quarantine (%s) -- not deleted'
+                  % (cid, item.get('reason')), flush=True)
+    return restored, parked
+
+
+def _has_custom_evidence(data) -> bool:
+    """Cheap: does this save show that a crafted item ever existed?
+
+    Without any trace (no `custom_seq`, no definition, no crafted id in a slot or in `jp_orphan_equipment`)
+    there is nothing to look for, so the pass must not pay a backup scan (and must not spend a budget).
+    """
+    if not isinstance(data, dict):
+        return False
+    eg = data.get('exvius_equip_grow')
+    if isinstance(eg, dict):
+        if eg.get(CUSTOM_KEY) or eg.get(CUSTOM_QUARANTINE_KEY):
+            return True
+        if isinstance(eg.get('run'), dict):
+            return True
+        try:
+            if int(eg.get('custom_seq') or 0) > 0:
+                return True
+        except (TypeError, ValueError):
+            pass
+    for _uid, _field, _slot, val in _iter_equipment(data):
+        if _is_custom_id(val):
+            return True
+    for rec in data.get(ORPHAN_EQUIP_KEY) or []:
+        if isinstance(rec, dict) and _is_custom_id(rec.get('id')):
+            return True
+    return False
+
+
+def _run(data, equips: dict, valid_cids, *, state_file: str = '', now=None, band_min=None,
+         custom_ok=None) -> int:
     if not isinstance(data, dict):
         return 0
     flag = data.get(RECOVERY_KEY)
     flag = flag if isinstance(flag, dict) else {}
-    if flag.get('ran_at'):
+    slots_done = bool(flag.get('ran_at'))
+    custom_done = bool(flag.get('custom_ran_at'))
+    if slots_done and custom_done:
         return 0
     attempts = int(flag.get('attempts') or 0)
+    custom_attempts = int(flag.get('custom_attempts') or 0)
     timeout = time.monotonic() + BOOT_BUDGET_SECONDS
     now = now or datetime.now(timezone.utc)
     state_file = state_file or _state_file()
@@ -757,8 +1007,8 @@ def _run(data, equips: dict, valid_cids, *, state_file: str = '', now=None, band
         return 0
     state_dir = _jp_state_dir(state_file)
     report = {'version': RECOVERY_VERSION, 'accident': _iso(ACCIDENT_UTC), 'ran_at': _iso(now),
-              'restored': [], 'skipped': [], 'sources': [], 'state_dir': state_dir,
-              'state_file': state_file}
+              'restored': [], 'custom_restored': [], 'skipped': [], 'sources': [],
+              'state_dir': state_dir, 'state_file': state_file}
     if not state_dir:
         print('state: equip recovery skipped -- not an app state folder (no campaign.json next to %s)'
               % (state_file or '<STATE_FILE unset>',), flush=True)
@@ -780,33 +1030,62 @@ def _run(data, equips: dict, valid_cids, *, state_file: str = '', now=None, band
             report['report'] = _write_report(state_dir, now, report)
         return 0
 
-    if not empty:
-        _record(data, {'version': RECOVERY_VERSION, 'ran_at': _iso(now),
-                       'restored': [], 'skipped': [], 'sources': []})
-        return 0
+    # Everything is applied to a clone: a failed pass must not touch the save (custom definitions included).
+    work = _clone(data)
+    sources: list = []
+    restored_customs: list = []
+    parked_customs = False
+    custom_truncated = False
+    custom_scan = not custom_done and _has_custom_evidence(data)
+    if custom_scan:
+        found_customs = _collect_customs(state_dir, data, equips,
+                                         custom_ok or _default_custom_ok(equips), timeout)
+        custom_truncated = bool(found_customs['truncated'])
+        sources.extend(found_customs['sources'])
+        restored_customs, parked_customs = _apply_customs(work, found_customs, int(time.time()))
+        for rec in restored_customs:
+            print('state: recovered custom equip %s (base %s, abilities %r) from %s'
+                  % (rec['custom'], rec['base'], rec['abilities'], rec['source']), flush=True)
+    customs = {cid for cid, _rec in _iter_customs(work)}
 
-    holdings = _holdings(data)
-    found = _candidates(state_dir, data, equips, timeout)
-    cands, sources = found['cands'], found['sources']
+    cands: dict = {}
+    caps: dict = {}
+    restored: list = []
+    skipped: list = []
+    synced: list = []
+    truncated = False
+    blocked: list = []
+    notes: list = []
+    # A hotfix2-flagged save already had its slot pass; it still needs the slots that wore a crafted item
+    # this run just brought back, and the backup/request evidence names them.
+    if empty and (not slots_done or restored_customs):
+        holdings = _holdings(data)
+        found = _candidates(state_dir, work, equips, timeout, customs=customs)
+        cands = found['cands']
+        sources.extend(found['sources'])
+        truncated = bool(found['truncated'])
+        blocked = sorted(found['blocked'])
+        if blocked:
+            # An in-band id the (row-complete) master does not ship: the band is 821 ids and the good pack
+            # carries 586, so evidence from another data revision can name one the pack never has. The
+            # candidates that ARE served still get applied; only the flag is withheld so a pack that gains
+            # the row is retried -- with the attempt counter as the stop (M-1), because otherwise every boot
+            # would pay the scan for an id that will never exist.
+            print('state: equip recovery partial -- master lacks in-band %s'
+                  % (', '.join(blocked[:8]),), flush=True)
+            notes.append({'reason': 'masters_incomplete', 'detail': 'master lacks ' + ','.join(blocked[:8])})
+        for iid in {cand['id'] for cand in cands.values()}:
+            if iid in customs:
+                # M1: a crafted object cannot be worn twice. The budget is what is left after the
+                # copies the current save already wears (roster units only, never its copies).
+                caps[iid] = max(0, 1 - int(_roster_owners(work).get(iid, 0)))
+            else:
+                caps[iid] = max(1, int(found['observed'].get(iid, 0)), int(holdings.get(iid, 0)))
+        # M-1: a spent budget must not throw away candidates already found. One slot restored now is one
+        # slot the player gets back; the scan may simply have more to add on a later boot.
+        if cands:
+            work, restored, skipped, synced = _apply(work, cands, equips, caps, customs=customs)
     report['sources'] = sources
-    truncated = bool(found['truncated'])
-    blocked = sorted(found['blocked'])
-    notes = []
-    if blocked:
-        # An in-band id the (row-complete) master does not ship: the band is 821 ids and the good pack
-        # carries 586, so evidence from another data revision can name one the pack never has. The
-        # candidates that ARE served still get applied; only the flag is withheld so a pack that gains the
-        # row is retried -- with the attempt counter as the stop (M-1), because otherwise every boot would
-        # pay the scan for an id that will never exist.
-        print('state: equip recovery partial -- master lacks in-band %s'
-              % (', '.join(blocked[:8]),), flush=True)
-        notes.append({'reason': 'masters_incomplete', 'detail': 'master lacks ' + ','.join(blocked[:8])})
-
-    caps = {iid: max(1, int(found['observed'].get(iid, 0)), int(holdings.get(iid, 0)))
-            for iid in {cand['id'] for cand in cands.values()}}
-    # M-1: a spent budget must not throw away candidates already found. One slot restored now is one slot
-    # the player gets back; the scan may simply have more to add on a later boot.
-    work, restored, skipped, synced = _apply(data, cands, equips, caps) if cands else (data, [], [], [])
     report['skipped'] = notes + skipped
     if synced:
         report['synced'] = synced
@@ -815,7 +1094,7 @@ def _run(data, equips: dict, valid_cids, *, state_file: str = '', now=None, band
                 print('state: re-synced equipment %s for unit %s %s[%s] on %s'
                       % (rec['id'], rec['unit'], rec['field'], rec['slot'], ', '.join(rec['faces'])),
                       flush=True)
-    problems = _verify(work, restored, equips, caps) if restored else []
+    problems = _verify(work, restored, equips, caps, customs=customs) if restored else []
     if problems:
         print('state: equip recovery rejected (%s) -- save left untouched' % (', '.join(problems),),
               flush=True)
@@ -824,8 +1103,38 @@ def _run(data, equips: dict, valid_cids, *, state_file: str = '', now=None, band
         return 0
 
     block = {'version': RECOVERY_VERSION, 'restored': restored[:MAX_SAVE_ENTRIES],
+             'custom_restored': restored_customs[:MAX_SAVE_ENTRIES],
              'skipped': skipped[:MAX_SAVE_ENTRIES], 'sources': sources}
-    if truncated or blocked:
+    if not custom_done:
+        if not custom_scan:
+            # No crafted item ever existed here: nothing to scan, mark the phase and move on.
+            block['custom_ran_at'] = _iso(now)
+            block['custom_attempts'] = custom_attempts
+        elif custom_truncated:
+            custom_attempts += 1
+            block['custom_attempts'] = custom_attempts
+            if custom_attempts >= BOOT_ATTEMPTS_MAX:
+                block['custom_ran_at'] = _iso(now)
+                print('state: custom equip recovery stopped retrying -- time budget (%d boot(s))'
+                      % (custom_attempts,), flush=True)
+            else:
+                print('state: custom equip recovery partial -- time budget (attempt %d/%d), a later boot '
+                      'continues' % (custom_attempts, BOOT_ATTEMPTS_MAX), flush=True)
+        else:
+            block['custom_ran_at'] = _iso(now)
+            block['custom_attempts'] = custom_attempts
+    else:
+        block['custom_ran_at'] = flag.get('custom_ran_at')
+        if flag.get('custom_attempts') is not None:
+            block['custom_attempts'] = flag['custom_attempts']
+
+    if slots_done:
+        block['ran_at'] = flag.get('ran_at')
+        block['attempts'] = attempts
+    elif not empty or (not truncated and not blocked):
+        block['ran_at'] = _iso(now)
+        block['attempts'] = attempts
+    else:
         # M-1: something kept the pass from finishing (the evidence scan ran out of the boot budget, or the
         # master lacks an in-band id). Keep what was applied, count the attempt, and let a later boot
         # continue -- but only BOOT_ATTEMPTS_MAX times, so a save that can never finish stops paying 3 s
@@ -840,24 +1149,28 @@ def _run(data, equips: dict, valid_cids, *, state_file: str = '', now=None, band
         else:
             print('state: equip recovery partial -- %s (attempt %d/%d), a later boot continues'
                   % (block['reason'], attempts, BOOT_ATTEMPTS_MAX), flush=True)
-    else:
-        block['ran_at'] = _iso(now)
-        block['attempts'] = attempts
 
     if restored:
         for rec in restored:
             print('state: recovered equipment %s for unit %s %s[%s] from %s'
                   % (rec['id'], rec['unit'], rec['field'], rec['slot'], rec['source']), flush=True)
+    if restored or restored_customs or parked_customs:
         report['backup'] = _backup_pre_recovery(state_dir, state_file)
-        report['restored'] = restored
-    if restored or synced:
+    report['restored'] = restored
+    report['custom_restored'] = restored_customs
+
+    if restored or synced or restored_customs or parked_customs:
         work[RECOVERY_KEY] = block
         data.clear()
         data.update(work)
     else:
         _record(data, block)
+    if valid_cids is not None and restored_customs:
+        # The engine's caller uses this set for the orphan-equipment pass and the coherence check: a crafted
+        # item this pass brought back must be a known id there, or its slot would be emptied again.
+        valid_cids.update(rec['custom'] for rec in restored_customs)
 
-    if report['restored'] or report['skipped'] or synced:
+    if report['restored'] or report['skipped'] or synced or restored_customs or parked_customs:
         report['report'] = _write_report(state_dir, now, report)
     if report['restored']:
         print('state: equip recovery restored %d slot(s)' % (len(report['restored']),), flush=True)

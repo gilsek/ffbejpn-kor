@@ -407,14 +407,6 @@ KNOWN_IOS_OFFSET_SKIPS = {
         'iOS BattleUnit::getTotalStatusResistDeath (0x100581974) delegates to getEquipStatusResistDeath '
         '(0x1005819bc); both read the +0x16e equip-mst resist through the single EquipItemMst::getStatusResistDeath '
         'accessor (0x10013e22c) guarded by crash_guard_bu_resist_death_equip',
-    'patch:jp_crash_guards.json:shop_exchange_currency_item_guard':
-        'iOS binary keeps no symbol for ShopExchangeItemListScene::updateCurrencyItem/refreshDispList, so the '
-        'Android +0x68 tbz/cbz site has no anchor; the replacement cbz is PC-relative and its iOS imm19 cannot be '
-        'derived without the verified site. Android-only guard',
-    'patch:jp_crash_guards.json:beast_mix_list_null_item_skip':
-        'iOS binary keeps no symbol for UserItemInfoList::getListAtBeastMix, so the Android +0x90 ldrb loop site '
-        'has no anchor; the replacement cbz is PC-relative and its iOS imm19 cannot be derived without the verified '
-        'site. Android-only guard',
 }
 
 

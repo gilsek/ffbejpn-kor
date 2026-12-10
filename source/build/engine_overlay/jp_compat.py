@@ -3625,6 +3625,84 @@ def install_skill_names(server):
 _SHOP_TOP_BANNER_BIDS = ('49901', '49919', '80254', '80255', '80256', '80258', '80159', '80157')
 VIP_DETAIL_ID = '850001000'
 
+# v0.2.3-hotfix3: only consumable stock stays unlimited. The pot/door list is the
+# same 999 whitelist the static patch uses (build/static_patch/src/jp_qol.c).
+POT_DOOR_UNIT_IDS = frozenset({
+    905000102, 905000103, 905000104,
+    903001101, 903001102, 903001201, 903001202, 903001301, 903001302,
+    903001401, 903001402, 903001501, 903001502, 903001601, 903001602,
+})
+# F_ITEM_MST series that hold enhancement/awakening stock (Alcryst/Milcryst/Purecryst,
+# Forticite, awakening orbs, NV awakening pearls), never event currency or gear.
+CONSUMABLE_ITEM_SERIES = ('2020', '2700', '2710', '2800', '2920', '2930')
+ESPER_ORE_RANGE = (106210200, 106211000)
+_POT_DOOR_UNIT_IDS_STR = frozenset(str(i) for i in POT_DOOR_UNIT_IDS)
+_CONSUMABLE_REWARD_CACHE = {}
+
+
+def _exchange_reward_is_consumable(kind, iid):
+    """One judgement for every exchange surface (catalogue, medal, Trust Coin).
+
+    kind 10: F_UNIT_MST 2odVXyT8 == '1' marks EXP/Trust/LB enhancement units
+             (pots, doors, metal cactuars, moogles); the pot/door 999 whitelist
+             is accepted as a second, static source of truth.
+    kind 20: F_ITEM_MST use type 2odVXyT8 in 1..3 (recovery/status/revive),
+             the enhancement item series, esper ore, and crystal-category items.
+    Everything else is not consumable and keeps its original limit.
+    """
+    try:
+        kind, iid = int(kind), str(iid)
+    except (TypeError, ValueError):
+        return False
+    key = (kind, iid)
+    cached = _CONSUMABLE_REWARD_CACHE.get(key)
+    if cached is not None:
+        return cached
+    result = False
+    try:
+        import exvius_actions_shops as sh
+        if kind == 10:
+            row = sh._table('F_UNIT_MST', '3HriTp6B').get(iid)
+            result = iid in _POT_DOOR_UNIT_IDS_STR or bool(
+                row and str(row.get('2odVXyT8') or '') == '1')
+        elif kind == 20:
+            if iid.isdigit():
+                number = int(iid)
+                if ESPER_ORE_RANGE[0] <= number <= ESPER_ORE_RANGE[1]:
+                    result = True
+            if not result:
+                result = iid.startswith(CONSUMABLE_ITEM_SERIES)
+            if not result:
+                row = sh._table('F_ITEM_MST', 'tL6G9egd').get(iid)
+                if row:
+                    if str(row.get('2odVXyT8') or '') in ('1', '2', '3'):
+                        result = True
+                    else:
+                        name = str(row.get('G4L0YIB2') or '')
+                        result = (str(row.get('H27Vr9UD') or '') == '2'
+                                  and ('Crystal' in name or 'クリスタル' in name))
+    except Exception:
+        result = False
+    _CONSUMABLE_REWARD_CACHE[key] = result
+    return result
+
+
+def _exchange_rewards_are_consumable(rewards):
+    """A product stays unlimited only when every reward is consumable stock."""
+    rows = list(rewards or ())
+    return bool(rows) and all(
+        isinstance(r, dict) and _exchange_reward_is_consumable(r.get('kind'), r.get('id'))
+        for r in rows)
+
+
+def _exchange_reward_text_is_consumable(text):
+    try:
+        from exvius_rewards import parse
+        rewards = parse(text)
+    except Exception:
+        return False
+    return _exchange_rewards_are_consumable(rewards)
+
 
 def install_shop(server):
     import json as _json, os, shutil as _sh
@@ -3996,10 +4074,19 @@ def install_shop(server):
                  ', '.join('%s(%d)' % (d['3X1gLufw'], sum(1 for p in frag_p if p['3X1gLufw'] == d['3X1gLufw'])) for d in frag_d),
                  len(did_to_bid), len(all_d), vc_lv_fixed),
               flush=True)
-        for offer in kept_offers.values():
-            offer['limit'] = 2147483647
+        unlimited = 0
+        for pid, offer in list(kept_offers.items()):
+            if offer['limit'] == 2147483647:
+                continue
+            if not _exchange_rewards_are_consumable(offer['rewards']):
+                continue
+            kept_offers[pid] = dict(offer, limit=2147483647)
+            unlimited += 1
         for p in all_p:
-            p['uYcL8IQ1'] = '-1'
+            offer = kept_offers.get(str(p['jPV7Xc4N']))
+            if offer and offer['limit'] == 2147483647:
+                p['uYcL8IQ1'] = '-1'
+        print('JP compat: consumable exchange stock unlimited on %d product(s)' % unlimited, flush=True)
         return all_d, all_p, kept_offers
 
     orig_entry = sc.entry
@@ -4129,6 +4216,22 @@ def install_shop(server):
             kept_p.append(p)
         kept_pids = {str(p.get('jPV7Xc4N')) for p in kept_p}
         kept_c = [c for c in counts if str(c.get('jPV7Xc4N')) in kept_pids]
+        # Restored limits: a save that bought past the original limit during the
+        # unlimited build reports at most the limit, so remaining stock is 0 and
+        # never negative. The saved counts themselves are not rewritten.
+        offer_limits = {str(pid): offer['limit'] for pid, offer in catalogue()[2].items()}
+        for index, c in enumerate(kept_c):
+            if not isinstance(c, dict):
+                continue
+            limit = offer_limits.get(str(c.get('jPV7Xc4N')))
+            if limit is None or limit == 2147483647:
+                continue
+            try:
+                bought = int(c.get('Q8GLK1pz') or 0)
+            except (TypeError, ValueError):
+                continue
+            if bought > limit:
+                kept_c[index] = dict(c, Q8GLK1pz=str(limit))
 
         for n, d in enumerate(kept_d):
             d['Z0EN6jSh'] = str(n + 1)
@@ -4363,7 +4466,9 @@ def install_stores(server):
             rows = orig_table(name, key)
             if name == 'F_MEDAL_EXCHANGE_MST' and isinstance(rows, dict):
                 for row in rows.values():
-                    if isinstance(row, dict) and str(row.get('kR4n5DxP')) == '1':
+                    if not isinstance(row, dict) or str(row.get('kR4n5DxP')) != '1':
+                        continue
+                    if _exchange_reward_text_is_consumable(row.get('7iJpH5zZ')):
                         row['kR4n5DxP'] = '2'
             return rows
 
@@ -4376,13 +4481,95 @@ def install_stores(server):
             rows = orig_service_master(name)
             if name == 'trust_exchange' and isinstance(rows, dict):
                 for row in rows.values():
-                    if isinstance(row, dict) and 'Hp54A9JM' in row:
+                    if not isinstance(row, dict) or str(row.get('Hp54A9JM')) == '-1':
+                        continue
+                    if _exchange_reward_text_is_consumable(row.get('7iJpH5zZ')):
                         row['Hp54A9JM'] = '-1'
             return rows
 
         _unlimited_service_master._jp_unlimited_stock = True
         sh._service_master = _unlimited_service_master
-    for rid, fn in (('i0woEP4B', variable_store_check), ('bgast6dR', select_prism)):
+
+    import player_state as ps_mod
+    orig_groups = ps_mod.PlayerState.groups
+    medal_limits = {}
+
+    def _restored_medal_limits():
+        if medal_limits:
+            return medal_limits
+        rows = sh._table('F_MEDAL_EXCHANGE_MST', 'S21FT3L8')
+        medal_limits.update({str(iid): int(row.get('x0NDnEC9') or 0)
+                             for iid, row in rows.items()
+                             if isinstance(row, dict) and str(row.get('kR4n5DxP')) == '1'})
+        return medal_limits
+
+    if not getattr(orig_groups, '_jp_limit_clamped', False):
+        def _clamped_groups(self, *args, **kwargs):
+            out = orig_groups(self, *args, **kwargs)
+            rows = out.get('R5kozET8') if isinstance(out, dict) else None
+            if not isinstance(rows, list):
+                return out
+            try:
+                limits = _restored_medal_limits()
+            except Exception:
+                return out
+            if not limits:
+                return out
+            fixed = []
+            for row in rows:
+                if not isinstance(row, dict):
+                    fixed.append(row)
+                    continue
+                cap = limits.get(str(row.get('S21FT3L8') or ''))
+                try:
+                    count = int(row.get('ngQX7a3N') or 0)
+                except (TypeError, ValueError):
+                    fixed.append(row)
+                    continue
+                fixed.append(dict(row, ngQX7a3N=str(min(count, cap)))
+                             if cap is not None and count > cap else row)
+            out = dict(out)
+            out['R5kozET8'] = fixed
+            return out
+
+        _clamped_groups._jp_limit_clamped = True
+        ps_mod.PlayerState.groups = _clamped_groups
+
+    orig_exchange_list = sh.shop_exchange_list
+    if not getattr(orig_exchange_list, '_jp_limit_clamped', False):
+        def _clamped_exchange_list(spec, req):
+            out = orig_exchange_list(spec, req)
+            rows = out.get('ibt8aCI7') if isinstance(out, dict) else None
+            if not isinstance(rows, list):
+                return out
+            try:
+                limits = {str(iid): int(row.get('Hp54A9JM'))
+                          for iid, row in sh._service_master('trust_exchange').items()
+                          if isinstance(row, dict) and str(row.get('Hp54A9JM', '')).isdigit()}
+            except Exception:
+                return out
+            fixed = []
+            for row in rows:
+                if not isinstance(row, dict):
+                    fixed.append(row)
+                    continue
+                cap = limits.get(str(row.get('d9gKeu0T') or ''))
+                try:
+                    count = int(row.get('0zBQbX4N') or 0)
+                except (TypeError, ValueError):
+                    fixed.append(row)
+                    continue
+                fixed.append(dict(row, **{'0zBQbX4N': str(min(count, cap))})
+                             if cap is not None and count > cap else row)
+            out = dict(out)
+            out['ibt8aCI7'] = fixed
+            return out
+
+        _clamped_exchange_list._jp_limit_clamped = True
+        sh.shop_exchange_list = _clamped_exchange_list
+
+    for rid, fn in (('i0woEP4B', variable_store_check), ('bgast6dR', select_prism),
+                    ('syKz34cE', sh.shop_exchange_list)):
         sh.HANDLERS.get(rid) and sh.HANDLERS.__setitem__(rid, fn)
         gs.HANDLERS.get(rid) and gs.HANDLERS.__setitem__(rid, fn)
         ea.HANDLERS[rid] = fn

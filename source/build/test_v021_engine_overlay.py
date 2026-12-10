@@ -1140,7 +1140,7 @@ class TestPotDoorExchangeQuantity(unittest.TestCase):
         self.assertEqual(self._owned(p, 905000103), 999)
         self.assertEqual(p.item_count(20, 106301500), 0)
 
-    def test_02_stock_limited_pot_is_now_unlimited(self):
+    def test_02_consumable_king_pot_stays_unlimited(self):
         p = _fresh_player()
         _, products, offers = sc.catalogue()
         king = next(pr for pr in products
@@ -1148,35 +1148,103 @@ class TestPotDoorExchangeQuantity(unittest.TestCase):
                     and offers[pr['jPV7Xc4N']]['cost'] == (23, '300'))
         self.assertEqual(king['uYcL8IQ1'], '-1')
         self.assertEqual(offers[king['jPV7Xc4N']]['limit'], 2147483647)
+        self.assertTrue(jp_compat._exchange_rewards_are_consumable(offers[king['jPV7Xc4N']]['rewards']))
         p.grant_item(23, 300, 200 * 11)
         out = sc.purchase({}, {'4mrD6JuA': [{'jPV7Xc4N': king['jPV7Xc4N'], 'Qy5EvcK1': '11'}]})
         self.assertIn('4owH1uT2', out)
         self.assertEqual(self._owned(p, 905000104), 11)
         self.assertEqual(p.item_count(23, 300), 0)
 
-    def test_05_every_exchange_product_and_limit_one_select_is_unlimited(self):
+    def test_05_non_consumable_products_keep_their_original_limits(self):
         p = _fresh_player()
         _, products, offers = sc.catalogue()
-        self.assertEqual([pid for pid, offer in offers.items() if offer['limit'] != 2147483647], [])
-        self.assertEqual([pr['jPV7Xc4N'] for pr in products if pr['uYcL8IQ1'] != '-1'], [])
-        select = next(pr for pr in products
-                      if pr['P4puB2ch'].split(':')[:2] == ['10', '258000305'])
-        offer = offers[select['jPV7Xc4N']]
+
+        def product_of(reward):
+            pr = next(pr for pr in products if pr['P4puB2ch'].split(':')[:2] == reward.split(':'))
+            return pr, offers[pr['jPV7Xc4N']]
+
+        # 5★ select ticket, CoW equipment, materia: all restore the pre-hotfix limit.
+        for reward, limit in (('10:258000305', 1), ('21:1100000500', 1), ('22:1500000005', 1)):
+            pr, offer = product_of(reward)
+            self.assertEqual(offer['limit'], limit, reward)
+            self.assertEqual(pr['uYcL8IQ1'], str(limit), reward)
+
+        # Unlimited stock now follows the consumable judgement; restored products
+        # carry exactly the original finite limit.
+        for pr in products:
+            offer = offers[pr['jPV7Xc4N']]
+            if jp_compat._exchange_rewards_are_consumable(offer['rewards']):
+                self.assertEqual(pr['uYcL8IQ1'], '-1', pr['P4puB2ch'])
+            elif offer['limit'] != 2147483647:
+                self.assertEqual(pr['uYcL8IQ1'], str(offer['limit']), pr['P4puB2ch'])
+
+        select, offer = product_of('10:258000305')
         kind, currency = offer['cost']
         self.assertEqual(kind, 20)
         p.grant_item(20, int(currency), offer['price'] * 2)
-        out = sc.purchase({}, {'4mrD6JuA': [{'jPV7Xc4N': select['jPV7Xc4N'], 'Qy5EvcK1': '2'}]})
-        self.assertIn('4owH1uT2', out)
-        self.assertEqual(self._owned(p, 258000305), 2)
+        refused = sc.purchase({}, {'4mrD6JuA': [{'jPV7Xc4N': select['jPV7Xc4N'], 'Qy5EvcK1': '2'}]})
+        self.assertNotIn('4owH1uT2', refused)
+        self.assertEqual(self._owned(p, 258000305), 0)
+        self.assertEqual(p.item_count(20, int(currency)), offer['price'] * 2)
 
-    def test_06_event_and_trust_store_stock_limits_are_removed(self):
+    def test_06_event_and_trust_store_restore_non_consumable_limits(self):
         import exvius_actions_shops as sh
         rows = sh._table('F_MEDAL_EXCHANGE_MST', 'S21FT3L8')
-        self.assertEqual([str(r.get('kR4n5DxP')) for r in rows.values()
-                          if isinstance(r, dict) and str(r.get('kR4n5DxP')) == '1'], [])
+        limited = {iid: r for iid, r in rows.items()
+                   if isinstance(r, dict) and str(r.get('kR4n5DxP')) == '1'}
+        self.assertTrue(limited)
+        for iid, row in limited.items():
+            self.assertFalse(jp_compat._exchange_reward_text_is_consumable(row.get('7iJpH5zZ')), iid)
+        # Consumable rows (Trust Moogle, metal cactuar) keep unlimited stock.
+        self.assertEqual(str(rows['1201'].get('kR4n5DxP')), '2')
+        self.assertEqual(str(rows['70621'].get('kR4n5DxP')), '2')
+        # Equipment rows keep type 1 and their original count.
+        self.assertEqual(str(rows['1303'].get('kR4n5DxP')), '1')
+        self.assertEqual(str(rows['1303'].get('x0NDnEC9')), '1')
+
         trust = sh._service_master('trust_exchange')
-        self.assertEqual([r.get('Hp54A9JM') for r in trust.values()
-                          if isinstance(r, dict) and str(r.get('Hp54A9JM')) != '-1'], [])
+        self.assertEqual({iid: trust[iid].get('Hp54A9JM')
+                          for iid in ('900001', '900002', '900003', '900004', '900006', '900007')},
+                         {'900001': '-1', '900002': '120', '900003': '40',
+                          '900004': '180', '900006': '30', '900007': '200'})
+
+    def test_07_counts_past_a_restored_limit_report_zero_and_refuse(self):
+        import exvius_actions_shops as sh
+        p = _fresh_player()
+        _, products, offers = sc.catalogue()
+
+        select = next(pr for pr in products
+                      if pr['P4puB2ch'].split(':')[:2] == ['10', '258000305'])
+        offer = offers[select['jPV7Xc4N']]
+        key = sc.receipt_key(select['jPV7Xc4N'], offer)
+        p.data['exvius_shop_catalogue'] = {'counts': {key: offer['limit'] + 5}}
+        out = sc.entry({}, {})
+        row = next(r for r in out['qS62ewjH'] if r['jPV7Xc4N'] == select['jPV7Xc4N'])
+        self.assertEqual(row['Q8GLK1pz'], str(offer['limit']))
+        self.assertEqual(p.data['exvius_shop_catalogue']['counts'][key], offer['limit'] + 5)
+        refused = sc.purchase({}, {'4mrD6JuA': [{'jPV7Xc4N': select['jPV7Xc4N'], 'Qy5EvcK1': '1'}]})
+        self.assertNotIn('4owH1uT2', refused)
+        self.assertEqual(self._owned(p, 258000305), 0)
+
+        trust = sh._service_master('trust_exchange')
+        limit = int(trust['900002']['Hp54A9JM'])
+        p.data['exvius_exchange'] = {'counts': {'900002': limit + 7}}
+        listed = sh.shop_exchange_list({}, {})
+        trow = next(r for r in listed['ibt8aCI7'] if r['d9gKeu0T'] == '900002')
+        self.assertEqual(trow['0zBQbX4N'], str(limit))
+
+    def test_08_medal_counts_past_limit_report_zero_and_refuse(self):
+        import exvius_actions_shops as sh
+        p = _fresh_player()
+        p.data['exvius_medal_exchange'] = {'counts': {'70614': 5, '70621': 9}}
+        groups = p.groups()
+        counts = {r['S21FT3L8']: r['ngQX7a3N'] for r in groups['R5kozET8']}
+        self.assertEqual(counts['70614'], '1')
+        self.assertEqual(counts['70621'], '9')
+        store = next(str(r['Z20mNDvL']) for r in sh._rows('F_STORE_ITEM_MST')
+                     if str(r.get('6uIYE15X')) == '70614' and str(r.get('YWF08vZS')) == '50')
+        out = sh.medal_exchange({}, {'2d6RAkvh': [{'Z20mNDvL': store, 'L2gHC5ta': '70614:1'}]})
+        self.assertEqual(p.data['exvius_medal_exchange']['counts']['70614'], 5)
 
     def test_03_static_patch_whitelist_covers_every_pot_and_door_product(self):
         source = (REPO / 'build' / 'static_patch' / 'src' / 'jp_qol.c').read_text(encoding='utf-8')

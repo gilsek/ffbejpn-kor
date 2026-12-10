@@ -490,6 +490,29 @@ def _reload_server_player(server) -> None:
     server.State.state_dirty = False
 
 
+def _equipment_fingerprint(data) -> str:
+    """Cheap hash of what the equip restore may rewrite, to notice a save that moved mid-scan."""
+    import jp_equip_recover
+
+    if not isinstance(data, dict):
+        return ''
+    rows = ['%s:%s:%s:%s' % row for row in jp_equip_recover._iter_equipment(data)]
+    eg = data.get('exvius_equip_grow')
+    if isinstance(eg, dict):
+        rows.append('custom:' + ','.join(sorted(str(cid) for cid in (eg.get('custom') or {}))))
+        rows.append('seq:%s' % (eg.get('custom_seq') or 0,))
+    return hashlib.sha256('\n'.join(rows).encode('utf-8')).hexdigest()
+
+
+def _restore_memory_from_disk(player, main_save: Path) -> None:
+    """After a failed save the file is the truth: put its copy back so memory and disk agree."""
+    data = _read_json(main_save)
+    if isinstance(data, dict):
+        player.data.clear()
+        player.data.update(data)
+    player.dirty = False
+
+
 def _validate_campaign_dict(data: object) -> dict:
     if not isinstance(data, dict):
         raise ValueError('올바른 JSON 객체가 아닙니다.')
@@ -737,6 +760,67 @@ def _handle_sync_action(server, op: str, payload: dict) -> str | None:
     return None
 
 
+def _handle_equip_restore(server, op: str, payload: dict) -> str:
+    """Manual "장비 복구" (preview / apply) with STATE_LOCK around the commit only.
+
+    The evidence pass reads the master tables, the pre-accident backups and the request log; on a device
+    with a full log that is seconds of I/O, so holding STATE_LOCK for it would stall every other save.
+    The scan therefore works on a snapshot copy of the save (outside the lock) and the lock is taken only
+    to apply, verify against the live save and write (M3).
+    """
+    global _LOGIN_STARTED
+
+    import jp_equip_restore
+
+    state_dir = _state_dir(server)
+    main_save = state_dir / 'campaign.json'
+    player = getattr(server.State, 'player', None)
+    if player is None:
+        raise ValueError('세이브가 아직 로드되지 않았습니다. 게임을 한 번 실행한 뒤 다시 시도해 주세요.')
+
+    if op == 'equip_restore_preview':
+        # Nothing is written -- no save change, no backup -- so it can be pressed any number of times;
+        # the keys it returns are what `equip_restore` takes back.
+        snapshot = dict(player.data) if isinstance(player.data, dict) else {}
+        return json.dumps(jp_equip_restore.preview(snapshot, state_file=str(main_save)),
+                          ensure_ascii=False)
+
+    keys = payload.get('keys')
+    selection = [str(key) for key in keys] if isinstance(keys, list) else None
+    with server.STATE_LOCK:
+        fingerprint = _equipment_fingerprint(player.data)
+        snapshot = dict(player.data) if isinstance(player.data, dict) else {}
+    work, report = jp_equip_restore.restore(snapshot, state_file=str(main_save), selection=selection)
+    if work is None:
+        return json.dumps(report, ensure_ascii=False)
+    with server.STATE_LOCK:
+        if _equipment_fingerprint(player.data) != fingerprint:
+            # The save moved while the scan was running: the built copy is stale, apply nothing.
+            report['ok'] = False
+            report['changed'] = False
+            report['restart_required'] = False
+            report['restored_customs'] = []
+            report['restored_slots'] = []
+            report['message'] = '복구하는 동안 세이브가 바뀌어 적용하지 않았습니다. 다시 시도해 주세요.'
+            return json.dumps(report, ensure_ascii=False)
+        idx = sync_active_to_slot(server)
+        _LOGIN_STARTED = False
+        backup = _backup_current_save(state_dir)
+        report['backup'] = backup.name if backup else ''
+        player.data.clear()
+        player.data.update(work)
+        player.dirty = True
+        try:
+            player.save(str(main_save), force=True)
+        except Exception:
+            _restore_memory_from_disk(player, main_save)
+            raise
+        _reload_server_player(server)
+        _copy_state_to_slot(state_dir, idx['active_id'])
+        _clear_suspend_files(state_dir)
+    return json.dumps(report, ensure_ascii=False)
+
+
 def handle_action(game, raw_action: str) -> str:
     server = game.server
     try:
@@ -765,6 +849,9 @@ def handle_action(game, raw_action: str) -> str:
         sync_res = _handle_sync_action(server, op, payload)
         if sync_res is not None:
             return sync_res
+        if op in ('equip_restore', 'equip_restore_preview'):
+            # Handled before the big STATE_LOCK block below: only its commit takes the lock (M3).
+            return _handle_equip_restore(server, op, payload)
     except Exception as err:
         return json.dumps({'ok': False, 'error': str(err)}, ensure_ascii=False)
 

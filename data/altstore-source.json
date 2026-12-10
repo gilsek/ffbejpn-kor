@@ -20,11 +20,22 @@
       "tintColor": "#1E6BFF",
       "category": "games",
       "version": "0.2.3",
-      "versionDate": "2026-12-10T16:27:38+09:00",
-      "versionDescription": "Exvius KR v0.2.3-hotfix2 업데이트 (빌드 243). 기존 설치된 앱 위에 덮어쓰기 설치 시 세이브 데이터가 유지됩니다.",
-      "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix2/ExviusKR-v0.2.3-hotfix2.ipa",
-      "size": 253561173,
+      "versionDate": "2026-12-10T18:49:54+09:00",
+      "versionDescription": "핫픽스3(244): 장비 복구 탭(강화 장비 포함), 강화 정의 격리, 교환소 목록 멈춤 수정(원인 가드 제거), 장비·어빌리티 교환 구매 제한 복원",
+      "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix3/ExviusKR-v0.2.3-hotfix3.ipa",
+      "size": 253580342,
       "versions": [
+        {
+          "version": "0.2.3",
+          "buildVersion": "244",
+          "marketingVersion": "0.2.3-hotfix3",
+          "date": "2026-12-10T18:49:54+09:00",
+          "localizedDescription": "핫픽스3(244): 장비 복구 탭(강화 장비 포함), 강화 정의 격리, 교환소 목록 멈춤 수정(원인 가드 제거), 장비·어빌리티 교환 구매 제한 복원",
+          "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix3/ExviusKR-v0.2.3-hotfix3.ipa",
+          "size": 253580342,
+          "sha256": "56f4954997ca0f83a6fe18120f1b37b8ed13d57fb50891929880cd74a908d89b",
+          "minOSVersion": "12.0"
+        },
         {
           "version": "0.2.3",
           "buildVersion": "243",
@@ -68,17 +79,6 @@
           "size": 250921759,
           "sha256": "6e66cd23b95e3fc0763549777a917e666b81ef007bde0d4ac4ce0134b7cda810",
           "minOSVersion": "12.0"
-        },
-        {
-          "version": "0.2.1",
-          "buildVersion": "239",
-          "marketingVersion": "0.2.1-hotfix4",
-          "date": "2026-12-07T22:08:57+09:00",
-          "localizedDescription": "v0.2.1-hotfix4 (앱 단독 업데이트, 덮어쓰기 시 세이브 유지)\n• iOS 데이터팩 inflate 실패 근본 수정 및 불완전 설치 복구 보강\n• iOS 마을 상점 아이템 구매 즉시 튕김 수정 (#118178)\n• 업데이터 오류 자동 크래시 리포팅 추가\n• 몬스터 도감 상세 튕김 수정 및 GL 전용 유닛(61종) 조각던/교환소 누락 수정 (#118172, #118177)\n• 차원의 틈새 개편(글로벌 이벤트 4-2 전환) 및 CoW 35시즌/전투 버그 수정",
-          "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix4/ExviusKR-v0.2.1-hotfix4.ipa",
-          "size": 250915317,
-          "sha256": "7ae447e912907042bb764367ceadfd89fa501e8d4bfb699d55b3090d196d1d5f",
-          "minOSVersion": "12.0"
         }
       ],
       "appPermissions": {
@@ -92,10 +92,10 @@
   ],
   "news": [
     {
-      "identifier": "release-0.2.3-hotfix2-b243",
-      "title": "Exvius KR v0.2.3-hotfix2 업데이트",
-      "caption": "Exvius KR v0.2.3-hotfix2 업데이트 (빌드 243). 기존 설치된 앱 위에 덮어쓰기 설치 시 세이브 데이터가 유지됩니다.",
-      "date": "2026-12-10T16:27:38+09:00",
+      "identifier": "release-0.2.3-hotfix3-b244",
+      "title": "Exvius KR v0.2.3-hotfix3 업데이트",
+      "caption": "핫픽스3(244): 장비 복구 탭(강화 장비 포함), 강화 정의 격리, 교환소 목록 멈춤 수정(원인 가드 제거), 장비·어빌리티 교환 구매 제한 복원",
+      "date": "2026-12-10T18:49:54+09:00",
       "tintColor": "#1E6BFF",
       "appID": "com.exvius.jpkorean.app",
       "notify": false

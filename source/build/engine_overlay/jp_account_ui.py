@@ -149,6 +149,10 @@ details.adv {
 details.adv summary {
   cursor: pointer; font-size: 12px; color: var(--muted); font-weight: 600;
 }
+.pick { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; cursor: pointer; }
+.pick input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+.pick span { font-size: 13px; word-break: break-word; }
+.pick-sub { font-size: 12px; color: var(--muted); }
 .hidden { display: none !important; }
 </style>
 </head>
@@ -164,6 +168,7 @@ details.adv summary {
 <div class="tabs">
   <div class="tab active" data-tab="accounts" onclick="setTab('accounts')">계정 목록</div>
   <div class="tab" data-tab="backups" onclick="setTab('backups')">자동 백업</div>
+  <div class="tab" data-tab="equip" onclick="setTab('equip')">장비 복구</div>
   <div class="tab" data-tab="sync" onclick="setTab('sync')">클라우드 동기화</div>
 </div>
 
@@ -174,6 +179,24 @@ details.adv summary {
       <button class="btn" onclick="triggerImport()">파일 가져오기 (JSON)</button>
     </div>
     <div id="accounts-list"></div>
+  </div>
+
+  <div id="tab-equip" class="hidden">
+    <div class="card">
+      <div class="card-top" style="margin-bottom:6px;">
+        <div class="card-title">장비 복구</div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">
+        v0.2.3 데이터팩 사고로 사라진 강화 장비와 장착 칸을 기기 안 기록(자동 백업 · 강화 요청 기록)에서 찾아 되살립니다.
+        먼저 「기록에서 찾기」로 목록을 확인한 뒤, 되살릴 항목만 골라 복구하세요. 선택하지 않은 항목은 다음에 다시 찾을 수 있습니다.
+        복구 전 세이브는 자동 백업에 보관됩니다.
+      </div>
+      <div class="actions" style="margin-top:8px;">
+        <button class="btn btn-primary" onclick="equipRestorePreview()">기록에서 찾기</button>
+        <button class="btn btn-ok hidden" id="equip-restore-apply" onclick="equipRestoreApply()">선택한 것 복구</button>
+      </div>
+      <div id="equip-restore-result" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);"></div>
+    </div>
   </div>
 
   <div id="tab-backups" class="hidden">
@@ -287,7 +310,7 @@ details.adv summary {
 
 <div id="restart-modal" class="modal-bg">
   <div class="modal">
-    <h2>계정 전환 완료</h2>
+    <h2 id="restart-title">계정 전환 완료</h2>
     <p id="restart-msg">선택한 계정으로 세이브를 교체했습니다. 게임에 반영하려면 앱을 종료한 뒤 다시 실행해 주세요.</p>
     <div class="actions" style="justify-content:flex-end;">
       <button class="btn" onclick="hideRestartModal()">계속 관리</button>
@@ -384,7 +407,7 @@ function fmtDate(iso) {
 function setTab(name) {
   activeTab = name;
   document.querySelectorAll('.tab').forEach(el => el.classList.toggle('active', el.dataset.tab === name));
-  ['accounts', 'backups', 'sync'].forEach(t => {
+  ['accounts', 'backups', 'equip', 'sync'].forEach(t => {
     document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
   });
   if (name === 'sync' && state.sync && state.sync.configured) {
@@ -517,7 +540,8 @@ function render() {
   }
 }
 
-function showRestartModal(msg) {
+function showRestartModal(msg, title) {
+  document.getElementById('restart-title').textContent = title || '계정 전환 완료';
   document.getElementById('restart-msg').textContent = msg;
   document.getElementById('restart-modal').style.display = 'flex';
 }
@@ -529,6 +553,171 @@ async function refreshList() {
   const res = await callNative({ op: 'list' });
   if (!res.ok) throw new Error(res.error || '목록 로드 실패');
   applyState(res);
+}
+
+let equipOffer = { customs: [], slots: [] };
+
+function equipItems() {
+  return Array.from(document.querySelectorAll('.equip-item'));
+}
+
+function equipRow(key, label, sub, checked, customKey) {
+  const link = customKey ? ` data-custom="${esc(customKey)}"` : '';
+  const note = sub ? `<div class="pick-sub">${esc(sub)}</div>` : '';
+  return `<label class="pick"><input type="checkbox" class="equip-item" data-key="${esc(key)}"${link}`
+    + `${checked ? ' checked' : ''} onchange="equipToggle(this)"><span>${esc(label)}${note}</span></label>`;
+}
+
+async function equipRestorePreview() {
+  try {
+    toast('기록을 확인하는 중...');
+    const res = await callNative({ op: 'equip_restore_preview' });
+    if (!res.ok) throw new Error(res.error || res.message || '기록을 읽지 못했습니다.');
+    renderEquipSelection(res);
+    toast(res.message || (equipOffer.customs.length + equipOffer.slots.length
+      ? '되돌릴 수 있는 항목을 찾았습니다.' : '복구할 장비를 찾지 못했습니다.'));
+  } catch (e) { toast(e.message || String(e), true); }
+}
+
+async function equipRestoreApply() {
+  const keys = equipItems().filter(c => c.checked).map(c => c.dataset.key).filter(Boolean);
+  if (!keys.length) { toast('복구할 항목을 선택해 주세요.', true); return; }
+  if (!confirm('선택한 ' + keys.length + '개 항목을 복구할까요?\n복구 전 세이브는 자동 백업에 보관됩니다.')) return;
+  try {
+    toast('복구하는 중...');
+    const res = await callNative({ op: 'equip_restore', keys });
+    if (!res.ok) throw new Error(res.error || res.message || '복구에 실패했습니다.');
+    renderEquipResult(res);
+    if (res.changed) {
+      showRestartModal(res.message || '복구를 적용했습니다. 게임에 반영하려면 앱을 재실행해 주세요.', '장비 복구 완료');
+    } else {
+      toast(res.message || '선택한 항목을 복구하지 못했습니다.');
+    }
+  } catch (e) { toast(e.message || String(e), true); }
+}
+
+function equipToggle(el) {
+  const key = el.dataset.key || '';
+  const linked = el.dataset.custom || '';
+  if (linked) {
+    // A slot rides with the definition it wears; untick the definition only when no other slot needs it.
+    const def = equipItems().find(c => c.dataset.key === linked);
+    if (def) {
+      def.checked = el.checked || equipItems().some(c => c !== el && c.checked && c.dataset.custom === linked);
+    }
+  } else if (key.indexOf('custom:') === 0 && !el.checked) {
+    if (equipItems().some(c => c.checked && c.dataset.custom === key)) {
+      el.checked = true;
+      toast('이 정의를 쓰는 장착 칸이 선택되어 있어 함께 복구합니다.');
+    }
+  }
+  equipSyncApply();
+}
+
+function equipToggleAll(btn) {
+  const boxes = equipItems();
+  const all = boxes.every(c => c.checked);
+  boxes.forEach(c => { c.checked = !all; });
+  btn.textContent = all ? '전체 선택' : '전체 해제';
+  equipSyncApply();
+}
+
+function equipSyncApply() {
+  const boxes = equipItems();
+  const picked = boxes.filter(c => c.checked).length;
+  const btn = document.getElementById('equip-restore-apply');
+  btn.textContent = picked ? '선택한 것 복구 (' + picked + ')' : '선택한 것 복구';
+  btn.classList.toggle('hidden', !boxes.length);
+  const all = document.getElementById('equip-select-all');
+  if (all) all.textContent = boxes.length && picked === boxes.length ? '전체 해제' : '전체 선택';
+}
+
+function renderEquipSelection(res) {
+  const box = document.getElementById('equip-restore-result');
+  const customs = res.restored_customs || [];
+  const slots = res.restored_slots || [];
+  equipOffer = { customs, slots };
+  const offered = customs.length + slots.length;
+  const parts = [];
+  if (offered) {
+    parts.push('<div class="card-top" style="margin-bottom:4px;">'
+      + `<div class="card-title" style="font-size:14px;">되돌릴 수 있는 항목 ${offered}개</div>`
+      + '<button id="equip-select-all" class="btn btn-sm" onclick="equipToggleAll(this)">전체 해제</button></div>');
+  } else {
+    parts.push(`<div class="stats" style="margin-top:6px;"><span>${esc(res.message || '복구할 항목이 없습니다.')}</span></div>`);
+  }
+  if (customs.length) {
+    parts.push(`<div class="stats" style="margin-top:8px;"><span><b>강화 장비 정의 ${customs.length}개</b></span></div>`);
+    parts.push(customs.map(c => equipRow(
+      c.key,
+      `${c.base_name} (개체 ${c.cid})`,
+      (c.abilities || []).length ? c.abilities.join(', ') : '어빌리티 없음',
+      true, '')).join(''));
+  }
+  if (slots.length) {
+    const defKeys = new Set(customs.map(c => c.key));
+    parts.push(`<div class="stats" style="margin-top:8px;"><span><b>장착 칸 ${slots.length}개</b></span></div>`);
+    parts.push(slots.map(s => {
+      const link = s.custom && defKeys.has('custom:' + s.item_id) ? 'custom:' + s.item_id : '';
+      const sub = link ? '장착 칸 · 강화 장비 정의도 함께 복구됩니다' : '장착 칸';
+      return equipRow(s.key, `${s.unit_name} — ${s.field_label} ${s.slot}칸: ${s.item_name}` +
+        (s.custom ? ' (강화)' : ''), sub, true, link);
+    }).join(''));
+  }
+  parts.push(equipNotes(res));
+  box.innerHTML = parts.join('');
+  box.classList.remove('hidden');
+  equipSyncApply();
+}
+
+function equipNotes(res) {
+  const parts = [];
+  if ((res.pending || []).length) {
+    parts.push(`<div class="stats" style="margin-top:10px;"><span><b>보류 ${res.pending.length}건</b> — 지금은 복구할 수 없습니다.</span></div>`);
+    parts.push(res.pending.slice(0, 12).map(p =>
+      `<div class="stats"><span>· ${esc(p.cid || '기록')} — ${esc(p.reason || '사유 미상')}</span></div>`
+    ).join(''));
+  }
+  if ((res.undefined || []).length) {
+    parts.push(`<div class="stats" style="margin-top:10px;"><span><b>정의를 찾지 못한 칸 ${res.undefined.length}건</b></span></div>`);
+    parts.push(res.undefined.slice(0, 12).map(u =>
+      `<div class="stats"><span>· ${esc(u.unit_name)} — ${esc(u.field_label)} ${esc(u.slot)}칸 (개체 ${esc(u.id)}) — 기록 없음</span></div>`
+    ).join(''));
+  }
+  return parts.join('');
+}
+
+function renderEquipResult(res) {
+  const box = document.getElementById('equip-restore-result');
+  const customs = res.restored_customs || [];
+  const slots = res.restored_slots || [];
+  const parts = ['<div class="card-title" style="font-size:14px;">복구 결과</div>'];
+  if (customs.length) {
+    parts.push(`<div class="stats" style="margin-top:8px;"><span><b>강화 장비 정의 ${customs.length}개 복구</b></span></div>`);
+    parts.push(customs.map(c =>
+      `<div class="stats"><span>· ${esc(c.base_name)} (개체 ${esc(c.cid)})${(c.abilities || []).length ? ' — ' + (c.abilities || []).map(esc).join(', ') : ''}</span></div>`
+    ).join(''));
+  }
+  if (slots.length) {
+    parts.push(`<div class="stats" style="margin-top:8px;"><span><b>장착 칸 ${slots.length}개 복구</b></span></div>`);
+    parts.push(slots.map(s =>
+      `<div class="stats"><span>· ${esc(s.unit_name)} — ${esc(s.field_label)} ${esc(s.slot)}칸: ${esc(s.item_name)}${s.custom ? ' (강화)' : ''}</span></div>`
+    ).join(''));
+  }
+  if (!customs.length && !slots.length) {
+    parts.push(`<div class="stats" style="margin-top:8px;"><span>${esc(res.message || '복구한 항목이 없습니다.')}</span></div>`);
+  }
+  if ((res.skipped || []).length) {
+    parts.push(`<div class="stats" style="margin-top:10px;"><span><b>건너뛴 항목 ${res.skipped.length}건</b></span></div>`);
+    parts.push(res.skipped.slice(0, 12).map(k =>
+      `<div class="stats"><span>· ${esc(k.key || '?')} — ${esc(k.reason || '사유 미상')}</span></div>`
+    ).join(''));
+  }
+  parts.push(equipNotes(res));
+  if (res.backup) parts.push(`<div class="stats" style="margin-top:10px;"><span>복구 전 백업: ${esc(res.backup)}</span></div>`);
+  box.innerHTML = parts.join('');
+  box.classList.remove('hidden');
+  document.getElementById('equip-restore-apply').classList.add('hidden');
 }
 
 async function createSlot() {
