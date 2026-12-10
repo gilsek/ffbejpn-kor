@@ -1397,8 +1397,10 @@ def _inspect_custom_state(ps, data) -> tuple[set[str], list[str], list[str]]:
                     has_gl_equips = any(_is_gl_equip_id(k) for k in equips)
                 allow_unloaded_gl = not has_gl_equips
             if not allow_unloaded_gl:
-                issues.append(f'custom equip {cid_s} names unknown F_EQUIP_ITEM_MST id {base_id!r}')
-                bad_cids.append(cid_s)
+                # A crafted item is the player's data: a master that lost its base row must not delete it.
+                print(f'state: custom equip {cid_s} names base {base_id!r} that is missing from '
+                      f'F_EQUIP_ITEM_MST -- keeping it (pack may be incomplete)', flush=True)
+                valid_cids.add(cid_s)
                 continue
         slots = parse_slots(rec.get('ex_learn', '')) + parse_slots(rec.get('before_ex_learn', ''))
         bad_ab = []
@@ -1558,6 +1560,212 @@ def scrub_unowned_vision_cards(data: dict, *, allow_empty: bool = False) -> int:
     return cleared
 
 
+ORPHAN_EQUIP_KEY = 'jp_orphan_equipment'
+
+#: `F_EQUIP_ITEM_MST` must carry roughly this many rows before an unknown id means anything. The live JP
+#: pack ships 4,301 rows; an empty table or a handful of rows is a half-applied data pack (the client booted
+#: between extraction steps), NOT save corruption. Only in that case may an unknown equipment id be
+#: served as a warning; at a normal row count it stays a hard issue, because a genuinely unknown id is
+#: either corruption or a hand-edited save and the load must refuse it.
+#:
+#: A row count alone misses rev17: 3,902 rows (399 short of normal) that carried only 187 of the 586
+#: hotfix-band ids. `_equipment_master_incomplete` therefore also requires the band coverage that
+#: `jp_equip_recover` measures.
+EQUIP_MASTER_MIN_ROWS = 3000
+
+
+def _equipment_master_incomplete(equips: dict) -> bool:
+    """A pack too thin to judge an unknown id: empty, far short of normal, or missing part of the band."""
+    if not equips or len(equips) < EQUIP_MASTER_MIN_ROWS:
+        return True
+    try:
+        import jp_equip_recover as _recover  # noqa: PLC0415 - same overlay, kept optional
+    except Exception:  # noqa: BLE001 - fall back to the row count; never break the load over a diagnostic
+        return False
+    return _recover.master_incomplete(equips)
+
+
+
+def _equipment_bag_count(data: dict, iid: str) -> int:
+    """How many copies of `iid` the inventory row carries right now."""
+    bag = ((data.get('inventory') or {}).get('equipment') or []) if isinstance(data, dict) else []
+    total = 0
+    for row in bag if isinstance(bag, list) else []:
+        if isinstance(row, dict) and str(row.get('item_id')) == str(iid):
+            total += int(row.get('count') or 0)
+        elif not isinstance(row, dict) and row is not None and str(row) == str(iid):
+            total += 1
+    return total
+
+
+def _lower_equipment_floor(data: dict, iid: str, keep: int = 0) -> None:
+    """Undo one floor copy of `iid`, never dropping below `keep` (what the bag held originally).
+
+    The quarantine pass raises `inventory.equipment` so a copy that only lived in a slot stays owned.
+    When the master comes back and the slot is restored, without this the same copy stays in the bag as
+    well: a ghost row the player can never spend. `keep` is the bag count captured at quarantine time.
+    """
+    inventory = data.get('inventory')
+    bag = inventory.get('equipment') if isinstance(inventory, dict) else None
+    if not isinstance(bag, list):
+        return
+    for idx, row in enumerate(bag):
+        match = (isinstance(row, dict) and str(row.get('item_id')) == str(iid))
+        if not match:
+            continue
+        current = int(row.get('count') or 0)
+        new_count = max(int(keep or 0), current - 1)
+        if new_count <= 0:
+            del bag[idx]
+            print(f'state: dropped the floor row of equipment {iid} (restored to a worn slot)', flush=True)
+        elif new_count != current:
+            row['count'] = new_count
+            print(f'state: lowered the floor row of equipment {iid} {current} -> {new_count}', flush=True)
+        return
+
+
+def _equipment_owners(data: dict) -> dict:
+    """Owned copies per id projected from the roster, using `equip_item_rows`' per-unit max(normal, shift)."""
+    counts: dict = {}
+    for unit in (data.get('roster') or []) if isinstance(data, dict) else []:
+        if not isinstance(unit, dict):
+            continue
+        normal = Counter(str(v) for v in (unit.get('equipment') or {}).values() if str(v) not in ('', '0'))
+        shifted = Counter(str(v) for v in (unit.get('shift_equipment') or {}).values() if str(v) not in ('', '0'))
+        for iid, n in (normal | shifted).items():
+            counts[iid] = counts.get(iid, 0) + int(n)
+    return counts
+
+
+def _path_get(data, path):
+    cur = data
+    for step in path:
+        if isinstance(cur, dict):
+            cur = cur.get(step)
+        elif isinstance(cur, list):
+            try:
+                cur = cur[int(step)]
+            except (IndexError, TypeError, ValueError):
+                return None
+        else:
+            return None
+        if cur is None:
+            return None
+    return cur
+
+
+def ensure_equipment_floor(data: dict, counts: dict) -> None:
+    """Raise `inventory.equipment` to at least `counts` per id.
+
+    One place for the rule both the quarantine pass and the slot recovery need: a copy that lives only in
+    a worn/reference position is not projected by `equip_item_rows` once that position is empty, so the
+    inventory row is what keeps it owned (and what `party_load`'s gear check approves).
+    """
+    if not counts:
+        return
+    bag = data.setdefault('inventory', {}).setdefault('equipment', [])
+    if not isinstance(bag, list):
+        return
+    for iid, n in counts.items():
+        if int(n) <= 0:
+            continue
+        row = next((r for r in bag if isinstance(r, dict) and str(r.get('item_id')) == str(iid)), None)
+        if row is not None:
+            if int(row.get('count', 0) or 0) < int(n):
+                row['count'] = int(n)
+        else:
+            bag.append({'item_id': int(iid) if str(iid).isdigit() else iid, 'count': int(n)})
+        print(f'state: kept {n} cop(y/ies) of equipment {iid} owned in inventory', flush=True)
+
+
+def _quarantined_owners(records) -> dict:
+    """Copies the quarantined positions point at, counted like `equip_item_rows` (per unit, max over forms).
+
+    A roster count difference alone misses the case where only a party loadout held the id: the roster
+    never carried it, so the delta is zero while the copy still has to stay owned for `party_load`.
+    """
+    groups: dict = {}
+    for rec in records if isinstance(records, list) else []:
+        if not isinstance(rec, dict):
+            continue
+        iid = str(rec.get('id') or '')
+        field = str(rec.get('field') or '')
+        uid = str(rec.get('unit') or '')
+        if not iid or iid == '0' or not uid or field not in ('equipment', 'shift_equipment'):
+            continue
+        path = tuple(str(step) for step in (rec.get('path') or []))
+        per = groups.setdefault((uid, iid), {'equipment': {}, 'shift_equipment': {}})
+        per[field][path] = per[field].get(path, 0) + 1
+    owners: dict = {}
+    for (_uid, iid), per in groups.items():
+        n = max(max(per['equipment'].values(), default=0), max(per['shift_equipment'].values(), default=0))
+        owners[iid] = owners.get(iid, 0) + int(n)
+    return owners
+
+
+def _quarantine_slot(holder, field: str, slot, value: str, path: list, uid, data: dict) -> None:
+    holder[field][slot] = '0'
+    records = data.setdefault(ORPHAN_EQUIP_KEY, [])
+    if not isinstance(records, list):
+        records = data[ORPHAN_EQUIP_KEY] = []
+    record = {'path': list(path), 'field': field, 'slot': str(slot), 'id': str(value), 'unit': str(uid),
+              # The bag count BEFORE the floor pass runs, so a later restore can take back exactly the
+              # copy the floor added instead of leaving a ghost inventory row (see `_lower_equipment_floor`).
+              'bag': _equipment_bag_count(data, str(value))}
+    if record not in records:
+        records.append(record)
+    print(f'state: quarantined unknown equipment {value} at {"/".join(map(str, path))} '
+          f'{field}[{slot}] (kept, not deleted)', flush=True)
+
+
+def _restore_orphan_equipment(data: dict, equips: dict, valid_cids: set) -> int:
+    """Put a quarantined id back once the masters carry it again, if the slot is still empty."""
+    records = data.get(ORPHAN_EQUIP_KEY)
+    if not isinstance(records, list) or not records:
+        return 0
+    kept, restored = [], 0
+    for rec in records:
+        if not isinstance(rec, dict):
+            continue
+        iid = str(rec.get('id') or '')
+        field = str(rec.get('field') or '')
+        slot = str(rec.get('slot') or '')
+        path = rec.get('path')
+        if (not iid or iid == '0' or field not in ('equipment', 'shift_equipment')
+                or not slot or not isinstance(path, list)):
+            continue
+        if equips.get(iid) is None and iid not in valid_cids:
+            kept.append(rec)          # masters still incomplete: hold the position
+            continue
+        target = _path_get(data, path)
+        if isinstance(target, dict):
+            # The index in the path is a position, not an identity: after a roster reorder it points at
+            # another unit. Only write when the holder is still the recorded unit.
+            owner = str(target.get('instance_id') or (path[-1] if path else ''))
+            if rec.get('unit') and owner and owner != str(rec['unit']):
+                target = None
+        if not isinstance(target, dict) and rec.get('unit') and path and path[0] == 'roster':
+            target = next((u for u in data.get('roster') or []
+                           if isinstance(u, dict) and str(u.get('instance_id')) == str(rec['unit'])), None)
+        eq = target.get(field) if isinstance(target, dict) else None
+        if not isinstance(eq, dict):
+            kept.append(rec)          # position gone (roster reorder / unit removed): do not lose the id
+            continue
+        if str(eq.get(slot) or '0') not in ('', '0'):
+            continue                  # the player filled the slot meanwhile: keep their choice
+        eq[slot] = iid
+        if 'bag' in rec:
+            # Cancel the copy the quarantine floor added; the count that was in the bag stays.
+            _lower_equipment_floor(data, iid, int(rec.get('bag') or 0))
+        restored += 1
+        print(f'state: restored quarantined equipment {iid} at {"/".join(map(str, path))} '
+              f'{field}[{slot}]', flush=True)
+    data[ORPHAN_EQUIP_KEY] = kept
+    if not kept:
+        data.pop(ORPHAN_EQUIP_KEY, None)
+    return restored
+
+
 def install_preload() -> None:
     global _EQUIP_TABLE_SIG
     import player_state as ps
@@ -1619,6 +1827,23 @@ def install_preload() -> None:
 
     orig_normalise = ps._normalise
 
+    orig_load = ps.PlayerState.load
+
+    def load(cls, path, *args, **kwargs):
+        """Remember which save the engine is loading, so only the ACTIVE save gets the recovery pass.
+
+        `_normalise` also runs for an account import, a preview or a fresh account; those must not write
+        the one-shot flag (it would burn the real recovery) or a pre-recovery backup.
+        """
+        prev = getattr(_TLS, 'loading_path', '')
+        _TLS.loading_path = str(path or '')
+        try:
+            return orig_load.__func__(cls, path, *args, **kwargs)
+        finally:
+            _TLS.loading_path = prev
+
+    ps.PlayerState.load = classmethod(load)
+
     def _normalise(data: dict) -> dict:
         out = orig_normalise(data)
         if not isinstance(out, dict):
@@ -1638,7 +1863,27 @@ def install_preload() -> None:
 
         equips = _equip_table(ps)
         if equips:
-            for unit in out.get('roster') or []:
+            # rev17's incomplete master emptied slots BEFORE this build could quarantine them, so the save
+            # carries no record of what was worn. Rebuild those from pre-accident evidence (one shot per
+            # save) before the orphan pass, so a restored id is never seen as unknown.
+            #
+            # Gated on the ACTIVE save: `_normalise` is also the account-import/preview path, and there the
+            # flag and the pre-recovery backup must not be written -- that would make the real boot think
+            # this save had already been repaired.
+            load_path = getattr(_TLS, 'loading_path', '')
+            if load_path:
+                try:
+                    import jp_equip_recover as _jp_equip_recover
+                    if _jp_equip_recover.is_active_state_file(load_path):
+                        _jp_equip_recover.run(out, equips, valid_cids, state_file=load_path)
+                except Exception as exc:  # noqa: BLE001 - a repair attempt must never block the boot
+                    print(f'state: equip recovery unavailable ({exc!r})', flush=True)
+            # A missing master row is an incomplete data pack, NOT save corruption. Put back anything a
+            # previous run quarantined once the row returns, then quarantine (never delete) what is still
+            # unknown: the slot is cleared so the load passes, and the id + position are kept for later.
+            _restore_orphan_equipment(out, equips, valid_cids)
+            owned_before = _equipment_owners(out)
+            for idx, unit in enumerate(out.get('roster') or []):
                 if not isinstance(unit, dict):
                     continue
                 iid = str(unit.get('instance_id') or '')
@@ -1649,11 +1894,10 @@ def install_preload() -> None:
                     for slot, val in list(eq.items()):
                         sval = str(val)
                         if sval not in ('', '0') and equips.get(sval) is None and sval not in valid_cids:
-                            eq[slot] = '0'
-                            print(f'state: stripped unknown equipment {sval} from roster instance {iid} {field}[{slot}]', flush=True)
+                            _quarantine_slot(unit, field, slot, sval, ['roster', idx], iid, out)
 
             party_reg = out.get('exvius_party_register') or {}
-            for slot_rec in (party_reg.get('slots') or {}).values():
+            for slot_key, slot_rec in (party_reg.get('slots') or {}).items():
                 loadouts = slot_rec.get('loadouts') if isinstance(slot_rec, dict) else None
                 if not isinstance(loadouts, dict):
                     continue
@@ -1664,13 +1908,17 @@ def install_preload() -> None:
                         eq = loadout.get(field)
                         if not isinstance(eq, dict):
                             continue
+                        path = ['exvius_party_register', 'slots', slot_key, 'loadouts', uid]
                         for slot, val in list(eq.items()):
                             sval = str(val)
                             if sval not in ('', '0') and equips.get(sval) is None and sval not in valid_cids:
-                                eq[slot] = '0'
-                                print(f'state: stripped unknown saved equipment {sval} for unit {uid} {field}[{slot}]', flush=True)
+                                _quarantine_slot(loadout, field, slot, sval, path, uid, out)
             party_root = out.get('party') or {}
-            for p_obj in [party_root] + [sp for sp in (party_root.get('special') or {}).values() if isinstance(sp, dict)]:
+            parties = [(party_root, ['party'])]
+            for sp_key, sp in (party_root.get('special') or {}).items():
+                if isinstance(sp, dict):
+                    parties.append((sp, ['party', 'special', sp_key]))
+            for p_obj, base in parties:
                 for did_k, d_map in (p_obj.get('deck_equips') or {}).items():
                     if not isinstance(d_map, dict):
                         continue
@@ -1681,11 +1929,18 @@ def install_preload() -> None:
                             eq = loadout.get(field)
                             if not isinstance(eq, dict):
                                 continue
+                            path = base + ['deck_equips', did_k, uid]
                             for slot, val in list(eq.items()):
                                 sval = str(val)
                                 if sval not in ('', '0') and equips.get(sval) is None and sval not in valid_cids:
-                                    eq[slot] = '0'
-                                    print(f'state: stripped unknown deck {did_k} equipment {sval} for unit {uid} {field}[{slot}]', flush=True)
+                                    _quarantine_slot(loadout, field, slot, sval, path, uid, out)
+            owned_after = _equipment_owners(out)
+            floor = {iid: n - int(owned_after.get(iid, 0))
+                     for iid, n in owned_before.items()
+                     if int(n) > int(owned_after.get(iid, 0))}
+            for iid, n in _quarantined_owners(out.get(ORPHAN_EQUIP_KEY)).items():
+                floor[iid] = max(int(floor.get(iid, 0)), int(n))
+            ensure_equipment_floor(out, floor)
         if not getattr(_TLS, 'raw_missing_vcs', False):
             scrub_unowned_vision_cards(out)
         return out
@@ -1700,11 +1955,24 @@ def install_preload() -> None:
         issues.extend(eg_issues)
 
         filtered: list[str] = []
+        equips = _equip_table(ps)
+        # `masters_incomplete` is true for an EMPTY table, one far below a normal pack, or one that carries
+        # only part of the equipment band (rev17: 3,902 rows / 187 of 586 band ids). A rev17-era pack looks
+        # like a full table by row count alone, yet there an unknown in-band id is a hole in the DATA, not
+        # in the save, so the load must be excused. At a normal, band-complete master the original hard
+        # refusal stands -- that is the only place a genuinely unknown id can be caught.
+        masters_incomplete = _equipment_master_incomplete(equips)
+
         for msg in issues:
             marker = ' equips unknown item '
             if marker in msg:
                 item_id = msg.rsplit(marker, 1)[-1].strip()
                 if item_id in valid_cids:
+                    continue
+                if masters_incomplete:
+                    # Half-applied pack (extraction interrupted / rows not landed yet), not the save.
+                    print(f'state: masters carry {len(equips)} equipment row(s) -- treating unknown '
+                          f'equipment {item_id} as a warning only', flush=True)
                     continue
             filtered.append(msg)
 
@@ -1736,6 +2004,11 @@ def install(server=None) -> None:  # noqa: ARG001
     import exvius_repeat as er
 
     install_preload()
+    try:
+        import jp_equip_recover as _jp_equip_recover
+        _jp_equip_recover.install(server)
+    except Exception as exc:  # noqa: BLE001 - diagnostics only; the load-time fallback still works
+        print(f'state: equip recovery install failed ({exc!r})', flush=True)
     _active_player = getattr(fp.State, 'player', None)
     if _active_player is not None and isinstance(getattr(_active_player, 'data', None), dict):
         if migrate_legacy_custom_ids(_active_player.data):

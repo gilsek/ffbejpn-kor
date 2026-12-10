@@ -720,6 +720,9 @@ def install(server):
                 if qids and all(player.progress_value(fp._progress_key('claimed', gid, qid)) for qid in qids):
                     rewards = _parse_sp_reward_string(reward_str)
                     creditable = [r for r in rewards if player._can_credit(r)]
+                    for r in rewards:
+                        if r not in creditable:
+                            _mail_orphan_reward(player, r)
                     if creditable:
                         credited = player._grant_items(creditable)
                         if credited:
@@ -2632,8 +2635,11 @@ def dictionary_groups(player):
     out[MONSTER_TAG] = [{'KJv6V7G9': bits, 'z41pMJvC': bits, '4yk1JQBs': ','.join(map(str, counts))}]
     for kind, tag in DICT_TAGS.items():
         ids = sorted(i for i in owned[kind] if i in idx[kind])
-        if ids != sorted(map(str, seen.get(kind, []))):
-            seen[kind] = ids
+        # Never forget an entry because a master row is temporarily missing: the response above is already
+        # filtered by `idx`, so keeping the id in `seen` leaks nothing to the client.
+        remembered = sorted(set(map(str, seen.get(kind, []))) | set(ids))
+        if remembered != sorted(map(str, seen.get(kind, []))):
+            seen[kind] = remembered
             player.dirty = True
         out[tag] = [{'KJv6V7G9': _bits([idx[kind][i] for i in ids])}]
     fp_key_after = (
@@ -4196,7 +4202,13 @@ def install_shop(server):
                 orig_sc_rewards([row])
             except _eas_ref.Refused:
                 rk, rid = int(row.get('kind', 0) or 0), str(row.get('id', '') or '')
-                if (rk, rid) in gl_shop_reward_keys and rk in (20, 21, 22, 23, 26, 27, 30, 50, 51):
+                # Swallow only for kinds whose GRANT path ignores the master (bag / equipment / materia /
+                # vision card / currency). kind 26 (emblem) is deliberately absent: `grant_emblem` validates
+                # against F_EMBLEM_ITEM_MST and returns False silently, which used to charge the price and
+                # record the purchase while granting nothing.
+                if (rk, rid) in gl_shop_reward_keys and rk in (20, 21, 22, 23, 27, 30, 50, 51):
+                    print(f'JP compat: shop reward {rk}:{rid} missing from masters -- purchase checks skipped',
+                          flush=True)
                     continue
                 raise
 
@@ -7254,6 +7266,7 @@ def _credit_mission_clear_1x4(player, mid, spec):
         if not is_repeatable and claim_key in claims:
             continue
         if not player._can_credit(row):
+            _mail_orphan_reward(player, row)
             continue
         granted = player._grant_items([row])
         if granted:
@@ -8411,10 +8424,111 @@ def _grant_v021_reward_list(player, reward_dicts: list, force_known_materias: fr
             res = player._grant_items([row])
             if res:
                 granted.extend(res)
+                continue
         elif kind == 22 and str(iid) in force_known_materias:
             player.grant_item(22, iid, count)
             granted.append({'kind': 22, 'id': iid, 'count': count})
+            continue
+        _mail_orphan_reward(player, {'kind': kind, 'id': iid, 'count': count})
     return granted
+
+
+#: How long a parked reward blocks an identical one. The dedupe key used to be permanent, which silently
+#: refused every genuinely repeated reward that shares a (kind, id, count) payload -- a daily mission or a
+#: milestone sync pays the same row again for real. A week covers the retry window the key exists for.
+ORPHAN_REWARD_TTL_SECONDS = 7 * 24 * 3600
+
+
+def _orphan_reward_row(key: str):
+    """`kind:id:count` -> the reward row `_can_credit` takes, or None for an unparseable key."""
+    parts = str(key or '').split(':')
+    if len(parts) != 3 or not all(p.strip().isdigit() for p in parts):
+        return None
+    kind, iid, count = (int(p) for p in parts)
+    return {'kind': kind, 'id': iid, 'count': count}
+
+
+def _prune_orphan_rewards_sent(player, sent: dict, now: float) -> None:
+    """Drop parked-reward keys that have expired, or that the masters can credit again.
+
+    A key only exists to stop a retry of the SAME award while the row cannot be credited. Once the data pack
+    is fixed (`_can_credit` accepts the row) the block has no reason to exist and the reward goes through
+    the normal path again; a week later the block expires on its own either way.
+    """
+    for key in list(sent):
+        entry = sent.get(key)
+        row = entry if isinstance(entry, dict) else _orphan_reward_row(key)
+        # A key written by the older build is a bare count with no time: start its clock now.
+        at = entry.get('at') if isinstance(entry, dict) else now
+        if row is None:
+            del sent[key]
+            continue
+        try:
+            creditable = bool(player._can_credit({'kind': int(row['kind']), 'id': int(row['id']),
+                                                  'count': int(row['count'])}))
+        except Exception:  # noqa: BLE001 - a missing helper means "cannot tell": fall back to the clock
+            creditable = False
+        try:
+            expired = float(now) - float(at or 0) >= ORPHAN_REWARD_TTL_SECONDS
+        except (TypeError, ValueError):
+            expired = True
+        if creditable or expired:
+            del sent[key]
+
+
+def _mail_orphan_reward(player, row: dict) -> None:
+    """Park a reward the masters cannot credit yet in the mailbox instead of dropping it.
+
+    `deliver_mail` does not validate attachments; `receive_mail` refuses the claim (all-or-nothing, no loss)
+    until the row is creditable, so the reward survives a missing data-pack row and is collectable after the
+    pack is fixed.
+
+    Deduplication is keyed on (kind, id, count) AND a history that outlives the mail: this check used to
+    look only at a mail still sitting in the inbox, so once the player claimed it (`receive_type == 2`)
+    and the award fired again (a retried mission end, a milestone sync) the same reward was mailed a
+    second time. The history key survives the claim and a mailbox purge, but it now expires after
+    `ORPHAN_REWARD_TTL_SECONDS` and is dropped as soon as the masters can credit that row again: a
+    permanent key blocked legitimate repeat awards forever. Within the window a second identical award is
+    a retry far more often than a genuinely separate reward, and a missing copy costs less than a duplicate.
+    """
+    kind, iid, count = int(row['kind']), int(row['id']), int(row['count'])
+    key = f'{kind}:{iid}:{count}'
+    sent = player.data.get('jp_orphan_rewards_sent')
+    if not isinstance(sent, dict):
+        sent = player.data['jp_orphan_rewards_sent'] = {}
+    now = time.time()
+    _prune_orphan_rewards_sent(player, sent, now)
+    if key in sent:
+        print(f'JP compat: reward {key} was already parked within the last week -- not mailing it again', flush=True)
+        return
+
+    parked = player.data.get('jp_orphan_rewards')
+    if not isinstance(parked, list):
+        parked = player.data['jp_orphan_rewards'] = []
+    for entry in parked:
+        if (isinstance(entry, dict) and int(entry.get('kind', -1)) == kind
+                and int(entry.get('id', -1)) == iid and int(entry.get('count', 0)) == count):
+            still_held = next((m for m in (player.mailbox or [])
+                               if str(m.get('mail_id')) == str(entry.get('mail_id'))), None)
+            if still_held is not None and int(still_held.get('receive_type', 0) or 0) != 2:
+                return
+    try:
+        mail = player.deliver_mail(
+            '미지급 보상',
+            [(kind, iid, count)],
+            message='데이터 팩에 아직 없는 보상입니다. 데이터가 복구되면 수령할 수 있습니다.',
+        )
+    except Exception as exc:  # noqa: BLE001 - never let the mailbox break the award path
+        print(f'JP compat: could not mail uncredited reward {kind}:{iid}x{count} ({exc!r})', flush=True)
+        return
+    if not mail:
+        print(f'JP compat: uncredited reward {kind}:{iid}x{count} was NOT parked (mailbox refused)', flush=True)
+        return
+    sent[key] = {'at': now, 'kind': kind, 'id': iid, 'count': count}
+    parked.append({'kind': kind, 'id': iid, 'count': count, 'mail_id': str(mail.get('mail_id'))})
+    player.dirty = True
+    print(f'JP compat: reward {kind}:{iid}x{count} cannot be credited now -- parked in mail '
+          f'{mail.get("mail_id")}', flush=True)
 
 
 def _coalesce_item_rewards(rows: list) -> list:

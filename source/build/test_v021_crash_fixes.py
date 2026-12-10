@@ -375,7 +375,8 @@ class TestVisionCardMixRefusal(unittest.TestCase):
 class TestNativeCrashGuardMetadata(unittest.TestCase):
     def test_new_crash_guard_sites_registered_for_android_and_ios(self):
         sites = json.loads((REPO / 'build/static_patch/sites/jp_crash_guards.json').read_text(encoding='utf-8'))
-        by_handler = {s['handler']: s for s in sites}
+        # kind=='patch' entries are word-patched sites (no handler hook); skip them here.
+        by_handler = {s['handler']: s for s in sites if s.get('kind') != 'patch' and 'handler' in s}
         src = (REPO / 'build/static_patch/src/jp_crash_guards.c').read_text(encoding='utf-8')
         imap = json.loads((REPO / 'build/ios/ios_addr_map.json').read_text(encoding='utf-8'))
         off_map = {x['label']: x for x in imap['in_func_offsets']}

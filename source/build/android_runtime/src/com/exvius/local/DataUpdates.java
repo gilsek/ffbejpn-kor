@@ -461,6 +461,51 @@ public final class DataUpdates {
         }
         return false;
     }
+    /**
+     * The manifest's per-pack "overlaps" hints (ids of the later packs that carry the same paths),
+     * or null when the manifest predates them. build/verify_data_packs.py writes the field.
+     */
+    private static String[][] packOverlaps(JSONArray packs) throws Exception {
+        String[][] hints = new String[packs.length()][];
+        boolean any = false;
+        for (int i = 0; i < packs.length(); i++) {
+            JSONArray row = packs.getJSONObject(i).optJSONArray("overlaps");
+            if (row == null) continue;
+            String[] ids = new String[row.length()];
+            for (int j = 0; j < row.length(); j++) ids[j] = row.optString(j, "");
+            hints[i] = ids;
+            any = true;
+        }
+        return any ? hints : null;
+    }
+
+    /**
+     * Packs this install has to extract, ascending (see PackOrder). Extracting only the packs whose
+     * id+sha256 changed left the older copy of a shared master on top when an early pack was rebuilt,
+     * so the update result differed from a clean install (rev17, 28 masters).
+     */
+    private static boolean[] packPlan(JSONObject current, JSONArray packs, java.util.Set<String> completed)
+            throws Exception {
+        int n = packs.length();
+        String[] ids = new String[n], shas = new String[n];
+        for (int i = 0; i < n; i++) {
+            ids[i] = packs.getJSONObject(i).getString("id");
+            shas[i] = packs.getJSONObject(i).getString("sha256");
+        }
+        HashSet<String> installedPairs = new HashSet<String>();
+        JSONArray rows = current.optJSONArray("packs");
+        if (rows != null) {
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject row = rows.getJSONObject(i);
+                installedPairs.add(PackOrder.key(row.optString("id"), row.optString("sha256")));
+            }
+        }
+        int[] order = PackOrder.plan(ids, shas, packOverlaps(packs), installedPairs, completed);
+        boolean[] plan = new boolean[n];
+        for (int index : order) plan[index] = true;
+        return plan;
+    }
+
     private static void validate(JSONObject manifest) throws Exception {
         if (manifest.getInt("schema") != 1 || manifest.getLong("revision") < 1)
             throw new IOException("Unsupported update information");
@@ -539,9 +584,10 @@ public final class DataUpdates {
             long data = 0;
             if (manifest.getInt("minAppVersionCode") <= appVersion(context) &&
                 (!ready(context) || manifest.getLong("revision") > current.optLong("revision"))) {
+                boolean[] plan = packPlan(current, packs, new HashSet<String>());
                 for (int i = 0; i < packs.length(); i++) {
                     JSONObject pack = packs.getJSONObject(i);
-                    if (!installedPack(current, pack)) data += pack.getLong("size");
+                    if (plan[i]) data += pack.getLong("size");
                 }
             }
             int code = 0, currentCode = appVersion(context);
@@ -759,15 +805,13 @@ public final class DataUpdates {
 
     // ---------------------------------------------------------------- install
 
-    private static long unpackedFrom(JSONArray packs, JSONObject current, HashSet<String> installedHashes,
-                                     boolean repairAssets, int from) throws Exception {
+    private static long unpackedFrom(JSONArray packs, boolean[] plan, boolean repairAssets, int from)
+            throws Exception {
         long sum = 0;
         for (int i = from; i < packs.length(); i++) {
             JSONObject pack = packs.getJSONObject(i);
-            String sha = pack.getString("sha256");
             boolean forcePack = repairAssets && pack.getString("id").equals("client-assets");
-            if (forcePack || (!installedPack(current, pack) && (installedHashes == null || !installedHashes.contains(sha))))
-                sum += pack.getLong("unpackedSize");
+            if (forcePack || plan[i]) sum += pack.getLong("unpackedSize");
         }
         return sum;
     }
@@ -793,17 +837,20 @@ public final class DataUpdates {
         if (completed == null) completed = new JSONArray();
         HashSet<String> installedHashes = new HashSet<String>();
         for (int i = 0; i < completed.length(); i++) installedHashes.add(completed.getString(i));
+        // Re-extract the changed packs and, for each, the later packs that carry the same paths, so
+        // an update ends on the clean-install state instead of leaving the older copy on top.
+        boolean[] plan = packPlan(current, packs, installedHashes);
         long total = 0, transferred = 0;
         for (int i = 0; i < packs.length(); i++) total += packs.getJSONObject(i).getLong("size");
         for (int i = 0; i < packs.length(); i++) {
             JSONObject pack = packs.getJSONObject(i);
             boolean forcePack = repairAssets && pack.getString("id").equals("client-assets");
-            if (!forcePack && (installedPack(current, pack) || installedHashes.contains(pack.getString("sha256")))) {
+            if (!forcePack && !plan[i]) {
                 transferred += pack.getLong("size");
                 continue;
             }
             // Peak use is this zip plus the unpacked size of this and every later pack.
-            ensureSpace(context, pack.getLong("size"), unpackedFrom(packs, current, installedHashes, repairAssets, i));
+            ensureSpace(context, pack.getLong("size"), unpackedFrom(packs, plan, repairAssets, i));
             File archive = downloadFile(context, "data_" + pack.getString("sha256"), ".zip");
             File verified = downloadFile(context, "data_" + pack.getString("sha256"), ".verified");
             if (!archive.isFile() || archive.length() != pack.getLong("size") || !verified.isFile() ||

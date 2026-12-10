@@ -41,6 +41,15 @@ def _sites():
     return out
 
 
+def _patch_sites():
+    out = []
+    for path in sorted(SITES.glob('*.json')):
+        for site in json.loads(path.read_text(encoding='utf-8')):
+            if site.get('kind') == 'patch':
+                out.append((path.name, site))
+    return out
+
+
 def _handler_sources():
     text = {}
     for path in sorted(SRC.glob('*.c')):
@@ -100,6 +109,23 @@ def test_every_site_target_matches_the_jp_libgame():
             va = int(site['offset'], 16)
             assert _read_word(data, segs, va) == int(site['expect'], 16), \
                 f'{name} {handler}: {va:#x} does not hold {site["expect"]}'
+
+
+def test_patch_sites_match_jp_libgame():
+    sites = _patch_sites()
+    assert sites, 'no patch sites found in sites/*.json'
+    if not APK.exists():
+        pytest.skip(f'{APK} not present')
+    data = _libgame()
+    _elf, segs = _segments(data)
+    for name, site in sites:
+        va = int(site['offset'], 16)
+        expect = site['expect']
+        assert expect, f'{name} {site.get("name")}: patch site without expect'
+        for i, word in enumerate(expect):
+            got = _read_word(data, segs, va + 4 * i)
+            assert got == int(word, 16), \
+                f'{name} {site.get("name")}: {va + 4 * i:#x} holds {got:#x}, expected {word}'
 
 
 def test_d1_crash_guards_are_sited():

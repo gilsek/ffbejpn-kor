@@ -6325,6 +6325,18 @@
       "reason": "iOS BattleUnit::getTotalStatusResistDeath (0x100581974) delegates to getEquipStatusResistDeath (0x1005819bc); both read the +0x16e equip-mst resist through the single EquipItemMst::getStatusResistDeath accessor (0x10013e22c) guarded by crash_guard_bu_resist_death_equip"
     },
     {
+      "label": "patch:jp_crash_guards.json:shop_exchange_currency_item_guard",
+      "status": "skip_ios",
+      "android_elf": "0x19273d8",
+      "reason": "unverified on iOS: iOS binary keeps no symbol for ShopExchangeItemListScene::updateCurrencyItem or refreshDispList (only class-name strings), so the 1-word cbz at Android +0x68 has no anchor; an iOS cbz would also need a re-encoded imm19 (PC-relative), which cannot be derived without the verified site. Guarded on Android only"
+    },
+    {
+      "label": "patch:jp_crash_guards.json:beast_mix_list_null_item_skip",
+      "status": "skip_ios",
+      "android_elf": "0x1d5c744",
+      "reason": "unverified on iOS: iOS binary keeps no symbol for UserItemInfoList::getListAtBeastMix (only BeastMixScene class-name strings), so the +0x90 ldrb in the loop has no anchor; the replacement cbz is PC-relative and its imm19 must be re-derived on iOS. Guarded on Android only"
+    },
+    {
       "label": "site:jp_crash_guards.json:crash_guard_bu_resist_death_equip",
       "status": "verified",
       "android_elf": "0x136bc84",

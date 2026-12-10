@@ -3998,5 +3998,213 @@ class TestHeroTowerStaleTowerRelease(unittest.TestCase):
         self.assertEqual(state['rules'], jp_survival.RULES_VERSION)
 
 
+class TestMastersMissingNeverDestroySave(unittest.TestCase):
+    """A data pack that lost master rows must not cost the player equipment, rewards or records."""
+
+    COW_EQUIP = '1100000500'
+    COW_MATERIA = '1500000139'
+
+    def setUp(self):
+        self._orig_load = ps._load_ndjson
+
+    def tearDown(self):
+        ps._load_ndjson = self._orig_load
+
+    def _load_with(self, equip_rows=None, materia_rows=None):
+        base = self._orig_load
+
+        def patched(name, key_token=None):
+            rows = base(name, key_token)
+            extra = {'F_EQUIP_ITEM_MST.ndjson': equip_rows,
+                     'F_MATERIA_MST.ndjson': materia_rows}.get(name)
+            if extra:
+                rows = dict(rows)
+                rows.update(extra)
+            return rows
+        return patched
+
+    def _saved_state_with_gear(self):
+        p = _fresh_player()
+        unit = p.data['roster'][0]
+        iid = str(unit['instance_id'])
+        unit['equipment'] = {'1': self.COW_EQUIP}
+        p.data['inventory'].setdefault('equipment', [])[:] = []   # legacy save: worn copies only
+        p.data['exvius_party_register'] = {
+            'slots': {'0': {'loadouts': {iid: {'equipment': {'1': self.COW_EQUIP}}}}}}
+        p.data['party']['deck_equips'] = {'0': {iid: {'equipment': {'1': self.COW_EQUIP}}}}
+        p.data['exvius_shop_catalogue'] = {'counts': {'960000001': 3}}
+        p.dirty = True
+        before = {r['J1YX9kmM']: int(r['Qy5EvcK1']) for r in p.equip_item_rows()}
+        self.assertEqual(before.get(self.COW_EQUIP), 1)
+        return copy.deepcopy(p.data), iid
+
+    def test_01_missing_equip_master_quarantines_keeps_ownership_and_restores(self):
+        import tempfile
+        data, iid = self._saved_state_with_gear()
+
+        ps._load_ndjson = self._load_with()                       # pack without the CoW row
+        loaded = ps.PlayerState(ps._normalise(copy.deepcopy(data)))
+        self.assertEqual(str(loaded.data['roster'][0]['equipment']['1']), '0')
+        orphans = loaded.data.get('jp_orphan_equipment')
+        self.assertEqual(len(orphans), 3, orphans)
+        rows = {r['J1YX9kmM']: int(r['Qy5EvcK1']) for r in loaded.equip_item_rows()}
+        self.assertEqual(rows.get(self.COW_EQUIP), 1, 'ownership must survive the quarantine')
+        self.assertEqual(loaded.data['exvius_shop_catalogue']['counts'], {'960000001': 3})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'state.json')
+            self.assertTrue(loaded.save(path))
+            ps._load_ndjson = self._load_with(equip_rows={self.COW_EQUIP: {'J1YX9kmM': self.COW_EQUIP}})
+            reloaded = ps.PlayerState.load(path)
+
+        self.assertEqual(str(reloaded.data['roster'][0]['equipment']['1']), self.COW_EQUIP)
+        self.assertEqual(
+            str(reloaded.data['exvius_party_register']['slots']['0']['loadouts'][iid]['equipment']['1']),
+            self.COW_EQUIP)
+        self.assertEqual(
+            str(reloaded.data['party']['deck_equips']['0'][iid]['equipment']['1']), self.COW_EQUIP)
+        self.assertNotIn('jp_orphan_equipment', reloaded.data)
+        rows = {r['J1YX9kmM']: int(r['Qy5EvcK1']) for r in reloaded.equip_item_rows()}
+        self.assertEqual(rows.get(self.COW_EQUIP), 1)
+        self.assertEqual(reloaded.data['exvius_shop_catalogue']['counts'], {'960000001': 3})
+
+    def test_02_uncreditable_reward_is_mailed_and_collectable_after_the_fix(self):
+        p = _fresh_player()
+        ps._load_ndjson = self._load_with()                       # materia row missing
+        res = jp_compat._grant_v021_reward_list(
+            p, [{'kind': 22, 'id': int(self.COW_MATERIA), 'count': 3}])
+        self.assertEqual(res, [])
+        self.assertEqual(p.item_count(22, int(self.COW_MATERIA)), 0)
+        parked = p.data.get('jp_orphan_rewards')
+        self.assertEqual(len(parked), 1, parked)
+        mail = next(m for m in p.data['mailbox'] if str(m['mail_id']) == str(parked[0]['mail_id']))
+        self.assertEqual(mail['items'], [{'item_type': 22, 'item_id': int(self.COW_MATERIA), 'count': 3}])
+        self.assertEqual(int(mail['receive_type']), 0)
+
+        ps._load_ndjson = self._load_with(
+            materia_rows={self.COW_MATERIA: {'H5jBL0Vf': self.COW_MATERIA}})
+        granted = p.receive_mail(parked[0]['mail_id'])
+        self.assertEqual(granted, [{'kind': 22, 'id': int(self.COW_MATERIA), 'count': 3}])
+        self.assertEqual(p.item_count(22, int(self.COW_MATERIA)), 3)
+
+    def test_03_unknown_master_shop_reward_refuses_without_charging(self):
+        p = _fresh_player()
+        p.grant_item(20, 1209001426, 500)
+        original = sc.catalogue
+        sc.catalogue = lambda: ([], [], {
+            'p1': {'detail': '99991', 'limit': 2147483647, 'monthly': 0,
+                   'rewards': [{'kind': 26, 'id': 999999999, 'count': 1}],
+                   'cost': (20, 1209001426), 'price': 100}})
+        try:
+            out = sc.purchase({}, {'4mrD6JuA': [{'jPV7Xc4N': 'p1', 'Qy5EvcK1': '1'}]})
+        finally:
+            sc.catalogue = original
+        self.assertIsInstance(out, dict)
+        self.assertNotIn('4owH1uT2', out, 'unknown-master product must not report a purchase')
+        self.assertEqual(p.item_count(20, 1209001426), 500)
+        self.assertFalse((p.data.get('exvius_shop_catalogue') or {}).get('counts'))
+
+
+    def test_04_a_lost_position_keeps_the_quarantine_record(self):
+        data, iid = self._saved_state_with_gear()
+        ps._load_ndjson = self._load_with()                       # rev17: the row is gone
+        loaded = ps.PlayerState(ps._normalise(copy.deepcopy(data)))
+        self.assertEqual(len(loaded.data['jp_orphan_equipment']), 3)
+
+        # The player rebuilt the roster: the saved index no longer names that unit and no face holds it.
+        loaded.data['roster'] = [u for u in loaded.data['roster']
+                                 if str(u.get('instance_id')) != iid]
+        loaded.data['exvius_party_register'] = {'slots': {}}
+        loaded.data['party']['deck_equips'] = {}
+        ps._load_ndjson = self._load_with(equip_rows={self.COW_EQUIP: {'J1YX9kmM': self.COW_EQUIP}})
+        again = ps.PlayerState(ps._normalise(copy.deepcopy(loaded.data)))
+        self.assertEqual(len(again.data.get('jp_orphan_equipment') or []), 3,
+                         'a record whose holder is gone must survive for a later boot')
+
+    def test_05_a_party_loadout_only_copy_stays_owned(self):
+        p = _fresh_player()
+        unit = p.data['roster'][0]
+        iid = str(unit['instance_id'])
+        unit['equipment'] = {str(n): '0' for n in range(1, 7)}
+        unit['shift_equipment'] = {str(n): '0' for n in range(1, 7)}
+        p.data['inventory'].setdefault('equipment', [])[:] = []    # legacy save: no bag row either
+        p.data['exvius_party_register'] = {
+            'slots': {'0': {'loadouts': {iid: {'equipment': {'1': self.COW_EQUIP}}}}}}
+        p.data['party']['deck_equips'] = {}
+        data = copy.deepcopy(p.data)
+
+        ps._load_ndjson = self._load_with()                       # rev17: the row is gone
+        loaded = ps.PlayerState(ps._normalise(copy.deepcopy(data)))
+        self.assertEqual(
+            str(loaded.data['exvius_party_register']['slots']['0']['loadouts'][iid]['equipment']['1']),
+            '0')
+        rows = {r['J1YX9kmM']: int(r['Qy5EvcK1']) for r in loaded.equip_item_rows()}
+        self.assertEqual(rows.get(self.COW_EQUIP), 1,
+                         'a party-loadout-only copy needs the floor; the roster never carried it')
+
+    def test_06_a_reordered_roster_does_not_give_the_copy_to_another_unit(self):
+        data, iid = self._saved_state_with_gear()
+        ps._load_ndjson = self._load_with()
+        loaded = ps.PlayerState(ps._normalise(copy.deepcopy(data)))
+        loaded.data['roster'].reverse()                           # index 0 is now another unit
+        ps._load_ndjson = self._load_with(equip_rows={self.COW_EQUIP: {'J1YX9kmM': self.COW_EQUIP}})
+        again = ps.PlayerState(ps._normalise(copy.deepcopy(loaded.data)))
+        owner = next(u for u in again.data['roster'] if str(u.get('instance_id')) == iid)
+        self.assertEqual(str(owner['equipment']['1']), self.COW_EQUIP)
+        others = [u for u in again.data['roster'] if str(u.get('instance_id')) != iid]
+        for other in others:
+            self.assertNotEqual(str((other.get('equipment') or {}).get('1')), self.COW_EQUIP,
+                                'a reorder must not hand the id to whoever sits at that index now')
+
+    def test_07_restoring_a_quarantined_slot_cancels_the_floor_row(self):
+        """M6: the floor row exists only while the copy is quarantined -- not after the slot is restored."""
+        data, iid = self._saved_state_with_gear()                 # legacy save: worn copy, empty bag
+        ps._load_ndjson = self._load_with()                       # rev17: the row is gone
+        loaded = ps.PlayerState(ps._normalise(copy.deepcopy(data)))
+        bag = {str(r['item_id']): int(r['count']) for r in loaded.data['inventory']['equipment']}
+        self.assertEqual(bag.get(self.COW_EQUIP), 1, 'the floor keeps the quarantined copy owned')
+
+        ps._load_ndjson = self._load_with(equip_rows={self.COW_EQUIP: {'J1YX9kmM': self.COW_EQUIP}})
+        again = ps.PlayerState(ps._normalise(copy.deepcopy(loaded.data)))
+        self.assertEqual(str(again.data['roster'][0]['equipment']['1']), self.COW_EQUIP)
+        bag = {str(r['item_id']): int(r['count']) for r in again.data['inventory']['equipment']}
+        self.assertNotIn(self.COW_EQUIP, bag, 'a worn copy must not stay in the bag as a ghost row')
+        rows = {r['J1YX9kmM']: int(r['Qy5EvcK1']) for r in again.equip_item_rows()}
+        self.assertEqual(rows.get(self.COW_EQUIP), 1)
+
+    def test_08_an_existing_bag_quantity_survives_the_restore(self):
+        """M6 second half: the count that was in the bag before the accident is not lowered."""
+        data, iid = self._saved_state_with_gear()
+        data['inventory']['equipment'] = [{'item_id': int(self.COW_EQUIP), 'count': 2}]
+        ps._load_ndjson = self._load_with()                       # rev17
+        loaded = ps.PlayerState(ps._normalise(copy.deepcopy(data)))
+        bag = {str(r['item_id']): int(r['count']) for r in loaded.data['inventory']['equipment']}
+        self.assertEqual(bag.get(self.COW_EQUIP), 2, 'the floor must never lower a real bag row')
+        ps._load_ndjson = self._load_with(equip_rows={self.COW_EQUIP: {'J1YX9kmM': self.COW_EQUIP}})
+        again = ps.PlayerState(ps._normalise(copy.deepcopy(loaded.data)))
+        bag = {str(r['item_id']): int(r['count']) for r in again.data['inventory']['equipment']}
+        self.assertEqual(bag.get(self.COW_EQUIP), 2, 'the two copies the player owned are still there')
+
+    def test_09_a_claimed_orphan_reward_is_not_mailed_twice(self):
+        """L5: the old dedupe only looked at a mail still in the inbox, so a claim + retry re-sent it."""
+        p = _fresh_player()
+        ps._load_ndjson = self._load_with()                       # materia row missing
+        row = [{'kind': 22, 'id': int(self.COW_MATERIA), 'count': 3}]
+        jp_compat._grant_v021_reward_list(p, row)
+        parked = p.data.get('jp_orphan_rewards')
+        self.assertEqual(len(parked), 1, parked)
+        ps._load_ndjson = self._load_with(materia_rows={self.COW_MATERIA: {'H5jBL0Vf': self.COW_MATERIA}})
+        self.assertEqual(p.receive_mail(parked[0]['mail_id']),
+                         [{'kind': 22, 'id': int(self.COW_MATERIA), 'count': 3}])
+        # The claim no longer spends the dedupe: drop the claimed mail as the mailbox purge would.
+        p.data['mailbox'] = [m for m in p.data['mailbox'] if int(m.get('receive_type', 0) or 0) != 2]
+        self.assertEqual(p.item_count(22, int(self.COW_MATERIA)), 3)
+
+        ps._load_ndjson = self._load_with()                       # the pack is broken again
+        jp_compat._grant_v021_reward_list(p, row)
+        self.assertEqual(len(p.data['mailbox']), 0, 'the same reward must not be mailed a second time')
+        self.assertEqual(p.item_count(22, int(self.COW_MATERIA)), 3)
+
+
 if __name__ == '__main__':
     unittest.main()
