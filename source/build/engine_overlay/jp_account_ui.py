@@ -154,6 +154,11 @@ details.adv summary {
 .pick span { font-size: 13px; word-break: break-word; }
 .pick-sub { font-size: 12px; color: var(--muted); }
 .hidden { display: none !important; }
+.busy-line { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted, #9aa4b2); font-size: 13px; }
+.spinner { width: 18px; height: 18px; border: 3px solid rgba(255,255,255,0.18); border-top-color: #4f8cff;
+  border-radius: 50%; animation: spin 0.8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn:disabled { opacity: 0.5; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -192,9 +197,10 @@ details.adv summary {
         복구 전 세이브는 자동 백업에 보관됩니다.
       </div>
       <div class="actions" style="margin-top:8px;">
-        <button class="btn btn-primary" onclick="equipRestorePreview()">기록에서 찾기</button>
+        <button class="btn btn-primary" id="equip-restore-find" onclick="equipRestorePreview()">기록에서 찾기</button>
         <button class="btn btn-ok hidden" id="equip-restore-apply" onclick="equipRestoreApply()">선택한 것 복구</button>
       </div>
+      <div id="equip-restore-busy" class="busy-line hidden"><div class="spinner"></div><span id="equip-restore-busy-text">기록을 확인하는 중입니다...</span></div>
       <div id="equip-restore-result" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);"></div>
     </div>
   </div>
@@ -568,25 +574,43 @@ function equipRow(key, label, sub, checked, customKey) {
     + `${checked ? ' checked' : ''} onchange="equipToggle(this)"><span>${esc(label)}${note}</span></label>`;
 }
 
+// While a scan or restore runs: spinner on, both buttons off, so nobody taps twice into a 10 s scan.
+function equipBusy(on, text) {
+  const box = document.getElementById('equip-restore-busy');
+  if (text) document.getElementById('equip-restore-busy-text').textContent = text;
+  box.classList.toggle('hidden', !on);
+  ['equip-restore-find', 'equip-restore-apply'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.disabled = !!on;
+  });
+  // Let the spinner paint before the bridge call, in case the native side holds the JS thread.
+  return on ? new Promise(r => setTimeout(r, 50)) : Promise.resolve();
+}
+
 async function equipRestorePreview() {
+  await equipBusy(true, '기록을 확인하는 중입니다... (최대 10초 정도 걸릴 수 있어요)');
   try {
-    toast('기록을 확인하는 중...');
     const res = await callNative({ op: 'equip_restore_preview' });
     if (!res.ok) throw new Error(res.error || res.message || '기록을 읽지 못했습니다.');
     renderEquipSelection(res);
     toast(res.message || (equipOffer.customs.length + equipOffer.slots.length
       ? '되돌릴 수 있는 항목을 찾았습니다.' : '복구할 장비를 찾지 못했습니다.'));
   } catch (e) { toast(e.message || String(e), true); }
+  finally { equipBusy(false); }
 }
 
 async function equipRestoreApply() {
   const keys = equipItems().filter(c => c.checked).map(c => c.dataset.key).filter(Boolean);
   if (!keys.length) { toast('복구할 항목을 선택해 주세요.', true); return; }
   if (!confirm('선택한 ' + keys.length + '개 항목을 복구할까요?\n복구 전 세이브는 자동 백업에 보관됩니다.')) return;
+  await equipBusy(true, '복구하는 중입니다...');
   try {
-    toast('복구하는 중...');
     const res = await callNative({ op: 'equip_restore', keys });
-    if (!res.ok) throw new Error(res.error || res.message || '복구에 실패했습니다.');
+    if (!res.ok) {
+      // The failed pass still carries the rows and the reason: show them, then say it did not apply.
+      renderEquipResult(res);
+      throw new Error(res.error || res.message || '복구에 실패했습니다.');
+    }
     renderEquipResult(res);
     if (res.changed) {
       showRestartModal(res.message || '복구를 적용했습니다. 게임에 반영하려면 앱을 재실행해 주세요.', '장비 복구 완료');
@@ -594,6 +618,7 @@ async function equipRestoreApply() {
       toast(res.message || '선택한 항목을 복구하지 못했습니다.');
     }
   } catch (e) { toast(e.message || String(e), true); }
+  finally { equipBusy(false); }
 }
 
 function equipToggle(el) {

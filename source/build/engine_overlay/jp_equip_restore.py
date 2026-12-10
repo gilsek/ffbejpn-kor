@@ -26,6 +26,7 @@ one-shot flag, so the tab can be used again at any time.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -41,7 +42,11 @@ FIX_NODE = 'YEFfeo27'
 MAX_REQUEST_FILES = 8000
 MAX_REQUEST_BYTES = 128 * 1024 * 1024
 MAX_REQUEST_FILE_BYTES = 8 * 1024 * 1024
-BUDGET_SECONDS = 5.0
+# The evidence pass walks thousands of captures on a cold device: reading them twice (preview, then the
+# apply a moment later) is what made the apply run out of time. The preview's evidence is cached and the
+# apply reuses it while the save is unchanged, so the budget below only ever covers one cold scan.
+BUDGET_SECONDS = 10.0
+REQUEST_HEAD_BYTES = 2048
 DEFAULT_MAX_FLOOR = 10
 
 FIELD_LABELS = {'equipment': '장비', 'shift_equipment': '전환 장비'}
@@ -87,8 +92,9 @@ def _events(state_dir: str, ps, deadline: float):
     """Equip-grow requests in log order, reduced to `(kind, payload)`.
 
     Names carry a local wall-clock stamp (`YYYYmmddTHHMMSS_NNNN.json`) and sort chronologically, which
-    is the order the engine saw them in. The byte filter runs before any JSON work, so a request log
-    with thousands of unrelated captures costs little.
+    is the order the engine saw them in. Every capture names its node in the first two kilobytes, so the
+    cheap pre-filter reads only that much: a file naming no node this pass reads is skipped without
+    reading (or parsing) the rest.
     """
     folder = os.path.join(state_dir, 'requests')
     try:
@@ -113,12 +119,8 @@ def _events(state_dir: str, ps, deadline: float):
             truncated = True
             break
         read += size
-        try:
-            with open(path, 'rb') as fh:
-                raw = fh.read()
-        except OSError:
-            continue
-        if FIX_NODE.encode('ascii') not in raw and MISSION_NODE.encode('ascii') not in raw:
+        raw = _capture(path)
+        if raw is None:
             continue
         payload = _plaintext(raw)
         if not isinstance(payload, dict):
@@ -138,6 +140,57 @@ def _events(state_dir: str, ps, deadline: float):
         if base and _is_grow_mission(ps, mid):
             out.append(('start', (mid, base)))
     return out, truncated
+
+
+# The endpoints this pass reads: equip grow (start/end/fix) and the unit-equip log the slot pass reads.
+ENDPOINT_KEYS = tuple(node.encode('ascii')
+                      for node in (MISSION_NODE, END_NODE, FIX_NODE, 'pB3st6Tg'))
+
+
+def _capture(path: str):
+    """The whole capture when its endpoint names a node this pass reads, else None.
+
+    The node keys sit in the first two kilobytes (measured over the device log: 297–1298 bytes, the
+    header and endpoint blocks come first), so a small read rules out the thousands of unrelated
+    captures a full log holds before their plaintext is parsed.
+    """
+    try:
+        with open(path, 'rb') as fh:
+            head = fh.read(REQUEST_HEAD_BYTES)
+            if not any(key in head for key in ENDPOINT_KEYS):
+                return None
+            return head + fh.read()
+    except OSError:
+        return None
+
+
+def _fingerprint(data) -> str:
+    """A stable digest of the save the evidence was collected for (`''` when it cannot be hashed)."""
+    try:
+        raw = json.dumps(data, sort_keys=True, ensure_ascii=False, default=str)
+    except (TypeError, ValueError):
+        return ''
+    return hashlib.sha256(raw.encode('utf-8', 'ignore')).hexdigest()
+
+
+# One entry per state folder: the last preview's evidence, reused by the apply that follows it.
+_EVIDENCE_CACHE: dict = {}
+
+
+def _cached_evidence(state_dir: str, fingerprint: str):
+    entry = _EVIDENCE_CACHE.get(state_dir)
+    if isinstance(entry, dict) and fingerprint and entry.get('fingerprint') == fingerprint:
+        return entry
+    return None
+
+
+def _remember_evidence(state_dir: str, fingerprint: str, found: dict, events: list,
+                       truncated: bool, slots: dict | None = None) -> dict:
+    _EVIDENCE_CACHE.clear()
+    entry = {'fingerprint': fingerprint, 'found': found, 'events': events,
+             'truncated': bool(truncated), 'slots': dict(slots or {})}
+    _EVIDENCE_CACHE[state_dir] = entry
+    return entry
 
 
 def _first(rows):
@@ -166,7 +219,7 @@ def _max_floor(ps, mission_id: str, cache: dict) -> int:
     return cache[mission_id]
 
 
-def replay(ps, events, known: dict) -> dict:
+def replay(ps, events, known: dict, chains: dict | None = None) -> dict:
     """Rebuild the custom records the log proves the engine created.
 
     Mirrors `jp_equip_grow`: a fresh run writes `{base_item_id, '', ''}` and takes the cid the server
@@ -175,9 +228,14 @@ def replay(ps, events, known: dict) -> dict:
     deletes the record and returns the base item -- which is why a deleted record is NOT a loss and is
     not restored. `known` holds the definitions the save/backup already has (read-only context: a run
     may continue on an existing cid).
+
+    `chains` (optional, filled in place) records how far each cid's replay chain actually reaches:
+    `{'end': bool, 'fix': bool}`. A cid the server issued (end) AND that received a fix is a complete
+    chain -- the engine itself performed it -- which is what the M2 account check needs below.
     """
     drafts: dict = {}
     floor_cache: dict = {}
+    marks: dict = chains if isinstance(chains, dict) else {}
     run = None
 
     def lookup(cid: str):
@@ -226,6 +284,8 @@ def replay(ps, events, known: dict) -> dict:
                        'ex': str(src.get('ex_learn') or ''),
                        'before': str(src.get('before_ex_learn') or ''),
                        'phase': 'floor', 'next_floor': 1, 'max_floor': DEFAULT_MAX_FLOOR}
+            if run is not None and run.get('cid') == cid:
+                marks.setdefault(cid, {})['end'] = True
             run['phase'] = 'pick'
             run['next_floor'] = int(run.get('next_floor', 1)) + 1
             continue
@@ -252,6 +312,8 @@ def replay(ps, events, known: dict) -> dict:
                        'before': str(src.get('before_ex_learn') or ''),
                        'phase': 'pick', 'next_floor': 1, 'max_floor': DEFAULT_MAX_FLOOR}
                 run['phase'] = 'pick'
+        if run.get('cid') == cid:
+            marks.setdefault(cid, {})['fix'] = True
         if run.get('phase') == 'pick':
             target = ensure(cid, run['base'], run['ex'], run['before'])
             slots = grow.parse_slots(target.get('ex_learn'))
@@ -351,6 +413,8 @@ SKIP_REASONS = {
     'quantity_cap': '보유 수량 기록이 없어 중복 지급을 피하려고 건너뛰었습니다.',
     'run_cap': '한 번에 복구할 수 있는 개수를 넘었습니다.',
 }
+BUDGET_SKIP_REASON = '기록 확인 시간이 부족했습니다. 「기록에서 찾기」를 다시 눌러 주세요.'
+STALE_SKIP_REASON = '이미 복구되었거나 기기 기록에서 찾을 수 없습니다.'
 
 
 def _plan(data, state_file: str = '', deadline: float | None = None):
@@ -370,6 +434,8 @@ def _plan(data, state_file: str = '', deadline: float | None = None):
         'sources': [],
         'changed': False,
         'restart_required': False,
+        'truncated': False,
+        'evidence': 'scan',
         'message': '',
         'at': _now_iso(),
     }
@@ -394,6 +460,13 @@ def _plan(data, state_file: str = '', deadline: float | None = None):
     when = time.monotonic()
     deadline = deadline or (when + BUDGET_SECONDS)
 
+    # The apply a moment later asks the same question of the same save: reuse the evidence the preview
+    # already collected instead of walking the whole request log a second time. A different save (the
+    # engine wrote one, the account switched) or a scan the budget cut short is scanned afresh.
+    fingerprint = _fingerprint(data)
+    cached = _cached_evidence(state_dir, fingerprint)
+    report['evidence'] = 'cache' if cached is not None else 'scan'
+
     work = rec._clone(data)
     eg = work.get('exvius_equip_grow')
     if not isinstance(eg, dict):
@@ -410,7 +483,16 @@ def _plan(data, state_file: str = '', deadline: float | None = None):
                 known.setdefault(_map_cid(cid), body)
 
     # 1. Pre-accident backups / the active account copy: the engine's own records, verbatim.
-    found = rec._collect_customs(state_dir, data, equips, grow._custom_validator(ps, equips), deadline)
+    # 2. The request log, replayed in order (a backup record, when there is one, wins).
+    if cached is not None:
+        found = cached['found']
+        events, truncated = cached['events'], bool(cached['truncated'])
+    else:
+        found = rec._collect_customs(state_dir, data, equips, grow._custom_validator(ps, equips),
+                                     deadline)
+        events, truncated = _events(state_dir, ps, deadline)
+    truncated = bool(truncated or found.get('truncated'))
+    report['truncated'] = truncated
     report['sources'].extend(found['sources'])
     merged: dict = {}
     for cid, item in (found.get('customs') or {}).items():
@@ -426,14 +508,13 @@ def _plan(data, state_file: str = '', deadline: float | None = None):
                                   'reason': str(item.get('reason') or ''),
                                   'source': str(item.get('source') or '')})
 
-    # 2. The request log, replayed in order (a backup record, when there is one, wins).
-    events, truncated = _events(state_dir, ps, deadline)
     if truncated:
         report['pending'].append({'key': '', 'cid': '',
                                   'reason': '요청 기록을 모두 읽지 못했습니다(시간 제한). 다시 눌러 주세요.',
                                   'source': 'requests'})
+    chains: dict = {}
     if events:
-        for cid, body in replay(ps, events, known).items():
+        for cid, body in replay(ps, events, known, chains).items():
             merged.setdefault(cid, {'rec': body, 'source': 'requests'})
 
     # 3. A definition parked in quarantine by an earlier build comes back once the masters serve it.
@@ -467,16 +548,24 @@ def _plan(data, state_file: str = '', deadline: float | None = None):
               if value in ('', '0')}
     cands: dict = {}
     observed: dict = {}
+    slot_cache: dict = {}
     if needed:
-        found_slots = rec._candidates(state_dir, work, equips, deadline, customs=offered_cids)
+        slot_key = ','.join(sorted(offered_cids))
+        found_slots = (cached or {}).get('slots', {}).get(slot_key) if cached is not None else None
+        if found_slots is None:
+            found_slots = rec._candidates(state_dir, work, equips, deadline, customs=offered_cids)
+            slot_cache[slot_key] = found_slots
+        if found_slots.get('truncated'):
+            report['truncated'] = truncated = True
         cands = {key: cand for key, cand in found_slots['cands'].items() if key in needed}
         observed = dict(found_slots.get('observed') or {})
 
     # 6. M2: the request log outlives an account switch and carries no account id, so a definition is a
-    #    candidate only when something THIS save still carries points at it: a definition or quarantine
-    #    record, a slot id (roster/register/deck), the slot evidence this save's own backups justify, or
-    #    a number inside the range `custom_seq` proves this save issued. Anything else may be the other
-    #    account's craft -- shown as a hold, never restored.
+    #    candidate only when this save proves it is ours: a definition or quarantine record, a slot id
+    #    (roster/register/deck), the slot evidence this save's own backups justify, a number inside the
+    #    range `custom_seq` proves this save issued, or an intact replay chain (the server issued the cid
+    #    and the engine then applied a fix to it) whose base and abilities the live masters accept.
+    #    Anything else may be the other account's craft -- shown as a hold, never restored.
     linked = set(known) | {str(value) for _uid, _field, _slot, value in rec._iter_equipment(work)
                            if grow._is_custom_id(value)}
     linked |= {str(cand['id']) for cand in cands.values()}
@@ -491,13 +580,28 @@ def _plan(data, state_file: str = '', deadline: float | None = None):
         except (TypeError, ValueError):
             return False
 
+    def _proven_here(cid) -> bool:
+        """The replay itself is the proof: the server issued this cid and a fix was applied to it.
+
+        `usable` already means the live masters accept the base and every ability, so an intact chain
+        cannot describe another account's craft -- that account's log would have to share this save's
+        base item and ability rows, and its own save would not be missing them.
+        """
+        mark = chains.get(str(cid)) or {}
+        return bool(mark.get('end') and mark.get('fix'))
+
     for cid in [cid for cid, item in usable.items() if item['source'] == 'requests']:
-        if cid in linked or _issued_here(cid):
+        if cid in linked or _issued_here(cid) or _proven_here(cid):
             continue
         usable.pop(cid, None)
         report['pending'].append({
             'key': _custom_key(cid), 'cid': cid, 'source': 'requests',
             'reason': '다른 계정의 기록일 수 있어 보류했습니다(이 세이브에 이 개체를 쓰는 장비 칸 기록이 없습니다).'})
+
+    if cached is None and not truncated and fingerprint:
+        # Only a complete scan is worth keeping: a budget-cut pass would make the apply reuse a list
+        # that is missing exactly the entries the player ticked.
+        _remember_evidence(state_dir, fingerprint, found, events, truncated, slot_cache)
 
     plan = {
         'report': report, 'work': work, 'eg': eg, 'customs': customs, 'known': known,
@@ -533,7 +637,8 @@ def _build(plan, selection, preview=False):
         valid_keys = {_custom_key(cid) for cid in usable} | {_slot_key(*key) for key in cands}
         for key in sorted(sel - valid_keys):
             skipped.append({'key': key,
-                            'reason': '이미 복구되었거나 기기 기록에서 찾을 수 없습니다.'})
+                            'reason': BUDGET_SKIP_REASON if report.get('truncated')
+                            else STALE_SKIP_REASON})
 
     for cid in chosen:
         item = usable[cid]

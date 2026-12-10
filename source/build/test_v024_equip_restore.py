@@ -484,7 +484,13 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual(rec._custom_share_problems(dup, {cid}, [cid]), ['custom_shared:%s' % cid])
 
     def test_17_evidence_from_another_account_is_not_used(self):
-        """M2: the request log outlives an account switch; foreign units and orphan crafts are held."""
+        """M2: the request log outlives an account switch; foreign units are refused.
+
+        A definition whose replay chain is intact (the server issued the cid, then a fix was applied to
+        it) and whose base/abilities the live masters accept is this save's own craft even when
+        `custom_seq` is smaller -- that is the hotfix3 case (`custom:1520000002`). The unit id, which
+        the log cannot attribute, is still refused.
+        """
         equips = ps._load_ndjson('F_EQUIP_ITEM_MST.ndjson', 'J1YX9kmM')
         band = next(str(k) for k in sorted(equips, key=int) if str(k).isdigit())
         foreign = '999999'
@@ -493,7 +499,7 @@ class RestoreTests(unittest.TestCase):
         state.request({'ts': '2026-12-05T20:00:00+0900', 'reply': {'reply_key': 'pB3st6Tg'},
                        'plaintext': json.dumps({'Er92Kdhm': [
                            {'93Y6evuT': '%s:1-%s' % (foreign, band), 'xBi3L6yR': '1'}]})}, 0)
-        cid = str(eg.CUSTOM_OFFSET + 40)          # above this save's custom_seq: not its craft
+        cid = str(eg.CUSTOM_OFFSET + 40)
         state.request({'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': band}]}, 1)
         state.request({'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': cid}],
                        '09HRWXDf': [{}]}, 2)
@@ -504,10 +510,7 @@ class RestoreTests(unittest.TestCase):
         self.assertTrue(report['ok'], report)
         self.assertEqual([row for row in report['restored_slots'] if row['unit'] == foreign], [])
         self.assertNotIn(foreign, [row['unit'] for row in report['restored_slots']])
-        self.assertNotIn(cid, [row['cid'] for row in report['restored_customs']])
-        held = [row for row in report['pending'] if row.get('cid') == cid]
-        self.assertTrue(held, report['pending'])
-        self.assertIn('다른 계정', held[0]['reason'])
+        self.assertIn(cid, [row['cid'] for row in report['restored_customs']])
 
     def test_18_custom_slot_shows_the_base_item_name(self):
         """L7: a crafted id has no master row; the base item's name is what the player recognises."""
@@ -626,6 +629,120 @@ class RestoreTests(unittest.TestCase):
             types.SimpleNamespace(server=srv), json.dumps({'op': 'equip_restore_preview'})))
         self.assertTrue(out.get('ok'), out)
         self.assertTrue(out['restored_customs'] or out['restored_slots'], out)
+
+    # --- hotfix4: the definition only the request log still proves, the reused scan, the budget ------
+
+
+    def _log_only_fixture(self):
+        """A craft whose definition left no trace in the save at all (the device's hotfix3 case).
+
+        The save never carried it (`custom` empty, `custom_seq` smaller than the cid), so the only
+        evidence is the request log: start on a base item, the end request that issued the cid, and the
+        fix that picked the ability.
+        """
+        equips = ps._load_ndjson('F_EQUIP_ITEM_MST.ndjson', 'J1YX9kmM')
+        band = next(str(k) for k in sorted(equips, key=int) if str(k).isdigit())
+        data = copy.deepcopy(self.player.data)
+        data['exvius_equip_grow'] = {'custom': {}, 'custom_seq': 1, 'selected': '', 'run': None}
+        state = self._state(data)
+        cid = str(eg.CUSTOM_OFFSET + 2)
+        state.request({'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': band}]}, 0)
+        state.request({'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': cid}],
+                       '09HRWXDf': [{}]}, 1)
+        state.request({'YEFfeo27': [{'J1YX9kmM': '21:' + cid, '1Zsh27mS': '24:100050',
+                                     '6tSP4s8J': '0', 'a1bk2rmo': '1'}]}, 2)
+        return data, state, cid, band
+
+    def test_23_log_only_definition_is_previewed_and_restored(self):
+        data, state, cid, band = self._log_only_fixture()
+        report = jpe.preview(data, state_file=str(state.state_file))
+        self.assertTrue(report['ok'], report)
+        self.assertIn(cid, [row['cid'] for row in report['restored_customs']])
+        self.assertEqual([row for row in report['pending'] if row.get('cid') == cid], [])
+
+        work, out = jpe.restore(data, state_file=str(state.state_file),
+                                selection=['custom:%s' % cid])
+        self.assertTrue(out['ok'], out)
+        self.assertTrue(out['changed'], out)
+        self.assertEqual(work['exvius_equip_grow']['custom'][cid],
+                         {'base_item_id': band, 'ex_learn': '24:100050', 'before_ex_learn': ''})
+        self.assertEqual(work['exvius_equip_grow']['custom_seq'], int(cid) - eg.CUSTOM_OFFSET)
+        self.assertEqual(ps.state_coherence_issues(work), [])
+
+    def test_24_apply_reuses_the_preview_scan(self):
+        """hotfix4: the apply must not walk the 2,770-capture log again -- the preview's list is reused."""
+        data, state, cid, _band = self._log_only_fixture()
+        calls = {'events': 0, 'customs': 0, 'cands': 0}
+        originals = {'events': jpe._events, 'customs': jpe.rec._collect_customs,
+                     'cands': jpe.rec._candidates}
+
+        def counted(name):
+            def wrapper(*args, **kwargs):
+                calls[name] += 1
+                return originals[name](*args, **kwargs)
+            return wrapper
+
+        jpe._events = counted('events')
+        jpe.rec._collect_customs = counted('customs')
+        jpe.rec._candidates = counted('cands')
+        self.addCleanup(setattr, jpe, '_events', originals['events'])
+        self.addCleanup(setattr, jpe.rec, '_collect_customs', originals['customs'])
+        self.addCleanup(setattr, jpe.rec, '_candidates', originals['cands'])
+
+        report = jpe.preview(data, state_file=str(state.state_file))
+        self.assertEqual(report['evidence'], 'scan', report)
+        self.assertEqual(calls, {'events': 1, 'customs': 1, 'cands': 1}, calls)
+
+        work, out = jpe.restore(data, state_file=str(state.state_file),
+                                selection=['custom:%s' % cid])
+        self.assertTrue(out['changed'], out)
+        self.assertEqual(out['evidence'], 'cache', out)
+        self.assertEqual(calls, {'events': 1, 'customs': 1, 'cands': 1}, calls)
+
+        # A save that moved on is scanned afresh, never served from the stale list.
+        state.write_save(work)
+        again = jpe.preview(work, state_file=str(state.state_file))
+        self.assertEqual(again['evidence'], 'scan', again)
+        self.assertEqual(calls['events'], 2, calls)
+
+    def test_25_cut_budget_has_its_own_skip_reason(self):
+        data, _snapshot, state, uid, _band, _cid, _rec = self._band_fixture()
+        past = time.monotonic() - 1.0
+        report = jpe.preview(data, state_file=str(state.state_file), deadline=past)
+        self.assertTrue(report['truncated'], report)
+        self.assertIn('시간 제한', ' '.join(row.get('reason', '') for row in report['pending']))
+
+        _work, out = jpe.restore(data, state_file=str(state.state_file), deadline=past,
+                                 selection=['slot:%s:equipment:1' % uid])
+        self.assertFalse(out['changed'], out)
+        self.assertTrue(out['skipped'], out)
+        self.assertEqual(out['skipped'][0]['reason'], jpe.BUDGET_SKIP_REASON)
+        self.assertIn('기록 확인 시간이 부족', out['skipped'][0]['reason'])
+        self.assertNotEqual(out['skipped'][0]['reason'], jpe.STALE_SKIP_REASON)
+
+    def test_26_incomplete_chain_is_still_held(self):
+        """M2 stays: without the server-issued cid (no end request) the record is only a replay draft."""
+        equips = ps._load_ndjson('F_EQUIP_ITEM_MST.ndjson', 'J1YX9kmM')
+        band = next(str(k) for k in sorted(equips, key=int) if str(k).isdigit())
+        data = copy.deepcopy(self.player.data)
+        data['exvius_equip_grow'] = {'custom': {}, 'custom_seq': 1, 'selected': '', 'run': None}
+        state = self._state(data)
+        cid = str(eg.CUSTOM_OFFSET + 33)
+        state.request({'jQsE54Iz': [{'qo3PECw6': '7860101', 'J1YX9kmM': band}]}, 0)
+        state.request({'YEFfeo27': [{'J1YX9kmM': '21:' + cid, '1Zsh27mS': '24:100050',
+                                     '6tSP4s8J': '0', 'a1bk2rmo': '1'}]}, 1)
+        report = jpe.preview(data, state_file=str(state.state_file))
+        self.assertNotIn(cid, [row['cid'] for row in report['restored_customs']])
+        held = [row for row in report['pending'] if row.get('cid') == cid]
+        self.assertTrue(held, report['pending'])
+        self.assertIn('다른 계정', held[0]['reason'])
+
+    def test_27_ui_renders_the_failed_apply_result(self):
+        html = __import__('jp_account_ui').render_html()
+        start = html.index('async function equipRestoreApply')
+        block = html[start:start + 1200]
+        self.assertIn('if (!res.ok) {', block)
+        self.assertLess(block.index('renderEquipResult(res);'), block.index('throw new Error'))
 
 
 if __name__ == '__main__':
