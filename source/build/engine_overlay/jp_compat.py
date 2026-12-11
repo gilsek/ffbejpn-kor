@@ -1457,6 +1457,14 @@ def install_field_treasures(server):
             cat_init.pop(iid, None)
         if drop_tids:
             print(f'JP compat: pruned {len(drop_tids)} GL-only field treasure(s)', flush=True)
+    try:
+        with open(os.path.join(here, 'jp_field_treasure_ghosts.json'), encoding='utf-8') as fh:
+            _ghost_ids = [str(x) for x in (_json.load(fh).get('ghost_row_ids') or [])]
+    except (OSError, ValueError, AttributeError, TypeError):
+        _ghost_ids = []
+    _ghost_hit = [g for g in _ghost_ids if cat_init.pop(g, None) is not None]
+    if _ghost_hit:
+        print(f'JP compat: dropped {len(_ghost_hit)} ghost field treasure(s)', flush=True)
     for iid, row in cat_init.items():
         s_extra = stem_by_tid.get(str(iid))
         if s_extra:
