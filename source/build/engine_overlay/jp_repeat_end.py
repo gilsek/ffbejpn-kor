@@ -147,6 +147,35 @@ def _zero_reply(spec, attempt):
     return out
 
 
+RANK_EXP_TOKEN = 'wuUakq71'
+MISSION_RANK_EXP = 'B6H34Mea'
+
+
+def _with_mission_rank_exp(plaintext, spec):
+    from ffbe_config import RESULT_TAG
+    rows = spec.get(RESULT_TAG)
+    if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+        return spec
+    try:
+        import player_state
+        from ffbe_battle import mission_result_from
+        mid = _request_mid(plaintext)
+        attempt = _attempt() or {}
+        if (not mid or attempt.get('mid') != str(mid) or attempt.get('status') != 'pending'
+                or attempt.get('normal_rewards_recorded')
+                or mission_result_from(plaintext)['cleared'] is not True):
+            return spec
+        row = player_state.mission_row(mid)
+        exp = str((row or {}).get(MISSION_RANK_EXP, ''))
+        if not (exp.isascii() and exp.isdigit()) or int(exp) <= 0:
+            return spec
+    except Exception:
+        return spec
+    out = copy.deepcopy(spec)
+    out[RESULT_TAG][0][RANK_EXP_TOKEN] = exp
+    return out
+
+
 def install(server=None):
     global _INSTALLED
     if _INSTALLED:
@@ -168,7 +197,7 @@ def install(server=None):
                 return _replay(spec, attempt)
             return _zero_reply(spec, attempt)
         paid_before = bool((_attempt() or {}).get('normal_rewards_recorded'))
-        out = original_credit(plaintext, spec)
+        out = original_credit(plaintext, _with_mission_rank_exp(plaintext, spec))
         if not paid_before:
             try:
                 _remember(out, spec, plaintext)
