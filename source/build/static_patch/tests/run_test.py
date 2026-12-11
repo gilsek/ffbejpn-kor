@@ -76,10 +76,25 @@ def pick_serial(wanted):
     sys.exit(f'error: {wanted} not attached (devices: {devices})')
 
 
+def run_host_tests():
+    BUILD.mkdir(parents=True, exist_ok=True)
+    cc = NDK / 'clang.exe'
+    exe = BUILD / 'test_crash_guards_shop_currency'
+    run([cc, f'--target={TARGET}', '-O1', '-Wall', '-Wextra', '-Werror',
+         '-Wno-macro-redefined', '-I', SRC, '-I', ROOT / 'build/out/static_patch/gen',
+         HERE / 'test_crash_guards_shop_currency.c', '-o', exe], check=True)
+    return exe
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--serial', default=DEFAULT_SERIAL)
+    ap.add_argument('--host', action='store_true')
     args = ap.parse_args()
+    if args.host:
+        run_host_tests()
+        return
+    run_host_tests()
     serial = pick_serial(args.serial)
 
     exe = build()

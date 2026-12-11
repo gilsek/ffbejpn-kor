@@ -311,16 +311,10 @@ def _iter_equipment(data):
 
 
 def _roster_owners(data) -> dict:
-    """Copies owned through the roster, per unit max(normal, shift) as `equip_item_rows` projects."""
-    counts: dict = {}
-    for unit in (data.get('roster') or []) if isinstance(data, dict) else []:
-        if not isinstance(unit, dict):
-            continue
-        normal = Counter(str(v) for v in (unit.get('equipment') or {}).values() if str(v) not in ('', '0'))
-        shifted = Counter(str(v) for v in (unit.get('shift_equipment') or {}).values() if str(v) not in ('', '0'))
-        for iid, n in (normal | shifted).items():
-            counts[iid] = counts.get(iid, 0) + int(n)
-    return counts
+    if not isinstance(data, dict):
+        return {}
+    import jp_equip_grow
+    return dict(jp_equip_grow._max_deck_worn_counts(data, kind='equipment'))
 
 
 def _bag_owners(data) -> dict:
@@ -755,7 +749,12 @@ def _apply(data, cands: dict, equips: dict, caps: dict, customs=None):
     work = _clone(data)
     roster = {str(unit.get('instance_id') or ''): unit
               for unit in (work.get('roster') or []) if isinstance(unit, dict)}
-    left = {iid: int(n) for iid, n in caps.items()}
+    current_worn: Counter = Counter()
+    for unit in roster.values():
+        normal = Counter(str(v) for v in (unit.get('equipment') or {}).values() if str(v) not in ('', '0'))
+        shifted = Counter(str(v) for v in (unit.get('shift_equipment') or {}).values() if str(v) not in ('', '0'))
+        current_worn.update(normal | shifted)
+    left = {iid: max(0, int(n) - int(current_worn.get(iid, 0))) for iid, n in caps.items()}
     restored, skipped, synced = [], [], []
     for (uid, field, slot), cand in cands.items():
         iid = cand['id']
@@ -766,25 +765,17 @@ def _apply(data, cands: dict, equips: dict, caps: dict, customs=None):
             continue
         eq = unit.get(field)
         if not isinstance(eq, dict):
-            # Never invent a face the unit does not have (`shift_equipment` on a pre-shift unit).
             skipped.append({'unit': uid, 'field': field, 'slot': slot, 'id': iid,
                             'source': cand['source'], 'reason': 'no_field'})
             continue
         current = str(eq.get(slot) or '')
         if current not in ('', '0'):
-            # L-3: the roster slot is intact, but `party_load` prefers the loadout face, so a face that
-            # still says '0' brings the empty slot back at the next party load. Copy the value the player
-            # ALREADY has -- never the candidate, which would change what is worn. The wire string stays
-            # client-owned (plan §2.3); only the server-side loadout/deck faces are written.
             if _id_ok(current, equips, customs):
                 synced.append({'unit': uid, 'field': field, 'slot': slot, 'id': current,
                                'faces': _sync_faces(work, uid, field, slot, current)})
             skipped.append({'unit': uid, 'field': field, 'slot': slot, 'id': iid,
                             'source': cand['source'], 'reason': 'slot_filled'})
             continue
-        # L-2 (deliberate): a candidate that needs a copy the pre-accident snapshot never shows as owned
-        # is dropped (`quantity_cap`), not restored. Under-paying one replaceable slot is recoverable by
-        # the player; over-paying hands out a duplicate, which this hotfix must never do.
         if left.get(iid, 0) <= 0:
             skipped.append({'unit': uid, 'field': field, 'slot': slot, 'id': iid,
                             'source': cand['source'], 'reason': 'quantity_cap'})

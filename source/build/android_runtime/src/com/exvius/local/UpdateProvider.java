@@ -34,7 +34,10 @@ public final class UpdateProvider extends ContentProvider {
         return file;
     }
 
-    @Override public boolean onCreate() { return true; }
+    @Override public boolean onCreate() {
+        try { DataUpdates.applyPendingResumeClear(getContext()); } catch (Throwable ignored) {}
+        return true;
+    }
 
     @Override public String getType(Uri uri) { return "application/vnd.android.package-archive"; }
 

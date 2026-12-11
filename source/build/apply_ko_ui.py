@@ -283,12 +283,17 @@ def main():
             assert rel in layout_by, f'missing {rel} in {layout_src}'
             layout_replace[rel] = patch_gacha_pay_role_layout(
                 layout_cpk.file_bytes(layout_by[rel].toc_index), rel)
+        for rel in SHOP_TOP_BTN_LAYOUTS:
+            assert rel in layout_by, f'missing {rel} in {layout_src}'
+            layout_replace[rel] = patch_shop_top_btn_layout(
+                layout_cpk.file_bytes(layout_by[rel].toc_index), rel)
         new_layout = cpk_inplace.patch(layout_raw, layout_replace)
         layout_out = OUT / 'layout.cpk'
         layout_out.write_bytes(new_layout)
         report['download_layout'] = 'patched'
         report['store_item_layout'] = 'patched'
         report['gacha_pay_role_layout'] = 'patched'
+        report['shop_top_btn_layout'] = 'patched'
         print('layout ->', layout_out, layout_out.stat().st_size,
               f'bytes; {len(layout_replace)} files replaced')
 
@@ -374,6 +379,35 @@ def patch_gacha_pay_role_layout(raw: bytes, rel: str = '') -> bytes:
         else:
             out_lines.append(line)
     assert seen == {'1', '2', '3'}, f'missing gacha_pay_unit_role slots ({seen}) in {rel}'
+    patched = bom + newline.join(out_lines).encode('utf-8')
+    assert len(patched) == len(raw), f'CSV byte size changed in {rel}: {len(raw)} -> {len(patched)}'
+    return patched
+
+
+SHOP_TOP_BTN_LAYOUTS = (
+    'layout/shop/layout_shopTop_btn_640x960.csv',
+    'layout/shop/layout_shopTop_btn_640x1024.csv',
+    'layout/shop/layout_shopTop_btn_640x1136.csv',
+)
+_SHOP_TOP_LBL_RE = re.compile(
+    r'^(?:43|35|26),(?P<y>\d+),(?:144|170|188),(?P<h>32|20),20,btn_shop1_label,,$'
+)
+
+
+def patch_shop_top_btn_layout(raw: bytes, rel: str = '') -> bytes:
+    bom = b'\xef\xbb\xbf' if raw.startswith(b'\xef\xbb\xbf') else b''
+    text = raw[len(bom):].decode('utf-8')
+    newline = '\r\n' if '\r\n' in text else '\n'
+    hits = 0
+    out_lines = []
+    for line in text.split(newline):
+        m = _SHOP_TOP_LBL_RE.match(line)
+        if m:
+            hits += 1
+            out_lines.append(f'26,{m.group("y")},188,{m.group("h")},20,btn_shop1_label,,')
+        else:
+            out_lines.append(line)
+    assert hits == 2, f'expected 2 btn_shop1_label rows in {rel}, got {hits}'
     patched = bom + newline.join(out_lines).encode('utf-8')
     assert len(patched) == len(raw), f'CSV byte size changed in {rel}: {len(raw)} -> {len(patched)}'
     return patched

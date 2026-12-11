@@ -801,8 +801,57 @@ static void swz_doCaller(id self, SEL _cmd, id sender) {
     }
 }
 
+static void exvkr_ios_apply_pending_resume_clear(void) {
+    @try {
+        NSFileManager *fm = [NSFileManager defaultManager];
+        NSString *appSup = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject;
+        NSString *lapis = [appSup stringByAppendingPathComponent:@"Lapis"];
+        NSString *exvius = [lapis stringByAppendingPathComponent:@"exvius"];
+        NSString *stateDir = [exvius stringByAppendingPathComponent:@"state"];
+        NSString *markerPath = [stateDir stringByAppendingPathComponent:@"local_fail_pending.json"];
+        NSData *markerData = [NSData dataWithContentsOfFile:markerPath];
+        if (!markerData) return;
+        NSDictionary *pending = [NSJSONSerialization JSONObjectWithData:markerData options:0 error:nil];
+        if (![pending isKindOfClass:[NSDictionary class]]) return;
+        NSData *indexData = [NSData dataWithContentsOfFile:[[stateDir stringByAppendingPathComponent:@"accounts"] stringByAppendingPathComponent:@"index.json"]];
+        NSDictionary *index = indexData ? [NSJSONSerialization JSONObjectWithData:indexData options:0 error:nil] : nil;
+        id slotObj = [index isKindOfClass:[NSDictionary class]] ? index[@"active_id"] : nil;
+        NSString *slot = [slotObj isKindOfClass:[NSString class]] ? slotObj : @"";
+        id stampObj = pending[slot];
+        if (!stampObj) return;
+        BOOL expired = YES;
+        if ([stampObj isKindOfClass:[NSNumber class]]) {
+            double age = [[NSDate date] timeIntervalSince1970] - [stampObj doubleValue];
+            expired = age < 0 || age > 1800;
+        }
+        NSArray<NSString *> *names = @[@"SuspendFieldMission", @"SuspendFieldMissionBattle", @"SuspendFieldMissionBattleReady",
+                                       @"SuspendWaveMission", @"SuspendWaveMissionReady", @"SuspendColosseum", @"SuspendTown", @"MissionRepeat"];
+        if (!expired) {
+            for (NSString *base in @[lapis, exvius]) {
+                for (NSString *name in names) {
+                    [fm removeItemAtPath:[base stringByAppendingPathComponent:name] error:nil];
+                }
+            }
+            NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+            [ud setObject:@"" forKey:@"keyplaying_map_event"];
+            [ud setObject:@"" forKey:@"playing_map_event"];
+            [ud synchronize];
+        }
+        NSMutableDictionary *rest = [pending mutableCopy];
+        [rest removeObjectForKey:slot];
+        if (rest.count == 0) {
+            [fm removeItemAtPath:markerPath error:nil];
+        } else {
+            NSData *out = [NSJSONSerialization dataWithJSONObject:rest options:0 error:nil];
+            if (out) [out writeToFile:markerPath atomically:YES];
+        }
+    } @catch (NSException *e) {
+    }
+}
+
 __attribute__((constructor(101))) static void exvkr_ios_runtime_init(void) {
     @autoreleasepool {
+        exvkr_ios_apply_pending_resume_clear();
         [NSURLProtocol registerClass:[ExvURLProtocol class]];
 
         // Initialize bypass session before swizzling default/ephemeral session configurations

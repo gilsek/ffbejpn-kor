@@ -75,10 +75,52 @@ public final class DataUpdates {
     static Context appContext() { return appContext; }
     static Activity foregroundActivity() { return foreground.get(); }
 
+    private static final String[] SUSPEND_FILES = {
+        "SuspendFieldMission", "SuspendFieldMissionBattle", "SuspendFieldMissionBattleReady",
+        "SuspendWaveMission", "SuspendWaveMissionReady", "SuspendColosseum", "SuspendTown", "MissionRepeat"
+    };
+
+    static void applyPendingResumeClear(Context context) throws Exception {
+        File files = context.getFilesDir();
+        File exvius = new File(files, "exvius");
+        File stateDir = new File(exvius, "state");
+        File marker = new File(stateDir, "local_fail_pending.json");
+        if (!marker.isFile()) return;
+        JSONObject pending = new JSONObject(read(marker));
+        File index = new File(new File(stateDir, "accounts"), "index.json");
+        String slot = "";
+        if (index.isFile()) {
+            JSONObject idx = new JSONObject(read(index));
+            slot = idx.isNull("active_id") ? "" : idx.optString("active_id", "");
+        }
+        if (!pending.has(slot)) return;
+        Object raw = pending.opt(slot);
+        double stamp = raw instanceof Number ? ((Number) raw).doubleValue() : Double.NaN;
+        double age = System.currentTimeMillis() / 1000.0 - stamp;
+        boolean expired = Double.isNaN(stamp) || age < 0 || age > 1800;
+        if (!expired) {
+            for (File base : new File[] {files, exvius})
+                for (String name : SUSPEND_FILES) new File(base, name).delete();
+            SharedPreferences.Editor edit = context.getSharedPreferences("gamedata", Context.MODE_PRIVATE).edit();
+            edit.putString("keyplaying_map_event", "").putString("playing_map_event", "").commit();
+        }
+        pending.remove(slot);
+        if (pending.length() == 0) {
+            marker.delete();
+        } else {
+            FileOutputStream out = new FileOutputStream(marker);
+            try { out.write(pending.toString().getBytes(StandardCharsets.UTF_8)); } finally { out.close(); }
+        }
+    }
+
     static synchronized void initialize(Context context) {
         if (appContext == null && context != null) appContext = context.getApplicationContext();
-        if (initialized) return;
+        if (initialized) {
+            if (!gameOpened) { try { applyPendingResumeClear(appContext); } catch (Throwable ignored) {} }
+            return;
+        }
         initialized = true;
+        try { applyPendingResumeClear(appContext); } catch (Throwable ignored) {}
         ((Application) context.getApplicationContext()).registerActivityLifecycleCallbacks(
             new Application.ActivityLifecycleCallbacks() {
                 public void onActivityResumed(Activity activity) {

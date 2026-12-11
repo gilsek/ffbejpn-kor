@@ -776,31 +776,90 @@ def kill_count(text: str) -> int:
     )
 
 
-def _worn_equip_counts(player) -> Counter:
-    worn: Counter = Counter()
-    for unit in player.data.get('roster') or []:
-        normal = Counter(str(v) for v in (unit.get('equipment') or {}).values() if str(v) not in ('', '0'))
-        shifted = Counter(str(v) for v in (unit.get('shift_equipment') or {}).values() if str(v) not in ('', '0'))
-        worn.update(normal | shifted)
-    party_root = player.data.get('party') or {}
+def _loadout_kind_counts(loadout, kind: str) -> Counter:
+    if not isinstance(loadout, dict):
+        return Counter()
+    fields = ('equipment', 'shift_equipment') if kind == 'equipment' else ('materia', 'shift_materia')
+    counts = []
+    for field in fields:
+        raw = loadout.get(field)
+        c: Counter = Counter()
+        if isinstance(raw, dict):
+            for v in raw.values():
+                s = str(v or '')
+                if s not in ('', '0'):
+                    c[s] += 1
+        elif isinstance(raw, list):
+            for v in raw:
+                s = str(v or '')
+                if s not in ('', '0'):
+                    c[s] += 1
+        counts.append(c)
+    return counts[0] | counts[1]
+
+
+def _max_deck_worn_counts(player_or_data, *, kind: str = 'equipment') -> Counter:
+    data = player_or_data.data if hasattr(player_or_data, 'data') else player_or_data
+    if not isinstance(data, dict):
+        return Counter()
+    roster_list = [u for u in (data.get('roster') or []) if isinstance(u, dict) and u.get('instance_id') is not None]
+    roster_by_id = {str(u['instance_id']): u for u in roster_list}
+    party_root = data.get('party') or {}
     parties = [party_root] + [
         sp for sp in (party_root.get('special') or {}).values() if isinstance(sp, dict)
     ]
+    max_worn: Counter = Counter()
     for p_obj in parties:
-        for d_map in (p_obj.get('deck_equips') or {}).values():
-            if not isinstance(d_map, dict):
-                continue
+        if not isinstance(p_obj, dict):
+            continue
+        decks = [d for d in (p_obj.get('decks') or []) if isinstance(d, dict) and d.get('id') is not None]
+        if not decks:
             deck_worn: Counter = Counter()
-            for loadout in d_map.values():
-                if not isinstance(loadout, dict):
-                    continue
-                normal = Counter(str(v) for v in (loadout.get('equipment') or {}).values() if str(v) not in ('', '0'))
-                shifted = Counter(str(v) for v in (loadout.get('shift_equipment') or {}).values() if str(v) not in ('', '0'))
-                deck_worn.update(normal | shifted)
-            for item_id, cnt in deck_worn.items():
-                if cnt > worn[item_id]:
-                    worn[item_id] = cnt
-    return worn
+            for u in roster_list:
+                deck_worn.update(_loadout_kind_counts(u, kind))
+            for iid, cnt in deck_worn.items():
+                if cnt > max_worn[iid]:
+                    max_worn[iid] = cnt
+            continue
+        active = str(p_obj.get('active_deck', decks[0]['id']))
+        deck_equips = p_obj.get('deck_equips')
+        if not isinstance(deck_equips, dict):
+            deck_equips = {}
+        for d in decks:
+            did = str(d['id'])
+            saved_map = deck_equips.get(did)
+            member_ids = []
+            seen_m = set()
+            for m in d.get('members') or []:
+                if isinstance(m, dict) and m.get('instance_id') is not None:
+                    uid = str(m['instance_id'])
+                    if uid not in seen_m:
+                        seen_m.add(uid)
+                        member_ids.append(uid)
+            deck_worn = Counter()
+            if isinstance(saved_map, dict):
+                for uid, loadout in saved_map.items():
+                    uid_s = str(uid)
+                    if uid_s in roster_by_id and isinstance(loadout, dict):
+                        deck_worn.update(_loadout_kind_counts(loadout, kind))
+                for uid_s in member_ids:
+                    if uid_s in roster_by_id and uid_s not in saved_map:
+                        deck_worn.update(_loadout_kind_counts(roster_by_id[uid_s], kind))
+            elif p_obj is party_root and did == active:
+                for u in roster_list:
+                    deck_worn.update(_loadout_kind_counts(u, kind))
+            else:
+                for uid_s in member_ids:
+                    if uid_s in roster_by_id:
+                        deck_worn.update(_loadout_kind_counts(roster_by_id[uid_s], kind))
+            for iid, cnt in deck_worn.items():
+                if cnt > max_worn[iid]:
+                    max_worn[iid] = cnt
+    return max_worn
+
+
+def _worn_equip_counts(player) -> Counter:
+    return _max_deck_worn_counts(player.data, kind='equipment')
 
 
 def _loadout_item_count(loadout, item_id: str) -> int:
@@ -1868,34 +1927,78 @@ def install_preload() -> None:
     if isinstance(shop_map, dict) and SHOP_ORB_LAPIS not in shop_map:
         shop_map[SHOP_ORB_LAPIS] = 'equip_grow'
 
-    orig_equip_item_rows = ps.PlayerState.equip_item_rows
-
     def equip_item_rows(self) -> list:
-        rows = orig_equip_item_rows(self)
+        max_worn = _max_deck_worn_counts(self.data, kind='equipment')
+        bag_counts: dict = {}
+        for item in (self.data.get('inventory') or {}).get('equipment') or []:
+            if not isinstance(item, dict):
+                continue
+            iid = str(item.get('item_id') or '')
+            if not iid or iid == '0' or _is_custom_id(iid):
+                continue
+            cnt = int(item.get('count') or 0)
+            if cnt > bag_counts.get(iid, 0):
+                bag_counts[iid] = cnt
+        out = []
+        for iid in sorted(set(max_worn) | set(bag_counts)):
+            if _is_custom_id(iid):
+                continue
+            cnt = max(max_worn.get(iid, 0), bag_counts.get(iid, 0))
+            if cnt > 0:
+                out.append({'J1YX9kmM': iid, 'Qy5EvcK1': str(cnt)})
         customs = owned_custom_ids(self)
-        out = [r for r in rows
-               if not _is_custom_id(r.get('J1YX9kmM')) or str(r.get('J1YX9kmM')) in customs]
-        have = {str(r.get('J1YX9kmM')) for r in out if isinstance(r, dict)}
-        party_root = self.data.get('party') or {}
-        parties = [party_root] + [
-            sp for sp in (party_root.get('special') or {}).values() if isinstance(sp, dict)
-        ]
-        for p_obj in parties:
-            for d_map in (p_obj.get('deck_equips') or {}).values():
-                if not isinstance(d_map, dict):
-                    continue
-                for loadout in d_map.values():
-                    if not isinstance(loadout, dict):
-                        continue
-                    for field in ('equipment', 'shift_equipment'):
-                        for val in (loadout.get(field) or {}).values():
-                            s = str(val or '')
-                            if s in customs and s not in have:
-                                out.append({'J1YX9kmM': s, 'Qy5EvcK1': '1'})
-                                have.add(s)
+        for cid in sorted(customs):
+            out.append({'J1YX9kmM': cid, 'Qy5EvcK1': '1'})
         return out
 
     ps.PlayerState.equip_item_rows = equip_item_rows
+
+    orig_set_active_deck = ps.PlayerState.set_active_deck
+
+    def set_active_deck(self, deck_id):
+        party = self.data.get('party') or {}
+        old_did = str(party.get('active_deck', '0'))
+        new_did = str(deck_id)
+        if old_did != new_did and isinstance(party, dict):
+            deck_equips = party.setdefault('deck_equips', {})
+            if old_did not in deck_equips:
+                seeded = {}
+                for u in self.data.get('roster') or []:
+                    if isinstance(u, dict) and u.get('instance_id') is not None:
+                        uid = str(u['instance_id'])
+                        seeded[uid] = {
+                            k: copy.deepcopy(u[k])
+                            for k in ('equipment', 'shift_equipment', 'materia', 'shift_materia', 'vision_card', 'shift_vision_card')
+                            if k in u
+                        }
+                deck_equips[old_did] = seeded
+        result = orig_set_active_deck(self, deck_id)
+        if old_did != new_did and isinstance(party, dict):
+            deck_equips = party.get('deck_equips') or {}
+            new_map = deck_equips.get(new_did)
+            if isinstance(new_map, dict):
+                for u in self.data.get('roster') or []:
+                    if not isinstance(u, dict) or u.get('instance_id') is None:
+                        continue
+                    uid = str(u['instance_id'])
+                    src = new_map.get(uid)
+                    if isinstance(src, dict):
+                        for k in ('equipment', 'shift_equipment', 'materia', 'shift_materia', 'vision_card', 'shift_vision_card'):
+                            if k in src:
+                                u[k] = copy.deepcopy(src[k])
+                    else:
+                        for k in ('equipment', 'shift_equipment'):
+                            if isinstance(u.get(k), dict):
+                                u[k] = {slot: '0' for slot in u[k]}
+                        for k in ('materia', 'shift_materia'):
+                            if isinstance(u.get(k), list):
+                                u[k] = ['0' for _ in u[k]]
+                        for k in ('vision_card', 'shift_vision_card'):
+                            if k in u:
+                                u[k] = ''
+        return result
+
+    ps.PlayerState.set_active_deck = set_active_deck
 
     orig_upgrade = ps._upgrade
 
@@ -1920,11 +2023,19 @@ def install_preload() -> None:
         the one-shot flag (it would burn the real recovery) or a pre-recovery backup.
         """
         prev = getattr(_TLS, 'loading_path', '')
+        prev_reclaim = getattr(_TLS, 'reclaim_dirty', False)
         _TLS.loading_path = str(path or '')
+        _TLS.reclaim_dirty = False
         try:
-            return orig_load.__func__(cls, path, *args, **kwargs)
+            result = orig_load.__func__(cls, path, *args, **kwargs)
+            if getattr(_TLS, 'reclaim_dirty', False) and result is not None:
+                result.dirty = True
+                if hasattr(result, 'save') and getattr(result, 'mode', 'live') != 'frozen':
+                    result.save(path)
+            return result
         finally:
             _TLS.loading_path = prev
+            _TLS.reclaim_dirty = prev_reclaim
 
     ps.PlayerState.load = classmethod(load)
 
@@ -1967,6 +2078,17 @@ def install_preload() -> None:
             # previous run quarantined once the row returns, then quarantine (never delete) what is still
             # unknown: the slot is cleared so the load passes, and the id + position are kept for later.
             _restore_orphan_equipment(out, equips, valid_cids)
+            if load_path:
+                try:
+                    import jp_equip_recover as _jp_equip_recover
+                    if _jp_equip_recover.is_active_state_file(load_path):
+                        import jp_dupe_reclaim as _jp_dupe_reclaim
+                        _reclaim_proxy = type('_P', (), {'data': out, 'dirty': False})()
+                        _jp_dupe_reclaim.run(_reclaim_proxy, ps, load_path=load_path)
+                        if _reclaim_proxy.dirty:
+                            _TLS.reclaim_dirty = True
+                except Exception as exc:
+                    print(f'state: dupe reclaim unavailable ({exc!r})', flush=True)
             owned_before = _equipment_owners(out)
             for idx, unit in enumerate(out.get('roster') or []):
                 if not isinstance(unit, dict):
@@ -3066,30 +3188,41 @@ def install(server=None) -> None:  # noqa: ARG001
                                if isinstance(m, dict) and m.get('instance_id') is not None}
                 deck_uids = member_uids | set(bucket_updates)
                 before_src = {uid: roster.get(uid, {}) for uid in deck_uids}
-            before_custom_counts = Counter()
-            after_custom_counts = Counter()
+            before_equip: Counter = Counter()
+            after_equip: Counter = Counter()
+            before_mat: Counter = Counter()
+            after_mat: Counter = Counter()
+            before_vc: Counter = Counter()
+            after_vc: Counter = Counter()
             for uid in deck_uids:
                 b_unit = before_src.get(uid, {})
                 u_upd = bucket_updates.get(uid, {})
-                for field in ('equipment', 'shift_equipment'):
-                    beq = b_unit.get(field)
-                    if isinstance(beq, dict):
-                        for item in beq.values():
-                            s = str(item)
-                            if _is_custom_id(s):
-                                before_custom_counts[s] += 1
-                    aeq = u_upd.get(field) if field in u_upd else beq
-                    if isinstance(aeq, dict):
-                        for item in aeq.values():
-                            s = str(item)
-                            if _is_custom_id(s):
-                                after_custom_counts[s] += 1
-            dup_cids = [
-                cid for cid, cnt in after_custom_counts.items()
-                if cnt > 1 and cnt > before_custom_counts.get(cid, 0)
-            ]
-            if dup_cids:
-                print(f'unit-equip: refused duplicate custom equipment {dup_cids}', flush=True)
+                a_unit = dict(b_unit)
+                a_unit.update(u_upd)
+                before_equip.update(_loadout_kind_counts(b_unit, 'equipment'))
+                after_equip.update(_loadout_kind_counts(a_unit, 'equipment'))
+                before_mat.update(_loadout_kind_counts(b_unit, 'materia'))
+                after_mat.update(_loadout_kind_counts(a_unit, 'materia'))
+                b_vcs = {p for f in ('vision_card', 'shift_vision_card') for p in _vc_ids(b_unit.get(f))}
+                a_vcs = {p for f in ('vision_card', 'shift_vision_card') for p in _vc_ids(a_unit.get(f))}
+                for vc in b_vcs:
+                    before_vc[vc] += 1
+                for vc in a_vcs:
+                    after_vc[vc] += 1
+            over_equip = [iid for iid, cnt in after_equip.items()
+                          if cnt > gear.get(iid, 0) and cnt > before_equip.get(iid, 0)]
+            if over_equip:
+                print(f'unit-equip: refused over-owned equipment {over_equip}', flush=True)
+                return _refresh_reply(ea, ps, spec)
+            over_mat = [mid for mid, cnt in after_mat.items()
+                        if cnt > materia.get(mid, 0) and cnt > before_mat.get(mid, 0)]
+            if over_mat:
+                print(f'unit-equip: refused over-owned materia {over_mat}', flush=True)
+                return _refresh_reply(ea, ps, spec)
+            dup_vcs = [vc for vc, cnt in after_vc.items()
+                       if cnt > 1 and cnt > before_vc.get(vc, 0)]
+            if dup_vcs:
+                print(f'unit-equip: refused duplicate vision card {dup_vcs}', flush=True)
                 return _refresh_reply(ea, ps, spec)
 
         if updates_by_bucket:
@@ -3415,6 +3548,29 @@ def install(server=None) -> None:  # noqa: ARG001
     eae.HANDLERS['Q7jV6pno'] = party_load
     ea.HANDLERS['Q7jV6pno'] = party_load
 
+    global _ORIG_PAY
+    if globals().get('_ORIG_PAY') is None:
+        _ORIG_PAY = eas._pay
+    orig_pay = _ORIG_PAY
+
+    def _pay(materials=(), gil=0):
+        totals = {}
+        for row in materials:
+            kind, iid = row["kind"], str(row["id"])
+            if kind in (21, 22):
+                totals[kind, iid] = totals.get((kind, iid), 0) + row["count"]
+        if totals:
+            equipment = {r['J1YX9kmM']: int(r['Qy5EvcK1']) for r in eas.State.player.equip_item_rows()}
+            worn_equip = _max_deck_worn_counts(eas.State.player.data, kind='equipment')
+            worn_materia = _max_deck_worn_counts(eas.State.player.data, kind='materia')
+            for (kind, iid), count in totals.items():
+                owned = equipment.get(iid, 0) if kind == 21 else eas.State.player.item_count(kind, iid)
+                worn = worn_equip.get(iid, 0) if kind == 21 else worn_materia.get(iid, 0)
+                eas._require(owned - worn >= count, "insufficient unequipped materials")
+        return orig_pay(materials, gil)
+
+    eas._pay = _pay
+
     global _ORIG_ITEM_SELL
     if globals().get('_ORIG_ITEM_SELL') is None:
         _ORIG_ITEM_SELL = eas.item_sell
@@ -3426,6 +3582,23 @@ def install(server=None) -> None:  # noqa: ARG001
             parts = entry.split(':')
             if len(parts) >= 2 and parts[0] == str(EQUIP_TYPE) and _is_custom_id(parts[1]):
                 return eas._reply(spec) if hasattr(eas, '_reply') else spec
+        sell_node = eas._node(req, "2tHu3Chy")
+        if sell_node is not None:
+            rows = eas._triples(sell_node.get("8X7LwE3r"))
+            if rows:
+                totals = {}
+                for row in rows:
+                    kind, iid = row["kind"], str(row["id"])
+                    if kind in (21, 22):
+                        totals[kind, iid] = totals.get((kind, iid), 0) + row["count"]
+                if totals:
+                    owned = {r["J1YX9kmM"]: int(r["Qy5EvcK1"]) for r in eas.State.player.equip_item_rows()}
+                    worn_equip = _max_deck_worn_counts(eas.State.player.data, kind='equipment')
+                    worn_materia = _max_deck_worn_counts(eas.State.player.data, kind='materia')
+                    for (kind, iid), count in totals.items():
+                        available = (owned.get(iid, 0) - worn_equip.get(iid, 0) if kind == 21
+                                     else eas.State.player.item_count(kind, iid) - worn_materia.get(iid, 0))
+                        eas._require(available >= count, "insufficient unequipped sale inventory")
         return orig_item_sell(spec, req)
 
     eas.item_sell = item_sell

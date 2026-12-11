@@ -64,6 +64,41 @@ def main():
     labels = sc.labels()
     check(set(labels) == set(offers) and not any(KANA.search(v['name']) for v in labels.values()),
           '교환소 상품 이름 %d개 모두 한국어' % len(labels))
+    xeno_pids = [f'960015{i:03d}' for i in range(233)]
+    xeno_missing = [pid for pid in xeno_pids if pid not in offers or pid not in labels]
+    xeno_fallback = [
+        pid for pid in xeno_pids
+        if pid in offers and pid in labels and (
+            labels[pid]['name'].isdigit()
+            or labels[pid]['name'] == str(offers[pid]['rewards'][0]['id'])
+        )
+    ]
+    xeno_kana = [pid for pid in xeno_pids if pid in labels and KANA.search(labels[pid]['name'])]
+    check(
+        not xeno_missing and not xeno_fallback and not xeno_kana,
+        '제노스톤 교환소(960015000-960015232) 233행 한국어·비폴백·비가나 (누락 %d, 폴백 %d, 가나 %d)'
+        % (len(xeno_missing), len(xeno_fallback), len(xeno_kana)),
+    )
+    gl_perm = json.loads((ROOT / 'build/engine_overlay/gl_permanent_shops.json').read_text(encoding='utf-8'))
+    by_name = {d['6uvHX2JG']: d for d in details}
+    xeno_names = ('제노스톤 교환소: 일반 장비', '제노스톤 교환소: 상급 장비\u00b7아이템', '제노스톤 교환소: 되돌리기')
+    xeno_dids = [by_name[nm]['3X1gLufw'] for nm in xeno_names if nm in by_name]
+    xeno_shop_pids = [str(p['jPV7Xc4N']) for p in products if str(p['3X1gLufw']) in set(xeno_dids)]
+    xeno_expected_set = {f'960015{i:03d}' for i in range(233)}
+    check(
+        len(xeno_dids) == 3 and len(xeno_shop_pids) == 233 and len(set(xeno_shop_pids)) == 233 and set(xeno_shop_pids) == xeno_expected_set,
+        '제노스톤 3분할 상점 pid 합집합 960015000-960015232 일치·중복 없음 (상점 %d, 행 %d, 고유 %d)'
+        % (len(xeno_dids), len(xeno_shop_pids), len(set(xeno_shop_pids))),
+    )
+    cow_expected = [s['name'] for s in gl_perm['shops'] if str(s['detail_id']).startswith('852000')]
+    cow_bad_cat = [nm for nm in cow_expected if by_name.get(nm, {}).get('JV8AIH3n') != '7']
+    cow_kana = [nm for nm in cow_expected if KANA.search(nm)]
+    core_cat4_bad = [s['name'] for s in gl_perm['shops'][:2] if by_name.get(s['name'], {}).get('JV8AIH3n') != '4']
+    check(
+        len(cow_expected) == 16 and not cow_bad_cat and not cow_kana and not core_cat4_bad,
+        'CoW 상점 16종 category 7 분리 및 EX·데일리 코인 category 4 유지 (오분류 %s, 가나 %s, 코인 %s)'
+        % (cow_bad_cat, cow_kana, core_cat4_bad),
+    )
 
     import exvius_actions_shops as sh
     stores = sh._table('F_TOWN_STORE_MST', 'Z20mNDvL')

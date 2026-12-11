@@ -18,7 +18,7 @@ DEX_TO_SMALI = ROOT / 'build/android_runtime/tools/DexToSmali.java'
 RUNTIME_CLASSES = ('DataUpdates.java', 'DataPack.java', 'PackOrder.java', 'DataDownloadActivity.java',
                    'DataDownloadService.java',
                    'UpdateProvider.java', 'AccountManagerActivity.java', 'RestartActivity.java')
-RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 245, '0.2.3-hotfix4'
+RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 246, '0.2.4'
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy_jp_frida as FRIDA  # noqa: E402
@@ -236,6 +236,11 @@ JP_TUTORIAL = r'''
         game.server.State.state_dirty = True
     try:
         import jp_accounts as _jp_accounts
+        _jp_accounts.apply_pending_resume_clear(game.server)
+    except Exception as _err:
+        print('JP: pending resume clear failed: ' + repr(_err), flush=True)
+    try:
+        import jp_accounts as _jp_accounts
         _jp_accounts.auto_pull_on_startup(game.server, background=True)
     except Exception as _err:
         print('JP: auto-pull on startup failed: ' + repr(_err), flush=True)
@@ -292,7 +297,7 @@ JP_TUTORIAL = r'''
     # Challenge "clear without continuing": JP MissionEnd has no continue-count group, so count the
     # start/continue requests in the engine (build/engine_overlay/jp_mission.py).
     import jp_mission as _jp_mission
-    _jp_mission.install(game.server.st.STATE_FILE)
+    _jp_mission.install(game.server.st.STATE_FILE, game.server.STATE_LOCK)
     # Mailbox: the Global daily 8th-anniversary ticket (item 1209002123) is not in JP F_ITEM_MST and crashes the
     # JP mail list; stop issuing it and drop existing ones (build/engine_overlay/jp_mail.py).
     import jp_mail as _jp_mail

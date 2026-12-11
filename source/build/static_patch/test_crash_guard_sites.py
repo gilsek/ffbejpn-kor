@@ -28,6 +28,7 @@ D1_GUARDS = {
                                         '_ZNK7cocos2d4Node19convertToWorldSpaceERKNS_4Vec2E', 'replace'),
     'crash_guard_area_map_mission': ('symbol', '_ZN20ReadyForMissionScene16isEnabledAreaMapEv', 'replace'),
     'crash_guard_party_get_count': ('symbol', '_ZN17BasePartyInfoList8getCountEv', 'replace'),
+    'crash_guard_shop_exchange_currency_item': ('offset', '0x19273d8', 'replace'),
 }
 
 
@@ -255,4 +256,69 @@ def test_tower_lap_deck_patch_is_verified_on_ios():
     assert struct.unpack_from('<I', raw, off)[0] == IOS_TEXT_EXPECT
     assert _bl_target(IOS_TEXT_EXPECT, 0x100000000 + off) == 0x1002f230c
     assert struct.unpack_from('<I', raw, off - 4)[0] == 0x39166268
+
+
+def test_shop_exchange_currency_guard_matches_android_and_ios():
+    cases = [
+        ('crash_guard_shop_exchange_currency_item', 0x19273d8, 0x1927504, 0x19273b4, 0x54000a88, 0xf9432268,
+         0x6fe058, 0x6fe11c, 0x6fe04c, 0x54000682, 0xf942ea68, '0x1927504u', '0x6fe11cu'),
+        ('crash_guard_shop_exchange_currency_layout', 0x19267b8, 0x19268e4, 0x1926794, 0x54000a88, 0xaa1503e0,
+         0x6fd6e4, 0x6fd7a8, 0x6fd6d8, 0x54000682, 0xaa1503e0, '0x19268e4u', '0x6fd7a8u'),
+    ]
+    data = _libgame()
+    elf, segs = _segments(data)
+    binary = _ios_binary()
+    raw = binary.read_bytes() if binary.exists() else None
+    c_text = (SRC / 'jp_crash_guards.c').read_text(encoding='utf-8')
+
+    for handler, and_off, and_safe, and_br_off, and_br_word, and_safe_word, \
+            ios_off, ios_safe, ios_br_off, ios_br_word, ios_safe_word, \
+            c_and_macro, c_ios_macro in cases:
+        site = next((s for _, s in _sites() if s['handler'] == handler), None)
+        assert site is not None
+        assert site['kind'] == 'replace'
+        assert int(site['offset'], 16) == and_off
+        assert int(site['expect'], 16) == 0xf9400008
+
+        assert _read_word(data, segs, and_off) == 0xf9400008
+        bl_word = _read_word(data, segs, and_off - 4)
+        assert _plt_call_symbol(elf, data, _bl_target(bl_word, and_off - 4)) == '_ZN9GameUtils10getItemMstEii'
+        assert _read_word(data, segs, and_br_off) == and_br_word
+        assert _read_word(data, segs, and_safe) == and_safe_word
+
+        if raw is not None:
+            assert struct.unpack_from('<I', raw, ios_off)[0] == 0xf9400008
+            ios_bl = struct.unpack_from('<I', raw, ios_off - 4)[0]
+            assert _bl_target(ios_bl, 0x100000000 + ios_off - 4) == 0x1000ebe30
+            assert struct.unpack_from('<I', raw, ios_br_off)[0] == ios_br_word
+            assert struct.unpack_from('<I', raw, ios_safe)[0] == ios_safe_word
+
+        assert c_and_macro in c_text
+        assert c_ios_macro in c_text
+
+    for py_path in (ROOT / 'build/ios/patch_ios_binary.py', ROOT / 'build/ios/ios_offline_build.py'):
+        py_text = py_path.read_text(encoding='utf-8')
+        assert "'jp_crash_guards'" in py_text
+
+
+def test_ios_core_profile_cave_fits():
+    import sys
+    ios_dir = str(ROOT / 'build/ios')
+    if ios_dir not in sys.path:
+        sys.path.insert(0, ios_dir)
+    import patch_ios_binary as pib
+
+    binary = _ios_binary()
+    if not binary.exists():
+        pytest.skip(f'{binary} not present')
+    raw = bytearray(binary.read_bytes())
+    _, _, _, _, segs = pib.parse_macho_segs(raw)
+    addr_map = json.loads((ROOT / 'build/ios/ios_addr_map.json').read_text(encoding='utf-8'))
+    sites, patches, skipped = pib.load_ios_targets(pib.CORE_STEMS, addr_map, raw, segs)
+    assert any(s['handler'] == 'crash_guard_shop_exchange_currency_item' for s in sites)
+    assert any(s['handler'] == 'crash_guard_shop_exchange_currency_layout' for s in sites)
+    assert len(sites) >= 87
+    _, cave_src = pib.cave_source(sites)
+    assert 'stub_' in cave_src
+    assert len(sites) * 44 + 256 < pib.CAVE_MAX_SIZE
 

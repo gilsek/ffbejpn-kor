@@ -164,7 +164,7 @@ def continue_count(mission_id):
 _installed = False
 
 
-def install(server_state_file):
+def install(server_state_file, state_lock=None):
     global _path, _installed
     if _installed:
         return
@@ -190,6 +190,20 @@ def install(server_state_file):
 
     for rid in START_IDS:
         wrap(rid, on_start)
+        started = handlers[rid]
+
+        def start_and_clear(spec, req, _started=started):
+            out = _started(spec, req)
+            try:
+                import jp_survival
+                if jp_survival._locked_start_mission(req):
+                    return out
+                import jp_accounts
+                jp_accounts.clear_pending_for_active(_path.parent, state_lock)
+            except Exception as exc:
+                print('JP mission: pending resume clear drop failed: ' + repr(exc), flush=True)
+            return out
+        handlers[rid] = start_and_clear
     for rid in CONTINUE_IDS:
         wrap(rid, on_continue)
 

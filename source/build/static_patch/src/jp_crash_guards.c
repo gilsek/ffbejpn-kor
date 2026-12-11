@@ -1220,3 +1220,42 @@ int exvkr_h_crash_guard_area_map_mission(exvkr_ctx *c) {
   c->x[0] = 0;
   return 1;
 }
+
+#ifdef __APPLE__
+#define CG_SHOP_CUR_SAFE_OFF 0x6fe11cu
+#define CG_SHOP_CUR_LAYOUT_SAFE_OFF 0x6fd7a8u
+#else
+#define CG_SHOP_CUR_SAFE_OFF 0x1927504u
+#define CG_SHOP_CUR_LAYOUT_SAFE_OFF 0x19268e4u
+#endif
+
+static int cg_shop_exchange_currency_guard(exvkr_ctx *c, uintptr_t safe_off,
+                                           const char *tag, unsigned *hits) {
+  if (!cg_ptr_bad((uintptr_t)c->x[0])) return 0;
+  uintptr_t base = exvkr_base();
+  if (!base) return 0;
+  if (exvkr_should_log(++(*hits))) {
+    uintptr_t scene = (uintptr_t)c->x[19];
+    uint32_t kind = 0, id = 0;
+    if (!cg_ptr_bad(scene)) {
+      kind = *(const uint32_t *)((const uint8_t *)scene + 8u);
+      id = *(const uint32_t *)((const uint8_t *)scene + 0xcu);
+    }
+    EXVKR_LOG("CRASH_GUARD %s NULL mst=%p kind=%u id=%u",
+              tag, (void *)(uintptr_t)c->x[0], (unsigned)kind, (unsigned)id);
+  }
+  c->x[30] = (uint64_t)(base + safe_off);
+  return 1;
+}
+
+int exvkr_h_crash_guard_shop_exchange_currency_item(exvkr_ctx *c) {
+  static unsigned hits;
+  return cg_shop_exchange_currency_guard(c, CG_SHOP_CUR_SAFE_OFF,
+                                          "shop_exchange_currency_item", &hits);
+}
+
+int exvkr_h_crash_guard_shop_exchange_currency_layout(exvkr_ctx *c) {
+  static unsigned hits;
+  return cg_shop_exchange_currency_guard(c, CG_SHOP_CUR_LAYOUT_SAFE_OFF,
+                                          "shop_exchange_currency_layout", &hits);
+}

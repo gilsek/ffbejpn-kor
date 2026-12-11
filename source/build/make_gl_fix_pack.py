@@ -56,6 +56,21 @@ PACK_NAME = "jpkr-gl-fix-r1.zip"
 PACK_ID = "gl-fix-r1"
 RELEASE_TAG = "v0.2.3-hotfix1"
 REV18_DRAFT = SCRATCH / "latest_rev18_draft.json"
+MST_NORMAL_DEFAULT = ROOT / "scratch/fix43/mst_normal"
+KO_MST_DIR = ROOT / "build/out/ko_names/mst_ko"
+TRANSLATED_KO = ROOT / "translations/gl-events-ko/translated_ko.json"
+PACK_OUT_R2 = ROOT / "build/out/release_apk/v0.2.4/data"
+PACK_NAME_R2 = "jpkr-gl-fix-r2.zip"
+PACK_ID_R2 = "gl-fix-r2"
+RELEASE_TAG_R2 = "v0.2.4"
+REV19_DRAFT = SCRATCH / "latest_rev19_draft.json"
+R2_TABLES = ("F_RECIPE_MST", "F_RECIPE_BOOK_MST")
+R2_KEY_COLS = {"F_RECIPE_MST": "MpNE6gB5", "F_RECIPE_BOOK_MST": "staFu8U1"}
+R2_TEXT_COLS = {"F_RECIPE_MST": "VC9F3eJn", "F_RECIPE_BOOK_MST": "G4L0YIB2"}
+R2_DAT_FALLBACK = {
+    "F_RECIPE_MST": "res/mst/Ver577_27pGMZDm.dat",
+    "F_RECIPE_BOOK_MST": "res/mst/Ver453_yu5rvEI3.dat",
+}
 
 TEXT_EXT = (".json", ".ndjson", ".xml", ".csv", ".txt", ".py", ".fnt")
 # Localised display columns: a row the units pack only *gained* in r2 carries English
@@ -175,6 +190,160 @@ def token_keys(refresh=False):
 
 
 # ------------------------------------------------------------------ build
+def write_pack(dst, final, pack_id, deflate_dat=False):
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(dst, "w", allowZip64=False) as zout:
+        for name in sorted(final):
+            data = final[name]
+            zi = zipfile.ZipInfo(name, date_time=(2000, 1, 1, 0, 0, 0))
+            if name.lower().endswith(TEXT_EXT):
+                zi.compress_type = zipfile.ZIP_DEFLATED
+            else:
+                zi.compress_type = (zipfile.ZIP_DEFLATED if deflate_dat and
+                                    name.lower().endswith(".dat") else zipfile.ZIP_STORED)
+            zi.external_attr = 0o100644 << 16
+            zout.writestr(zi, data, compress_type=zi.compress_type,
+                          compresslevel=6 if zi.compress_type == zipfile.ZIP_DEFLATED else None)
+
+    with zipfile.ZipFile(dst) as z:
+        if z.testzip() is not None:
+            raise SystemExit("CRC failure in the built pack")
+        infos = z.infolist()
+        for i in infos:
+            if i.flag_bits & 0x08:
+                raise SystemExit(f"data descriptor (bit 3) on {i.filename}")
+            if i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise SystemExit(f"bad compression on {i.filename}")
+            if i.filename.endswith(".dat"):
+                want = zipfile.ZIP_DEFLATED if deflate_dat else zipfile.ZIP_STORED
+                if i.compress_type != want:
+                    raise SystemExit(f"{i.filename}: compression {i.compress_type} != {want}")
+            elif i.compress_type != zipfile.ZIP_DEFLATED:
+                raise SystemExit(f"{i.filename}: text entry is not deflated")
+        unpacked = sum(i.file_size for i in infos)
+        if z.namelist() != sorted(final):
+            raise SystemExit("entry order/name mismatch in the written pack")
+    meta = {
+        "id": pack_id, "file": dst.name, "bytes": dst.stat().st_size,
+        "unpackedSize": unpacked, "entries": len(infos), "sha256": sha_file(dst),
+    }
+    log(f"  {dst}")
+    log(f"  {meta['bytes']:,} B download ({meta['bytes'] / 1048576:.1f} MB), "
+        f"{meta['unpackedSize']:,} B unpacked, {meta['entries']} entries")
+    log(f"  sha256 {meta['sha256']}")
+    return meta
+
+
+def resolve_r2_dat_arcname(table, token):
+    if KO_MST_DIR.is_dir():
+        matches = sorted(KO_MST_DIR.glob(f"Ver*_{token}.dat"))
+        if matches:
+            return f"res/mst/{matches[0].name}", matches[0]
+    return R2_DAT_FALLBACK[table], None
+
+
+def build_r2(mst_dir=MST_NORMAL_DEFAULT, deflate_dat=False):
+    import port_gl_events as E
+
+    man = token_keys()
+    tr_tables = json.loads(TRANSLATED_KO.read_text(encoding="utf-8")).get("tables") or {}
+    final = {}
+    files = []
+    injected_ids = {}
+
+    for t in R2_TABLES:
+        key_col = R2_KEY_COLS[t]
+        text_col = R2_TEXT_COLS[t]
+        base_rows = rows_of((mst_dir / f"{t}.ndjson").read_bytes())
+        global_rows = rows_of((mst_dir / f"{t}.ndjson.global").read_bytes())
+        base_ids = {str(r[key_col]) for r in base_rows}
+        global_by_id = {str(r[key_col]): r for r in global_rows}
+        tr_table = tr_tables.get(t) or {}
+        candidate_ids = set(tr_table.keys()) | set(E.EXTRA_RECIPE_KO.keys())
+        new_ids = sorted(candidate_ids - base_ids, key=int)
+        if not new_ids:
+            raise SystemExit(f"{t}: no new rows found to inject")
+        injected_ids[t] = new_ids
+        merged = [dict(r) for r in base_rows]
+        for rid in new_ids:
+            src = global_by_id.get(rid)
+            if src is None:
+                raise SystemExit(f"{t}: {rid} missing from {mst_dir / (t + '.ndjson.global')}")
+            row = dict(src)
+            if rid in E.EXTRA_RECIPE_KO:
+                ko_val = E.EXTRA_RECIPE_KO[rid]["desc" if t == "F_RECIPE_MST" else "book"]
+            else:
+                ko_val = (tr_table.get(rid) or {}).get(text_col, "")
+            if not ko_val:
+                raise SystemExit(f"{t}: {rid} missing Korean text")
+            row[text_col] = P.safe_master_text(ko_val)
+            merged.append(row)
+
+        if t == "F_RECIPE_BOOK_MST":
+            gj = [str(r.get("gJf3zp8a", "")) for r in merged]
+            if len(set(gj)) != len(gj):
+                raise SystemExit("F_RECIPE_BOOK_MST: duplicate gJf3zp8a detected")
+
+        nd_name = f"static/mst_decoded/{t}.ndjson"
+        final[nd_name] = dump_rows(merged)
+        dat_name, ko_dat_path = resolve_r2_dat_arcname(t, man[t]["token"])
+        double = True
+        if ko_dat_path is not None and ko_dat_path.is_file():
+            _, double = P.decode_dat(ko_dat_path.read_bytes(), man[t]["key"])
+        dat_bytes = P.encode_dat(merged, man[t]["key"], double)
+        back, back_double = P.decode_dat(dat_bytes, man[t]["key"])
+        if back != merged or back_double != double:
+            raise SystemExit(f"{t}: .dat round-trip mismatch")
+        final[dat_name] = dat_bytes
+        files.append({
+            "file": nd_name, "table": t, "base_rows": len(base_rows),
+            "added_rows": len(new_ids), "rows": len(merged), "bytes": len(final[nd_name]),
+        })
+        files.append({
+            "file": dat_name, "table": t, "base_rows": len(base_rows),
+            "added_rows": len(new_ids), "rows": len(merged), "bytes": len(final[dat_name]),
+            "double": double,
+        })
+
+    if injected_ids[R2_TABLES[0]] != injected_ids[R2_TABLES[1]]:
+        raise SystemExit("injected id mismatch between F_RECIPE_MST and F_RECIPE_BOOK_MST")
+
+    dst = PACK_OUT_R2 / PACK_NAME_R2
+    meta = write_pack(dst, final, PACK_ID_R2, deflate_dat=deflate_dat)
+
+    latest = json.loads(PUBLIC_LATEST.read_text(encoding="utf-8"))
+    if any(p["id"] == PACK_ID_R2 for p in latest["packs"]):
+        raise SystemExit(f"{PACK_ID_R2} is already in {PUBLIC_LATEST}")
+    draft = json.loads(json.dumps(latest))
+    draft["revision"] = latest["revision"] + 1
+    draft["version"] = f"2026.12.11.{draft['revision']}"
+    draft["packs"].append({
+        "id": PACK_ID_R2,
+        "url": f"https://github.com/gilsek/ffbejpn-kor/releases/download/{RELEASE_TAG_R2}/{PACK_NAME_R2}",
+        "size": meta["bytes"],
+        "unpackedSize": meta["unpackedSize"],
+        "sha256": meta["sha256"],
+    })
+    draft["downloadBytes"] = sum(p["size"] for p in draft["packs"])
+    draft["installedBytes"] = sum(p["unpackedSize"] for p in draft["packs"])
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    REV19_DRAFT.write_text(json.dumps(draft, ensure_ascii=False, indent=1) + "\n",
+                           encoding="utf-8", newline="\n")
+    log(f"  rev19 draft: {REV19_DRAFT} (revision {draft['revision']}, "
+        f"{len(draft['packs'])} packs)")
+
+    report = {
+        "pack": meta, "deflate_dat": deflate_dat, "files": files,
+        "injected_ids": injected_ids[R2_TABLES[0]], "draft": str(REV19_DRAFT),
+        "mst_dir": str(mst_dir),
+    }
+    STAGE.mkdir(parents=True, exist_ok=True)
+    (STAGE / "build_r2_report.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    log(f"  build report: {STAGE / 'build_r2_report.json'}")
+    return report
+
+
 def build(deflate_dat=False, refresh_r1=False):
     z_u2 = zipfile.ZipFile(UNITS_R2)
     z_ev = zipfile.ZipFile(EVENTS_R2)
@@ -387,48 +556,8 @@ def build(deflate_dat=False, refresh_r1=False):
         raise SystemExit("final file set is not exactly the 28 shared masters")
     log(f"merged {len(final)} files (28 masters x .dat/.ndjson)")
 
-    # ---- write the pack with the same rules as every other pack ---------------------
-    PACK_OUT.mkdir(parents=True, exist_ok=True)
     dst = PACK_OUT / PACK_NAME
-    with zipfile.ZipFile(dst, "w", allowZip64=False) as zout:
-        for name in sorted(final):
-            data = final[name]
-            zi = zipfile.ZipInfo(name, date_time=(2000, 1, 1, 0, 0, 0))
-            if name.lower().endswith(TEXT_EXT):
-                zi.compress_type = zipfile.ZIP_DEFLATED
-            else:
-                zi.compress_type = (zipfile.ZIP_DEFLATED if deflate_dat and
-                                    name.lower().endswith(".dat") else zipfile.ZIP_STORED)
-            zi.external_attr = 0o100644 << 16
-            zout.writestr(zi, data, compress_type=zi.compress_type,
-                          compresslevel=6 if zi.compress_type == zipfile.ZIP_DEFLATED else None)
-
-    with zipfile.ZipFile(dst) as z:
-        if z.testzip() is not None:
-            raise SystemExit("CRC failure in the built pack")
-        infos = z.infolist()
-        for i in infos:
-            if i.flag_bits & 0x08:
-                raise SystemExit(f"data descriptor (bit 3) on {i.filename}")
-            if i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
-                raise SystemExit(f"bad compression on {i.filename}")
-            if i.filename.endswith(".dat"):
-                want = zipfile.ZIP_DEFLATED if deflate_dat else zipfile.ZIP_STORED
-                if i.compress_type != want:
-                    raise SystemExit(f"{i.filename}: compression {i.compress_type} != {want}")
-            elif i.compress_type != zipfile.ZIP_DEFLATED:
-                raise SystemExit(f"{i.filename}: text entry is not deflated")
-        unpacked = sum(i.file_size for i in infos)
-        if z.namelist() != sorted(final):
-            raise SystemExit("entry order/name mismatch in the written pack")
-    meta = {
-        "id": PACK_ID, "file": PACK_NAME, "bytes": dst.stat().st_size,
-        "unpackedSize": unpacked, "entries": len(infos), "sha256": sha_file(dst),
-    }
-    log(f"  {dst}")
-    log(f"  {meta['bytes']:,} B download ({meta['bytes'] / 1048576:.1f} MB), "
-        f"{meta['unpackedSize']:,} B unpacked, {meta['entries']} entries")
-    log(f"  sha256 {meta['sha256']}")
+    meta = write_pack(dst, final, PACK_ID, deflate_dat=deflate_dat)
 
     # ---- rev18 latest.json draft ---------------------------------------------------
     latest = json.loads(PUBLIC_LATEST.read_text(encoding="utf-8"))
@@ -476,5 +605,12 @@ if __name__ == "__main__":
     ap.add_argument("--deflate-dat", action="store_true",
                     help="also deflate the .dat entries (smaller, still method 0/8 only)")
     ap.add_argument("--refresh-r1", action="store_true", help="re-fetch gl-units r1")
+    ap.add_argument("--build-r2", action="store_true",
+                    help="build the gl-fix-r2 recipe pack from local scratch/fix43/mst_normal")
+    ap.add_argument("--mst-dir", type=Path, default=MST_NORMAL_DEFAULT,
+                    help="source mst_normal directory for --build-r2")
     args = ap.parse_args()
-    build(deflate_dat=args.deflate_dat, refresh_r1=args.refresh_r1)
+    if args.build_r2:
+        build_r2(mst_dir=args.mst_dir, deflate_dat=args.deflate_dat)
+    else:
+        build(deflate_dat=args.deflate_dat, refresh_r1=args.refresh_r1)

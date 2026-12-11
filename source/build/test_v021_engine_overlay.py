@@ -857,7 +857,7 @@ class TestCoWEconomyVengefulMilestonesAndShops(unittest.TestCase):
         self.assertGreaterEqual(len(daily_prods), 9)
 
         gl_doc = json.loads((OVERLAY_DIR / 'gl_permanent_shops.json').read_text(encoding='utf-8'))
-        self.assertEqual(len(gl_doc['shops']), 16)
+        self.assertEqual(len(gl_doc['shops']), 18)
         all_dids = [d['3X1gLufw'] for d in details]
         self.assertEqual(len(all_dids), len(set(all_dids)), 'duplicate shop detail_id detected')
         for gshop in gl_doc['shops']:
@@ -866,8 +866,11 @@ class TestCoWEconomyVengefulMilestonesAndShops(unittest.TestCase):
             self.assertNotEqual(d['3X1gLufw'], '1500016', f"{gshop['name']} collided with Red Star Quartz!")
             self.assertNotEqual(d['fSxqkF10'], '0', f"{gshop['name']} has no banner ID")
 
-        xeno_shop = by_title['제노스톤 파편 교환소']
-        xeno_prods = [pr for pr in products if pr['3X1gLufw'] == xeno_shop['3X1gLufw']]
+        xeno_dids = {
+            by_title[nm]['3X1gLufw']
+            for nm in ('제노스톤 교환소: 일반 장비', '제노스톤 교환소: 상급 장비\u00b7아이템', '제노스톤 교환소: 되돌리기')
+        }
+        xeno_prods = [pr for pr in products if pr['3X1gLufw'] in xeno_dids]
         xeno_rewards = {pr['P4puB2ch'].split(':')[0] + ':' + pr['P4puB2ch'].split(':')[1]: pr for pr in xeno_prods}
         for mat_id in ('1209001433', '1209001434', '1209001435', '1209001436'):
             self.assertIn(f'20:{mat_id}', xeno_rewards)
@@ -929,18 +932,14 @@ class TestCoWEconomyVengefulMilestonesAndShops(unittest.TestCase):
         p.grant_item(20, 1209001493, 1)
         out1 = sc.entry({}, req_cat4)
         titles1 = [d['6uvHX2JG'] for d in out1.get('F2rNo6qf') or []]
-        self.assertEqual(len(titles1), 7, f'expected 7 Category 4 shops after Frost drop, got {titles1}')
-        self.assertIn('오브닉서스 드롭 (서리) 교환소', titles1)
-        self.assertEqual([t for t in titles1 if '오브닉서스' in t or '제노스톤' in t], ['오브닉서스 드롭 (서리) 교환소'])
+        self.assertEqual(len(titles1), 6, f'expected 6 Category 4 shops after Frost drop, got {len(titles1)}')
+        self.assertFalse(any('오브닉서스' in t or '제노스톤' in t for t in titles1))
 
         p.grant_item(20, 1209001426, 1)
         out2 = sc.entry({}, req_cat4)
         titles2 = [d['6uvHX2JG'] for d in out2.get('F2rNo6qf') or []]
-        self.assertEqual(len(titles2), 8, f'expected 8 Category 4 shops after Frost+Xenostone, got {titles2}')
-        self.assertEqual(
-            set(t for t in titles2 if '오브닉서스' in t or '제노스톤' in t),
-            {'오브닉서스 드롭 (서리) 교환소', '제노스톤 파편 교환소'},
-        )
+        self.assertEqual(len(titles2), 6, f'expected 6 Category 4 shops after Frost+Xenostone, got {len(titles2)}')
+        self.assertFalse(any('오브닉서스' in t or '제노스톤' in t for t in titles2))
 
     def test_09_gl_units_ex_awakening_ex1_ex2_ex3_end_to_end(self):
         import shutil
@@ -1104,6 +1103,65 @@ class TestCoWEconomyVengefulMilestonesAndShops(unittest.TestCase):
             self.assertIn('4owH1uT2', out)
             self.assertEqual(p.item_count(20, int(iid)), before + 3)
         self.assertEqual(p.currencies['gil'], 100_000 - 5000 * 6)
+
+    def test_12_cow_shop_type7_zero_balance_and_category4_isolation(self):
+        gl_doc = json.loads((OVERLAY_DIR / 'gl_permanent_shops.json').read_text(encoding='utf-8'))
+        cow_shops = [s for s in gl_doc['shops'] if str(s['detail_id']).startswith('852000')]
+        self.assertEqual(len(cow_shops), 16)
+        self.assertTrue(all(int(s['category']) == 7 for s in cow_shops))
+        self.assertTrue(all(int(s['category']) == 4 for s in gl_doc['shops'][:2]))
+
+        p = _fresh_player()
+        out7 = sc.entry({}, {'hyKs6Sn9': [{'JV8AIH3n': '7'}]})
+        d7 = out7.get('F2rNo6qf') or []
+        p7 = out7.get('TPrh6Ay3') or []
+        sched_bids = {str(s.get('fSxqkF10') or '') for s in (out7.get('jBL5XNf6') or [])}
+        self.assertEqual(len(d7), 16)
+        self.assertTrue(all(str(d.get('fSxqkF10') or '') not in ('', '0') for d in d7))
+        self.assertTrue(all(str(d.get('fSxqkF10') or '') in sched_bids for d in d7))
+        self.assertEqual(len({str(d['fSxqkF10']) for d in d7}), 16)
+        self.assertEqual(d7[0]['6uvHX2JG'], '제노스톤 교환소: 일반 장비')
+        self.assertEqual(d7[1]['6uvHX2JG'], '제노스톤 교환소: 상급 장비\u00b7아이템')
+        self.assertEqual(d7[2]['6uvHX2JG'], '제노스톤 교환소: 되돌리기')
+        self.assertEqual(d7[0]['Z0EN6jSh'], '1')
+        self.assertEqual(
+            [d['6uvHX2JG'] for d in d7[3:]],
+            [s['name'] for s in cow_shops if s['detail_id'] not in ('852000014', '852000015', '852000016')],
+        )
+        self.assertFalse(any(d['6uvHX2JG'] in ('EX 코인 상점', '데일리 코인 상점') for d in d7))
+
+        out4 = sc.entry({}, {'hyKs6Sn9': [{'JV8AIH3n': '4'}]})
+        self.assertEqual(len(out4.get('F2rNo6qf') or []), 6)
+        out5 = sc.entry({}, {'hyKs6Sn9': [{'JV8AIH3n': '5'}]})
+        d5 = out5.get('F2rNo6qf') or []
+        self.assertFalse(any(d['JV8AIH3n'] == '7' for d in d5))
+        cat_details, _, _ = sc.catalogue()
+        cat5_all = [d for d in cat_details if d['JV8AIH3n'] == '5']
+        self.assertGreater(len(cat5_all), len(d5))
+
+        out_all = sc.entry({}, {'hyKs6Sn9': [{'JV8AIH3n': ''}]})
+        all_dids = {d['3X1gLufw'] for d in (out_all.get('F2rNo6qf') or [])}
+        self.assertFalse(any(d['3X1gLufw'] in all_dids for d in d7))
+
+        xeno_prod = next(pr for pr in p7 if pr['3X1gLufw'] == d7[0]['3X1gLufw'] and int(pr['uYcL8IQ1']) > 0)
+        xeno_pid = xeno_prod['jPV7Xc4N']
+        refused = sc.purchase({}, {'4mrD6JuA': [{'jPV7Xc4N': xeno_pid, 'Qy5EvcK1': '1'}]})
+        self.assertNotIn('4owH1uT2', refused)
+        self.assertEqual(p.item_count(20, 1209001426), 0)
+        self.assertEqual(p.data.get('exvius_shop_catalogue', {}).get('counts', {}), {})
+
+        price = int(xeno_prod['e4mG8jTc'])
+        p.grant_item(20, 1209001426, price * 2)
+        bought_out = sc.purchase({}, {'4mrD6JuA': [{'jPV7Xc4N': xeno_pid, 'Qy5EvcK1': '1'}]})
+        self.assertIn('4owH1uT2', bought_out)
+        self.assertEqual(p.item_count(20, 1209001426), price)
+        self.assertEqual(p.data['exvius_shop_catalogue']['counts'][xeno_pid], 1)
+
+        limit = int(xeno_prod['uYcL8IQ1'])
+        p.data['exvius_shop_catalogue']['counts'][xeno_pid] = limit + 5
+        clamped = sc.entry({}, {'hyKs6Sn9': [{'JV8AIH3n': '7'}]})
+        q_row = next(r for r in (clamped.get('qS62ewjH') or []) if str(r['jPV7Xc4N']) == xeno_pid)
+        self.assertEqual(q_row['Q8GLK1pz'], str(limit))
 
 
 class TestPotDoorExchangeQuantity(unittest.TestCase):
@@ -4272,6 +4330,366 @@ class TestMastersMissingNeverDestroySave(unittest.TestCase):
         jp_compat._grant_v021_reward_list(p, row)
         self.assertEqual(len(p.data['mailbox']), 0, 'the same reward must not be mailed a second time')
         self.assertEqual(p.item_count(22, int(self.COW_MATERIA)), 3)
+
+
+class TestXenostoneCraftRecoveryAndShopRows(unittest.TestCase):
+    @classmethod
+    def _build_mst_overlay(cls, target_dir: pathlib.Path, band_equip_ids: list[str], with_recipes: bool = True) -> None:
+        import shutil
+        for src in JP_MST.glob('*.ndjson'):
+            if src.name in ('F_EQUIP_ITEM_MST.ndjson', 'F_RECIPE_MST.ndjson'):
+                continue
+            dst = target_dir / src.name
+            if dst.exists():
+                dst.unlink()
+            try:
+                os.link(src, dst)
+            except OSError:
+                shutil.copy2(src, dst)
+
+        eq_lines = (JP_MST / 'F_EQUIP_ITEM_MST.ndjson').read_text(encoding='utf-8').splitlines()
+        eq_template = json.loads(eq_lines[0])
+        existing_eq = {str(json.loads(line).get('J1YX9kmM') or '') for line in eq_lines if line.strip()}
+        for eid in band_equip_ids:
+            if eid in existing_eq:
+                continue
+            existing_eq.add(eid)
+            row = dict(eq_template, J1YX9kmM=eid, **{'0HUPxDf1': eid})
+            eq_lines.append(json.dumps(row, ensure_ascii=False, separators=(',', ':')))
+        (target_dir / 'F_EQUIP_ITEM_MST.ndjson').write_text('\n'.join(eq_lines) + '\n', encoding='utf-8')
+
+        if with_recipes:
+            import jp_craft_recovery as jcr
+            rec_lines = (JP_MST / 'F_RECIPE_MST.ndjson').read_text(encoding='utf-8').splitlines()
+            rec_template = json.loads(rec_lines[0])
+            next_rid = 990000000
+            for root, family in jcr.BASE_FAMILY_IDS.items():
+                prev = root
+                for eid in sorted(family):
+                    if eid == root:
+                        continue
+                    next_rid += 1
+                    row = dict(
+                        rec_template,
+                        MpNE6gB5=str(next_rid),
+                        gak9Gb3N='21',
+                        **{'6uIYE15X': eid, 'HS7V6Ww1': f'21:{prev}:1'},
+                    )
+                    rec_lines.append(json.dumps(row, ensure_ascii=False, separators=(',', ':')))
+                    prev = eid
+            (target_dir / 'F_RECIPE_MST.ndjson').write_text('\n'.join(rec_lines) + '\n', encoding='utf-8')
+        else:
+            src_rec = JP_MST / 'F_RECIPE_MST.ndjson'
+            dst_rec = target_dir / 'F_RECIPE_MST.ndjson'
+            try:
+                os.link(src_rec, dst_rec)
+            except OSError:
+                shutil.copy2(src_rec, dst_rec)
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        import jp_craft_recovery as jcr
+        import jp_equip_recover as jer
+        cls._mst_tmpdir = tempfile.TemporaryDirectory()
+        cls._synth_mst = pathlib.Path(cls._mst_tmpdir.name)
+        eq_ids = sorted(set(jcr.REQUIRED_EQUIP_IDS).union(*jcr.BASE_FAMILY_IDS.values()))
+        eq_set = set(eq_ids)
+        for cand in range(jer.EQUIP_ID_MIN, jer.EQUIP_ID_MAX + 1):
+            if len(eq_ids) >= jer.EQUIP_BAND_MIN_ROWS:
+                break
+            sid = str(cand)
+            if sid not in eq_set:
+                eq_set.add(sid)
+                eq_ids.append(sid)
+        cls._build_mst_overlay(cls._synth_mst, eq_ids, with_recipes=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._mst_tmpdir.cleanup()
+
+    def setUp(self):
+        import tempfile
+        self._old_ps_mst = ps.MST_DIR
+        self._old_dp_mst = dp.MST_DIR
+        self._old_fs_state = getattr(fs, 'STATE_FILE', None)
+        self._old_dp_state = getattr(dp, 'STATE_FILE', None)
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self._state_path = pathlib.Path(self._tmpdir.name) / 'state.json'
+        fs.STATE_FILE = str(self._state_path)
+        dp.STATE_FILE = str(self._state_path)
+        self._switch_mst(self._synth_mst)
+
+    def tearDown(self):
+        self._switch_mst(pathlib.Path(self._old_ps_mst))
+        dp.MST_DIR = self._old_dp_mst
+        fs.STATE_FILE = self._old_fs_state
+        dp.STATE_FILE = self._old_dp_state
+        self._tmpdir.cleanup()
+
+    def _switch_mst(self, mst_path: pathlib.Path):
+        ps.MST_DIR = str(mst_path)
+        dp.MST_DIR = str(mst_path)
+        ps._TABLES.clear()
+        sc.catalogue.cache_clear()
+        sc.labels.cache_clear()
+
+    def _player(self, mode: str = 'live', counts: dict | None = None) -> ps.PlayerState:
+        p = _fresh_player(mode=mode)
+        p.grant_item(20, 1209001426, 10000)
+        if counts is not None:
+            p.data['exvius_shop_catalogue'] = {'counts': dict(counts)}
+        return p
+
+    def _entry_req(self, cat: str = '4') -> dict:
+        return {'hyKs6Sn9': [{'JV8AIH3n': cat}]}
+
+    def _buy_req(self, pid: str, qty: int = 1) -> dict:
+        return {'4mrD6JuA': [{'jPV7Xc4N': pid, 'Qy5EvcK1': str(qty)}]}
+
+    def _q_map(self, out: dict) -> dict[str, int]:
+        return {
+            str(r['jPV7Xc4N']): int(r['Q8GLK1pz'])
+            for r in (out.get('qS62ewjH') or [])
+        }
+
+    def test_01_shop_rows_233_and_korean_labels(self):
+        details, products, offers = sc.catalogue()
+        by_name = {d['6uvHX2JG']: d['3X1gLufw'] for d in details}
+        expected_counts = (
+            ('제노스톤 교환소: 일반 장비', 119),
+            ('제노스톤 교환소: 상급 장비\u00b7아이템', 44),
+            ('제노스톤 교환소: 되돌리기', 70),
+        )
+        all_xeno_pids = []
+        for sname, exp_len in expected_counts:
+            self.assertIn(sname, by_name)
+            sprods = [p for p in products if p['3X1gLufw'] == by_name[sname]]
+            self.assertEqual(len(sprods), exp_len, sname)
+            all_xeno_pids.extend(str(p['jPV7Xc4N']) for p in sprods)
+        self.assertEqual(len(all_xeno_pids), 233)
+        self.assertEqual(len(set(all_xeno_pids)), 233)
+        self.assertEqual(set(all_xeno_pids), {f'960015{i:03d}' for i in range(233)})
+        labels = sc.labels()
+        for i in range(233):
+            pid = f'960015{i:03d}'
+            self.assertIn(pid, offers)
+            self.assertIn(pid, labels)
+            nm = labels[pid]['name']
+            self.assertFalse(nm.isdigit(), f'{pid} fell back to numeric id {nm}')
+            self.assertNotRegex(nm, r'[\u3040-\u30ff]')
+
+    def test_02_scenario_1_entry_lowers_saves_and_purchase_via_handlers(self):
+        p = self._player(counts={'960015000': 1})
+        handlers = ea._all_handlers()
+        out = handlers['6nTcSp4R']({}, self._entry_req('7'))
+        self.assertEqual(self._q_map(out)['960015000'], 0)
+        self.assertEqual(p.data['exvius_shop_catalogue']['counts']['960015000'], 0)
+        self.assertTrue(self._state_path.is_file())
+        saved = json.loads(self._state_path.read_text(encoding='utf-8'))
+        self.assertEqual(saved['exvius_shop_catalogue']['counts']['960015000'], 0)
+
+        buy_out = handlers['W58vo4Hp']({}, self._buy_req('960015000', 1))
+        self.assertIn('4owH1uT2', buy_out)
+        self.assertEqual(p.data['exvius_shop_catalogue']['counts']['960015000'], 1)
+        re_out = handlers['6nTcSp4R']({}, self._entry_req('7'))
+        self.assertEqual(self._q_map(re_out)['960015000'], 1)
+        self.assertEqual(p.data['exvius_shop_catalogue']['counts']['960015000'], 1)
+
+    def test_03_scenario_2_owned_bag_roster_custom_and_run_no_double_count(self):
+        p_bag = self._player(counts={'960015000': 1})
+        p_bag.data.setdefault('inventory', {})['equipment'] = [{'item_id': 1100000507, 'count': 1}]
+        out_bag = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(self._q_map(out_bag)['960015000'], 1)
+        self.assertNotIn('4owH1uT2', sc.purchase({}, self._buy_req('960015000', 1)))
+
+        p_ros = self._player(counts={'960015000': 1})
+        u_ros = p_ros.grant_unit(100000102)
+        u_ros['equipment'] = {'1': '1100000508'}
+        out_ros = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(self._q_map(out_ros)['960015000'], 1)
+        self.assertNotIn('4owH1uT2', sc.purchase({}, self._buy_req('960015000', 1)))
+
+        p_cus = self._player(counts={'960015000': 1})
+        p_cus.data['exvius_equip_grow'] = {'custom': {'1520000001': {'base_item_id': '1100000725'}}}
+        out_cus = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(self._q_map(out_cus)['960015000'], 1)
+        self.assertNotIn('4owH1uT2', sc.purchase({}, self._buy_req('960015000', 1)))
+
+        p_run = self._player(counts={'960015051': 1, '960015052': 1})
+        p_run.data['exvius_equip_grow'] = {
+            'custom': {'1520000002': {'base_item_id': '1100000735', 'ex_learn': '', 'before_ex_learn': ''}},
+            'run': {'custom_id': 1520000002, 'base_item_id': '1100000735', 'ex_learn': '', 'before_ex_learn': ''},
+        }
+        out_run = sc.entry({}, self._entry_req('7'))
+        q_run = self._q_map(out_run)
+        self.assertEqual(q_run['960015051'], 1)
+        self.assertEqual(q_run['960015052'], 0)
+
+    def test_04_scenarios_3_and_4_v023_over_limit_counts(self):
+        p3 = self._player(counts={'960015000': 3})
+        p3.data.setdefault('inventory', {})['equipment'] = [{'item_id': 1100000500, 'count': 1}]
+        out3 = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(p3.data['exvius_shop_catalogue']['counts']['960015000'], 1)
+        self.assertEqual(self._q_map(out3)['960015000'], 1)
+        self.assertNotIn('4owH1uT2', sc.purchase({}, self._buy_req('960015000', 1)))
+
+        p4 = self._player(counts={'960015000': 3})
+        out4 = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(p4.data['exvius_shop_catalogue']['counts']['960015000'], 0)
+        self.assertEqual(self._q_map(out4)['960015000'], 0)
+        self.assertNotIn('4owH1uT2', sc.purchase({}, self._buy_req('960015000', 2)))
+        self.assertEqual(p4.data['exvius_shop_catalogue']['counts']['960015000'], 0)
+        self.assertIn('4owH1uT2', sc.purchase({}, self._buy_req('960015000', 1)))
+        out4_re = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(p4.data['exvius_shop_catalogue']['counts']['960015000'], 1)
+        self.assertEqual(self._q_map(out4_re)['960015000'], 1)
+
+    def test_05_scenario_5_ring_two_row_allocation(self):
+        p1 = self._player(counts={'960015051': 1, '960015052': 1})
+        p1.data.setdefault('inventory', {})['equipment'] = [{'item_id': 1100000611, 'count': 1}]
+        out1 = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(p1.data['exvius_shop_catalogue']['counts']['960015051'], 1)
+        self.assertEqual(p1.data['exvius_shop_catalogue']['counts']['960015052'], 0)
+        self.assertEqual(self._q_map(out1)['960015051'], 1)
+        self.assertEqual(self._q_map(out1)['960015052'], 0)
+
+        p2 = self._player(counts={'960015051': 1, '960015052': 1})
+        out2 = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(self._q_map(out2)['960015051'], 0)
+        self.assertEqual(self._q_map(out2)['960015052'], 0)
+        self.assertIn('4owH1uT2', sc.purchase({}, self._buy_req('960015051', 1)))
+        self.assertIn('4owH1uT2', sc.purchase({}, self._buy_req('960015052', 1)))
+        self.assertEqual(p2.data['exvius_shop_catalogue']['counts']['960015051'], 1)
+        self.assertEqual(p2.data['exvius_shop_catalogue']['counts']['960015052'], 1)
+
+        p3 = self._player(counts={'960015051': 1, '960015052': 1})
+        sc.entry({}, self._entry_req('7'))
+        self.assertIn('4owH1uT2', sc.purchase({}, self._buy_req('960015051', 1)))
+        out3 = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(p3.data['exvius_shop_catalogue']['counts']['960015051'], 1)
+        self.assertEqual(p3.data['exvius_shop_catalogue']['counts']['960015052'], 0)
+        self.assertEqual(self._q_map(out3)['960015051'], 1)
+        self.assertEqual(self._q_map(out3)['960015052'], 0)
+
+        p4 = self._player(counts={'960015051': 2, '960015052': 2})
+        p4.data.setdefault('inventory', {})['equipment'] = [{'item_id': 1100000604, 'count': 2}]
+        out4 = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(p4.data['exvius_shop_catalogue']['counts']['960015051'], 1)
+        self.assertEqual(p4.data['exvius_shop_catalogue']['counts']['960015052'], 1)
+        self.assertEqual(self._q_map(out4)['960015051'], 1)
+        self.assertEqual(self._q_map(out4)['960015052'], 1)
+
+    def test_06_scenario_6_upper_fragments(self):
+        p_frag = self._player(counts={'960015115': 1, '960015150': 1})
+        p_frag.grant_item(20, 1209002020, 1)
+        p_frag.grant_item(20, 1209002087, 1)
+        out_frag = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(self._q_map(out_frag)['960015115'], 1)
+        self.assertEqual(self._q_map(out_frag)['960015150'], 1)
+
+        p_eq = self._player(counts={'960015115': 1, '960015150': 1})
+        p_eq.data.setdefault('inventory', {})['equipment'] = [{'item_id': 1100000816, 'count': 1}]
+        p_eq.data['exvius_equip_grow'] = {'custom': {'1520000010': {'base_item_id': '1100000835'}}}
+        out_eq = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(self._q_map(out_eq)['960015115'], 1)
+        self.assertEqual(self._q_map(out_eq)['960015150'], 1)
+
+        p_none = self._player(counts={'960015115': 1, '960015150': 1})
+        out_none = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(p_none.data['exvius_shop_catalogue']['counts']['960015115'], 0)
+        self.assertEqual(p_none.data['exvius_shop_catalogue']['counts']['960015150'], 0)
+        self.assertEqual(self._q_map(out_none)['960015115'], 0)
+        self.assertEqual(self._q_map(out_none)['960015150'], 0)
+
+    def test_07_scenario_7_quarantined_equipment_only(self):
+        p = self._player(counts={'960015000': 1})
+        p.data['exvius_equip_grow'] = {
+            'custom_quarantine': {
+                '1520000099': {
+                    'rec': {'base_item_id': '1100000725'},
+                    'reason': 'invalid custom equip',
+                    'at': 1,
+                }
+            }
+        }
+        out = sc.entry({}, self._entry_req('7'))
+        self.assertEqual(p.data['exvius_shop_catalogue']['counts']['960015000'], 1)
+        self.assertEqual(self._q_map(out)['960015000'], 1)
+
+    def test_08_scenario_8_thin_master_noop(self):
+        self._switch_mst(JP_MST)
+        p = self._player(counts={'960015000': 1, '960015115': 1})
+        sc.entry({}, self._entry_req('4'))
+        self.assertEqual(p.data['exvius_shop_catalogue']['counts']['960015000'], 1)
+        self.assertEqual(p.data['exvius_shop_catalogue']['counts']['960015115'], 1)
+        self.assertFalse(self._state_path.exists())
+
+    def test_09_scenario_9_frozen_cat5_cat7_and_nontarget(self):
+        p_frz = self._player(mode='frozen', counts={'960015000': 1})
+        sc.entry({}, self._entry_req('4'))
+        self.assertEqual(p_frz.data['exvius_shop_catalogue']['counts']['960015000'], 1)
+        self.assertFalse(self._state_path.exists())
+
+        p_cat5 = self._player(counts={'960015000': 1})
+        sc.entry({}, self._entry_req('5'))
+        self.assertEqual(p_cat5.data['exvius_shop_catalogue']['counts']['960015000'], 1)
+
+        p_cat7 = self._player(counts={'960015000': 1, '960015143': 1})
+        sc.entry({}, self._entry_req('7'))
+        self.assertEqual(p_cat7.data['exvius_shop_catalogue']['counts']['960015000'], 0)
+        self.assertEqual(p_cat7.data['exvius_shop_catalogue']['counts']['960015143'], 1)
+
+    def test_10_cow_type7_entry_calls_craft_recovery_once(self):
+        import jp_craft_recovery as jcr
+
+        orig_recover = jcr.recover_xenostone_counts
+        calls = []
+
+        def tracked(*args, **kwargs):
+            calls.append(1)
+            return orig_recover(*args, **kwargs)
+
+        jcr.recover_xenostone_counts = tracked
+        try:
+            p = self._player(counts={'960015000': 1})
+            out = sc.entry({}, self._entry_req('7'))
+        finally:
+            jcr.recover_xenostone_counts = orig_recover
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(p.data['exvius_shop_catalogue']['counts']['960015000'], 0)
+        self.assertEqual(self._q_map(out)['960015000'], 0)
+
+    def test_11_thin_master_under_586_with_all_18_required_ids_noop(self):
+        import tempfile
+        import jp_craft_recovery as jcr
+        with tempfile.TemporaryDirectory() as thin_dir:
+            thin_path = pathlib.Path(thin_dir)
+            self._build_mst_overlay(thin_path, sorted(set(jcr.REQUIRED_EQUIP_IDS)), with_recipes=False)
+            self._switch_mst(thin_path)
+            self.assertFalse(jcr.master_ready(ps))
+            p = self._player(counts={'960015000': 1, '960015115': 1})
+            sc.entry({}, self._entry_req('7'))
+            self.assertEqual(p.data['exvius_shop_catalogue']['counts']['960015000'], 1)
+            self.assertEqual(p.data['exvius_shop_catalogue']['counts']['960015115'], 1)
+            self.assertFalse(self._state_path.exists())
+
+    def test_12_recovery_exception_does_not_break_shop_entry(self):
+        import jp_craft_recovery as jcr
+
+        orig_recover = jcr.recover_xenostone_counts
+
+        def boom(*args, **kwargs):
+            raise ValueError('corrupt count')
+
+        jcr.recover_xenostone_counts = boom
+        try:
+            p = self._player(counts={'960015000': 1})
+            out = sc.entry({}, self._entry_req('7'))
+        finally:
+            jcr.recover_xenostone_counts = orig_recover
+        self.assertEqual(len(out.get('F2rNo6qf') or []), 16)
+        self.assertEqual(p.data['exvius_shop_catalogue']['counts']['960015000'], 1)
 
 
 if __name__ == '__main__':

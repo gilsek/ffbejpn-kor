@@ -5485,6 +5485,46 @@
         ]
       ],
       "src": []
+    },
+    "_ZN9GameScene19pushEndOfSalesPopupEv": {
+      "status": "verified",
+      "reason": "verified GameScene::pushEndOfSalesPopup() entry via SHOP_END_OF_SALES_POPUP and ShopTopScene::touchEnded caller 0x10065fa60",
+      "android_elf": "0x1a2950c",
+      "ios_va": "0x1000d68fc",
+      "ios_off": "0xd68fc",
+      "ios_expect": "0xd101c3ff",
+      "sites": [
+        [
+          "jp_cow_shop.json",
+          "cow_shop_push_end_of_sales",
+          "replace"
+        ]
+      ],
+      "src": []
+    },
+    "_ZN19NVShopItemListSceneC1Eii": {
+      "status": "verified",
+      "reason": "verified NVShopItemListScene::NVShopItemListScene(int, int) via ShopTopScene::touchEnded 0x10065fcf8 (alloc 0x5f8, BaseScene +0x18, shopType +0x5f4)",
+      "android_elf": "0x1929a7c",
+      "ios_va": "0x100006410",
+      "ios_off": "0x6410",
+      "ios_expect": "0xa9be4ff4",
+      "sites": [],
+      "src": [
+        "jp_cow_shop.c"
+      ]
+    },
+    "_ZN9GameScene15changeStepSceneEPS_b": {
+      "status": "verified",
+      "reason": "verified GameScene::changeStepScene(BaseScene*, bool) via ShopTopScene::touchEnded 0x10065fd4c",
+      "android_elf": "0x1a2af18",
+      "ios_va": "0x1000d7b28",
+      "ios_off": "0xd7b28",
+      "ios_expect": "0xa9bd57f6",
+      "sites": [],
+      "src": [
+        "jp_cow_shop.c"
+      ]
     }
   },
   "c_helpers": {
@@ -6571,6 +6611,50 @@
       "ios_word": null,
       "insn": "cbz w0, #0x1002c5d6c",
       "note": "GateScene::touchEnded cbz w0,#0x1002c5d6c after AreaMst::haveMoveDestination 0x1002c5bc0 (x20=AreaMst*); force w0=1 for a locked area id"
+    },
+    {
+      "label": "patch:jp_cow_shop.json:cow_shop_hide_lapis_shadow",
+      "status": "verified",
+      "android_elf": "0x19405dc",
+      "ios_va": "0x10065e2e4",
+      "ios_off": "0x65e2e4",
+      "ios_expect": "0x97f3353a",
+      "ios_word": "0xd503201f",
+      "insn": "bl #0x10032b7cc",
+      "note": "ShopTopScene::setLayout bl GraphicUtils::fillRect on btn_shop1 shadow -> nop"
+    },
+    {
+      "label": "patch:jp_cow_shop.json:cow_shop_allow_type7",
+      "status": "verified",
+      "android_elf": "0x1929e70",
+      "ios_va": "0x1000066dc",
+      "ios_off": "0x66dc",
+      "ios_expect": "0x7100091f",
+      "ios_word": "0x71000d1f",
+      "insn": "cmp w8, #2",
+      "note": "NVShopItemListScene::checkDispLineUp allow shopType 4..7 (cmp w8, #3)"
+    },
+    {
+      "label": "site:jp_crash_guards.json:crash_guard_shop_exchange_currency_item",
+      "status": "verified",
+      "android_elf": "0x19273d8",
+      "ios_va": "0x1006fe058",
+      "ios_off": "0x6fe058",
+      "ios_expect": "0xf9400008",
+      "ios_word": null,
+      "insn": "ldr x8, [x0]",
+      "note": "ShopExchangeItemListScene::updateCurrencyItem ldr x8, [x0] after GameUtils::getItemMst (0x1000ebe30); skip to 0x1006fe11c when x0 is NULL"
+    },
+    {
+      "label": "site:jp_crash_guards.json:crash_guard_shop_exchange_currency_layout",
+      "status": "verified",
+      "android_elf": "0x19267b8",
+      "ios_va": "0x1006fd6e4",
+      "ios_off": "0x6fd6e4",
+      "ios_expect": "0xf9400008",
+      "ios_word": null,
+      "insn": "ldr x8, [x0]",
+      "note": "ShopExchangeItemListScene::setCurrencyItemLayout ldr x8, [x0] after GameUtils::getItemMst (0x1000ebe30); skip to 0x1006fd7a8 when x0 is NULL"
     }
   ]
 }

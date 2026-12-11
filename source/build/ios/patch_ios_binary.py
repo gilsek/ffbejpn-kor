@@ -57,6 +57,8 @@ CORE_STEMS = (
     'jp_rm_noscene',
     'jp_raid_result_scroll',
     'jp_gate_lock',
+    'jp_cow_shop',
+    'jp_crash_guards',
 )
 
 ANDROID_ONLY_STEMS = frozenset()

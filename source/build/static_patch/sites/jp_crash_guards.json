@@ -220,5 +220,17 @@
     "handler": "crash_guard_party_get_count",
     "symbol": "_ZN17BasePartyInfoList8getCountEv",
     "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_shop_exchange_currency_item",
+    "offset": "0x19273d8",
+    "kind": "replace",
+    "expect": "0xf9400008"
+  },
+  {
+    "handler": "crash_guard_shop_exchange_currency_layout",
+    "offset": "0x19267b8",
+    "kind": "replace",
+    "expect": "0xf9400008"
   }
 ]

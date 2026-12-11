@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import contextlib
 import hashlib
 import json
 import os
@@ -236,6 +237,125 @@ def _clear_suspend_files(state_dir: Path) -> int:
                     pass
     removed += _clear_playing_map_event(state_dir)
     return removed
+
+
+LOCAL_FAIL_WINDOW_SECONDS = 600
+LOCAL_FAIL_LIMIT = 2
+LOCAL_FAIL_FILE = 'local_fail_counter.json'
+LOCAL_FAIL_PENDING_FILE = 'local_fail_pending.json'
+LOCAL_FAIL_PENDING_TTL_SECONDS = 1800
+
+
+def _read_json_dict(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _active_slot(state_dir: Path) -> str:
+    return str(_read_json_dict(_index_path(state_dir)).get('active_id') or '')
+
+
+def _has_resume_state(state_dir: Path) -> bool:
+    for base in (state_dir.parent.parent, state_dir.parent):
+        if any((base / name).is_file() for name in SUSPEND_FILES):
+            return True
+    for base in (state_dir.parent.parent.parent, state_dir.parent.parent):
+        prefs_xml = base / 'shared_prefs' / 'gamedata.xml'
+        try:
+            if prefs_xml.is_file():
+                for m in _PLAYING_MAP_EVENT_RE.finditer(prefs_xml.read_text(encoding='utf-8')):
+                    if m.group(2).strip():
+                        return True
+        except Exception:
+            pass
+    return False
+
+
+def _schedule_resume_clear(state_dir: Path, slot: str, now: float) -> None:
+    path = state_dir / LOCAL_FAIL_PENDING_FILE
+    data = _read_json_dict(path)
+    data[slot] = now
+    _atomic_write_text(path, json.dumps(data))
+
+
+def _drop_pending_slot(path: Path, data: dict, slot: str) -> None:
+    data.pop(slot, None)
+    if data:
+        _atomic_write_text(path, json.dumps(data))
+    else:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
+def clear_pending_for_active(state_dir: Path, lock=None) -> None:
+    with lock if lock is not None else contextlib.nullcontext():
+        path = state_dir / LOCAL_FAIL_PENDING_FILE
+        data = _read_json_dict(path)
+        slot = _active_slot(state_dir)
+        if slot in data:
+            _drop_pending_slot(path, data, slot)
+
+
+def apply_pending_resume_clear(server, now: float | None = None) -> int | None:
+    state_dir = _state_dir(server)
+    now = time.time() if now is None else now
+    with server.STATE_LOCK:
+        path = state_dir / LOCAL_FAIL_PENDING_FILE
+        data = _read_json_dict(path)
+        slot = _active_slot(state_dir)
+        if slot not in data:
+            return None
+        stamp = data[slot]
+        if isinstance(stamp, bool) or not isinstance(stamp, (int, float)) or not 0 <= now - stamp <= LOCAL_FAIL_PENDING_TTL_SECONDS:
+            _drop_pending_slot(path, data, slot)
+            return None
+        removed = _clear_suspend_files(state_dir)
+        data.pop(slot, None)
+        if data:
+            _atomic_write_text(path, json.dumps(data))
+        else:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        print(f'JP accounts: applied pending mission resume clear ({removed})', flush=True)
+        return removed
+
+
+def _note_local_fail(server, now: float | None = None, subkind: str = '') -> bool:
+    state_dir = _state_dir(server)
+    now = time.time() if now is None else now
+    with server.STATE_LOCK:
+        if not _has_resume_state(state_dir):
+            return False
+        key = f'{_active_slot(state_dir)}|{subkind}'
+        path = state_dir / LOCAL_FAIL_FILE
+        data = _read_json_dict(path)
+        fresh = {}
+        for k, stamps in data.items():
+            if isinstance(stamps, list):
+                kept = [t for t in stamps if isinstance(t, (int, float)) and 0 <= now - t < LOCAL_FAIL_WINDOW_SECONDS]
+                if kept:
+                    fresh[k] = kept
+        stamps = fresh.get(key, []) + [now]
+        reached = len(stamps) >= LOCAL_FAIL_LIMIT
+        if reached:
+            fresh.pop(key, None)
+        else:
+            fresh[key] = stamps
+        try:
+            if reached:
+                _schedule_resume_clear(state_dir, _active_slot(state_dir), now)
+                print(f'JP accounts: repeated -3997 in {LOCAL_FAIL_WINDOW_SECONDS}s, mission resume clear scheduled for next launch', flush=True)
+            _atomic_write_text(path, json.dumps(fresh))
+        except Exception as exc:
+            print(f'JP accounts: local fail counter write failed: {exc!r}', flush=True)
+        return reached
 
 
 def _new_slot_id() -> str:
@@ -836,9 +956,18 @@ def handle_action(game, raw_action: str) -> str:
             extra_frames = []
             if notice is not None:
                 try:
-                    extra_frames.append(f'notice={int(notice)}')
+                    notice = int(notice)
+                    extra_frames.append(f'notice={notice}')
                 except (TypeError, ValueError):
                     pass
+                if notice == -3997:
+                    try:
+                        scheduled = _note_local_fail(server, subkind=str(subkind or ''))
+                    except Exception as exc:
+                        scheduled = False
+                        print(f'JP accounts: local fail escape failed: {exc!r}', flush=True)
+                    if scheduled:
+                        extra_frames.append('auto_clear=scheduled')
             jp_crash_report.report_local_load_error(
                 server,
                 subkind,
@@ -850,7 +979,6 @@ def handle_action(game, raw_action: str) -> str:
         if sync_res is not None:
             return sync_res
         if op in ('equip_restore', 'equip_restore_preview'):
-            # Handled before the big STATE_LOCK block below: only its commit takes the lock (M3).
             return _handle_equip_restore(server, op, payload)
     except Exception as err:
         return json.dumps({'ok': False, 'error': str(err)}, ensure_ascii=False)
@@ -1045,7 +1173,11 @@ def handle_action(game, raw_action: str) -> str:
 
             if op == 'clear_suspend':
                 removed = _clear_suspend_files(state_dir)
-                return json.dumps({'ok': True, 'removed': removed}, ensure_ascii=False)
+                try:
+                    _schedule_resume_clear(state_dir, _active_slot(state_dir), time.time())
+                except Exception as exc:
+                    print(f'JP accounts: pending resume clear schedule failed: {exc!r}', flush=True)
+                return json.dumps({'ok': True, 'removed': removed, 'pending': True}, ensure_ascii=False)
 
             raise ValueError(f'알 수 없는 작업입니다: {op}')
         except Exception as err:

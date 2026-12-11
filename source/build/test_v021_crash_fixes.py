@@ -1157,6 +1157,7 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
                     self.wfile.write(self._out_body)
 
             def _handle(self):
+                jp_crash_report._TL.last_reply_id = getattr(self, '_reply_id', None)
                 self.send_response(self._out_status)
                 self.end_headers()
                 if self._out_body:
@@ -1188,10 +1189,12 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
                 self.assertEqual(calls[0][1], 'flat/999000100.cpk')
 
                 jp_crash_report._TL.last_mid = None
-                _FakeHandler('/actionSymbol/jnw49dUq.php', status=404, body=b'')._handle()
+                h = _FakeHandler('/actionSymbol/Sl8UgmP4.php', status=404, body=b'')
+                h._reply_id = 'jnw49dUq'
+                h._handle()
                 self.assertEqual(len(calls), 2)
                 self.assertEqual(calls[1][0], 'missing_battle')
-                self.assertEqual(calls[1][1], 'jnw49dUq')
+                self.assertEqual(calls[1][1], 'Sl8UgmP4')
 
                 empty_env = json.dumps({'t7n6cVWf': {'qrVcDe48': ''}}).encode('utf-8')
                 _FakeHandler('/actionSymbol/X07iYtp5.php', status=200, body=empty_env)._handle()
@@ -1202,6 +1205,205 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
                 ok_env = json.dumps({'t7n6cVWf': {'qrVcDe48': 'QUJDRA=='}}).encode('utf-8')
                 _FakeHandler('/actionSymbol/X07iYtp5.php', status=200, body=ok_env)._handle()
                 self.assertEqual(len(calls), 3)
+
+    def test_04_notice_retry_diagnostics_actions_cdn_lock_prewarm_and_outer_err(self):
+        import hashlib
+        import io
+        import tempfile
+        import threading
+        import time
+        import types
+        from unittest import mock
+        import jp_account_sync
+        import jp_accounts
+        import jp_crash_report
+
+        jp_crash_report._reset_diagnostics()
+        base_pl = jp_crash_report.build_local_load_payload(
+            'notice_retry',
+            target='notice_-3997',
+            extra_frames=['notice=-3997'],
+        )
+        expected_fp = hashlib.sha256(
+            f'local_load|{jp_crash_report.APP_VERSION}|notice_retry|notice_-3997'.encode('utf-8')
+        ).hexdigest()[:16]
+        self.assertEqual(base_pl['fingerprint'], expected_fp)
+
+        class _DiagHandler:
+            def __init__(self, path, status=200, body=b'', raise_exc=None):
+                self.path = path
+                self._out_status = status
+                self._out_body = body
+                self._raise_exc = raise_exc
+                self.wfile = io.BytesIO()
+                self.status = None
+
+            def send_response(self, code, message=None):
+                self.status = code
+
+            def end_headers(self):
+                pass
+
+            def _cdn_fetch(self):
+                if self._raise_exc is not None:
+                    raise self._raise_exc
+                self.send_response(self._out_status)
+                self.end_headers()
+                if self._out_body:
+                    self.wfile.write(self._out_body)
+
+            def _handle(self):
+                if self._raise_exc is not None:
+                    raise self._raise_exc
+                self.send_response(self._out_status)
+                self.end_headers()
+                if self._out_body:
+                    self.wfile.write(self._out_body)
+
+        class _SyncThread:
+            def __init__(self, target=None, name=None, daemon=None):
+                self._target = target
+
+            def start(self):
+                if self._target:
+                    self._target()
+
+        with tempfile.TemporaryDirectory() as td:
+            state_dir = pathlib.Path(td)
+            state_file = state_dir / 'campaign.json'
+            jp_account_sync.set_crash_report(state_dir, True)
+            raw_lock = threading.RLock()
+            srv = types.SimpleNamespace(
+                Handler=_DiagHandler,
+                STATE_LOCK=raw_lock,
+                _jp_home_prewarm_installed=True,
+                st=types.SimpleNamespace(STATE_FILE=str(state_file)),
+            )
+            jp_crash_report._wrap_handler_class(_DiagHandler, srv)
+            jp_crash_report._wrap_state_lock(srv)
+            self.assertTrue(getattr(srv.STATE_LOCK, '_jp_crash_wrapped', False))
+
+            jp_crash_report._LAST_LOAD_REPORT_TS.clear()
+            jp_crash_report._SESSION_LOAD_REPORT_COUNT = 0
+            jp_crash_report._LAST_REPORT_TS.clear()
+            jp_crash_report._SESSION_REPORT_COUNT = 0
+
+            sent = []
+            orig_thread = threading.Thread
+            with mock.patch.dict(os.environ, {'EXVKR_ALLOW_WIN_CRASH_REPORT': '1'}), \
+                 mock.patch.object(jp_crash_report.threading, 'Thread', _SyncThread), \
+                 mock.patch.object(jp_crash_report, '_send_payload', side_effect=lambda u, p, timeout=8: sent.append(p) or True):
+                ok_body = json.dumps({'t7n6cVWf': {'qrVcDe48': 'QUJDRA=='}}).encode('utf-8')
+                empty_body = json.dumps({'t7n6cVWf': {'qrVcDe48': ''}}).encode('utf-8')
+                _DiagHandler('/actionSymbol/hXMoLwgE.php', status=200, body=ok_body)._handle()
+                _DiagHandler('/actionSymbol/p3hwqW5U.php', status=404, body=b'')._handle()
+                _DiagHandler('/actionSymbol/X07iYtp5.php', status=200, body=empty_body)._handle()
+                with self.assertRaises(RuntimeError):
+                    _DiagHandler('/actionSymbol/2y4BVhyj.php', raise_exc=RuntimeError('boom'))._handle()
+
+                _DiagHandler('/lapis/resource/C:/Users/Alice/secret/banner.png?token=abc', status=404)._cdn_fetch()
+                mid_frames = jp_crash_report._diagnostic_frames(srv)
+                mid_seq = [f for f in mid_frames if f.startswith('act_seq=')]
+                self.assertEqual(len(mid_seq), 1)
+                self.assertIn('hXMoLwgE:200:', mid_seq[0])
+                self.assertIn('p3hwqW5U:404:', mid_seq[0])
+                mid_cdn = [f for f in mid_frames if f.startswith('cdn_fail=')]
+                self.assertEqual(len(mid_cdn), 1)
+                self.assertTrue(mid_cdn[0].startswith('cdn_fail=banner.png@404:'))
+                self.assertNotIn('Alice', mid_cdn[0])
+                self.assertNotIn('token', mid_cdn[0])
+
+                _DiagHandler('/exvius/no_ext_endpoint', status=500)._cdn_fetch()
+
+                held = threading.Event()
+
+                def _holder():
+                    with srv.STATE_LOCK:
+                        held.set()
+                        time.sleep(0.04)
+
+                th = orig_thread(target=_holder, daemon=True)
+                th.start()
+                held.wait(1.0)
+                with srv.STATE_LOCK:
+                    pass
+                th.join(timeout=1.0)
+
+                def _fake_outer_req(game, method, path, body, headers):
+                    raise ValueError('bad header')
+
+                fake_ag = types.SimpleNamespace(request=_fake_outer_req)
+                with mock.patch.dict(sys.modules, {'android_game': fake_ag}):
+                    jp_crash_report._wrap_outer_requests(srv)
+                    import local_game
+                    lg_inst = local_game.LocalGame.__new__(local_game.LocalGame)
+                    lg_inst.server = srv
+                    with self.assertRaises(ValueError):
+                        lg_inst.request('BAD', '/actionSymbol/lZXr14iy.php')
+                    self.assertIsNotNone(jp_crash_report._LAST_OUTER_ERR)
+                    self.assertIn('local_game.py:', jp_crash_report._LAST_OUTER_ERR[1])
+                    with self.assertRaises(ValueError):
+                        fake_ag.request(types.SimpleNamespace(server=srv), 'POST', '/actionSymbol/WCK5tvr0.php', b'', '{}')
+
+                jp_crash_report._mark_prewarm_seen()
+                prewarm_hold = threading.Event()
+                prewarm_ready = threading.Event()
+
+                def _prewarm_worker():
+                    prewarm_ready.set()
+                    prewarm_hold.wait(1.0)
+
+                pw = orig_thread(target=_prewarm_worker, name='jp-home-prewarm', daemon=True)
+                pw.start()
+                prewarm_ready.wait(1.0)
+
+                sent.clear()
+                jp_crash_report._LAST_LOAD_REPORT_TS.clear()
+                jp_crash_report._SESSION_LOAD_REPORT_COUNT = 0
+
+                game = types.SimpleNamespace(server=srv)
+                res = jp_accounts.handle_action(
+                    game,
+                    json.dumps({'op': 'report_local_error', 'subkind': 'notice_retry', 'target': 'notice_-3997', 'notice': -3997}),
+                )
+                prewarm_hold.set()
+                pw.join(timeout=1.0)
+
+                self.assertEqual(json.loads(res), {'ok': True})
+                self.assertEqual(len(sent), 1)
+                pl = sent[0]
+                self.assertEqual(pl['fingerprint'], expected_fp)
+                frames = pl['detail']['frames']
+                self.assertLessEqual(len(frames), 10)
+                for f in frames:
+                    self.assertLessEqual(len(f), 160)
+                    self.assertNotIn('Alice', f)
+                    self.assertNotIn('token', f)
+                self.assertIn('notice=-3997', frames)
+                self.assertIn('prewarm=active', frames)
+                lock_frames = [f for f in frames if f.startswith('lock_wait_ms=')]
+                self.assertEqual(len(lock_frames), 1)
+                self.assertGreaterEqual(int(lock_frames[0].split('=', 1)[1].split('@', 1)[0]), 10)
+                last_act_frames = [f for f in frames if f.startswith('last_act=')]
+                self.assertEqual(len(last_act_frames), 1)
+                self.assertTrue(last_act_frames[0].startswith('last_act=WCK5tvr0:exc:ValueError:'))
+                act_seq_frames = [f for f in frames if f.startswith('act_seq=')]
+                self.assertEqual(len(act_seq_frames), 1)
+                self.assertIn('X07iYtp5:empty_cipher:', act_seq_frames[0])
+                self.assertIn('2y4BVhyj:exc:RuntimeError:', act_seq_frames[0])
+                self.assertIn('lZXr14iy:exc:ValueError:', act_seq_frames[0])
+                self.assertIn('WCK5tvr0:exc:ValueError:', act_seq_frames[0])
+                cdn_fail_frames = [f for f in frames if f.startswith('cdn_fail=')]
+                self.assertEqual(len(cdn_fail_frames), 1)
+                self.assertTrue(cdn_fail_frames[0].startswith('cdn_fail=no_ext_endpoint@500:'))
+                outer_frames = [f for f in frames if f.startswith('outer_err=')]
+                self.assertEqual(len(outer_frames), 1)
+                self.assertIn('ValueError@', outer_frames[0])
+                self.assertIn('_fake_outer_req', outer_frames[0])
+                self.assertEqual(jp_crash_report._prewarm_status(srv), 'done')
+                self.assertLessEqual(len(jp_crash_report._clamp_json_payload(pl)), jp_crash_report.MAX_PAYLOAD_BYTES)
+
+            jp_crash_report._reset_diagnostics()
 
 
 class TestDungeonUpgradePrune(unittest.TestCase):

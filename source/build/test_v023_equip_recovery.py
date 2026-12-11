@@ -446,12 +446,12 @@ class TestEquipRecoverySources(unittest.TestCase):
         # L-1: `adopted` used to count every slot a source mentioned, including slots this run could not
         # fill (the player had already put something there), which made the report claim work it never did.
         data = _save([_unit(UID, _slots(s1=GEAR))])
-        self.state.backup(_save([_unit(UID, _slots(s1=GEAR2, s2=GEAR))]))
+        self.state.backup(_save([_unit(UID, _slots(s1=GEAR2, s2=GEAR2))]))
         self.assertEqual(self._run(data, _equips(GEAR, GEAR2)), 1)
         backup = [s for s in data['jp_equip_recovery']['sources'] if s['kind'] == 'backup'][0]
         self.assertEqual(backup['adopted'], 1, 'only the empty slot the backup filled counts')
         self.assertEqual(data['roster'][0]['equipment']['1'], GEAR)
-        self.assertEqual(data['roster'][0]['equipment']['2'], GEAR)
+        self.assertEqual(data['roster'][0]['equipment']['2'], GEAR2)
 
     def test_24_a_zeroed_party_face_follows_the_intact_roster_value(self):
         # L-3: `party_load` prefers the loadout face, so a face still saying '0' resurrects the empty slot

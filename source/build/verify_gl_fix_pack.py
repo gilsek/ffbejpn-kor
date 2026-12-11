@@ -22,6 +22,7 @@ Usage: python build/verify_gl_fix_pack.py
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import shutil
@@ -31,10 +32,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "build"))
-import port_gl_units as P  # noqa: E402
-from make_gl_fix_pack import (  # noqa: E402
-    EVENTS_R2, PACK_ID, PACK_NAME, PACK_OUT, PUBLIC_LATEST, RELEASE_TAG, REV18_DRAFT,
-    STAGE, UNITS_R2, token_keys,
+import port_gl_units as P
+import port_gl_events as E
+from make_gl_fix_pack import (
+    EVENTS_R2, MST_NORMAL_DEFAULT, PACK_ID, PACK_ID_R2, PACK_NAME, PACK_NAME_R2,
+    PACK_OUT, PACK_OUT_R2, PUBLIC_LATEST, R2_KEY_COLS, R2_TABLES, R2_TEXT_COLS,
+    RELEASE_TAG, RELEASE_TAG_R2, REV18_DRAFT, REV19_DRAFT, STAGE, TRANSLATED_KO,
+    UNITS_R2, resolve_r2_dat_arcname, token_keys,
 )
 
 WORK = STAGE / "verify"
@@ -286,5 +290,136 @@ def main():
     return 0 if not problems else 1
 
 
+def verify_r2(mst_dir):
+    man = token_keys()
+    fix_r2 = PACK_OUT_R2 / PACK_NAME_R2
+    latest = json.loads(PUBLIC_LATEST.read_text(encoding="utf-8"))
+    draft = json.loads(REV19_DRAFT.read_text(encoding="utf-8"))
+    tr_tables = json.loads(TRANSLATED_KO.read_text(encoding="utf-8")).get("tables") or {}
+
+    expected_entries = []
+    dat_of = {}
+    nd_of = {}
+    for t in R2_TABLES:
+        dat_name, _ = resolve_r2_dat_arcname(t, man[t]["token"])
+        nd_name = f"static/mst_decoded/{t}.ndjson"
+        dat_of[t] = dat_name
+        nd_of[t] = nd_name
+        expected_entries.extend([dat_name, nd_name])
+    expected_entries.sort()
+
+    check(fix_r2.is_file(), f"pack exists: {fix_r2}")
+    if not fix_r2.is_file():
+        return 1
+
+    with zipfile.ZipFile(fix_r2) as zf:
+        fx = zf.namelist()
+        print("[1] gl-fix-r2 pack structure")
+        check(sorted(fx) == expected_entries,
+              f"gl-fix-r2 carries exactly 4 entries ({len(fx)} found)")
+        check(zf.testzip() is None, "CRC clean")
+        infos = zf.infolist()
+        check(not [i.filename for i in infos if i.flag_bits & 0x08],
+              "no data descriptor (bit 3) - iOS rejects it")
+        check(not [i.filename for i in infos if i.date_time != (2000, 1, 1, 0, 0, 0)],
+              "all entries have fixed timestamp 2000-01-01 00:00:00")
+        bad_dat = [i.filename for i in infos
+                   if i.filename.endswith(".dat") and i.compress_type != zipfile.ZIP_STORED]
+        check(not bad_dat, f"every .dat is ZIP_STORED (method 0) ({bad_dat})")
+        bad_nd = [i.filename for i in infos
+                  if i.filename.endswith(".ndjson") and i.compress_type != zipfile.ZIP_DEFLATED]
+        check(not bad_nd, f"every .ndjson is ZIP_DEFLATED (method 8) ({bad_nd})")
+        check(fix_r2.stat().st_size < ASSUMED_LIMIT,
+              f"pack is {fix_r2.stat().st_size:,} B < 2 GiB")
+
+        print("[2] master contents, round-trip and row counts vs scratch/fix43/mst_normal")
+        for t in R2_TABLES:
+            key_col = R2_KEY_COLS[t]
+            text_col = R2_TEXT_COLS[t]
+            nd_rows = [json.loads(l) for l in zf.read(nd_of[t]).decode("utf-8").splitlines()
+                       if l.strip()]
+            base_rows = rows(mst_dir / f"{t}.ndjson")
+            global_by_id = {str(r[key_col]): r for r in rows(mst_dir / f"{t}.ndjson.global")}
+            check(len(base_rows) == 2334, f"{t}: mst_normal base has 2,334 rows ({len(base_rows)})")
+            check(len(nd_rows) == 2405, f"{t}: pack .ndjson has 2,405 rows ({len(nd_rows)})")
+            check(nd_rows[:len(base_rows)] == base_rows,
+                  f"{t}: all {len(base_rows)} base rows preserved losslessly")
+
+            added = nd_rows[len(base_rows):]
+            check(len(added) == 71, f"{t}: exactly 71 new rows added ({len(added)})")
+            bad_added = []
+            for row in added:
+                rid = str(row.get(key_col, ""))
+                src = global_by_id.get(rid)
+                if not src:
+                    bad_added.append((rid, "missing_global"))
+                    continue
+                if rid in E.EXTRA_RECIPE_KO:
+                    want_ko = P.safe_master_text(
+                        E.EXTRA_RECIPE_KO[rid]["desc" if t == "F_RECIPE_MST" else "book"]
+                    )
+                else:
+                    want_ko = P.safe_master_text((tr_tables.get(t, {}).get(rid) or {}).get(text_col, ""))
+                expected_row = dict(src)
+                expected_row[text_col] = want_ko
+                if row != expected_row:
+                    bad_added.append((rid, "row_mismatch"))
+            check(not bad_added, f"{t}: 71 added rows match .global + Korean seed ({bad_added[:3]})")
+
+            dat_raw = zf.read(dat_of[t])
+            decoded, double = P.decode_dat(dat_raw, man[t]["key"])
+            check(double is True and decoded == nd_rows,
+                  f"{t}: .dat decodes (double=True) to exact .ndjson rows")
+            reencoded = P.encode_dat(nd_rows, man[t]["key"], True)
+            redecoded, _ = P.decode_dat(reencoded, man[t]["key"])
+            check(redecoded == nd_rows, f"{t}: encode_dat/decode_dat round-trip matches")
+
+            if t == "F_RECIPE_BOOK_MST":
+                gj = [str(r.get("gJf3zp8a", "")) for r in nd_rows]
+                check(len(set(gj)) == len(gj),
+                      f"F_RECIPE_BOOK_MST: gJf3zp8a has 0 duplicates ({len(gj)} unique)")
+
+        unpacked_size = sum(i.file_size for i in infos)
+
+    print("[3] latest_rev19_draft.json checks")
+    check(draft["revision"] == latest["revision"] + 1,
+          f"revision {draft['revision']} == {latest['revision']} + 1")
+    check(draft["packs"][:-1] == latest["packs"], "existing packs unchanged")
+    last = draft["packs"][-1]
+    check(last["id"] == PACK_ID_R2 and last["size"] == fix_r2.stat().st_size
+          and last["unpackedSize"] == unpacked_size and last["sha256"] == sha(fix_r2),
+          "gl-fix-r2 pack metadata matches file size/unpackedSize/sha256")
+    check(last["url"] == f"https://github.com/gilsek/ffbejpn-kor/releases/download/"
+                         f"{RELEASE_TAG_R2}/{PACK_NAME_R2}",
+          f"url points to {RELEASE_TAG_R2}/{PACK_NAME_R2}")
+    check(draft["downloadBytes"] == sum(p["size"] for p in draft["packs"])
+          and draft["installedBytes"] == sum(p["unpackedSize"] for p in draft["packs"]),
+          "downloadBytes / installedBytes match sum of packs")
+
+    installed = {(p["id"], p["sha256"]) for p in latest["packs"]}
+    pending = [p["id"] for p in draft["packs"] if (p["id"], p["sha256"]) not in installed]
+    check(pending == [PACK_ID_R2], f"rev18 -> rev19 pending pack is only {[PACK_ID_R2]} ({pending})")
+
+    WORK.mkdir(parents=True, exist_ok=True)
+    out = WORK / "verify_r2_report.json"
+    out.write_text(json.dumps({
+        "problems": problems,
+        "pack": str(fix_r2),
+        "sha256": sha(fix_r2),
+        "size": fix_r2.stat().st_size,
+        "unpackedSize": unpacked_size,
+        "pending_on_rev18": pending,
+    }, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    print(f"\nreport: {out}")
+    print("RESULT:", "PASS" if not problems else f"FAIL ({len(problems)})")
+    return 0 if not problems else 1
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--r2", action="store_true",
+                    help="verify gl-fix-r2 against scratch/fix43/mst_normal")
+    ap.add_argument("--mst-dir", type=Path, default=MST_NORMAL_DEFAULT,
+                    help="source mst_normal directory for --r2")
+    args = ap.parse_args()
+    sys.exit(verify_r2(args.mst_dir) if args.r2 else main())

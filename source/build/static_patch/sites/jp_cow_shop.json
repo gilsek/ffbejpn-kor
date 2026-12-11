@@ -1,0 +1,18 @@
+[
+  {"kind": "patch", "name": "cow_shop_hide_lapis_shadow", "offset": "0x19405dc",
+   "expect": ["0x97dfe1a5"],
+   "words":  ["0xd503201f"]},
+  {"handler": "cow_shop_get_text",
+   "symbol": "_ZN9GameScene7getTextERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE",
+   "kind": "replace",
+   "expect": "0xf81e0ff3",
+   "ios_expect": "0xa9be4ff4"},
+  {"handler": "cow_shop_push_end_of_sales",
+   "symbol": "_ZN9GameScene19pushEndOfSalesPopupEv",
+   "kind": "replace",
+   "expect": "0xd10203ff",
+   "ios_expect": "0xd101c3ff"},
+  {"kind": "patch", "name": "cow_shop_allow_type7", "offset": "0x1929e70",
+   "expect": ["0x7100093f"],
+   "words":  ["0x71000d3f"]}
+]

@@ -209,6 +209,8 @@ CORE_STEMS = (
     'jp_seal_guard',
     'jp_rm_noscene',
     'jp_raid_result_scroll',
+    'jp_cow_shop',
+    'jp_crash_guards',
 )
 
 sys.path.insert(0, str(ROOT / 'build'))
@@ -338,14 +340,20 @@ def _resolve_ios_static_inputs():
     art = banner_map.get('art', {})
     banner_paths = sorted(set(v['path'] for v in art.values() if isinstance(v, dict) and v.get('path')))
     static_root = ENGINE_STATIC_DIR.resolve()
+    shop_banners_root = (OVERLAY_DIR / 'shop_banners').resolve()
     banner_files = []
     for rel in banner_paths:
         if not rel.startswith('exvius/data/static/'):
             raise ValueError(f'Unexpected jp_banner_art.json path: {rel}')
         sub = rel[len('exvius/data/static/'):]
-        src = (ENGINE_STATIC_DIR / sub).resolve()
-        if not src.is_relative_to(static_root) or not src.is_file():
-            raise FileNotFoundError(f'Missing banner art asset: {src}')
+        if sub.startswith('client/files/ko/shop_banner/'):
+            src = (shop_banners_root / sub[len('client/files/ko/shop_banner/'):]).resolve()
+            if not src.is_relative_to(shop_banners_root) or not src.is_file():
+                raise FileNotFoundError(f'Missing shop banner asset: {src}')
+        else:
+            src = (ENGINE_STATIC_DIR / sub).resolve()
+            if not src.is_relative_to(static_root) or not src.is_file():
+                raise FileNotFoundError(f'Missing banner art asset: {src}')
         banner_files.append((sub, src))
 
     cpk_files = []

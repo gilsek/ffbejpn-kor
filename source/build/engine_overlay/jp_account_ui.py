@@ -823,7 +823,7 @@ async function clearSuspend() {
   try {
     const res = await callNative({ op: 'clear_suspend' });
     if (!res.ok) throw new Error(res.error);
-    toast(`미션 재개 파일 ${res.removed || 0}개를 초기화했습니다.`);
+    toast(`미션 재개 파일 ${res.removed || 0}개를 초기화했습니다.` + (res.pending ? ' 다음 실행 때 한 번 더 정리됩니다.' : ''));
   } catch (e) { toast(e.message, true); }
 }
 

@@ -4085,6 +4085,86 @@
   "gacha_20240831_FFBE_exchange_crown_top.png": {
    "path": "exvius/data/static/client/files/ko/season_art/99920009_detail.png",
    "size": 44942
+  },
+  "bn_20230228_nv_shop.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/XenostoneShardExchange.png",
+   "size": 36655
+  },
+  "bn_20230310_nv_shop.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/ObnixusDropExchange.png",
+   "size": 34450
+  },
+  "bn_20230320_nv_shop.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/TFA_ObnixusDrop2_Exchange.png",
+   "size": 37175
+  },
+  "bn_20230329_nv_shop_FF13.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/TFA_ObnixusDrop3_Exchange.png",
+   "size": 34337
+  },
+  "bn_20230410_nv_shop.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/TFA_ObnixusDrop4_Exchange.png",
+   "size": 34277
+  },
+  "bn_20230421_nv_shop.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/TFA_ObnixusDrop5_Exchange.png",
+   "size": 34420
+  },
+  "bn_20230428_nv_shop.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/TFA_ObnixusDrop6_Exchange.png",
+   "size": 37006
+  },
+  "bn_20230511_nv_shop_FF3.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/TFA_ObnixusDrop7_Exchange.png",
+   "size": 39995
+  },
+  "bn_20230511_nv_shop_FF2.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/TFA_ObnixusDrop8_Exchange.png",
+   "size": 40069
+  },
+  "bn_20230511_nv_shop_FF1.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/TFA_ObnixusDrop9_Exchange.png",
+   "size": 39246
+  },
+  "bn_20230519_nv_shop.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/TFA_ObnixusDrop10_Exchange.png",
+   "size": 38685
+  },
+  "bn_20230531_nv_shop.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/TFA_ObnixusDrop11_Exchange.png",
+   "size": 38503
+  },
+  "bn_20230612_nv_shop_FF.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/TFA_ObnixusDrop12_Exchange.png",
+   "size": 37453
+  },
+  "bn_20230630_nv_shop_FFT.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/TFA_ObnixusDrop13_Exchange.png",
+   "size": 36960
+  },
+  "bn_20231120_nv_shop_xeno.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/XenostoneShardExchange.png",
+   "size": 37617
+  },
+  "bn_20231130_nv_shop_xeno.png": {
+   "cpk": "banner2.cpk",
+   "path": "exvius/data/static/client/files/ko/shop_banner/XenostoneShardExchange.png",
+   "size": 37947
   }
  },
  "stamp": "6cd6a99d15ec"

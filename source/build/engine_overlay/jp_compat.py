@@ -3722,7 +3722,13 @@ def install_shop(server):
                 continue
             sp = os.path.join(src_banners, fn)
             dp = os.path.join(dst_banners, fn)
-            if not os.path.isfile(dp) or os.path.getsize(dp) != os.path.getsize(sp):
+            with open(sp, 'rb') as sf:
+                sdata = sf.read()
+            need = True
+            if os.path.isfile(dp) and os.path.getsize(dp) == len(sdata):
+                with open(dp, 'rb') as df:
+                    need = df.read() != sdata
+            if need:
                 _sh.copyfile(sp, dp)
 
     with open(os.path.join(here, 'jp_valid_ids.json'), encoding='utf-8') as fh:
@@ -3772,8 +3778,8 @@ def install_shop(server):
             if bad:
                 dropped[pid] = bad
             else:
-                kept_offers[pid] = offer
-        kept_products = [p for p in products if str(p['jPV7Xc4N']) in kept_offers]
+                kept_offers[pid] = dict(offer)
+        kept_products = [dict(p) for p in products if str(p['jPV7Xc4N']) in kept_offers]
         vip_unlimited = 0
         for pid, offer in list(kept_offers.items()):
             if offer['detail'] == VIP_DETAIL_ID and offer['limit'] != 2147483647:
@@ -3824,7 +3830,7 @@ def install_shop(server):
                     rew_str = str(row['reward'])
                     if rew_str in existing_rewards:
                         continue
-                    pid = str(960000000 + s_idx * 1000 + pos)
+                    pid = str(row['pid'] if row.get('pid') is not None else (960000000 + s_idx * 1000 + pos))
                     limit = int(row['limit'])
                     gl_perm_p.append({'jPV7Xc4N': pid, '3X1gLufw': did, 'P4puB2ch': rew_str,
                                       'e4mG8jTc': str(row['price']), 'uYcL8IQ1': str(-1 if limit == 2147483647 else limit),
@@ -3841,7 +3847,7 @@ def install_shop(server):
                                   'VjJQ51uG': sc.START, 'm8ivD4NX': sc.END,
                                   '0GgK6ytT': '%d:%s' % (cur_kind, cur_id)})
                 for pos, row in enumerate(gshop.get('products') or ()):
-                    pid = str(960000000 + s_idx * 1000 + pos)
+                    pid = str(row['pid'] if row.get('pid') is not None else (960000000 + s_idx * 1000 + pos))
                     rew_str = str(row['reward'])
                     limit = int(row['limit'])
                     gl_perm_p.append({'jPV7Xc4N': pid, '3X1gLufw': did, 'P4puB2ch': rew_str,
@@ -3966,7 +3972,25 @@ def install_shop(server):
             '851000003': ('1500218', '80157'),
             '851000004': ('1500016', '49943'),
         }
-        used_urls = {u for u, _ in fixed_map.values()}
+        cow_fixed_map = {
+            '852000014': ('1500319', '80259'),
+            '852000015': ('1500349', '80289'),
+            '852000016': ('1500350', '80290'),
+            '852000001': ('1500320', '80260'),
+            '852000002': ('1500321', '80261'),
+            '852000003': ('1500323', '80263'),
+            '852000004': ('1500324', '80264'),
+            '852000005': ('1500325', '80265'),
+            '852000006': ('1500326', '80266'),
+            '852000007': ('1500327', '80267'),
+            '852000008': ('1500328', '80268'),
+            '852000009': ('1500329', '80269'),
+            '852000010': ('1500330', '80270'),
+            '852000011': ('1500331', '80271'),
+            '852000012': ('1500332', '80272'),
+            '852000013': ('1500334', '80274'),
+        }
+        used_urls = {u for u, _ in fixed_map.values()} | {u for u, _ in cow_fixed_map.values()}
         kakera_pool = [(u, b) for u, b in by_img_url.get('bn_20201130_nv_weekly.png', {}).items() if u not in used_urls]
         event_pool = [(u, b) for u, b in by_img_url.get('bn_20200430_nvshop_daily.png', {}).items() if u not in used_urls]
 
@@ -3981,6 +4005,9 @@ def install_shop(server):
             old_did = str(d.get('3X1gLufw') or '')
             if old_did in fixed_map:
                 new_did, bid = fixed_map[old_did]
+            elif old_did in cow_fixed_map:
+                new_did, bid = cow_fixed_map[old_did]
+                gl_perm_dids.add(new_did)
             elif old_did.startswith('8510001') and k_idx < len(kakera_pool):
                 new_did, bid = kakera_pool[k_idx]
                 k_idx += 1
@@ -4065,6 +4092,15 @@ def install_shop(server):
                     kept_offers[pid] = dict(kept_offers[pid], rewards=sc.parse(new_rew))
                 vc_lv_fixed += 1
 
+        cow_order = ['852000014', '852000015', '852000016'] + ['8520000%02d' % i for i in range(1, 14)]
+        cow_rank = {did_remap.get(old_did, old_did): idx for idx, old_did in enumerate(cow_order)}
+        all_d = (
+            [d for d in all_d if str(d.get('JV8AIH3n') or '') != '7']
+            + sorted(
+                [d for d in all_d if str(d.get('JV8AIH3n') or '') == '7'],
+                key=lambda d: cow_rank.get(str(d.get('3X1gLufw') or ''), 999),
+            )
+        )
         for n, d in enumerate(all_d):
             d['Z0EN6jSh'] = str(n + 1)
         for n, p in enumerate(all_p):
@@ -4143,6 +4179,26 @@ def install_shop(server):
 
     def entry(spec, req):
         from ffbe_state import State
+        import player_state as ps
+        import jp_craft_recovery as jcr
+
+        req_cat = ''
+        if isinstance(req, dict):
+            hy = req.get('hyKs6Sn9')
+            if isinstance(hy, list) and hy and isinstance(hy[0], dict):
+                req_cat = str(hy[0].get('JV8AIH3n') or '')
+        player = State.player
+        if player is not None and req_cat in ('', '4', '7'):
+            try:
+                offer_limits = {str(pid): offer['limit'] for pid, offer in catalogue()[2].items()}
+                jcr.recover_xenostone_counts(
+                    player,
+                    ps,
+                    offer_limits=offer_limits,
+                    state_file=getattr(st, 'STATE_FILE', None),
+                )
+            except Exception:
+                pass
         out = orig_entry(spec, req)
         player = State.player
         if player is None or not isinstance(out, dict):
@@ -4156,11 +4212,6 @@ def install_shop(server):
                 pass
             print('JP compat: converted %d legacy raid coin(s) -> 20:%d' % (converted_coins, COMMON_RAID_COIN_ID),
                   flush=True)
-        req_cat = ''
-        if isinstance(req, dict):
-            hy = req.get('hyKs6Sn9')
-            if isinstance(hy, list) and hy and isinstance(hy[0], dict):
-                req_cat = str(hy[0].get('JV8AIH3n') or '')
 
         details = out.get('F2rNo6qf') or []
         products = out.get('TPrh6Ay3') or []
@@ -4193,7 +4244,9 @@ def install_shop(server):
                 owned_pids = set(matched)
                 d = dict(d)
                 d['6uvHX2JG'] = '보유 유닛 (%d종)' % len(owned_pids)
-            elif did in event_dids or did in gl_perm_dids:
+            elif (did in event_dids or did in gl_perm_dids) and not (
+                req_cat == '7' and str(d.get('JV8AIH3n') or '') == '7'
+            ):
                 cur = str(d.get('0GgK6ytT') or '').split(':')
                 if len(cur) == 2 and cur[0].isdigit():
                     if player.item_count(int(cur[0]), cur[1]) <= 0:

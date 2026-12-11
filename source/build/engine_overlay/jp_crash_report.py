@@ -80,6 +80,15 @@ _LAST_LOAD_REPORT_TS: dict[str, float] = {}
 _SESSION_LOAD_REPORT_COUNT = 0
 _UPLOADER_STARTED = False
 _TL = threading.local()
+_DIAG_WINDOW_SECONDS = 60.0
+_RECENT_ACTIONS: deque[tuple[float, str, str, int]] = deque(maxlen=6)
+_RECENT_CDN_FAILS: deque[tuple[float, str, str, int]] = deque(maxlen=4)
+_LAST_CDN: tuple[float, str, str, int] | None = None
+_LOCK_WAITING: dict[int, float] = {}
+_LOCK_WAIT_SAMPLES: deque[tuple[float, float]] = deque(maxlen=32)
+_INFLIGHT_REQS: dict[int, tuple[float, str]] = {}
+_LAST_OUTER_ERR: tuple[float, str] | None = None
+_PREWARM_SEEN = False
 
 
 def _detect_platform() -> tuple[str, str]:
@@ -145,6 +154,162 @@ def record_request(req_id: str | None) -> None:
     if _SAFE_REQ_ID_RE.match(s):
         with _LOCK:
             _RECENT_REQS.append(s)
+
+
+def _reset_diagnostics() -> None:
+    global _LAST_CDN, _LAST_OUTER_ERR, _PREWARM_SEEN
+    with _LOCK:
+        _RECENT_ACTIONS.clear()
+        _RECENT_CDN_FAILS.clear()
+        _LAST_CDN = None
+        _LOCK_WAITING.clear()
+        _LOCK_WAIT_SAMPLES.clear()
+        _INFLIGHT_REQS.clear()
+        _LAST_OUTER_ERR = None
+        _PREWARM_SEEN = False
+
+
+def _record_action(name: str, outcome: str, dur_ms: int) -> None:
+    try:
+        raw_name = str(name or '').strip()
+        if raw_name and _SAFE_REQ_ID_RE.match(raw_name):
+            safe_name = raw_name[:48]
+        else:
+            safe_name = (_sanitize_load_target(raw_name) or 'unknown')[:48]
+        safe_outcome = re.sub(r'[^A-Za-z0-9_.:-]+', '', str(outcome or 'ok'))[:32] or 'ok'
+        ms = max(0, int(dur_ms))
+        entry = (time.monotonic(), safe_name, safe_outcome, ms)
+        with _LOCK:
+            _RECENT_ACTIONS.append(entry)
+    except Exception:
+        pass
+
+
+def _record_cdn(raw_path: str, outcome: str, dur_ms: int, is_fail: bool = False) -> None:
+    global _LAST_CDN
+    try:
+        safe_outcome = re.sub(r'[^A-Za-z0-9_.:-]+', '', str(outcome or '200'))[:32] or '200'
+        ms = max(0, int(dur_ms))
+        entry = (time.monotonic(), str(raw_path or '')[:240], safe_outcome, ms)
+        with _LOCK:
+            _LAST_CDN = entry
+            if is_fail:
+                _RECENT_CDN_FAILS.append(entry)
+    except Exception:
+        pass
+
+
+def _record_lock_wait(dt_ms: float) -> None:
+    try:
+        if dt_ms < 1.0:
+            return
+        entry = (time.monotonic(), float(dt_ms))
+        with _LOCK:
+            _LOCK_WAIT_SAMPLES.append(entry)
+    except Exception:
+        pass
+
+
+def _record_outer_exception(exc: BaseException) -> None:
+    global _LAST_OUTER_ERR
+    try:
+        exc_type = re.sub(r'[^A-Za-z0-9_.-]+', '', type(exc).__name__)[:32] or 'Exception'
+        where = 'unknown:0:unknown'
+        frames = traceback.extract_tb(exc.__traceback__)
+        if frames:
+            fs = frames[-1]
+            fname = re.sub(r'[^A-Za-z0-9_.-]+', '', os.path.basename(fs.filename or '?'))[:48] or 'unknown'
+            func = re.sub(r'[^A-Za-z0-9_.-]+', '', fs.name or '?')[:40] or 'unknown'
+            where = f'{fname}:{int(fs.lineno)}:{func}'
+        val = f'{exc_type}@{where}'[:120]
+        entry = (time.monotonic(), val)
+        with _LOCK:
+            _LAST_OUTER_ERR = entry
+    except Exception:
+        pass
+
+
+def _mark_prewarm_seen() -> None:
+    global _PREWARM_SEEN
+    try:
+        with _LOCK:
+            _PREWARM_SEEN = True
+    except Exception:
+        pass
+
+
+def _prewarm_status(server=None) -> str:
+    try:
+        for t in threading.enumerate():
+            if t.name == 'jp-home-prewarm' and t.is_alive():
+                return 'active'
+    except Exception:
+        pass
+    with _LOCK:
+        seen = _PREWARM_SEEN
+    if seen and (server is None or getattr(server, '_jp_home_prewarm_installed', False)):
+        return 'done'
+    return 'idle'
+
+
+def _diagnostic_frames(server=None) -> list[str]:
+    try:
+        now = time.monotonic()
+        with _LOCK:
+            actions = list(_RECENT_ACTIONS)
+            cdn_fails = list(_RECENT_CDN_FAILS)
+            last_cdn = _LAST_CDN
+            lock_waiting = list(_LOCK_WAITING.values())
+            lock_samples = list(_LOCK_WAIT_SAMPLES)
+            inflight = list(_INFLIGHT_REQS.values())
+            outer_err = _LAST_OUTER_ERR
+
+        out: list[str] = [f'prewarm={_prewarm_status(server)}']
+
+        recent_max = max((ms for ts, ms in lock_samples if (now - ts) <= _DIAG_WINDOW_SECONDS), default=0.0)
+        cur_max = max(((now - t0) * 1000.0 for t0 in lock_waiting), default=0.0)
+        peak_ms = max(0, int(round(max(recent_max, cur_max))))
+        if cur_max >= 1.0:
+            out.append(f'lock_wait_ms={peak_ms}@cur:{max(0, int(round(cur_max)))}')
+        else:
+            out.append(f'lock_wait_ms={peak_ms}')
+
+        if inflight:
+            t0, label = max(inflight, key=lambda item: now - item[0])
+            elapsed = max(0, int(round((now - t0) * 1000.0)))
+            out.append(f'inflight={label[:96]}:{elapsed}ms')
+
+        if actions:
+            ts, name, outcome, ms = actions[-1]
+            age_s = max(0.0, now - ts)
+            out.append(f'last_act={name}:{outcome}:{ms}ms@{age_s:.1f}s')
+            if len(actions) >= 2:
+                seq_parts = [f'{n}:{o}:{m}ms' for _, n, o, m in actions[-5:]]
+                while len('--'.join(seq_parts)) > 120 and len(seq_parts) > 1:
+                    seq_parts.pop(0)
+                out.append('act_seq=' + '--'.join(seq_parts))
+
+        last_cdn_fail_item = None
+        for item in reversed(cdn_fails):
+            if (now - item[0]) <= _DIAG_WINDOW_SECONDS * 5:
+                last_cdn_fail_item = item
+                break
+        if last_cdn_fail_item is not None:
+            _, raw_p, outcome, ms = last_cdn_fail_item
+            rel = (_sanitize_load_target(urllib.parse.unquote(raw_p).lstrip('/')) or 'root')[:96]
+            out.append(f'cdn_fail={rel}@{outcome}:{ms}ms')
+
+        if last_cdn is not None and last_cdn != last_cdn_fail_item:
+            _, raw_p, outcome, ms = last_cdn
+            rel = (_sanitize_load_target(urllib.parse.unquote(raw_p).lstrip('/')) or 'root')[:96]
+            out.append(f'last_cdn={rel}@{outcome}:{ms}ms')
+
+        if outer_err is not None and (now - outer_err[0]) <= _DIAG_WINDOW_SECONDS:
+            out.append(f'outer_err={outer_err[1]}')
+
+        return out
+    except Exception:
+        return []
 
 
 def _recent_requests_snapshot() -> list[str]:
@@ -404,8 +569,10 @@ def _strip_fs_prefix(path_str: str) -> str:
             s = s_slash[idx + len(anchor):]
             break
     else:
-        if s.startswith('/') or re.match(r'^[A-Za-z]:/', s):
+        if s.startswith('/'):
             s = s.rsplit('/', 1)[-1]
+    if re.match(r'^[A-Za-z]:/', s):
+        s = s.rsplit('/', 1)[-1]
     parts = [p for p in s.split('/') if p and p not in ('.', '..')]
     return '/'.join(parts)
 
@@ -454,6 +621,7 @@ def build_local_load_payload(
     extra_frames: list[str] | tuple[str, ...] | None = None,
     req_id: str | None = None,
     app_version: str = APP_VERSION,
+    diag_frames: list[str] | tuple[str, ...] | None = None,
 ) -> dict:
     plat, os_ver = _detect_platform()
     ver = str(app_version)[:32]
@@ -473,6 +641,10 @@ def build_local_load_payload(
         req_f = f'req={str(req_id).strip()}'
         if req_f not in frames:
             frames.append(req_f)
+    for raw_f in (diag_frames or ()):
+        sf = _sanitize_frame(raw_f)
+        if sf and sf not in frames and len(frames) < 10:
+            frames.append(sf)
 
     return {
         'kind': 'python',
@@ -487,6 +659,10 @@ def build_local_load_payload(
             'recent_reqs': _recent_requests_snapshot(),
         },
     }
+
+
+def _http_subkind(status, rid) -> str:
+    return 'missing_battle' if (status == 404 and rid == 'jnw49dUq') else f'http_{status}'
 
 
 def report_local_load_error(
@@ -509,6 +685,7 @@ def report_local_load_error(
         target=target,
         extra_frames=extra_frames,
         req_id=req_id,
+        diag_frames=_diagnostic_frames(server),
     )
     fp = payload['fingerprint']
     now = time.monotonic()
@@ -578,6 +755,8 @@ def _wrap_handler_class(handler_cls, server) -> None:
     if callable(orig_handle) and not getattr(orig_handle, '_jp_crash_wrapped', False):
         def _guarded_handle(self, *args, **kwargs):
             _TL.last_mid = None
+            _TL.last_reply_id = None
+            t0 = time.monotonic()
             raw_path = str(getattr(self, 'path', '') or '').split('?', 1)[0]
             is_action = '/actionSymbol/' in raw_path
             token = _extract_action_symbol(raw_path)
@@ -622,6 +801,11 @@ def _wrap_handler_class(handler_cls, server) -> None:
                 res = orig_handle(self, *args, **kwargs)
             except Exception as exc:
                 try:
+                    dur_ms = int(round((time.monotonic() - t0) * 1000.0))
+                    rid = getattr(_TL, 'last_reply_id', None) or token or _sanitize_load_target(raw_path.lstrip('/')) or 'unknown'
+                    _record_action(rid, f'exc:{type(exc).__name__[:24]}', dur_ms)
+                    _TL.inner_recorded = True
+                    _TL.inner_reported_exc = exc
                     report_python_exception(server, exc, req_id=token or None)
                 except Exception:
                     pass
@@ -641,7 +825,10 @@ def _wrap_handler_class(handler_cls, server) -> None:
                     self.__dict__.pop('wfile', None)
 
             try:
+                dur_ms = int(round((time.monotonic() - t0) * 1000.0))
                 status = captured['status']
+                rid = getattr(_TL, 'last_reply_id', None)
+                act_name = rid or token or _sanitize_load_target(raw_path.lstrip('/')) or 'unknown'
                 mid = getattr(_TL, 'last_mid', None)
                 safe_mid = str(mid) if (mid is not None and _SAFE_MID_RE.match(str(mid))) else ''
                 target = f'{token}@{safe_mid}' if (token and safe_mid) else (token or _sanitize_load_target(raw_path.lstrip('/')))
@@ -653,8 +840,11 @@ def _wrap_handler_class(handler_cls, server) -> None:
                 if safe_mid:
                     base_frames.append(f'mid={safe_mid}')
 
+                outcome = str(status if status is not None else 200)
                 if status is not None and status >= 400:
-                    subkind = 'missing_battle' if (status == 404 and token == 'jnw49dUq') else f'http_{status}'
+                    _record_action(act_name, outcome, dur_ms)
+                    _TL.inner_recorded = True
+                    subkind = _http_subkind(status, rid)
                     report_local_load_error(
                         server,
                         subkind,
@@ -665,6 +855,9 @@ def _wrap_handler_class(handler_cls, server) -> None:
                 elif is_action and writer is not None:
                     body = writer.body_bytes()
                     if not body:
+                        outcome = 'empty_reply'
+                        _record_action(act_name, outcome, dur_ms)
+                        _TL.inner_recorded = True
                         report_local_load_error(
                             server,
                             'empty_reply',
@@ -677,6 +870,7 @@ def _wrap_handler_class(handler_cls, server) -> None:
                             env = json.loads(body.decode('utf-8', errors='replace'))
                         except Exception:
                             env = None
+                        is_empty_cipher = False
                         if isinstance(env, dict) and 't7n6cVWf' in env:
                             blk = env.get('t7n6cVWf')
                             cipher = None
@@ -685,13 +879,22 @@ def _wrap_handler_class(handler_cls, server) -> None:
                             elif isinstance(blk, list) and blk and isinstance(blk[0], dict):
                                 cipher = blk[0].get('qrVcDe48')
                             if not cipher:
-                                report_local_load_error(
-                                    server,
-                                    'empty_cipher',
-                                    target=target,
-                                    extra_frames=base_frames,
-                                    req_id=token or None,
-                                )
+                                is_empty_cipher = True
+                        if is_empty_cipher:
+                            outcome = 'empty_cipher'
+                        _record_action(act_name, outcome, dur_ms)
+                        _TL.inner_recorded = True
+                        if is_empty_cipher:
+                            report_local_load_error(
+                                server,
+                                'empty_cipher',
+                                target=target,
+                                extra_frames=base_frames,
+                                req_id=token or None,
+                            )
+                else:
+                    _record_action(act_name, outcome, dur_ms)
+                    _TL.inner_recorded = True
             except Exception:
                 pass
             return res
@@ -702,6 +905,8 @@ def _wrap_handler_class(handler_cls, server) -> None:
     orig_cdn = getattr(handler_cls, '_cdn_fetch', None)
     if callable(orig_cdn) and not getattr(orig_cdn, '_jp_crash_wrapped', False):
         def _guarded_cdn_fetch(self, *args, **kwargs):
+            t0 = time.monotonic()
+            raw_path = str(getattr(self, 'path', '') or '').split('?', 1)[0]
             captured = {'status': None}
             had_sr = 'send_response' in self.__dict__
             prev_sr = self.__dict__.get('send_response')
@@ -721,6 +926,10 @@ def _wrap_handler_class(handler_cls, server) -> None:
                 res = orig_cdn(self, *args, **kwargs)
             except Exception as exc:
                 try:
+                    dur_ms = int(round((time.monotonic() - t0) * 1000.0))
+                    _record_cdn(raw_path, f'exc:{type(exc).__name__[:24]}', dur_ms, is_fail=True)
+                    _TL.inner_recorded = True
+                    _TL.inner_reported_exc = exc
                     report_python_exception(server, exc, req_id=None)
                 except Exception:
                     pass
@@ -732,8 +941,12 @@ def _wrap_handler_class(handler_cls, server) -> None:
                     self.__dict__.pop('send_response', None)
 
             try:
-                if captured['status'] == 404:
-                    raw_path = str(getattr(self, 'path', '') or '').split('?', 1)[0]
+                dur_ms = int(round((time.monotonic() - t0) * 1000.0))
+                status = captured['status']
+                outcome = str(status if status is not None else 200)
+                _record_cdn(raw_path, outcome, dur_ms, is_fail=(status is not None and status >= 400))
+                _TL.inner_recorded = True
+                if status == 404:
                     unquoted = urllib.parse.unquote(raw_path)
                     ext = os.path.splitext(unquoted)[1].lower()
                     if ext in _CORE_ASSET_EXTS and ext not in _IGNORED_ASSET_EXTS:
@@ -751,6 +964,160 @@ def _wrap_handler_class(handler_cls, server) -> None:
 
         _guarded_cdn_fetch._jp_crash_wrapped = True
         handler_cls._cdn_fetch = _guarded_cdn_fetch
+
+
+class _TimedLock:
+    __slots__ = ('_lock', '_jp_crash_wrapped')
+
+    def __init__(self, lock):
+        self._lock = lock
+        self._jp_crash_wrapped = True
+
+    def acquire(self, *args, **kwargs):
+        tid = threading.get_ident()
+        t0 = time.monotonic()
+        try:
+            with _LOCK:
+                _LOCK_WAITING[tid] = t0
+        except Exception:
+            pass
+        try:
+            ok = self._lock.acquire(*args, **kwargs)
+        finally:
+            try:
+                with _LOCK:
+                    _LOCK_WAITING.pop(tid, None)
+            except Exception:
+                pass
+        if ok:
+            _record_lock_wait((time.monotonic() - t0) * 1000.0)
+        return ok
+
+    def release(self):
+        return self._lock.release()
+
+    def __enter__(self):
+        tid = threading.get_ident()
+        t0 = time.monotonic()
+        try:
+            with _LOCK:
+                _LOCK_WAITING[tid] = t0
+        except Exception:
+            pass
+        try:
+            self._lock.__enter__()
+        finally:
+            try:
+                with _LOCK:
+                    _LOCK_WAITING.pop(tid, None)
+            except Exception:
+                pass
+        _record_lock_wait((time.monotonic() - t0) * 1000.0)
+        return self
+
+    def __exit__(self, *args):
+        return self._lock.__exit__(*args)
+
+    def __getattr__(self, name):
+        return getattr(self._lock, name)
+
+
+def _wrap_state_lock(server, cs=None) -> None:
+    wrapped_map: dict[int, _TimedLock] = {}
+    for mod in (server, cs):
+        if mod is None:
+            continue
+        lock = getattr(mod, 'STATE_LOCK', None)
+        if lock is None or getattr(lock, '_jp_crash_wrapped', False):
+            continue
+        if not (hasattr(lock, '__enter__') or hasattr(lock, 'acquire')):
+            continue
+        key = id(lock)
+        wrapped = wrapped_map.get(key)
+        if wrapped is None:
+            wrapped = _TimedLock(lock)
+            wrapped_map[key] = wrapped
+        setattr(mod, 'STATE_LOCK', wrapped)
+
+
+def _call_outer_request(srv, raw_path: str, fn):
+    tid = threading.get_ident()
+    t0 = time.monotonic()
+    clean_path = str(raw_path or '').split('?', 1)[0]
+    depth = getattr(_TL, 'outer_depth', 0)
+    if depth == 0:
+        _TL.inner_recorded = False
+        tok = _extract_action_symbol(clean_path)
+        label = tok or _sanitize_load_target(clean_path.lstrip('/')) or 'req'
+        try:
+            with _LOCK:
+                _INFLIGHT_REQS[tid] = (t0, label[:48])
+        except Exception:
+            pass
+    _TL.outer_depth = depth + 1
+    try:
+        return fn()
+    except Exception as exc:
+        try:
+            if getattr(_TL, 'last_outer_exc', None) is not exc:
+                _TL.last_outer_exc = exc
+                dur_ms = int(round((time.monotonic() - t0) * 1000.0))
+                _record_outer_exception(exc)
+                tok = _extract_action_symbol(clean_path)
+                if not getattr(_TL, 'inner_recorded', False):
+                    exc_outcome = f'exc:{type(exc).__name__[:24]}'
+                    if '/actionSymbol/' in clean_path:
+                        _record_action(tok or 'unknown', exc_outcome, dur_ms)
+                    else:
+                        _record_cdn(clean_path, exc_outcome, dur_ms, is_fail=True)
+                    _TL.inner_recorded = True
+                if getattr(_TL, 'inner_reported_exc', None) is not exc:
+                    report_python_exception(srv, exc, req_id=tok or None)
+        except Exception:
+            pass
+        raise
+    finally:
+        _TL.outer_depth = depth
+        if depth == 0:
+            try:
+                with _LOCK:
+                    _INFLIGHT_REQS.pop(tid, None)
+            except Exception:
+                pass
+
+
+def _wrap_outer_requests(server) -> None:
+    try:
+        import local_game as lg
+    except Exception:
+        lg = None
+    lg_cls = getattr(lg, 'LocalGame', None) if lg is not None else None
+    orig_lg_req = getattr(lg_cls, 'request', None) if lg_cls is not None else None
+    if callable(orig_lg_req) and not getattr(orig_lg_req, '_jp_crash_wrapped', False):
+        def _guarded_lg_request(self, method, path, body=b'', headers=None):
+            srv = getattr(self, 'server', None) or server
+            return _call_outer_request(
+                srv,
+                str(path or ''),
+                lambda: orig_lg_req(self, method, path, body=body, headers=headers),
+            )
+
+        _guarded_lg_request._jp_crash_wrapped = True
+        lg_cls.request = _guarded_lg_request
+
+    ag = sys.modules.get('android_game')
+    orig_ag_req = getattr(ag, 'request', None) if ag is not None else None
+    if callable(orig_ag_req) and not getattr(orig_ag_req, '_jp_crash_wrapped', False):
+        def _guarded_ag_request(game, method, path, body, headers):
+            srv = getattr(game, 'server', None) or server
+            return _call_outer_request(
+                srv,
+                str(path or ''),
+                lambda: orig_ag_req(game, method, path, body, headers),
+            )
+
+        _guarded_ag_request._jp_crash_wrapped = True
+        ag.request = _guarded_ag_request
 
 
 def install(server) -> None:
@@ -771,10 +1138,16 @@ def install(server) -> None:
                 if reply_id is None and args:
                     reply_id = args[0]
                 record_request(reply_id)
+                if reply_id and _SAFE_REQ_ID_RE.match(str(reply_id).strip()):
+                    rid = str(reply_id).strip()
+                    _TL.last_reply_id = rid
+                    if rid == 'AJhnI37s':
+                        _mark_prewarm_seen()
                 try:
                     return orig(spec, *args, **kwargs)
                 except Exception as exc:
                     try:
+                        _TL.inner_reported_exc = exc
                         report_python_exception(server, exc, req_id=reply_id)
                     except Exception:
                         pass
@@ -804,6 +1177,8 @@ def install(server) -> None:
             seen_handlers.append(h)
     for handler_cls in seen_handlers:
         _wrap_handler_class(handler_cls, server)
+    _wrap_state_lock(server, cs)
+    _wrap_outer_requests(server)
 
     start_background_uploader(server)
     print('JP compat: crash reporter installed (default ON, opt-out)', flush=True)
