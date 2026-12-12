@@ -4,6 +4,7 @@
 
 #include "exvkr.h"
 #include "exvkr_sites.h"
+#include "jp_label_marquee_logic.h"
 
 #define TW_OFF_PARSE        0x15429b8
 #define TW_SCALE            (24.0 / 26.0)
@@ -110,7 +111,7 @@ int exvkr_h_talk_wrap_advance(exvkr_ctx *c) {
     double d = width - TW_NAME_WIDTH;
     tw_fit_begin = 0;
     if (d < 0.0) d = -d;
-    if ((d < 0.5) || exvkr_in_gacha_subheader) {
+    if (((d < 0.5) && exvkr_in_talk_script > 0) || exvkr_in_gacha_subheader) {
       if (have_vec) {
         int nl = 0;
         double tot = 0.0;
@@ -172,7 +173,6 @@ int exvkr_h_talk_wrap_advance(exvkr_ctx *c) {
 #define TW_SL_INIT_SYM   "_ZN11StringLabel4initEiPKcffffRKN7cocos2d7Color3BEiS1_i"
 #define TW_CL_CREATE_SYM "_ZN14CustomLabelTTF6createEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPKcfRKN7cocos2d4RectEi"
 
-static volatile int tw_script_depth;
 static int tw_font_state;
 static void *tw_ui_font, *tw_script_font;
 
@@ -314,7 +314,7 @@ static int tw_font_resolve(void) {
 int exvkr_h_talk_font_sl_init(exvkr_ctx *c) {
   const char *tr;
   if (!tw_font_resolve()) return 0;
-  c->x[4] = (uint64_t)(uintptr_t)(tw_script_depth > 0 ? tw_script_font : tw_ui_font);
+  c->x[4] = (uint64_t)(uintptr_t)(exvkr_in_talk_script > 0 ? tw_script_font : tw_ui_font);
   tr = tw_translate_cstr((const char *)(uintptr_t)c->x[1]);
   if (tr) c->x[1] = (uint64_t)(uintptr_t)tr;
   return 0;
@@ -322,37 +322,9 @@ int exvkr_h_talk_font_sl_init(exvkr_ctx *c) {
 
 int exvkr_h_talk_font_cl_create(exvkr_ctx *c) {
   if (!tw_font_resolve()) return 0;
-  c->x[2] = (uint64_t)(uintptr_t)(tw_script_depth > 0 ? tw_script_font : tw_ui_font);
+  c->x[2] = (uint64_t)(uintptr_t)(exvkr_in_talk_script > 0 ? tw_script_font : tw_ui_font);
   return 0;
 }
-
-#define TW_DEPTH_HANDLER(name)                 \
-  int exvkr_h_##name(exvkr_ctx *c) {           \
-    tw_script_depth++;                         \
-    exvkr_call_orig(c, name);                  \
-    if (tw_script_depth > 0) tw_script_depth--; \
-    return 1;                                  \
-  }
-
-TW_DEPTH_HANDLER(talk_script_depth_1)
-TW_DEPTH_HANDLER(talk_script_depth_2)
-TW_DEPTH_HANDLER(talk_script_depth_3)
-TW_DEPTH_HANDLER(talk_script_depth_4)
-int exvkr_auto_wait_proc(exvkr_ctx *c);
-int exvkr_h_talk_script_depth_5(exvkr_ctx *c) {
-  tw_script_depth++;
-  if (!exvkr_auto_wait_proc(c)) {
-    exvkr_call_orig(c, talk_script_depth_5);
-  }
-  if (tw_script_depth > 0) tw_script_depth--;
-  return 1;
-}
-TW_DEPTH_HANDLER(talk_script_depth_6)
-TW_DEPTH_HANDLER(talk_script_depth_7)
-TW_DEPTH_HANDLER(talk_script_depth_8)
-TW_DEPTH_HANDLER(talk_script_depth_9)
-TW_DEPTH_HANDLER(talk_script_depth_10)
-TW_DEPTH_HANDLER(talk_script_depth_11)
 
 #ifdef __APPLE__
 #define TW_OFF_CALLER_REPEAT_A  0x069faac
@@ -456,6 +428,7 @@ int exvkr_h_talk_repeat_add(exvkr_ctx *c) {
 
 int exvkr_h_talk_item_name_pre(exvkr_ctx *c) {
   static int logged;
+  if (marquee_item_name_keeps_original(exvkr_marquee_enabled(), exvkr_in_talk_script)) return 0;
   c->q[2].s = 1000.0f;
   const void *str_obj = (const void *)(uintptr_t)c->x[1];
   if ((uintptr_t)str_obj < 0x10000u) return 0;

@@ -133,6 +133,7 @@ int exvkr_auto_wait_proc(exvkr_ctx *c) {
     return 1;
   }
 
+#if defined(EXVKR_ORIG_talk_script_depth_5) && EXVKR_ORIG_talk_script_depth_5 != 0
   exvkr_call_orig(c, talk_script_depth_5);
 
   int32_t new_state = *(int32_t *)(mgr + AW_OFF_STATE);
@@ -179,4 +180,7 @@ int exvkr_auto_wait_proc(exvkr_ctx *c) {
   }
 
   return 1;
+#else
+  return 0;
+#endif
 }

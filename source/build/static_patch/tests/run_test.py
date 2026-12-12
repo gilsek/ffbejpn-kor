@@ -76,13 +76,78 @@ def pick_serial(wanted):
     sys.exit(f'error: {wanted} not attached (devices: {devices})')
 
 
+def run_speed_node_test():
+    src = HERE / 'test_jp_battle_speed_node.c'
+    candidates = []
+    for base in (os.environ.get('ProgramFiles', r'C:\Program Files'),
+                 os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')):
+        candidates += sorted(Path(base).glob(
+            r'Microsoft Visual Studio/2022/*/VC/Auxiliary/Build/vcvars64.bat'))
+    if candidates:
+        exe = BUILD / 'test_jp_battle_speed_node.exe'
+        obj = BUILD / 'test_jp_battle_speed_node.obj'
+        cmd = (f'call "{candidates[0]}" >nul && cl /nologo /std:c11 /W4 /WX '
+               f'/Fe:"{exe}" /Fo:"{obj}" "{src}"')
+        print('$', cmd[:220], flush=True)
+        r = subprocess.run(cmd, shell=True)
+        obj.unlink(missing_ok=True)
+        if r.returncode != 0:
+            sys.exit(f'error: speed node test compile failed ({r.returncode})')
+        r = run([exe], check=False)
+        if r.returncode != 0:
+            sys.exit(f'error: speed node test failed ({r.returncode})')
+        return exe
+    cc = NDK / 'clang.exe'
+    exe = BUILD / 'test_jp_battle_speed_node'
+    run([cc, f'--target={TARGET}', '-O1', '-Wall', '-Wextra', '-Werror',
+         src, '-o', exe], check=True)
+    print('note: vcvars64.bat not found; speed node test cross-compiled only', flush=True)
+    return exe
+
+
 def run_host_tests():
     BUILD.mkdir(parents=True, exist_ok=True)
+    run_marquee_test()
+    run_speed_node_test()
     cc = NDK / 'clang.exe'
     exe = BUILD / 'test_crash_guards_shop_currency'
     run([cc, f'--target={TARGET}', '-O1', '-Wall', '-Wextra', '-Werror',
          '-Wno-macro-redefined', '-I', SRC, '-I', ROOT / 'build/out/static_patch/gen',
          HERE / 'test_crash_guards_shop_currency.c', '-o', exe], check=True)
+    exe = BUILD / 'test_crash_guards_battle_bg'
+    run([cc, f'--target={TARGET}', '-O1', '-Wall', '-Wextra', '-Werror',
+         '-Wno-macro-redefined', '-I', SRC, '-I', ROOT / 'build/out/static_patch/gen',
+         HERE / 'test_crash_guards_battle_bg.c', '-o', exe], check=True)
+    return exe
+
+
+def run_marquee_test():
+    BUILD.mkdir(parents=True, exist_ok=True)
+    src = HERE / 'test_jp_label_marquee.c'
+    candidates = []
+    for base in (os.environ.get('ProgramFiles', r'C:\Program Files'),
+                 os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')):
+        candidates += sorted(Path(base).glob(
+            r'Microsoft Visual Studio/2022/*/VC/Auxiliary/Build/vcvars64.bat'))
+    if candidates:
+        exe = BUILD / 'test_jp_label_marquee.exe'
+        obj = BUILD / 'test_jp_label_marquee.obj'
+        cmd = (f'call "{candidates[0]}" >nul && cl /nologo /std:c11 /W4 /WX '
+               f'/Fe:"{exe}" /Fo:"{obj}" "{src}"')
+        print('$', cmd[:220], flush=True)
+        r = subprocess.run(cmd, shell=True)
+        obj.unlink(missing_ok=True)
+        if r.returncode != 0:
+            sys.exit(f'error: marquee test compile failed ({r.returncode})')
+        r = run([exe], check=False)
+        if r.returncode != 0:
+            sys.exit(f'error: marquee test failed ({r.returncode})')
+        return exe
+    cc = NDK / 'clang.exe'
+    exe = BUILD / 'test_jp_label_marquee'
+    run([cc, f'--target={TARGET}', '-O1', '-Wall', '-Wextra', '-Werror',
+         src, '-o', exe], check=True)
+    print('note: vcvars64.bat not found; marquee test cross-compiled only', flush=True)
     return exe
 
 
@@ -90,7 +155,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--serial', default=DEFAULT_SERIAL)
     ap.add_argument('--host', action='store_true')
+    ap.add_argument('--marquee', action='store_true')
     args = ap.parse_args()
+    if args.marquee:
+        run_marquee_test()
+        return
     if args.host:
         run_host_tests()
         return

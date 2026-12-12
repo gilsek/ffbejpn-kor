@@ -12,6 +12,7 @@
 #import <fcntl.h>
 
 #include "exvkr.h"
+#include "speed_btn_assets.h"
 
 static NSURL *exv_engine_base_url(void) {
     static NSURL *baseURL;
@@ -928,7 +929,68 @@ static UIColor *exv_rgb(uint32_t hex, CGFloat alpha) {
                            alpha:alpha];
 }
 
+static UIImage *exv_speed_image(int mult, BOOL pressed) {
+    const unsigned char *data = NULL;
+    unsigned int len = 0;
+    if (mult == 4) {
+        if (pressed) { data = exv_speed_x4_btn2_png; len = exv_speed_x4_btn2_png_len; }
+        else { data = exv_speed_x4_btn1_png; len = exv_speed_x4_btn1_png_len; }
+    } else if (mult == 2) {
+        if (pressed) { data = exv_speed_x2_btn2_png; len = exv_speed_x2_btn2_png_len; }
+        else { data = exv_speed_x2_btn1_png; len = exv_speed_x2_btn1_png_len; }
+    } else {
+        if (pressed) { data = exv_speed_x1_btn2_png; len = exv_speed_x1_btn2_png_len; }
+        else { data = exv_speed_x1_btn1_png; len = exv_speed_x1_btn1_png_len; }
+    }
+    NSData *d = [NSData dataWithBytes:data length:len];
+    return [UIImage imageWithData:d];
+}
+
+static void exv_speed_button_frame(UIWindow *win, CGRect *outFrame) {
+    CGFloat ns = win.screen.nativeScale;
+    if (ns <= 0) ns = 2;
+    CGSize bounds = win.bounds.size;
+    CGFloat w = bounds.width * ns;
+    CGFloat h = bounds.height * ns;
+    CGFloat designH;
+    int policy;
+    if (h <= 480.0) {
+        designH = 960.0; policy = 2;
+    } else if (h <= 960.0) {
+        designH = 1136.0; policy = 1;
+    } else {
+        int ratio = (int)(h * 100.0 / w);
+        designH = (ratio > 199) ? 1385.0 : 1136.0; policy = 1;
+    }
+    CGFloat scale;
+    if (policy == 2) {
+        scale = fmin(w / 640.0, h / designH);
+    } else {
+        scale = fmax(w / 640.0, h / designH);
+    }
+    CGFloat offX = (w - 640.0 * scale) / 2.0;
+    CGFloat offY = (h - designH * scale) / 2.0;
+    CGFloat designY = 880.0 + (designH - 960.0);
+    CGFloat bw = 82.0 * scale / ns;
+    CGFloat bh = 80.0 * scale / ns;
+    CGFloat x = (offX + 389.0 * scale) / ns;
+    CGFloat y = (offY + designY * scale) / ns;
+    *outFrame = CGRectMake(x, y, bw, bh);
+}
+
 static void exv_apply_speed_style(ExvBattleSpeedButton *btn, int mult) {
+    btn.speedMult = mult;
+    UIImage *imgN = exv_speed_image(mult, NO);
+    if (imgN) {
+        [btn setBackgroundImage:imgN forState:UIControlStateNormal];
+        [btn setBackgroundImage:exv_speed_image(mult, YES) forState:UIControlStateHighlighted];
+        [btn setTitle:nil forState:UIControlStateNormal];
+        btn.alpha = 1.0;
+        btn.layer.cornerRadius = 0;
+        btn.layer.borderWidth = 0;
+        btn.clipsToBounds = NO;
+        return;
+    }
     uint32_t top, bot, stroke, txt;
     CGFloat alpha;
     NSString *label;
@@ -943,6 +1005,9 @@ static void exv_apply_speed_style(ExvBattleSpeedButton *btn, int mult) {
         alpha = 0.90; label = @"1x";
     }
     btn.speedMult = mult;
+    btn.layer.cornerRadius = 8.0;
+    btn.layer.borderWidth = 2.0;
+    btn.clipsToBounds = YES;
     btn.gradLayer.colors = @[
         (id)exv_rgb(top, 1.0).CGColor,
         (id)exv_rgb(bot, 1.0).CGColor,
@@ -1012,25 +1077,20 @@ static void exv_ensure_speed_button(UIWindow *win) {
     if (!win) return;
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
     NSInteger saved = [ud integerForKey:kExvSpeedMultKey];
-    int mult = (saved == 2 || saved == 4) ? (int)saved : 1;
+    int cave = exvkr_battle_speed_mult();
+    int mult;
+    if (exvkr_battle_speed_touched()) {
+        mult = (cave == 2 || cave == 4) ? cave : 1;
+    } else {
+        mult = (saved == 2 || saved == 4) ? (int)saved : 1;
+    }
 
+    CGRect frame;
+    exv_speed_button_frame(win, &frame);
     if (!g_ios_speed_btn) {
-        CGSize sz = win.bounds.size;
-        CGFloat scale = fmin(sz.width / 640.0, sz.height / 1136.0);
-        CGFloat bw = round(86.0 * scale);
-        CGFloat bh = round(48.0 * scale);
-        CGFloat defX = fmax(0.0, sz.width - bw - round(16.0 * scale));
-        CGFloat defY = fmax(round(210.0 * scale), sz.height * 0.185);
-        CGFloat x = ([ud objectForKey:kExvSpeedXKey] != nil)
-                        ? (CGFloat)[ud doubleForKey:kExvSpeedXKey]
-                        : defX;
-        CGFloat y = ([ud objectForKey:kExvSpeedYKey] != nil)
-                        ? (CGFloat)[ud doubleForKey:kExvSpeedYKey]
-                        : defY;
-        x = fmax(0.0, fmin(x, fmax(0.0, sz.width - bw)));
-        y = fmax(0.0, fmin(y, fmax(0.0, sz.height - bh)));
+        CGFloat scale = frame.size.width / 82.0;
 
-        ExvBattleSpeedButton *btn = [[ExvBattleSpeedButton alloc] initWithFrame:CGRectMake(x, y, bw, bh)];
+        ExvBattleSpeedButton *btn = [[ExvBattleSpeedButton alloc] initWithFrame:frame];
         btn.titleLabel.font = [UIFont boldSystemFontOfSize:22.0 * scale];
         btn.titleLabel.shadowColor = [UIColor blackColor];
         btn.titleLabel.shadowOffset = CGSizeMake(1.0 * scale, 1.0 * scale);
@@ -1048,11 +1108,9 @@ static void exv_ensure_speed_button(UIWindow *win) {
         [btn addTarget:[ExvBattleSpeedHandler class]
                 action:@selector(onTap:)
       forControlEvents:UIControlEventTouchUpInside];
-        UIPanGestureRecognizer *pan =
-            [[UIPanGestureRecognizer alloc] initWithTarget:[ExvBattleSpeedHandler class]
-                                                    action:@selector(onPan:)];
-        [btn addGestureRecognizer:pan];
         g_ios_speed_btn = btn;
+    } else {
+        g_ios_speed_btn.frame = frame;
     }
     if (g_ios_speed_btn.superview != win) {
         [win addSubview:g_ios_speed_btn];
@@ -1065,9 +1123,15 @@ void exvkr_ios_set_in_battle(int active) {
     BOOL inBattle = (active != 0);
     g_ios_in_battle = inBattle;
     if (inBattle) {
-        NSInteger saved = [[NSUserDefaults standardUserDefaults] integerForKey:kExvSpeedMultKey];
-        int mult = (saved == 2 || saved == 4) ? (int)saved : 1;
-        exvkr_battle_speed_set_mult(mult);
+        if (!exvkr_battle_speed_touched()) {
+            NSInteger saved = [[NSUserDefaults standardUserDefaults] integerForKey:kExvSpeedMultKey];
+            int mult = (saved == 2 || saved == 4) ? (int)saved : 1;
+            exvkr_battle_speed_set_mult(mult);
+        } else {
+            int cave = exvkr_battle_speed_mult();
+            int mult = (cave == 2 || cave == 4) ? cave : 1;
+            [[NSUserDefaults standardUserDefaults] setInteger:mult forKey:kExvSpeedMultKey];
+        }
     }
     dispatch_async(dispatch_get_main_queue(), ^{
         if (g_ios_in_battle) {

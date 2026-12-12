@@ -43,5 +43,25 @@
     "handler": "battle_speed_sched_update",
     "symbol": "_ZN7cocos2d9Scheduler6updateEf",
     "kind": "replace"
+  },
+  {
+    "handler": "battle_speed_node_init",
+    "symbol": "_ZN20MissionBattleManager15initializeChildEv",
+    "kind": "replace"
+  },
+  {
+    "handler": "battle_speed_node_began",
+    "symbol": "_ZN20MissionBattleManager15touchBeganChildEPN7cocos2d5TouchEPNS0_5EventE",
+    "kind": "replace"
+  },
+  {
+    "handler": "battle_speed_node_touch",
+    "symbol": "_ZN20MissionBattleManager15touchEndedChildEPN7cocos2d5TouchEPNS0_5EventE",
+    "kind": "replace"
+  },
+  {
+    "handler": "battle_speed_node_sync",
+    "symbol": "_ZN20MissionBattleManager15updateFooterBtnEv",
+    "kind": "replace"
   }
 ]

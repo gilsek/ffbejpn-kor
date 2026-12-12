@@ -18,7 +18,7 @@ DEX_TO_SMALI = ROOT / 'build/android_runtime/tools/DexToSmali.java'
 RUNTIME_CLASSES = ('DataUpdates.java', 'DataPack.java', 'PackOrder.java', 'DataDownloadActivity.java',
                    'DataDownloadService.java',
                    'UpdateProvider.java', 'AccountManagerActivity.java', 'RestartActivity.java')
-RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 248, '0.2.4-hotfix2'
+RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 249, '0.2.5'
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy_jp_frida as FRIDA  # noqa: E402
@@ -477,7 +477,7 @@ def apply_ko_font(work):
           'bytes; FOT-SkipStd-E.otf:', KO_FONT.stat().st_size, 'bytes')
 
 
-KO_UI = OUT.parent / 'ko_ui'
+KO_UI = Path(os.environ['KO_UI_DIR']) if os.environ.get('KO_UI_DIR') else OUT.parent / 'ko_ui'
 
 
 def apply_ko_ui(work):
@@ -486,6 +486,9 @@ def apply_ko_ui(work):
         if not src.is_file():
             print('Korean UI not built (python -I build/apply_ko_ui.py); JP', name, 'kept')
             continue
+        if name == 'layout.cpk':
+            import apply_ko_ui as _ko_ui
+            _ko_ui.check_battle_common_layout_cpk(src)
         shutil.copyfile(src, work / 'assets/cpk' / name)
         print('Korean UI ->', 'assets/cpk/' + name, src.stat().st_size, 'bytes')
 

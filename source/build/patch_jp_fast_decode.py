@@ -69,6 +69,15 @@ def main():
                 if i.filename.startswith('META-INF/') and i.filename.rsplit('.', 1)[-1].upper() in ('MF', 'SF', 'RSA', 'DSA', 'EC'):
                     continue
                 w.writestr(i, main_dex if i.filename == 'classes.dex' else z.read(i.filename))
+            speed_assets = ROOT / 'build/speed_btn_assets'
+            injected = 0
+            for mult in (1, 2, 4):
+                for btn in ('btn1', 'btn2'):
+                    src = speed_assets / f'speed_x{mult}_{btn}_s1.png'
+                    assert src.is_file(), src
+                    w.write(src, f'assets/exvius/speed/speed_x{mult}_{btn}_s1.png')
+                    injected += 1
+            assert injected == 6
             info = zipfile.ZipInfo('classes6.dex', date_time=z.getinfo('classes5.dex').date_time)
             info.compress_type = zipfile.ZIP_DEFLATED
             w.writestr(info, new_dex)

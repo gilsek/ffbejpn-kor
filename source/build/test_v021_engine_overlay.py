@@ -4692,5 +4692,235 @@ class TestXenostoneCraftRecoveryAndShopRows(unittest.TestCase):
         self.assertEqual(p.data['exvius_shop_catalogue']['counts']['960015000'], 1)
 
 
+class TestStoryMapEventSwitchSync(unittest.TestCase):
+    _T0 = 1_700_000_000
+
+    def setUp(self):
+        self._clock = [self._T0]
+        self._old_clock = jp_compat._ROTATION_CLOCK
+        jp_compat._ROTATION_CLOCK = lambda: self._clock[0]
+
+    def tearDown(self):
+        jp_compat._ROTATION_CLOCK = self._old_clock
+
+    def _on(self, p, sid):
+        pos = ps.switch_position(sid)
+        self.assertIsNotNone(pos, sid)
+        return pos[1] in p.switches.get(str(pos[0]), set())
+
+    def _grant(self, p, sid):
+        pos = ps.switch_position(sid)
+        self.assertIsNotNone(pos, sid)
+        p.grant_switch(str(pos[0]), int(pos[1]))
+
+    def _pending(self, p):
+        return p.data.get(jp_compat.STORY_MAP_EVENT_PENDING_KEY) or {}
+
+    def test_01_first_boot_records_pending_without_grant(self):
+        p = _fresh_player()
+        p.data['progress'].setdefault('cleared_missions', []).append('11710505')
+        self._grant(p, '10313500')
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertFalse(self._on(p, '10313002'))
+        entry = self._pending(p).get('10313002') or {}
+        self.assertEqual(entry.get('count'), 1)
+        self.assertGreater(int(entry.get('first_seen') or 0), 0)
+        self.assertGreater(int(entry.get('last_seen') or 0), 0)
+        self.assertTrue(p.dirty)
+
+    def test_02_second_boot_grants_and_clears_pending(self):
+        p = _fresh_player()
+        self._grant(p, '10313500')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertFalse(self._on(p, '10313002'))
+        self._clock[0] = self._T0 + jp_compat.STORY_MAP_EVENT_PENDING_MIN_AGE
+        synced = jp_compat._sync_story_map_event_switches(p)
+        self.assertEqual(synced, ['10313002'])
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertNotIn('10313002', self._pending(p))
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertTrue(self._on(p, '10313002'))
+
+    def test_03_normal_grant_between_boots_clears_pending(self):
+        p = _fresh_player()
+        self._grant(p, '10313500')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertIn('10313002', self._pending(p))
+        self._grant(p, '10313002')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertNotIn(jp_compat.STORY_MAP_EVENT_PENDING_KEY, p.data)
+
+    def test_04_non_whitelisted_pair_never_granted(self):
+        self.assertEqual(jp_compat.STORY_MAP_EVENT_SYNC_PAIRS, (('10313500', '10313002'),))
+        p = _fresh_player()
+        self._grant(p, '10313500')
+        self._grant(p, '10315400')
+        jp_compat._sync_story_map_event_switches(p)
+        self._clock[0] = self._T0 + jp_compat.STORY_MAP_EVENT_PENDING_MIN_AGE
+        synced = jp_compat._sync_story_map_event_switches(p)
+        self.assertEqual(synced, ['10313002'])
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertFalse(self._on(p, '10315002'))
+        self.assertNotIn('10315002', self._pending(p))
+        jp_compat._sync_story_map_event_switches(p)
+        self.assertFalse(self._on(p, '10315002'))
+
+    def test_05_response_paths_do_not_sync(self):
+        p = _fresh_player()
+        self._grant(p, '10313500')
+        ea.HANDLERS['j5JHKq6S']({}, {})
+        cs.reply_pipeline({'ExQ7H1ok': []}, reply_id='6n1z4Q9X', plaintext='{}', mid='', spec_key='6n1z4Q9X')
+        ea.HANDLERS['j5JHKq6S']({}, {})
+        cs.reply_pipeline({'ExQ7H1ok': []}, reply_id='6n1z4Q9X', plaintext='{}', mid='', spec_key='6n1z4Q9X')
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertNotIn('10313002', self._pending(p))
+
+    def test_06_missing_switch_data_skips_without_exception(self):
+        p = _fresh_player()
+        self._grant(p, '10313500')
+        original = ps.switch_position
+
+        def broken(_sid):
+            raise FileNotFoundError('F_SWITCH_MST.ndjson')
+
+        ps.switch_position = broken
+        try:
+            self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        finally:
+            ps.switch_position = original
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertNotIn('10313002', self._pending(p))
+
+    def test_07_not_progressed_story_req_only_and_already_granted_unchanged(self):
+        p = _fresh_player()
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertNotIn(jp_compat.STORY_MAP_EVENT_PENDING_KEY, p.data)
+        self._grant(p, '10312002')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertNotIn('10313002', self._pending(p))
+        self._grant(p, '10313500')
+        self._grant(p, '10313002')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertNotIn('10313002', self._pending(p))
+
+    def test_08_whitelist_pairs_are_mission_clear_gated_and_never_locked(self):
+        for req, grant in jp_compat.STORY_MAP_EVENT_SYNC_PAIRS:
+            req_pos = ps.switch_position(req)
+            self.assertIsNotNone(req_pos, req)
+            self.assertEqual(str(req_pos[0]), '101', req)
+            self.assertIsNotNone(ps.switch_position(grant), grant)
+            self.assertNotIn(grant, set(jp_compat.STORY_LOCKED))
+
+    def test_09_under_24h_two_boots_do_not_grant_then_grants_at_24h(self):
+        p = _fresh_player()
+        self._grant(p, '10313500')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self._clock[0] = self._T0 + jp_compat.STORY_MAP_EVENT_PENDING_MIN_AGE - 1
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertFalse(self._on(p, '10313002'))
+        entry = self._pending(p).get('10313002') or {}
+        self.assertEqual(entry.get('first_seen'), self._T0)
+        self.assertEqual(entry.get('last_seen'), self._clock[0])
+        self.assertGreaterEqual(int(entry.get('count') or 0), 1)
+        self._clock[0] = self._T0 + jp_compat.STORY_MAP_EVENT_PENDING_MIN_AGE
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313002'])
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertNotIn('10313002', self._pending(p))
+
+    def test_10_abnormal_pending_values_reset_without_grant(self):
+        cases = [
+            {'count': 1, 'first_seen': str(self._T0 - 90000), 'last_seen': self._T0},
+            {'count': 2, 'first_seen': -5, 'last_seen': self._T0},
+            {'count': 2, 'last_seen': self._T0},
+            {'count': '2', 'first_seen': self._T0 - 90000, 'last_seen': self._T0},
+            {'count': 2, 'first_seen': self._T0 + 90000, 'last_seen': self._T0},
+            'not-a-dict',
+        ]
+        for entry in cases:
+            with self.subTest(entry=entry):
+                self._clock[0] = self._T0
+                p = _fresh_player()
+                self._grant(p, '10313500')
+                p.data[jp_compat.STORY_MAP_EVENT_PENDING_KEY] = {'10313002': entry}
+                self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+                self.assertFalse(self._on(p, '10313002'))
+                reset = self._pending(p).get('10313002') or {}
+                self.assertEqual(reset.get('count'), 1)
+                self.assertEqual(reset.get('first_seen'), self._T0)
+                self.assertEqual(reset.get('last_seen'), self._T0)
+                self._clock[0] = self._T0 + jp_compat.STORY_MAP_EVENT_PENDING_MIN_AGE
+                self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313002'])
+                self.assertTrue(self._on(p, '10313002'))
+
+    def test_11_pending_container_not_dict_resets_without_grant(self):
+        p = _fresh_player()
+        self._grant(p, '10313500')
+        p.data[jp_compat.STORY_MAP_EVENT_PENDING_KEY] = 'broken'
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertFalse(self._on(p, '10313002'))
+        entry = self._pending(p).get('10313002') or {}
+        self.assertEqual(entry.get('count'), 1)
+        self.assertEqual(entry.get('first_seen'), self._T0)
+
+    def test_12_install_story_switches_double_boot_saves_and_gates_on_age(self):
+        p = _fresh_player()
+        self._grant(p, '10313500')
+        saves = []
+        p.save = lambda path, force=False: saves.append((path, force))
+
+        class _State:
+            pass
+
+        class _St:
+            STATE_FILE = 'dummy-state.json'
+
+        class _Server:
+            pass
+
+        _State.player = p
+        _Server.State = _State
+        _Server.st = _St()
+        jp_compat.install_story_switches(_Server())
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertIn('10313002', self._pending(p))
+        self.assertEqual(saves, [('dummy-state.json', True)])
+        self._clock[0] = self._T0 + 3600
+        jp_compat.install_story_switches(_Server())
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertEqual(self._pending(p)['10313002'].get('first_seen'), self._T0)
+        self.assertEqual(len(saves), 2)
+        self._clock[0] = self._T0 + jp_compat.STORY_MAP_EVENT_PENDING_MIN_AGE
+        jp_compat.install_story_switches(_Server())
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertNotIn('10313002', self._pending(p))
+        self.assertEqual(len(saves), 3)
+
+
+class TestB2MaduinMoveMissionResourceLoad(unittest.TestCase):
+
+    def test_01_resource_bundle_registered_for_9180101(self):
+        spec = cs.State.replies.get('jnw49dUq@9180101')
+        self.assertIsInstance(spec, dict)
+        rows = spec.get('1IfDqR4n') or []
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(str(rows[0].get('qo3PECw6')), '9180101')
+        self.assertIn('LhVz6aD2', spec)
+
+    def test_02_pipeline_serves_resource_load_for_9180101(self):
+        _fresh_player()
+        spec = cs.State.replies['jnw49dUq@9180101']
+        req = json.dumps({'1zTjkp5B': [{'6uIYE15X': '9180101'}]})
+        out = cs.reply_pipeline(spec, reply_id='jnw49dUq', plaintext=req, mid='9180101', spec_key='jnw49dUq@9180101')
+        self.assertIsInstance(out, dict)
+        rows = out.get('1IfDqR4n') or []
+        self.assertTrue(rows)
+        self.assertTrue(any(str(r.get('qo3PECw6')) == '9180101' for r in rows if isinstance(r, dict)))
+
+
 if __name__ == '__main__':
     unittest.main()

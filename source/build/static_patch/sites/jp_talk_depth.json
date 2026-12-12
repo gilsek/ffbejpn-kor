@@ -1,0 +1,13 @@
+[
+  {"handler": "talk_script_depth_1", "offset": "0x155e680", "expect": "0xd10383ff", "kind": "replace"},
+  {"handler": "talk_script_depth_2", "offset": "0x155ed70", "expect": "0xd104c3ff", "kind": "replace"},
+  {"handler": "talk_script_depth_3", "offset": "0x155f35c", "expect": "0xd103c3ff", "kind": "replace"},
+  {"handler": "talk_script_depth_4", "offset": "0x155f9d8", "expect": "0xd102c3ff", "kind": "replace"},
+  {"handler": "talk_script_depth_5", "offset": "0x155fd1c", "expect": "0xf81e0ff3", "kind": "replace"},
+  {"handler": "talk_script_depth_6", "offset": "0x1561458", "expect": "0xd10503ff", "kind": "replace"},
+  {"handler": "talk_script_depth_7", "offset": "0x1561b80", "expect": "0xd10343ff", "kind": "replace"},
+  {"handler": "talk_script_depth_8", "offset": "0x1562368", "expect": "0xd10383ff", "kind": "replace"},
+  {"handler": "talk_script_depth_9", "offset": "0x1620af8", "expect": "0xd10343ff", "kind": "replace"},
+  {"handler": "talk_script_depth_10", "offset": "0x1a5507c", "expect": "0xd10243ff", "kind": "replace"},
+  {"handler": "talk_script_depth_11", "offset": "0x1a55438", "expect": "0xd10183ff", "kind": "replace"}
+]

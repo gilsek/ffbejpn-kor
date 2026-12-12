@@ -435,6 +435,7 @@ void exvkr_open_account_manager(void) {
 #endif
 
 volatile int exvkr_in_gacha_subheader;
+volatile int exvkr_in_talk_script;
 
 static int icon_cmp(const void *key, const void *elem) {
   const char *const *row = (const char *const *)elem;

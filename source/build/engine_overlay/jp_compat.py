@@ -2363,17 +2363,32 @@ def install_story_switches(server):
     p = getattr(getattr(server, 'State', None), 'player', None) or fp.State.player
     cleared = []
     granted_recipes = []
+    synced_story = []
     if p is not None:
         for sid, pos in locked.items():
             pre = switch_position(STORY_PREREQ[sid])
             if pos and pre and pos[1] in p.switches.get(pos[0], set()) and pre[1] not in p.switches.get(pre[0], set()):
                 p.switches[pos[0]].discard(pos[1]); p.dirty = True; cleared.append(sid)
         granted_recipes = sync_story_recipes(p)
+        def _pending_snapshot(player):
+            pdata = getattr(player, 'data', None)
+            raw = pdata.get(STORY_MAP_EVENT_PENDING_KEY) if isinstance(pdata, dict) else None
+            if not isinstance(raw, dict):
+                return {'__raw__': raw} if raw is not None else {}
+            return {k: dict(v) if isinstance(v, dict) else v for k, v in raw.items()}
+
+        pending_before = _pending_snapshot(p)
+        try:
+            synced_story = _sync_story_map_event_switches(p)
+        except Exception as exc:
+            print('JP compat: story map-event switch sync skipped (%r)' % (exc,), flush=True)
+            synced_story = []
+        pending_after = _pending_snapshot(p)
         state_file = getattr(getattr(server, 'st', None), 'STATE_FILE', None)
-        if (cleared or granted_recipes) and state_file:
+        if (cleared or granted_recipes or synced_story or pending_before != pending_after) and state_file:
             p.save(state_file, force=True)
-    print('JP compat: story switch %s not pre-granted (Vortex), cleared from save: %s; story recipes granted: %s'
-          % (','.join(STORY_LOCKED), ','.join(cleared) or '-', ','.join(granted_recipes) or '-'), flush=True)
+    print('JP compat: story switch %s not pre-granted (Vortex), cleared from save: %s; story recipes granted: %s; story map-event switches synced: %s'
+          % (','.join(STORY_LOCKED), ','.join(cleared) or '-', ','.join(granted_recipes) or '-', ','.join(synced_story) or '-'), flush=True)
 
 
 QUEST_SUB_TAGS = {'hQKAwj18': 'XoPQ5Rs3', 'JG96kr5C': 'mk5fza4r'}
@@ -2456,6 +2471,93 @@ def _sync_completed_quest_switches(player):
                     if s.strip():
                         to_enable.append(s.strip())
     return _set_player_switches(player, to_enable)
+
+
+STORY_MAP_EVENT_SYNC_PAIRS = (('10313500', '10313002'),)
+STORY_MAP_EVENT_PENDING_KEY = 'jp_story_map_event_pending'
+STORY_MAP_EVENT_PENDING_MIN_AGE = 24 * 3600
+
+
+def _sync_story_map_event_switches(player):
+    if player is None or getattr(player, 'mode', None) == 'frozen':
+        return []
+    try:
+        from player_state import switch_position
+        positions = []
+        for req, grant in STORY_MAP_EVENT_SYNC_PAIRS:
+            req_pos = switch_position(req)
+            grant_pos = switch_position(grant)
+            if req_pos is None or grant_pos is None or str(req_pos[0]) != '101':
+                continue
+            positions.append((grant, (str(req_pos[0]), int(req_pos[1])),
+                              (str(grant_pos[0]), int(grant_pos[1]))))
+    except Exception as exc:
+        print('JP compat: story map-event switch sync skipped (%r)' % (exc,), flush=True)
+        return []
+    data = getattr(player, 'data', None)
+    if not positions or not isinstance(data, dict):
+        return []
+    try:
+        current = player.switches
+    except Exception:
+        current = {}
+    snapshot = set()
+    if isinstance(current, dict):
+        for stype, indices in current.items():
+            for idx in indices or ():
+                try:
+                    snapshot.add((str(stype), int(idx)))
+                except (TypeError, ValueError):
+                    continue
+    pending = data.get(STORY_MAP_EVENT_PENDING_KEY)
+    if not isinstance(pending, dict):
+        pending = {}
+    now = int(_sp_now())
+    to_enable = []
+    changed = False
+    for grant, req_pos, grant_pos in positions:
+        if grant_pos in snapshot or req_pos not in snapshot:
+            if grant in pending:
+                del pending[grant]
+                changed = True
+            continue
+        entry = pending.get(grant)
+        count = 0
+        first_seen = None
+        valid = False
+        if isinstance(entry, dict):
+            raw_count = entry.get('count')
+            raw_first_seen = entry.get('first_seen')
+            count_valid = isinstance(raw_count, int) and not isinstance(raw_count, bool) and raw_count >= 0
+            first_seen_valid = (isinstance(raw_first_seen, int) and not isinstance(raw_first_seen, bool)
+                                and 0 < raw_first_seen <= now)
+            if count_valid:
+                count = raw_count
+            if first_seen_valid:
+                first_seen = raw_first_seen
+            valid = count_valid and first_seen_valid
+        if valid and count >= 1 and now - first_seen >= STORY_MAP_EVENT_PENDING_MIN_AGE:
+            del pending[grant]
+            changed = True
+            to_enable.append(grant)
+            continue
+        if valid:
+            pending[grant] = {'count': max(count, 1), 'first_seen': first_seen, 'last_seen': now}
+        else:
+            pending[grant] = {'count': 1, 'first_seen': now, 'last_seen': now}
+        changed = True
+    if pending:
+        data[STORY_MAP_EVENT_PENDING_KEY] = pending
+    elif STORY_MAP_EVENT_PENDING_KEY in data:
+        del data[STORY_MAP_EVENT_PENDING_KEY]
+    if changed:
+        player.dirty = True
+    if not to_enable:
+        return []
+    if not _set_player_switches(player, to_enable):
+        return []
+    print('JP compat: synced story map-event switch(es) %s' % ','.join(to_enable), flush=True)
+    return to_enable
 
 
 def quest_rows(player):
@@ -2854,6 +2956,18 @@ def install_resource_all(server):
     for rid in RESOURCE_ALL:
         if rid not in replies and 'jnw49dUq' in replies:
             replies[rid] = battle_content.story_event_bundle(replies['jnw49dUq'])
+    try:
+        from player_state import mission_row
+    except Exception:
+        mission_row = None
+    if mission_row is not None:
+        carrier = replies.get('jnw49dUq') or {'LhVz6aD2': [{}]}
+        for mid in ('9180101',):
+            key = 'jnw49dUq@' + mid
+            if key not in replies:
+                row = mission_row(mid)
+                if isinstance(row, dict) and row:
+                    replies[key] = battle_content.story_mission_bundle(carrier, row)
     print('JP compat: %s answered with the resource-load carrier' % ','.join(RESOURCE_ALL), flush=True)
 
 

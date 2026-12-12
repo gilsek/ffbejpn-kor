@@ -1259,3 +1259,113 @@ int exvkr_h_crash_guard_shop_exchange_currency_layout(exvkr_ctx *c) {
   return cg_shop_exchange_currency_guard(c, CG_SHOP_CUR_LAYOUT_SAFE_OFF,
                                           "shop_exchange_currency_layout", &hits);
 }
+
+int exvkr_h_crash_guard_battle_bg_sprite_tex(exvkr_ctx *c) {
+  static unsigned hits;
+  if (cg_ptr_bad((uintptr_t)c->x[0])) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD battle_bg_sprite_tex skipped NULL texture=%p",
+                (void *)(uintptr_t)c->x[0]);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}
+
+typedef void *(*cg_new_fn_t)(size_t);
+typedef void (*cg_tex_ctor_fn_t)(void *);
+
+static void cg_dummy_fail_log(void) {
+  static int s_logged;
+  if (!__atomic_exchange_n(&s_logged, 1, __ATOMIC_RELAXED)) {
+    EXVKR_LOG("CRASH_GUARD battle_bg dummy texture unavailable");
+  }
+}
+
+static void *cg_dummy_texture(void) {
+  static cg_new_fn_t s_new;
+  static cg_tex_ctor_fn_t s_ctor;
+  static void *s_dummy;
+  static int s_resolved;
+  if (!__atomic_load_n(&s_resolved, __ATOMIC_ACQUIRE)) {
+    __atomic_store_n(&s_new, (cg_new_fn_t)exvkr_sym("_Znwm"), __ATOMIC_RELAXED);
+    __atomic_store_n(&s_ctor,
+                     (cg_tex_ctor_fn_t)exvkr_sym("_ZN7cocos2d9Texture2DC1Ev"),
+                     __ATOMIC_RELAXED);
+    __atomic_store_n(&s_resolved, 1, __ATOMIC_RELEASE);
+  }
+  if (s_dummy) return s_dummy;
+  cg_new_fn_t new_fn = __atomic_load_n(&s_new, __ATOMIC_RELAXED);
+  cg_tex_ctor_fn_t ctor_fn = __atomic_load_n(&s_ctor, __ATOMIC_RELAXED);
+  if (!new_fn || !ctor_fn) {
+    __atomic_store_n(&s_resolved, 0, __ATOMIC_RELAXED);
+    cg_dummy_fail_log();
+    return NULL;
+  }
+  uint8_t *tex = (uint8_t *)new_fn(0x100);
+  if (cg_ptr_bad((uintptr_t)tex)) {
+    cg_dummy_fail_log();
+    return NULL;
+  }
+  memset(tex, 0, 0x100);
+  ctor_fn(tex);
+  *(int32_t *)(tex + 0x28) = 1;
+  *(int32_t *)(tex + 0x2c) = 1;
+  *(float *)(tex + 0x3c) = 1.0f;
+  *(float *)(tex + 0x40) = 1.0f;
+  s_dummy = tex;
+  return s_dummy;
+}
+
+int exvkr_h_crash_guard_ss_cell_add_texture(exvkr_ctx *c) {
+  static unsigned hits;
+  if (!cg_ptr_bad((uintptr_t)c->x[20])) return 0;
+  void *dummy = cg_dummy_texture();
+  if (!dummy) return 0;
+  if (exvkr_should_log(++hits)) {
+    size_t len = 0;
+    const char *path;
+#if defined(__APPLE__)
+    path = exvkr_str_data((const void *)(uintptr_t)(c->sp + 0x18), &len);
+#else
+    path = exvkr_str_data((const void *)(uintptr_t)(c->sp + 0x20), &len);
+#endif
+    if (path && len > 0) {
+      char buf[192];
+      size_t n = len < sizeof(buf) - 1 ? len : sizeof(buf) - 1;
+      memcpy(buf, path, n);
+      buf[n] = '\0';
+      EXVKR_LOG("CRASH_GUARD ss_cell_add_texture NULL texture path=%s -> dummy", buf);
+    } else {
+      EXVKR_LOG("CRASH_GUARD ss_cell_add_texture NULL texture -> dummy");
+    }
+  }
+  c->x[20] = (uint64_t)(uintptr_t)dummy;
+  return 0;
+}
+
+int exvkr_h_crash_guard_battle_bg_effect_tex(exvkr_ctx *c) {
+  static unsigned hits;
+  if (cg_ptr_bad((uintptr_t)c->x[22])) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD battle_bg_effect_tex skipped effect NULL texture=%p",
+                (void *)(uintptr_t)c->x[22]);
+    }
+    c->x[9] = 0;
+  }
+  return 0;
+}
+
+int exvkr_h_crash_guard_battle_bg_set_tex(exvkr_ctx *c) {
+  static unsigned hits;
+  if (!cg_ptr_bad((uintptr_t)c->x[0])) return 0;
+  void *dummy = cg_dummy_texture();
+  if (!dummy) return 0;
+  if (exvkr_should_log(++hits)) {
+    EXVKR_LOG("CRASH_GUARD battle_bg_set_tex NULL texture=%p -> dummy",
+              (void *)(uintptr_t)c->x[0]);
+  }
+  c->x[0] = (uint64_t)(uintptr_t)dummy;
+  return 0;
+}

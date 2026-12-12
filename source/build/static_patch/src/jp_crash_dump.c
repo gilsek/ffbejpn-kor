@@ -32,6 +32,8 @@ static volatile int g_in_crash = 0;
 static char g_crash_path[640];
 static uintptr_t g_game_base = 0;
 static uintptr_t g_game_end  = 0;
+static uintptr_t g_cave_base = 0;
+static uintptr_t g_cave_end  = 0;
 static uintptr_t g_exvkr_base = 0;
 static uintptr_t g_exvkr_end  = 0;
 
@@ -127,6 +129,9 @@ static void write_mod_addr(int fd, uintptr_t addr) {
   if (g_game_base && addr >= g_game_base && addr < g_game_end) {
     write_str(fd, "game+");
     write_hex64(fd, (uint64_t)(addr - g_game_base));
+  } else if (g_cave_base && addr >= g_cave_base && addr < g_cave_end) {
+    write_str(fd, "cave+");
+    write_hex64(fd, (uint64_t)(addr - g_cave_base));
   } else if (g_exvkr_base && addr >= g_exvkr_base && addr < g_exvkr_end) {
     write_str(fd, "exvkr+");
     write_hex64(fd, (uint64_t)(addr - g_exvkr_base));
@@ -138,6 +143,7 @@ static void write_mod_addr(int fd, uintptr_t addr) {
 
 static int in_patched_modules(uintptr_t pc) {
   if (g_game_base && pc >= g_game_base && pc < g_game_end) return 1;
+  if (g_cave_base && pc >= g_cave_base && pc < g_cave_end) return 1;
   if (g_exvkr_base && pc >= g_exvkr_base && pc < g_exvkr_end) return 1;
   return 0;
 }
@@ -286,6 +292,39 @@ static void macho_text_range(const struct mach_header_64 *mh, uintptr_t *out_bas
   *out_base = base;
   *out_end = base + 0x4000000U;
 }
+
+static void macho_exvcave_range(const struct mach_header_64 *mh, uintptr_t *out_base, uintptr_t *out_end) {
+  if (!mh || mh->magic != MH_MAGIC_64) return;
+  const uint8_t *p = (const uint8_t *)(mh + 1);
+  const uint8_t *end = p + mh->sizeofcmds;
+  int has_text = 0;
+  int has_cave = 0;
+  uint64_t text_vmaddr = 0;
+  uint64_t cave_vmaddr = 0;
+  uint64_t cave_vmsize = 0;
+  for (uint32_t i = 0; i < mh->ncmds; i++) {
+    if (p > end || (size_t)(end - p) < sizeof(struct load_command)) break;
+    const struct load_command *lc = (const struct load_command *)p;
+    if (lc->cmdsize < sizeof(struct load_command) || (size_t)(end - p) < lc->cmdsize) break;
+    if (lc->cmd == LC_SEGMENT_64 && lc->cmdsize >= sizeof(struct segment_command_64)) {
+      const struct segment_command_64 *seg = (const struct segment_command_64 *)p;
+      if (strncmp(seg->segname, "__TEXT", 16) == 0) {
+        has_text = 1;
+        text_vmaddr = seg->vmaddr;
+      } else if (strncmp(seg->segname, "__EXVCAVE", 16) == 0) {
+        has_cave = 1;
+        cave_vmaddr = seg->vmaddr;
+        cave_vmsize = seg->vmsize;
+      }
+    }
+    p += lc->cmdsize;
+  }
+  if (has_text && has_cave) {
+    uintptr_t slide = (uintptr_t)mh - (uintptr_t)text_vmaddr;
+    *out_base = (uintptr_t)cave_vmaddr + slide;
+    *out_end = *out_base + (uintptr_t)cave_vmsize;
+  }
+}
 #else
 static int phdr_cb(struct dl_phdr_info *info, size_t size, void *data) {
   (void)size;
@@ -326,6 +365,7 @@ static void do_crash_dump_init(void) {
 #ifdef __APPLE__
   const struct mach_header_64 *main_mh = (const struct mach_header_64 *)_dyld_get_image_header(0);
   macho_text_range(main_mh, &g_game_base, &g_game_end);
+  macho_exvcave_range(main_mh, &g_cave_base, &g_cave_end);
   Dl_info di;
   if (dladdr((const void *)&jp_crash_dump_init, &di) && di.dli_fbase) {
     macho_text_range((const struct mach_header_64 *)di.dli_fbase, &g_exvkr_base, &g_exvkr_end);

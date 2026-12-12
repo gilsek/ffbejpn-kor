@@ -2,13 +2,16 @@
 # -*- coding: utf-8 -*-
 import argparse
 import hashlib
+import os
 import ipaddress
 import json
 import plistlib
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
+import time
 import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -171,7 +174,8 @@ IOS_CPK_STUB_NAMES = (
 
 KO_UI_FONT = ROOT / 'build/out/ko_font/ko_ui_font.ttf'
 KO_GAME_FONT = ROOT / 'build/out/ko_font/ko_game_font.ttf'
-KO_UI_DIR = ROOT / 'build/out/ko_ui'
+KO_UI_DIR = Path(os.environ['KO_UI_DIR']) if os.environ.get('KO_UI_DIR') else ROOT / 'build/out/ko_ui'
+SPEED_BTN_ASSETS_H = ROOT / 'build/ios/dylib/speed_btn_assets.h'
 UI_KO_SRC = ROOT / 'translations/ui-ko/sprites/campaign_ui'
 OVERLAY_DIR = ROOT / 'build/engine_overlay'
 
@@ -200,18 +204,30 @@ def _validate_engine_url(engine_url: str, allow_lan_engine: bool = False) -> Non
             'Use http://127.0.0.1:18080 (default) or pass --allow-lan-engine explicitly.'
         )
 
-CORE_STEMS = (
-    'jp_offline',
-    'jp_ui_override',
-    'jp_profile_hangul',
-    'jp_hide_lump',
-    'jp_encount',
-    'jp_seal_guard',
-    'jp_rm_noscene',
-    'jp_raid_result_scroll',
-    'jp_cow_shop',
-    'jp_crash_guards',
-)
+def _load_core_stems():
+    stems_path = ROOT / 'build/ios/core_stems.json'
+    try:
+        data = json.loads(stems_path.read_text(encoding='utf-8'))
+    except json.JSONDecodeError as e:
+        raise ValueError(f'Invalid core_stems.json: {e}') from e
+    except (FileNotFoundError, UnicodeDecodeError) as e:
+        raise ValueError(f'Cannot read core_stems.json ({stems_path}): {e}') from e
+    if not isinstance(data, list) or not data:
+        raise ValueError(f'Invalid core_stems.json: expected a non-empty list, got {data!r}')
+    if any(not isinstance(s, str) or not s.strip() or s != s.strip() for s in data):
+        raise ValueError(f'Invalid core_stems.json: expected a list of non-empty strings without surrounding whitespace, got {data!r}')
+    if len(set(data)) != len(data):
+        raise ValueError(f'Invalid core_stems.json: duplicate stems in {data!r}')
+    return tuple(data)
+
+
+try:
+    CORE_STEMS = _load_core_stems()
+except ValueError as e:
+    if __name__ == '__main__':
+        print(f'ERROR: {e}', file=sys.stderr)
+        sys.exit(1)
+    raise
 
 sys.path.insert(0, str(ROOT / 'build'))
 import jp_offline_build as JPB  # noqa: E402
@@ -223,7 +239,7 @@ def run(cmd, **kw):
 
 
 def select_shim_sources(only_stems):
-    stems = {p.stem for p in SP_SITES.glob('*.json')}
+    stems = sorted((p.stem for p in SP_SITES.glob('*.json')), key=len, reverse=True)
     def owner(p):
         return next((t for t in stems if p.stem == t or p.stem.startswith(t + '_')), None)
 
@@ -234,8 +250,144 @@ def select_shim_sources(only_stems):
     return srcs, hdrs
 
 
+def _verify_ios_patch_output(t0_ns, profile, cave_mode):
+    patched_bin = IOS_PATCH_OUT / 'FF EXVIUS'
+    report_path = IOS_PATCH_OUT / 'report.json'
+    if not patched_bin.is_file() or not report_path.is_file():
+        raise RuntimeError(f'Missing patch output in {IOS_PATCH_OUT}')
+    if patched_bin.stat().st_mtime_ns < t0_ns or report_path.stat().st_mtime_ns < t0_ns:
+        raise RuntimeError('Stale patch output detected (mtime older than current run)')
+
+    report = json.loads(report_path.read_text(encoding='utf-8'))
+    if report.get('profile') != profile:
+        raise RuntimeError(f"report profile mismatch: {report.get('profile')!r} != {profile!r}")
+    if report.get('cave_mode') != cave_mode:
+        raise RuntimeError(f"report cave_mode mismatch: {report.get('cave_mode')!r} != {cave_mode!r}")
+
+    raw = patched_bin.read_bytes()
+    actual_sha = hashlib.sha256(raw).hexdigest()
+    if report.get('patched_sha256') != actual_sha:
+        raise RuntimeError(f"patched_sha256 mismatch: {report.get('patched_sha256')} != {actual_sha}")
+
+    try:
+        magic, _, _, _, ncmds, sizeofcmds, _, _ = struct.unpack_from('<IIIIIIII', raw, 0)
+        if magic != 0xfeedfacf:
+            raise RuntimeError(f'Invalid Mach-O magic in patched binary: {magic:#x}')
+        if 32 + sizeofcmds > len(raw):
+            raise RuntimeError(f'Truncated Mach-O load commands: sizeofcmds={sizeofcmds} vs file length {len(raw)}')
+        seg_list = []
+        off = 32
+        for _ in range(ncmds):
+            cmd, cmdsize = struct.unpack_from('<II', raw, off)
+            if cmdsize < 8 or cmdsize % 8 or off + cmdsize > 32 + sizeofcmds or off + cmdsize > len(raw):
+                raise RuntimeError(f'Truncated Mach-O load command at offset {off}: cmdsize={cmdsize}')
+            if cmd == 0x19:
+                if cmdsize < 72:
+                    raise RuntimeError(f'Truncated LC_SEGMENT_64 at offset {off}: cmdsize={cmdsize}')
+                segname = raw[off + 8:off + 24].split(b'\x00', 1)[0].decode('latin-1')
+                vmaddr, vmsize, fileoff, filesize, maxprot, initprot, nsects, _flags = struct.unpack_from('<QQQQIIII', raw, off + 24)
+                if cmdsize < 72 + 80 * nsects:
+                    raise RuntimeError(f'Truncated LC_SEGMENT_64({segname}) sections at offset {off}: cmdsize={cmdsize}, nsects={nsects}')
+                sections = []
+                for j in range(nsects):
+                    soff = off + 72 + 80 * j
+                    sname = raw[soff:soff + 16].split(b'\x00', 1)[0].decode('latin-1')
+                    ssegname = raw[soff + 16:soff + 32].split(b'\x00', 1)[0].decode('latin-1')
+                    if ssegname != segname:
+                        raise RuntimeError(f'Section {sname} segname mismatch: {ssegname!r} != {segname!r}')
+                    saddr, ssize, soff_file = struct.unpack_from('<QQI', raw, soff + 32)
+                    sections.append((sname, saddr, ssize, soff_file, ssegname))
+                seg_list.append((segname, vmaddr, vmsize, fileoff, filesize, maxprot, initprot, nsects, tuple(sections)))
+            off += cmdsize
+        if off != 32 + sizeofcmds:
+            raise RuntimeError(f'Mach-O load commands end at offset {off}, expected {32 + sizeofcmds} (32 + sizeofcmds)')
+    except struct.error as e:
+        raise RuntimeError(f'Truncated Mach-O header in patched binary: {e}') from e
+    seg_names = [s[0] for s in seg_list]
+    if seg_names.count('__LINKEDIT') != 1:
+        raise RuntimeError(f'Expected exactly one __LINKEDIT segment, got {seg_names.count("__LINKEDIT")}: {seg_names}')
+    lnk_common = next(s for s in seg_list if s[0] == '__LINKEDIT')[1:7]
+    if lnk_common[1] < lnk_common[3] or lnk_common[1] != (lnk_common[3] + 0x3fff) & ~0x3fff or lnk_common[2] + lnk_common[3] != len(raw):
+        raise RuntimeError(f'Unexpected __LINKEDIT size: {lnk_common} vs file length {len(raw):#x}')
+
+    if cave_mode == 'segment':
+        exv_meta = report.get('exvcave')
+        if not isinstance(exv_meta, dict):
+            raise RuntimeError('Missing exvcave object in report.json for segment mode')
+        expected_size = exv_meta.get('size')
+        if not isinstance(expected_size, int) or expected_size <= 0 or expected_size % 0x4000 != 0 or expected_size > 0x6a08000:
+            raise RuntimeError(f'Invalid exvcave.size in report.json: {expected_size!r}')
+        try:
+            expected_vmaddr = int(exv_meta.get('vmaddr'), 16)
+            expected_fileoff = int(exv_meta.get('file_offset'), 16)
+        except (TypeError, ValueError):
+            raise RuntimeError(f"Invalid exvcave vmaddr/file_offset in report.json: {exv_meta.get('vmaddr')!r} {exv_meta.get('file_offset')!r}")
+        if report.get('cave', {}).get('max') != expected_size:
+            raise RuntimeError(f"report cave.max mismatch: {report.get('cave', {}).get('max')!r} != {expected_size}")
+        if len(set(seg_names)) != len(seg_names):
+            raise RuntimeError(f'Duplicate Mach-O segment names: {seg_names}')
+        if seg_names != ['__PAGEZERO', '__TEXT', '__DATA', '__EXVCAVE', '__LINKEDIT']:
+            raise RuntimeError(f'Unexpected Mach-O segment order: {seg_names}')
+        by_name = {s[0]: s for s in seg_list}
+        exv_entry = by_name['__EXVCAVE']
+        exv_seg = exv_entry[1:7]
+        if exv_seg != (expected_vmaddr, expected_size, expected_fileoff, expected_size, 5, 5):
+            raise RuntimeError(f'Unexpected __EXVCAVE segment header: {exv_seg}')
+        if exv_entry[7] != 1:
+            raise RuntimeError(f'Unexpected __EXVCAVE nsects: {exv_entry[7]}')
+        if len(exv_entry[8]) != 1 or exv_entry[8][0][0] != '__cave':
+            raise RuntimeError(f'Unexpected __EXVCAVE sections: {exv_entry[8]}')
+        _sname, sec_addr, sec_size, sec_off, _ssegname = exv_entry[8][0]
+        if not (exv_seg[0] <= sec_addr and sec_addr + sec_size <= exv_seg[0] + exv_seg[1]
+                and exv_seg[2] <= sec_off and sec_off + sec_size <= exv_seg[2] + exv_seg[3]
+                and sec_addr + sec_size <= exv_seg[0] + exv_seg[3]
+                and sec_addr - exv_seg[0] == sec_off - exv_seg[2]):
+            raise RuntimeError(f'__cave section out of __EXVCAVE segment range: {exv_entry[8][0]} vs {exv_seg}')
+        lnk_seg = by_name['__LINKEDIT'][1:7]
+        if lnk_seg[0] != expected_vmaddr + expected_size or lnk_seg[2] != expected_fileoff + expected_size:
+            raise RuntimeError(f'Unexpected __LINKEDIT vmaddr/fileoff after __EXVCAVE: {lnk_seg}')
+        if lnk_seg[1] < lnk_seg[3] or lnk_seg[1] != (lnk_seg[3] + 0x3fff) & ~0x3fff or lnk_seg[2] + lnk_seg[3] != len(raw):
+            raise RuntimeError(f'Unexpected __LINKEDIT size: {lnk_seg} vs file length {len(raw):#x}')
+        data_seg = by_name['__DATA'][1:7]
+        exv_vmaddr, exv_vmsize, exv_fileoff, exv_filesize, exv_maxprot, exv_initprot = exv_seg
+        if exv_vmaddr % 0x4000 or exv_fileoff % 0x4000 or exv_vmsize % 0x4000 or not (0 < exv_vmsize <= 0x6a08000):
+            raise RuntimeError(f'__EXVCAVE alignment/size out of range: {exv_seg}')
+        if exv_maxprot != 5 or exv_initprot != 5:
+            raise RuntimeError(f'__EXVCAVE protections are not r-x: {exv_seg}')
+        if exv_vmaddr != data_seg[0] + data_seg[1] or exv_fileoff != data_seg[2] + data_seg[3]:
+            raise RuntimeError(f'__EXVCAVE does not follow __DATA: {exv_seg} vs __DATA {data_seg}')
+        if lnk_seg[0] != exv_vmaddr + exv_vmsize or lnk_seg[2] != exv_fileoff + exv_filesize:
+            raise RuntimeError(f'__LINKEDIT does not follow __EXVCAVE: {lnk_seg} vs {exv_seg}')
+    else:
+        if report.get('exvcave') is not None:
+            raise RuntimeError(f"Expected exvcave=None in inline mode, got {report.get('exvcave')!r}")
+        if '__EXVCAVE' in seg_names:
+            raise RuntimeError('Unexpected __EXVCAVE segment in inline mode')
+
+
+def _require_ko_fonts():
+    for font in (KO_UI_FONT, KO_GAME_FONT):
+        if not font.is_file():
+            raise FileNotFoundError(f'Missing Korean font required for iOS stage: {font}')
+        if font.stat().st_size < 1024 * 1024:
+            raise RuntimeError(f'Korean font too small (expected at least 1048576 bytes): {font} ({font.stat().st_size} bytes)')
+        with font.open('rb') as f:
+            magic = f.read(4)
+        if magic not in (b'\x00\x01\x00\x00', b'OTTO', b'true'):
+            raise RuntimeError(f'Invalid Korean font magic (expected TrueType/OpenType): {font} ({magic!r})')
+
+
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def build_stage(profile, engine_url, bundle_id, manifest_url=None, assets_prefix=None, allow_lan_engine=False):
     _validate_engine_url(engine_url, allow_lan_engine=allow_lan_engine)
+    _require_ko_fonts()
     if STAGE_DIR.exists():
         shutil.rmtree(STAGE_DIR)
     STAGE_DIR.mkdir(parents=True)
@@ -272,16 +424,17 @@ def build_stage(profile, engine_url, bundle_id, manifest_url=None, assets_prefix
 
     fonts_dir = STAGE_DIR / 'fonts'
     fonts_dir.mkdir()
-    if KO_UI_FONT.is_file():
-        shutil.copy2(KO_UI_FONT, fonts_dir / 'TT_RodinCattleya-B.ttf')
-    if KO_GAME_FONT.is_file():
-        shutil.copy2(KO_GAME_FONT, fonts_dir / 'FOT-SkipStd-E.otf')
+    shutil.copy2(KO_UI_FONT, fonts_dir / 'TT_RodinCattleya-B.ttf')
+    shutil.copy2(KO_GAME_FONT, fonts_dir / 'FOT-SkipStd-E.otf')
 
     cpk_dir = STAGE_DIR / 'cpk'
     cpk_dir.mkdir()
     for name in ('common.cpk', 'resources.cpk', 'layout.cpk', 'spritestudio.cpk'):
         src = KO_UI_DIR / name
         if src.is_file():
+            if name == 'layout.cpk':
+                import apply_ko_ui as _ko_ui
+                _ko_ui.check_battle_common_layout_cpk(src)
             shutil.copy2(src, cpk_dir / name)
 
     seed_dir = STAGE_DIR / 'exvius_seed'
@@ -307,7 +460,7 @@ def build_stage(profile, engine_url, bundle_id, manifest_url=None, assets_prefix
     gen_dst.mkdir(parents=True)
     only_stems = set(CORE_STEMS) if profile == 'core' else None
     srcs, hdrs = select_shim_sources(only_stems)
-    for f in [*srcs, *hdrs, IOS_RUNTIME_M, IOS_UPDATER_M, IOS_PYTHON_M, IOS_ACCOUNT_M]:
+    for f in [*srcs, *hdrs, IOS_RUNTIME_M, IOS_UPDATER_M, IOS_PYTHON_M, IOS_ACCOUNT_M, SPEED_BTN_ASSETS_H]:
         shutil.copy2(f, src_dst / f.name)
     shutil.copy2(IOS_PATCH_OUT / 'gen/exvkr_table.c', src_dst / 'exvkr_table.c')
     for hf in (IOS_PATCH_OUT / 'gen').glob('*.h'):
@@ -416,9 +569,10 @@ def stream_dir_to_mac(local_dir, remote_dir):
         raise RuntimeError(f'Transfer failed: tar={rc_tar} ssh={rc_ssh}')
 
 
-def main():
+def _main_impl():
     ap = argparse.ArgumentParser()
     ap.add_argument('--profile', choices=('core', 'full'), default='full')
+    ap.add_argument('--cave-mode', choices=('inline', 'segment'), default='segment')
     ap.add_argument('--udid', default=DEFAULT_UDID)
     ap.add_argument('--engine-url', default=DEFAULT_ENGINE_URL)
     ap.add_argument('--allow-lan-engine', action='store_true',
@@ -435,7 +589,12 @@ def main():
 
     _validate_engine_url(args.engine_url, allow_lan_engine=args.allow_lan_engine)
 
-    run([sys.executable, '-I', ROOT / 'build/ios/patch_ios_binary.py', '--profile', args.profile])
+    t0 = time.time_ns()
+    _only_stems = set(CORE_STEMS) if args.profile == 'core' else None
+    if args.cave_mode == 'inline' and (_only_stems is None or 'jp_label_marquee' in _only_stems):
+        raise RuntimeError('jp_label_marquee is not supported in inline cave mode; use --cave-mode segment')
+    run([sys.executable, '-I', ROOT / 'build/ios/patch_ios_binary.py', '--profile', args.profile, '--cave-mode', args.cave_mode])
+    _verify_ios_patch_output(t0, args.profile, args.cave_mode)
 
     build_stage(args.profile, args.engine_url, args.bundle_id, args.manifest_url, args.assets_prefix,
                 allow_lan_engine=args.allow_lan_engine)
@@ -479,17 +638,54 @@ def main():
 </dict>
 </plist>'''
 
+    ko_ui_font_sha = _sha256_file(KO_UI_FONT)
+    ko_game_font_sha = _sha256_file(KO_GAME_FONT)
+    font_gate_lines = [
+        f'for FONT_SPEC in "TT_RodinCattleya-B.ttf:{ko_ui_font_sha}" "FOT-SkipStd-E.otf:{ko_game_font_sha}"; do',
+        '    FONT_NAME=${FONT_SPEC%%:*}',
+        '    FONT_SHA=${FONT_SPEC##*:}',
+        '    FONT_FILE="$APP/$FONT_NAME"',
+        '    if [ ! -f "$FONT_FILE" ]; then echo "ERROR: missing Korean font in app: $FONT_FILE (expected sha256 $FONT_SHA)" >&2; exit 1; fi',
+        '    if command -v shasum >/dev/null 2>&1; then FONT_ACTUAL=$(shasum -a 256 "$FONT_FILE" | awk \'{print $1}\') || { echo "ERROR: cannot hash Korean font: $FONT_FILE" >&2; exit 1; }; else FONT_ACTUAL=$(sha256sum "$FONT_FILE" | awk \'{print $1}\') || { echo "ERROR: cannot hash Korean font: $FONT_FILE" >&2; exit 1; }; fi',
+        '    if [ "$FONT_ACTUAL" != "$FONT_SHA" ]; then echo "ERROR: Korean font sha256 mismatch: $FONT_FILE (expected $FONT_SHA, got $FONT_ACTUAL)" >&2; exit 1; fi',
+        'done',
+    ]
+    font_gate_text = '\n'.join(font_gate_lines)
     sign_lines = [
         '#!/usr/bin/env bash',
         'set -euo pipefail',
         'WORK=~/ffbe_ios_build',
         'APP="$WORK/Payload/FF EXVIUS.app"',
         'if [ -f "$HOME/.ffbe_keychain_pass" ]; then security unlock-keychain -p "$(cat "$HOME/.ffbe_keychain_pass")" "$HOME/Library/Keychains/login.keychain-db"; fi',
+        *font_gate_lines,
         f'find "$APP/Frameworks" -maxdepth 1 -name "*.dylib" -print0 | xargs -0 -I{{}} codesign -f -s {CERT_HASH} "{{}}"',
         f'find "$APP/Frameworks" -maxdepth 1 -name "*.framework" -print0 | xargs -0 -I{{}} codesign -f -s {CERT_HASH} "{{}}"',
         f'codesign -f -s {CERT_HASH} --entitlements "$WORK/entitlements.plist" "$APP"',
         'codesign -vvv --strict "$APP"',
         'echo "CODESIGN_OK"',
+        'codesign -dvvv "$APP/FF EXVIUS" 2>&1 || true',
+        'otool -l "$APP/FF EXVIUS" | grep -A 8 -E "segname __EXVCAVE|segname __LINKEDIT|LC_CODE_SIGNATURE" || true',
+        'python3 - "$APP/FF EXVIUS" <<\'PYEOF\' || true\n'
+        'import struct, sys\n'
+        'raw = open(sys.argv[1], "rb").read()\n'
+        'n = struct.unpack_from("<I", raw, 16)[0]\n'
+        'o = 32\n'
+        'sig = None\n'
+        'for _ in range(n):\n'
+        '    c, sz = struct.unpack_from("<II", raw, o)\n'
+        '    if c == 0x1d:\n'
+        '        sig = struct.unpack_from("<II", raw, o + 8)\n'
+        '    o += sz\n'
+        'if sig:\n'
+        '    cnt = struct.unpack_from(">I", raw, sig[0] + 8)[0]\n'
+        '    for i in range(cnt):\n'
+        '        t, of = struct.unpack_from(">II", raw, sig[0] + 12 + i * 8)\n'
+        '        cd = sig[0] + of\n'
+        '        cm, _, ver, flg, _, _, _, ncs, clim, _, _, _, psz = struct.unpack_from(">IIIIIIIIIBBBB", raw, cd)\n'
+        '        if cm == 0xfade0c02:\n'
+        '            eb, el, ef = struct.unpack_from(">QQQ", raw, cd + 64) if ver >= 0x20400 else (0, 0, 0)\n'
+        '            print(f"CD slot={t:#x} ver={ver:#x} flags={flg:#x} page={1 << psz} slots={ncs} limit={clim:#x} execSeg={eb:#x}..{el:#x} eflags={ef:#x}")\n'
+        'PYEOF',
         f'xcrun devicectl device install app --device {args.udid} "$APP"',
     ]
     if not args.no_launch:
@@ -614,6 +810,7 @@ otool -L "$APP/Frameworks/libexvkr_ios.dylib"
 
 echo "--- otool -L FF EXVIUS (tail) ---"
 otool -L "$APP/FF EXVIUS" | tail -n 5
+{font_gate_text}
 {package_block}
 cp "{PROFILE_PATH}" "$APP/embedded.mobileprovision"
 cat <<'EOF' > "$WORK/entitlements.plist"
@@ -643,6 +840,14 @@ chmod +x "$WORK/sign_and_launch.sh"
         print(f'Packaged IPA: {local_ipa} ({local_ipa.stat().st_size:,} bytes, sha256={digest.hexdigest()})',
               flush=True)
     print('iOS build complete!')
+
+
+def main():
+    try:
+        _main_impl()
+    except (ValueError, RuntimeError, FileNotFoundError, UnicodeDecodeError, json.JSONDecodeError, subprocess.CalledProcessError, OSError) as e:
+        print(f'ERROR: {e}', file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == '__main__':

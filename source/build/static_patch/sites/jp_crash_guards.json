@@ -232,5 +232,28 @@
     "offset": "0x19267b8",
     "kind": "replace",
     "expect": "0xf9400008"
+  },
+  {
+    "handler": "crash_guard_battle_bg_sprite_tex",
+    "symbol": "_ZN12BattleBgUtil17setBattleBgSpriteEPN7cocos2d9Texture2DEiffiRKNS0_4Vec2E",
+    "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_ss_cell_add_texture",
+    "offset": "0x15c2634",
+    "kind": "attach",
+    "expect": "0xf90007f4"
+  },
+  {
+    "handler": "crash_guard_battle_bg_effect_tex",
+    "offset": "0x1434348",
+    "kind": "attach",
+    "expect": "0xb40004c9"
+  },
+  {
+    "handler": "crash_guard_battle_bg_set_tex",
+    "offset": "0x1446c20",
+    "kind": "attach",
+    "expect": "0xaa0003f6"
   }
 ]

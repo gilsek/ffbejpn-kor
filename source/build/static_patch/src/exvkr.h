@@ -66,6 +66,8 @@ void jp_crash_dump_init(void);
 void exvkr_call_orig_abs(exvkr_ctx *c, uintptr_t fn);
 #define exvkr_call_orig(c, handler) exvkr_call_orig_abs((c), exvkr_base() + EXVKR_ORIG_##handler)
 
+void exvkr_call_sret1(uintptr_t fn, void *self, void *out);
+void exvkr_call_orig_stack3(exvkr_ctx *c, uintptr_t fn, uint64_t a0, uint64_t a1, uint64_t a2);
 void exvkr_call_orig_stack1(exvkr_ctx *c, uintptr_t fn, uint64_t stack_arg0);
 #define exvkr_call_orig_stack1_m(c, handler, arg0) \
   exvkr_call_orig_stack1((c), exvkr_base() + EXVKR_ORIG_##handler, (arg0))
@@ -76,6 +78,7 @@ void *exvkr_sym(const char *mangled);
 #define exvkr_orig_fn(handler) ((void *)(exvkr_base() + EXVKR_ORIG_##handler))
 
 int exvkr_qol_btalk_active(void);
+int exvkr_marquee_enabled(void);
 
 int exvkr_is_dev(void);
 const char *exvkr_ffbe_dir(void);
@@ -106,8 +109,10 @@ double exvkr_json_num(const exvkr_json *j, double dflt);
 const char *exvkr_json_str(const exvkr_json *j, const char *dflt);
 
 extern volatile int exvkr_in_gacha_subheader;
+extern volatile int exvkr_in_talk_script;
 const char *exvkr_icon_fallback(const char *name);
 int exvkr_battle_speed_mult(void);
+int exvkr_battle_speed_touched(void);
 void exvkr_battle_speed_set_mult(int mult);
 
 void exvkr_note_missing_asset(const char *rel);

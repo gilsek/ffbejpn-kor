@@ -29,6 +29,12 @@ D1_GUARDS = {
     'crash_guard_area_map_mission': ('symbol', '_ZN20ReadyForMissionScene16isEnabledAreaMapEv', 'replace'),
     'crash_guard_party_get_count': ('symbol', '_ZN17BasePartyInfoList8getCountEv', 'replace'),
     'crash_guard_shop_exchange_currency_item': ('offset', '0x19273d8', 'replace'),
+    'crash_guard_battle_bg_sprite_tex': ('symbol',
+                                        '_ZN12BattleBgUtil17setBattleBgSpriteEPN7cocos2d9Texture2DEiffiRKNS0_4Vec2E',
+                                        'replace'),
+    'crash_guard_ss_cell_add_texture': ('offset', '0x15c2634', 'attach'),
+    'crash_guard_battle_bg_effect_tex': ('offset', '0x1434348', 'attach'),
+    'crash_guard_battle_bg_set_tex': ('offset', '0x1446c20', 'attach'),
 }
 
 
@@ -296,9 +302,118 @@ def test_shop_exchange_currency_guard_matches_android_and_ios():
         assert c_and_macro in c_text
         assert c_ios_macro in c_text
 
+    core_stems = json.loads((ROOT / 'build/ios/core_stems.json').read_text(encoding='utf-8'))
+    assert 'jp_crash_guards' in core_stems
     for py_path in (ROOT / 'build/ios/patch_ios_binary.py', ROOT / 'build/ios/ios_offline_build.py'):
         py_text = py_path.read_text(encoding='utf-8')
-        assert "'jp_crash_guards'" in py_text
+        assert 'core_stems.json' in py_text
+        assert '_load_core_stems' in py_text
+
+
+def test_battle_bg_guards_match_android_and_ios():
+    data = _libgame()
+    elf, segs = _segments(data)
+    dynsym = {s.name: s['st_value'] for s in elf.get_section_by_name('.dynsym').iter_symbols()
+              if s['st_value'] and s['st_info']['type'] == 'STT_FUNC'}
+    binary = _ios_binary()
+    raw = binary.read_bytes() if binary.exists() else None
+    c_text = (SRC / 'jp_crash_guards.c').read_text(encoding='utf-8')
+    found = {site['handler']: site for _, site in _sites()}
+
+    sprite = found['crash_guard_battle_bg_sprite_tex']
+    assert sprite['kind'] == 'replace'
+    assert sprite['symbol'] == '_ZN12BattleBgUtil17setBattleBgSpriteEPN7cocos2d9Texture2DEiffiRKNS0_4Vec2E'
+    assert dynsym[sprite['symbol']] == 0x1446d6c
+    assert _read_word(data, segs, 0x1446d6c) == 0xd101c3ff
+    bl_word = _read_word(data, segs, 0x1446dc0)
+    assert _plt_call_symbol(elf, data, _bl_target(bl_word, 0x1446dc0)) == \
+        '_ZNK7cocos2d9Texture2D14getContentSizeEv'
+    assert _read_word(data, segs, 0x1446dc4) == 0x2d420fe1
+
+    add_tex = found['crash_guard_ss_cell_add_texture']
+    assert add_tex['kind'] == 'attach'
+    assert int(add_tex['offset'], 16) == 0x15c2634
+    assert int(add_tex['expect'], 16) == 0xf90007f4
+    assert _read_word(data, segs, 0x15c2608) == 0xaa0003f4
+    assert _read_word(data, segs, 0x15c260c) == 0xb5000140
+    assert _read_word(data, segs, 0x15c2634) == 0xf90007f4
+    retain_bl = _read_word(data, segs, 0x15c2660)
+    assert _plt_call_symbol(elf, data, _bl_target(retain_bl, 0x15c2660)) == '_ZN7cocos2d3Ref6retainEv'
+    assert _read_word(data, segs, 0x15c2664) == 0xa9432274
+
+    if raw is not None:
+        assert struct.unpack_from('<I', raw, 0x23d7cc)[0] == 0xd101c3ff
+        ios_bl = struct.unpack_from('<I', raw, 0x23d810)[0]
+        assert _bl_target(ios_bl, 0x100000000 + 0x23d810) == 0x100d3d454
+        assert struct.unpack_from('<I', raw, 0x7963b8)[0] == 0xaa0003f4
+        assert struct.unpack_from('<I', raw, 0x7963bc)[0] == 0xb5000140
+        assert struct.unpack_from('<I', raw, 0x7963e4)[0] == 0x91010260
+        assert struct.unpack_from('<I', raw, 0x7963e8)[0] == 0xaa1403e1
+
+    assert 'exvkr_h_crash_guard_battle_bg_sprite_tex' in c_text
+    assert 'exvkr_h_crash_guard_ss_cell_add_texture' in c_text
+    assert '_ZN7cocos2d9Texture2DC1Ev' in c_text
+    assert 'c->x[20]' in c_text
+
+    effect_tex = found['crash_guard_battle_bg_effect_tex']
+    assert effect_tex['kind'] == 'attach'
+    assert int(effect_tex['offset'], 16) == 0x1434348
+    assert int(effect_tex['expect'], 16) == 0xb40004c9
+    assert _read_word(data, segs, 0x1434288) == 0xaa0003f6
+    assert _read_word(data, segs, 0x1434348) == 0xb40004c9
+    assert _read_word(data, segs, 0x1434350) == 0xaa1603e0
+    eff_bl = _read_word(data, segs, 0x1434354)
+    assert _plt_call_symbol(elf, data, _bl_target(eff_bl, 0x1434354)) == \
+        '_ZNK7cocos2d9Texture2D14getContentSizeEv'
+
+    set_tex = found['crash_guard_battle_bg_set_tex']
+    assert set_tex['kind'] == 'attach'
+    assert int(set_tex['offset'], 16) == 0x1446c20
+    assert int(set_tex['expect'], 16) == 0xaa0003f6
+    assert dynsym['_ZN12BattleBgUtil11setBattleBgEiiffi'] == 0x1446bac
+    assert _read_word(data, segs, 0x1446bac) == 0xd10203ff
+    assert _bl_target(_read_word(data, segs, 0x1446c1c), 0x1446c1c) == 0x15a2794
+    assert _read_word(data, segs, 0x1446c20) == 0xaa0003f6
+    assert _read_word(data, segs, 0x1446c30) == 0xaa1603e0
+    set_bl = _read_word(data, segs, 0x1446c34)
+    assert _plt_call_symbol(elf, data, _bl_target(set_bl, 0x1446c34)) == \
+        '_ZNK7cocos2d9Texture2D14getContentSizeEv'
+    assert _read_word(data, segs, 0x1446c38) == 0x2d420fe1
+
+    if raw is not None:
+        assert struct.unpack_from('<I', raw, 0x1bdad0)[0] == 0xb40002e9
+        assert struct.unpack_from('<I', raw, 0x1bdad8)[0] == 0xaa1603e0
+        assert _bl_target(struct.unpack_from('<I', raw, 0x1bdadc)[0],
+                          0x100000000 + 0x1bdadc) == 0x100d3d454
+        assert struct.unpack_from('<I', raw, 0x23d6bc)[0] == 0xd10143ff
+        assert struct.unpack_from('<I', raw, 0x23d72c)[0] == 0xaa0003f6
+        assert _bl_target(struct.unpack_from('<I', raw, 0x23d748)[0],
+                          0x100000000 + 0x23d748) == 0x10023d7cc
+        assert struct.unpack_from('<I', raw, 0x23d770)[0] == 0xaa1603e0
+        assert _bl_target(struct.unpack_from('<I', raw, 0x23d774)[0],
+                          0x100000000 + 0x23d774) == 0x100d3d454
+        assert struct.unpack_from('<I', raw, 0xd3d2a4)[0] == 0xd10103ff
+        assert _bl_target(struct.unpack_from('<I', raw, 0xd3d2bc)[0],
+                          0x100000000 + 0xd3d2bc) == 0x100d53694
+        assert struct.unpack_from('<I', raw, 0xd3d2cc)[0] == 0xf802427f
+        assert struct.unpack_from('<I', raw, 0xd3d2d0)[0] == 0xf803427f
+        assert struct.unpack_from('<I', raw, 0xd3d2d4)[0] == 0xf802c27f
+        assert _bl_target(struct.unpack_from('<I', raw, 0xd3d2d8)[0],
+                          0x100000000 + 0xd3d2d8) == 0x100d3616c
+
+    assert 'exvkr_h_crash_guard_battle_bg_effect_tex' in c_text
+    assert 'exvkr_h_crash_guard_battle_bg_set_tex' in c_text
+    assert 'c->x[22]' in c_text
+    assert 'c->x[9]' in c_text
+    assert 'battle_bg dummy texture unavailable' in c_text
+
+    addr_map = json.loads(IOS_MAP.read_text(encoding='utf-8'))
+    ctor = addr_map['symbols']['_ZN7cocos2d9Texture2DC1Ev']
+    assert ctor['status'] == 'verified'
+    assert ctor['ios_va'] == '0x100d3d2a4'
+    assert ctor['ios_expect'] == '0xd10103ff'
+    match_text = (ROOT / 'build/ios/match_static_patch.py').read_text(encoding='utf-8')
+    assert "'_ZN7cocos2d9Texture2DC1Ev'" in match_text
 
 
 def test_ios_core_profile_cave_fits():
@@ -317,8 +432,12 @@ def test_ios_core_profile_cave_fits():
     sites, patches, skipped = pib.load_ios_targets(pib.CORE_STEMS, addr_map, raw, segs)
     assert any(s['handler'] == 'crash_guard_shop_exchange_currency_item' for s in sites)
     assert any(s['handler'] == 'crash_guard_shop_exchange_currency_layout' for s in sites)
+    for handler in ('crash_guard_battle_bg_sprite_tex', 'crash_guard_ss_cell_add_texture',
+                    'crash_guard_battle_bg_effect_tex', 'crash_guard_battle_bg_set_tex'):
+        assert any(s['handler'] == handler for s in sites), f'{handler} missing from iOS core sites'
     assert len(sites) >= 87
     _, cave_src = pib.cave_source(sites)
     assert 'stub_' in cave_src
-    assert len(sites) * 44 + 256 < pib.CAVE_MAX_SIZE
+    assert len(sites) * 44 + 256 < pib.EXVCAVE_SIZE
+    assert len(sites) * 44 + 256 < pib.INLINE_CAVE_MAX_SIZE
 

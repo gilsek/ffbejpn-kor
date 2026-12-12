@@ -21,7 +21,25 @@ import cpk_inplace  # noqa: E402
 
 SRC = ROOT / 'build/out/jp_offline/dec/assets/cpk'
 KO = ROOT / 'translations/ui-ko'
-OUT = ROOT / 'build/out/ko_ui'
+OUT = Path(os.environ['KO_UI_OUT']) if os.environ.get('KO_UI_OUT') else ROOT / 'build/out/ko_ui'
+SPEED_BTN_ASSETS = ROOT / 'build/speed_btn_assets'
+BATTLE_PLIST = 'image/battle/battle.plist'
+BATTLE_PNG = 'image/battle/battle.png'
+RELOAD_ICON_FRAMES = {
+    'battle_com_reload_btn1.png': 'reload_icon_btn1_s1.png',
+    'battle_com_reload_btn2.png': 'reload_icon_btn2_s1.png',
+}
+SPEED_FRAME_SOURCES = {
+    'battle_com_speed_x1_btn1.png': 'speed_x1_btn1_s1.png',
+    'battle_com_speed_x1_btn2.png': 'speed_x1_btn2_s1.png',
+    'battle_com_speed_x2_btn1.png': 'speed_x2_btn1_s1.png',
+    'battle_com_speed_x2_btn2.png': 'speed_x2_btn2_s1.png',
+    'battle_com_speed_x4_btn1.png': 'speed_x4_btn1_s1.png',
+    'battle_com_speed_x4_btn2.png': 'speed_x4_btn2_s1.png',
+}
+SPEED_FRAME_W = 82
+SPEED_FRAME_H = 80
+BATTLE_COMMON_LAYOUT = 'layout/battle/layout_battle_common.csv'
 COMMA = '‚'
 KEEP_JP = {
     'window_caption.png', 'window_section.png', 'window_line_under.png', 'element_bg.png', 'title_bg.png',
@@ -149,6 +167,76 @@ def frame_info(meta):
     return tuple(int(meta.get(k, 0)) for k in ('x', 'y', 'width', 'height')), False
 
 
+def patch_battle_reload(atlas_bytes: bytes, plist_bytes: bytes):
+    pl = plistlib.loads(plist_bytes)
+    atlas = Image.open(io.BytesIO(atlas_bytes)).convert('RGBA')
+    for frame, src_name in RELOAD_ICON_FRAMES.items():
+        meta = pl['frames'][frame]
+        (x, y, w, h), rotated = frame_info(meta)
+        assert not rotated, frame
+        icon = Image.open(SPEED_BTN_ASSETS / src_name).convert('RGBA')
+        assert icon.size == (81, 80), f'{src_name}: {icon.size}'
+        atlas.paste(Image.new('RGBA', (w, h), (0, 0, 0, 0)), (x, y))
+        atlas.paste(icon, (x, y))
+        meta['spriteSize'] = '{81,80}'
+        meta['spriteSourceSize'] = '{81,80}'
+        meta['textureRect'] = '{{%d,%d},{81,80}}' % (x, y)
+    buf = io.BytesIO()
+    atlas.save(buf, format='PNG')
+    return buf.getvalue(), plistlib.dumps(pl, fmt=plistlib.FMT_XML, sort_keys=False)
+
+
+def patch_battle_speed_frames(atlas_bytes: bytes, plist_bytes: bytes):
+    pl = plistlib.loads(plist_bytes)
+    atlas = Image.open(io.BytesIO(atlas_bytes)).convert('RGBA')
+    frames = pl['frames']
+    present = [name for name in SPEED_FRAME_SOURCES if name in frames]
+    assert not present or len(present) == len(SPEED_FRAME_SOURCES), f'partial speed frames: {present}'
+    if present:
+        for name, src_name in SPEED_FRAME_SOURCES.items():
+            meta = frames[name]
+            (x, y, w, h), rotated = frame_info(meta)
+            assert not rotated, name
+            assert (w, h) == (SPEED_FRAME_W, SPEED_FRAME_H), f'{name}: {(w, h)}'
+            icon = Image.open(SPEED_BTN_ASSETS / src_name).convert('RGBA')
+            assert icon.size == (SPEED_FRAME_W, SPEED_FRAME_H), f'{src_name}: {icon.size}'
+            atlas.paste(Image.new('RGBA', (w, h), (0, 0, 0, 0)), (x, y))
+            atlas.paste(icon, (x, y))
+    else:
+        w, h = atlas.size
+        grown = Image.new('RGBA', (w, h + SPEED_FRAME_H), (0, 0, 0, 0))
+        grown.paste(atlas, (0, 0))
+        template = dict(frames['battle_com_reload_btn1.png'])
+        for index, (name, src_name) in enumerate(SPEED_FRAME_SOURCES.items()):
+            icon = Image.open(SPEED_BTN_ASSETS / src_name).convert('RGBA')
+            assert icon.size == (SPEED_FRAME_W, SPEED_FRAME_H), f'{src_name}: {icon.size}'
+            x = index * SPEED_FRAME_W
+            assert x + SPEED_FRAME_W <= w, name
+            grown.paste(icon, (x, h))
+            meta = dict(template)
+            meta['aliases'] = []
+            meta['spriteOffset'] = '{0,0}'
+            meta['spriteSize'] = '{%d,%d}' % (SPEED_FRAME_W, SPEED_FRAME_H)
+            meta['spriteSourceSize'] = '{%d,%d}' % (SPEED_FRAME_W, SPEED_FRAME_H)
+            meta['textureRect'] = '{{%d,%d},{%d,%d}}' % (x, h, SPEED_FRAME_W, SPEED_FRAME_H)
+            meta['textureRotated'] = False
+            frames[name] = meta
+        atlas = grown
+        pl['metadata']['size'] = '{%d,%d}' % (w, h + SPEED_FRAME_H)
+    buf = io.BytesIO()
+    atlas.save(buf, format='PNG')
+    return buf.getvalue(), plistlib.dumps(pl, fmt=plistlib.FMT_XML, sort_keys=False)
+
+
+def check_battle_common_layout_cpk(path):
+    c = cpk.Cpk.load_bytes(Path(path).read_bytes(), encoding='cp932')
+    by = {i.full_path: i for i in c.file_infos()}
+    assert BATTLE_COMMON_LAYOUT in by, f'missing {BATTLE_COMMON_LAYOUT} in {path}'
+    text = c.file_bytes(by[BATTLE_COMMON_LAYOUT].toc_index).decode('utf-8-sig')
+    assert '316,880,81,80,0,reset_btn,battle_com_reset_btn1.png,' in text, \
+        f'stale reset_btn row in {path}; rerun apply_ko_ui.py'
+
+
 def patch_atlas(atlas: Image.Image, frames: dict, sprites: dict, report_list):
     atlas = atlas.convert('RGBA')
     for name, path in sprites.items():
@@ -237,6 +325,15 @@ def main():
             buf = io.BytesIO(); new.save(buf, format='PNG')
             replace[png_path] = buf.getvalue()
             report['sprites_patched'][png_path] = len(sprites)
+        if cname == 'resources' and os.environ.get('KO_UI_ONLY') not in ('text', 'sprites'):
+            png_bytes = replace.get(BATTLE_PNG) or c.file_bytes(by_path[BATTLE_PNG].toc_index)
+            new_png, new_plist = patch_battle_reload(
+                png_bytes, c.file_bytes(by_path[BATTLE_PLIST].toc_index))
+            new_png, new_plist = patch_battle_speed_frames(new_png, new_plist)
+            replace[BATTLE_PNG] = new_png
+            replace[BATTLE_PLIST] = new_plist
+            report['battle_reload_icon'] = 'patched'
+            report['battle_speed_frames'] = 'patched'
         if cname == 'common':
             for info in infos:
                 if info.filename in ('text_ja.csv', 'text_en.csv'):
@@ -287,6 +384,9 @@ def main():
             assert rel in layout_by, f'missing {rel} in {layout_src}'
             layout_replace[rel] = patch_shop_top_btn_layout(
                 layout_cpk.file_bytes(layout_by[rel].toc_index), rel)
+        assert BATTLE_COMMON_LAYOUT in layout_by, f'missing {BATTLE_COMMON_LAYOUT} in {layout_src}'
+        layout_replace[BATTLE_COMMON_LAYOUT] = patch_battle_common_layout(
+            layout_cpk.file_bytes(layout_by[BATTLE_COMMON_LAYOUT].toc_index))
         new_layout = cpk_inplace.patch(layout_raw, layout_replace)
         layout_out = OUT / 'layout.cpk'
         layout_out.write_bytes(new_layout)
@@ -294,6 +394,7 @@ def main():
         report['store_item_layout'] = 'patched'
         report['gacha_pay_role_layout'] = 'patched'
         report['shop_top_btn_layout'] = 'patched'
+        report['battle_common_layout'] = 'patched'
         print('layout ->', layout_out, layout_out.stat().st_size,
               f'bytes; {len(layout_replace)} files replaced')
 
@@ -340,11 +441,21 @@ def patch_download_layout(raw: bytes) -> bytes:
     return bom + text.encode('utf-8')
 
 
+def patch_battle_common_layout(raw: bytes) -> bytes:
+    bom = b'\xef\xbb\xbf' if raw.startswith(b'\xef\xbb\xbf') else b''
+    text = raw[len(bom):].decode('utf-8')
+    old = '313,880,164,80,0,reset_btn,battle_com_reset_btn1.png,'
+    new = '316,880,81,80,0,reset_btn,battle_com_reset_btn1.png,'
+    assert text.count(old) == 1, f'reset_btn row count != 1 in {BATTLE_COMMON_LAYOUT}'
+    text = text.replace(old, new, 1)
+    return bom + text.encode('utf-8')
+
+
 def patch_store_item_layout(raw: bytes) -> bytes:
     bom = b'\xef\xbb\xbf' if raw.startswith(b'\xef\xbb\xbf') else b''
     text = raw[len(bom):].decode('utf-8')
     old = '128,99,162,20,18,town_store_item_list_name,,'
-    new = '128,99,236,20,18,town_store_item_list_name,,'
+    new = '128,99,200,20,18,town_store_item_list_name,,'
     assert old in text, f'missing {old!r} in layout_town_store_item_list.csv'
     text = text.replace(old, new, 1)
     return bom + text.encode('utf-8')

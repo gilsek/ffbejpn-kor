@@ -1,0 +1,17 @@
+[
+  {"handler": "marquee_create", "offset": "0x1548aa8", "expect": "0xd102c3ff", "kind": "attach"},
+  {"handler": "marquee_fixsize1", "offset": "0x1549554", "expect": "0xd10183ff", "kind": "attach"},
+  {"handler": "marquee_fixsize2", "offset": "0x1549510", "expect": "0x97ee3ef0", "kind": "attach"},
+  {"handler": "marquee_revised_lines", "offset": "0x1548c84", "expect": "0xd10343ff", "kind": "replace"},
+  {"handler": "marquee_revised_width", "offset": "0x15499b0", "expect": "0xd10343ff", "kind": "replace"},
+  {"handler": "marquee_revised_size", "offset": "0x15495d4", "expect": "0xd10383ff", "kind": "replace"},
+  {"handler": "marquee_single_line", "offset": "0x1549bf4", "expect": "0xd10243ff", "kind": "replace"},
+  {"handler": "marquee_draw2", "offset": "0x1482a74", "expect": "0x6dba23e9", "kind": "replace"},
+  {"handler": "marquee_init_string", "offset": "0x14826f0", "expect": "0x6db82beb", "kind": "replace"},
+  {"handler": "marquee_init_color", "offset": "0x1482874", "expect": "0x6db82beb", "kind": "replace"},
+  {"handler": "marquee_change_string", "offset": "0x14c4994", "expect": "0xfc1b0fe8", "kind": "replace"},
+  {"handler": "marquee_dtor", "offset": "0x14c4648", "expect": "0xf81d0ff5", "kind": "attach"},
+  {"handler": "marquee_slide_a", "offset": "0x149affc", "expect": "0xd10203ff", "kind": "attach"},
+  {"handler": "marquee_slide_b", "offset": "0x149b274", "expect": "0xd10203ff", "kind": "attach"},
+  {"handler": "marquee_set_position", "offset": "0x14c512c", "expect": "0xfc1b0fea", "kind": "replace"}
+]
