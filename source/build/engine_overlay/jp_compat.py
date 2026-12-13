@@ -1414,17 +1414,21 @@ _DRAGON_KING_SCENARIO_DROPS = tuple(
     for i in range(1, 8)
 )
 _DRAGON_KING_CARRY_WATCH = ('106210100', '106000100', '106100100')
+_SIX_REALMS_MIDS = ('11720101', '11720201', '11720301', '11720401', '11720501', '11720601')
+_SIX_REALMS_MID_SET = frozenset(_SIX_REALMS_MIDS)
+_SIX_REALMS_TEMPLE_MIDS = ('11720701', '11720702', '11720703')
+_SIX_REALMS_ALL_MIDS = frozenset(_SIX_REALMS_MIDS + _SIX_REALMS_TEMPLE_MIDS)
 
 _BLUE_ORB_EXPLORATION_MIDS = frozenset((
     '15999902', '21010101', '21010102', '21010103', '21010104', '21010202',
 ))
 
 
-def _scenario_drop_row(ja07xgLF: str, battle_group: str, monster_id: str, drop_csv: str) -> dict:
+def _scenario_drop_row(ja07xgLF: str, battle_group: str, monster_id: str, drop_csv: str, order: str = '1') -> dict:
     return {
         'ja07xgLF': ja07xgLF,
         '2fY1IomW': battle_group,
-        'Z0EN6jSh': '1',
+        'Z0EN6jSh': str(order),
         'xqartN26': monster_id,
         '6Yc4RkdM': '1',
         '9BetM2Ds': drop_csv,
@@ -3402,7 +3406,7 @@ def _mission_multi_scene_resources(mission_id: str) -> tuple[list[dict], bool]:
         ext_by_mid = {}
         for erow in (_load_ndjson('F_MAP_EXT_RESOURCE_MST.ndjson').get('__rows__') or ()):
             if isinstance(erow, dict) and str(erow.get('Lxj5u3WB')) == '1' and erow.get('6uIYE15X'):
-                ext_by_mid[str(erow['6uIYE15X'])] = erow
+                ext_by_mid.setdefault(str(erow['6uIYE15X']), []).append(erow)
         _MISSION_MULTI_RES_CACHE = (missions, dungeons, ext_by_mid)
     missions, dungeons, ext_by_mid = _MISSION_MULTI_RES_CACHE
 
@@ -3436,9 +3440,77 @@ def _mission_multi_scene_resources(mission_id: str) -> tuple[list[dict], bool]:
                         'pJ56sAEo': res.get('pJ56sAEo') or '',
                     })
         return rows, False
+    if mid in _SIX_REALMS_ALL_MIDS:
+        ext_rows = list(ext_by_mid.get(mid) or [])
+        general_rows = [r for r in ext_rows if str(r.get('a3u6d1re') or '0') in ('', '0')]
+        cond_rows = [r for r in ext_rows if str(r.get('a3u6d1re') or '') not in ('', '0')]
+        drow = dungeons.get(str(mrow.get('U9iHsau3') or '')) or {}
+        own_maps, _, _ = _resolve_assets(str(drow.get('q4f9IdMs') or '').split(','), resources)
+        if mid in _SIX_REALMS_TEMPLE_MIDS:
+            if not ext_rows or not own_maps:
+                return [], False
+            temple_rids = []
+            for erow2 in ext_rows:
+                temple_rids.extend(str(erow2.get('Y4PER0gB') or '').split(','))
+            temple_rids.extend(str(mrow.get('q4f9IdMs') or '').split(','))
+            _, temple_scenes, temple_common = _resolve_assets(temple_rids, resources)
+            if not temple_scenes:
+                return [], False
+            temple_group = [own_maps[0]] + temple_scenes + temple_common
+            return [
+                {
+                    '6uIYE15X': mid,
+                    '0G7J2vfD': '0',
+                    'dX0SkK3j': str(res.get('dX0SkK3j') or ''),
+                    'pJ56sAEo': res.get('pJ56sAEo') or '',
+                }
+                for res in temple_group
+                if res.get('pJ56sAEo')
+            ], False
+        if not general_rows:
+            for sib_mid in _SIX_REALMS_MIDS:
+                sib_rows = ext_by_mid.get(sib_mid) or []
+                general_rows = [r for r in sib_rows if str(r.get('a3u6d1re') or '0') in ('', '0')]
+                if general_rows:
+                    break
+        if not general_rows or not own_maps:
+            return [], False
+        general_rids = []
+        for grow in general_rows:
+            general_rids.extend(str(grow.get('Y4PER0gB') or '').split(','))
+        maps, scenes, _ = _resolve_assets(general_rids, resources)
+        start = int(mid[4:6]) - 1
+        if len(maps) != len(scenes) or start >= len(maps) or maps[start].get('pJ56sAEo') != own_maps[0].get('pJ56sAEo'):
+            return [], False
+        _, _, common = _resolve_assets(str(mrow.get('q4f9IdMs') or '').split(','), resources)
+        cond_rids = []
+        for crow in cond_rows:
+            cond_rids.extend(str(crow.get('Y4PER0gB') or '').split(','))
+        _, cond_scenes, cond_common = _resolve_assets(cond_rids, resources)
+        pair_count = len(maps)
+        groups = []
+        for progress in range(pair_count):
+            pair_idx = (start + progress) % pair_count
+            group = [maps[pair_idx], scenes[pair_idx]] + common
+            if progress == 0 and (cond_scenes or cond_common):
+                group = group + cond_scenes + cond_common
+            groups.append(group)
+        groups.append(groups[0])
+        sr_rows = []
+        for progress, group in enumerate(groups):
+            for res in group:
+                if res.get('pJ56sAEo'):
+                    sr_rows.append({
+                        '6uIYE15X': mid,
+                        '0G7J2vfD': str(progress),
+                        'dX0SkK3j': str(res.get('dX0SkK3j') or ''),
+                        'pJ56sAEo': res.get('pJ56sAEo') or '',
+                    })
+        return sr_rows, False
+    extra_ext_rows = ext_by_mid.get(mid) or []
     gqr = str(mrow.get('gQR24kST') or '')
     y4v = str(mrow.get('Y4VoF8yu') or '')
-    erow = ext_by_mid.get(mid)
+    erow = extra_ext_rows[-1] if extra_ext_rows else None
 
     if erow is not None and (mid in _CUTSCENE_EXPLORATION_MIDS or y4v == '1'):
         ext_rids = [rid.strip() for rid in str(erow.get('Y4PER0gB') or '').split(',') if rid.strip()]
@@ -3488,7 +3560,7 @@ def install_map_event_resources(server):
         rows = _map_event_resources(str(mid)) if not has_real_res else []
         if not rows:
             m_rows, is_story_only = _mission_multi_scene_resources(str(mid))
-            if m_rows and (not has_real_res or is_story_only or str(mid) in _DRAGON_KING_MID_SET):
+            if m_rows and (not has_real_res or is_story_only or str(mid) in _DRAGON_KING_MID_SET or str(mid) in _SIX_REALMS_ALL_MIDS):
                 rows = m_rows
         if rows:
             out = dict(out)
@@ -3636,6 +3708,17 @@ def exploration_pool(mid):
         if dk_med:
             dk_pool = [g for g in dk_pool if top[g] <= 5 * dk_med]
         return dk_pool, 'dragon king shared pool'
+    if mid in _SIX_REALMS_MID_SET:
+        sr_dun = mid[:6]
+        sr_pool = sorted(
+            g for g in top
+            if g.startswith(sr_dun) and len(g) == 9
+            and g not in bosses and g not in scen_all and g not in boss_only
+        )
+        sr_med = _median(top[g] for g in sr_pool)
+        if sr_med:
+            sr_pool = [g for g in sr_pool if top[g] <= 5 * sr_med]
+        return sr_pool, 'six realms own dungeon pool'
     pool = sorted(
         g for g in top
         if g.startswith(mid) and len(g) in (len(mid) + 1, len(mid) + 2)
@@ -3731,6 +3814,86 @@ def _monster_parts_drops():
                     drops[(c[idx_mon].strip(), c[idx_parts].strip() or '1')] = tuple(valid)
         _PARTS_DROPS = drops
     return _PARTS_DROPS
+
+
+_BATTLE_GROUP_SLOTS = None
+_SIX_REALMS_DROPS_CACHE = None
+
+
+def _battle_group_slots():
+    global _BATTLE_GROUP_SLOTS
+    if _BATTLE_GROUP_SLOTS is None:
+        import json as _json, os
+        slots = {}
+        tsv_path = os.path.join(_content(), 'battle', 'F_BATTLE_GROUP_MST.tsv')
+        idx_group, idx_mon, idx_order = 0, 1, 3
+        with open(tsv_path, encoding='utf-8') as fh:
+            first = fh.readline()
+            if first.startswith(chr(35)):
+                try:
+                    meta = _json.loads(first.lstrip(chr(35) + ' ').strip())
+                    fields = meta.get('fields') or []
+                    if '2fY1IomW' in fields and 'xqartN26' in fields and 'Z0EN6jSh' in fields:
+                        idx_group = fields.index('2fY1IomW')
+                        idx_mon = fields.index('xqartN26')
+                        idx_order = fields.index('Z0EN6jSh')
+                except (ValueError, TypeError):
+                    pass
+            else:
+                fh.seek(0)
+            need = max(idx_group, idx_mon, idx_order)
+            for line in fh:
+                if not line or line.startswith(chr(35)):
+                    continue
+                c = line.rstrip('\r\n').split('\t')
+                if len(c) <= need:
+                    continue
+                grp = c[idx_group].strip()
+                mon = c[idx_mon].strip()
+                order = c[idx_order].strip() or '1'
+                if grp and mon:
+                    slots.setdefault(grp, []).append((order, mon))
+        for grp in slots:
+            slots[grp] = sorted(slots[grp], key=lambda it: (int(it[0]) if it[0].isdigit() else 0, it[1]))
+        _BATTLE_GROUP_SLOTS = slots
+    return _BATTLE_GROUP_SLOTS
+
+
+def _six_realms_scenario_drops():
+    global _SIX_REALMS_DROPS_CACHE
+    if _SIX_REALMS_DROPS_CACHE is not None:
+        return _SIX_REALMS_DROPS_CACHE
+    import ffbe_state as fs
+    scen_ids = set(_SIX_REALMS_MIDS) | {m[:-2] + '02' for m in _SIX_REALMS_MIDS}
+    pairs = []
+    seen_pairs = set()
+    replies = getattr(fs.State, 'replies', None) or {}
+    for row in (replies.get('29JRaDbd') or {}).get('YjHhvN65') or []:
+        if not isinstance(row, dict):
+            continue
+        scen = str(row.get('ja07xgLF') or '')
+        grp = str(row.get('2fY1IomW') or '')
+        if scen in scen_ids and grp and (scen, grp) not in seen_pairs:
+            seen_pairs.add((scen, grp))
+            pairs.append((scen, grp))
+    if not pairs:
+        fix = _exploration_fix().get('mission_scenario_groups') or {}
+        for realm_mid in _SIX_REALMS_MIDS:
+            for scen in (realm_mid, realm_mid[:-2] + '02'):
+                for grp in fix.get(realm_mid, ()):
+                    grp_s = str(grp)
+                    if (scen, grp_s) not in seen_pairs:
+                        seen_pairs.add((scen, grp_s))
+                        pairs.append((scen, grp_s))
+    slots = _battle_group_slots()
+    parts = _monster_parts_drops()
+    drops = []
+    for scen, grp in pairs:
+        for order, mon in slots.get(grp, ()):
+            drop_entries = parts.get((mon, '1')) or ()
+            drops.append(_scenario_drop_row(scen, grp, mon, ','.join(drop_entries), order))
+    _SIX_REALMS_DROPS_CACHE = tuple(drops)
+    return _SIX_REALMS_DROPS_CACHE
 
 
 def _roll_drop_entries(entries, rng):
@@ -3912,6 +4075,14 @@ def install_encount(server):
             if bc._FIELD_GROUP_BINDINGS is None:
                 bc._FIELD_GROUP_BINDINGS = {k: list(v) for k, v in bindings()['missions'].items()}
             have = bc._FIELD_GROUP_BINDINGS.setdefault(mid, [])
+            if mid in _SIX_REALMS_MID_SET:
+                own_bosses = {str(g) for g in scen_map.get(mid, ())}
+                realm_bosses = {
+                    str(g)
+                    for realm_mid in _SIX_REALMS_MIDS
+                    for g in scen_map.get(realm_mid, ())
+                }
+                have[:] = [g for g in have if str(g) not in realm_bosses or str(g) in own_bosses]
             mid_own = [
                 g for g in sorted(top)
                 if g.startswith(mid) and len(g) in (len(mid) + 1, len(mid) + 2)
@@ -3975,6 +4146,24 @@ def install_encount(server):
             added = [
                 dict(r) for r in _BLUE_ORB_SCENARIO_DROPS
                 if (r['ja07xgLF'], r['2fY1IomW']) not in seen
+            ]
+            if added:
+                out = dict(out)
+                out['JR7jZci2'] = existing + added
+        if reply_id in ('jnw49dUq', '29JRaDbd', 'BSq28mwY') and mid_s in _SIX_REALMS_MID_SET and isinstance(out, dict):
+            existing = list(out.get('JR7jZci2') or []) if isinstance(out.get('JR7jZci2'), list) else []
+            seen = {
+                (
+                    str(r.get('ja07xgLF') or ''),
+                    str(r.get('2fY1IomW') or ''),
+                    str(r.get('Z0EN6jSh') or ''),
+                    str(r.get('xqartN26') or ''),
+                )
+                for r in existing if isinstance(r, dict)
+            }
+            added = [
+                dict(r) for r in _six_realms_scenario_drops()
+                if (r['ja07xgLF'], r['2fY1IomW'], r['Z0EN6jSh'], r['xqartN26']) not in seen
             ]
             if added:
                 out = dict(out)
@@ -4867,12 +5056,25 @@ def install_stores(server):
     import exvius_gacha_select as gs
     from functools import lru_cache
 
+    DM_CURRENCY = '235018200'
+    DM_ANCHOR_STORE = '900225'
+    DM_PLACEHOLDER_STORES = frozenset((
+        '900179', '900180', '900191', '900192', '900193', '900194', '900195', '900196',
+        '900198', '900200', '900203', '900205', '900207', '900209', '900211', '900213',
+        '900224'))
+    DM_GUARD_STORES = frozenset(('900122', '900104', '900113', '900160'))
+
+    if getattr(sh._rows, '_jp_dm_union', False):
+        snapshot_rows = list(sh._rows._jp_dm_orig_rows('F_STORE_ITEM_MST'))
+    else:
+        snapshot_rows = list(sh._rows('F_STORE_ITEM_MST'))
+
     @lru_cache(maxsize=1)
     def merchants():
         medals = sh._table('F_MEDAL_EXCHANGE_MST', 'S21FT3L8')
         stores = sh._table('F_TOWN_STORE_MST', 'Z20mNDvL')
         currency = {}
-        for row in sh._rows('F_STORE_ITEM_MST'):
+        for row in snapshot_rows:
             sid = str(row.get('Z20mNDvL'))
             product = medals.get(str(row.get('6uIYE15X'))) if str(row.get('YWF08vZS')) == '50' else None
             if product and stores.get(sid, {}).get('kaG4xf3I') == '5':
@@ -4888,13 +5090,61 @@ def install_stores(server):
     @lru_cache(maxsize=1)
     def archived_store_schedules():
         fixed = {sid for _, sid in FIXED_STORES}
-        return [schedule(sid, sid) for sid in sorted(merchants(), key=int) if sid not in fixed]
+        return [schedule(sid, sid) for sid in sorted(merchants(), key=int)
+                if sid not in fixed and sid not in DM_PLACEHOLDER_STORES]
+
+    medals_for_union = sh._table('F_MEDAL_EXCHANGE_MST', 'S21FT3L8')
+    stores_for_union = sh._table('F_TOWN_STORE_MST', 'Z20mNDvL')
+    native_currency = {}
+    native_products = {}
+    for row in snapshot_rows:
+        if str(row.get('YWF08vZS')) != '50':
+            continue
+        sid = str(row.get('Z20mNDvL'))
+        product = medals_for_union.get(str(row.get('6uIYE15X')))
+        if product and stores_for_union.get(sid, {}).get('kaG4xf3I') == '5':
+            native_currency.setdefault(sid, str(product['ak2dhKm3']))
+            native_products.setdefault(sid, []).append(str(row.get('6uIYE15X')))
+    dm_completed = sorted((sid for sid, curr in native_currency.items()
+                           if curr == DM_CURRENCY and sid not in DM_GUARD_STORES
+                           and sid not in DM_PLACEHOLDER_STORES), key=int)
+    dm_universe = sorted((set(dm_completed) | set(DM_PLACEHOLDER_STORES)) - DM_GUARD_STORES, key=int)
+    dm_union = []
+    dm_seen = set()
+    for sid in dm_completed:
+        for pid in native_products.get(sid, []):
+            product = medals_for_union.get(pid)
+            if product and str(product.get('ak2dhKm3')) == DM_CURRENCY and pid not in dm_seen:
+                dm_seen.add(pid)
+                dm_union.append(pid)
+    dm_existing = {sid: set(native_products.get(sid, [])) for sid in dm_universe}
+
+    if not getattr(sh._rows, '_jp_dm_union', False):
+        orig_dm_rows = sh._rows
+
+        def _dm_union_rows(name):
+            rows = orig_dm_rows(name)
+            if name != 'F_STORE_ITEM_MST':
+                return rows
+            out = list(rows)
+            for sid in dm_universe:
+                for pid in dm_union:
+                    if pid not in dm_existing.get(sid, set()):
+                        out.append({'Z20mNDvL': sid, 'YWF08vZS': '50',
+                                    '6uIYE15X': pid, 'B4iVZ1CM': '0'})
+            return out
+
+        _dm_union_rows._jp_dm_union = True
+        _dm_union_rows._jp_dm_orig_rows = orig_dm_rows
+        sh._rows = _dm_union_rows
 
     @sh._action
     def variable_store_check(spec, req):
         out = sh._reply(spec)
         out['3VS1Bhmf'] = ([schedule(base, sid) for base, sid in FIXED_STORES if sid in merchants()]
-                           + [dict(r) for r in archived_store_schedules()])
+                           + [dict(r) for r in archived_store_schedules()]
+                           + [schedule(sid, DM_ANCHOR_STORE)
+                              for sid in sorted(DM_PLACEHOLDER_STORES, key=int)])
         return out
 
     def select_prism(spec, req):
@@ -7325,6 +7575,249 @@ def _dungeon_key_drop_table():
     return table
 
 
+_CHRONICLE_MASTER_CACHE = {}
+
+
+def _chronicle_master_data():
+    import json
+    import os
+    from player_state import MST_DIR, _load_ndjson
+
+    mst_dir = str(MST_DIR or '')
+    cached = _CHRONICLE_MASTER_CACHE.get(mst_dir)
+    if cached is not None:
+        return cached
+    dungeons = _load_ndjson('F_DUNGEON_MST.ndjson', 'U9iHsau3')
+    missions = _load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6')
+    items = _load_ndjson('F_ITEM_MST.ndjson', 'tL6G9egd')
+    open_missions_by_did = {}
+    for mid, mrow in missions.items():
+        if not isinstance(mrow, dict) or not str(mid).isdigit():
+            continue
+        if str(mrow.get('1C7GDEv4') or '') != '':
+            continue
+        did = str(mrow.get('U9iHsau3') or '')
+        if did:
+            open_missions_by_did.setdefault(did, []).append(str(mid))
+    challenges_by_mid = {}
+    chal_path = os.path.join(mst_dir, 'F_CHALLENGE_MST.ndjson')
+    if os.path.isfile(chal_path):
+        with open(chal_path, encoding='utf-8') as fh:
+            for line in fh:
+                if not line.strip():
+                    continue
+                crow = json.loads(line)
+                cmid = str(crow.get('qo3PECw6') or '')
+                if not cmid:
+                    continue
+                challenges_by_mid.setdefault(cmid, []).append({
+                    'id': str(crow.get('V36ygRYs') or ''),
+                    'condition': str(crow.get('Pzn5h0Ga') or ''),
+                    'rewards': str(crow.get('dX6cor8j') or ''),
+                })
+    demand_by_iid = {}
+    recipe_path = os.path.join(mst_dir, 'F_RECIPE_MST.ndjson')
+    if os.path.isfile(recipe_path):
+        with open(recipe_path, encoding='utf-8') as fh:
+            for line in fh:
+                if '23503' not in line:
+                    continue
+                rrow = json.loads(line)
+                for entry in str(rrow.get('HS7V6Ww1') or '').split(','):
+                    parts = entry.strip().split(':')
+                    if len(parts) >= 3 and parts[0] == '20' and parts[1].isdigit() and parts[2].isdigit():
+                        demand_by_iid[parts[1]] = demand_by_iid.get(parts[1], 0) + int(parts[2])
+    medal_table = {}
+    mission_ids = set()
+    for did, drow in dungeons.items():
+        if not isinstance(drow, dict):
+            continue
+        ki = str(drow.get('4TMf2Kjy') or '').strip()
+        if not ki:
+            continue
+        medal_iids = []
+        for entry in ki.split(','):
+            parts = entry.strip().split(':')
+            if len(parts) >= 2 and parts[0] == '20' and parts[1].startswith('23503'):
+                irow = items.get(parts[1])
+                if isinstance(irow, dict) and str(irow.get('9J6uRe8f') or '') == '99999':
+                    medal_iids.append(parts[1])
+        if not medal_iids:
+            continue
+        mids = open_missions_by_did.get(str(did), ())
+        if not mids:
+            continue
+        mission_ids.update(mids)
+        for medal_iid in medal_iids:
+            supply = 0
+            for cmid in mids:
+                for crow in challenges_by_mid.get(cmid, ()):
+                    for entry in str(crow.get('rewards') or '').split(','):
+                        parts = entry.strip().split(':')
+                        if len(parts) >= 3 and parts[0] == '20' and parts[1] == medal_iid and parts[2].isdigit():
+                            supply += int(parts[2])
+            shortfall = demand_by_iid.get(medal_iid, 0) - supply
+            if shortfall <= 0:
+                continue
+            top_count = min(100, (shortfall + 9) // 10)
+            for cmid in mids:
+                level = int(cmid[-2:])
+                if level <= 0:
+                    continue
+                count = min(100, (top_count * level + 9) // 10)
+                if count > 0:
+                    medal_table[str(cmid)] = '20:%s:%d:100' % (medal_iid, count)
+    data = {
+        'medal_table': medal_table,
+        'mission_ids': frozenset(mission_ids),
+        'challenges_by_mid': challenges_by_mid,
+    }
+    _CHRONICLE_MASTER_CACHE[mst_dir] = data
+    return data
+
+
+def _chronicle_medal_drop_table():
+    return _chronicle_master_data()['medal_table']
+
+
+def _chronicle_mission_ids():
+    return _chronicle_master_data()['mission_ids']
+
+
+def _ensure_pending_attempt(player, mid, spec=None):
+    if player is None or getattr(player, 'mode', '') == 'frozen' or not mid:
+        return False
+    if spec is not None:
+        from ffbe_config import RESULT_TAG
+        if not isinstance(spec, dict) or RESULT_TAG not in spec:
+            return False
+    state = player.data.get('exvius_repeat') or {}
+    attempt = state.get('attempt') or {}
+    if attempt.get('mid') == str(mid) and attempt.get('status') in ('pending', 'completed'):
+        return False
+    import exvius_repeat as er
+    return bool(er.begin_attempt(player, mid))
+
+
+def _backfill_chronicle_challenge_items(player, mid=None):
+    granted_rows = []
+    if player is None or getattr(player, 'mode', '') == 'frozen':
+        return granted_rows
+    data = _chronicle_master_data()
+    if mid:
+        target_mids = [str(mid)] if str(mid) in data['mission_ids'] else []
+    else:
+        try:
+            cleared_map = player.cleared_challenges or {}
+        except Exception:
+            cleared_map = {}
+        target_mids = [m for m in sorted(data['mission_ids']) if cleared_map.get(m)]
+    if not target_mids:
+        return granted_rows
+    import exvius_repeat as er
+    ledger_root = player.data.setdefault('jp_chronicle_claims_v1', {})
+    repeat_state = player.data.setdefault('exvius_repeat', {})
+    claims_root = repeat_state.setdefault('non_lapis_claims', {})
+    changed = False
+    for cmid in target_mids:
+        try:
+            cleared = {str(c) for c in (player.cleared_challenges.get(cmid) or ())}
+        except Exception:
+            cleared = set()
+        if not cleared:
+            continue
+        ledger = ledger_root.setdefault(cmid, [])
+        claims_for_mid = claims_root.setdefault(cmid, {})
+        paid_set = {str(x) for x in (((player.data.get('progress') or {}).get('paid_challenges') or {}).get(cmid) or ())}
+        for crow in data['challenges_by_mid'].get(cmid, ()):
+            cid = str(crow.get('id') or '')
+            if cid not in cleared:
+                continue
+            claim = claims_for_mid.get(cid)
+            if not isinstance(claim, dict):
+                claim = {'legacy_completed_unknown_receipt': cid in paid_set, 'entries': []}
+                claims_for_mid[cid] = claim
+            entries = claim.setdefault('entries', [])
+            occurrences = {}
+            for entry in str(crow.get('rewards') or '').split(','):
+                if not entry.strip():
+                    continue
+                try:
+                    parsed = er.parse_rewards(entry)
+                    row = parsed[0] if parsed else None
+                except Exception:
+                    row = None
+                if not row:
+                    continue
+                kind = int(row['kind'])
+                iid = int(row['id'])
+                identity = '%d:%d' % (kind, iid)
+                occurrence = occurrences.get(identity, 0)
+                occurrences[identity] = occurrence + 1
+                if kind == 50:
+                    continue
+                key = '%s:%d' % (identity, occurrence)
+                if key in entries or key in ledger:
+                    continue
+                try:
+                    if player._can_credit(row):
+                        granted = player._grant_items([row])
+                        if granted:
+                            granted_rows.extend(granted)
+                        else:
+                            _mail_orphan_reward(player, row)
+                    else:
+                        _mail_orphan_reward(player, row)
+                except Exception as exc:
+                    print('JP compat: chronicle backfill withheld %s %s (%r)' % (cmid, key, exc), flush=True)
+                    continue
+                ledger.append(key)
+                entries.append(key)
+                changed = True
+    if changed:
+        player.dirty = True
+    return granted_rows
+
+
+def _note_chronicle_condition75_unjudgeable(player, mid, plaintext):
+    if player is None or getattr(player, 'mode', '') == 'frozen' or not mid or not plaintext:
+        return 0
+    mid_str = str(mid)
+    data = _chronicle_master_data()
+    if mid_str not in data['mission_ids']:
+        return 0
+    conditions = [
+        str(c.get('condition') or '')
+        for c in data['challenges_by_mid'].get(mid_str, ())
+        if str(c.get('condition') or '').startswith('75:')
+    ]
+    if not conditions:
+        return 0
+    try:
+        import ffbe_battle as fb
+        context = fb.mission_result_from(plaintext)
+        check = fb.CONDITION_CHECKS.get('75')
+    except Exception:
+        return 0
+    if check is None:
+        return 0
+    unjudgeable = 0
+    for condition in conditions:
+        param = condition.split(':', 1)[1] if ':' in condition else ''
+        try:
+            result = check(context, param)
+        except Exception:
+            result = None
+        if result is None:
+            unjudgeable += 1
+    if unjudgeable:
+        counts = player.data.setdefault('jp_chronicle_cond75_unjudgeable', {})
+        counts[mid_str] = int(counts.get(mid_str, 0)) + unjudgeable
+        player.dirty = True
+        print('JP compat: chronicle mission %s condition 75 unjudgeable x%d' % (mid_str, unjudgeable), flush=True)
+    return unjudgeable
+
+
 _SPECIAL_ENHANCE_DROPS = {
     '8180101': '10:904000101:1:100',
     '8180105': '20:106200100:5:100',
@@ -7672,6 +8165,30 @@ def install_dungeon_key_drops(server):
                                     cur = str(new_rows[target_idx].get('9BetM2Ds') or '').strip()
                                     new_rows[target_idx]['9BetM2Ds'] = (cur + ',' if cur else '') + ','.join(extra)
                                 spec['y35YvQjZ'] = new_rows
+                chronicle_drop = ''
+                try:
+                    chronicle_drop = _chronicle_medal_drop_table().get(mid_str) or ''
+                except Exception:
+                    chronicle_drop = ''
+                if chronicle_drop:
+                    drop_parts = chronicle_drop.split(':')
+                    current_rows = spec.get('y35YvQjZ') if isinstance(spec, dict) else None
+                    if len(drop_parts) >= 2 and isinstance(current_rows, list) and current_rows:
+                        drop_key = '%s:%s' % (drop_parts[0], drop_parts[1])
+                        already_present = any(
+                            ':'.join(tok.strip().split(':')[:2]) == drop_key
+                            for r in current_rows if isinstance(r, dict)
+                            for tok in str(r.get('9BetM2Ds') or '').split(',')
+                            if tok.strip()
+                        )
+                        if not already_present:
+                            spec = dict(spec)
+                            chronicle_rows = [dict(r) if isinstance(r, dict) else r for r in current_rows]
+                            target_idx = _last_wave_idx(chronicle_rows)
+                            if 0 <= target_idx < len(chronicle_rows) and isinstance(chronicle_rows[target_idx], dict):
+                                cur = str(chronicle_rows[target_idx].get('9BetM2Ds') or '').strip()
+                                chronicle_rows[target_idx]['9BetM2Ds'] = (cur + ',' if cur else '') + chronicle_drop
+                                spec['y35YvQjZ'] = chronicle_rows
         return orig_roll_drops(spec, mid=mid, is_battle_bundle=is_battle_bundle)
 
     roll_drops._jp_key_drops_wrapped = True
@@ -7967,6 +8484,8 @@ def install_challenge_item_sync(server):
 
     def repeat_challenge_rewards(spec, mid, plaintext):
         player = State.player
+        _ensure_pending_attempt(player, mid, spec)
+        _note_chronicle_condition75_unjudgeable(player, mid, plaintext)
         before_items = player.item_rows() if player is not None else None
         attempt_before = (
             dict((player.data.get('exvius_repeat') or {}).get('attempt') or {})
@@ -7974,6 +8493,10 @@ def install_challenge_item_sync(server):
         )
         out = orig_repeat(spec, mid, plaintext)
         if player is not None and isinstance(out, dict):
+            try:
+                _backfill_chronicle_challenge_items(player, str(mid) if mid else None)
+            except Exception as exc:
+                print('JP compat: chronicle backfill skipped (%r)' % (exc,), flush=True)
             attempt_after = (player.data.get('exvius_repeat') or {}).get('attempt') or {}
             if (getattr(player, 'mode', '') != 'frozen'
                     and RESULT_TAG in out
@@ -9633,6 +10156,11 @@ def install_v021_gl_events(server):
                     p = fp.State.player
                     if p is not None and backfill_cleared_mission_switches(p) > 0:
                         fp.State.state_dirty = True
+                    if p is not None:
+                        try:
+                            _backfill_chronicle_challenge_items(p)
+                        except Exception as exc:
+                            print('JP compat: chronicle backfill skipped (%r)' % (exc,), flush=True)
                     return _fn(spec, reply_id)
                 _serve_switches_v021._jp_v021_clear_sw_wrapped = True
                 return _serve_switches_v021
@@ -9640,6 +10168,10 @@ def install_v021_gl_events(server):
     if State.player is not None:
         if backfill_cleared_mission_switches(State.player) > 0:
             State.state_dirty = True
+        try:
+            _backfill_chronicle_challenge_items(State.player)
+        except Exception as exc:
+            print('JP compat: chronicle backfill skipped (%r)' % (exc,), flush=True)
 
     if getattr(er.repeat_challenge_rewards, '_jp_v021_gl_wrapped', False):
         return
@@ -9647,6 +10179,7 @@ def install_v021_gl_events(server):
 
     def repeat_challenge_rewards_v021(spec, mid, plaintext):
         player = State.player
+        _ensure_pending_attempt(player, mid, spec)
         attempt_before = (
             dict((player.data.get('exvius_repeat') or {}).get('attempt') or {})
             if player is not None else {}

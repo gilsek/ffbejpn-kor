@@ -2251,6 +2251,269 @@ class TestDragonKingRealmAndBahamut(unittest.TestCase):
         self.assertEqual(res_ok['N7Bd3IuL'][0]['fP8Nv0KZ'], cands[1])
 
 
+class TestSixRealmsExplorationFix(unittest.TestCase):
+
+    MIDS = ('11720101', '11720201', '11720301', '11720401', '11720501', '11720601')
+    TEMPLE_MIDS = ('11720701', '11720702', '11720703')
+    BOSSES = {
+        '11720101': '117201114',
+        '11720201': '117202121',
+        '11720301': '117203110',
+        '11720401': '117204116',
+        '11720501': '117205114',
+        '11720601': '117206116',
+    }
+    POOL_RANGES = {
+        '11720101': (101, 114),
+        '11720201': (101, 121),
+        '11720301': (101, 110),
+        '11720401': (101, 116),
+        '11720501': (101, 114),
+        '11720601': (101, 116),
+    }
+
+    @staticmethod
+    def _by_progress(rows):
+        grouped = {}
+        for r in rows:
+            grouped.setdefault(str(r['0G7J2vfD']), []).append(r)
+        return grouped
+
+    @staticmethod
+    def _files(rows, progress, dtype):
+        return [r['pJ56sAEo'] for r in rows if str(r['0G7J2vfD']) == str(progress) and r['dX0SkK3j'] == dtype]
+
+    def _expected_pool(self, mid):
+        dun = mid[:6]
+        lo, hi = self.POOL_RANGES[mid]
+        return {f'{dun}{n}' for n in range(lo, hi)}
+
+    def test_01_stage0_map_separation_across_all_six_missions(self):
+        _fresh_player()
+        stage0_maps = set()
+        for idx, mid in enumerate(self.MIDS):
+            rows, is_story = jp_compat._mission_multi_scene_resources(mid)
+            self.assertFalse(is_story, mid)
+            self.assertEqual(sorted(self._by_progress(rows).keys()), [str(i) for i in range(7)], mid)
+            expected_map = f'550730{idx + 1}00.cpk'
+            self.assertEqual(self._files(rows, 0, '200'), [expected_map], mid)
+            stage0_maps.add(expected_map)
+        self.assertEqual(len(stage0_maps), 6)
+        req = json.dumps({'1zTjkp5B': [{'6uIYE15X': '11720301'}], 'jQsE54Iz': [{'qo3PECw6': '11720301'}]})
+        out = cs.reply_pipeline(
+            {'1IfDqR4n': [{'6uIYE15X': '11720301', '0G7J2vfD': '0', 'dX0SkK3j': '200', 'pJ56sAEo': 'bogus.cpk'}]},
+            reply_id='jnw49dUq', plaintext=req, mid='11720301', spec_key='jnw49dUq',
+        )
+        self.assertEqual(self._files(out['1IfDqR4n'], 0, '200'), ['550730300.cpk'])
+        self.assertNotIn('bogus.cpk', [r['pJ56sAEo'] for r in out['1IfDqR4n']])
+
+    def test_02_stage0_scene_rotation_and_roundtrip_group(self):
+        _fresh_player()
+        for idx, mid in enumerate(self.MIDS):
+            rows, _ = jp_compat._mission_multi_scene_resources(mid)
+            self.assertEqual(self._files(rows, 0, '300')[0], f'550730{idx + 1}0101.cpk', mid)
+            for progress in range(1, 6):
+                zone = ((idx + progress) % 6) + 1
+                self.assertEqual(self._files(rows, progress, '200'), [f'550730{zone}00.cpk'], f'{mid} progress {progress}')
+                if mid == '11720101' and progress == 1:
+                    self.assertEqual(self._files(rows, progress, '300'), ['55073020101.cpk'])
+                else:
+                    self.assertEqual(self._files(rows, progress, '300')[0], f'550730{zone}0101.cpk', f'{mid} progress {progress}')
+            grouped = self._by_progress(rows)
+            stage0_sig = [(r['dX0SkK3j'], r['pJ56sAEo']) for r in grouped['0']]
+            stage6_sig = [(r['dX0SkK3j'], r['pJ56sAEo']) for r in grouped['6']]
+            self.assertEqual(stage6_sig, stage0_sig, mid)
+
+    def test_03_conditional_scene_and_sounds_preserved_only_in_stage0(self):
+        _fresh_player()
+        rows, _ = jp_compat._mission_multi_scene_resources('11720101')
+        self.assertEqual(self._files(rows, 0, '300'), ['55073010101.cpk', '550730101.cpk'])
+        stage0_names = [r['pJ56sAEo'] for r in rows if str(r['0G7J2vfD']) == '0']
+        self.assertIn('bg_Cold.acb', stage0_names)
+        self.assertIn('bg_Snowstorm.acb', stage0_names)
+        stage1_names = [r['pJ56sAEo'] for r in rows if str(r['0G7J2vfD']) == '1']
+        self.assertNotIn('550730101.cpk', stage1_names)
+        self.assertNotIn('bg_Cold.acb', stage1_names)
+        self.assertNotIn('bg_Snowstorm.acb', stage1_names)
+
+    def test_04_ext_resource_dict_preserves_multiple_rows(self):
+        _fresh_player()
+        jp_compat._mission_multi_scene_resources('11720101')
+        ext_by_mid = jp_compat._MISSION_MULTI_RES_CACHE[2]
+        self.assertEqual(len(ext_by_mid['1121106']), 3)
+        for mid in ('11720101', '11810702', '11810703', '1420202', '1910705'):
+            self.assertEqual(len(ext_by_mid[mid]), 2, mid)
+        self.assertEqual(str(ext_by_mid['11720101'][0].get('a3u6d1re')), '10313004')
+        self.assertEqual(str(ext_by_mid['11720101'][1].get('a3u6d1re')), '0')
+        raw_rows = ps._load_ndjson('F_MAP_EXT_RESOURCE_MST.ndjson').get('__rows__') or []
+        expected_last = {}
+        for raw in raw_rows:
+            if isinstance(raw, dict) and str(raw.get('Lxj5u3WB')) == '1' and raw.get('6uIYE15X'):
+                expected_last[str(raw['6uIYE15X'])] = raw
+        for mid in ('1121106', '11810702', '11810703', '1420202', '1910705'):
+            self.assertEqual(ext_by_mid[mid][-1].get('Y4PER0gB'), expected_last[mid].get('Y4PER0gB'), mid)
+            self.assertEqual(ext_by_mid[mid][-1].get('a3u6d1re'), expected_last[mid].get('a3u6d1re'), mid)
+
+    def test_05_temple_missions_single_group_own_scene(self):
+        _fresh_player()
+        expected_scenes = {
+            '11720701': '550730701.cpk',
+            '11720702': '550730702.cpk',
+            '11720703': '550730703.cpk',
+        }
+        for mid in self.TEMPLE_MIDS:
+            rows, is_story = jp_compat._mission_multi_scene_resources(mid)
+            self.assertFalse(is_story, mid)
+            self.assertEqual(sorted(self._by_progress(rows).keys()), ['0'], mid)
+            self.assertEqual(self._files(rows, 0, '200'), ['550730700.cpk'], mid)
+            self.assertEqual(self._files(rows, 0, '300'), [expected_scenes[mid]], mid)
+
+    def test_06_pool_matches_own_dungeon_candidates_without_bosses(self):
+        _fresh_player()
+        all_bosses = set(self.BOSSES.values())
+        for mid in self.MIDS:
+            pool, why = jp_compat.exploration_pool(mid)
+            self.assertEqual(why, 'six realms own dungeon pool', mid)
+            self.assertEqual(set(pool), self._expected_pool(mid), mid)
+            self.assertFalse(all_bosses & set(pool), mid)
+
+    def test_07_encounters_present_and_confined_to_own_pool(self):
+        _fresh_player()
+        all_bosses = set(self.BOSSES.values())
+        for mid in self.MIDS:
+            bundle = bc.field_mission_bundle({}, cs.mission_row(mid))
+            enc_rows = jp_compat.encount_rows(mid, bundle)
+            self.assertTrue(enc_rows, mid)
+            groups = {str(r['2fY1IomW']) for r in enc_rows}
+            self.assertTrue(groups <= self._expected_pool(mid), mid)
+            self.assertFalse(groups & all_bosses, mid)
+
+    def test_08_bundle_slots_keep_only_own_boss(self):
+        _fresh_player()
+        all_bosses = set(self.BOSSES.values())
+        for mid in self.MIDS:
+            bundle = bc.field_mission_bundle({}, cs.mission_row(mid))
+            slot_groups = {str(r['2fY1IomW']) for r in (bundle.get('Bi6hVv34') or []) if isinstance(r, dict) and r.get('2fY1IomW')}
+            self.assertEqual(slot_groups & all_bosses, {self.BOSSES[mid]}, mid)
+
+    def test_09_scenario_drops_fourteen_rows_with_empty_drop(self):
+        _fresh_player()
+        expected_keys = {'ja07xgLF', '2fY1IomW', 'Z0EN6jSh', 'xqartN26', '6Yc4RkdM', '9BetM2Ds', 'MZn8LC6H', 'g4voc2Aw', 'Vf5DGw07'}
+        boss_slots = {
+            '117201114': [('305461000', '1')],
+            '117202121': [('305471000', '1')],
+            '117203110': [('305481000', '1')],
+            '117204116': [('305491000', '1')],
+            '117205114': [('401121000', '1')],
+            '117206116': [('305511000', '1'), ('305501000', '2')],
+        }
+        for rid in ('jnw49dUq', '29JRaDbd', 'BSq28mwY'):
+            req = json.dumps({'jQsE54Iz': [{'qo3PECw6': '11720101'}]})
+            spec = {'JR7jZci2': []} if rid in ('29JRaDbd', 'BSq28mwY') else {}
+            out = cs.reply_pipeline(spec, reply_id=rid, plaintext=req, mid='11720101', spec_key=rid)
+            jr = [r for r in (out.get('JR7jZci2') or []) if str(r.get('ja07xgLF', '')).startswith('11720')]
+            self.assertEqual(len(jr), 14, rid)
+            self.assertEqual(len({r['ja07xgLF'] for r in jr}), 12, rid)
+            for r in jr:
+                self.assertEqual(set(r.keys()), expected_keys, rid)
+                self.assertEqual(r['9BetM2Ds'], '', rid)
+                self.assertEqual(r['6Yc4RkdM'], '1', rid)
+                self.assertIn((r['xqartN26'], r['Z0EN6jSh']), boss_slots[r['2fY1IomW']], rid)
+
+    def test_09b_scenario_drop_row_order_parameter_and_117206116_slots(self):
+        _fresh_player()
+        self.assertEqual(jp_compat._scenario_drop_row('1', '2', '305511000', '')['Z0EN6jSh'], '1')
+        self.assertEqual(jp_compat._scenario_drop_row('1', '2', '305501000', '', order='2')['Z0EN6jSh'], '2')
+        self.assertEqual(jp_compat._scenario_drop_row('1', '2', '305501000', '', '2')['Z0EN6jSh'], '2')
+        drops = jp_compat._six_realms_scenario_drops()
+        self.assertEqual(len(drops), 14)
+        for scen in ('11720601', '11720602'):
+            got = sorted(
+                (r['xqartN26'], r['Z0EN6jSh'])
+                for r in drops
+                if r['ja07xgLF'] == scen and r['2fY1IomW'] == '117206116'
+            )
+            self.assertEqual(got, [('305501000', '2'), ('305511000', '1')], scen)
+
+    def test_10_scenario_drops_deduplicated_on_repeat(self):
+        _fresh_player()
+        req = json.dumps({'jQsE54Iz': [{'qo3PECw6': '11720201'}]})
+        out1 = cs.reply_pipeline({'JR7jZci2': []}, reply_id='29JRaDbd', plaintext=req, mid='11720201', spec_key='29JRaDbd')
+        jr1 = [r for r in (out1.get('JR7jZci2') or []) if str(r.get('ja07xgLF', '')).startswith('11720')]
+        out2 = cs.reply_pipeline(
+            {'JR7jZci2': list(out1.get('JR7jZci2') or [])},
+            reply_id='29JRaDbd', plaintext=req, mid='11720201', spec_key='29JRaDbd',
+        )
+        jr2 = [r for r in (out2.get('JR7jZci2') or []) if str(r.get('ja07xgLF', '')).startswith('11720')]
+        self.assertEqual(len(jr1), 14)
+        self.assertEqual(len(jr2), 14)
+
+    def test_11_dragon_king_no_regression(self):
+        _fresh_player()
+        rows, is_story = jp_compat._mission_multi_scene_resources('1920101')
+        self.assertFalse(is_story)
+        self.assertEqual(sorted(self._by_progress(rows).keys()), [str(i) for i in range(8)])
+        pool, _ = jp_compat.exploration_pool('1920801')
+        self.assertEqual(len(pool), 41)
+
+    def test_12_snapshot_includes_six_realms_and_temple_only_new(self):
+        _fresh_player()
+        missions_jp = ps._load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6')
+        with_rows = set()
+        for mid, row in missions_jp.items():
+            if mid == '__rows__' or not isinstance(row, dict):
+                continue
+            rows, _ = jp_compat._mission_multi_scene_resources(mid)
+            if rows:
+                with_rows.add(mid)
+        self.assertGreaterEqual(len(with_rows), 123)
+        for mid in self.MIDS + self.TEMPLE_MIDS:
+            self.assertIn(mid, with_rows)
+        for mid in ('11430501', '11430601', '12510702', '12511505'):
+            rows, _ = jp_compat._mission_multi_scene_resources(mid)
+            self.assertEqual(rows, [], mid)
+
+    def test_13_zero_wave_pushed_switch_recorded_for_six_realms(self):
+        p = _fresh_player()
+        p.data['exvius_repeat'] = {'attempt': {'mid': '11720101', 'status': 'completed', 'cleared': True, 'normal_rewards_recorded': True}}
+        req = json.dumps({'jQsE54Iz': [{'qo3PECw6': '11720101', 'dIPkNn61': '10336003'}]})
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            fb.record_pushed_switches(req)
+        pos = ps.switch_position('10336003')
+        self.assertIsNotNone(pos)
+        self.assertIn(pos[1], p.switches.get(str(pos[0]), set()))
+
+    def test_14_no_evidence_no_grant_for_six_realms_switches(self):
+        p = _fresh_player()
+        self.assertEqual(jp_compat.STORY_MAP_EVENT_SYNC_PAIRS, (('10313500', '10313002'), ('20530002', '10313004')))
+        for sid in ('10336003', '10337003', '10338003', '10333005'):
+            pos = ps.switch_position(sid)
+            self.assertIsNotNone(pos, sid)
+            self.assertNotIn(pos[1], p.switches.get(str(pos[0]), set()), sid)
+
+    def test_15_missing_ext_rows_for_three_missions_remain_safe(self):
+        _fresh_player()
+        jp_compat._mission_multi_scene_resources('11720101')
+        missions, dungeons, ext_by_mid = jp_compat._MISSION_MULTI_RES_CACHE
+        for mid in ('11720301', '11720401', '11720501'):
+            self.assertEqual(len(ext_by_mid.get(mid) or []), 1, mid)
+        stripped = {k: list(v) for k, v in ext_by_mid.items()}
+        for mid in ('11720301', '11720401', '11720501'):
+            stripped[mid] = []
+        old_cache = jp_compat._MISSION_MULTI_RES_CACHE
+        try:
+            jp_compat._MISSION_MULTI_RES_CACHE = (missions, dungeons, stripped)
+            for idx, mid in enumerate(('11720301', '11720401', '11720501')):
+                rows, is_story = jp_compat._mission_multi_scene_resources(mid)
+                self.assertFalse(is_story, mid)
+                self.assertTrue(rows, mid)
+                self.assertEqual(self._files(rows, 0, '200'), [f'550730{idx + 3}00.cpk'], mid)
+                self.assertEqual(self._files(rows, 0, '300')[0], f'550730{idx + 3}0101.cpk', mid)
+        finally:
+            jp_compat._MISSION_MULTI_RES_CACHE = old_cache
+
+
 class TestFieldCharacterIdSync(unittest.TestCase):
 
     @staticmethod
@@ -2464,6 +2727,260 @@ class TestV021Hotfix3EsperChamberDrops(unittest.TestCase):
                     self.assertIn(ps_tok[1], item_mst, f'{mid} item {ps_tok[1]} missing from F_ITEM_MST')
                     totals[key] = totals.get(key, 0) + int(ps_tok[2])
             self.assertEqual(totals, expected, f'{mid} totals mismatch')
+
+
+class TestChronicleMedalAndChallengeRewards(unittest.TestCase):
+    def _wave_clear_req(self, mid, wave_turns):
+        csv = ','.join('%d:100%d:%d' % (wave, wave, turns) for wave, turns in wave_turns)
+        return json.dumps({
+            'jQsE54Iz': [{'qo3PECw6': str(mid)}],
+            '09HRWXDf': [{'Wdi3MAs2': '0', 'S4U09svH': '0'}],
+            '2urzfX6d': [{'69ieJGhD': csv}],
+        })
+
+    def _spec(self):
+        return {'09HRWXDf': [{}]}
+
+    def _rolled_rows(self, mid):
+        jp_compat.install_dungeon_key_drops(None)
+        bundle = bc.assemble(int(mid))
+        self.assertIsNotNone(bundle, mid)
+        rolled = fb.roll_drops(bundle, mid=mid, is_battle_bundle=True)
+        return rolled['y35YvQjZ']
+
+    def _token_totals(self, rows):
+        totals = {}
+        for row in rows:
+            for tok in str(row.get('9BetM2Ds') or '').split(','):
+                if not tok.strip():
+                    continue
+                parts = tok.strip().split(':')
+                key = '%s:%s' % (parts[0], parts[1])
+                totals[key] = totals.get(key, 0) + int(parts[2])
+        return totals
+
+    def _last_row_tokens(self, rows):
+        result = {}
+        for tok in str(rows[-1].get('9BetM2Ds') or '').split(','):
+            if not tok.strip():
+                continue
+            parts = tok.strip().split(':')
+            result['%s:%s' % (parts[0], parts[1])] = (int(parts[2]), parts[3] if len(parts) >= 4 else '')
+        return result
+
+    def _challenge_ids(self, mid):
+        rows = jp_compat._chronicle_master_data()['challenges_by_mid'][str(mid)]
+        return {str(r['id']) for r in rows}
+
+    def test_ffxv_bundles_keep_brave_and_gain_medal(self):
+        cases = (
+            ('71500101', '235035700', 10, '260000260', 12),
+            ('71500106', '235035700', 60, '260000260', 66),
+            ('71500110', '235035700', 100, '260000260', 132),
+            ('71500301', '235036000', 5, '260000260', 12),
+        )
+        for mid, medal_id, medal_count, brave_id, brave_total in cases:
+            rows = self._rolled_rows(mid)
+            totals = self._token_totals(rows)
+            self.assertEqual(totals.get('20:%s' % brave_id), brave_total, mid)
+            self.assertEqual(totals.get('20:%s' % medal_id), medal_count, mid)
+            last = self._last_row_tokens(rows)
+            self.assertEqual(last.get('20:%s' % medal_id), (medal_count, '100'), mid)
+        rows = self._rolled_rows('71500210')
+        totals = self._token_totals(rows)
+        self.assertNotIn('20:235035800', totals)
+        self.assertIn('260000260', str(rows[0].get('9BetM2Ds') or ''))
+        last_brave = sum(
+            int(tok.strip().split(':')[2])
+            for tok in str(rows[-1].get('9BetM2Ds') or '').split(',')
+            if tok.strip() and tok.strip().split(':')[1] == '260000260'
+        )
+        self.assertEqual(last_brave, 132)
+
+    def test_other_series_chronicle_medal_shortfall(self):
+        self.assertEqual(jp_compat._chronicle_medal_drop_table()['71100110'], '20:235037000:50:100')
+        self.assertEqual(jp_compat._chronicle_medal_drop_table()['70700210'], '20:235037400:50:100')
+        cases = (
+            ('71100101', '235037000', 5, '260000300', 12),
+            ('71100110', '235037000', 50, '260000300', 132),
+            ('70700201', '235037400', 5, '260000010', 12),
+            ('70700210', '235037400', 50, '260000010', 132),
+        )
+        for mid, medal_id, medal_count, brave_id, brave_total in cases:
+            rows = self._rolled_rows(mid)
+            totals = self._token_totals(rows)
+            self.assertEqual(totals.get('20:%s' % medal_id), medal_count, mid)
+            self.assertEqual(totals.get('20:%s' % brave_id), brave_total, mid)
+            self.assertNotIn('20:235036900', totals, mid)
+            mission_name = str(ps._load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6')[mid].get('G4L0YIB2') or '')
+            self.assertIn('Lv%d' % int(mid[-2:]), mission_name, mid)
+
+    def test_challenge_pays_medal_and_brave_once(self):
+        p = _fresh_player()
+        req = _clear_req('71500106', True)
+        er.repeat_challenge_rewards(self._spec(), '71500106', req)
+        self.assertEqual(p.item_count(20, 235035700), 100)
+        self.assertEqual(p.item_count(20, 260000260), 1000)
+        self.assertEqual(int(p.currencies.get('lapis_free', 0)), 100)
+        attempt = p.data['exvius_repeat']['attempt']
+        self.assertEqual(attempt.get('status'), 'completed')
+        self.assertIs(attempt.get('cleared'), True)
+        er.repeat_challenge_rewards(self._spec(), '71500106', req)
+        self.assertEqual(p.item_count(20, 235035700), 100)
+        self.assertEqual(p.item_count(20, 260000260), 1000)
+        self.assertEqual(int(p.currencies.get('lapis_free', 0)), 100)
+
+    def test_wave_two_condition(self):
+        p = _fresh_player()
+        req = self._wave_clear_req('71500206', [(1, 3), (2, 3)])
+        er.repeat_challenge_rewards(self._spec(), '71500206', req)
+        self.assertEqual(p.item_count(20, 235035800), 100)
+        self.assertEqual(p.item_count(20, 260000260), 1000)
+        p2 = _fresh_player()
+        req2 = self._wave_clear_req('71500206', [(1, 3), (2, 6)])
+        er.repeat_challenge_rewards(self._spec(), '71500206', req2)
+        self.assertEqual(p2.item_count(20, 235035800), 0)
+        self.assertEqual(p2.item_count(20, 260000260), 0)
+
+    def test_legacy_save_backfill_idempotent(self):
+        p = _fresh_player()
+        cids = self._challenge_ids('71500106')
+        p.data['progress']['cleared_challenges']['71500106'] = set(cids)
+        p.data['progress']['paid_challenges']['71500106'] = set(cids)
+        granted = jp_compat._backfill_chronicle_challenge_items(p)
+        self.assertTrue(granted)
+        self.assertEqual(p.item_count(20, 235035700), 100)
+        self.assertEqual(p.item_count(20, 260000260), 1000)
+        self.assertIn({'kind': 60, 'id': 903021540, 'count': 1}, granted)
+        self.assertEqual(int(p.currencies.get('lapis_free', 0)), 0)
+        ledger = p.data['jp_chronicle_claims_v1']['71500106']
+        self.assertIn('20:235035700:0', ledger)
+        self.assertIn('20:260000260:0', ledger)
+        entries = p.data['exvius_repeat']['non_lapis_claims']['71500106']['715001062']['entries']
+        self.assertIn('20:235035700:0', entries)
+        granted2 = jp_compat._backfill_chronicle_challenge_items(p)
+        self.assertEqual(granted2, [])
+        self.assertEqual(p.item_count(20, 235035700), 100)
+        self.assertEqual(p.item_count(20, 260000260), 1000)
+
+
+    def test_ascension_stone_challenge_once(self):
+        p = _fresh_player()
+        req = _clear_req('71100103', True)
+        er.repeat_challenge_rewards(self._spec(), '71100103', req)
+        self.assertEqual(p.item_count(20, 235036900), 1)
+        er.repeat_challenge_rewards(self._spec(), '71100103', req)
+        self.assertEqual(p.item_count(20, 235036900), 1)
+        rows = self._rolled_rows('71100103')
+        totals = self._token_totals(rows)
+        self.assertNotIn('20:235036900', totals)
+        self.assertEqual(totals.get('20:235037000'), 15)
+
+    def test_non_chronicle_no_regression(self):
+        table = jp_compat._chronicle_medal_drop_table()
+        mission_ids = jp_compat._chronicle_mission_ids()
+        self.assertNotIn('2111104', table)
+        self.assertNotIn('2111104', mission_ids)
+        self.assertNotIn('9500101', table)
+        self.assertNotIn('32990101', table)
+        rows = self._rolled_rows('2111104')
+        expected = {
+            '20:107003000': 20, '20:107003100': 20,
+            '20:107001900': 15, '20:107002000': 15,
+            '20:106210600': 60, '20:106210700': 60, '20:106210200': 40,
+        }
+        self.assertEqual(self._token_totals(rows), expected)
+
+    def test_frozen_player_untouched(self):
+        p = _fresh_player(mode='frozen')
+        cids = self._challenge_ids('71500106')
+        p.data['progress']['cleared_challenges']['71500106'] = set(cids)
+        p.data['progress']['paid_challenges']['71500106'] = set(cids)
+        self.assertFalse(jp_compat._ensure_pending_attempt(p, '71500106', self._spec()))
+        self.assertEqual(jp_compat._backfill_chronicle_challenge_items(p), [])
+        self.assertEqual(jp_compat._note_chronicle_condition75_unjudgeable(p, '71500206', _clear_req('71500206', True)), 0)
+        er.repeat_challenge_rewards(self._spec(), '71500106', _clear_req('71500106', True))
+        self.assertEqual(p.item_count(20, 235035700), 0)
+        self.assertEqual(p.item_count(20, 260000260), 0)
+        attempt = (p.data.get('exvius_repeat') or {}).get('attempt') or {}
+        self.assertEqual(attempt, {})
+        self.assertFalse(p.data.get('jp_chronicle_claims_v1'))
+
+    def test_pending_attempt_replaces_other_mission(self):
+        p = _fresh_player()
+        self.assertTrue(er.begin_attempt(p, '71500101'))
+        attempt = p.data['exvius_repeat']['attempt']
+        self.assertEqual(attempt.get('mid'), '71500101')
+        self.assertEqual(attempt.get('status'), 'pending')
+        self.assertEqual(int(attempt.get('sequence', 0)), 1)
+        self.assertTrue(jp_compat._ensure_pending_attempt(p, '71500106', self._spec()))
+        attempt = p.data['exvius_repeat']['attempt']
+        self.assertEqual(attempt.get('mid'), '71500106')
+        self.assertEqual(attempt.get('status'), 'pending')
+        self.assertEqual(int(attempt.get('sequence', 0)), 2)
+        self.assertFalse(jp_compat._ensure_pending_attempt(p, '71500106', self._spec()))
+        self.assertEqual(int(p.data['exvius_repeat']['attempt'].get('sequence', 0)), 2)
+        er.repeat_challenge_rewards(self._spec(), '71500106', _clear_req('71500106', True))
+        self.assertEqual(p.item_count(20, 235035700), 100)
+        attempt = p.data['exvius_repeat']['attempt']
+        self.assertEqual(attempt.get('status'), 'completed')
+        self.assertEqual(int(attempt.get('sequence', 0)), 2)
+        self.assertFalse(jp_compat._ensure_pending_attempt(p, '71500106', self._spec()))
+        attempt = p.data['exvius_repeat']['attempt']
+        self.assertEqual(attempt.get('status'), 'completed')
+        self.assertEqual(int(attempt.get('sequence', 0)), 2)
+
+    def test_backfill_mails_when_not_creditable(self):
+        p = _fresh_player()
+        p.data['progress']['cleared_challenges']['71500106'] = {'715001062'}
+        p.data['progress']['paid_challenges']['71500106'] = {'715001062'}
+        p._can_credit = lambda row: False
+        try:
+            jp_compat._backfill_chronicle_challenge_items(p, '71500106')
+        finally:
+            p.__dict__.pop('_can_credit', None)
+        self.assertEqual(p.item_count(20, 235035700), 0)
+        self.assertEqual(len(p.mailbox), 1)
+        parked = p.data.get('jp_orphan_rewards') or []
+        self.assertTrue(any(
+            int(e.get('kind', -1)) == 20 and int(e.get('id', -1)) == 235035700 and int(e.get('count', 0)) == 100
+            for e in parked if isinstance(e, dict)
+        ))
+        ledger = p.data['jp_chronicle_claims_v1']['71500106']
+        self.assertIn('20:235035700:0', ledger)
+        entries = p.data['exvius_repeat']['non_lapis_claims']['71500106']['715001062']['entries']
+        self.assertIn('20:235035700:0', entries)
+        jp_compat._backfill_chronicle_challenge_items(p, '71500106')
+        self.assertEqual(p.item_count(20, 235035700), 0)
+        self.assertEqual(len(p.mailbox), 1)
+
+    def test_condition75_unjudgeable_instrumented(self):
+        p = _fresh_player()
+        bad = self._wave_clear_req('71500206', [(1, 3)])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            count = jp_compat._note_chronicle_condition75_unjudgeable(p, '71500206', bad)
+        self.assertGreaterEqual(count, 1)
+        self.assertIn('condition 75', buf.getvalue())
+        logged = int(p.data['jp_chronicle_cond75_unjudgeable']['71500206'])
+        self.assertGreaterEqual(logged, 1)
+        good = self._wave_clear_req('71500206', [(1, 3), (2, 3)])
+        buf2 = io.StringIO()
+        with contextlib.redirect_stdout(buf2):
+            count2 = jp_compat._note_chronicle_condition75_unjudgeable(p, '71500206', good)
+        self.assertEqual(count2, 0)
+        self.assertEqual(int(p.data['jp_chronicle_cond75_unjudgeable']['71500206']), logged)
+        self.assertEqual(jp_compat._note_chronicle_condition75_unjudgeable(p, '2111104', bad), 0)
+
+    def test_defeat_synthesizes_no_payment(self):
+        p = _fresh_player()
+        er.repeat_challenge_rewards(self._spec(), '71500106', _clear_req('71500106', False))
+        self.assertEqual(p.item_count(20, 235035700), 0)
+        self.assertEqual(p.item_count(20, 260000260), 0)
+        self.assertEqual(int(p.currencies.get('lapis_free', 0)), 0)
+        attempt = p.data['exvius_repeat']['attempt']
+        self.assertEqual(attempt.get('status'), 'completed')
+        self.assertIs(attempt.get('cleared'), False)
 
 
 class TestV021GLFragmentTrialsAndShop(unittest.TestCase):
@@ -5490,6 +6007,224 @@ class TestRankSwitches(unittest.TestCase):
         finally:
             fp.serve_switches = saved_fp
             fpl.serve_switches = saved_pl
+
+
+class TestDarkVisionsExchangeHybrid(unittest.TestCase):
+    DM_CURRENCY = '235018200'
+    ANCHOR = '900225'
+    PLACEHOLDERS = frozenset((
+        '900179', '900180', '900191', '900192', '900193', '900194', '900195', '900196',
+        '900198', '900200', '900203', '900205', '900207', '900209', '900211', '900213',
+        '900224'))
+    COMPLETED = frozenset((
+        '900157', '900164', '900169', '900170', '900177', '900178', '900190', '900197',
+        '900199', '900201', '900204', '900206', '900208', '900210', '900212', '900214',
+        '900225', '900237'))
+    GUARDS = frozenset(('900122', '900104', '900113', '900160'))
+
+    def setUp(self):
+        import exvius_actions_shops as sh
+        self.sh = sh
+
+    def _schedules(self):
+        _fresh_player()
+        return self.sh.variable_store_check({}, {})['3VS1Bhmf']
+
+    def _archived(self):
+        _fresh_player()
+        return [dict(r) for r in self.sh.archived_store_schedules()]
+
+    def _merchants(self):
+        found = {r['za2xsDj5']: r['suR36Jpm'].split(':', 1)[1] for r in self._archived()}
+        fixed = next(r for r in self._schedules() if r['Z20mNDvL'] == '900122')
+        found[fixed['za2xsDj5']] = fixed['suR36Jpm'].split(':', 1)[1]
+        return found
+
+    def _wrapped_ids(self, sid):
+        return [str(r.get('6uIYE15X')) for r in self.sh._rows('F_STORE_ITEM_MST')
+                if str(r.get('Z20mNDvL')) == sid and str(r.get('YWF08vZS')) == '50']
+
+    def _native_ids(self, sid):
+        orig = getattr(self.sh._rows, '_jp_dm_orig_rows', self.sh._rows)
+        return [str(r.get('6uIYE15X')) for r in orig('F_STORE_ITEM_MST')
+                if str(r.get('Z20mNDvL')) == sid and str(r.get('YWF08vZS')) == '50']
+
+    def _medals(self):
+        return self.sh._table('F_MEDAL_EXCHANGE_MST', 'S21FT3L8')
+
+    def _is_mode1_dm(self, pid):
+        row = self._medals().get(pid) or {}
+        return (str(row.get('ak2dhKm3')) == self.DM_CURRENCY
+                and str(row.get('kR4n5DxP')) == '1'
+                and str(row.get('x0NDnEC9')) == '1')
+
+    def _pick_native(self, sid, skip=()):
+        for pid in self._native_ids(sid):
+            if pid not in skip and self._is_mode1_dm(pid):
+                return pid
+        self.fail('no mode1 dark matter product in ' + sid)
+
+    def _buy(self, p, store, pid):
+        return self.sh.medal_exchange(
+            {}, {'2d6RAkvh': [{'Z20mNDvL': store, 'L2gHC5ta': pid + ':1'}]})
+
+    def _counts(self, p):
+        return (p.data.get('exvius_medal_exchange') or {}).get('counts') or {}
+
+    def _reward_owned(self, p, pid):
+        kind, rid = str(self._medals()[pid].get('7iJpH5zZ') or '').split(':')[:2]
+        if kind == '21':
+            equipment = (p.data.get('inventory') or {}).get('equipment') or []
+            return any(str(e.get('item_id')) == rid for e in equipment)
+        if kind == '60':
+            books = (p.data.get('exvius_craft') or {}).get('books') or {}
+            return bool(books.get(rid))
+        if kind == '10':
+            return any(str(u.get('master_id')) == rid for u in p.data.get('roster') or [])
+        return p.item_count(int(kind), int(rid)) > 0
+
+    def _price(self, pid):
+        return int(self._medals()[pid]['Qy5EvcK1'])
+
+    def test_01_merchants_snapshot_no_regression(self):
+        self.assertTrue(getattr(self.sh._rows, '_jp_dm_union', False))
+        merchants = self._merchants()
+        self.assertEqual(len(merchants), 136)
+        dm = {sid for sid, curr in merchants.items() if curr == self.DM_CURRENCY}
+        self.assertEqual(dm, set(self.COMPLETED))
+        for sid in sorted(self.PLACEHOLDERS | self.GUARDS):
+            self.assertNotIn(sid, merchants)
+        self.assertEqual(self._archived(), self._archived())
+        archived_bases = {r['Z20mNDvL'] for r in self._archived()}
+        self.assertTrue(archived_bases.isdisjoint(self.PLACEHOLDERS))
+
+    def test_02_schedule_placeholder_anchor_rows(self):
+        rows = self._schedules()
+        bases = [r['Z20mNDvL'] for r in rows]
+        self.assertEqual(len(rows), 153)
+        self.assertEqual(len(set(bases)), len(bases))
+        dm_rows = [r for r in rows if r['Z20mNDvL'] in self.PLACEHOLDERS]
+        self.assertEqual(len(dm_rows), 17)
+        for row in dm_rows:
+            self.assertEqual(row['za2xsDj5'], self.ANCHOR)
+            self.assertEqual(row['suR36Jpm'], '20:' + self.DM_CURRENCY)
+            self.assertEqual(row['w7VR6ypY'], '0')
+        fixed = next(r for r in rows if r['Z20mNDvL'] == '900122')
+        self.assertEqual(fixed['za2xsDj5'], '900105')
+        for sid in ('900104', '900113', '900160'):
+            self.assertNotIn(sid, bases)
+
+    def test_03_server_union_all_dark_matter_stores(self):
+        universe = sorted(self.COMPLETED | self.PLACEHOLDERS, key=int)
+        self.assertEqual(len(universe), 35)
+        expected = None
+        for sid in universe:
+            ids = self._wrapped_ids(sid)
+            self.assertEqual(len(ids), 216, sid)
+            self.assertEqual(len(set(ids)), 216, sid)
+            if expected is None:
+                expected = set(ids)
+            self.assertEqual(set(ids), expected, sid)
+        self.assertEqual(set(self._wrapped_ids('900186')), set(self._native_ids('900186')))
+        self.assertEqual(len(self._wrapped_ids('900186')), 55)
+        self.assertEqual(set(self._wrapped_ids('900105')), set(self._native_ids('900105')))
+        self.assertEqual(len(self._wrapped_ids('900105')), 15)
+        for sid in sorted(self.GUARDS):
+            self.assertEqual(self._wrapped_ids(sid), [], sid)
+
+    def test_04_anchor_purchase_cross_season_mode1(self):
+        p = _fresh_player()
+        anchor_pid = self._pick_native(self.ANCHOR)
+        other_pid = self._pick_native('900157', skip={anchor_pid})
+        self.assertNotEqual(anchor_pid, other_pid)
+        self.assertTrue(self._is_mode1_dm(anchor_pid))
+        self.assertTrue(self._is_mode1_dm(other_pid))
+        total = self._price(anchor_pid) + self._price(other_pid)
+        p.grant_item(20, int(self.DM_CURRENCY), total)
+        self._buy(p, self.ANCHOR, anchor_pid)
+        self._buy(p, self.ANCHOR, other_pid)
+        self.assertEqual(self._counts(p).get(anchor_pid), 1)
+        self.assertEqual(self._counts(p).get(other_pid), 1)
+        self.assertEqual(p.item_count(20, int(self.DM_CURRENCY)), 0)
+        self.assertTrue(self._reward_owned(p, anchor_pid))
+        self.assertTrue(self._reward_owned(p, other_pid))
+
+    def test_05_placeholder_base_purchase_mode1(self):
+        p = _fresh_player()
+        pid = self._pick_native('900164')
+        self.assertTrue(self._is_mode1_dm(pid))
+        self.assertIn(pid, self._wrapped_ids('900179'))
+        p.grant_item(20, int(self.DM_CURRENCY), self._price(pid))
+        self._buy(p, '900179', pid)
+        self.assertEqual(self._counts(p).get(pid), 1)
+        self.assertEqual(p.item_count(20, int(self.DM_CURRENCY)), 0)
+        self.assertTrue(self._reward_owned(p, pid))
+
+    def test_06_limit_global_and_insufficient_funds_mode1(self):
+        p = _fresh_player()
+        pid = self._pick_native('900157')
+        self.assertTrue(self._is_mode1_dm(pid))
+        price = self._price(pid)
+        p.grant_item(20, int(self.DM_CURRENCY), price * 2)
+        self._buy(p, self.ANCHOR, pid)
+        self.assertEqual(self._counts(p).get(pid), 1)
+        self._buy(p, '900180', pid)
+        self.assertEqual(self._counts(p).get(pid), 1)
+        self.assertEqual(p.item_count(20, int(self.DM_CURRENCY)), price)
+        broke = _fresh_player()
+        pid2 = self._pick_native('900164', skip={pid})
+        self.assertTrue(self._is_mode1_dm(pid2))
+        self._buy(broke, self.ANCHOR, pid2)
+        self.assertNotIn(pid2, self._counts(broke))
+        self.assertEqual(broke.item_count(20, int(self.DM_CURRENCY)), 0)
+        self.assertFalse(self._reward_owned(broke, pid2))
+
+    def test_07_minister_aurora_no_regression(self):
+        rows = self._schedules()
+        fixed = next(r for r in rows if r['Z20mNDvL'] == '900122')
+        self.assertEqual(fixed['za2xsDj5'], '900105')
+        self.assertEqual(fixed['suR36Jpm'], '20:106300100')
+        p = _fresh_player()
+        pid = self._native_ids('900105')[0]
+        row = self._medals()[pid]
+        self.assertEqual(str(row.get('ak2dhKm3')), '106300100')
+        p.grant_item(20, 106300100, self._price(pid))
+        self._buy(p, '900105', pid)
+        self.assertEqual(self._counts(p).get(pid), 1)
+        self.assertEqual(p.item_count(20, 106300100), 0)
+
+    def test_08_ff15_900186_no_regression_and_wrong_merchant(self):
+        rows = self._schedules()
+        own = next(r for r in rows if r['Z20mNDvL'] == '900186')
+        self.assertEqual(own['za2xsDj5'], '900186')
+        self.assertEqual(own['suR36Jpm'], '20:106312900')
+        p = _fresh_player()
+        pid = self._native_ids('900186')[0]
+        row = self._medals()[pid]
+        self.assertEqual(str(row.get('ak2dhKm3')), '106312900')
+        price = self._price(pid)
+        dm_pid = self._pick_native('900157')
+        dm_price = self._price(dm_pid)
+        p.grant_item(20, 106312900, price)
+        p.grant_item(20, int(self.DM_CURRENCY), dm_price)
+        self._buy(p, '900186', dm_pid)
+        self.assertNotIn(dm_pid, self._counts(p))
+        self.assertEqual(p.item_count(20, int(self.DM_CURRENCY)), dm_price)
+        self._buy(p, '900186', pid)
+        self.assertEqual(self._counts(p).get(pid), 1)
+        self.assertEqual(p.item_count(20, 106312900), 0)
+
+    def test_09_area_policy_unchanged(self):
+        _fresh_player()
+        generic = jp_compat._jp_generic_parade_area_set()
+        self.assertEqual(len(generic), 62)
+        self.assertTrue({'2512', '2008'} <= set(generic))
+        effective = set(generic) - {'2512', '2008'}
+        self.assertEqual(len(effective), 60)
+        areas = set(jp_compat._jp_event_policy(None)['areas'])
+        for sid in ('2512', '2008', '4000'):
+            self.assertIn(sid, areas)
+        self.assertTrue(effective.isdisjoint(areas))
 
 
 if __name__ == '__main__':
