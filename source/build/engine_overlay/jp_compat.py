@@ -478,6 +478,187 @@ def install_emblem_setting_fix():
         print('JP compat: apply_emblem_setting 9Tbns0eI normalization enabled', flush=True)
 
 
+def install_pushed_switch_fix():
+    try:
+        import ffbe_battle as fb
+    except Exception as exc:
+        print('JP compat: pushed switch fix skipped (%r)' % (exc,), flush=True)
+        return
+    orig = getattr(fb, 'record_pushed_switches', None)
+    if not callable(orig):
+        return
+    if getattr(orig, '_jp_pushed_switch_wrapped', False):
+        wrapper = orig
+        orig = getattr(wrapper, '_jp_pushed_switch_orig', orig)
+    else:
+        def _record_pushed_switches_wrapped(plaintext):
+            try:
+                from ffbe_state import State
+                player = getattr(State, 'player', None)
+            except Exception:
+                State = None
+                player = None
+            if player is None or getattr(player, 'mode', None) == 'frozen':
+                return orig(plaintext)
+            if not plaintext or not isinstance(plaintext, str):
+                return orig(plaintext)
+            import json as _json
+            try:
+                req = _json.JSONDecoder().raw_decode(plaintext)[0]
+            except Exception:
+                return orig(plaintext)
+            if not isinstance(req, dict):
+                return orig(plaintext)
+            mission_rows = req.get('jQsE54Iz')
+            if not isinstance(mission_rows, list):
+                return orig(plaintext)
+            parsed_rows = []
+            any_switches = False
+            for row in mission_rows:
+                if not isinstance(row, dict):
+                    continue
+                row_mid = str(row.get('qo3PECw6') or '').strip()
+                tokens = []
+                for raw in str(row.get('dIPkNn61') or '').split(','):
+                    sid = raw.strip()
+                    if sid:
+                        tokens.append(sid)
+                parsed_rows.append((row_mid, tokens))
+                if tokens:
+                    any_switches = True
+            if not parsed_rows or not any_switches:
+                return orig(plaintext)
+            pdata = getattr(player, 'data', None)
+            if not isinstance(pdata, dict):
+                pdata = {}
+            repeat = pdata.get('exvius_repeat')
+            attempt = repeat.get('attempt') if isinstance(repeat, dict) else None
+            if not isinstance(attempt, dict):
+                attempt = {}
+            attempt_mid = str(attempt.get('mid') or '').strip()
+            attempt_cleared = attempt.get('cleared') is True
+            progress = pdata.get('progress')
+            cleared_raw = progress.get('cleared_missions') if isinstance(progress, dict) else None
+            cleared_set = {str(x).strip() for x in cleared_raw} if isinstance(cleared_raw, list) else set()
+            ctx_cleared = None
+            try:
+                ctx_cleared = fb.mission_result_from(plaintext).get('cleared')
+            except Exception:
+                ctx_cleared = None
+
+            def _snapshot():
+                snap = set()
+                try:
+                    cur = player.switches
+                except Exception:
+                    cur = {}
+                if isinstance(cur, dict):
+                    for stype, indices in cur.items():
+                        try:
+                            for idx in indices or ():
+                                snap.add((str(stype), int(idx)))
+                        except (TypeError, ValueError):
+                            continue
+                return snap
+
+            try:
+                orig(plaintext)
+            except Exception:
+                pass
+            try:
+                from player_state import switch_position
+                try:
+                    from exvius_field_treasures import catalogue
+                    chest_switches = {str(r['switch']) for r in catalogue().values()}
+                except Exception as exc:
+                    print('JP compat: pushed MissionEnd switch supplement aborted (%r)' % (exc,), flush=True)
+                    return
+                after = _snapshot()
+                added = False
+                dropped_mids = []
+                dropped_waves = []
+                dropped_switches = []
+                for row_mid, tokens in parsed_rows:
+                    if not tokens:
+                        continue
+                    try:
+                        waves = fb.mission_wave_count(row_mid)
+                    except Exception:
+                        waves = None
+                    if waves != 0 and ctx_cleared is False:
+                        allowed = False
+                    elif row_mid and row_mid in cleared_set:
+                        allowed = True
+                    elif waves == 0:
+                        allowed = True
+                    elif row_mid and row_mid == attempt_mid and attempt_cleared:
+                        allowed = True
+                    else:
+                        allowed = False
+                    if not allowed:
+                        if row_mid:
+                            dropped_mids.append(row_mid)
+                        dropped_waves.append(waves)
+                        for sid in tokens:
+                            if sid not in dropped_switches:
+                                dropped_switches.append(sid)
+                        continue
+                    for sid in tokens:
+                        if sid in chest_switches:
+                            continue
+                        try:
+                            pos = switch_position(sid)
+                        except Exception:
+                            pos = None
+                        if not pos:
+                            print('    record_pushed_switches: %s has no F_SWITCH_MST row -- cannot place its bit' % sid, flush=True)
+                            continue
+                        stype, idx = str(pos[0]), int(pos[1])
+                        if (stype, idx) in after:
+                            continue
+                        try:
+                            bucket = player.switches.setdefault(stype, set())
+                        except Exception:
+                            continue
+                        if isinstance(bucket, set):
+                            if idx in bucket:
+                                after.add((stype, idx))
+                                continue
+                            bucket.add(idx)
+                        elif isinstance(bucket, list):
+                            if idx in bucket:
+                                after.add((stype, idx))
+                                continue
+                            bucket.append(idx)
+                        else:
+                            continue
+                        after.add((stype, idx))
+                        added = True
+                        print('    switch: client granted %s -> recorded (type %s index %s)' % (sid, stype, idx), flush=True)
+                if added and State is not None:
+                    State.state_dirty = True
+                if dropped_switches:
+                    shown = dropped_switches[:8]
+                    suffix = ' (+%d more)' % (len(dropped_switches) - 8) if len(dropped_switches) > 8 else ''
+                    print('JP compat: pushed MissionEnd switch row(s) dropped: qo3PECw6=%s, attempt_mid=%s, attempt_status=%s, attempt_cleared=%s, normal_rewards_recorded=%s, waves=%s, ctx_cleared=%s, switches=%s%s' % (','.join(dropped_mids), attempt_mid, attempt.get('status'), attempt_cleared, attempt.get('normal_rewards_recorded'), ','.join(str(w) for w in dropped_waves), ctx_cleared, ','.join(shown), suffix), flush=True)
+            except Exception as exc:
+                print('JP compat: pushed MissionEnd switch supplement aborted (%r)' % (exc,), flush=True)
+                return
+
+        _record_pushed_switches_wrapped._jp_pushed_switch_wrapped = True
+        _record_pushed_switches_wrapped._jp_pushed_switch_orig = orig
+        wrapper = _record_pushed_switches_wrapped
+        print('JP compat: pushed MissionEnd switch gate enabled', flush=True)
+    fb.record_pushed_switches = wrapper
+    try:
+        import ffbe_pipeline as pl
+    except Exception:
+        pl = None
+    if pl is not None and getattr(pl, 'record_pushed_switches', None) is not wrapper:
+        if not getattr(getattr(pl, 'record_pushed_switches', None), '_jp_pushed_switch_wrapped', False):
+            pl.record_pushed_switches = wrapper
+
+
 def install(server):
     if id(server) in _INSTALLED_SERVERS:
         return
@@ -912,6 +1093,7 @@ def install(server):
           % (len(GROUPS), RESET_HOURS, _utc_offset(), _window()), flush=True)
     install_unit_mix_batch(server)
     install_story_switches(server)
+    install_pushed_switch_fix()
     install_scene_waves(server)
     install_field_treasures(server)
     install_jp_nv_vision_card_guard(server)
@@ -2116,6 +2298,50 @@ def install_harvest_points(server):
 
 STORY_LOCKED = ('10005001',)
 STORY_PREREQ = {'10005001': '10004001'}
+RANK_SWITCHES = (('10333000', 108),)
+
+
+def _rank_switch_bits(player):
+    if player is None or getattr(player, 'mode', None) == 'frozen':
+        return {}
+    data = getattr(player, 'data', None)
+    if not isinstance(data, dict):
+        return {}
+    rank = data.get('rank')
+    if not isinstance(rank, dict):
+        return {}
+    level = rank.get('level')
+    if isinstance(level, bool) or level is None:
+        return {}
+    try:
+        level_value = int(level)
+    except (TypeError, ValueError, OverflowError):
+        return {}
+    if level_value < 0:
+        return {}
+    try:
+        from player_state import switch_position
+    except Exception:
+        return {}
+    bits = {}
+    for sid, need in RANK_SWITCHES:
+        if level_value < need:
+            continue
+        try:
+            pos = switch_position(sid)
+        except Exception:
+            continue
+        if not pos:
+            continue
+        try:
+            stype = str(pos[0])
+            index = int(pos[1])
+        except (TypeError, ValueError, IndexError, KeyError):
+            continue
+        if not stype or index < 0:
+            continue
+        bits.setdefault(stype, set()).add(index)
+    return bits
 STORY_RECIPE_GRANTS = (
     ('901000500', '1110703', ('10010300', '10010002')),
 )
@@ -2352,6 +2578,13 @@ def install_story_switches(server):
         if sync_story_recipes(p):
             fp.State.state_dirty = True
         _ensure_switch_guard(p)
+        if p is not None and hasattr(p, 'add_volatile_switches'):
+            try:
+                rank_bits = _rank_switch_bits(p)
+                if rank_bits:
+                    p.add_volatile_switches(rank_bits)
+            except Exception as exc:
+                print('JP compat: rank switch injection skipped (%r)' % (exc,), flush=True)
         tls.in_serve_switches = getattr(tls, 'in_serve_switches', 0) + 1
         try:
             return original(spec, reply_id)
@@ -2473,7 +2706,16 @@ def _sync_completed_quest_switches(player):
     return _set_player_switches(player, to_enable)
 
 
-STORY_MAP_EVENT_SYNC_PAIRS = (('10313500', '10313002'),)
+STORY_MAP_EVENT_SYNC_PAIRS = (('10313500', '10313002'), ('20530002', '10313004'))
+STORY_MAP_EVENT_SYNC_REQ_TYPES = {'10313500': '101', '20530002': '201'}
+STORY_MAP_EVENT_EVIDENCE_MISSIONS = {
+    '10313002': ('11710801', '11710506'),
+    '10313004': ('11720101', '11720201', '11720301', '11720401', '11720501', '11720601', '11720701', '11720702', '11720703'),
+}
+STORY_MAP_EVENT_EVIDENCE_SWITCHES = {
+    '10313002': ('10314001', '10314002'),
+    '10313004': ('10333001',),
+}
 STORY_MAP_EVENT_PENDING_KEY = 'jp_story_map_event_pending'
 STORY_MAP_EVENT_PENDING_MIN_AGE = 24 * 3600
 
@@ -2487,10 +2729,15 @@ def _sync_story_map_event_switches(player):
         for req, grant in STORY_MAP_EVENT_SYNC_PAIRS:
             req_pos = switch_position(req)
             grant_pos = switch_position(grant)
-            if req_pos is None or grant_pos is None or str(req_pos[0]) != '101':
+            if req_pos is None or grant_pos is None or str(req_pos[0]) != STORY_MAP_EVENT_SYNC_REQ_TYPES.get(req, ''):
                 continue
+            child_positions = []
+            for child in STORY_MAP_EVENT_EVIDENCE_SWITCHES.get(grant, ()):
+                child_pos = switch_position(child)
+                if child_pos is not None:
+                    child_positions.append((str(child_pos[0]), int(child_pos[1])))
             positions.append((grant, (str(req_pos[0]), int(req_pos[1])),
-                              (str(grant_pos[0]), int(grant_pos[1]))))
+                              (str(grant_pos[0]), int(grant_pos[1])), tuple(child_positions)))
     except Exception as exc:
         print('JP compat: story map-event switch sync skipped (%r)' % (exc,), flush=True)
         return []
@@ -2513,13 +2760,39 @@ def _sync_story_map_event_switches(player):
     if not isinstance(pending, dict):
         pending = {}
     now = int(_sp_now())
+    progress = data.get('progress')
+    cleared_raw = progress.get('cleared_missions') if isinstance(progress, dict) else None
+    cleared_set = {str(x).strip() for x in cleared_raw} if isinstance(cleared_raw, list) else set()
+    exvius_map = data.get('exvius_map')
+    if not isinstance(exvius_map, dict):
+        exvius_map = {}
+    quests_saved = exvius_map.get('quests')
+    quest_row = quests_saved.get('104400101') if isinstance(quests_saved, dict) else None
+    if quest_row is None and isinstance(quests_saved, dict):
+        quest_row = quests_saved.get(104400101)
+    quest_evidence = isinstance(quest_row, dict) and str(quest_row.get('4kcAD9fW') or '') in ('1', '2')
+    town_value = exvius_map.get('town')
+    town_evidence = not isinstance(town_value, (dict, list)) and str(town_value or '') == '17101'
     to_enable = []
     changed = False
-    for grant, req_pos, grant_pos in positions:
+    for grant, req_pos, grant_pos, child_positions in positions:
         if grant_pos in snapshot or req_pos not in snapshot:
             if grant in pending:
                 del pending[grant]
                 changed = True
+            continue
+        evidence = False
+        if any(m in cleared_set for m in STORY_MAP_EVENT_EVIDENCE_MISSIONS.get(grant, ())):
+            evidence = True
+        elif grant == '10313002' and (quest_evidence or town_evidence):
+            evidence = True
+        elif any(pos in snapshot for pos in child_positions):
+            evidence = True
+        if evidence:
+            if grant in pending:
+                del pending[grant]
+                changed = True
+            to_enable.append(grant)
             continue
         entry = pending.get(grant)
         count = 0
@@ -2536,7 +2809,7 @@ def _sync_story_map_event_switches(player):
             if first_seen_valid:
                 first_seen = raw_first_seen
             valid = count_valid and first_seen_valid
-        if valid and count >= 1 and now - first_seen >= STORY_MAP_EVENT_PENDING_MIN_AGE:
+        if valid and max(count, 1) >= 1 and now - first_seen >= STORY_MAP_EVENT_PENDING_MIN_AGE:
             del pending[grant]
             changed = True
             to_enable.append(grant)

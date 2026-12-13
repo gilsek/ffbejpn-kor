@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import contextlib
 import copy
+import io
 import json
 import os
 import pathlib
@@ -4753,7 +4755,7 @@ class TestStoryMapEventSwitchSync(unittest.TestCase):
         self.assertNotIn(jp_compat.STORY_MAP_EVENT_PENDING_KEY, p.data)
 
     def test_04_non_whitelisted_pair_never_granted(self):
-        self.assertEqual(jp_compat.STORY_MAP_EVENT_SYNC_PAIRS, (('10313500', '10313002'),))
+        self.assertEqual(jp_compat.STORY_MAP_EVENT_SYNC_PAIRS, (('10313500', '10313002'), ('20530002', '10313004')))
         p = _fresh_player()
         self._grant(p, '10313500')
         self._grant(p, '10315400')
@@ -4809,10 +4811,11 @@ class TestStoryMapEventSwitchSync(unittest.TestCase):
         self.assertNotIn('10313002', self._pending(p))
 
     def test_08_whitelist_pairs_are_mission_clear_gated_and_never_locked(self):
+        self.assertEqual(jp_compat.STORY_MAP_EVENT_SYNC_REQ_TYPES, {'10313500': '101', '20530002': '201'})
         for req, grant in jp_compat.STORY_MAP_EVENT_SYNC_PAIRS:
             req_pos = ps.switch_position(req)
             self.assertIsNotNone(req_pos, req)
-            self.assertEqual(str(req_pos[0]), '101', req)
+            self.assertEqual(str(req_pos[0]), jp_compat.STORY_MAP_EVENT_SYNC_REQ_TYPES[req], req)
             self.assertIsNotNone(ps.switch_position(grant), grant)
             self.assertNotIn(grant, set(jp_compat.STORY_LOCKED))
 
@@ -4900,6 +4903,370 @@ class TestStoryMapEventSwitchSync(unittest.TestCase):
         self.assertNotIn('10313002', self._pending(p))
         self.assertEqual(len(saves), 3)
 
+    def test_13_r01_evidence_mission_11710801_grants_immediately(self):
+        p = _fresh_player()
+        p.data['progress'].setdefault('cleared_missions', []).append('11710801')
+        self._grant(p, '10313500')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313002'])
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertNotIn('10313002', self._pending(p))
+
+    def test_14_r02_evidence_mission_11710506_grants_immediately(self):
+        p = _fresh_player()
+        p.data['progress'].setdefault('cleared_missions', []).append('11710506')
+        self._grant(p, '10313500')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313002'])
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertNotIn('10313002', self._pending(p))
+
+    def test_15_r03_r04_quest_evidence_grants_immediately(self):
+        for state in ('1', '2'):
+            with self.subTest(state=state):
+                p = _fresh_player()
+                p.data['exvius_map'] = {'quests': {'104400101': {'4kcAD9fW': state}}}
+                self._grant(p, '10313500')
+                self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313002'])
+                self.assertTrue(self._on(p, '10313002'))
+
+    def test_16_r05_r06_town_evidence_grants_immediately(self):
+        for town in ('17101', 17101):
+            with self.subTest(town=town):
+                p = _fresh_player()
+                p.data['exvius_map'] = {'town': town}
+                self._grant(p, '10313500')
+                self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313002'])
+                self.assertTrue(self._on(p, '10313002'))
+
+    def test_17_r07_r08_child_switch_evidence_grants_immediately(self):
+        for child in ('10314001', '10314002'):
+            with self.subTest(child=child):
+                p = _fresh_player()
+                self._grant(p, '10313500')
+                self._grant(p, child)
+                self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313002'])
+                self.assertTrue(self._on(p, '10313002'))
+
+    def test_18_r09_r10_no_evidence_pending_then_expiry(self):
+        p = _fresh_player()
+        p.data['progress'].setdefault('cleared_missions', []).append('11710505')
+        self._grant(p, '10313500')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertEqual((self._pending(p).get('10313002') or {}).get('count'), 1)
+        self._clock[0] = self._T0 + jp_compat.STORY_MAP_EVENT_PENDING_MIN_AGE
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313002'])
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertNotIn('10313002', self._pending(p))
+
+    def test_19_r11_existing_pending_promoted_by_evidence(self):
+        p = _fresh_player()
+        p.data['progress'].setdefault('cleared_missions', []).append('11710801')
+        self._grant(p, '10313500')
+        p.data[jp_compat.STORY_MAP_EVENT_PENDING_KEY] = {'10313002': {'count': 1, 'first_seen': self._T0 - 3600, 'last_seen': self._T0 - 3600}}
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313002'])
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertNotIn(jp_compat.STORY_MAP_EVENT_PENDING_KEY, p.data)
+
+    def test_20_r12_normal_grant_clears_pending(self):
+        p = _fresh_player()
+        self._grant(p, '10313500')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertIn('10313002', self._pending(p))
+        self._grant(p, '10313002')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertNotIn(jp_compat.STORY_MAP_EVENT_PENDING_KEY, p.data)
+
+    def test_21_r13_r16_type201_pair_evidence_mission_grants(self):
+        self.assertEqual(str(ps.switch_position('20530002')[0]), '201')
+        p = _fresh_player()
+        p.data['progress'].setdefault('cleared_missions', []).append('11720101')
+        self._grant(p, '20530002')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313004'])
+        self.assertTrue(self._on(p, '10313004'))
+        self.assertNotIn('10313004', self._pending(p))
+
+    def test_22_r14_child_switch_evidence_grants_10313004(self):
+        p = _fresh_player()
+        self._grant(p, '20530002')
+        self._grant(p, '10333001')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313004'])
+        self.assertTrue(self._on(p, '10313004'))
+
+    def test_23_r15_10313004_no_evidence_pending_then_expiry(self):
+        p = _fresh_player()
+        self._grant(p, '20530002')
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertFalse(self._on(p, '10313004'))
+        self.assertEqual((self._pending(p).get('10313004') or {}).get('count'), 1)
+        self._clock[0] = self._T0 + jp_compat.STORY_MAP_EVENT_PENDING_MIN_AGE
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313004'])
+        self.assertTrue(self._on(p, '10313004'))
+
+    def test_24_r17_frozen_with_evidence_untouched(self):
+        p = _fresh_player()
+        p.data['progress'].setdefault('cleared_missions', []).append('11710801')
+        self._grant(p, '10313500')
+        p.mode = 'frozen'
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertNotIn(jp_compat.STORY_MAP_EVENT_PENDING_KEY, p.data)
+
+    def test_25_r18_contamination_falls_back_to_pending(self):
+        cases = [
+            {'exvius_map': 'broken'},
+            {'exvius_map': {'quests': {'104400101': 'broken'}}},
+            {'exvius_map': {'town': {'id': '17101'}}},
+            {'exvius_map': {'town': ['17101']}},
+        ]
+        for overlay in cases:
+            with self.subTest(overlay=overlay):
+                p = _fresh_player()
+                p.data.update(overlay)
+                self._grant(p, '10313500')
+                self.assertEqual(jp_compat._sync_story_map_event_switches(p), [])
+                self.assertFalse(self._on(p, '10313002'))
+                self.assertEqual((self._pending(p).get('10313002') or {}).get('count'), 1)
+
+    def test_26_r19_count_zero_boundary_expires_same_call(self):
+        p = _fresh_player()
+        self._grant(p, '10313500')
+        p.data[jp_compat.STORY_MAP_EVENT_PENDING_KEY] = {'10313002': {'count': 0, 'first_seen': self._T0 - 90000, 'last_seen': self._T0 - 90000}}
+        self.assertEqual(jp_compat._sync_story_map_event_switches(p), ['10313002'])
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertNotIn('10313002', self._pending(p))
+
+    def test_27_r20_response_paths_do_not_sync_with_evidence(self):
+        p = _fresh_player()
+        p.data['progress'].setdefault('cleared_missions', []).append('11710801')
+        self._grant(p, '10313500')
+        ea.HANDLERS['j5JHKq6S']({}, {})
+        cs.reply_pipeline({'ExQ7H1ok': []}, reply_id='6n1z4Q9X', plaintext='{}', mid='', spec_key='6n1z4Q9X')
+        ea.HANDLERS['j5JHKq6S']({}, {})
+        cs.reply_pipeline({'ExQ7H1ok': []}, reply_id='6n1z4Q9X', plaintext='{}', mid='', spec_key='6n1z4Q9X')
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertNotIn('10313002', self._pending(p))
+
+    def test_28_r21_install_with_evidence_saves_once(self):
+        p = _fresh_player()
+        p.data['progress'].setdefault('cleared_missions', []).append('11710801')
+        self._grant(p, '10313500')
+        saves = []
+        p.save = lambda path, force=False: saves.append((path, force))
+
+        class _State:
+            pass
+
+        class _St:
+            STATE_FILE = 'dummy-state.json'
+
+        class _Server:
+            pass
+
+        _State.player = p
+        _Server.State = _State
+        _Server.st = _St()
+        jp_compat.install_story_switches(_Server())
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertEqual(saves, [('dummy-state.json', True)])
+
+
+class TestPushedMissionEndSwitchGate(unittest.TestCase):
+    def _on(self, p, sid):
+        pos = ps.switch_position(sid)
+        self.assertIsNotNone(pos, sid)
+        return pos[1] in p.switches.get(str(pos[0]), set())
+
+    def _attempt(self, p, mid, status='completed', cleared=True, rewards=True):
+        att = {'mid': mid, 'status': status}
+        if cleared is not None:
+            att['cleared'] = cleared
+        if rewards is not None:
+            att['normal_rewards_recorded'] = rewards
+        p.data['exvius_repeat'] = {'attempt': att}
+        return att
+
+    def _req(self, mid, switches, extra=None):
+        payload = {'jQsE54Iz': [{'qo3PECw6': mid, 'dIPkNn61': switches}]}
+        if extra:
+            payload.update(extra)
+        return json.dumps(payload)
+
+    def _call(self, plaintext):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            fb.record_pushed_switches(plaintext)
+        return buf.getvalue()
+
+    def test_01_p01_s2_battle_attempt_exit_row_recorded(self):
+        p = _fresh_player()
+        self._attempt(p, '11710505', status='completed', cleared=True, rewards=True)
+        self._call(self._req('11710506', '10313002'))
+        self.assertTrue(self._on(p, '10313002'))
+
+    def test_02_p02_s3_pending_attempt_zero_wave_row_recorded(self):
+        p = _fresh_player()
+        self._attempt(p, '11710506', status='pending', cleared=None, rewards=None)
+        self._call(self._req('11710506', '10313002'))
+        self.assertTrue(self._on(p, '10313002'))
+
+    def test_03_p03_s4_original_path_still_recorded_once(self):
+        p = _fresh_player()
+        self._attempt(p, '11710505', status='completed', cleared=True, rewards=True)
+        out = self._call(self._req('11710505', '10313002'))
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertEqual(out.count('client granted 10313002'), 1)
+
+    def test_04_p04_s1_completed_zero_wave_row_recorded(self):
+        p = _fresh_player()
+        self._attempt(p, '11710506', status='completed', cleared=True, rewards=True)
+        self._call(self._req('11710506', '10313002'))
+        self.assertTrue(self._on(p, '10313002'))
+
+    def test_05_p05_defeat_veto_blocks_supplement(self):
+        p = _fresh_player()
+        self._attempt(p, '11710505', status='completed', cleared=False, rewards=None)
+        out = self._call(self._req('11710505', '10313002', {'2urzfX6d': [{'69ieJGhD': ''}]}))
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertIn('dropped:', out)
+        self.assertIn('ctx_cleared=False', out)
+        self.assertEqual(out.count('dropped:'), 1)
+
+    def test_06_p06_defeat_veto_beats_clear_history(self):
+        p = _fresh_player()
+        p.data['progress'].setdefault('cleared_missions', []).append('11710505')
+        self._attempt(p, '11710505', status='completed', cleared=False, rewards=None)
+        out = self._call(self._req('11710505', '10313002', {'2urzfX6d': [{'69ieJGhD': ''}]}))
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertIn('dropped:', out)
+
+    def test_07_p07_abandon_pending_battle_row_dropped(self):
+        p = _fresh_player()
+        self._attempt(p, '11710505', status='pending', cleared=None, rewards=None)
+        out = self._call(self._req('11710505', '10313002'))
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertEqual(out.count('dropped:'), 1)
+        self.assertIn('qo3PECw6=11710505', out)
+
+    def test_08_p08_integer_attempt_mid_normalized(self):
+        p = _fresh_player()
+        self._attempt(p, 11710505, status='completed', cleared=True, rewards=False)
+        self._call(self._req('11710505', '10313002'))
+        self.assertTrue(self._on(p, '10313002'))
+
+    def test_09_p09_chest_switch_excluded_other_recorded(self):
+        import exvius_field_treasures as eft
+        chest_sid = str(list(eft.catalogue().values())[0]['switch'])
+        self.assertNotEqual(chest_sid, '10313002')
+        p = _fresh_player()
+        self._attempt(p, '11710506', status='pending', cleared=None, rewards=None)
+        self._call(self._req('11710506', chest_sid + ',10313002'))
+        self.assertFalse(self._on(p, chest_sid))
+        self.assertTrue(self._on(p, '10313002'))
+
+    def test_10_p10_unregistered_switch_warns_without_exception(self):
+        p = _fresh_player()
+        self._attempt(p, '11710506', status='pending', cleared=None, rewards=None)
+        out = self._call(self._req('11710506', '99999999,10313002'))
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertIn('has no F_SWITCH_MST row', out)
+
+    def test_11_p11_update_switch_info_unconditional_path_kept(self):
+        p = _fresh_player()
+        self._attempt(p, '11710505', status='pending', cleared=None, rewards=None)
+        self._call(json.dumps({'0jqUZuT1': [{'dIPkNn61': '10313002'}]}))
+        self.assertTrue(self._on(p, '10313002'))
+
+    def test_12_p12_town_update_unconditional_path_kept(self):
+        p = _fresh_player()
+        self._attempt(p, '11710505', status='pending', cleared=None, rewards=None)
+        self._call(json.dumps({'JcxS6A8N': [{'dIPkNn61': '10313002'}]}))
+        self.assertTrue(self._on(p, '10313002'))
+
+    def test_13_p13_frozen_player_records_nothing(self):
+        p = _fresh_player(mode='frozen')
+        self._attempt(p, '11710506', status='pending', cleared=None, rewards=None)
+        self._call(self._req('11710506', '10313002'))
+        self.assertFalse(self._on(p, '10313002'))
+
+    def test_14_p14_non_dict_attempt_contamination_absorbed(self):
+        p = _fresh_player()
+        p.data['exvius_repeat'] = 'broken'
+        self._call(self._req('11710506', '10313002'))
+        self.assertTrue(self._on(p, '10313002'))
+
+    def test_15_p15_empty_switch_field_no_record_no_drop_log(self):
+        p = _fresh_player()
+        self._attempt(p, '11710506', status='pending', cleared=None, rewards=None)
+        out = self._call(self._req('11710506', ' , '))
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertNotIn('dropped:', out)
+
+    def test_16_p16_install_is_idempotent_and_binds_both_modules(self):
+        import ffbe_pipeline as fpl
+        jp_compat.install_pushed_switch_fix()
+        jp_compat.install_pushed_switch_fix()
+        self.assertIs(fb.record_pushed_switches, fpl.record_pushed_switches)
+        self.assertTrue(getattr(fb.record_pushed_switches, '_jp_pushed_switch_wrapped', False))
+        p = _fresh_player()
+        self._attempt(p, '11710506', status='pending', cleared=None, rewards=None)
+        out = self._call(self._req('11710506', '10313002'))
+        self.assertTrue(self._on(p, '10313002'))
+        self.assertEqual(out.count('client granted 10313002'), 1)
+
+    def test_17_p17_pipeline_grant_then_record_flow(self):
+        import ffbe_pipeline as fpl
+        self.assertIs(fb.record_pushed_switches, fpl.record_pushed_switches)
+        p = _fresh_player()
+        p.data['exvius_repeat'] = {'attempt': {'mid': '11710505', 'status': 'pending'}}
+        payload = json.loads(_clear_req('11710505', cleared=True))
+        payload['jQsE54Iz'][0]['dIPkNn61'] = '10313002'
+        spec = {'09HRWXDf': [{'Wdi3MAs2': '0', 'S4U09svH': '0'}]}
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cs.reply_pipeline(spec, reply_id='6n1z4Q9X', plaintext=json.dumps(payload), mid='11710505', spec_key='6n1z4Q9X')
+        self.assertTrue(self._on(p, '10313002'))
+
+    def test_18_l3_catalogue_failure_aborts_supplement_without_exception(self):
+        import exvius_field_treasures as eft
+        original = eft.catalogue
+
+        def broken():
+            raise RuntimeError('catalogue unavailable')
+
+        p = _fresh_player()
+        self._attempt(p, '11710506', status='pending', cleared=None, rewards=None)
+        eft.catalogue = broken
+        try:
+            out = self._call(self._req('11710506', '10313002'))
+        finally:
+            eft.catalogue = original
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertIn('supplement aborted', out)
+
+    def test_19_l3_dropped_switch_log_truncates_at_eight(self):
+        p = _fresh_player()
+        self._attempt(p, '11710505', status='pending', cleared=None, rewards=None)
+        switches = ','.join('900000%02d' % i for i in range(1, 11))
+        out = self._call(self._req('11710505', switches))
+        self.assertIn('90000001', out)
+        self.assertIn('(+2 more)', out)
+        self.assertNotIn('90000010', out)
+        self.assertEqual(out.count('dropped:'), 1)
+
+    def test_20_l3_waves_none_battle_row_dropped(self):
+        original = fb.mission_wave_count
+        p = _fresh_player()
+        self._attempt(p, '11710505', status='pending', cleared=None, rewards=None)
+        fb.mission_wave_count = lambda mid: None
+        try:
+            out = self._call(self._req('11710505', '10313002'))
+        finally:
+            fb.mission_wave_count = original
+        self.assertFalse(self._on(p, '10313002'))
+        self.assertIn('waves=None', out)
+        self.assertIn('dropped:', out)
+
 
 class TestB2MaduinMoveMissionResourceLoad(unittest.TestCase):
 
@@ -4920,6 +5287,209 @@ class TestB2MaduinMoveMissionResourceLoad(unittest.TestCase):
         rows = out.get('1IfDqR4n') or []
         self.assertTrue(rows)
         self.assertTrue(any(str(r.get('qo3PECw6')) == '9180101' for r in rows if isinstance(r, dict)))
+
+
+class TestRankSwitches(unittest.TestCase):
+    def _spec(self):
+        return {'8J1R5PXG': [{'5opcUT9t': '101', 'juA0Z4m7': '0' * 30}]}
+
+    def _bit_on(self, out, stype, index):
+        for rows in out.values():
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if isinstance(row, dict) and str(row.get('5opcUT9t')) == str(stype):
+                    container = str(row.get('juA0Z4m7') or '')
+                    k, rem = divmod(index, 4)
+                    if k >= len(container):
+                        return False
+                    return bool(int(container[k], 16) & (8 >> rem))
+        return False
+
+    def _on(self, p, sid):
+        pos = ps.switch_position(sid)
+        self.assertIsNotNone(pos, sid)
+        return pos[1] in p.switches.get(str(pos[0]), set())
+
+    def _ranked(self, level, mode='live'):
+        p = _fresh_player(mode=mode)
+        rank = p.data.get('rank')
+        if not isinstance(rank, dict):
+            p.data['rank'] = {'level': level}
+        else:
+            rank['level'] = level
+        return p
+
+    def test_01_rank107_empty_and_not_served(self):
+        self.assertEqual(jp_compat.RANK_SWITCHES, (('10333000', 108),))
+        self.assertEqual(ps.switch_position('10333000'), ('101', 2817))
+        p = self._ranked(107)
+        self.assertEqual(jp_compat._rank_switch_bits(p), {})
+        out = fp.serve_switches(self._spec())
+        self.assertIsInstance(out, dict)
+        self.assertFalse(self._bit_on(out, '101', 2817))
+        self.assertFalse(self._on(p, '10333000'))
+
+    def test_02_rank108_bits_and_served(self):
+        p = self._ranked(108)
+        self.assertEqual(jp_compat._rank_switch_bits(p), {'101': {2817}})
+        out = fp.serve_switches(self._spec())
+        self.assertIsInstance(out, dict)
+        self.assertTrue(self._bit_on(out, '101', 2817))
+        self.assertTrue(self._on(p, '10333000'))
+
+    def test_03_rank110_volatile_not_persisted(self):
+        p = self._ranked(110)
+        self.assertEqual(jp_compat._rank_switch_bits(p), {'101': {2817}})
+        out = fp.serve_switches(self._spec())
+        self.assertTrue(self._bit_on(out, '101', 2817))
+        self.assertTrue(self._on(p, '10333000'))
+        self.assertIn(('101', 2817), p._volatile_switches)
+        persisted = p._persist_view()
+        persisted_switches = persisted.get('progress', {}).get('switches', {})
+        self.assertNotIn(2817, persisted_switches.get('101') or set())
+
+    def test_04_abnormal_rank_and_frozen_safe(self):
+        self.assertEqual(jp_compat._rank_switch_bits(None), {})
+
+        def missing(p):
+            del p.data['rank']
+
+        def none_rank(p):
+            p.data['rank'] = None
+
+        def str_rank(p):
+            p.data['rank'] = '108'
+
+        def int_rank(p):
+            p.data['rank'] = 108
+
+        def no_level(p):
+            p.data['rank'] = {'exp': 0}
+
+        def none_level(p):
+            p.data['rank']['level'] = None
+
+        def abc_level(p):
+            p.data['rank']['level'] = 'abc'
+
+        def true_level(p):
+            p.data['rank']['level'] = True
+
+        def false_level(p):
+            p.data['rank']['level'] = False
+
+        def negative_level(p):
+            p.data['rank']['level'] = -3
+
+        def broken_data(p):
+            p.data = 'broken'
+
+        cases = [
+            missing, none_rank, str_rank, int_rank, no_level, none_level,
+            abc_level, true_level, false_level, negative_level, broken_data,
+        ]
+        for mutate in cases:
+            with self.subTest(case=mutate.__name__):
+                p = self._ranked(108)
+                mutate(p)
+                self.assertEqual(jp_compat._rank_switch_bits(p), {})
+
+        frozen = self._ranked(108, mode='frozen')
+        self.assertEqual(jp_compat._rank_switch_bits(frozen), {})
+        out = fp.serve_switches(self._spec())
+        self.assertIsInstance(out, dict)
+        self.assertFalse(self._bit_on(out, '101', 2817))
+        self.assertFalse(self._on(frozen, '10333000'))
+
+    def test_05_switch_position_failure_safe(self):
+        original = ps.switch_position
+
+        def broken(_sid):
+            raise RuntimeError('switch table unavailable')
+
+        p = self._ranked(108)
+        ps.switch_position = broken
+        try:
+            self.assertEqual(jp_compat._rank_switch_bits(p), {})
+        finally:
+            ps.switch_position = original
+
+        ps.switch_position = lambda _sid: None
+        try:
+            self.assertEqual(jp_compat._rank_switch_bits(p), {})
+        finally:
+            ps.switch_position = original
+
+        def selective(sid):
+            if str(sid) == '10333000':
+                raise RuntimeError('switch table unavailable')
+            return original(sid)
+
+        p2 = self._ranked(108)
+        ps.switch_position = selective
+        try:
+            out = fp.serve_switches(self._spec())
+        finally:
+            ps.switch_position = original
+        self.assertIsInstance(out, dict)
+        self.assertFalse(self._bit_on(out, '101', 2817))
+
+    def test_06_add_volatile_failure_does_not_break_response(self):
+        p = self._ranked(108)
+
+        def fail_volatile(_bits):
+            raise RuntimeError('volatile injection unavailable')
+
+        p.add_volatile_switches = fail_volatile
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            out = fp.serve_switches(self._spec())
+        self.assertIsInstance(out, dict)
+        self.assertFalse(self._on(p, '10333000'))
+
+    def test_07_install_story_switches_both_paths_and_locked_guard(self):
+        import ffbe_pipeline as fpl
+
+        self.assertNotIn('10333000', set(jp_compat.STORY_LOCKED))
+        locked_pos = ps.switch_position('10005001')
+        self.assertIsNotNone(locked_pos)
+        self.assertNotEqual(locked_pos, ('101', 2817))
+
+        saved_fp = fp.serve_switches
+        saved_pl = fpl.serve_switches
+        try:
+            p_fp = self._ranked(108)
+            saves = []
+            p_fp.save = lambda path, force=False: saves.append((path, force))
+
+            class _State:
+                pass
+
+            class _St:
+                STATE_FILE = 'dummy-state.json'
+
+            class _Server:
+                pass
+
+            _State.player = p_fp
+            _Server.State = _State
+            _Server.st = _St()
+            jp_compat.install_story_switches(_Server())
+            self.assertIs(fp.serve_switches, fpl.serve_switches)
+            out_fp = fp.serve_switches(self._spec())
+            self.assertTrue(self._bit_on(out_fp, '101', 2817))
+            self.assertTrue(self._on(p_fp, '10333000'))
+            self.assertFalse(self._on(p_fp, '10005001'))
+
+            p_pl = self._ranked(108)
+            out_pl = fpl.serve_switches(self._spec())
+            self.assertTrue(self._bit_on(out_pl, '101', 2817))
+            self.assertTrue(self._on(p_pl, '10333000'))
+            self.assertFalse(self._on(p_pl, '10005001'))
+        finally:
+            fp.serve_switches = saved_fp
+            fpl.serve_switches = saved_pl
 
 
 if __name__ == '__main__':
