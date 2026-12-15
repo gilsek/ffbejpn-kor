@@ -475,6 +475,11 @@
 "name": "spd_bn_partyability_top.png",
 "w": 640
 },
+"43046": {
+"h": 170,
+"name": "gacha_20250630_free_top.png",
+"w": 640
+},
 "44415": {
 "h": 320,
 "name": "gacha_20230511_FF1_exchange_crown_top.png",
@@ -858,6 +863,11 @@
 "51168": {
 "h": 170,
 "name": "gacha_20250630_FFBE_pickup2_single_top.png",
+"w": 640
+},
+"51337": {
+"h": 170,
+"name": "gacha_20250630_monthly_summon_top.png",
 "w": 640
 },
 "51510": {
@@ -6096,6 +6106,16 @@
 "h": 186,
 "src": "gacha_2tier_full",
 "w": 626
+},
+"gacha_20250630_free_top.png": {
+"h": 170,
+"src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250630_monthly_summon_top.png": {
+"h": 170,
+"src": "gacha_2tier_full",
+"w": 640
 },
 "gacha_20250630_special_NV10percent.png": {
 "h": 186,

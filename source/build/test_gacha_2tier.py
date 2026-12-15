@@ -29,7 +29,9 @@ SEASON_ART = (BUILD / 'out' / 'jp_offline' / 'engine' / 'static'
               / 'client' / 'files' / 'ko' / 'season_art')
 ARCHIVE_ART = ROOT / 'translations' / 'banners-ko' / 'gacha_2tier'
 
-SPECIAL_IDS = (99200000, 99100014)
+SPECIAL_IDS = (99200000, 99100014, 99100019)
+NATIVE_CPK_SPECIAL_IDS = ('99200000', '99100014')
+NONGACHA_DEDICATED_ID = 99100019
 EXCLUDED_BANNERS = ('99210014',)
 GL7_UNITS = ('401020807', '401020907', '401021007', '401021107',
              '401021207', '401021307', '401021407')
@@ -94,14 +96,15 @@ class Gacha2TierTest(unittest.TestCase):
             for u in _load(BUILD / 'out' / 'nongacha_80_audit.json')['units'])
 
     def test_counts(self):
-        self.assertEqual(len(self.banners), 156)
-        self.assertEqual(len(self.tier1), 60)
+        self.assertEqual(len(self.banners), 157)
+        self.assertEqual(len(self.tier1), 61)
         self.assertEqual(len(self.children), 96)
         self.assertEqual(len(self.parents), 27)
-        self.assertEqual(len(self.direct), 33)
+        self.assertEqual(len(self.direct), 34)
         self.assertEqual({str(b['id']) for b in self.tier1},
                          set(self.splits['direct_ids'])
-                         | set(self.splits['parents']))
+                         | set(self.splits['parents'])
+                         | {str(NONGACHA_DEDICATED_ID)})
         for bid in EXCLUDED_BANNERS:
             self.assertNotIn(bid, self.by_id)
 
@@ -208,8 +211,8 @@ class Gacha2TierTest(unittest.TestCase):
 
         for b in self.banners:
             bid = str(b['id'])
-            if bid == '99100014':
-                continue  # 우정 포인트 소환 제외
+            if bid in ('99100014', str(NONGACHA_DEDICATED_ID)):
+                continue  # 우정 포인트 소환 및 배포·보상 균등 소환 제외
             for key in ('pool', 'banner_pool'):
                 total, nv, five = parts(b[key])
                 self.assertLess(abs(total - 1.0), 1e-6, f'{bid}.{key} sum {total}')
@@ -241,19 +244,69 @@ class Gacha2TierTest(unittest.TestCase):
                             f"{b['id']} 비-NV 없음")
             total = sum(float(r['rate']) for r in rows)
             nv_share = sum(float(r['rate']) for r in nv_rows) / total
-            self.assertLessEqual(abs(nv_share - 0.15), 0.0001,
-                                 f"{b['id']} NV 총합 {nv_share}")
+            if str(b['id']) == str(NONGACHA_DEDICATED_ID):
+                self.assertGreaterEqual(nv_share, 0.15,
+                                        f"{b['id']} NV 총합 {nv_share}")
+            else:
+                self.assertLessEqual(abs(nv_share - 0.15), 0.0001,
+                                     f"{b['id']} NV 총합 {nv_share}")
             checked += 1
-        self.assertEqual(checked, 149)
+        self.assertEqual(checked, 150)
 
     def test_nongacha80_excluded_everywhere(self):
         self.assertEqual(len(self.nongacha80), 80)
         for b in self.banners:
+            if str(b['id']) == str(NONGACHA_DEDICATED_ID):
+                continue
             for key in ('pool', 'banner_pool', 'preview_units'):
                 units = {str(r['unit_id']) if isinstance(r, dict) else str(r)
                          for r in b.get(key) or []}
                 self.assertFalse(units & self.nongacha80,
                                  f'{b["id"]}.{key}: {sorted(units & self.nongacha80)[:3]}')
+
+    def test_nongacha80_dedicated_banner(self):
+        bid = str(NONGACHA_DEDICATED_ID)
+        self.assertIn(bid, self.by_id)
+        b = self.by_id[bid]
+        self.assertEqual(b.get('tier'), 1)
+        self.assertFalse(b.get('has_children'))
+        self.assertTrue(b.get('special_slot'))
+        self.assertEqual(b.get('tab_group'), 'ffbe')
+        self.assertEqual(b.get('season'), 'ffbe')
+        for key in ('pool', 'banner_pool'):
+            rows = b.get(key) or []
+            ids = {str(r['unit_id']) for r in rows}
+            self.assertEqual(ids, self.nongacha80, f'{bid}.{key} 유닛 집합 불일치')
+            self.assertEqual(len(rows), len(self.nongacha80))
+            total = sum(float(r['rate']) for r in rows)
+            self.assertAlmostEqual(total, 1.0, places=9, msg=f'{bid}.{key} 합계')
+            expected_rate = 1.0 / len(self.nongacha80)
+            for r in rows:
+                self.assertAlmostEqual(float(r['rate']), expected_rate, places=9)
+        preview = [str(u) for u in (b.get('preview_units') or [])]
+        self.assertEqual(len(preview), 12)
+        self.assertTrue(set(preview) <= self.nongacha80)
+        banner_art = _load(ENGINE / 'jp_banner_art.json')['art']
+        dims = _load(ENGINE / 'jp_art_dims.json')
+        art = b.get('art') or {}
+        for kind, field, size in (('list', 'banner', (640, 320)),
+                                  ('detail', 'detail_banner', (626, 184))):
+            key = art.get(field)
+            self.assertTrue(key, f'{bid}.{field} 없음')
+            entry = banner_art.get(key)
+            self.assertIsNotNone(entry, f'{bid}.{field} jp_banner_art 미등록')
+            self.assertEqual(entry.get('path'), f'{DEVICE_SEASON_REL}/{bid}_{kind}.png')
+            self.assertIsNotNone((dims.get('dims') or {}).get(key))
+            for art_dir in (
+                SEASON_ART,
+                ROOT / 'translations' / 'banners-ko' / 'gacha_ko',
+                BUILD / 'out' / 'v026_dataset_reset' / 'extra_season_art',
+            ):
+                img_path = art_dir / f'{bid}_{kind}.png'
+                self.assertTrue(img_path.is_file(), f'{img_path} 없음')
+                with Image.open(img_path) as im:
+                    self.assertEqual(im.size, size, f'{img_path} {im.size}')
+                    self.assertEqual(im.mode, 'RGBA', f'{img_path} {im.mode}')
 
     def test_gl7_in_pools_and_overlay(self):
         names = _load(ENGINE / 'jp_unit_names_ko.json')
@@ -357,7 +410,6 @@ class Gacha2TierTest(unittest.TestCase):
         dims_map = dims.get('dims') or {}
         by_size = dims.get('by_size') or {}
         checked = 0
-        SPECIAL_IDS_LIST = tuple(str(s) for s in SPECIAL_IDS)
         for b in self.banners:
             bid = str(b['id'])
             for field in ('banner', 'detail_banner'):
@@ -370,11 +422,11 @@ class Gacha2TierTest(unittest.TestCase):
                 self.assertTrue(re.fullmatch(r'gacha\d*', cpk),
                                 f'{bid}.{field} 비가챠 CPK {cpk}: {key}')
                 entry = banner_art.get(key)
-                if bid in SPECIAL_IDS_LIST:
+                if bid in NATIVE_CPK_SPECIAL_IDS:
                     checked += 1
                     continue
                 self.assertIsNotNone(entry, f'{bid}.{field} jp_banner_art 미등록: {key}')
-                if b.get('tier') == 1:
+                if b.get('tier') == 1 and bid != str(NONGACHA_DEDICATED_ID):
                     checked += 1
                     continue
                 self.assertEqual(int(entry.get('size') or 0),
@@ -389,7 +441,7 @@ class Gacha2TierTest(unittest.TestCase):
                 self.assertEqual((int(bs.get('w') or 0), int(bs.get('h') or 0)),
                                  (int(d['w']), int(d['h'])), f'{bid}.{field} by_size 치수: {key}')
                 checked += 1
-        self.assertEqual(checked, 312)
+        self.assertEqual(checked, 314)
 
     def test_direct_banners_not_folded(self):
         for sid in SPECIAL_IDS:

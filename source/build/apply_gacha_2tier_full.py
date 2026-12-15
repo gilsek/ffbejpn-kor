@@ -78,6 +78,13 @@ GL7_PREFIXES = tuple(f'40102{i:02d}' for i in range(8, 15))  # 4010208..4010214
 GL7_UNITS = ('401020807', '401020907', '401021007', '401021107',
              '401021207', '401021307', '401021407')
 
+NONGACHA_BANNER_ID = '99100019'
+NONGACHA_PREVIEW_UNITS = [
+    '100047707', '100032907', '100041507', '100044007',
+    '100040707', '100043507', '100037407', '206003807',
+    '100000215', '100015005', '401003605', '401007505',
+]
+
 LIST_SIZE = (640, 320)
 DETAIL_SIZE = (626, 184)
 
@@ -535,6 +542,13 @@ def register_child_art(children, art_by_id, splits):
         art['banner'] = list_key
         art['detail_banner'] = detail_key
         child['art'] = art
+
+    # 배포·보상 전용 1단 배너(99100019) 시즌 아트 매핑
+    nongacha_banner = next((b for b in splits.get('_nongacha_banner_ref') or ()), None)
+    if nongacha_banner is not None:
+        lk = claim(list_pool, NONGACHA_BANNER_ID, 'list')
+        dk = claim(detail_pool, NONGACHA_BANNER_ID, 'detail')
+        nongacha_banner['art'] = {'banner': lk, 'detail_banner': dk}
     _dump(BANNER_ART, banner_art, indent=1)
     _dump(ART_DIMS, dims_data, indent=0, trailing_newline=True)
     # dims 파일은 make_jp_art_dims 와 동일하게 sort_keys 로 써야 라운드트립이 맞는다.
@@ -543,8 +557,58 @@ def register_child_art(children, art_by_id, splits):
     return len(children)
 
 
-def build_banners(splits, nongacha80):
-    """gacha_authored 156개 배너(1단 60 + 자식 96)를 생성. art는 register_child_art 가 채운다."""
+def _build_nongacha_banner(audit_units):
+    """배포·보상 전용 유닛 80명 균등 확률 상시 배너(99100019) 생성."""
+    n = len(audit_units)
+    rate = 1.0 / n
+    pool = [
+        {
+            'unit_id': str(u['unit_id']),
+            'rarity': 7 if 7 in (u.get('rarity_pool') or []) else 5,
+            'rate': rate,
+        }
+        for u in audit_units
+    ]
+    pool_ids = {r['unit_id'] for r in pool}
+    preview = [uid for uid in NONGACHA_PREVIEW_UNITS if uid in pool_ids]
+    return {
+        'id': NONGACHA_BANNER_ID,
+        'region': 'jp',
+        'type': 'normal',
+        'source': 'jp',
+        'name': '배포·보상 유닛 모음 소환',
+        'description': '이벤트·미션·교환소·캠페인 배포 및 보상 전용 유닛을 한곳에서 소환할 수 있는 상시 배너입니다.',
+        'detail_id': NONGACHA_BANNER_ID,
+        'exe_type': 'primary',
+        'ticket_group_id': 10020,
+        'cost': {'kind': 'lapis', 'amount': 50},
+        'draws': 1,
+        'secondary_offer': {
+            'cost': {'kind': 'lapis', 'amount': 500},
+            'draws': 11,
+            'exe_count': 1,
+            'img_btn': 'gacha_btns_gold_11',
+        },
+        'release': '2025-01-01',
+        'season': 'ffbe',
+        'tab_group': 'ffbe',
+        'schedule': {
+            'disp_order': 43,
+            'banner_type': 0,
+            'window': {'from': '2025-01-01 00:00:00', 'to': '2099-12-31 23:59:59'},
+        },
+        'art': {'banner': '', 'detail_banner': ''},
+        'preview_units': preview,
+        'pool': pool,
+        'banner_pool': copy.deepcopy(pool),
+        'special_slot': True,
+        'tier': 1,
+        'has_children': False,
+    }
+
+
+def build_banners(splits, nongacha80, audit_units=None):
+    """gacha_authored 157개 배너(1단 61 + 자식 96)를 생성. art는 register_child_art 가 채운다."""
     data = _load(AUTHORED)
     gl_add = {k: [str(u) for u in v]
               for k, v in (splits['_meta'].get('gl_additions_by_parent') or {}).items()}
@@ -552,8 +616,8 @@ def build_banners(splits, nongacha80):
     for b in data['banners']:
         if b.get('tier') == 2 or 'parent_id' in b:
             continue  # 기존 샘플 자식 제거(재실행 idempotent)
-        if str(b['id']) == '99210014':
-            continue  # FF14 빈 배너 제외
+        if str(b['id']) in ('99210014', NONGACHA_BANNER_ID):
+            continue  # FF14 빈 배너 제외 + 배포·보상 전용 배너는 아래에서 재생성
         tier1.append(b)
     expected = set(splits['direct_ids']) | set(splits['parents'])
     got = {str(b['id']) for b in tier1}
@@ -615,8 +679,17 @@ def build_banners(splits, nongacha80):
             raise ValueError(f'부모 {pid}: 자식 core 분할 불일치 '
                              f'누락={sorted(parent_core - set(seen_core))} '
                              f'초과={sorted(set(seen_core) - parent_core)}')
+
+    nongacha_banner = None
+    if audit_units:
+        nongacha_banner = _build_nongacha_banner(audit_units)
+        insert_idx = next(
+            (i + 1 for i, b in enumerate(tier1) if str(b['id']) == '99100014'),
+            len(tier1),
+        )
+        tier1.insert(insert_idx, nongacha_banner)
     data['banners'] = tier1 + children
-    return data, tier1, children
+    return data, tier1, children, nongacha_banner
 
 
 def main():
@@ -630,7 +703,9 @@ def main():
     match_detail_images(art_data, art_by_id)
 
     added = sync_trackb_overlay()
-    data, tier1, children = build_banners(splits, nongacha80)
+    data, tier1, children, nongacha_banner = build_banners(splits, nongacha80, audit['units'])
+    if nongacha_banner is not None:
+        splits['_nongacha_banner_ref'] = [nongacha_banner]
     n_art = register_child_art(children, art_by_id, splits)
     make_preview_sheets()
     _dump(AUTHORED, data, indent=1)

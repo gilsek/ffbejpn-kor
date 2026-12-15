@@ -2294,7 +2294,7 @@ class TestSixRealmsExplorationFix(unittest.TestCase):
         for idx, mid in enumerate(self.MIDS):
             rows, is_story = jp_compat._mission_multi_scene_resources(mid)
             self.assertFalse(is_story, mid)
-            self.assertEqual(sorted(self._by_progress(rows).keys(), key=int), [str(i) for i in range(8)], mid)
+            self.assertEqual(sorted(self._by_progress(rows).keys(), key=int), [str(i) for i in range(7)], mid)
             expected_map = f'550730{idx + 1}00.cpk'
             self.assertEqual(self._files(rows, 0, '200'), [expected_map], mid)
             stage0_maps.add(expected_map)
@@ -2307,17 +2307,21 @@ class TestSixRealmsExplorationFix(unittest.TestCase):
         self.assertEqual(self._files(out['1IfDqR4n'], 0, '200'), ['550730300.cpk'])
         self.assertNotIn('bogus.cpk', [r['pJ56sAEo'] for r in out['1IfDqR4n']])
 
-    def test_02_every_progress_slot_serves_own_map_and_scene(self):
+    def test_02_torii_rotation_cycles_all_six_realms_from_any_start(self):
         _fresh_player()
         for idx, mid in enumerate(self.MIDS):
             rows, _ = jp_compat._mission_multi_scene_resources(mid)
             grouped = self._by_progress(rows)
+            seen_maps = []
+            for progress in range(6):
+                pair_idx = (idx + progress) % 6
+                self.assertEqual(self._files(rows, progress, '200'), [f'550730{pair_idx + 1}00.cpk'], f'{mid} progress {progress}')
+                self.assertEqual(self._files(rows, progress, '300'), [f'550730{pair_idx + 1}0101.cpk'], f'{mid} progress {progress}')
+                seen_maps.extend(self._files(rows, progress, '200'))
+            self.assertEqual(sorted(seen_maps), [f'550730{i + 1}00.cpk' for i in range(6)], mid)
             stage0_sig = [(r['dX0SkK3j'], r['pJ56sAEo']) for r in grouped['0']]
-            for progress in range(8):
-                self.assertEqual(self._files(rows, progress, '200'), [f'550730{idx + 1}00.cpk'], f'{mid} progress {progress}')
-                self.assertEqual(self._files(rows, progress, '300'), [f'550730{idx + 1}0101.cpk'], f'{mid} progress {progress}')
-                slot_sig = [(r['dX0SkK3j'], r['pJ56sAEo']) for r in grouped[str(progress)]]
-                self.assertEqual(slot_sig, stage0_sig, f'{mid} progress {progress}')
+            roundtrip_sig = [(r['dX0SkK3j'], r['pJ56sAEo']) for r in grouped['6']]
+            self.assertEqual(roundtrip_sig, stage0_sig, f'{mid} roundtrip duplicates progress 0')
 
     def test_03_conditional_scene_replaces_general_only_while_effect_switch_off(self):
         p = _fresh_player()
@@ -2327,21 +2331,29 @@ class TestSixRealmsExplorationFix(unittest.TestCase):
             self.assertIsNotNone(pos, sid)
             p.grant_switch(str(pos[0]), int(pos[1]))
 
-        rows, _ = jp_compat._mission_multi_scene_resources('11720101')
-        self.assertEqual(self._files(rows, 0, '300'), ['55073010101.cpk'])
-        self.assertNotIn('550730101.cpk', [r['pJ56sAEo'] for r in rows])
+        for idx, mid in enumerate(self.MIDS):
+            rows, _ = jp_compat._mission_multi_scene_resources(mid)
+            cond_progress = (6 - idx) % 6
+            self.assertEqual(self._files(rows, cond_progress, '300'), ['55073010101.cpk'], mid)
+            self.assertNotIn('550730101.cpk', [r['pJ56sAEo'] for r in rows], mid)
         grant('10313004')
-        rows, _ = jp_compat._mission_multi_scene_resources('11720101')
-        self.assertEqual(self._files(rows, 0, '300'), ['550730101.cpk'])
-        self.assertEqual(self._files(rows, 7, '300'), ['550730101.cpk'])
-        self.assertNotIn('55073010101.cpk', [r['pJ56sAEo'] for r in rows])
-        stage0_names = [r['pJ56sAEo'] for r in rows if str(r['0G7J2vfD']) == '0']
-        self.assertIn('bg_Cold.acb', stage0_names)
-        self.assertIn('bg_Snowstorm.acb', stage0_names)
+        for idx, mid in enumerate(self.MIDS):
+            rows, _ = jp_compat._mission_multi_scene_resources(mid)
+            cond_progress = (6 - idx) % 6
+            for progress in range(6):
+                pair_idx = (idx + progress) % 6
+                expected = '550730101.cpk' if pair_idx == 0 else f'550730{pair_idx + 1}0101.cpk'
+                self.assertEqual(self._files(rows, progress, '300'), [expected], f'{mid} progress {progress}')
+            self.assertNotIn('55073010101.cpk', [r['pJ56sAEo'] for r in rows if str(r['0G7J2vfD']) == str(cond_progress)], mid)
+            cond_names = [r['pJ56sAEo'] for r in rows if str(r['0G7J2vfD']) == str(cond_progress)]
+            self.assertIn('bg_Cold.acb', cond_names, mid)
+            self.assertIn('bg_Snowstorm.acb', cond_names, mid)
         grant('10333001')
-        rows, _ = jp_compat._mission_multi_scene_resources('11720101')
-        self.assertEqual(self._files(rows, 0, '300'), ['55073010101.cpk'])
-        self.assertNotIn('550730101.cpk', [r['pJ56sAEo'] for r in rows])
+        for idx, mid in enumerate(self.MIDS):
+            rows, _ = jp_compat._mission_multi_scene_resources(mid)
+            self.assertNotIn('550730101.cpk', [r['pJ56sAEo'] for r in rows], mid)
+            cond_progress = (6 - idx) % 6
+            self.assertEqual(self._files(rows, cond_progress, '300'), ['55073010101.cpk'], mid)
 
     def test_04_ext_resource_dict_preserves_multiple_rows(self):
         _fresh_player()
@@ -6322,6 +6334,32 @@ class TestDarkVisionsExchangeHybrid(unittest.TestCase):
         for base in self.KING_MOG_BASES:
             self.assertEqual(login_by_base[base]['za2xsDj5'], '900231')
 
+    def test_10b_king_mog_resolver_and_login_rows_tolerate_malformed_input(self):
+        m_stub = {'900231': '235055400'}
+        for bad_state in (None, {}, [], 'x', {'exvius_parade': None}, {'exvius_parade': 'x'},
+                          {'inventory': None}, {'inventory': {'items': 'x'}},
+                          {'inventory': {'items': [None, 'x', {'item_type': '20'}]}}):
+            self.assertEqual(self.sh._resolve_king_mog_store(bad_state, m_stub), '900231')
+        for bad_map in (None, [], 'x', 0):
+            self.assertIsNone(self.sh._resolve_king_mog_store({}, bad_map))
+        self.assertIsNone(self.sh._resolve_king_mog_store({}, {}))
+
+        p = _fresh_player()
+        p.data['exvius_parade'] = {'area': '977'}
+        for bad in (None, 'x', 5, {'a': 1}, ['x', None, 3], [{'Z20mNDvL': '1', 'za2xsDj5': '9'}]):
+            spec = {'3VS1Bhmf': bad, 'keep': 1}
+            before = copy.deepcopy(spec)
+            out = fp.serve_lapis_shop(spec, 'X07iYtp5', '{}')
+            self.assertEqual(spec, before)
+            self.assertEqual(out['keep'], 1)
+            bases = [r['Z20mNDvL'] for r in out['3VS1Bhmf']]
+            self.assertEqual(len(bases), len(set(bases)))
+            for base in self.KING_MOG_BASES:
+                self.assertIn(base, bases)
+        out = fp.serve_lapis_shop({}, 'X07iYtp5', '{}')
+        for base in self.KING_MOG_BASES:
+            self.assertIn(base, [r['Z20mNDvL'] for r in out['3VS1Bhmf']])
+
     def test_11_dark_matter_placeholder_1to1_mapping_and_purchase(self):
         rows = self._schedules()
         by_base = {r['Z20mNDvL']: r for r in rows}
@@ -6375,6 +6413,74 @@ class TestDarkVisionsExchangeHybrid(unittest.TestCase):
         self.assertEqual(orders_14, list(range(1, 39)))
         g_orders = sorted(r['global_order'] for r in areas.values())
         self.assertEqual(g_orders, list(range(1, len(areas) + 1)))
+
+
+class TestLegacyVisionCardIdRemap(unittest.TestCase):
+    OLD = {'401011601': '401020801', '401011701': '401020901'}
+
+    def setUp(self):
+        real = ps.vision_card_mst
+        new_ids = set(self.OLD.values())
+        ps.vision_card_mst = lambda vc_id: {'aU3o2D4t': '5'} if str(vc_id) in new_ids else real(vc_id)
+        self.addCleanup(setattr, ps, 'vision_card_mst', real)
+
+    def _player_with_old_cards(self):
+        p = _fresh_player()
+        p.data['vision_cards'] = [
+            {'user_vc_id': '9001', 'vc_id': '401011601', 'level': 1},
+            {'user_vc_id': '9002', 'vc_id': 401011701, 'level': 3},
+        ]
+        return p
+
+    def test_01_vision_card_rows_migrate_old_ids(self):
+        p = self._player_with_old_cards()
+        rows = p.vision_card_rows()
+        self.assertEqual([r[ps.VISION_CARD_KEY] for r in rows], ['401020801', '401020901'])
+        self.assertEqual([c['vc_id'] for c in p.data['vision_cards']], ['401020801', 401020901])
+        self.assertTrue(p.dirty)
+
+    def test_02_guard_remaps_before_default_downgrade(self):
+        import types
+        p = self._player_with_old_cards()
+        jp_compat.install_jp_nv_vision_card_guard(types.SimpleNamespace(State=types.SimpleNamespace(player=p)))
+        self.assertEqual([str(c['vc_id']) for c in p.data['vision_cards']], ['401020801', '401020901'])
+        self.assertNotIn(ps.NV_DEFAULT_VISION_CARD, [str(c['vc_id']) for c in p.data['vision_cards']])
+
+    def test_03_load_migrates_saved_old_ids(self):
+        import tempfile
+        p = self._player_with_old_cards()
+        p.data['vision_cards'][1]['vc_id'] = '401011701'
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, 'state.json')
+            with open(path, 'w', encoding='utf-8') as fh:
+                json.dump(p.data, fh)
+            loaded = ps.PlayerState.load(path)
+        self.assertEqual([c['vc_id'] for c in loaded.data['vision_cards']], ['401020801', '401020901'])
+
+    def test_04_reward_text_and_grant_remap(self):
+        self.assertEqual(jp_compat.remap_legacy_vc_text('27:401011701:1'), '27:401020901:1')
+        self.assertEqual(
+            jp_compat.remap_legacy_vc_text('27:401011601:1:100:1,27:900020101:12:100:1,22:1500000277:1'),
+            '27:401020801:1:100:1,27:900020101:12:100:1,22:1500000277:1',
+        )
+        self.assertEqual(jp_compat.remap_legacy_vc_text('20:401011701:1'), '20:401011701:1')
+        p = _fresh_player()
+        rows = [{'kind': 27, 'id': 401011701, 'count': 1}]
+        self.assertEqual(p._grant_items(rows), rows)
+        self.assertEqual([c['vc_id'] for c in p.data['vision_cards']], ['401020901'])
+        self.assertTrue(p._can_credit({'kind': 27, 'id': '401011601', 'count': 1}))
+
+    def test_05_overlay_data_has_no_old_ids(self):
+        cards = json.loads((OVERLAY_DIR / 'nv_vision_cards.json').read_text(encoding='utf-8'))['units']
+        used = {v['vision_card'] for v in cards.values()}
+        valid = set(json.loads((OVERLAY_DIR / 'jp_valid_ids.json').read_text(encoding='utf-8'))['kinds']['27'])
+        for old, new in self.OLD.items():
+            self.assertNotIn(old, used)
+            self.assertNotIn(old, valid)
+            self.assertIn(new, valid)
+        for uid in ('401016707', '401016717', '401016727', '401016737'):
+            self.assertEqual(cards[uid]['vision_card'], '401020901')
+        self.assertEqual(len(valid), 360)
 
 
 if __name__ == '__main__':

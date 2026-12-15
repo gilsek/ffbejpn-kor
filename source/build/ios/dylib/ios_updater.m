@@ -1937,6 +1937,8 @@ static NSDictionary *exv_fetch_manifest(NSTimeInterval timeout, NSError **errOut
     return (NSDictionary *)obj;
 }
 
+static BOOL exv_validate_pack_list(NSArray *packs, NSString *assetsPrefix, NSUInteger minCount, long long minUnpacked);
+
 static BOOL exv_validate_manifest(NSDictionary *manifest, NSString *assetsPrefix) {
     if (![manifest isKindOfClass:[NSDictionary class]]) return NO;
     id schema = manifest[@"schema"];
@@ -1944,8 +1946,42 @@ static BOOL exv_validate_manifest(NSDictionary *manifest, NSString *assetsPrefix
     if (![schema respondsToSelector:@selector(intValue)] || [schema intValue] != 1) return NO;
     if (![revision respondsToSelector:@selector(longLongValue)] || [revision longLongValue] < 1) return NO;
 
-    NSArray *packs = manifest[@"packs"];
-    if (![packs isKindOfClass:[NSArray class]] || packs.count < 1 || packs.count > 1000) return NO;
+    if (!exv_validate_pack_list(manifest[@"packs"], assetsPrefix, 1, 1)) return NO;
+
+    id migrations = manifest[@"migrations"];
+    if (!migrations) return YES;
+    if (![migrations isKindOfClass:[NSArray class]] || [(NSArray *)migrations count] > 100) return NO;
+    for (id item in (NSArray *)migrations) {
+        if (![item isKindOfClass:[NSDictionary class]]) return NO;
+        NSDictionary *from = ((NSDictionary *)item)[@"from"];
+        if (![from isKindOfClass:[NSDictionary class]] || from.count < 1) return NO;
+        for (id key in from) {
+            if (![key isKindOfClass:[NSString class]] ||
+                [(NSString *)key stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length == 0 ||
+                !exv_is_valid_sha256(from[key])) return NO;
+        }
+        if (!exv_validate_pack_list(((NSDictionary *)item)[@"deltaPacks"], assetsPrefix, 0, 0)) return NO;
+    }
+    return YES;
+}
+
+static BOOL exv_is_json_number(id v) {
+    return [v isKindOfClass:[NSNumber class]] && CFGetTypeID((__bridge CFTypeRef)v) != CFBooleanGetTypeID();
+}
+
+static BOOL exv_is_valid_overlaps(id hints) {
+    if (!hints) return YES;
+    if (![hints isKindOfClass:[NSArray class]]) return NO;
+    for (id h in (NSArray *)hints) {
+        if (![h isKindOfClass:[NSString class]] ||
+            [(NSString *)h stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length == 0)
+            return NO;
+    }
+    return YES;
+}
+
+static BOOL exv_validate_pack_list(NSArray *packs, NSString *assetsPrefix, NSUInteger minCount, long long minUnpacked) {
+    if (![packs isKindOfClass:[NSArray class]] || packs.count < minCount || packs.count > 1000) return NO;
 
     NSMutableSet<NSString *> *ids = [NSMutableSet set];
     for (id item in packs) {
@@ -1960,9 +1996,10 @@ static BOOL exv_validate_manifest(NSDictionary *manifest, NSString *assetsPrefix
         [ids addObject:pid];
         if (![url isKindOfClass:[NSString class]] || ![url hasPrefix:assetsPrefix]) return NO;
         if (!exv_is_valid_sha256(sha)) return NO;
-        if (![sizeObj respondsToSelector:@selector(longLongValue)] ||
+        if (!exv_is_json_number(sizeObj) ||
             !([sizeObj longLongValue] >= 1 && [sizeObj longLongValue] < 2147483648LL)) return NO;
-        if (![unpObj respondsToSelector:@selector(longLongValue)] || [unpObj longLongValue] < 1) return NO;
+        if (!exv_is_json_number(unpObj) || [unpObj longLongValue] < minUnpacked) return NO;
+        if (!exv_is_valid_overlaps(p[@"overlaps"])) return NO;
     }
     return YES;
 }
@@ -1980,6 +2017,63 @@ static BOOL exv_is_pack_installed(NSDictionary *installedDict, NSDictionary *pac
         }
     }
     return NO;
+}
+
+static NSIndexSet *exv_plan_packs(NSArray<NSDictionary *> *packs, NSDictionary *installed,
+                                  NSSet<NSString *> *completed, BOOL delta) {
+    NSUInteger n = packs.count;
+    NSMutableIndexSet *extract = [NSMutableIndexSet indexSet];
+    BOOL hasHints = NO;
+    for (NSUInteger i = 0; i < n; i++) {
+        if ([packs[i][@"overlaps"] isKindOfClass:[NSArray class]]) hasHints = YES;
+        if (!delta && exv_is_pack_installed(installed, packs[i])) continue;
+        [extract addIndex:i];
+    }
+    if (extract.count == 0) return [NSIndexSet indexSet];
+    if (!delta) {
+        if (!hasHints) {
+            for (NSUInteger i = extract.firstIndex; i < n; i++) [extract addIndex:i];
+        } else {
+            for (NSUInteger i = 0; i < n; i++) {
+                if (![extract containsIndex:i]) continue;
+                NSArray *later = [packs[i][@"overlaps"] isKindOfClass:[NSArray class]] ? packs[i][@"overlaps"] : nil;
+                for (id lid in later) {
+                    if (![lid isKindOfClass:[NSString class]]) continue;
+                    for (NSUInteger j = i + 1; j < n; j++) {
+                        if ([lid isEqual:packs[j][@"id"]]) { [extract addIndex:j]; break; }
+                    }
+                }
+            }
+        }
+    }
+    for (NSUInteger i = 0; i < n; i++) {
+        NSString *sha = packs[i][@"sha256"];
+        if (sha && [completed containsObject:sha]) [extract removeIndex:i];
+    }
+    return extract;
+}
+
+static NSArray<NSDictionary *> *exv_match_migration(NSDictionary *manifest, NSDictionary *installed) {
+    NSArray *migrations = [manifest[@"migrations"] isKindOfClass:[NSArray class]] ? manifest[@"migrations"] : nil;
+    NSArray *rows = [installed[@"packs"] isKindOfClass:[NSArray class]] ? installed[@"packs"] : nil;
+    if (migrations.count == 0 || rows.count == 0) return nil;
+    NSMutableDictionary<NSString *, NSString *> *have = [NSMutableDictionary dictionary];
+    for (id row in rows) {
+        if (![row isKindOfClass:[NSDictionary class]]) continue;
+        have[[row[@"id"] isKindOfClass:[NSString class]] ? row[@"id"] : @""] =
+            [row[@"sha256"] isKindOfClass:[NSString class]] ? row[@"sha256"] : @"";
+    }
+    if (have.count == 0) return nil;
+    NSArray *packs = manifest[@"packs"];
+    NSUInteger present = 0;
+    for (NSDictionary *pk in packs) {
+        if ([have[pk[@"id"]] isEqual:pk[@"sha256"]]) present++;
+    }
+    if (packs.count > 0 && present == packs.count) return nil;
+    for (NSDictionary *m in migrations) {
+        if ([m[@"from"] isEqualToDictionary:have]) return m[@"deltaPacks"];
+    }
+    return nil;
 }
 
 static NSDictionary *exv_detect_ios_app_update(NSDictionary *manifest) {
@@ -2194,8 +2288,10 @@ static void exv_updater_worker(void) {
                 continue;
             }
 
-            NSArray<NSDictionary *> *packs = manifest[@"packs"];
-            BOOL needUpdate = (mustFinish || manRev > curRev);
+            NSArray<NSDictionary *> *migrationPacks = exv_match_migration(manifest, installed);
+            BOOL migrated = (migrationPacks != nil);
+            NSArray<NSDictionary *> *packs = migrated ? migrationPacks : manifest[@"packs"];
+            BOOL needUpdate = (mustFinish || migrated || manRev > curRev);
             if (!needUpdate) {
                 for (NSDictionary *pk in packs) {
                     if (!exv_is_pack_installed(installed, pk)) {
@@ -2251,20 +2347,18 @@ static void exv_updater_worker(void) {
                 }
             }
 
+            NSIndexSet *plan = exv_plan_packs(packs, installed, completedHashes, migrated);
+
             uint64_t totalBytes = 0;
             uint64_t transferred = 0;
             for (NSDictionary *pk in packs) {
                 totalBytes += (uint64_t)[pk[@"size"] longLongValue];
             }
 
-            // What the user actually has to download: packs that are neither installed nor already
-            // recorded in the install journal. Tell the size and get consent before any transfer.
+            // What the user actually has to download. Tell the size and get consent before any transfer.
             uint64_t requiredBytes = 0;
-            for (NSDictionary *pk in packs) {
-                NSString *pkSha = pk[@"sha256"];
-                if (exv_is_pack_installed(installed, pk)) continue;
-                if (pkSha && [completedHashes containsObject:pkSha]) continue;
-                requiredBytes += (uint64_t)[pk[@"size"] longLongValue];
+            for (NSUInteger pi = plan.firstIndex; pi != NSNotFound; pi = [plan indexGreaterThanIndex:pi]) {
+                requiredBytes += (uint64_t)[packs[pi][@"size"] longLongValue];
             }
 
             if (requiredBytes > 0) {
@@ -2341,18 +2435,14 @@ static void exv_updater_worker(void) {
                 uint64_t pSize = (uint64_t)[pk[@"size"] longLongValue];
                 uint64_t pUnpacked = (uint64_t)[pk[@"unpackedSize"] longLongValue];
 
-                if (exv_is_pack_installed(installed, pk) || [completedHashes containsObject:sha]) {
+                if (![plan containsIndex:(NSUInteger)i]) {
                     transferred += pSize;
                     continue;
                 }
 
                 uint64_t remainingUnpacked = 0;
-                for (int j = i; j < packCount; j++) {
-                    NSDictionary *later = packs[(NSUInteger)j];
-                    NSString *lSha = later[@"sha256"];
-                    if (!exv_is_pack_installed(installed, later) && ![completedHashes containsObject:lSha]) {
-                        remainingUnpacked += (uint64_t)[later[@"unpackedSize"] longLongValue];
-                    }
+                for (NSUInteger j = (NSUInteger)i; j != NSNotFound; j = [plan indexGreaterThanIndex:j]) {
+                    remainingUnpacked += (uint64_t)[packs[j][@"unpackedSize"] longLongValue];
                 }
 
                 uint64_t needed = pSize + remainingUnpacked;

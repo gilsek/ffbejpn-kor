@@ -503,8 +503,8 @@ KNOWN_IOS_OFFSETS = {
     'patch:jp_qol.json:qol_gacha_autodemo_no_bs_return_push': {'ios_va': 0x100855240, 'ios_expect': 0x36001240, 'ios_word': 0xd503201f, 'note': 'GachaPayDetailScene::changeUnitAnimation tbz w0,#0,#0x100855488 -> nop (skip auto-demo BS return push)'},
     'patch:jp_ui_override.json:store_item_name_w7_zero': {'ios_va': 0x100424e40, 'ios_expect': 0x52800027, 'ios_word': 0x2a1f03e7, 'note': 'AbstractStoreScene::setListLayout mov w7,#1 -> mov w7,wzr (before bl createStringLabelList)'},
     'patch:jp_ui_override.json:store_item_name_fix_width': {'ios_va': 0x100424e44, 'ios_expect': 0x9403256f, 'ios_word': 0x94032826, 'note': 'AbstractStoreScene::setListLayout bl createStringLabelList (0x1004ee400) -> bl createStringLabelListWithFixWidthSize (0x1004eeedc)'},
-    'patch:jp_survival.json:gate_survival_tile_skip': {'ios_va': 0x1002c34c4, 'ios_expect': 0x36000068, 'ios_word': 0x14000003, 'note': 'GateScene::setLayoutList tbz w8,#0,#0x1002c34d0 -> b #0x1002c34d0 so every survival area keeps its tile'},
-    'patch:jp_survival.json:gate_survival_tap_area_always': {'ios_va': 0x1002c5ef0, 'ios_expect': 0x9a800294, 'ios_word': 0xd503201f, 'note': 'GateScene::touchEnded csel x20,x20,x0,eq (banner area wins) -> nop so the tapped tile AreaMst always survives'},
+    'patch:jp_survival.json:gate_survival_tile_skip': {'ios_va': 0x1002c34c4, 'ios_expect': [0x36000068], 'ios_word': [0x14000003], 'note': 'GateScene::setLayoutList tbz w8,#0,#0x1002c34d0 -> b #0x1002c34d0 so every survival area keeps its tile'},
+    'patch:jp_survival.json:gate_survival_tap_area_always': {'ios_va': 0x1002c5ef0, 'ios_expect': [0x9a800294], 'ios_word': [0xd503201f], 'note': 'GateScene::touchEnded csel x20,x20,x0,eq (banner area wins) -> nop so the tapped tile AreaMst always survives'},
     'patch:jp_survival.json:tower_lap_keep_deck': {'ios_va': 0x100366974, 'ios_expect': 0x97fe2e66, 'ios_word': 0xd503201f, 'note': 'SurvivalResultTowerConquestEffectScene::updateEvent bl SurvivalUtil::removePartyDeck (0x1002f230c) at 0x100366974 -> nop so the tower deck survives the lap (Android site 0x1c432e8)'},
     'patch:jp_survival.json:date_weekday_kanji': {'ios_va': 0x1010a2fae, 'ios_expect': [0x20003d, 0xa597e6, 0x889ce6, 0xab81e7, 0xb4b0e6, 0xa89ce6, 0x9187e9, 0x9f9ce5], 'ios_word': [0x20003d, 0xbc9dec, 0x949bec, 0x9499ed, 0x9888ec, 0xa9aaeb, 0x88b8ea, 0xa086ed], 'note': 'GateUtil::getDateTime weekday table 日月火水木金土 -> 일월화수목금토'},
     'patch:jp_survival.json:date_year_month_kanji': {'ios_va': 0x1010e4c10, 'ios_expect': [0xb9e5004d, 0xe60020b4, 0x20889c], 'ios_word': [0x85eb004d, 0xec002084, 0x20949b], 'note': 'GateUtil::getDateTime 年 / 月 -> 년 / 월'},
@@ -775,7 +775,7 @@ def collect_targets(dynsym, addr_to_syms):
         t_clean = tok_re.sub(lambda m: '' if m.group(0).startswith('/') else m.group(0), t)
         t_joined = re.sub(r'"\s*\n\s*"', '', t_clean)
         t_joined = re.sub(r'"\s+"', '', t_joined)
-        for m in re.finditer(r'"((?:_Z|cri|Java_)[A-Za-z0-9_]+)"', t_joined):
+        for m in re.finditer(r'"((?:_Z|cri(?=[A-Z])|Java_)[A-Za-z0-9_]+)"', t_joined):
             s = m.group(1)
             if s != '_Znwm':
                 src_syms[s].append(p.name)
@@ -1537,6 +1537,7 @@ def main():
     ]:
         in_func_offsets.append(match_in_func_offset(eva, label, [], a_raw, a_segs, i_raw, i_segs, android, ios, a_starts, ctx))
 
+    counts.setdefault('missing', 0)
     out = {
         'summary': dict(counts),
         'struct_shifts': {'node': -0x48, 'scene': -0x68},

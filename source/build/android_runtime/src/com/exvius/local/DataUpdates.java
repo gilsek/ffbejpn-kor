@@ -25,8 +25,12 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -548,11 +552,87 @@ public final class DataUpdates {
         return plan;
     }
 
+    private static final class Effective {
+        final JSONArray packs;
+        final boolean[] plan;
+        final boolean migrated;
+        Effective(JSONArray packs, boolean[] plan, boolean migrated) {
+            this.packs = packs;
+            this.plan = plan;
+            this.migrated = migrated;
+        }
+    }
+
+    private static Effective effective(JSONObject current, JSONObject manifest, java.util.Set<String> completed,
+                                       boolean repairAssets) throws Exception {
+        JSONArray packs = manifest.getJSONArray("packs");
+        JSONArray migrations = manifest.optJSONArray("migrations");
+        if (migrations != null && !repairAssets) {
+            int n = packs.length();
+            String[] ids = new String[n], shas = new String[n];
+            for (int i = 0; i < n; i++) {
+                ids[i] = packs.getJSONObject(i).getString("id");
+                shas[i] = packs.getJSONObject(i).getString("sha256");
+            }
+            Map<String, String> have = new HashMap<String, String>();
+            JSONArray rows = current.optJSONArray("packs");
+            if (rows != null) {
+                for (int i = 0; i < rows.length(); i++) {
+                    JSONObject row = rows.getJSONObject(i);
+                    have.put(row.optString("id"), row.optString("sha256"));
+                }
+            }
+            List<Map<String, String>> froms = new ArrayList<Map<String, String>>();
+            for (int i = 0; i < migrations.length(); i++) {
+                JSONObject from = migrations.getJSONObject(i).getJSONObject("from");
+                Map<String, String> map = new HashMap<String, String>();
+                Iterator<String> keys = from.keys();
+                while (keys.hasNext()) {
+                    String id = keys.next();
+                    map.put(id, from.getString(id));
+                }
+                froms.add(map);
+            }
+            int hit = PackOrder.matchMigration(have, froms, ids, shas);
+            if (hit >= 0) {
+                JSONArray delta = migrations.getJSONObject(hit).getJSONArray("deltaPacks");
+                String[] dIds = new String[delta.length()], dShas = new String[delta.length()];
+                for (int i = 0; i < delta.length(); i++) {
+                    dIds[i] = delta.getJSONObject(i).getString("id");
+                    dShas[i] = delta.getJSONObject(i).getString("sha256");
+                }
+                boolean[] plan = new boolean[delta.length()];
+                for (int index : PackOrder.planDelta(dIds, dShas, completed)) plan[index] = true;
+                return new Effective(delta, plan, true);
+            }
+        }
+        return new Effective(packs, packPlan(current, packs, completed), false);
+    }
+
     private static void validate(JSONObject manifest) throws Exception {
         if (manifest.getInt("schema") != 1 || manifest.getLong("revision") < 1)
             throw new IOException("Unsupported update information");
-        JSONArray packs = manifest.getJSONArray("packs");
-        if (packs.length() < 1 || packs.length() > 1000) throw new IOException("Invalid data pack list");
+        validatePacks(manifest.getJSONArray("packs"), 1, 1);
+        if (!manifest.has("migrations")) return;
+        JSONArray migrations = manifest.getJSONArray("migrations");
+        if (migrations.length() > 100) throw new IOException("Invalid migration list");
+        for (int i = 0; i < migrations.length(); i++) {
+            JSONObject migration = migrations.getJSONObject(i);
+            JSONObject from = migration.getJSONObject("from");
+            if (from.length() < 1) throw new IOException("Invalid migration information");
+            Iterator<String> keys = from.keys();
+            while (keys.hasNext()) {
+                String id = keys.next();
+                if (id.trim().length() == 0 || !(from.get(id) instanceof String) ||
+                    !from.getString(id).matches("[a-f0-9]{64}"))
+                    throw new IOException("Invalid migration information");
+            }
+            validatePacks(migration.getJSONArray("deltaPacks"), 0, 0);
+        }
+    }
+
+    private static void validatePacks(JSONArray packs, int minCount, long minUnpacked) throws Exception {
+        if (packs.length() < minCount || packs.length() > 1000) throw new IOException("Invalid data pack list");
         HashSet<String> ids = new HashSet<String>();
         for (int i = 0; i < packs.length(); i++) {
             JSONObject pack = packs.getJSONObject(i);
@@ -560,8 +640,18 @@ public final class DataUpdates {
                 !pack.getString("url").startsWith(ASSETS) ||
                 !pack.getString("sha256").matches("[a-f0-9]{64}") ||
                 pack.getLong("size") < 1 || pack.getLong("size") >= 2147483648L ||
-                pack.getLong("unpackedSize") < 1)
+                pack.getLong("unpackedSize") < minUnpacked)
                 throw new IOException("Invalid data pack information");
+            if (pack.has("overlaps")) {
+                Object hints = pack.get("overlaps");
+                if (!(hints instanceof JSONArray)) throw new IOException("Invalid data pack information");
+                JSONArray row = (JSONArray) hints;
+                for (int j = 0; j < row.length(); j++) {
+                    Object id = row.get(j);
+                    if (!PackOrder.validHint(id))
+                        throw new IOException("Invalid data pack information");
+                }
+            }
         }
     }
 
@@ -622,14 +712,18 @@ public final class DataUpdates {
             JSONObject manifest = new JSONObject(read(latest));
             validate(manifest);
             JSONObject current = installed(context);
-            JSONArray packs = manifest.getJSONArray("packs");
             long data = 0;
+            Effective eff = effective(current, manifest, new HashSet<String>(), false);
             if (manifest.getInt("minAppVersionCode") <= appVersion(context) &&
-                (!ready(context) || manifest.getLong("revision") > current.optLong("revision"))) {
-                boolean[] plan = packPlan(current, packs, new HashSet<String>());
-                for (int i = 0; i < packs.length(); i++) {
-                    JSONObject pack = packs.getJSONObject(i);
-                    if (plan[i]) data += pack.getLong("size");
+                (!ready(context) || eff.migrated || manifest.getLong("revision") > current.optLong("revision"))) {
+                for (int i = 0; i < eff.packs.length(); i++) {
+                    if (eff.plan[i]) data += eff.packs.getJSONObject(i).getLong("size");
+                }
+                if (PackOrder.promoteOnly(eff.migrated, data) && ready(context) && !hasPending(context) && !working.get()) {
+                    try {
+                        write(state(context, "installed.json"), manifest.toString());
+                    } catch (IOException ignored) {
+                    }
                 }
             }
             int code = 0, currentCode = appVersion(context);
@@ -870,8 +964,11 @@ public final class DataUpdates {
     private static void installPending(Context context, boolean repairAssets) throws Exception {
         JSONObject manifest = new JSONObject(read(state(context, "pending.json")));
         validate(manifest);
+        if (manifest.getInt("minAppVersionCode") > appVersion(context)) {
+            state(context, "pending.json").delete();
+            throw new IOException("앱 업데이트가 필요합니다. 설치한 뒤 다시 실행해 주세요.");
+        }
         JSONObject current = installed(context);
-        JSONArray packs = manifest.getJSONArray("packs");
         File journalFile = state(context, "install-progress.json");
         JSONObject journal = journalFile.isFile() ? new JSONObject(read(journalFile)) : new JSONObject();
         JSONArray completed = journal.optLong("revision") == manifest.getLong("revision") ?
@@ -881,7 +978,9 @@ public final class DataUpdates {
         for (int i = 0; i < completed.length(); i++) installedHashes.add(completed.getString(i));
         // Re-extract the changed packs and, for each, the later packs that carry the same paths, so
         // an update ends on the clean-install state instead of leaving the older copy on top.
-        boolean[] plan = packPlan(current, packs, installedHashes);
+        Effective eff = effective(current, manifest, installedHashes, repairAssets);
+        JSONArray packs = eff.packs;
+        boolean[] plan = eff.plan;
         long total = 0, transferred = 0;
         for (int i = 0; i < packs.length(); i++) total += packs.getJSONObject(i).getLong("size");
         for (int i = 0; i < packs.length(); i++) {
@@ -1006,7 +1105,8 @@ public final class DataUpdates {
                 clearDownload(context, "latest", ".json");
                 JSONObject current = installed(context);
                 boolean needsDataUpdate = manifest.getInt("minAppVersionCode") <= appVersion(context) &&
-                    (!ready(context) || manifest.getLong("revision") > current.optLong("revision"));
+                    (!ready(context) || effective(current, manifest, new HashSet<String>(), false).migrated ||
+                        manifest.getLong("revision") > current.optLong("revision"));
                 if (needsDataUpdate) {
                     write(state(context, "pending.json"), manifest.toString());
                     if (!gameOpened) {

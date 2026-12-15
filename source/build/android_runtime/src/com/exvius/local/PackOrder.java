@@ -1,6 +1,8 @@
 package com.exvius.local;
 
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -53,7 +55,6 @@ final class PackOrder {
         boolean any = false;
         for (int i = 0; i < n; i++) {
             if (installed != null && installed.contains(key(ids[i], shas[i]))) continue;
-            if (completed != null && shas[i] != null && completed.contains(shas[i])) continue;
             extract[i] = true;
             any = true;
         }
@@ -77,6 +78,8 @@ final class PackOrder {
                 }
             }
         }
+        if (completed != null)
+            for (int i = 0; i < n; i++) if (shas[i] != null && completed.contains(shas[i])) extract[i] = false;
         int count = 0;
         for (int i = 0; i < n; i++) if (extract[i]) count++;
         int[] out = new int[count];
@@ -95,6 +98,30 @@ final class PackOrder {
     static int indexOf(String[] ids, int n, String id) {
         for (int i = 0; i < n; i++) if (id.equals(ids[i])) return i;
         return -1;
+    }
+
+    static int matchMigration(Map<String, String> installed, List<Map<String, String>> froms,
+                              String[] ids, String[] shas) {
+        if (froms == null || installed == null || installed.isEmpty()) return -1;
+        int n = Math.min(ids.length, shas.length), have = 0;
+        for (int i = 0; i < n; i++) if (shas[i] != null && shas[i].equals(installed.get(ids[i]))) have++;
+        if (n > 0 && have == n) return -1;
+        for (int k = 0; k < froms.size(); k++) if (installed.equals(froms.get(k))) return k;
+        return -1;
+    }
+
+    static boolean validHint(Object id) {
+        return id instanceof String && ((String) id).trim().length() > 0;
+    }
+
+    /** A matched migration with nothing to download only needs installed.json promoted. */
+    static boolean promoteOnly(boolean migrated, long dataBytes) {
+        return migrated && dataBytes == 0;
+    }
+
+    static int[] planDelta(String[] ids, String[] shas, Set<String> completed) {
+        String[][] noHints = new String[ids.length][0];
+        return plan(ids, shas, noHints, null, completed);
     }
 
     /** Convenience for tests and callers that build the installed set from two arrays. */

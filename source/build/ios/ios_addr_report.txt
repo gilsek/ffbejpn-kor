@@ -1,5 +1,5 @@
 # iOS Static Patch Address Match Report (Step 1-B)
-Summary: {'android_only': 5, 'verified': 274, 'high': 91, 'skip_ios': 15, 'low': 12, 'medium': 4, 'missing_android_dynsym': 1}
+Summary: {'android_only': 5, 'verified': 274, 'high': 91, 'skip_ios': 15, 'low': 12, 'medium': 4, 'missing': 0}
 
 ## 1. Symbols
 ### LOW (12)
@@ -512,8 +512,8 @@ Summary: {'android_only': 5, 'verified': 274, 'high': 91, 'skip_ios': 15, 'low':
   patch:jp_profile_hangul.json:profile_hangul_lead_max | verified | and=0x14c3ef4 -> ios=0x1003c7e14 [cmp w10, #6] expect=0x7100195f
   patch:jp_qol.json:qol_gacha_autodemo_no_bs_push      | verified | and=0x1ae28cc -> ios=0x100854c90 [cbz w8, #0x100854ffc] expect=0x34001b68
   patch:jp_qol.json:qol_gacha_autodemo_no_bs_return_push | verified | and=0x1ae32cc -> ios=0x100855240 [tbz w0, #0, #0x100855488] expect=0x36001240
-  patch:jp_survival.json:gate_survival_tile_skip       | verified | and=0x1bdd920 -> ios=0x1002c34c4 [tbz w8, #0, #0x1002c34d0] expect=0x36000068
-  patch:jp_survival.json:gate_survival_tap_area_always | verified | and=0x1be07c0 -> ios=0x1002c5ef0 [csel x20, x20, x0, eq] expect=0x9a800294
+  patch:jp_survival.json:gate_survival_tile_skip       | verified | and=0x1bdd920 -> ios=0x1002c34c4 [tbz w8, #0, #0x1002c34d0] expect=['0x36000068']
+  patch:jp_survival.json:gate_survival_tap_area_always | verified | and=0x1be07c0 -> ios=0x1002c5ef0 [csel x20, x20, x0, eq] expect=['0x9a800294']
   patch:jp_survival.json:date_weekday_kanji            | verified | and=0x257e898 -> ios=0x1010a2fae [] expect=['0x20003d', '0xa597e6', '0x889ce6', '0xab81e7', '0xb4b0e6', '0xa89ce6', '0x9187e9', '0x9f9ce5']
   patch:jp_survival.json:date_year_month_kanji         | verified | and=0x257e97c -> ios=0x1010e4c10 [] expect=['0xb9e5004d', '0xe60020b4', '0x20889c']
   patch:jp_survival.json:tower_lap_keep_deck           | verified | and=0x1c432e8 -> ios=0x100366974 [bl #0x1002f230c] expect=0x97fe2e66

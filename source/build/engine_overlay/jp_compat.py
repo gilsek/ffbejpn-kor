@@ -1548,6 +1548,98 @@ def _extract_request_loc_and_cpks(plaintext, with_ext=True):
     return loc, cpks
 
 
+LEGACY_VC_REMAP = {'401011601': '401020801', '401011701': '401020901'}
+
+
+def _legacy_vc(vc_id):
+    new = LEGACY_VC_REMAP.get(str(vc_id))
+    if new is None:
+        return vc_id
+    return int(new) if isinstance(vc_id, int) else new
+
+
+def remap_legacy_vc_text(text):
+    import re as _re
+    return _re.sub(
+        r'(^|,)(\s*27:)(\d+)(?=[:,\s]|$)',
+        lambda m: m.group(1) + m.group(2) + str(_legacy_vc(m.group(3))),
+        str(text or ''),
+    )
+
+
+def _remap_legacy_vc_rows(items):
+    for it in items or ():
+        if isinstance(it, dict) and str(it.get('kind')) == '27' and str(it.get('id')) in LEGACY_VC_REMAP:
+            it['id'] = _legacy_vc(it['id'])
+
+
+def migrate_legacy_vc(player):
+    data = getattr(player, 'data', None)
+    if not isinstance(data, dict):
+        return 0
+    n = 0
+    for row in (data.get('vision_cards') or ()):
+        if isinstance(row, dict) and str(row.get('vc_id')) in LEGACY_VC_REMAP:
+            row['vc_id'] = _legacy_vc(row['vc_id'])
+            n += 1
+    for mail in (data.get('mailbox') or ()):
+        for it in ((mail.get('items') if isinstance(mail, dict) else None) or ()):
+            if isinstance(it, dict) and str(it.get('item_type')) == '27' and str(it.get('item_id')) in LEGACY_VC_REMAP:
+                it['item_id'] = _legacy_vc(it['item_id'])
+                n += 1
+    if n:
+        player.dirty = True
+    return n
+
+
+def install_legacy_vc_remap(player=None):
+    import player_state as _ps
+
+    cls = _ps.PlayerState
+    if not getattr(cls.vision_card_rows, '_jp_vc_legacy_wrapped', False):
+        orig_rows = cls.vision_card_rows
+
+        def vision_card_rows(self, *args, **kwargs):
+            migrate_legacy_vc(self)
+            return orig_rows(self, *args, **kwargs)
+
+        vision_card_rows._jp_vc_legacy_wrapped = True
+        cls.vision_card_rows = vision_card_rows
+    for name in ('_grant_items', '_can_credit'):
+        orig = getattr(cls, name)
+        if getattr(orig, '_jp_vc_legacy_wrapped', False):
+            continue
+
+        def wrapped(self, arg, _orig=orig):
+            _remap_legacy_vc_rows(arg if isinstance(arg, (list, tuple)) else [arg])
+            return _orig(self, arg)
+
+        wrapped._jp_vc_legacy_wrapped = True
+        setattr(cls, name, wrapped)
+    if not getattr(cls.load, '_jp_vc_legacy_wrapped', False):
+        orig_load = cls.load.__func__
+
+        def load_with_vc_remap(klass, *args, **kwargs):
+            loaded = orig_load(klass, *args, **kwargs)
+            if migrate_legacy_vc(loaded):
+                print('JP compat: remapped legacy Vision Card ids on save load', flush=True)
+            return loaded
+
+        load_with_vc_remap._jp_vc_legacy_wrapped = True
+        cls.load = classmethod(load_with_vc_remap)
+    import exvius_rewards as _er
+    if not getattr(_er.parse, '_jp_vc_legacy_wrapped', False):
+        orig_parse = _er.parse
+
+        def parse(raw):
+            return orig_parse(remap_legacy_vc_text(raw))
+
+        parse._jp_vc_legacy_wrapped = True
+        _er.parse = parse
+    if player is not None:
+        migrate_legacy_vc(player)
+
+
 def install_jp_nv_vision_card_guard(server=None):
     import json as _json
     import os
@@ -1560,6 +1652,7 @@ def install_jp_nv_vision_card_guard(server=None):
             player = _fp.State.player
         except Exception:
             player = None
+    install_legacy_vc_remap(player)
     if player is not None and isinstance(getattr(player, 'data', None), dict):
         repaired = 0
         for row in (player.data.get('vision_cards') or ()):
@@ -3491,6 +3584,15 @@ def _mission_multi_scene_resources(mission_id: str) -> tuple[list[dict], bool]:
             return (_player is not None and getattr(_player, 'mode', '') != 'frozen'
                     and _has_mission_switch(_ps, _player, sid))
 
+        if not cond_rows:
+            for sib_mid in _SIX_REALMS_MIDS:
+                sib_cond = [
+                    r for r in (ext_by_mid.get(sib_mid) or [])
+                    if str(r.get('a3u6d1re') or '') not in ('', '0')
+                ]
+                if sib_cond:
+                    cond_rows = sib_cond
+                    break
         active_cond_rows = [
             r for r in cond_rows
             if _switch_on(str(r.get('a3u6d1re') or ''))
@@ -3500,9 +3602,17 @@ def _mission_multi_scene_resources(mission_id: str) -> tuple[list[dict], bool]:
         for crow in active_cond_rows:
             cond_rids.extend(str(crow.get('Y4PER0gB') or '').split(','))
         _, cond_scenes, cond_common = _resolve_assets(cond_rids, resources)
-        scene_list = cond_scenes or [scenes[start]]
-        own_pair = [maps[start]] + scene_list + common + cond_common
-        groups = [own_pair for _ in range(8)]
+        pair_count = len(maps)
+        groups = []
+        for progress in range(pair_count):
+            pair_idx = (start + progress) % pair_count
+            if pair_idx == 0 and cond_scenes:
+                group = [maps[pair_idx]] + list(cond_scenes) + common + cond_common
+            else:
+                group = [maps[pair_idx], scenes[pair_idx]] + common
+            groups.append(group)
+        if groups:
+            groups.append(groups[0])
         sr_rows = []
         for progress, group in enumerate(groups):
             for res in group:
@@ -5206,6 +5316,8 @@ def install_stores(server):
         sh._rows = _dm_union_rows
 
     def _resolve_king_mog_store(state, m):
+        if not isinstance(m, dict):
+            return None
         data = getattr(state, 'data', None)
         if not isinstance(data, dict):
             data = state if isinstance(state, dict) else None
@@ -5230,8 +5342,9 @@ def install_stores(server):
                 except (TypeError, ValueError):
                     qty = 0
             elif isinstance(data, dict):
-                items = (data.get('inventory') or {}).get('items') or ()
-                for it in items:
+                _inv = data.get('inventory')
+                items = (_inv.get('items') or ()) if isinstance(_inv, dict) else ()
+                for it in items if isinstance(items, (list, tuple)) else ():
                     if not isinstance(it, dict):
                         continue
                     if str(it.get('item_type')) == '20' and str(it.get('item_id')) == curr:
@@ -10760,6 +10873,10 @@ def install_nonempty_reply_guard(server=None):
         _orig_lapis_shop = fp.serve_lapis_shop
 
         def _safe_lapis_shop(spec, reply_id, plaintext):
+            if str(reply_id or '') == 'X07iYtp5' and isinstance(spec, dict) and '3VS1Bhmf' in spec:
+                rows = spec['3VS1Bhmf']
+                spec = {**spec, '3VS1Bhmf': [r for r in rows if isinstance(r, dict)]
+                        if isinstance(rows, (list, tuple)) else []}
             try:
                 out = _orig_lapis_shop(spec, reply_id, plaintext)
             except ValueError as exc:
@@ -10782,13 +10899,18 @@ def install_nonempty_reply_guard(server=None):
                 dm_fn = getattr(_sh, '_dm_placeholder_schedules', None)
                 extra = []
                 if callable(dm_fn):
-                    extra.extend(dm_fn())
+                    extra.extend(dm_fn() or [])
                 if callable(km_fn):
-                    extra.extend(km_fn())
+                    extra.extend(km_fn() or [])
                 if extra:
-                    existing = {str(r.get('Z20mNDvL')): dict(r) for r in out.get('3VS1Bhmf', [])}
+                    existing = {
+                        str(r.get('Z20mNDvL')): dict(r)
+                        for r in (out.get('3VS1Bhmf') or [])
+                        if isinstance(r, dict)
+                    }
                     for row in extra:
-                        existing[str(row['Z20mNDvL'])] = dict(row)
+                        if isinstance(row, dict) and row.get('Z20mNDvL') is not None:
+                            existing[str(row['Z20mNDvL'])] = dict(row)
                     out['3VS1Bhmf'] = list(existing.values())
             return out
 

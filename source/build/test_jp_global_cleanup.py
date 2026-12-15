@@ -27,10 +27,10 @@ import player_state  # noqa: E402
 
 
 class JpGlobalCleanupTests(unittest.TestCase):
-    def test_all_543_nv_vision_cards_resolve_in_jp_master(self):
+    def test_all_597_nv_vision_cards_resolve_in_jp_master(self):
         jp_compat.install_jp_nv_vision_card_guard()
         nv_units = json.loads((APP_DIR / 'nv_vision_cards.json').read_text(encoding='utf-8'))['units']
-        self.assertEqual(len(nv_units), 543)
+        self.assertEqual(len(nv_units), 597)
         for uid in nv_units:
             vc_id = player_state.nv_vision_card(uid)
             self.assertIsNotNone(

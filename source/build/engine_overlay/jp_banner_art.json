@@ -4933,6 +4933,14 @@
   "gacha_20250630_exchange_02_top.png": {
    "path": "exvius/data/static/client/files/ko/season_art/99502702_detail.png",
    "size": 51665
+  },
+  "gacha_20250630_free_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99100019_list.png",
+   "size": 43046
+  },
+  "gacha_20250630_monthly_summon_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99100019_detail.png",
+   "size": 51337
   }
  },
  "stamp": "6cd6a99d15ec"
