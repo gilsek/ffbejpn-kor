@@ -53,6 +53,7 @@ _SAFE_NATIVE_VAL_RE = re.compile(r'^[A-Za-z0-9_+.-]{1,48}$')
 _SAFE_SUBKIND_RE = re.compile(r'^[A-Za-z0-9_.-]{1,40}$')
 _SAFE_TARGET_RE = re.compile(r'^[A-Za-z0-9_.:/@-]{1,120}$')
 _SAFE_MID_RE = re.compile(r'^\d{1,12}$')
+_SAFE_SLOT_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 _CORE_ASSET_EXTS = frozenset({'.cpk', '.dat', '.acb', '.awb', '.usm', '.bin'})
 _IGNORED_ASSET_EXTS = frozenset({'.png', '.jpg', '.jpeg', '.webp'})
 _UUID_RE = re.compile(r'[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}')
@@ -323,6 +324,40 @@ def _compute_fingerprint(kind: str, app_version: str, tag: str, frames: list[str
     return hashlib.sha256(raw).hexdigest()[:16]
 
 
+def _sync_target(state_dir) -> tuple[str, str]:
+    if state_dir is None:
+        return '', ''
+    try:
+        key_hash = jp_account_sync.sync_key_hash(Path(state_dir)) or ''
+    except Exception:
+        key_hash = ''
+    slot_id = ''
+    try:
+        idx = json.loads((Path(state_dir) / 'accounts' / 'index.json').read_text(encoding='utf-8'))
+        if isinstance(idx, dict):
+            active = str(idx.get('active_id') or '')
+            rows = idx.get('accounts')
+            if active and isinstance(rows, list):
+                for row in rows:
+                    if isinstance(row, dict) and str(row.get('id') or '') == active:
+                        cand = str(row.get('sync_slot_id') or row.get('id') or '').strip()
+                        if _SAFE_SLOT_RE.match(cand):
+                            slot_id = cand
+                        break
+    except Exception:
+        slot_id = ''
+    return key_hash, slot_id
+
+
+def _inject_sync_target(payload: dict, state_dir) -> dict:
+    key_hash, slot_id = _sync_target(state_dir)
+    if key_hash:
+        payload['sync_key_hash'] = key_hash
+    if slot_id:
+        payload['slot_id'] = slot_id
+    return payload
+
+
 def _clamp_json_payload(payload: dict) -> bytes:
     encoded = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     if len(encoded) <= MAX_PAYLOAD_BYTES:
@@ -334,6 +369,19 @@ def _clamp_json_payload(payload: dict) -> bytes:
     if isinstance(detail.get('recent_reqs'), list):
         detail['recent_reqs'] = detail['recent_reqs'][-3:]
     trimmed['detail'] = detail
+    encoded = json.dumps(trimmed, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    if len(encoded) <= MAX_PAYLOAD_BYTES:
+        return encoded
+    # sync_key_hash/slot_id가 잘리지 않도록 detail만 더 줄인다.
+    slim = {}
+    for k, v in detail.items():
+        slim[k] = v[:2] if isinstance(v, list) else str(v)[:64]
+    trimmed['detail'] = slim
+    trimmed['summary'] = str(trimmed.get('summary') or '')[:80]
+    encoded = json.dumps(trimmed, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    if len(encoded) <= MAX_PAYLOAD_BYTES:
+        return encoded
+    trimmed['detail'] = {}
     encoded = json.dumps(trimmed, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     return encoded[:MAX_PAYLOAD_BYTES]
 
@@ -481,6 +529,7 @@ def _upload_pending_once(state_dir: Path) -> None:
     if payload is None:
         clear_pending(state_dir)
         return
+    _inject_sync_target(payload, state_dir)
 
     if _send_payload(server_url, payload, timeout=10):
         clear_pending(state_dir)
@@ -526,6 +575,7 @@ def report_python_exception(server, exc: BaseException, req_id: str | None = Non
         return False
 
     payload = build_python_payload(exc, req_id=req_id)
+    _inject_sync_target(payload, state_dir)
     fp = payload['fingerprint']
     now = time.monotonic()
 
@@ -687,6 +737,7 @@ def report_local_load_error(
         req_id=req_id,
         diag_frames=_diagnostic_frames(server),
     )
+    _inject_sync_target(payload, state_dir)
     fp = payload['fingerprint']
     now = time.monotonic()
 

@@ -63,6 +63,14 @@ def _auth_headers(sync_key: str, pin: str) -> dict[str, str]:
     }
 
 
+def sync_key_hash(state_dir: Path) -> str:
+    """설정된 동기화 키의 SHA-256 해시만 반환한다(raw 키는 절대 반환하지 않음)."""
+    norm = normalize_sync_key(str(load_config(state_dir).get('sync_key') or ''))
+    if not norm:
+        return ''
+    return hashlib.sha256(norm.encode('utf-8')).hexdigest()
+
+
 def _keystream(enc_key: bytes, nonce: bytes, length: int) -> bytes:
     out = bytearray()
     counter = 0
@@ -384,7 +392,6 @@ def push_slot(state_dir: Path, slot_id: str, meta: dict, bundle_bytes: bytes, ti
     headers = _auth_headers(cfg['sync_key'], cfg['pin'])
     base = _base_url(cfg)
     compressed = gzip.compress(bundle_bytes, compresslevel=6)
-    encrypted = encrypt_blob(compressed, cfg['pin'])
     meta_out = dict(meta)
     if cfg.get('device_name'):
         meta_out['device_name'] = cfg['device_name']
@@ -395,7 +402,7 @@ def push_slot(state_dir: Path, slot_id: str, meta: dict, bundle_bytes: bytes, ti
         f'{base}/v1/sync/slots/{slot_id}',
         method='PUT',
         headers=headers,
-        body=encrypted,
+        body=compressed,
         timeout=timeout,
     )
     update_config(state_dir, last_sync_at=_now_iso())
@@ -411,20 +418,24 @@ def _safe_gzip_decompress(compressed: bytes) -> bytes:
     return out
 
 
-def pull_slot(state_dir: Path, slot_id: str, timeout: int = 20) -> tuple[dict, bytes]:
+def fetch_slot_raw(state_dir: Path, slot_id: str, timeout: int = 20) -> tuple[bytes, dict] | None:
     cfg = load_config(state_dir)
     if not cfg.get('sync_key') or not cfg.get('pin'):
         raise ValueError('먼저 동기화 키와 PIN을 설정해 주세요.')
     headers = _auth_headers(cfg['sync_key'], cfg['pin'])
     base = _base_url(cfg)
-    _, resp_headers, encrypted = _http_request(
-        f'{base}/v1/sync/slots/{slot_id}',
-        method='GET',
-        headers=headers,
-        timeout=timeout,
-    )
-    compressed = decrypt_blob(encrypted, cfg['pin'])
-    bundle_bytes = _safe_gzip_decompress(compressed)
+    try:
+        _, resp_headers, raw = _http_request(
+            f'{base}/v1/sync/slots/{slot_id}',
+            method='GET',
+            headers=headers,
+            timeout=timeout,
+        )
+    except RuntimeError as exc:
+        # _http_request는 HTTP 오류를 RuntimeError('서버 오류 (404): ...')로 변환한다.
+        if '(404)' in str(exc):
+            return None
+        raise
     meta = {}
     meta_b64 = resp_headers.get('x-slot-meta')
     if meta_b64:
@@ -432,6 +443,23 @@ def pull_slot(state_dir: Path, slot_id: str, timeout: int = 20) -> tuple[dict, b
             meta = json.loads(base64.b64decode(meta_b64).decode('utf-8'))
         except Exception:
             pass
+    return raw, meta if isinstance(meta, dict) else {}
+
+
+def pull_slot(state_dir: Path, slot_id: str, timeout: int = 20) -> tuple[dict, bytes]:
+    fetched = fetch_slot_raw(state_dir, slot_id, timeout=timeout)
+    if fetched is None:
+        raise RuntimeError(f'서버 오류 (404): 슬롯을 찾을 수 없습니다: {slot_id}')
+    raw, meta = fetched
+    cfg = load_config(state_dir)
+    if raw.startswith(ENC_MAGIC):
+        bundle_bytes = _safe_gzip_decompress(decrypt_blob(raw, cfg['pin']))
+    elif raw.startswith(b'\x1f\x8b'):
+        bundle_bytes = _safe_gzip_decompress(raw)
+    else:
+        if len(raw) > MAX_SYNC_UNCOMPRESSED_BYTES:
+            raise ValueError('동기화 데이터가 최대 허용 크기를 초과했습니다.')
+        bundle_bytes = raw
     update_config(state_dir, last_sync_at=_now_iso())
     return meta, bundle_bytes
 

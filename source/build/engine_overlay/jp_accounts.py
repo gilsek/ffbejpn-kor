@@ -1473,6 +1473,26 @@ def _auto_pull_on_startup_sync(
     pull_timeout: int = 6,
     abort_if_logged_in: bool = False,
 ) -> bool:
+    # auto_sync가 꺼져 있거나 이미 로그인했으면 pull도 마이그레이션도 실행하지 않는다.
+    # pull 완료 후 같은 흐름에서 순차 마이그레이션해 campaign.json 읽기 레이스를 피한다.
+    state_dir = _state_dir(server)
+    cfg = jp_account_sync.load_config(state_dir)
+    if not cfg.get('auto_sync', True):
+        return False
+    if abort_if_logged_in and _LOGIN_STARTED:
+        return False
+    result = _auto_pull_on_startup_sync_inner(server, list_timeout, pull_timeout, abort_if_logged_in)
+    if not (abort_if_logged_in and _LOGIN_STARTED):
+        maybe_migrate_legacy_plain_sync(server)
+    return result
+
+
+def _auto_pull_on_startup_sync_inner(
+    server,
+    list_timeout: int = 4,
+    pull_timeout: int = 6,
+    abort_if_logged_in: bool = False,
+) -> bool:
     try:
         with server.STATE_LOCK:
             if abort_if_logged_in and _LOGIN_STARTED:
@@ -1596,3 +1616,95 @@ def auto_pull_on_startup(server, background: bool = False) -> bool:
         t.start()
         return True
     return _auto_pull_on_startup_sync(server)
+
+
+def maybe_migrate_legacy_plain_sync(server) -> bool:
+    """레거시 EXV1 원격 슬롯의 in-place 비암호화 평문화 1회 마이그레이션.
+
+    원격 정본을 fetch_slot_raw로 그대로 가져와 평문화하므로 로컬 세이브가
+    원격을 덮어쓸 경로가 없다. 원격이 없을 때만 실제 진행한 로컬 세이브를 올린다.
+    모든 예외는 삼키고 False를 반환하며, 성공 때만 plain_migrated_v1 마커를 남긴다.
+    """
+    if not _AUTO_PUSH_INFLIGHT.acquire(blocking=False):
+        return False
+    try:
+        state_dir = _state_dir(server)
+        cfg = jp_account_sync.load_config(state_dir)
+        if cfg.get('plain_migrated_v1'):
+            return False
+        if not cfg.get('auto_sync', True):
+            return False
+        if not cfg.get('sync_key') or not cfg.get('pin'):
+            return False
+        pin = str(cfg['pin'])
+        with server.STATE_LOCK:
+            idx = ensure_initialized(server)
+            acc = _find_account(idx, idx['active_id'])
+            if acc is None:
+                return False
+            sync_slot_id = acc.get('sync_slot_id') or acc['id']
+            if not SAFE_ID_RE.match(str(sync_slot_id)):
+                sync_slot_id = acc['id']
+        sync_slot_id = str(sync_slot_id)
+
+        fetched = jp_account_sync.fetch_slot_raw(state_dir, sync_slot_id, timeout=10)
+        if fetched is not None:
+            raw, remote_meta = fetched
+            if not raw.startswith(jp_account_sync.ENC_MAGIC):
+                jp_account_sync.update_config(state_dir, plain_migrated_v1=True)
+                return True
+            bundle_bytes = jp_account_sync._safe_gzip_decompress(
+                jp_account_sync.decrypt_blob(raw, pin))
+            meta = dict(remote_meta) if isinstance(remote_meta, dict) else {}
+            if not str(meta.get('label') or '').strip():
+                meta['label'] = '레거시 비암호화 세이브'
+            meta['migration'] = 'legacy-plain-migration'
+            jp_account_sync.push_slot(state_dir, sync_slot_id, meta, bundle_bytes, timeout=10)
+            jp_account_sync.update_config(state_dir, plain_migrated_v1=True)
+            print(f'JP accounts: [legacy-plain-migration] converted remote {sync_slot_id} to plain gzip', flush=True)
+            return True
+
+        # 원격 슬롯이 없을 때만 실제 플레이 진행이 있는 로컬 세이브를 1회 업로드한다.
+        with server.STATE_LOCK:
+            idx = ensure_initialized(server)
+            acc = _find_account(idx, idx['active_id'])
+            if acc is None:
+                return False
+            slot_path = _accounts_dir(state_dir) / acc['id'] / 'campaign.json'
+            campaign = _read_json(slot_path) if slot_path.is_file() else None
+            if not isinstance(campaign, dict):
+                return False
+            summary = summarize_save(campaign)
+            prog = campaign.get('progress') if isinstance(campaign.get('progress'), dict) else {}
+            cleared = prog.get('cleared_missions')
+            cleared_cnt = len(cleared) if isinstance(cleared, (list, dict, set)) else 0
+            if not (int(summary['rank'] or 0) >= 2 or cleared_cnt > 0):
+                return False
+            idx = sync_active_to_slot(server)
+            acc = _find_account(idx, idx['active_id'])
+            if acc is None:
+                return False
+            bundle = _build_bundle_dict(state_dir, acc, include_exported_at=False)
+            summary = summarize_save(bundle['campaign'])
+            local_label = str(acc.get('label') or '').strip() or '레거시 비암호화 세이브'
+            meta = {
+                'label': local_label,
+                'user_id': summary['user_id'],
+                'handle_name': summary['handle_name'],
+                'rank': summary['rank'],
+                'lapis': summary['lapis'],
+                'unit_count': summary['unit_count'],
+                'migration': 'legacy-plain-migration',
+            }
+            bundle_bytes = json.dumps(bundle, ensure_ascii=False).encode('utf-8')
+            bundle_sha = hashlib.sha256(bundle_bytes).hexdigest()
+        jp_account_sync.push_slot(state_dir, sync_slot_id, meta, bundle_bytes, timeout=10)
+        jp_account_sync.update_config(state_dir, plain_migrated_v1=True, last_pushed_sha256=bundle_sha)
+        print(f'JP accounts: [legacy-plain-migration] uploaded local {sync_slot_id} as plain gzip', flush=True)
+        return True
+    except Exception as err:
+        print(f'JP accounts: legacy plain migration skipped ({err!r})', flush=True)
+        return False
+    finally:
+        _AUTO_PUSH_INFLIGHT.release()
+
