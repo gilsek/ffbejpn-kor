@@ -10307,6 +10307,38 @@ def install_gl_challenge_evaluator():
     try:
         import ffbe_battle as fb
         import exvius_challenges as ec
+        if not getattr(ec._finish, '_jp_action_type_fixed', False):
+            # MissionChallengeLog::addKoLog table (JP 0x2578108): {2, 1, 3, 4, 5}
+            # special(cmdType=3)->1, magic(2)->2, lb(4)->3, items(5)->4, beasts(6)->5
+            _finish_action_types = {
+                'special': '1',
+                'magic': '2',
+                'lb': '3',
+                'items': '4',
+                'beasts': '5',
+            }
+
+            def _finish_jp_fixed(ctx, param, kind):
+                fields = param.split(':')
+                if len(fields) not in (3, 4) or not all(p.isdigit() for p in fields):
+                    return None
+                rows = ec._kill_rows(ctx)
+                if rows is None or not ctx.get('group_present'):
+                    return None
+                for group, monster, parts, action_type, action in rows:
+                    if (group, monster, parts) != tuple(fields[:3]):
+                        continue
+                    if action_type != _finish_action_types[kind]:
+                        continue
+                    if len(fields) == 4:
+                        if action == fields[3]:
+                            return True
+                        continue
+                    return True
+                return False
+
+            _finish_jp_fixed._jp_action_type_fixed = True
+            ec._finish = _finish_jp_fixed
         if getattr(fb.CONDITION_CHECKS.get('21'), '_jp_gl_eval_wrapped', False):
             return
         ec.install(fb.CONDITION_CHECKS)

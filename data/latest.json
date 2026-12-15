@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 22,
-  "version": "2026.12.15.22",
+  "revision": 23,
+  "version": "2026.12.15.23",
   "minAppVersionCode": 253,
   "packs": [
     {
@@ -21,11 +21,11 @@
       "overlaps": []
     },
     {
-      "id": "ko-flat-r1",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-ko-flat-r1.zip",
-      "size": 1384586104,
-      "unpackedSize": 1384288824,
-      "sha256": "147c83d3269281a4d2aa1f2fd038c07e185fc677352059f5f013d752b9589fe7",
+      "id": "ko-flat-r2",
+      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-ko-flat-r2.zip",
+      "size": 1388063608,
+      "unpackedSize": 1387766328,
+      "sha256": "4bdca6ea98d0b731de4059ecb502469137afc34eadd2caa46a7b2811d29189be",
       "overlaps": []
     },
     {
@@ -112,6 +112,32 @@
   "migrations": [
     {
       "from": {
+        "ko-master-r1": "a17f3a60e239720adfe83cd3d9ff01ded9745208446d9c7004d08d76dd3caba6",
+        "ko-ui-r1": "e5fb5d1737deb35467c2a67f335096293946fb64dd417fbcacabf798c8eed83d",
+        "ko-flat-r1": "147c83d3269281a4d2aa1f2fd038c07e185fc677352059f5f013d752b9589fe7",
+        "base-001": "9a5b943018d2313ef0a99a03b9ea59bca7205e8e769dcb09342491f808f63501",
+        "base-002": "c45e4b4ef2808bda8fde926df54ec89ba4d791d9862f93fead8c24503943d06a",
+        "base-003": "d58e53cf09ff8c22c69304f75c88f7bcff635538b48adeb643cdca3f61c00dea",
+        "base-004": "382d6284119bc7ca7c823886e2ff5ff0fc8c24d40e5e8c068310c11a7194a55e",
+        "base-005": "3623ccdc5b12c11b05698f7d8e9c4fc7c3192d519ab0af3633d0d399042e25ba",
+        "base-006": "43c9d03c435c600b7105cea8db5d9527e295b491c5ba267befd478468b130da0",
+        "base-007": "bc17ef1be3a847700cd444009b5f39a54b16da707bb1bac96f7fc139233bae3b",
+        "base-008": "3a30c808e5012ff3ed7ee97dc74e8357c944eab2b223345c40960fb6d80d6ed1",
+        "base-009": "1143a7846af5b1dbcf3034a757300eab194c447e124efdcb315b231a8e939ba4",
+        "base-010": "d238337b87e90c4fb21c9660da60483ec521b0e2182e77b1b079bcb5812e209b"
+      },
+      "deltaPacks": [
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
+        }
+      ]
+    },
+    {
+      "from": {
         "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
         "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
         "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
@@ -137,6 +163,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -173,6 +206,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -215,6 +255,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -263,6 +310,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -332,6 +386,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -401,6 +462,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -470,6 +538,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -539,6 +614,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -614,6 +696,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -688,6 +777,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -761,6 +857,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -833,6 +936,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -904,6 +1014,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -973,6 +1090,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -1041,6 +1165,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -1108,6 +1239,13 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     },
@@ -1174,27 +1312,34 @@
           "size": 353812856,
           "unpackedSize": 447848149,
           "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        },
+        {
+          "id": "v026-gl7-flat-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/jpkr-v026-gl7-flat-r1.zip",
+          "size": 82423269,
+          "unpackedSize": 98562048,
+          "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         }
       ]
     }
   ],
-  "downloadBytes": 15424147692,
-  "installedBytes": 15678013749,
+  "downloadBytes": 15427625196,
+  "installedBytes": 15681491253,
   "files": 14479,
   "app": {
-    "version": "0.2.6-hotfix2",
-    "versionCode": 254,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix2/ExviusKR-v0.2.6-hotfix2.apk",
+    "version": "0.2.6-hotfix3",
+    "versionCode": 255,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/ExviusKR-v0.2.6-hotfix3.apk",
     "size": 207806877,
-    "sha256": "ad73e488f58ec80a17a9b10bc8f5dc4092e9f7fcbc91bfa0e78c0813ebe2c5e6",
-    "versionName": "0.2.6-hotfix2"
+    "sha256": "3eeb5bc0b9edd1dbef49182430f9772ff2eeaea41b6c7db4368bf1ce4b2fcefa",
+    "versionName": "0.2.6-hotfix3"
   },
   "iosApp": {
-    "version": "0.2.6-hotfix2",
-    "versionCode": 254,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix2/ExviusKR-v0.2.6-hotfix2.ipa",
-    "size": 302793113,
-    "sha256": "a15c639fa5177402d83cf99563080e1c0ad9e01fd3829396700ba39dd09ff62c",
-    "versionName": "0.2.6-hotfix2"
+    "version": "0.2.6-hotfix3",
+    "versionCode": 255,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix3/ExviusKR-v0.2.6-hotfix3.ipa",
+    "size": 302793492,
+    "sha256": "a5fe227704a4df07b1b10412f1d7861ee68c76097c4941697439345190f1e21e",
+    "versionName": "0.2.6-hotfix3"
   }
 }

@@ -837,6 +837,65 @@ class TestCoWEconomyVengefulMilestonesAndShops(unittest.TestCase):
         self.assertTrue(checks['1000'](ctx, '60'))
         self.assertFalse(checks['1000'](ctx, '30'))
 
+    def test_05b_finish_action_type_mapping_and_idempotency(self):
+        import exvius_challenges as ex_ch
+
+        checks = fb.CONDITION_CHECKS
+        for code in ('4', '15', '18', '23', '32', '63', '65', '67'):
+            self.assertIn(code, checks, f'finish challenge code {code} missing')
+
+        def _ctx(ko_log: str, group_present: bool = True) -> dict:
+            return {'group_present': group_present, 'native_log': {'73CfbLEx': ko_log}}
+
+        def _eval(code: str, ctx: dict, param: str):
+            fn = checks.get(code)
+            return fn(ctx, param)
+
+        # 환수 피니시 (32, 65): ActType=5 -> True, ActType=4(아이템) -> False
+        self.assertTrue(_eval('32', _ctx('10@200:1@5:15'), '10:200:1'))
+        self.assertFalse(_eval('32', _ctx('10@200:1@4:15'), '10:200:1'))
+        self.assertTrue(_eval('65', _ctx('10@200:1@5:15'), '10:200:1:15'))
+        self.assertFalse(_eval('65', _ctx('10@200:1@5:16'), '10:200:1:15'))
+        self.assertFalse(_eval('65', _ctx('10@200:1@4:15'), '10:200:1:15'))
+
+        # LB 피니시 (18, 67): ActType=3 -> True, ActType=5(환수) -> False
+        self.assertTrue(_eval('18', _ctx('10@200:1@3:9001'), '10:200:1'))
+        self.assertFalse(_eval('18', _ctx('10@200:1@5:9001'), '10:200:1'))
+        self.assertTrue(_eval('67', _ctx('10@200:1@3:9001'), '10:200:1:9001'))
+        self.assertFalse(_eval('67', _ctx('10@200:1@3:9002'), '10:200:1:9001'))
+        self.assertFalse(_eval('67', _ctx('10@200:1@5:9001'), '10:200:1:9001'))
+
+        # 아이템 피니시 (4): ActType=4 -> True, ActType=3(LB) -> False
+        self.assertTrue(_eval('4', _ctx('10@200:1@4:501'), '10:200:1'))
+        self.assertFalse(_eval('4', _ctx('10@200:1@3:501'), '10:200:1'))
+
+        # 어빌리티 (23, 63: ActType=1) · 마법 (15: ActType=2) 피니시
+        self.assertTrue(_eval('23', _ctx('10@200:1@1:100'), '10:200:1'))
+        self.assertFalse(_eval('23', _ctx('10@200:1@2:100'), '10:200:1'))
+        self.assertTrue(_eval('63', _ctx('10@200:1@1:100'), '10:200:1:100'))
+        self.assertFalse(_eval('63', _ctx('10@200:1@1:101'), '10:200:1:100'))
+        self.assertTrue(_eval('15', _ctx('10@200:1@2:200'), '10:200:1'))
+        self.assertFalse(_eval('15', _ctx('10@200:1@1:200'), '10:200:1'))
+
+        # 오버킬/복수 킬로그 콤마 구분에서 환수 피니시 통과
+        overkill_ctx = _ctx('10@200:1@1:100,10@200:1@5:15')
+        self.assertTrue(_eval('32', overkill_ctx, '10:200:1'))
+        self.assertTrue(_eval('65', overkill_ctx, '10:200:1:15'))
+
+        # 엣지 케이스: group_present=False -> None, 잘못된 73CfbLEx -> None, 빈 73CfbLEx -> False
+        self.assertIsNone(_eval('32', _ctx('10@200:1@5:15', group_present=False), '10:200:1'))
+        self.assertIsNone(_eval('32', _ctx('malformed_entry'), '10:200:1'))
+        self.assertFalse(_eval('32', _ctx(''), '10:200:1'))
+        self.assertIsNone(_eval('32', _ctx('10@200:1@5:15'), '10:200'))
+
+        # install_gl_challenge_evaluator() 중복 호출 idempotency
+        finish_fn = ex_ch._finish
+        check_21 = fb.CONDITION_CHECKS['21']
+        self.assertTrue(getattr(finish_fn, '_jp_action_type_fixed', False))
+        jp_compat.install_gl_challenge_evaluator()
+        self.assertIs(ex_ch._finish, finish_fn)
+        self.assertIs(fb.CONDITION_CHECKS['21'], check_21)
+
     def test_06_16_permanent_shops_no_collision_corundum_and_purchase(self):
         p = _fresh_player()
         details, products, offers = sc.catalogue()

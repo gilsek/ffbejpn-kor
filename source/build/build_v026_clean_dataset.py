@@ -59,6 +59,11 @@ GL7_MOVIES = (
     "Ver1_LBMovie401021207_common.cpk",
     "Ver1_LBMovie401021407_common.cpk",
 )
+GL7_FLAT_OVERRIDES = (
+    "unit32.cpk",
+    "item_gl.cpk",
+    "visioncard_gl.cpk",
+)
 GL7_MOVIE_FIRST_ID = 101041
 BAK_DIRS = tuple(
     f"static/client/files/ko/vortex_banner_{n}_bak/"
@@ -526,6 +531,13 @@ def build_tree(index, masters, extra_flat_dir=None, extra_season_art_dir=None):
         k = norm_key(f"res/flat/{fname}")
         check(k not in entries, f"{fname} already in rev20")
         entries[k] = {"arc": f"res/flat/{fname}", "pack": "new-gl7", "file": path, "size": path.stat().st_size}
+    for fname in GL7_FLAT_OVERRIDES:
+        path = GL7_FLAT / fname
+        check(path.is_file(), f"missing GL7 flat override {path}")
+        arc = f"res/flat/{fname}"
+        k = norm_key(arc)
+        check(k in entries, f"{fname} not in rev20")
+        entries[k] = {"arc": arc, "pack": "new-gl7", "file": path, "size": path.stat().st_size}
     extra_added = 0
     if extra_flat_dir:
         pdir = Path(extra_flat_dir)
@@ -895,6 +907,380 @@ def validate_preview(preview, latest):
 
 
 DELTA_ID = "v026-mst-delta-r1"
+REV23_DELTA_ID = "v026-gl7-flat-r1"
+REV23_FLAT_OLD_ID = "ko-flat-r1"
+REV23_FLAT_NEW_ID = "ko-flat-r2"
+REV23_DEFAULT_TAG = "v0.2.6-hotfix3"
+REV23_PREVIEW_PATH = OUT / "latest_v026_rev23_preview.json"
+GACHA_AUTHORED = ROOT / "build/engine_overlay/gacha_authored.json"
+UNIT_CGS_RE = re.compile(r"unit_.*_cgs_(\d+)\.csv$", re.I)
+
+
+def _cpk_toc_names_bytes(raw):
+    data = bytearray(raw)
+    P._cpk_unmask(data, 0)
+    header = P.utf_table(data, 16)[0]
+    toc = header["TocOffset"]
+    P._cpk_unmask(data, toc)
+    return {r["FileName"] for r in P.utf_table(data, toc + 16)}
+
+
+def _inspect_pack_zip(path, collect_cgs=False):
+    h_file = hashlib.sha256()
+    with open(path, "rb") as fh:
+        while True:
+            block = fh.read(CHUNK)
+            if not block:
+                break
+            h_file.update(block)
+    file_sha = h_file.hexdigest()
+    file_size = path.stat().st_size
+    check(file_size < ZIP_LIMIT, f"{path.name} >= 2 GiB")
+    unpacked = 0
+    norm_keys = []
+    cgs_uids = set()
+    with zipfile.ZipFile(path) as z:
+        for info in z.infolist():
+            if info.is_dir():
+                continue
+            check(not (info.flag_bits & 0x8), f"{path.name}: data descriptor bit on {info.filename}")
+            check(info.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED),
+                  f"{path.name}: bad compression on {info.filename}")
+            unpacked += info.file_size
+            norm_keys.append(norm_key(info.filename))
+            if collect_cgs and info.filename.startswith("res/flat/unit") and info.filename.endswith(".cpk"):
+                for name in _cpk_toc_names_bytes(z.read(info)):
+                    m = UNIT_CGS_RE.search(name)
+                    if m:
+                        cgs_uids.add(m.group(1))
+    check(len(set(norm_keys)) == len(norm_keys), f"{path.name}: normalized key collision inside pack")
+    return {
+        "file": path.name,
+        "size": file_size,
+        "unpackedSize": unpacked,
+        "entries": len(norm_keys),
+        "sha256": file_sha,
+        "norm_keys": norm_keys,
+        "cgs_uids": cgs_uids,
+    }
+
+
+def _write_rev23_delta_zip(dest, override_files, reuse_existing=False):
+    expected = [(f"res/flat/{fn}", GL7_FLAT / fn) for fn in sorted(override_files)]
+    for _, src in expected:
+        check(src.is_file(), f"missing GL7 flat override {src}")
+    if reuse_existing and dest.is_file():
+        with zipfile.ZipFile(dest) as z:
+            names = z.namelist()
+            if names == [arc for arc, _ in expected]:
+                ok = all(
+                    z.getinfo(arc).file_size == src.stat().st_size
+                    and stream_hash(z, z.getinfo(arc)) == sha_file(src)
+                    for arc, src in expected
+                )
+                if ok:
+                    meta = _inspect_pack_zip(dest)
+                    log(f"[rev23] reused {dest.name} ({meta['size'] / 1048576:.1f} MiB, sha={meta['sha256'][:12]})")
+                    return meta
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".zip.tmp")
+    with zipfile.ZipFile(tmp, "w", allowZip64=False) as zout:
+        for arc, src in expected:
+            zi = zipfile.ZipInfo(arc, date_time=(2000, 1, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            zi._compresslevel = 6
+            zi.external_attr = 0o100644 << 16
+            zi.file_size = src.stat().st_size
+            with open(src, "rb") as fin, zout.open(zi, "w") as fout:
+                while True:
+                    block = fin.read(CHUNK)
+                    if not block:
+                        break
+                    fout.write(block)
+    tmp.replace(dest)
+    meta = _inspect_pack_zip(dest)
+    log(f"[rev23] built {dest.name} ({meta['size'] / 1048576:.1f} MiB, sha={meta['sha256'][:12]})")
+    return meta
+
+
+def _write_rev23_flat_r2_zip(base_r1_path, dest, override_files, reuse_existing=False):
+    check(base_r1_path.is_file(), f"missing base pack {base_r1_path}")
+    overrides = {f"res/flat/{fn}": GL7_FLAT / fn for fn in override_files}
+    for src in overrides.values():
+        check(src.is_file(), f"missing GL7 flat override {src}")
+    if reuse_existing and dest.is_file():
+        with zipfile.ZipFile(base_r1_path) as z1, zipfile.ZipFile(dest) as z2:
+            if z1.namelist() == z2.namelist():
+                ok = all(
+                    z2.getinfo(arc).file_size == src.stat().st_size
+                    and stream_hash(z2, z2.getinfo(arc)) == sha_file(src)
+                    for arc, src in overrides.items()
+                )
+                if ok:
+                    meta = _inspect_pack_zip(dest)
+                    log(f"[rev23] reused {dest.name} ({meta['size'] / 1048576:.1f} MiB, sha={meta['sha256'][:12]})")
+                    return meta
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".zip.tmp")
+    replaced = set()
+    with zipfile.ZipFile(base_r1_path) as zin, zipfile.ZipFile(tmp, "w", allowZip64=False) as zout:
+        for info in zin.infolist():
+            if info.is_dir():
+                continue
+            arc = info.filename
+            zi = zipfile.ZipInfo(arc, date_time=(2000, 1, 1, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_STORED
+            zi.external_attr = 0o100644 << 16
+            if arc in overrides:
+                src_path = overrides[arc]
+                zi.file_size = src_path.stat().st_size
+                with open(src_path, "rb") as fin, zout.open(zi, "w") as fout:
+                    while True:
+                        block = fin.read(CHUNK)
+                        if not block:
+                            break
+                        fout.write(block)
+                replaced.add(arc)
+            else:
+                zi.file_size = info.file_size
+                with zin.open(info) as fin, zout.open(zi, "w") as fout:
+                    while True:
+                        block = fin.read(CHUNK)
+                        if not block:
+                            break
+                        fout.write(block)
+    check(replaced == set(overrides), f"ko-flat-r2 did not replace all overrides: {sorted(set(overrides) - replaced)}")
+    tmp.replace(dest)
+    meta = _inspect_pack_zip(dest)
+    log(f"[rev23] built {dest.name} ({meta['size'] / 1048576:.1f} MiB, sha={meta['sha256'][:12]})")
+    return meta
+
+
+def build_rev23_gl7_flat(args):
+    base_latest = load_json(args.base_latest)
+    check(base_latest.get("revision") == 22, f"base latest revision {base_latest.get('revision')} != 22")
+    tag = args.rev23_tag
+    url_prefix = f"https://github.com/gilsek/ffbejpn-kor/releases/download/{tag}/"
+
+    delta_path = PACKS_DIR / pack_file_name(REV23_DELTA_ID)
+    r1_path = PACKS_DIR / pack_file_name(REV23_FLAT_OLD_ID)
+    r2_path = PACKS_DIR / pack_file_name(REV23_FLAT_NEW_ID)
+
+    delta_meta = _write_rev23_delta_zip(delta_path, GL7_FLAT_OVERRIDES, reuse_existing=args.reuse_existing)
+    r2_meta = _write_rev23_flat_r2_zip(r1_path, r2_path, GL7_FLAT_OVERRIDES, reuse_existing=args.reuse_existing)
+
+    preview = copy.deepcopy(base_latest)
+    preview["revision"] = 23
+    preview["version"] = "2026.12.15.23"
+
+    replaced_pack = False
+    new_packs = []
+    for p in preview["packs"]:
+        if p["id"] == REV23_FLAT_OLD_ID:
+            new_packs.append({
+                "id": REV23_FLAT_NEW_ID,
+                "url": url_prefix + pack_file_name(REV23_FLAT_NEW_ID),
+                "size": r2_meta["size"],
+                "unpackedSize": r2_meta["unpackedSize"],
+                "sha256": r2_meta["sha256"],
+                "overlaps": [],
+            })
+            replaced_pack = True
+        else:
+            new_packs.append(p)
+    check(replaced_pack, f"{REV23_FLAT_OLD_ID} not found in {args.base_latest}")
+    preview["packs"] = new_packs
+
+    delta_entry = {
+        "id": REV23_DELTA_ID,
+        "url": url_prefix + pack_file_name(REV23_DELTA_ID),
+        "size": delta_meta["size"],
+        "unpackedSize": delta_meta["unpackedSize"],
+        "sha256": delta_meta["sha256"],
+    }
+    m0 = {
+        "from": {p["id"]: p["sha256"] for p in base_latest["packs"]},
+        "deltaPacks": [copy.deepcopy(delta_entry)],
+    }
+    updated_migs = []
+    for mg in base_latest["migrations"]:
+        mg_copy = copy.deepcopy(mg)
+        mg_copy["deltaPacks"].append(copy.deepcopy(delta_entry))
+        updated_migs.append(mg_copy)
+    preview["migrations"] = [m0] + updated_migs
+
+    preview["downloadBytes"] = sum(p["size"] for p in preview["packs"])
+    preview["installedBytes"] = sum(p["unpackedSize"] for p in preview["packs"])
+
+    # Recompute exact unique file count across the 13 packs
+    pack_files = []
+    for p in preview["packs"]:
+        zp = PACKS_DIR / pack_file_name(p["id"])
+        check(zp.is_file(), f"missing rev23 pack {zp}")
+        with zipfile.ZipFile(zp) as z:
+            pack_files.extend(norm_key(i.filename) for i in z.infolist() if not i.is_dir())
+    preview["files"] = len(set(pack_files))
+
+    has_apk = args.app_apk is not None
+    has_ipa = args.app_ipa is not None
+    if has_apk or has_ipa:
+        check(args.app_version and args.app_version_code is not None,
+              "--app-version and --app-version-code are required when --app-apk or --app-ipa is specified")
+        if has_apk:
+            apk_path = Path(args.app_apk)
+            check(apk_path.is_file(), f"missing --app-apk {apk_path}")
+            preview["app"] = {
+                "version": args.app_version,
+                "versionCode": args.app_version_code,
+                "url": url_prefix + apk_path.name,
+                "size": apk_path.stat().st_size,
+                "sha256": sha_file(apk_path),
+                "versionName": args.app_version,
+            }
+        if has_ipa:
+            ipa_path = Path(args.app_ipa)
+            check(ipa_path.is_file(), f"missing --app-ipa {ipa_path}")
+            preview["iosApp"] = {
+                "version": args.app_version,
+                "versionCode": args.app_version_code,
+                "url": url_prefix + ipa_path.name,
+                "size": ipa_path.stat().st_size,
+                "sha256": sha_file(ipa_path),
+                "versionName": args.app_version,
+            }
+    if not (has_apk and has_ipa):
+        preview["_preview"] = {"app_pending_release": True}
+    else:
+        preview.pop("_preview", None)
+
+    save_json(args.rev23_preview, preview, indent=2)
+    log(f"[rev23] wrote {args.rev23_preview} (revision=23, packs={len(preview['packs'])}, "
+        f"migrations={len(preview['migrations'])}, files={preview['files']})")
+    validate_rev23_preview(args.rev23_preview, args.base_latest)
+
+
+def validate_rev23_preview(preview_path, base_latest_path=PUBLIC_LATEST):
+    log(f"[validate-rev23] preview={preview_path} base={base_latest_path}")
+    preview = load_json(preview_path)
+    base_latest = load_json(base_latest_path)
+    prefix = "https://github.com/gilsek/ffbejpn-kor/releases/download/"
+
+    check(preview.get("revision") == 23, f"revision {preview.get('revision')} != 23")
+    check(preview.get("minAppVersionCode") == 253, f"minAppVersionCode {preview.get('minAppVersionCode')} != 253")
+    packs = preview.get("packs", [])
+    check(len(packs) == 13, f"pack count {len(packs)} != 13")
+    pack_ids = [p["id"] for p in packs]
+    check(REV23_FLAT_NEW_ID in pack_ids, f"{REV23_FLAT_NEW_ID} missing from packs")
+    check(REV23_FLAT_OLD_ID not in pack_ids, f"{REV23_FLAT_OLD_ID} still present in packs")
+    check(len(set(pack_ids)) == len(pack_ids), "duplicate pack ids in preview")
+
+    for p in packs:
+        check(re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", p["id"]), f"bad pack id {p['id']}")
+        check(p["url"].startswith(prefix) and re.fullmatch(r"[a-f0-9]{64}", p["sha256"]), f"bad pack meta {p['id']}")
+        check(1 <= p["size"] < ZIP_LIMIT and p["unpackedSize"] >= 1, f"bad pack sizes {p['id']}")
+        check(p.get("overlaps") == [], f"{p['id']}: overlaps not empty")
+
+    def inspect_one(p):
+        zp = PACKS_DIR / pack_file_name(p["id"])
+        check(zp.is_file(), f"missing pack file {zp}")
+        return p["id"], _inspect_pack_zip(zp, collect_cgs=True)
+
+    with ThreadPoolExecutor(6) as ex:
+        inspected = dict(ex.map(inspect_one, packs))
+
+    owner = collections.defaultdict(list)
+    cgs_uids = set()
+    for p in packs:
+        pid = p["id"]
+        info = inspected[pid]
+        check(info["size"] == p["size"], f"{pid}: size {info['size']} != {p['size']}")
+        check(info["unpackedSize"] == p["unpackedSize"],
+              f"{pid}: unpackedSize {info['unpackedSize']} != {p['unpackedSize']}")
+        check(info["sha256"] == p["sha256"], f"{pid}: sha256 {info['sha256']} != {p['sha256']}")
+        for k in info["norm_keys"]:
+            owner[k].append(pid)
+        cgs_uids |= info["cgs_uids"]
+
+    overlaps = {k: v for k, v in owner.items() if len(v) > 1}
+    check(not overlaps, f"overlapping normalized keys across packs: {len(overlaps)}")
+    check(preview.get("downloadBytes") == sum(p["size"] for p in packs),
+          f"downloadBytes {preview.get('downloadBytes')} != sum(size)")
+    check(preview.get("installedBytes") == sum(p["unpackedSize"] for p in packs),
+          f"installedBytes {preview.get('installedBytes')} != sum(unpackedSize)")
+    check(preview.get("files") == len(owner),
+          f"files {preview.get('files')} != actual unique files {len(owner)}")
+    log(f"    [packs] 13 packs OK, overlaps=0, files={len(owner)}, "
+        f"downloadBytes={preview['downloadBytes']}, installedBytes={preview['installedBytes']}")
+
+    delta_path = PACKS_DIR / pack_file_name(REV23_DELTA_ID)
+    check(delta_path.is_file(), f"missing delta pack {delta_path}")
+    delta_info = _inspect_pack_zip(delta_path)
+    expected_delta_arcs = [f"res/flat/{fn}" for fn in sorted(GL7_FLAT_OVERRIDES)]
+    with zipfile.ZipFile(delta_path) as zd, zipfile.ZipFile(PACKS_DIR / pack_file_name(REV23_FLAT_NEW_ID)) as zr2:
+        check(sorted(zd.namelist()) == expected_delta_arcs,
+              f"{REV23_DELTA_ID}: entries {zd.namelist()} != {expected_delta_arcs}")
+        for arc in expected_delta_arcs:
+            check(stream_hash(zd, zd.getinfo(arc)) == stream_hash(zr2, zr2.getinfo(arc)),
+                  f"{arc}: sha256 differs between {REV23_DELTA_ID} and {REV23_FLAT_NEW_ID}")
+        vc_raw_delta = zd.read("res/flat/visioncard_gl.cpk")
+        vc_raw_r2 = zr2.read("res/flat/visioncard_gl.cpk")
+        check(vc_raw_delta == vc_raw_r2, "visioncard_gl.cpk bytes differ between delta and ko-flat-r2")
+
+    migrations = preview.get("migrations", [])
+    check(len(migrations) == 18, f"migrations count {len(migrations)} != 18")
+    expected_m0_from = {p["id"]: p["sha256"] for p in base_latest["packs"]}
+    check(len(expected_m0_from) == 13, f"base_latest pack count {len(expected_m0_from)} != 13")
+    check(migrations[0].get("from") == expected_m0_from, "migrations[0].from != base_latest 13-pack hashmap")
+    check(len(migrations[0].get("deltaPacks", [])) == 1, "migrations[0].deltaPacks length != 1")
+    for idx, mg in enumerate(migrations):
+        mfrom = mg.get("from", {})
+        check(mfrom and all(re.fullmatch(r"[a-f0-9]{64}", v) for v in mfrom.values()),
+              f"migrations[{idx}]: invalid from hashes")
+        dpacks = mg.get("deltaPacks", [])
+        check(len(dpacks) >= 1, f"migrations[{idx}]: empty deltaPacks")
+        last = dpacks[-1]
+        check(last.get("id") == REV23_DELTA_ID,
+              f"migrations[{idx}]: last deltaPack {last.get('id')} != {REV23_DELTA_ID}")
+        check(last.get("size") == delta_info["size"],
+              f"migrations[{idx}]: delta size {last.get('size')} != {delta_info['size']}")
+        check(last.get("unpackedSize") == delta_info["unpackedSize"],
+              f"migrations[{idx}]: delta unpackedSize {last.get('unpackedSize')} != {delta_info['unpackedSize']}")
+        check(last.get("sha256") == delta_info["sha256"],
+              f"migrations[{idx}]: delta sha256 {last.get('sha256')} != {delta_info['sha256']}")
+        check(last.get("url", "").startswith(prefix), f"migrations[{idx}]: bad delta url")
+    log(f"    [migrations] 18 migrations OK, M0.from==base(13), tail=={REV23_DELTA_ID} "
+        f"(size={delta_info['size']}, sha={delta_info['sha256'][:12]})")
+
+    vc_names = _cpk_toc_names_bytes(vc_raw_r2)
+    for new_id in ("401020801", "401020901"):
+        hits = [n for n in vc_names if new_id in n]
+        check(len(hits) > 0, f"visioncard_gl.cpk missing new VC id {new_id}")
+    for old_id in ("401011601", "401011701"):
+        hits = [n for n in vc_names if old_id in n]
+        check(len(hits) == 0, f"visioncard_gl.cpk still contains old VC id {old_id}: {hits[:3]}")
+    log(f"    [visioncard_gl.cpk] 401020801/401020901 present, old 401011601/401011701=0 (toc={len(vc_names)})")
+
+    check(GACHA_AUTHORED.is_file(), f"missing {GACHA_AUTHORED}")
+    gacha = load_json(GACHA_AUTHORED)
+    prev_uids, pool_uids = set(), set()
+    for b in gacha.get("banners", []):
+        for u in (b.get("preview_units") or []):
+            prev_uids.add(str(u))
+        for item in (b.get("pool") or []):
+            if isinstance(item, dict) and "unit_id" in item:
+                pool_uids.add(str(item["unit_id"]))
+            elif isinstance(item, str):
+                pool_uids.add(item)
+    missing_prev = sorted(prev_uids - cgs_uids)
+    missing_pool = sorted(pool_uids - cgs_uids)
+    check(not missing_prev, f"gacha_authored preview_units missing CGS ({len(missing_prev)}): {missing_prev[:10]}")
+    check(not missing_pool, f"gacha_authored pool missing CGS ({len(missing_pool)}): {missing_pool[:10]}")
+    log(f"    [gacha CGS] preview_units={len(prev_uids)} (missing 0), pool={len(pool_uids)} (missing 0), "
+        f"total unit CGS={len(cgs_uids)}")
+    if "_preview" in preview:
+        log(f"    [_preview] {preview['_preview']}")
+    log("[validate-rev23] ALL CHECKS PASSED")
+    return True
 
 
 def report_table(plan, metas):
@@ -952,11 +1338,33 @@ def main():
                     help="Directory of files to add/override under res/flat/")
     ap.add_argument("--extra-season-art-dir", type=Path, default=None,
                     help="Directory of files to add/override under static/client/files/ko/season_art/")
+    ap.add_argument("--build-rev23-gl7-flat", action="store_true",
+                    help="Build rev 23 GL7 flat delta (v026-gl7-flat-r1), ko-flat-r2, and latest_v026_rev23_preview.json")
+    ap.add_argument("--validate-rev23", action="store_true",
+                    help="Validate rev 23 preview manifest, packs, migrations, visioncard_gl.cpk, and gacha CGS")
+    ap.add_argument("--base-latest", type=Path, default=PUBLIC_LATEST,
+                    help="Base rev 22 latest.json path (read-only)")
+    ap.add_argument("--rev23-preview", type=Path, default=REV23_PREVIEW_PATH,
+                    help="Output/target path for latest_v026_rev23_preview.json")
+    ap.add_argument("--rev23-tag", default=REV23_DEFAULT_TAG,
+                    help="GitHub release tag used for rev 23 pack/app URLs")
+    ap.add_argument("--reuse-existing", action="store_true",
+                    help="Reuse existing rev 23 zips when entry names and SHA-256 match")
+    ap.add_argument("--app-apk", type=Path, default=None, help="Optional APK path to update app block in rev 23 preview")
+    ap.add_argument("--app-ipa", type=Path, default=None, help="Optional IPA path to update iosApp block in rev 23 preview")
+    ap.add_argument("--app-version", default=None, help="App version string when --app-apk/--app-ipa is passed")
+    ap.add_argument("--app-version-code", type=int, default=None, help="App versionCode int when --app-apk/--app-ipa is passed")
     args = ap.parse_args()
     global started_global
     started_global = started = time.time()
     OUT.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(parents=True, exist_ok=True)
+    if args.build_rev23_gl7_flat:
+        build_rev23_gl7_flat(args)
+        return
+    if args.validate_rev23:
+        validate_rev23_preview(args.rev23_preview, args.base_latest)
+        return
     free = shutil.disk_usage(OUT).free
     check(free >= 20 * 1024 ** 3, f"free disk {free / 1024 ** 3:.1f} GiB < 20 GiB")
     log(f"disk free {free / 1024 ** 3:.1f} GiB")
