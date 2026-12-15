@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 21,
-  "version": "2026.12.15.21",
+  "revision": 22,
+  "version": "2026.12.15.22",
   "minAppVersionCode": 253,
   "packs": [
     {
@@ -160,6 +160,1007 @@
         "gl-fix-r2": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
       },
       "deltaPacks": [
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "gl-units-r1": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2",
+        "ui-ko-r2": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20",
+        "gl-events-r2": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f",
+        "gl-fix-r1": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "gl-units-r1": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2",
+        "ui-ko-r2": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20",
+        "gl-events-r2": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "gl-units-r1": "7296a622ac88a27e47d86f750f3c9ca4164c65a963d4f44a3249013af51dd2bd",
+        "ui-ko-r2": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20",
+        "gl-events-r2": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "gl-units-r1": "7296a622ac88a27e47d86f750f3c9ca4164c65a963d4f44a3249013af51dd2bd",
+        "ui-ko-r2": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20",
+        "gl-events-r2": "0dd055efbcde2780d8fe9e5197e8681f4eb056c176b9727924d66780920f3c8f"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "gl-units-r1": "7296a622ac88a27e47d86f750f3c9ca4164c65a963d4f44a3249013af51dd2bd",
+        "ui-ko-r1": "4c684db08c2ac8ad2dfcde09f8cbbd382e9fb2753d0441d99571bc7606d2255c",
+        "gl-events-r2": "0dd055efbcde2780d8fe9e5197e8681f4eb056c176b9727924d66780920f3c8f"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "gl-units-r1": "7296a622ac88a27e47d86f750f3c9ca4164c65a963d4f44a3249013af51dd2bd",
+        "ui-ko-r1": "f2d36ca3d7387543a72c9d9c5b92e88f38d1701d4543d6341a50896255a489b9",
+        "gl-events-r2": "c151a4ea6f6239628ea294922375248a4d80a33d82c76d46f4fea8600eabd6f6"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "data-012": "21525567f1bcf1a5ca8981c810096029892dae84e56d96feb6d4b7bcd492eb67",
+        "data-013": "119fdeeab0abec79e71dbc72e4605d6490f81fe1fcafec072566505bbebd2651",
+        "data-014": "3369e959077634b1c95dd4951b3eb4dc9dca8c6eacf27897166137c80c811d4a",
+        "data-015": "9b12b73a6d738ea3801449fc5cc1312ced2773d7b52b6c022887b318fec99ce0",
+        "data-016": "5a57644b990f2aa312b2241728a94811f4838125e87a75585c3be29fb2b21d45",
+        "data-017": "a62ec4e53172a522413cd709816f9d8d8a34bbe21c8876d36ac7162ece97bce4",
+        "data-018": "77e00287e2e031184dddfcddbd85f646939f63340acd155783161fecd1fd8760",
+        "gl-units-r1": "7296a622ac88a27e47d86f750f3c9ca4164c65a963d4f44a3249013af51dd2bd",
+        "gl-events-r1": "34774fbdcf6328e5cbdacd2eab4161116d227b74122b32917b33eceadc5933c1"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "data-012": "21525567f1bcf1a5ca8981c810096029892dae84e56d96feb6d4b7bcd492eb67",
+        "data-013": "119fdeeab0abec79e71dbc72e4605d6490f81fe1fcafec072566505bbebd2651",
+        "data-014": "3369e959077634b1c95dd4951b3eb4dc9dca8c6eacf27897166137c80c811d4a",
+        "data-015": "9b12b73a6d738ea3801449fc5cc1312ced2773d7b52b6c022887b318fec99ce0",
+        "data-016": "5a57644b990f2aa312b2241728a94811f4838125e87a75585c3be29fb2b21d45",
+        "data-017": "a62ec4e53172a522413cd709816f9d8d8a34bbe21c8876d36ac7162ece97bce4",
+        "data-018": "77e00287e2e031184dddfcddbd85f646939f63340acd155783161fecd1fd8760",
+        "gl-units-r1": "7296a622ac88a27e47d86f750f3c9ca4164c65a963d4f44a3249013af51dd2bd"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "data-012": "21525567f1bcf1a5ca8981c810096029892dae84e56d96feb6d4b7bcd492eb67",
+        "data-013": "119fdeeab0abec79e71dbc72e4605d6490f81fe1fcafec072566505bbebd2651",
+        "data-014": "3369e959077634b1c95dd4951b3eb4dc9dca8c6eacf27897166137c80c811d4a",
+        "data-015": "9b12b73a6d738ea3801449fc5cc1312ced2773d7b52b6c022887b318fec99ce0",
+        "data-016": "5a57644b990f2aa312b2241728a94811f4838125e87a75585c3be29fb2b21d45",
+        "data-017": "a62ec4e53172a522413cd709816f9d8d8a34bbe21c8876d36ac7162ece97bce4",
+        "data-018": "77e00287e2e031184dddfcddbd85f646939f63340acd155783161fecd1fd8760"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "data-012": "21525567f1bcf1a5ca8981c810096029892dae84e56d96feb6d4b7bcd492eb67",
+        "data-013": "119fdeeab0abec79e71dbc72e4605d6490f81fe1fcafec072566505bbebd2651",
+        "data-014": "3369e959077634b1c95dd4951b3eb4dc9dca8c6eacf27897166137c80c811d4a",
+        "data-015": "9b12b73a6d738ea3801449fc5cc1312ced2773d7b52b6c022887b318fec99ce0",
+        "data-016": "5a57644b990f2aa312b2241728a94811f4838125e87a75585c3be29fb2b21d45",
+        "data-017": "a62ec4e53172a522413cd709816f9d8d8a34bbe21c8876d36ac7162ece97bce4"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "data-012": "21525567f1bcf1a5ca8981c810096029892dae84e56d96feb6d4b7bcd492eb67",
+        "data-013": "119fdeeab0abec79e71dbc72e4605d6490f81fe1fcafec072566505bbebd2651",
+        "data-014": "3369e959077634b1c95dd4951b3eb4dc9dca8c6eacf27897166137c80c811d4a",
+        "data-015": "9b12b73a6d738ea3801449fc5cc1312ced2773d7b52b6c022887b318fec99ce0",
+        "data-016": "5a57644b990f2aa312b2241728a94811f4838125e87a75585c3be29fb2b21d45"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "data-012": "21525567f1bcf1a5ca8981c810096029892dae84e56d96feb6d4b7bcd492eb67",
+        "data-013": "119fdeeab0abec79e71dbc72e4605d6490f81fe1fcafec072566505bbebd2651",
+        "data-014": "3369e959077634b1c95dd4951b3eb4dc9dca8c6eacf27897166137c80c811d4a"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "data-012": "21525567f1bcf1a5ca8981c810096029892dae84e56d96feb6d4b7bcd492eb67",
+        "data-013": "119fdeeab0abec79e71dbc72e4605d6490f81fe1fcafec072566505bbebd2651"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32",
+        "data-012": "21525567f1bcf1a5ca8981c810096029892dae84e56d96feb6d4b7bcd492eb67"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
+        {
+          "id": "v026-ko-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+          "size": 931041707,
+          "unpackedSize": 930647789,
+          "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
+        },
+        {
+          "id": "v026-mst-delta-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix1/jpkr-v026-mst-delta-r1.zip",
+          "size": 353812856,
+          "unpackedSize": 447848149,
+          "sha256": "42988530f8982a6be0bf54d873564bf2d0b7a76a7915aca9d093995e25e02349"
+        }
+      ]
+    },
+    {
+      "from": {
+        "data-001": "738a894200f1354e21aee1aafb6b3a2a4f7a12242eb1a6266e22930714423300",
+        "data-002": "39b47d483ffd06f2e065526845c5da55bf7ff882d82471aee2b8a17963e34620",
+        "data-003": "82787998a5dee536a0c68ac5e3cf761b7985d125c47c8e5729b0fa81a0d1b98c",
+        "data-004": "ea616a1ef3d0fbe0d9d74ab180e0b10ecfc3fac5b4aa1a7b4309d66645ad9ffb",
+        "data-005": "b3348ab95c7be9e7f00a8d4f3dda4aa39060d22b87ebef6bb7dbdc671bf1ae9c",
+        "data-006": "9923bbf7117b1657170143caa917627a1d7662182ce261146794446670f7b384",
+        "data-007": "14fb7ef4cba94bcddc85f562808622e88cc8999997addbc088ac77f605a11776",
+        "data-008": "6ef01b6f576d3b47d0d80f12d8be6320d98ae06974cb459ee388c0bac1b0515a",
+        "data-009": "d0bacf7828d3435629b0a06aa20ea1bcb5c5ea92de37ddc866449abfdd4d226e",
+        "data-010": "12e2ec21a446d75615c48dcc5073ca2079e319a12ec6aa5bb385900b4588cc97",
+        "data-011": "d3772b41505716408a95f47329c58a2752380297106b6e44d54a1d466f4f4c32"
+      },
+      "deltaPacks": [
+        {
+          "id": "gl-units-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3/jpkr-gl-units-r2.zip",
+          "size": 433295074,
+          "unpackedSize": 526250910,
+          "sha256": "a8307b626ae4b010e0d7a13da6f5fb57b0a5fae86331c873d6817378a9ae71a2"
+        },
+        {
+          "id": "ui-ko-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.1-hotfix3/jpkr-ui-ko-r2.zip",
+          "size": 142275374,
+          "unpackedSize": 142042673,
+          "sha256": "b0bef46c46f896410546c924bdb02cfe4353fb0934a8c5ce14465c1a2a244f20"
+        },
+        {
+          "id": "gl-events-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.2/jpkr-gl-events-r2.zip",
+          "size": 286354410,
+          "unpackedSize": 399546008,
+          "sha256": "661f002b93dfc4263991bd43e46190a365d6eddbc88001628cd368160064f31f"
+        },
+        {
+          "id": "gl-fix-r1",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.3-hotfix1/jpkr-gl-fix-r1.zip",
+          "size": 94127355,
+          "unpackedSize": 151712341,
+          "sha256": "c63b7baf7770bde32c6de1f7242384dec1f85084e52db01316f8d43e3717f5d1"
+        },
+        {
+          "id": "gl-fix-r2",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4/jpkr-gl-fix-r2.zip",
+          "size": 1929323,
+          "unpackedSize": 3026781,
+          "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+        },
         {
           "id": "v026-ko-r1",
           "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
