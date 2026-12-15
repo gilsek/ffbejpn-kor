@@ -1,0 +1,5289 @@
+{
+ "_meta": {
+  "batch": 2,
+  "scope": "FFBE 12부모 57자식",
+  "total_parents": 12,
+  "total_children": 57,
+  "matched": 39,
+  "needs_manual": 18,
+  "gl_children": 18,
+  "exact_640x320": 39,
+  "size_640x286": 0,
+  "alt_exact_640x320": 119,
+  "no_640x170": true,
+  "dup_in_parent": 0,
+  "global_unique_selected": 39,
+  "stepup_in_selected": 0,
+  "stepup_in_alternatives": 0,
+  "noise_in_selected": 0,
+  "pool_size": 248,
+  "gl_local_big": 209,
+  "parts": {
+   "A": 23,
+   "B": 20,
+   "C": 14
+  },
+  "note": "JP: NV출시일median근접+640x320정규+메인_top+pickup+테마토큰+pickup번호순서, 전역1:1. GL전용은 억지배정 없이 needs_manual."
+ },
+ "banners": [
+  {
+   "parent_id": "99100003",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "3rd 시즌 - 할로우 편",
+   "work_tag": "FFBE",
+   "child_id": "99500101",
+   "name": "3rd 시즌 - 할로우 편 I - 눈뜬 거룡 엑스타",
+   "rep_unit_id": "100031507",
+   "rep_unit_name": "눈뜬 거룡 엑스타",
+   "units": [
+    "100031507",
+    "100032207",
+    "100033207",
+    "100028305",
+    "100029305",
+    "100030705",
+    "100034205"
+   ],
+   "nv_units": [
+    "100031507",
+    "100032207",
+    "100033207"
+   ],
+   "nv_unit_names": [
+    "눈뜬 거룡 엑스타",
+    "파이사리스 -네오 비전-",
+    "마주르카"
+   ],
+   "five_units": [
+    "100028305",
+    "100029305",
+    "100030705",
+    "100034205"
+   ],
+   "five_unit_names": [
+    "데이지",
+    "포네",
+    "클레오메",
+    "콘체"
+   ],
+   "anchor_date": "2020-07-21",
+   "anchor_source": "twitter_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210930_FFBE_pickup1_top-be47a83710a0dd04.png",
+    "filename": "gacha_20210930_FFBE_pickup1_top-be47a83710a0dd04.png",
+    "w": 640,
+    "h": 320,
+    "date": "20210930",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 600,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일180일내100",
+     "pickup번호순서60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210930_FFBE_pickup1_top-be47a83710a0dd04.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "filename": "gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211007",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 440,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "filename": "gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211014",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 440,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "filename": "gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211021",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 440,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100003",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "3rd 시즌 - 할로우 편",
+   "work_tag": "FFBE",
+   "child_id": "99500102",
+   "name": "3rd 시즌 - 할로우 편 II - 멜로이",
+   "rep_unit_id": "100033407",
+   "rep_unit_name": "멜로이",
+   "units": [
+    "100033407",
+    "100033907",
+    "100034107",
+    "100028705",
+    "100029705",
+    "100031205"
+   ],
+   "nv_units": [
+    "100033407",
+    "100033907",
+    "100034107"
+   ],
+   "nv_unit_names": [
+    "멜로이",
+    "코랄",
+    "디벨"
+   ],
+   "five_units": [
+    "100028705",
+    "100029705",
+    "100031205"
+   ],
+   "five_unit_names": [
+    "칼미아",
+    "오드리",
+    "브루스"
+   ],
+   "anchor_date": "2022-03-01",
+   "anchor_source": "twitter_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220218_FFBE_pickup1_top-f04e494ed625d47b.png",
+    "filename": "gacha_20220218_FFBE_pickup1_top-f04e494ed625d47b.png",
+    "w": 640,
+    "h": 320,
+    "date": "20220218",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 660,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일90일내160",
+     "pickup번호순서60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220218_FFBE_pickup1_top-f04e494ed625d47b.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211228_FFBEnewyear_pickup1_top-1c8061ebf39fbcd5.png",
+     "filename": "gacha_20211228_FFBEnewyear_pickup1_top-1c8061ebf39fbcd5.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211228",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220111_FFBEnewyear_pickup1_top-a09c731eedbc7ad4.png",
+     "filename": "gacha_20220111_FFBEnewyear_pickup1_top-a09c731eedbc7ad4.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220111",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220218_FFBE_pickup2_top-5de3565069322ace.png",
+     "filename": "gacha_20220218_FFBE_pickup2_top-5de3565069322ace.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220218",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100003",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "3rd 시즌 - 할로우 편",
+   "work_tag": "FFBE",
+   "child_id": "99500103",
+   "name": "3rd 시즌 - 할로우 편 III - 로카",
+   "rep_unit_id": "100035107",
+   "rep_unit_name": "로카",
+   "units": [
+    "100035107",
+    "100035307",
+    "100047007",
+    "100025705",
+    "100030205",
+    "100031305"
+   ],
+   "nv_units": [
+    "100035107",
+    "100035307",
+    "100047007"
+   ],
+   "nv_unit_names": [
+    "로카",
+    "포스",
+    "인연을 엮는 빛 피나"
+   ],
+   "five_units": [
+    "100025705",
+    "100030205",
+    "100031305"
+   ],
+   "five_unit_names": [
+    "청마도사 피나",
+    "네리네",
+    "리노라"
+   ],
+   "anchor_date": "2022-04-01",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220318_FFBE_pickup2_top-a5b3e307ca4cdc80.png",
+    "filename": "gacha_20220318_FFBE_pickup2_top-a5b3e307ca4cdc80.png",
+    "w": 640,
+    "h": 320,
+    "date": "20220318",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 600,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일90일내160"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220318_FFBE_pickup2_top-a5b3e307ca4cdc80.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220111_FFBEnewyear_pickup2_top-3fa6cddf3cbed9aa.png",
+     "filename": "gacha_20220111_FFBEnewyear_pickup2_top-3fa6cddf3cbed9aa.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220111",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220218_FFBE_pickup2_top-5de3565069322ace.png",
+     "filename": "gacha_20220218_FFBE_pickup2_top-5de3565069322ace.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220218",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220420_FFBE_pickup_top-6305c8eae6dac8ae.png",
+     "filename": "gacha_20220420_FFBE_pickup_top-6305c8eae6dac8ae.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220420",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100004",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "4th 시즌 - 리보니아 편",
+   "work_tag": "FFBE",
+   "child_id": "99500201",
+   "name": "4th 시즌 - 리보니아 편 I - 레인 -네오 비전-",
+   "rep_unit_id": "100031007",
+   "rep_unit_name": "레인 -네오 비전-",
+   "units": [
+    "100031007",
+    "100032607",
+    "100035907",
+    "100037307"
+   ],
+   "nv_units": [
+    "100031007",
+    "100032607",
+    "100035907",
+    "100037307"
+   ],
+   "nv_unit_names": [
+    "레인 -네오 비전-",
+    "라스웰 -네오 비전-",
+    "타이바스",
+    "툴리엔"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2021-07-31",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210721_FFBE_pickup01_top-929603c47df3866f.png",
+    "filename": "gacha_20210721_FFBE_pickup01_top-929603c47df3866f.png",
+    "w": 640,
+    "h": 320,
+    "date": "20210721",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 600,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일180일내100",
+     "pickup번호순서60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210721_FFBE_pickup01_top-929603c47df3866f.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "filename": "gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211021",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "filename": "gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211007",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "filename": "gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211014",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100004",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "4th 시즌 - 리보니아 편",
+   "work_tag": "FFBE",
+   "child_id": "99500202",
+   "name": "4th 시즌 - 리보니아 편 II - 룬도",
+   "rep_unit_id": "100037407",
+   "rep_unit_name": "룬도",
+   "units": [
+    "100037407",
+    "100037507",
+    "100037607"
+   ],
+   "nv_units": [
+    "100037407",
+    "100037507",
+    "100037607"
+   ],
+   "nv_unit_names": [
+    "룬도",
+    "레프티아",
+    "하베"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2021-07-31",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210721_FFBE_pickup02_top-71f0227fe7553430.png",
+    "filename": "gacha_20210721_FFBE_pickup02_top-71f0227fe7553430.png",
+    "w": 640,
+    "h": 320,
+    "date": "20210721",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 540,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일180일내100"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210721_FFBE_pickup02_top-71f0227fe7553430.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211021_FFBE_pickup2_top-31b2cf7e42b33449.png",
+     "filename": "gacha_20211021_FFBE_pickup2_top-31b2cf7e42b33449.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211021",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "filename": "gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211007",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "filename": "gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211014",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100004",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "4th 시즌 - 리보니아 편",
+   "work_tag": "FFBE",
+   "child_id": "99500203",
+   "name": "4th 시즌 - 리보니아 편 III - 이셰",
+   "rep_unit_id": "100038807",
+   "rep_unit_name": "이셰",
+   "units": [
+    "100038807",
+    "100038907",
+    "100039007"
+   ],
+   "nv_units": [
+    "100038807",
+    "100038907",
+    "100039007"
+   ],
+   "nv_unit_names": [
+    "이셰",
+    "칼",
+    "엘마틸"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2016-02-01",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210930_FFBE_pickup2_top-62bb652953713f9b.png",
+    "filename": "gacha_20210930_FFBE_pickup2_top-62bb652953713f9b.png",
+    "w": 640,
+    "h": 320,
+    "date": "20210930",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 540,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일180일내100"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210930_FFBE_pickup2_top-62bb652953713f9b.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "filename": "gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211007",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 380,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일원거리-60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "filename": "gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211014",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 380,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일원거리-60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "filename": "gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211021",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 380,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일원거리-60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100004",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "4th 시즌 - 리보니아 편",
+   "work_tag": "FFBE",
+   "child_id": "99500204",
+   "name": "4th 시즌 - 리보니아 편 IV - 류스",
+   "rep_unit_id": "100039807",
+   "rep_unit_name": "류스",
+   "units": [
+    "100039807",
+    "100039907",
+    "100040107"
+   ],
+   "nv_units": [
+    "100039807",
+    "100039907",
+    "100040107"
+   ],
+   "nv_unit_names": [
+    "류스",
+    "네일리카",
+    "반헬머"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2021-12-31",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211217_FFBE_pickup1_top-c55cc29b69d55e3b.png",
+    "filename": "gacha_20211217_FFBE_pickup1_top-c55cc29b69d55e3b.png",
+    "w": 640,
+    "h": 320,
+    "date": "20211217",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 720,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일31일내220",
+     "pickup번호순서60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211217_FFBE_pickup1_top-c55cc29b69d55e3b.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211228_FFBEnewyear_pickup1_top-1c8061ebf39fbcd5.png",
+     "filename": "gacha_20211228_FFBEnewyear_pickup1_top-1c8061ebf39fbcd5.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211228",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 720,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220111_FFBEnewyear_pickup1_top-a09c731eedbc7ad4.png",
+     "filename": "gacha_20220111_FFBEnewyear_pickup1_top-a09c731eedbc7ad4.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220111",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 720,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "filename": "gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211021",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100004",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "4th 시즌 - 리보니아 편",
+   "work_tag": "FFBE",
+   "child_id": "99500205",
+   "name": "4th 시즌 - 리보니아 편 V - 이하나",
+   "rep_unit_id": "100040207",
+   "rep_unit_name": "이하나",
+   "units": [
+    "100040207",
+    "100040307",
+    "100041907"
+   ],
+   "nv_units": [
+    "100040207",
+    "100040307",
+    "100041907"
+   ],
+   "nv_unit_names": [
+    "이하나",
+    "타이바스&이셰",
+    "스네프링가"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2022-11-01",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20221021_FFBE_pickup1_top-d7a1244c7eb32e2e.png",
+    "filename": "gacha_20221021_FFBE_pickup1_top-d7a1244c7eb32e2e.png",
+    "w": 640,
+    "h": 320,
+    "date": "20221021",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 485,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일365일내45"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20221021_FFBE_pickup1_top-d7a1244c7eb32e2e.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230120_FFBE_pickup1_top-dc5b833860794a68.png",
+     "filename": "gacha_20230120_FFBE_pickup1_top-dc5b833860794a68.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230120",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220520_FFBE_pickup1_top-6656f48d32ae99b1.png",
+     "filename": "gacha_20220520_FFBE_pickup1_top-6656f48d32ae99b1.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220520",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일180일내100",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220921_FFBE_pickup_top-a7d56978a4438936.png",
+     "filename": "gacha_20220921_FFBE_pickup_top-a7d56978a4438936.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220921",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100004",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "4th 시즌 - 리보니아 편",
+   "work_tag": "FFBE",
+   "child_id": "99500206",
+   "name": "4th 시즌 - 리보니아 편 VI - 리달",
+   "rep_unit_id": "100042007",
+   "rep_unit_name": "리달",
+   "units": [
+    "100042007",
+    "100044107",
+    "100044207"
+   ],
+   "nv_units": [
+    "100042007",
+    "100044107",
+    "100044207"
+   ],
+   "nv_unit_names": [
+    "리달",
+    "마총의 기사 파이사리스",
+    "메체"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2023-08-21",
+   "anchor_source": "twitter_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230821_FFBE_pickup1_top-2f42ba4628854bb2.png",
+    "filename": "gacha_20230821_FFBE_pickup1_top-2f42ba4628854bb2.png",
+    "w": 640,
+    "h": 320,
+    "date": "20230821",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230821_FFBE_pickup1_top-2f42ba4628854bb2.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "filename": "gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230821",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "filename": "gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230919",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "filename": "gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "w": 640,
+     "h": 320,
+     "date": "20231031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100004",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "4th 시즌 - 리보니아 편",
+   "work_tag": "FFBE",
+   "child_id": "99500207",
+   "name": "4th 시즌 - 리보니아 편 VII - 전설의 무녀 스네프링가",
+   "rep_unit_id": "100044407",
+   "rep_unit_name": "전설의 무녀 스네프링가",
+   "units": [
+    "100044407",
+    "100044507",
+    "100044807"
+   ],
+   "nv_units": [
+    "100044407",
+    "100044507",
+    "100044807"
+   ],
+   "nv_unit_names": [
+    "전설의 무녀 스네프링가",
+    "마인 로카",
+    "붉은 기사 레인"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2023-12-31",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231228_FFBE_pickup1_top-296f776a65b07c2d.png",
+    "filename": "gacha_20231228_FFBE_pickup1_top-296f776a65b07c2d.png",
+    "w": 640,
+    "h": 320,
+    "date": "20231228",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231228_FFBE_pickup1_top-296f776a65b07c2d.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "filename": "gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "w": 640,
+     "h": 320,
+     "date": "20231031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240430_FFBE_pickup1_top-009621f538f778fa.png",
+     "filename": "gacha_20240430_FFBE_pickup1_top-009621f538f778fa.png",
+     "w": 640,
+     "h": 320,
+     "date": "20240430",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일180일내100",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240510_FFBE_pickup1_top-524bac8b2452e502.png",
+     "filename": "gacha_20240510_FFBE_pickup1_top-524bac8b2452e502.png",
+     "w": 640,
+     "h": 320,
+     "date": "20240510",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일180일내100",
+      "pickup번호순서60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100004",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "4th 시즌 - 리보니아 편",
+   "work_tag": "FFBE",
+   "child_id": "99500208",
+   "name": "4th 시즌 - 리보니아 편 VIII - 푸른 기사 라스웰",
+   "rep_unit_id": "100044907",
+   "rep_unit_name": "푸른 기사 라스웰",
+   "units": [
+    "100044907",
+    "100045007",
+    "100045107"
+   ],
+   "nv_units": [
+    "100044907",
+    "100045007",
+    "100045107"
+   ],
+   "nv_unit_names": [
+    "푸른 기사 라스웰",
+    "되살아난 영웅 타이바스",
+    "창홍의 쌍검 류스"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2023-12-31",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231228_FFBE_pickup2_top-1719809ce9e9b598.png",
+    "filename": "gacha_20231228_FFBE_pickup2_top-1719809ce9e9b598.png",
+    "w": 640,
+    "h": 320,
+    "date": "20231228",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231228_FFBE_pickup2_top-1719809ce9e9b598.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "filename": "gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "w": 640,
+     "h": 320,
+     "date": "20231031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "filename": "gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230821",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일180일내100",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240430_FFBE_pickup2_top-6d41723c3b25700e.png",
+     "filename": "gacha_20240430_FFBE_pickup2_top-6d41723c3b25700e.png",
+     "w": 640,
+     "h": 320,
+     "date": "20240430",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일180일내100",
+      "pickup번호순서60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100005",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "5th 시즌 - 카오스 편",
+   "work_tag": "FFBE",
+   "child_id": "99500301",
+   "name": "5th 시즌 - 카오스 편 I - 결의의 비검 레인",
+   "rep_unit_id": "100046207",
+   "rep_unit_name": "결의의 비검 레인",
+   "units": [
+    "100046207",
+    "100046307",
+    "100046407"
+   ],
+   "nv_units": [
+    "100046207",
+    "100046307",
+    "100046407"
+   ],
+   "nv_unit_names": [
+    "결의의 비검 레인",
+    "신념의 홍궁 피나",
+    "맹세의 창도 라스웰"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2025-03-31",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250331_FFBE_pickup1_top-8bebcd60f3a3fdba.png",
+    "filename": "gacha_20250331_FFBE_pickup1_top-8bebcd60f3a3fdba.png",
+    "w": 640,
+    "h": 320,
+    "date": "20250331",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 380,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일원거리-60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250331_FFBE_pickup1_top-8bebcd60f3a3fdba.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250319_FFBE_pickup_top-75bb9b405a1132fa.png",
+     "filename": "gacha_20250319_FFBE_pickup_top-75bb9b405a1132fa.png",
+     "w": 640,
+     "h": 320,
+     "date": "20250319",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250411_FFBE_pickup_top-9839d521f68c2f6f.png",
+     "filename": "gacha_20250411_FFBE_pickup_top-9839d521f68c2f6f.png",
+     "w": 640,
+     "h": 320,
+     "date": "20250411",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250421_FFBE_pickup_top-9a66128e9d42a809.png",
+     "filename": "gacha_20250421_FFBE_pickup_top-9a66128e9d42a809.png",
+     "w": 640,
+     "h": 320,
+     "date": "20250421",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100005",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "5th 시즌 - 카오스 편",
+   "work_tag": "FFBE",
+   "child_id": "99500302",
+   "name": "5th 시즌 - 카오스 편 II - 여정의 기억 레인",
+   "rep_unit_id": "100046607",
+   "rep_unit_name": "여정의 기억 레인",
+   "units": [
+    "100046607",
+    "100046707",
+    "100046807"
+   ],
+   "nv_units": [
+    "100046607",
+    "100046707",
+    "100046807"
+   ],
+   "nv_unit_names": [
+    "여정의 기억 레인",
+    "단죄의 검 영원한 어둠의 베리어스",
+    "숙명의 혈맥 라스웰"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2025-04-30",
+   "anchor_source": "twitter_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250331_FFBE_pickup2_top-e165ef0a8e4de84f.png",
+    "filename": "gacha_20250331_FFBE_pickup2_top-e165ef0a8e4de84f.png",
+    "w": 640,
+    "h": 320,
+    "date": "20250331",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 380,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일원거리-60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250331_FFBE_pickup2_top-e165ef0a8e4de84f.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250530_FFBE_pickup2_top-58716b9ac721ed74.png",
+     "filename": "gacha_20250530_FFBE_pickup2_top-58716b9ac721ed74.png",
+     "w": 640,
+     "h": 320,
+     "date": "20250530",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 720,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250411_FFBE_pickup_top-9839d521f68c2f6f.png",
+     "filename": "gacha_20250411_FFBE_pickup_top-9839d521f68c2f6f.png",
+     "w": 640,
+     "h": 320,
+     "date": "20250411",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250421_FFBE_pickup_top-9a66128e9d42a809.png",
+     "filename": "gacha_20250421_FFBE_pickup_top-9a66128e9d42a809.png",
+     "w": 640,
+     "h": 320,
+     "date": "20250421",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100005",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "5th 시즌 - 카오스 편",
+   "work_tag": "FFBE",
+   "child_id": "99500303",
+   "name": "5th 시즌 - 카오스 편 III - 벗을 지키는 방패 데이지",
+   "rep_unit_id": "100047107",
+   "rep_unit_name": "벗을 지키는 방패 데이지",
+   "units": [
+    "100047107",
+    "100047207",
+    "100047307"
+   ],
+   "nv_units": [
+    "100047107",
+    "100047207",
+    "100047307"
+   ],
+   "nv_unit_names": [
+    "벗을 지키는 방패 데이지",
+    "혁신의 검 류스",
+    "시작의 전설 스네프링가"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2025-05-31",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250430_FFBE_pickup1_top-d4b3bd680245de45.png",
+    "filename": "gacha_20250430_FFBE_pickup1_top-d4b3bd680245de45.png",
+    "w": 640,
+    "h": 320,
+    "date": "20250430",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 380,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일원거리-60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250430_FFBE_pickup1_top-d4b3bd680245de45.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250530_FFBE_pickup1_top-946d3be3893bc2a7.png",
+     "filename": "gacha_20250530_FFBE_pickup1_top-946d3be3893bc2a7.png",
+     "w": 640,
+     "h": 320,
+     "date": "20250530",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250530_FFBE_pickup2_top-58716b9ac721ed74.png",
+     "filename": "gacha_20250530_FFBE_pickup2_top-58716b9ac721ed74.png",
+     "w": 640,
+     "h": 320,
+     "date": "20250530",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250616_FFBE_pickup_top-f032fae4a444cd6f.png",
+     "filename": "gacha_20250616_FFBE_pickup_top-f032fae4a444cd6f.png",
+     "w": 640,
+     "h": 320,
+     "date": "20250616",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100005",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "5th 시즌 - 카오스 편",
+   "work_tag": "FFBE",
+   "child_id": "99500304",
+   "name": "5th 시즌 - 카오스 편 IV - 희망의 샛별 로카",
+   "rep_unit_id": "100047407",
+   "rep_unit_name": "희망의 샛별 로카",
+   "units": [
+    "100047407",
+    "100047507",
+    "100047707"
+   ],
+   "nv_units": [
+    "100047407",
+    "100047507",
+    "100047707"
+   ],
+   "nv_unit_names": [
+    "희망의 샛별 로카",
+    "각성의 원류 타이바스",
+    "레인&라스웰"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2025-05-31",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250430_FFBE_pickup2_top-aa8f73f8d53c93e8.png",
+    "filename": "gacha_20250430_FFBE_pickup2_top-aa8f73f8d53c93e8.png",
+    "w": 640,
+    "h": 320,
+    "date": "20250430",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 380,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일원거리-60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250430_FFBE_pickup2_top-aa8f73f8d53c93e8.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250530_FFBE_pickup1_top-946d3be3893bc2a7.png",
+     "filename": "gacha_20250530_FFBE_pickup1_top-946d3be3893bc2a7.png",
+     "w": 640,
+     "h": 320,
+     "date": "20250530",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250530_FFBE_pickup2_top-58716b9ac721ed74.png",
+     "filename": "gacha_20250530_FFBE_pickup2_top-58716b9ac721ed74.png",
+     "w": 640,
+     "h": 320,
+     "date": "20250530",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20250616_FFBE_pickup_top-f032fae4a444cd6f.png",
+     "filename": "gacha_20250616_FFBE_pickup_top-f032fae4a444cd6f.png",
+     "w": 640,
+     "h": 320,
+     "date": "20250616",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100006",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "주년 스토리 I - 재림의 제전",
+   "work_tag": "FFBE",
+   "child_id": "99500401",
+   "name": "주년 스토리 I - 재림의 제전 I (듀오)",
+   "rep_unit_id": "100032707",
+   "rep_unit_name": "레인&피나",
+   "units": [
+    "100032707",
+    "100032807",
+    "100032907",
+    "100027105",
+    "100027205",
+    "100027505",
+    "100027605",
+    "100027705",
+    "100027905"
+   ],
+   "nv_units": [
+    "100032707",
+    "100032807",
+    "100032907"
+   ],
+   "nv_unit_names": [
+    "레인&피나",
+    "라스웰&레겐",
+    "샤를로트&파이사리스"
+   ],
+   "five_units": [
+    "100027105",
+    "100027205",
+    "100027505",
+    "100027605",
+    "100027705",
+    "100027905"
+   ],
+   "five_unit_names": [
+    "염옥의 레인",
+    "용의 공주 피나",
+    "신성한 요새 샤를로트",
+    "빙마 라스웰",
+    "전장의 기사 레겐",
+    "사천의 파이사리스"
+   ],
+   "anchor_date": "2020-09-30",
+   "anchor_source": "twitter_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210921_FFBE_pickup01_top-8da6a0209be5fb90.png",
+    "filename": "gacha_20210921_FFBE_pickup01_top-8da6a0209be5fb90.png",
+    "w": 640,
+    "h": 320,
+    "date": "20210921",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 600,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일180일내100",
+     "pickup번호순서60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210921_FFBE_pickup01_top-8da6a0209be5fb90.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "filename": "gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211007",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 440,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "filename": "gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211014",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 440,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "filename": "gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211021",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 440,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100006",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "주년 스토리 I - 재림의 제전",
+   "work_tag": "FFBE",
+   "child_id": "99500402",
+   "name": "주년 스토리 I - 재림의 제전 II (듀오)",
+   "rep_unit_id": "100033007",
+   "rep_unit_name": "마인 피나&솔",
+   "units": [
+    "100033007",
+    "100033107",
+    "100027305",
+    "100027405"
+   ],
+   "nv_units": [
+    "100033007",
+    "100033107"
+   ],
+   "nv_unit_names": [
+    "마인 피나&솔",
+    "엑스타&클레오메"
+   ],
+   "five_units": [
+    "100027305",
+    "100027405"
+   ],
+   "five_unit_names": [
+    "명계의 악마 솔",
+    "패왕 엑스타"
+   ],
+   "anchor_date": "2020-10-14",
+   "anchor_source": "twitter_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210921_FFBE_pickup02_top-f70db507c723fd1d.png",
+    "filename": "gacha_20210921_FFBE_pickup02_top-f70db507c723fd1d.png",
+    "w": 640,
+    "h": 320,
+    "date": "20210921",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 540,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일180일내100"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210921_FFBE_pickup02_top-f70db507c723fd1d.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "filename": "gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211007",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 485,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일365일내45"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "filename": "gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211014",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 485,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일365일내45"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "filename": "gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211021",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 440,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100006",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "주년 스토리 I - 재림의 제전",
+   "work_tag": "FFBE",
+   "child_id": "99500403",
+   "name": "주년 스토리 I - 제왕의 재림",
+   "rep_unit_id": "100037807",
+   "rep_unit_name": "다크 레인",
+   "units": [
+    "100037807",
+    "100037907",
+    "100038607",
+    "100027805"
+   ],
+   "nv_units": [
+    "100037807",
+    "100037907",
+    "100038607"
+   ],
+   "nv_unit_names": [
+    "다크 레인",
+    "레겐 -제왕의 재림-",
+    "나이츠 오브 그랑셸트"
+   ],
+   "five_units": [
+    "100027805"
+   ],
+   "five_unit_names": [
+    "마랑 에델"
+   ],
+   "anchor_date": "2022-10-01",
+   "anchor_source": "twitter_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220930_FFBE_pickup1_top-74afee0376e30553.png",
+    "filename": "gacha_20220930_FFBE_pickup1_top-74afee0376e30553.png",
+    "w": 640,
+    "h": 320,
+    "date": "20220930",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 485,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일365일내45"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220930_FFBE_pickup1_top-74afee0376e30553.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220921_FFBE_pickup_top-a7d56978a4438936.png",
+     "filename": "gacha_20220921_FFBE_pickup_top-a7d56978a4438936.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220921",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220930_FFBE_pickup2_top-f03a10b34f434e4e.png",
+     "filename": "gacha_20220930_FFBE_pickup2_top-f03a10b34f434e4e.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220930",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220520_FFBE_pickup1_top-6656f48d32ae99b1.png",
+     "filename": "gacha_20220520_FFBE_pickup1_top-6656f48d32ae99b1.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220520",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일180일내100",
+      "pickup번호순서60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100007",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "주년 스토리 II - 망국의 역습",
+   "work_tag": "FFBE",
+   "child_id": "99500501",
+   "name": "제왕의 재림 I",
+   "rep_unit_id": "100038007",
+   "rep_unit_name": "엑스타 -제왕의 재림-",
+   "units": [
+    "100038007",
+    "100038107",
+    "100038207"
+   ],
+   "nv_units": [
+    "100038007",
+    "100038107",
+    "100038207"
+   ],
+   "nv_unit_names": [
+    "엑스타 -제왕의 재림-",
+    "피나 -제왕의 재림-",
+    "니콜 -제왕의 재림-"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2023-04-22",
+   "anchor_source": "twitter_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230421_FFBE_pickup1_top-75e03e1c97645d77.png",
+    "filename": "gacha_20230421_FFBE_pickup1_top-75e03e1c97645d77.png",
+    "w": 640,
+    "h": 320,
+    "date": "20230421",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230421_FFBE_pickup1_top-75e03e1c97645d77.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230217_FFBE_pickup1_top-da4f4594c10b29b4.png",
+     "filename": "gacha_20230217_FFBE_pickup1_top-da4f4594c10b29b4.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230217",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230428_FFBE_pickup2_top-c2f302b74af47bf3.png",
+     "filename": "gacha_20230428_FFBE_pickup2_top-c2f302b74af47bf3.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230428",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230120_FFBE_pickup1_top-dc5b833860794a68.png",
+     "filename": "gacha_20230120_FFBE_pickup1_top-dc5b833860794a68.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230120",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일180일내100",
+      "pickup번호순서60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100007",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "주년 스토리 II - 망국의 역습",
+   "work_tag": "FFBE",
+   "child_id": "99500502",
+   "name": "제왕의 재림 II - 사쿠라·소피",
+   "rep_unit_id": "100038307",
+   "rep_unit_name": "사쿠라 -제왕의 재림-",
+   "units": [
+    "100038307",
+    "100043807"
+   ],
+   "nv_units": [
+    "100038307",
+    "100043807"
+   ],
+   "nv_unit_names": [
+    "사쿠라 -제왕의 재림-",
+    "소피"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2023-10-22",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230930_FFBE_pickup1_top-ffd34cf8cebb2d65.png",
+    "filename": "gacha_20230930_FFBE_pickup1_top-ffd34cf8cebb2d65.png",
+    "w": 640,
+    "h": 320,
+    "date": "20230930",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230930_FFBE_pickup1_top-ffd34cf8cebb2d65.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "filename": "gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "w": 640,
+     "h": 320,
+     "date": "20231031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "filename": "gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230821",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "filename": "gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230919",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100007",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "주년 스토리 II - 망국의 역습",
+   "work_tag": "FFBE",
+   "child_id": "99500503",
+   "name": "망국의 역습 I",
+   "rep_unit_id": "100045207",
+   "rep_unit_name": "레인 -망국의 역습-",
+   "units": [
+    "100045207",
+    "100045307",
+    "100045407"
+   ],
+   "nv_units": [
+    "100045207",
+    "100045307",
+    "100045407"
+   ],
+   "nv_unit_names": [
+    "레인 -망국의 역습-",
+    "라스웰 -망국의 역습-",
+    "피나 -망국의 역습-"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2024-08-31",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240819_FFBE_pickup1_top-52d9535b28f603ef.png",
+    "filename": "gacha_20240819_FFBE_pickup1_top-52d9535b28f603ef.png",
+    "w": 640,
+    "h": 320,
+    "date": "20240819",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 380,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일원거리-60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240819_FFBE_pickup1_top-52d9535b28f603ef.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240831_FFBE_pickup1_top-96b5d0cae043dfc7.png",
+     "filename": "gacha_20240831_FFBE_pickup1_top-96b5d0cae043dfc7.png",
+     "w": 640,
+     "h": 320,
+     "date": "20240831",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 720,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240819_FFBE_pickup2_top-fa6f854f1b24e9ae.png",
+     "filename": "gacha_20240819_FFBE_pickup2_top-fa6f854f1b24e9ae.png",
+     "w": 640,
+     "h": 320,
+     "date": "20240819",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240911_FFBE_pickup_top-fec8bed7b522b15c.png",
+     "filename": "gacha_20240911_FFBE_pickup_top-fec8bed7b522b15c.png",
+     "w": 640,
+     "h": 320,
+     "date": "20240911",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100007",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "주년 스토리 II - 망국의 역습",
+   "work_tag": "FFBE",
+   "child_id": "99500504",
+   "name": "망국의 역습 II - 아샬·KOG",
+   "rep_unit_id": "100045507",
+   "rep_unit_name": "아샬",
+   "units": [
+    "100045507",
+    "100045607"
+   ],
+   "nv_units": [
+    "100045507",
+    "100045607"
+   ],
+   "nv_unit_names": [
+    "아샬",
+    "KOG -망국의 역습-"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2024-09-30",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240831_FFBE_pickup2_top-61b5e3df30f95fcf.png",
+    "filename": "gacha_20240831_FFBE_pickup2_top-61b5e3df30f95fcf.png",
+    "w": 640,
+    "h": 320,
+    "date": "20240831",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 380,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일원거리-60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240831_FFBE_pickup2_top-61b5e3df30f95fcf.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20241022_FFBE_pickup2_top-5c2ac6d7effd824b.png",
+     "filename": "gacha_20241022_FFBE_pickup2_top-5c2ac6d7effd824b.png",
+     "w": 640,
+     "h": 320,
+     "date": "20241022",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 720,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20241031_FFBE_pickup2_top-3fdd53b886124f47.png",
+     "filename": "gacha_20241031_FFBE_pickup2_top-3fdd53b886124f47.png",
+     "w": 640,
+     "h": 320,
+     "date": "20241031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 720,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240819_FFBE_pickup2_top-fa6f854f1b24e9ae.png",
+     "filename": "gacha_20240819_FFBE_pickup2_top-fa6f854f1b24e9ae.png",
+     "w": 640,
+     "h": 320,
+     "date": "20240819",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100007",
+   "part": "A",
+   "tab_group": "ffbe",
+   "parent_name": "주년 스토리 II - 망국의 역습",
+   "work_tag": "FFBE",
+   "child_id": "99500505",
+   "name": "궁극의 소환",
+   "rep_unit_id": "100045707",
+   "rep_unit_name": "엑스타 -궁극의 소환-",
+   "units": [
+    "100045707",
+    "100045807",
+    "100046007",
+    "100046107"
+   ],
+   "nv_units": [
+    "100045707",
+    "100045807",
+    "100046007",
+    "100046107"
+   ],
+   "nv_unit_names": [
+    "엑스타 -궁극의 소환-",
+    "레겐 -궁극의 소환-",
+    "스네프링가 -궁극의 소환-",
+    "류스 -궁극의 소환-"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2024-10-31",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240930_FFBE_pickup_top-9961c6a5bf21eac0.png",
+    "filename": "gacha_20240930_FFBE_pickup_top-9961c6a5bf21eac0.png",
+    "w": 640,
+    "h": 320,
+    "date": "20240930",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 380,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일원거리-60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20240930_FFBE_pickup_top-9961c6a5bf21eac0.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20241022_FFBE_pickup1_top-faa4d81f33cd64ca.png",
+     "filename": "gacha_20241022_FFBE_pickup1_top-faa4d81f33cd64ca.png",
+     "w": 640,
+     "h": 320,
+     "date": "20241022",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20241022_FFBE_pickup2_top-5c2ac6d7effd824b.png",
+     "filename": "gacha_20241022_FFBE_pickup2_top-5c2ac6d7effd824b.png",
+     "w": 640,
+     "h": 320,
+     "date": "20241022",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20241031_FFBE_pickup1_top-9a830a6f351e1834.png",
+     "filename": "gacha_20241031_FFBE_pickup1_top-9a830a6f351e1834.png",
+     "w": 640,
+     "h": 320,
+     "date": "20241031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100008",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "마장의 계보",
+   "work_tag": "FFBE",
+   "child_id": "99500601",
+   "name": "마장의 계보 I - 디오세스",
+   "rep_unit_id": "100040607",
+   "rep_unit_name": "디오세스",
+   "units": [
+    "100040607",
+    "100040707",
+    "100040807"
+   ],
+   "nv_units": [
+    "100040607",
+    "100040707",
+    "100040807"
+   ],
+   "nv_unit_names": [
+    "디오세스",
+    "레겐 -마장의 계보-",
+    "라스웰 -마장의 계보-"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2022-11-01",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20221031_FFBE_pickup1_top-fcaef53b57878aac.png",
+    "filename": "gacha_20221031_FFBE_pickup1_top-fcaef53b57878aac.png",
+    "w": 640,
+    "h": 320,
+    "date": "20221031",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 485,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일365일내45"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20221031_FFBE_pickup1_top-fcaef53b57878aac.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230120_FFBE_pickup1_top-dc5b833860794a68.png",
+     "filename": "gacha_20230120_FFBE_pickup1_top-dc5b833860794a68.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230120",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220520_FFBE_pickup1_top-6656f48d32ae99b1.png",
+     "filename": "gacha_20220520_FFBE_pickup1_top-6656f48d32ae99b1.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220520",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일180일내100",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220921_FFBE_pickup_top-a7d56978a4438936.png",
+     "filename": "gacha_20220921_FFBE_pickup_top-a7d56978a4438936.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220921",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100008",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "마장의 계보",
+   "work_tag": "FFBE",
+   "child_id": "99500602",
+   "name": "마장의 계보 II - 로카 -마장의 계보-",
+   "rep_unit_id": "100040907",
+   "rep_unit_name": "로카 -마장의 계보-",
+   "units": [
+    "100040907",
+    "100041007",
+    "100041107"
+   ],
+   "nv_units": [
+    "100040907",
+    "100041007",
+    "100041107"
+   ],
+   "nv_unit_names": [
+    "로카 -마장의 계보-",
+    "빙인(얼음칼날)의 베리어스",
+    "사쿠라 -마장의 계보-"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2022-11-01",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20221021_FFBE_pickup2_top-3c3f4ecdfb201de3.png",
+    "filename": "gacha_20221021_FFBE_pickup2_top-3c3f4ecdfb201de3.png",
+    "w": 640,
+    "h": 320,
+    "date": "20221021",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 485,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일365일내45"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20221021_FFBE_pickup2_top-3c3f4ecdfb201de3.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220930_FFBE_pickup2_top-f03a10b34f434e4e.png",
+     "filename": "gacha_20220930_FFBE_pickup2_top-f03a10b34f434e4e.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220930",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230120_FFBE_pickup2_top-e2d7b4214a2a00f3.png",
+     "filename": "gacha_20230120_FFBE_pickup2_top-e2d7b4214a2a00f3.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230120",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220520_FFBE_pickup2_top-f9a4e3b5683e9ccf.png",
+     "filename": "gacha_20220520_FFBE_pickup2_top-f9a4e3b5683e9ccf.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220520",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일180일내100",
+      "pickup번호순서60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100008",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "마장의 계보",
+   "work_tag": "FFBE",
+   "child_id": "99500603",
+   "name": "마장의 계보 III - 비염을 두른 레인",
+   "rep_unit_id": "100041207",
+   "rep_unit_name": "비염을 두른 레인",
+   "units": [
+    "100041207",
+    "100041307",
+    "100041407"
+   ],
+   "nv_units": [
+    "100041207",
+    "100041307",
+    "100041407"
+   ],
+   "nv_unit_names": [
+    "비염을 두른 레인",
+    "피나 -마장의 계보-",
+    "미드"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2023-10-20",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231010_FFBE_pickup1_top-defbab8171d7f897.png",
+    "filename": "gacha_20231010_FFBE_pickup1_top-defbab8171d7f897.png",
+    "w": 640,
+    "h": 320,
+    "date": "20231010",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231010_FFBE_pickup1_top-defbab8171d7f897.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "filename": "gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230919",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "filename": "gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "w": 640,
+     "h": 320,
+     "date": "20231031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "filename": "gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230821",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100008",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "마장의 계보",
+   "work_tag": "FFBE",
+   "child_id": "99500604",
+   "name": "마장의 계보 IV - 흑염의 쌍검 레겐",
+   "rep_unit_id": "100041707",
+   "rep_unit_name": "흑염의 쌍검 레겐",
+   "units": [
+    "100041707",
+    "100041807",
+    "401015707"
+   ],
+   "nv_units": [
+    "100041707",
+    "100041807",
+    "401015707"
+   ],
+   "nv_unit_names": [
+    "흑염의 쌍검 레겐",
+    "주안의 현자 솔",
+    "고독한 전사 빙인의 베리어스 (GL)"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2023-10-20",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230930_FFBE_pickup2_top-c52670f3a2aa1021.png",
+    "filename": "gacha_20230930_FFBE_pickup2_top-c52670f3a2aa1021.png",
+    "w": 640,
+    "h": 320,
+    "date": "20230930",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230930_FFBE_pickup2_top-c52670f3a2aa1021.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "filename": "gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "w": 640,
+     "h": 320,
+     "date": "20231031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 720,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "filename": "gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230821",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "filename": "gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230919",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100009",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "환수·십이무구",
+   "work_tag": "FFBE",
+   "child_id": "99500701",
+   "name": "파멸의 환수 I",
+   "rep_unit_id": "100043007",
+   "rep_unit_name": "레인 -파멸의 환수-",
+   "units": [
+    "100043007",
+    "100043107",
+    "100043207",
+    "100043607",
+    "100029905"
+   ],
+   "nv_units": [
+    "100043007",
+    "100043107",
+    "100043207",
+    "100043607"
+   ],
+   "nv_unit_names": [
+    "레인 -파멸의 환수-",
+    "라스웰 -파멸의 환수-",
+    "피나 -파멸의 환수-",
+    "마인 피나 -파멸의 환수-"
+   ],
+   "five_units": [
+    "100029905"
+   ],
+   "five_unit_names": [
+    "암룡의 공주 마인 피나"
+   ],
+   "anchor_date": "2023-09-30",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231020_FFBE_pickup1_top-6be6999fcad0c1c9.png",
+    "filename": "gacha_20231020_FFBE_pickup1_top-6be6999fcad0c1c9.png",
+    "w": 640,
+    "h": 320,
+    "date": "20231020",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231020_FFBE_pickup1_top-6be6999fcad0c1c9.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "filename": "gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230919",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "filename": "gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "w": 640,
+     "h": 320,
+     "date": "20231031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "filename": "gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230821",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100009",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "환수·십이무구",
+   "work_tag": "FFBE",
+   "child_id": "99500702",
+   "name": "파멸의 환수 II",
+   "rep_unit_id": "100043307",
+   "rep_unit_name": "카오스=비스마르크",
+   "units": [
+    "100043307",
+    "100043407",
+    "100043507",
+    "100030005"
+   ],
+   "nv_units": [
+    "100043307",
+    "100043407",
+    "100043507"
+   ],
+   "nv_unit_names": [
+    "카오스=비스마르크",
+    "네일리카 -파멸의 환수-",
+    "샤를로트 -파멸의 환수-"
+   ],
+   "five_units": [
+    "100030005"
+   ],
+   "five_unit_names": [
+    "치유의 신 리드"
+   ],
+   "anchor_date": "2023-10-22",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230930_FFBE_pickup3_top-fd305e21a83fcddc.png",
+    "filename": "gacha_20230930_FFBE_pickup3_top-fd305e21a83fcddc.png",
+    "w": 640,
+    "h": 320,
+    "date": "20230930",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230930_FFBE_pickup3_top-fd305e21a83fcddc.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "filename": "gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "w": 640,
+     "h": 320,
+     "date": "20231031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "filename": "gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230821",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "filename": "gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230919",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100009",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "환수·십이무구",
+   "work_tag": "FFBE",
+   "child_id": "99500703",
+   "name": "파멸의 환수 III",
+   "rep_unit_id": "100043707",
+   "rep_unit_name": "류스 -파멸의 환수-",
+   "units": [
+    "100043707",
+    "100045907",
+    "100042907"
+   ],
+   "nv_units": [
+    "100043707",
+    "100045907",
+    "100042907"
+   ],
+   "nv_unit_names": [
+    "류스 -파멸의 환수-",
+    "궁극의 힘 레인",
+    "여요 이셰"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2023-10-22",
+   "anchor_source": "twitter_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231020_FFBE_pickup2_top-b4c5031db5b9f4df.png",
+    "filename": "gacha_20231020_FFBE_pickup2_top-b4c5031db5b9f4df.png",
+    "w": 640,
+    "h": 320,
+    "date": "20231020",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231020_FFBE_pickup2_top-b4c5031db5b9f4df.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "filename": "gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "w": 640,
+     "h": 320,
+     "date": "20231031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "filename": "gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230821",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "filename": "gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230919",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100009",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "환수·십이무구",
+   "work_tag": "FFBE",
+   "child_id": "99500704",
+   "name": "십이무구 I",
+   "rep_unit_id": "100041507",
+   "rep_unit_name": "흑봉검 효우",
+   "units": [
+    "100041507",
+    "100041607",
+    "100042107"
+   ],
+   "nv_units": [
+    "100041507",
+    "100041607",
+    "100042107"
+   ],
+   "nv_unit_names": [
+    "흑봉검 효우",
+    "셰라탄",
+    "암룡검 뷔퐁"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2023-10-20",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231010_FFBE_pickup2_top-da9554ba62417364.png",
+    "filename": "gacha_20231010_FFBE_pickup2_top-da9554ba62417364.png",
+    "w": 640,
+    "h": 320,
+    "date": "20231010",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231010_FFBE_pickup2_top-da9554ba62417364.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "filename": "gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "w": 640,
+     "h": 320,
+     "date": "20231031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 720,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "filename": "gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230821",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "filename": "gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230919",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100009",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "환수·십이무구",
+   "work_tag": "FFBE",
+   "child_id": "99500705",
+   "name": "십이무구 II",
+   "rep_unit_id": "100042207",
+   "rep_unit_name": "테그민",
+   "units": [
+    "100042207",
+    "100042407",
+    "100042507"
+   ],
+   "nv_units": [
+    "100042207",
+    "100042407",
+    "100042507"
+   ],
+   "nv_unit_names": [
+    "테그민",
+    "투신 타이바스",
+    "주귀 네일리카"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2023-04-30",
+   "anchor_source": "twitter_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230421_FFBE_pickup2_top-ffc6f5372f61410a.png",
+    "filename": "gacha_20230421_FFBE_pickup2_top-ffc6f5372f61410a.png",
+    "w": 640,
+    "h": 320,
+    "date": "20230421",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230421_FFBE_pickup2_top-ffc6f5372f61410a.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230428_FFBE_pickup2_top-c2f302b74af47bf3.png",
+     "filename": "gacha_20230428_FFBE_pickup2_top-c2f302b74af47bf3.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230428",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 720,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230217_FFBE_pickup2_top-bc397425b6c94e0d.png",
+     "filename": "gacha_20230217_FFBE_pickup2_top-bc397425b6c94e0d.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230217",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230120_FFBE_pickup2_top-e2d7b4214a2a00f3.png",
+     "filename": "gacha_20230120_FFBE_pickup2_top-e2d7b4214a2a00f3.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230120",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일180일내100",
+      "pickup번호순서60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100009",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "환수·십이무구",
+   "work_tag": "FFBE",
+   "child_id": "99500706",
+   "name": "십이무구 III",
+   "rep_unit_id": "100042607",
+   "rep_unit_name": "옥수 레프티아",
+   "units": [
+    "100042607",
+    "100042707",
+    "100042807"
+   ],
+   "nv_units": [
+    "100042607",
+    "100042707",
+    "100042807"
+   ],
+   "nv_unit_names": [
+    "옥수 레프티아",
+    "허마 로카",
+    "용신 류스"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2023-04-22",
+   "anchor_source": "twitter_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230428_FFBE_pickup1_top-c03abf7a3fa69404.png",
+    "filename": "gacha_20230428_FFBE_pickup1_top-c03abf7a3fa69404.png",
+    "w": 640,
+    "h": 320,
+    "date": "20230428",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230428_FFBE_pickup1_top-c03abf7a3fa69404.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230217_FFBE_pickup1_top-da4f4594c10b29b4.png",
+     "filename": "gacha_20230217_FFBE_pickup1_top-da4f4594c10b29b4.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230217",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230428_FFBE_pickup2_top-c2f302b74af47bf3.png",
+     "filename": "gacha_20230428_FFBE_pickup2_top-c2f302b74af47bf3.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230428",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230120_FFBE_pickup1_top-dc5b833860794a68.png",
+     "filename": "gacha_20230120_FFBE_pickup1_top-dc5b833860794a68.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230120",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일180일내100",
+      "pickup번호순서60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100009",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "환수·십이무구",
+   "work_tag": "FFBE",
+   "child_id": "99500707",
+   "name": "환수 공명 I",
+   "rep_unit_id": "100044007",
+   "rep_unit_name": "옥빙제 블라드",
+   "units": [
+    "100044007",
+    "100044307",
+    "100044607",
+    "100030105"
+   ],
+   "nv_units": [
+    "100044007",
+    "100044307",
+    "100044607"
+   ],
+   "nv_unit_names": [
+    "옥빙제 블라드",
+    "흑랑아 솔",
+    "흑뢰조 칼리체"
+   ],
+   "five_units": [
+    "100030105"
+   ],
+   "five_unit_names": [
+    "봉황 제이크"
+   ],
+   "anchor_date": "2023-10-22",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup1_top-2cb94b57ea4b2abb.png",
+    "filename": "gacha_20231031_FFBE_pickup1_top-2cb94b57ea4b2abb.png",
+    "w": 640,
+    "h": 320,
+    "date": "20231031",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 440,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup1_top-2cb94b57ea4b2abb.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "filename": "gacha_20231031_FFBE_pickup2_top-abaa7dd35dc97421.png",
+     "w": 640,
+     "h": 320,
+     "date": "20231031",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "filename": "gacha_20230821_FFBE_pickup2_top-ce9bb20e0eca7123.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230821",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "filename": "gacha_20230919_FFBE_pickup_top-e9e2d5a9248ad5e0.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230919",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100009",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "환수·십이무구",
+   "work_tag": "FFBE",
+   "child_id": "99500708",
+   "name": "환수 공명 II",
+   "rep_unit_id": "100044707",
+   "rep_unit_name": "암성채 반헬머",
+   "units": [
+    "100044707",
+    "100034707",
+    "100035807",
+    "100025905"
+   ],
+   "nv_units": [
+    "100044707",
+    "100034707",
+    "100035807"
+   ],
+   "nv_unit_names": [
+    "암성채 반헬머",
+    "해왕 니콜",
+    "작은 번개 사쿠라"
+   ],
+   "five_units": [
+    "100025905"
+   ],
+   "five_unit_names": [
+    "오성투사 니콜"
+   ],
+   "anchor_date": "2022-04-01",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220318_FFBE_pickup1_top-6fd9dd60f424b477.png",
+    "filename": "gacha_20220318_FFBE_pickup1_top-6fd9dd60f424b477.png",
+    "w": 640,
+    "h": 320,
+    "date": "20220318",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 660,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일90일내160",
+     "pickup번호순서60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220318_FFBE_pickup1_top-6fd9dd60f424b477.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220111_FFBEnewyear_pickup1_top-a09c731eedbc7ad4.png",
+     "filename": "gacha_20220111_FFBEnewyear_pickup1_top-a09c731eedbc7ad4.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220111",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220420_FFBE_pickup_top-6305c8eae6dac8ae.png",
+     "filename": "gacha_20220420_FFBE_pickup_top-6305c8eae6dac8ae.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220420",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220520_FFBE_pickup1_top-6656f48d32ae99b1.png",
+     "filename": "gacha_20220520_FFBE_pickup1_top-6656f48d32ae99b1.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220520",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100010",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "수영복·여름 스페셜",
+   "work_tag": "FFBE",
+   "child_id": "99500801",
+   "name": "수영복·여름 스페셜 I - 해변의 피나&데이지",
+   "rep_unit_id": "100031707",
+   "rep_unit_name": "해변의 피나&데이지",
+   "units": [
+    "100031707",
+    "100035507",
+    "100037107",
+    "100007205",
+    "100020905",
+    "100027005",
+    "401005405"
+   ],
+   "nv_units": [
+    "100031707",
+    "100035507",
+    "100037107"
+   ],
+   "nv_unit_names": [
+    "해변의 피나&데이지",
+    "썸머 스나이퍼 파이사리스",
+    "인어공주 프리지아"
+   ],
+   "five_units": [
+    "100007205",
+    "100020905",
+    "100027005",
+    "401005405"
+   ],
+   "five_unit_names": [
+    "바닷바람의 마인 피나",
+    "여름의 폴카&시트라",
+    "바캉스 라스웰",
+    "바닷가의 니콜 (GL)"
+   ],
+   "anchor_date": "2021-07-31",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210730_FFBE_pickup_top-85f3f16c50bb4251.png",
+    "filename": "gacha_20210730_FFBE_pickup_top-85f3f16c50bb4251.png",
+    "w": 640,
+    "h": 320,
+    "date": "20210730",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 540,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일180일내100"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20210730_FFBE_pickup_top-85f3f16c50bb4251.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "filename": "gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211021",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "filename": "gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211007",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "filename": "gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211014",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100010",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "수영복·여름 스페셜",
+   "work_tag": "FFBE",
+   "child_id": "99500802",
+   "name": "수영복·여름 스페셜 II - 해변의 소녀 신쥬",
+   "rep_unit_id": "100037207",
+   "rep_unit_name": "해변의 소녀 신쥬",
+   "units": [
+    "100037207",
+    "100040407",
+    "401013507",
+    "100020505",
+    "100026705",
+    "401005305"
+   ],
+   "nv_units": [
+    "100037207",
+    "100040407",
+    "401013507"
+   ],
+   "nv_unit_names": [
+    "해변의 소녀 신쥬",
+    "피나2022여름",
+    "해변의 발파공 올리브 (GL)"
+   ],
+   "five_units": [
+    "100020505",
+    "100026705",
+    "401005305"
+   ],
+   "five_unit_names": [
+    "여름의 피나&리드",
+    "트로피컬 니콜",
+    "알로하 라스웰 (GL)"
+   ],
+   "anchor_date": "2022-11-01",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20221011_FFBE_pickup_top-d27915fdf61cb035.png",
+    "filename": "gacha_20221011_FFBE_pickup_top-d27915fdf61cb035.png",
+    "w": 640,
+    "h": 320,
+    "date": "20221011",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 485,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일365일내45"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20221011_FFBE_pickup_top-d27915fdf61cb035.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20230120_FFBE_pickup1_top-dc5b833860794a68.png",
+     "filename": "gacha_20230120_FFBE_pickup1_top-dc5b833860794a68.png",
+     "w": 640,
+     "h": 320,
+     "date": "20230120",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220520_FFBE_pickup1_top-6656f48d32ae99b1.png",
+     "filename": "gacha_20220520_FFBE_pickup1_top-6656f48d32ae99b1.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220520",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일180일내100",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220921_FFBE_pickup_top-a7d56978a4438936.png",
+     "filename": "gacha_20220921_FFBE_pickup_top-a7d56978a4438936.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220921",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 600,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100011",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "할로윈·겨울 스페셜",
+   "work_tag": "FFBE",
+   "child_id": "99500901",
+   "name": "크리스마스·겨울 스페셜",
+   "rep_unit_id": "100039107",
+   "rep_unit_name": "크리스마스 샤를로트",
+   "units": [
+    "100039107",
+    "100039207",
+    "401014007",
+    "401012507",
+    "100017005",
+    "100022705",
+    "100028605",
+    "100028805",
+    "302000705",
+    "401002605"
+   ],
+   "nv_units": [
+    "100039107",
+    "100039207",
+    "401014007",
+    "401012507"
+   ],
+   "nv_unit_names": [
+    "크리스마스 샤를로트",
+    "크리스마스 도미노",
+    "즐거운 캐럴 아야카 (GL)",
+    "변덕스러운 겨울 티아나 (GL)"
+   ],
+   "five_units": [
+    "100017005",
+    "100022705",
+    "100028605",
+    "100028805",
+    "302000705",
+    "401002605"
+   ],
+   "five_unit_names": [
+    "산타 로자리아",
+    "성야의 아멜리아&에밀리아",
+    "산타 로티",
+    "크리스마스 아야카",
+    "백기사 노엘 (GL)",
+    "크리스틴 (GL)"
+   ],
+   "anchor_date": "2016-02-01",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20241220_xmaspickup_top-c476b144e530edb5.png",
+    "filename": "gacha_20241220_xmaspickup_top-c476b144e530edb5.png",
+    "w": 640,
+    "h": 320,
+    "date": "20241220",
+    "work_tag": "OTHER",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 360,
+    "reasons": [
+     "FFBE풀100",
+     "OTHER테마풀-20",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일원거리-60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20241220_xmaspickup_top-c476b144e530edb5.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "filename": "gacha_20211007_FFBE_pickup_top-a97f65c3f50aa0bb.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211007",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 380,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일원거리-60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "filename": "gacha_20211014_FFBE_pickup_top-f43f1512bdb70882.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211014",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 380,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일원거리-60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "filename": "gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211021",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 380,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일원거리-60"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100011",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "할로윈·겨울 스페셜",
+   "work_tag": "FFBE",
+   "child_id": "99500902",
+   "name": "할로윈 스페셜 I - 이바라·엘드린",
+   "rep_unit_id": "401010107",
+   "rep_unit_name": "이바라 (GL)",
+   "units": [
+    "401010107",
+    "401010207",
+    "401000205",
+    "401000305",
+    "401002005",
+    "401006005",
+    "401006105",
+    "401006205"
+   ],
+   "nv_units": [
+    "401010107",
+    "401010207"
+   ],
+   "nv_unit_names": [
+    "이바라 (GL)",
+    "엘드린 (GL)"
+   ],
+   "five_units": [
+    "401000205",
+    "401000305",
+    "401002005",
+    "401006005",
+    "401006105",
+    "401006205"
+   ],
+   "five_unit_names": [
+    "악마 레인 (GL)",
+    "드라큘라 라스웰 (GL)",
+    "사신 사쿠라 (GL)",
+    "루시우스 (GL)",
+    "펠릭스 (GL)",
+    "티아나 (GL)"
+   ],
+   "anchor_date": "2016-02-01",
+   "anchor_source": "sibling_interp",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\translations\\banners-ko\\gacha_ko\\99100011_list.png",
+     "filename": "99100011_list.png",
+     "w": 640,
+     "h": 320,
+     "date": "",
+     "work_tag": "FFBE_GL",
+     "is_pickup": true,
+     "source": "ko_local",
+     "score": 0,
+     "reasons": [
+      "GL로컬후보",
+      "수동확인필요"
+     ]
+    }
+   ],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100011",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "할로윈·겨울 스페셜",
+   "work_tag": "FFBE",
+   "child_id": "99500903",
+   "name": "할로윈 스페셜 II - 카튼·릴리스",
+   "rep_unit_id": "401012207",
+   "rep_unit_name": "만월의 카튼 (GL)",
+   "units": [
+    "401012207",
+    "401013707",
+    "100033605",
+    "100033705",
+    "401002705",
+    "401005705",
+    "401005905",
+    "401007205",
+    "401008305",
+    "401020205"
+   ],
+   "nv_units": [
+    "401012207",
+    "401013707"
+   ],
+   "nv_unit_names": [
+    "만월의 카튼 (GL)",
+    "우아한 유혹자 릴리스 (GL)"
+   ],
+   "five_units": [
+    "100033605",
+    "100033705",
+    "401002705",
+    "401005705",
+    "401005905",
+    "401007205",
+    "401008305",
+    "401020205"
+   ],
+   "five_unit_names": [
+    "그림로드 사쿠라",
+    "일루셔니스트 니콜",
+    "크라일라 (GL)",
+    "루카스 (GL)",
+    "릴리스 (GL)",
+    "카튼 (GL)",
+    "레빈슨 (GL)",
+    "가드레아 (GL)"
+   ],
+   "anchor_date": "2016-02-01",
+   "anchor_source": "sibling_interp",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\translations\\banners-ko\\gacha_ko\\99100011_list.png",
+     "filename": "99100011_list.png",
+     "w": 640,
+     "h": 320,
+     "date": "",
+     "work_tag": "FFBE_GL",
+     "is_pickup": true,
+     "source": "ko_local",
+     "score": 0,
+     "reasons": [
+      "GL로컬후보",
+      "수동확인필요"
+     ]
+    }
+   ],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100016",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "봄·설날·발렌타인 스페셜",
+   "work_tag": "FFBE",
+   "child_id": "99501001",
+   "name": "무신참예 스페셜",
+   "rep_unit_id": "100039307",
+   "rep_unit_name": "레인 -무신참예-",
+   "units": [
+    "100039307",
+    "100039407",
+    "100039507",
+    "100039607",
+    "100029205"
+   ],
+   "nv_units": [
+    "100039307",
+    "100039407",
+    "100039507",
+    "100039607"
+   ],
+   "nv_unit_names": [
+    "레인 -무신참예-",
+    "마인 피나 -무신참예-",
+    "포네 -무신참예-",
+    "레프티아 -무신참예-"
+   ],
+   "five_units": [
+    "100029205"
+   ],
+   "five_unit_names": [
+    "복을 부르는 녹마도사 마리"
+   ],
+   "anchor_date": "2021-12-31",
+   "anchor_source": "family_min",
+   "is_gl": false,
+   "needs_manual": false,
+   "selected": {
+    "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211228_FFBE_pickup01_top-e6b3520f51a14bfb.png",
+    "filename": "gacha_20211228_FFBE_pickup01_top-e6b3520f51a14bfb.png",
+    "w": 640,
+    "h": 320,
+    "date": "20211228",
+    "work_tag": "FFBE",
+    "is_pickup": true,
+    "source": "discord",
+    "score": 720,
+    "reasons": [
+     "FFBE풀100",
+     "640x320정규200",
+     "메인_top80",
+     "pickup60",
+     "출시일31일내220",
+     "pickup번호순서60"
+    ]
+   },
+   "selected_image": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211228_FFBE_pickup01_top-e6b3520f51a14bfb.png",
+   "alternatives": [
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20220111_FFBEnewyear_pickup1_top-a09c731eedbc7ad4.png",
+     "filename": "gacha_20220111_FFBEnewyear_pickup1_top-a09c731eedbc7ad4.png",
+     "w": 640,
+     "h": 320,
+     "date": "20220111",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 720,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "filename": "gacha_20211021_FFBE_pickup1_top-4008870e82576992.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211021",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일90일내160",
+      "pickup번호순서60"
+     ]
+    },
+    {
+     "path": "C:\\Users\\GiLsEk_\\Documents\\Projects\\exvius-offline-ko\\inputs\\discord\\_r_FFBraveExvius - FFBE-Japan - data_assets_dump [705109657517031591].json_Files\\gacha\\gacha_20211210_FFBE_pickup_top-f605ac0f6fa58960.png",
+     "filename": "gacha_20211210_FFBE_pickup_top-f605ac0f6fa58960.png",
+     "w": 640,
+     "h": 320,
+     "date": "20211210",
+     "work_tag": "FFBE",
+     "is_pickup": true,
+     "source": "discord",
+     "score": 660,
+     "reasons": [
+      "FFBE풀100",
+      "640x320정규200",
+      "메인_top80",
+      "pickup60",
+      "출시일31일내220"
+     ]
+    }
+   ],
+   "match_type": "batch2_date_scored"
+  },
+  {
+   "parent_id": "99100016",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "봄·설날·발렌타인 스페셜",
+   "work_tag": "FFBE",
+   "child_id": "99501002",
+   "name": "설날·춘절 스페셜 I",
+   "rep_unit_id": "401012707",
+   "rep_unit_name": "신수 챠우 (GL)",
+   "units": [
+    "401012707",
+    "401014107",
+    "401015507",
+    "401016007",
+    "302000905",
+    "401003805",
+    "401003905",
+    "401006605",
+    "401006705",
+    "401008805",
+    "401020305"
+   ],
+   "nv_units": [
+    "401012707",
+    "401014107",
+    "401015507",
+    "401016007"
+   ],
+   "nv_unit_names": [
+    "신수 챠우 (GL)",
+    "설날 축제 클레오메 (GL)",
+    "명계의 수호자 챠우 (GL)",
+    "신궁 앙 (GL)"
+   ],
+   "five_units": [
+    "302000905",
+    "401003805",
+    "401003905",
+    "401006605",
+    "401006705",
+    "401008805",
+    "401020305"
+   ],
+   "five_unit_names": [
+    "윤 (GL)",
+    "챠우 (GL)",
+    "앙 (GL)",
+    "친 (GL)",
+    "바이 후 & 주 체 (GL)",
+    "현무와 청룡 (GL)",
+    "푸 황제 (GL)"
+   ],
+   "anchor_date": "2021-12-31",
+   "anchor_source": "sibling_interp",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100016",
+   "part": "B",
+   "tab_group": "ffbe",
+   "parent_name": "봄·설날·발렌타인 스페셜",
+   "work_tag": "FFBE",
+   "child_id": "99501003",
+   "name": "설날·봄 컬렉션 II - 슈이 유·백룡의 링·드레스업 아야카",
+   "rep_unit_id": "401011207",
+   "rep_unit_name": "슈이 유 (GL)",
+   "units": [
+    "401011207",
+    "401011707",
+    "100042307",
+    "100021905",
+    "100022005",
+    "100024105",
+    "100024205",
+    "100024305",
+    "100030505",
+    "100030605",
+    "401008905",
+    "401009005"
+   ],
+   "nv_units": [
+    "401011207",
+    "401011707",
+    "100042307"
+   ],
+   "nv_unit_names": [
+    "슈이 유 (GL)",
+    "백룡의 링",
+    "드레스업 아야카"
+   ],
+   "five_units": [
+    "100021905",
+    "100022005",
+    "100024105",
+    "100024205",
+    "100024305",
+    "100030505",
+    "100030605",
+    "401008905",
+    "401009005"
+   ],
+   "five_unit_names": [
+    "기모노 아야카",
+    "드레스업 아이린",
+    "스위트 니콜",
+    "스위트 루루카",
+    "기모노 피나",
+    "지크하르트&이그니시오",
+    "사쿠라&아야카",
+    "지크하르트&이그니시오 (GL)",
+    "사쿠라&아야카 (GL)"
+   ],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "twitter_min",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100017",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 I - 프리커서 & 팬페스타",
+   "work_tag": "FFBE",
+   "child_id": "99501101",
+   "name": "GL 오리지널 I - 프리커서 & 팬페스타 I - 노피",
+   "rep_unit_id": "401010407",
+   "rep_unit_name": "노피 (GL)",
+   "units": [
+    "401010407",
+    "401010507",
+    "401010607",
+    "401010707",
+    "100014405",
+    "401007905"
+   ],
+   "nv_units": [
+    "401010407",
+    "401010507",
+    "401010607",
+    "401010707"
+   ],
+   "nv_unit_names": [
+    "노피 (GL)",
+    "이그니 (GL)",
+    "크레스닉 (GL)",
+    "불웍&마스코트 밴드 (GL)"
+   ],
+   "five_units": [
+    "100014405",
+    "401007905"
+   ],
+   "five_unit_names": [
+    "레벨타",
+    "의사 에이단 (GL)"
+   ],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "sibling_interp",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100017",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 I - 프리커서 & 팬페스타",
+   "work_tag": "FFBE",
+   "child_id": "99501102",
+   "name": "GL 오리지널 I - 프리커서 & 팬페스타 II - 칵티리아",
+   "rep_unit_id": "401010807",
+   "rep_unit_name": "칵티리아 (GL)",
+   "units": [
+    "401010807",
+    "401010907",
+    "401012807",
+    "302001305",
+    "401006805"
+   ],
+   "nv_units": [
+    "401010807",
+    "401010907",
+    "401012807"
+   ],
+   "nv_unit_names": [
+    "칵티리아 (GL)",
+    "킹 베헤미 (GL)",
+    "폭풍 추적자 에스더"
+   ],
+   "five_units": [
+    "302001305",
+    "401006805"
+   ],
+   "five_unit_names": [
+    "올리브 (GL)",
+    "에스더 (GL)"
+   ],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "family_min",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100017",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 I - 프리커서 & 팬페스타",
+   "work_tag": "FFBE",
+   "child_id": "99501103",
+   "name": "GL 오리지널 I - 프리커서 & 팬페스타 III - 리베르타&이그니토",
+   "rep_unit_id": "401012907",
+   "rep_unit_name": "리베르타&이그니토 (GL)",
+   "units": [
+    "401012907",
+    "401013007",
+    "401013207",
+    "302001405",
+    "401001705",
+    "401006405"
+   ],
+   "nv_units": [
+    "401012907",
+    "401013007",
+    "401013207"
+   ],
+   "nv_unit_names": [
+    "리베르타&이그니토 (GL)",
+    "서리검 프레이비아 (GL)",
+    "빌크"
+   ],
+   "five_units": [
+    "302001405",
+    "401001705",
+    "401006405"
+   ],
+   "five_unit_names": [
+    "프레이비아 (GL)",
+    "리베르타 (GL)",
+    "오로라 프레이비아 (GL)"
+   ],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "family_min",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100017",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 I - 프리커서 & 팬페스타",
+   "work_tag": "FFBE",
+   "child_id": "99501104",
+   "name": "GL 오리지널 I - 프리커서 & 팬페스타 IV - 팔라딘 실비",
+   "rep_unit_id": "401013307",
+   "rep_unit_name": "팔라딘 실비",
+   "units": [
+    "401013307",
+    "401013407",
+    "401013607",
+    "401004405",
+    "401006905",
+    "401007105"
+   ],
+   "nv_units": [
+    "401013307",
+    "401013407",
+    "401013607"
+   ],
+   "nv_unit_names": [
+    "팔라딘 실비",
+    "사무라이 치즈루",
+    "무녀 츠키코 (GL)"
+   ],
+   "five_units": [
+    "401004405",
+    "401006905",
+    "401007105"
+   ],
+   "five_unit_names": [
+    "서스 (GL)",
+    "실비 (GL)",
+    "츠키코 (GL)"
+   ],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "family_min",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100017",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 I - 프리커서 & 팬페스타",
+   "work_tag": "FFBE",
+   "child_id": "99501105",
+   "name": "GL 오리지널 I - 프리커서 & 팬페스타 V - 한밤의 날개 멜파지",
+   "rep_unit_id": "401015007",
+   "rep_unit_name": "한밤의 날개 멜파지 (GL)",
+   "units": [
+    "401015007",
+    "401015207",
+    "401015807",
+    "401004505",
+    "401004605",
+    "401004705",
+    "401004805"
+   ],
+   "nv_units": [
+    "401015007",
+    "401015207",
+    "401015807"
+   ],
+   "nv_unit_names": [
+    "한밤의 날개 멜파지 (GL)",
+    "블러드 댄서 엘레스페리스 (GL)",
+    "지난 겨울의 유령 베릴 (GL)"
+   ],
+   "five_units": [
+    "401004505",
+    "401004605",
+    "401004705",
+    "401004805"
+   ],
+   "five_unit_names": [
+    "마이라 (GL)",
+    "멜파지 (GL)",
+    "엘레스페리스 (GL)",
+    "베릴 (GL)"
+   ],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "sibling_interp",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100017",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 I - 프리커서 & 팬페스타",
+   "work_tag": "FFBE",
+   "child_id": "99501106",
+   "name": "GL 오리지널 I - 프리커서 & 팬페스타 VI - 혈마도사 자이러스",
+   "rep_unit_id": "401016107",
+   "rep_unit_name": "혈마도사 자이러스 (GL)",
+   "units": [
+    "401016107",
+    "401016307",
+    "401016707",
+    "401007705",
+    "401008005",
+    "401008105",
+    "401008205"
+   ],
+   "nv_units": [
+    "401016107",
+    "401016307",
+    "401016707"
+   ],
+   "nv_unit_names": [
+    "혈마도사 자이러스 (GL)",
+    "괴도 지안 (GL)",
+    "블레이드 브레이커 에스더 (GL)"
+   ],
+   "five_units": [
+    "401007705",
+    "401008005",
+    "401008105",
+    "401008205"
+   ],
+   "five_unit_names": [
+    "리베라 (GL)",
+    "첩보 요원 올리브 (GL)",
+    "전략가 지안 (GL)",
+    "정보 요원 자이러스 (GL)"
+   ],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "sibling_interp",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100018",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 II - 이계의 결전",
+   "work_tag": "FFBE",
+   "child_id": "99501201",
+   "name": "GL 오리지널 II - 이계의 결전 I - 요시키리",
+   "rep_unit_id": "401008507",
+   "rep_unit_name": "요시키리",
+   "units": [
+    "401008507",
+    "401008607",
+    "401008707",
+    "100028105",
+    "100028905",
+    "401008405"
+   ],
+   "nv_units": [
+    "401008507",
+    "401008607",
+    "401008707"
+   ],
+   "nv_unit_names": [
+    "요시키리",
+    "스타라이트 엘레나",
+    "이바라"
+   ],
+   "five_units": [
+    "100028105",
+    "100028905",
+    "401008405"
+   ],
+   "five_unit_names": [
+    "모르가나",
+    "엘레나",
+    "엘레나 (GL)"
+   ],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "family_min",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100018",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 II - 이계의 결전",
+   "work_tag": "FFBE",
+   "child_id": "99501202",
+   "name": "GL 오리지널 II - 이계의 결전 II - 성광의 엘레나",
+   "rep_unit_id": "401009907",
+   "rep_unit_name": "성광의 엘레나 (GL)",
+   "units": [
+    "401009907",
+    "401010007",
+    "401011307",
+    "401007005"
+   ],
+   "nv_units": [
+    "401009907",
+    "401010007",
+    "401011307"
+   ],
+   "nv_unit_names": [
+    "성광의 엘레나 (GL)",
+    "요시키리 (GL)",
+    "멜리아 (GL)"
+   ],
+   "five_units": [
+    "401007005"
+   ],
+   "five_unit_names": [
+    "모르가나 (GL)"
+   ],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "sibling_interp",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100018",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 II - 이계의 결전",
+   "work_tag": "FFBE",
+   "child_id": "99501203",
+   "name": "GL 오리지널 II - 이계의 결전 III - 루이즈",
+   "rep_unit_id": "401011607",
+   "rep_unit_name": "루이즈",
+   "units": [
+    "401011607",
+    "401011907",
+    "401012107",
+    "401009805"
+   ],
+   "nv_units": [
+    "401011607",
+    "401011907",
+    "401012107"
+   ],
+   "nv_unit_names": [
+    "루이즈",
+    "스카이 (GL)",
+    "올리베라 (GL)"
+   ],
+   "five_units": [
+    "401009805"
+   ],
+   "five_unit_names": [
+    "이타치 (GL)"
+   ],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "family_min",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100018",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 II - 이계의 결전",
+   "work_tag": "FFBE",
+   "child_id": "99501204",
+   "name": "GL 오리지널 II - 이계의 결전 IV - 마에브",
+   "rep_unit_id": "401012307",
+   "rep_unit_name": "마에브 (GL)",
+   "units": [
+    "401012307",
+    "401012607",
+    "401013107",
+    "401020105"
+   ],
+   "nv_units": [
+    "401012307",
+    "401012607",
+    "401013107"
+   ],
+   "nv_unit_names": [
+    "마에브 (GL)",
+    "스카이",
+    "해류를 일으키는 자 카이토 (GL)"
+   ],
+   "five_units": [
+    "401020105"
+   ],
+   "five_unit_names": [
+    "카이토 (GL)"
+   ],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "family_min",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100018",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 II - 이계의 결전",
+   "work_tag": "FFBE",
+   "child_id": "99501205",
+   "name": "GL 오리지널 II - 이계의 결전 V - 불멸의 빛 엘레나",
+   "rep_unit_id": "401014307",
+   "rep_unit_name": "불멸의 빛 엘레나",
+   "units": [
+    "401014307",
+    "401014607",
+    "401014807"
+   ],
+   "nv_units": [
+    "401014307",
+    "401014607",
+    "401014807"
+   ],
+   "nv_unit_names": [
+    "불멸의 빛 엘레나",
+    "리히트",
+    "불멸의 빛 엘레나 (GL)"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "family_min",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100018",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 II - 이계의 결전",
+   "work_tag": "FFBE",
+   "child_id": "99501206",
+   "name": "GL 오리지널 II - 이계의 결전 VI - 리히트",
+   "rep_unit_id": "401014907",
+   "rep_unit_name": "리히트 (GL)",
+   "units": [
+    "401014907",
+    "401015107",
+    "401015907"
+   ],
+   "nv_units": [
+    "401014907",
+    "401015107",
+    "401015907"
+   ],
+   "nv_unit_names": [
+    "리히트 (GL)",
+    "비술 학자 키르 (GL)",
+    "운명의 사슬 미레이 (GL)"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "sibling_interp",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100018",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 II - 이계의 결전",
+   "work_tag": "FFBE",
+   "child_id": "99501207",
+   "name": "GL 오리지널 II - 이계의 결전 VII - 날개 달린 장교 셀레스트",
+   "rep_unit_id": "401016207",
+   "rep_unit_name": "날개 달린 장교 셀레스트 (GL)",
+   "units": [
+    "401016207",
+    "401016407",
+    "401016507"
+   ],
+   "nv_units": [
+    "401016207",
+    "401016407",
+    "401016507"
+   ],
+   "nv_unit_names": [
+    "날개 달린 장교 셀레스트 (GL)",
+    "펀더멘털 포스 (GL)",
+    "에이스네 (GL)"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "sibling_interp",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  },
+  {
+   "parent_id": "99100018",
+   "part": "C",
+   "tab_group": "ffbe",
+   "parent_name": "GL 오리지널 II - 이계의 결전",
+   "work_tag": "FFBE",
+   "child_id": "99501208",
+   "name": "GL 오리지널 II - 이계의 결전 VIII - 천재 기공사 애비게일",
+   "rep_unit_id": "401020407",
+   "rep_unit_name": "천재 기공사 애비게일 (GL)",
+   "units": [
+    "401020407",
+    "401020507",
+    "401020707"
+   ],
+   "nv_units": [
+    "401020407",
+    "401020507",
+    "401020707"
+   ],
+   "nv_unit_names": [
+    "천재 기공사 애비게일 (GL)",
+    "면역의 저주 멜리사 (GL)",
+    "유적 탐험가 노라 (GL)"
+   ],
+   "five_units": [],
+   "five_unit_names": [],
+   "anchor_date": "2024-12-20",
+   "anchor_source": "sibling_interp",
+   "is_gl": true,
+   "needs_manual": true,
+   "selected": null,
+   "selected_image": "",
+   "alternatives": [],
+   "match_type": "batch2_gl_needs_manual"
+  }
+ ]
+}

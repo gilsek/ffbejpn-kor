@@ -255,5 +255,10 @@
     "offset": "0x1446c20",
     "kind": "attach",
     "expect": "0xaa0003f6"
+  },
+  {
+    "handler": "crash_guard_uul_update_user_unit_info",
+    "symbol": "_ZN10UnitUIList18updateUserUnitInfoEv",
+    "kind": "replace"
   }
 ]

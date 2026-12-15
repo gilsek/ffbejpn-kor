@@ -380,6 +380,55 @@ int exvkr_h_crash_guard_bc_permit_bs(exvkr_ctx *c) {
   return 0;
 }
 
+int exvkr_h_crash_guard_uul_update_user_unit_info(exvkr_ctx *c) {
+  static unsigned hits;
+  uintptr_t base = exvkr_base();
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
+  uint8_t *node = NULL;
+  int bad = 0;
+  if (!base || !cg_mem_ok(self, 0x38)) {
+    bad = 1;
+  } else {
+    node = *(uint8_t *const *)(self + 0x30);
+    if (node && !cg_mem_ok(node, 0x128)) bad = 1;
+  }
+  for (int i = 0; node && !bad; i++) {
+    if (i >= 65536) {
+      bad = 1;
+      break;
+    }
+    uint8_t *ui = *(uint8_t *const *)(node + 0x108);
+    uint8_t *next = *(uint8_t *const *)(node + 0x120);
+    if (!cg_mem_ok(ui, 0x250)) {
+      bad = 1;
+      break;
+    }
+    const void *info = *(void *const *)(ui + 0x248);
+    if (!info || ((uintptr_t)info & 7u) != 0 || !cg_mem_ok(info, sizeof(void *))) {
+      bad = 1;
+      break;
+    }
+    uintptr_t vtbl = *(const uintptr_t *)info;
+    if ((vtbl & 7u) != 0 || vtbl < base + CG_VTBL_LO || vtbl + 0x220u > base + CG_VTBL_HI) {
+      bad = 1;
+      break;
+    }
+    uintptr_t fn = *(const uintptr_t *)(vtbl + 0x218u);
+    if ((fn & 3u) != 0 || fn < base + CG_TEXT_LO || fn >= base + CG_TEXT_HI) {
+      bad = 1;
+      break;
+    }
+    node = next;
+    if (node && !cg_mem_ok(node, 0x128)) bad = 1;
+  }
+  if (!bad) return 0;
+  if (exvkr_should_log(++hits)) {
+    EXVKR_LOG("CRASH_GUARD uul_update_user_unit_info skipped invalid entry (self=%p)", self);
+  }
+  c->x[0] = 0;
+  return 1;
+}
+
 static const unsigned char g_zero_equip_mst[0x200];
 static int g_resist_death_null_logs = 0;
 

@@ -23,8 +23,13 @@
 #define SUM_MAX_OWNED  64
 #define SUM_MAX_TOUCHES 16
 
-#define SUM_NAME_MAX   768
+#define SUM_NAME_MAX   1024
 #define SUM_NAME_LEN   96
+#define SUM_MAX_PARENTS 512
+#define SUM_MAX_FOLDERS 128
+#define SUM_MAX_SPECIAL 64
+
+#define SUM_TITLE_DEFAULT "\xEC\x86\x8C\xED\x99\x98" /* 소환 */
 
 typedef void *(*sum_rect_fn)(int, float, float, float, float, const void *, int, int, int);
 typedef void *(*sum_label_fn)(void *, int, const void *, float, float, const void *, int, int, int);
@@ -122,6 +127,21 @@ static int sum_str_read(const void *p, char *out, size_t cap) {
   return 1;
 }
 
+/* UTF-8 멀티바이트 문자가 버퍼 끝에서 깨지지 않도록 continuation byte 경계에서 절단 */
+static void sum_copy_utf8(char *dst, size_t cap, const char *src) {
+  size_t len = 0;
+  if (!dst || cap == 0) return;
+  dst[0] = 0;
+  if (!src) return;
+  len = strlen(src);
+  if (len >= cap) len = cap - 1;
+  if (src[len]) {
+    while (len > 0 && ((unsigned char)src[len] & 0xC0) == 0x80) len--;
+  }
+  memcpy(dst, src, len);
+  dst[len] = 0;
+}
+
 static const uint8_t SUM_WHITE[3] = {255, 255, 255};
 static const uint8_t SUM_BLACK[3] = {0, 0, 0};
 static const uint8_t SUM_POPUP_BG[3] = {0, 17, 38};
@@ -150,8 +170,109 @@ typedef struct {
   char name[SUM_NAME_LEN];
 } sum_name_ent;
 
+typedef struct {
+  int32_t child_id;
+  int32_t parent_id;
+} sum_parent_ent;
+
+typedef enum {
+  GACHA_VIEW_TOP     = 0,
+  GACHA_VIEW_SUB     = 1,
+  GACHA_VIEW_SPECIAL = 2,
+} gacha_view_mode_t;
+
+typedef struct {
+  gacha_view_mode_t mode;
+  int32_t parent_id;
+  int32_t parent_tab;
+  void *active_scene;
+  void *returning_scene;
+  float saved_scroll_y;
+  char header_title[SUM_NAME_LEN];
+} gacha_view_ctx_t;
+
 static sum_name_ent g_names[SUM_NAME_MAX];
 static int g_nnames;
+static sum_parent_ent g_parents[SUM_MAX_PARENTS];
+static int g_nparents;
+static int32_t g_folders[SUM_MAX_FOLDERS];
+static int g_nfolders;
+static int32_t g_specials[SUM_MAX_SPECIAL];
+static int g_nspecials;
+static int g_hierarchy_loaded;
+static gacha_view_ctx_t g_gview;
+
+typedef void (*sum_se_fn)(void *, int);
+typedef void (*sum_slide_fn)(void *);
+typedef void *(*sum_get_layer_fn)(void *, int);
+typedef uint8_t (*sum_touch_obj_fn)(void *, int, void *, float, float, float, float, int);
+typedef uint8_t (*sum_touch_btn_id_fn)(void *, int, void *);
+typedef uint8_t (*sum_touch_btn_spr_fn)(void *, void *, void *);
+typedef uint8_t (*sum_touch_scrl_fn)(void *, void *, void *, int);
+typedef void *(*sum_lc_get_fn)(void *, const void *);
+typedef uint8_t (*sum_touch_rect_fn)(void *, void *);
+typedef void (*sum_upd_subhdr_fn)(void *, void *);
+
+static sum_se_fn p_play_ok;
+static sum_se_fn p_play_cancel;
+static sum_slide_fn p_slide_out;
+static sum_get_layer_fn p_get_layer;
+static void *p_get_scroll_pos;
+static sum_touch_obj_fn p_is_touch_obj;
+static sum_touch_btn_id_fn p_is_touch_btn_id;
+static sum_touch_btn_spr_fn p_is_touch_btn_spr;
+static sum_touch_scrl_fn p_touch_scrl_ended;
+static sum_lc_get_fn p_lc_get_obj;
+static sum_touch_rect_fn p_is_touch_rect;
+static sum_upd_subhdr_fn p_upd_subhdr;
+static int *p_selected_tab;
+static int sum_2tier_state;
+
+#define SUM_SYM2(var, type, name)                       \
+  do {                                                  \
+    var = (type)exvkr_sym(name);                        \
+    if (!var) {                                         \
+      EXVKR_LOG("JP_GACHA_2TIER missing %s", name);     \
+      sum_2tier_state = -1;                             \
+      return 0;                                         \
+    }                                                   \
+  } while (0)
+
+static int sum_resolve_2tier(void) {
+  if (sum_2tier_state) return sum_2tier_state > 0;
+  if (!sum_resolve()) {
+    sum_2tier_state = -1;
+    return 0;
+  }
+  sum_2tier_state = 1;
+  SUM_SYM2(p_play_ok, sum_se_fn, "_ZN9GameScene8playOkSeEb");
+  SUM_SYM2(p_play_cancel, sum_se_fn, "_ZN9GameScene12playCancelSeEb");
+  SUM_SYM2(p_slide_out, sum_slide_fn, "_ZN13GachaTopScene17slideOutListLayerEv");
+  SUM_SYM2(p_get_layer, sum_get_layer_fn, "_ZN9GameLayer8getLayerEi");
+  SUM_SYM2(p_get_scroll_pos, void *, "_ZN9ScrlLayer17getScrollPositionEv");
+  SUM_SYM2(p_is_touch_obj, sum_touch_obj_fn,
+           "_ZN9BaseScene13isTouchObjectEiPN7cocos2d5TouchEffffb");
+  SUM_SYM2(p_is_touch_btn_id, sum_touch_btn_id_fn,
+           "_ZN9GameScene13isTouchButtonEiPN7cocos2d5TouchE");
+  SUM_SYM2(p_is_touch_btn_spr, sum_touch_btn_spr_fn,
+           "_ZN9GameScene13isTouchButtonEP12SpriteButtonPN7cocos2d5TouchE");
+  SUM_SYM2(p_touch_scrl_ended, sum_touch_scrl_fn,
+           "_ZN9GameScene14touchScrlEndedEPN7cocos2d5TouchEPNS0_5EventEi");
+  SUM_SYM2(p_lc_get_obj, sum_lc_get_fn,
+           "_ZN15LayoutCacheList9getObjectERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE");
+  SUM_SYM2(p_is_touch_rect, sum_touch_rect_fn,
+           "_ZN9GameUtils11isTouchRectEPN7cocos2d5TouchEP11LayoutCache");
+  p_upd_subhdr = (sum_upd_subhdr_fn)exvkr_sym(
+      "_ZN9GameScene24updateSubHeaderLabelTextENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE");
+#ifdef __APPLE__
+  /* 실측: iOS m_selectedTab 0x15ed5cc (setTab 0x10008cb5c) */
+  p_selected_tab = (int *)EXVKR_PTR(0x15ed5cc);
+#else
+  SUM_SYM2(p_selected_tab, int *, "_ZN13GachaTopScene13m_selectedTabE");
+#endif
+  EXVKR_LOG("JP_GACHA_2TIER installed (upd_subhdr=%p)", (void *)p_upd_subhdr);
+  return 1;
+}
 
 static void sum_json_copy(const exvkr_json *j, char *out, size_t cap) {
   const char *s = exvkr_json_str(j, "");
@@ -168,19 +289,19 @@ static void sum_name_add(long long id, const char *name) {
   if (!name || !name[0]) return;
   for (int i = 0; i < g_nnames; i++) {
     if (g_names[i].id == id) {
-      snprintf(g_names[i].name, SUM_NAME_LEN, "%s", name);
+      sum_copy_utf8(g_names[i].name, SUM_NAME_LEN, name);
       return;
     }
   }
   if (g_nnames >= SUM_NAME_MAX) return;
   g_names[g_nnames].id = id;
-  snprintf(g_names[g_nnames].name, SUM_NAME_LEN, "%s", name);
+  sum_copy_utf8(g_names[g_nnames].name, SUM_NAME_LEN, name);
   g_nnames++;
 }
 
 static int sum_parse_menu(const char *text, sum_menu *m) {
   exvkr_json *j = exvkr_json_parse(text);
-  const exvkr_json *groups, *sel, *names;
+  const exvkr_json *groups, *sel, *names, *parents, *folders, *specials;
   memset(m, 0, sizeof *m);
   if (!j) return 0;
   groups = exvkr_json_get(j, "groups");
@@ -200,6 +321,48 @@ static int sum_parse_menu(const char *text, sum_menu *m) {
     const char *val = exvkr_json_str(exvkr_json_at(names, i), NULL);
     if (key && val) sum_name_add(strtoll(key, NULL, 10), val);
   }
+  parents = exvkr_json_get(j, "parents");
+  if (parents && exvkr_json_type(parents) == EXVKR_JOBJ) {
+    g_nparents = 0;
+    for (int i = 0; i < exvkr_json_len(parents) && g_nparents < SUM_MAX_PARENTS; i++) {
+      const char *key = exvkr_json_key_at(parents, i);
+      int32_t pid = (int32_t)exvkr_json_num(exvkr_json_at(parents, i), 0);
+      if (key && pid > 0) {
+        int32_t cid = (int32_t)strtoll(key, NULL, 10);
+        if (cid > 0 && cid != pid) {
+          g_parents[g_nparents].child_id = cid;
+          g_parents[g_nparents].parent_id = pid;
+          g_nparents++;
+        }
+      }
+    }
+    if (exvkr_json_len(parents) > SUM_MAX_PARENTS)
+      EXVKR_LOG("JP_GACHA_2TIER warn parents=%d exceeds cap %d (truncated)",
+                exvkr_json_len(parents), SUM_MAX_PARENTS);
+  }
+  folders = exvkr_json_get(j, "has_children");
+  if (folders && exvkr_json_type(folders) == EXVKR_JARR) {
+    g_nfolders = 0;
+    for (int i = 0; i < exvkr_json_len(folders) && g_nfolders < SUM_MAX_FOLDERS; i++) {
+      int32_t fid = (int32_t)exvkr_json_num(exvkr_json_at(folders, i), 0);
+      if (fid > 0) g_folders[g_nfolders++] = fid;
+    }
+    if (exvkr_json_len(folders) > SUM_MAX_FOLDERS)
+      EXVKR_LOG("JP_GACHA_2TIER warn has_children=%d exceeds cap %d (truncated)",
+                exvkr_json_len(folders), SUM_MAX_FOLDERS);
+  }
+  specials = exvkr_json_get(j, "special_ids");
+  if (specials && exvkr_json_type(specials) == EXVKR_JARR) {
+    g_nspecials = 0;
+    for (int i = 0; i < exvkr_json_len(specials) && g_nspecials < SUM_MAX_SPECIAL; i++) {
+      int32_t sid = (int32_t)exvkr_json_num(exvkr_json_at(specials, i), 0);
+      if (sid > 0) g_specials[g_nspecials++] = sid;
+    }
+    if (exvkr_json_len(specials) > SUM_MAX_SPECIAL)
+      EXVKR_LOG("JP_GACHA_2TIER warn special_ids=%d exceeds cap %d (truncated)",
+                exvkr_json_len(specials), SUM_MAX_SPECIAL);
+  }
+  g_hierarchy_loaded = 1;
   exvkr_json_free(j);
   return 1;
 }
@@ -580,15 +743,287 @@ int exvkr_h_sum_subheader_ticket(exvkr_ctx *c) {
   return sum_subheader_wrap(c, EXVKR_ORIG_sum_subheader_ticket);
 }
 
-int exvkr_h_sum_top_subheader(exvkr_ctx *c) {
-  exvkr_call_orig(c, sum_top_subheader);
-  if (sum_resolve() && g_nnames == 0) {
+void exvkr_gacha_ensure_hierarchy(void) {
+  if (g_hierarchy_loaded) return;
+  {
     sum_menu m;
-    if (sum_read_menu("", &m))
-      EXVKR_LOG("JP_SUMMON_3TAB_READY count=%d win=%dx%d selected=%s", g_nnames, p_width(), p_height(),
-                m.sel_id);
+    if (sum_read_menu("", &m)) {
+      EXVKR_LOG("JP_GACHA_2TIER loaded names=%d parents=%d folders=%d specials=%d",
+                g_nnames, g_nparents, g_nfolders, g_nspecials);
+    }
+  }
+}
+
+/* setTab 경유 복귀(SUB 유지) vs 외부 신규 진입(TOP 리셋)을 새 씬 포인터로 판정 */
+void exvkr_gacha_on_top_scene(void *scene) {
+  if (!scene) return;
+  if (scene != g_gview.active_scene) {
+    if (scene == g_gview.returning_scene) {
+      g_gview.returning_scene = NULL;
+    } else {
+      g_gview.mode = GACHA_VIEW_TOP;
+      g_gview.parent_id = 0;
+      g_gview.header_title[0] = 0;
+      g_gview.returning_scene = NULL;
+    }
+    g_gview.active_scene = scene;
+  }
+}
+
+int exvkr_gacha_parent_of(int gacha_id) {
+  if (gacha_id <= 0) return 0;
+  for (int i = 0; i < g_nparents; i++) {
+    if (g_parents[i].child_id == (int32_t)gacha_id) return (int)g_parents[i].parent_id;
+  }
+  return 0;
+}
+
+static int sum_has_children(int gacha_id) {
+  if (gacha_id <= 0) return 0;
+  for (int i = 0; i < g_nfolders; i++) {
+    if (g_folders[i] == (int32_t)gacha_id) return 1;
+  }
+  return 0;
+}
+
+static int sum_is_special(int gacha_id) {
+  if (gacha_id <= 0) return 0;
+  for (int i = 0; i < g_nspecials; i++) {
+    if (g_specials[i] == (int32_t)gacha_id) return 1;
+  }
+  return 0;
+}
+
+int exvkr_gacha_tab_filter(int gacha_id, int tab_slot) {
+  /* GachaTopScene::setListLayout uses exclusion checks (tbnz -> skip):
+   *   tab 0 skips if isFreeType() || isExchangeType()
+   *   tab 1 skips if isPayType()  || isExchangeType()
+   *   tab 2 skips if isFreeType() || isPayType()
+   * Therefore: return 1 to HIDE in all tabs; return (tab_slot == target_tab ? 1 : 0) to SHOW only in target_tab. */
+  if (!g_hierarchy_loaded || gacha_id <= 0) return -1;
+  if (g_gview.mode == GACHA_VIEW_TOP) {
+    if (exvkr_gacha_parent_of(gacha_id) != 0) return 1;
+    return -1;
+  }
+  if (g_gview.mode == GACHA_VIEW_SUB) {
+    int pid = exvkr_gacha_parent_of(gacha_id);
+    if (pid > 0 && pid == g_gview.parent_id) return (tab_slot == g_gview.parent_tab) ? 1 : 0;
+    return 1;
+  }
+  if (g_gview.mode == GACHA_VIEW_SPECIAL) {
+    return sum_is_special(gacha_id) ? ((tab_slot == 0) ? 1 : 0) : 1;
+  }
+  return -1;
+}
+
+static void sum_set_subheader_title(void *scene, const char *title) {
+  void *lbl;
+  sum_str s;
+  if (!scene || !title || !title[0] || !p_upd_subhdr) return;
+  /* 실측: Android 0x450, iOS 0x408 (0x1000da960) */
+  lbl = *(void **)((char *)scene + EXVKR_NODE_OFF(0x450));
+  if (!lbl) return;
+  sum_str_make(&s, title);
+  p_upd_subhdr(scene, s.raw);
+  sum_str_free(&s);
+}
+
+static float sum_get_scroll_y(void) {
+  void *gl, *sl;
+  float pos[2] = {0.0f, 0.0f};
+  if (!p_layer || !p_get_layer || !p_get_scroll_pos) return 0.0f;
+  gl = p_layer();
+  if (!gl) return 0.0f;
+  sl = p_get_layer(gl, 3);
+  if (!sl) return 0.0f;
+  exvkr_call_sret1((uintptr_t)p_get_scroll_pos, sl, pos);
+  return pos[1];
+}
+
+static int sum_touch_is_drag(void *t) {
+  float sx, sy, px, py;
+  if (!t) return 0;
+  sx = *(const float *)((const char *)t + 0x2c);
+  sy = *(const float *)((const char *)t + 0x30);
+  px = *(const float *)((const char *)t + 0x34);
+  py = *(const float *)((const char *)t + 0x38);
+  return fabsf(px - sx) > 18.0f || fabsf(py - sy) > 18.0f;
+}
+
+static int sum_in_common_area(void *scene, void *touch) {
+  void *lcl, *lc;
+  sum_str key;
+  uint8_t hit;
+  if (!scene || !touch || !p_lc_get_obj || !p_is_touch_rect) return 1;
+  /* 실측: Android 0x3e0, iOS 0x398 (0x10008fd44) */
+  lcl = *(void **)((char *)scene + EXVKR_NODE_OFF(0x3e0));
+  if (!lcl) return 1;
+  sum_str_make(&key, "common_area");
+  lc = p_lc_get_obj(lcl, key.raw);
+  sum_str_free(&key);
+  if (!lc) return 1;
+  hit = p_is_touch_rect(touch, lc);
+  return hit != 0;
+}
+
+static int sum_find_hit_folder(void *scene, void *touch) {
+  void *arr, *data;
+  int32_t n;
+  void *const *elems;
+  if (!scene || !touch || !p_is_touch_btn_spr) return 0;
+  arr = *(void **)((char *)scene + EXVKR_SCENE_OFF(0x550));
+  if (!arr) return 0;
+  data = *(void **)((char *)arr + 0x30);
+  if (!data) return 0;
+  n = *(const int32_t *)data;
+  elems = *(void *const **)((char *)data + 0x10);
+  if (!elems || n <= 0 || n > 256) return 0;
+  for (int32_t i = 0; i < n; i++) {
+    void *item = elems[i];
+    void **vt;
+    void *btn;
+    int gid;
+    if (!item) continue;
+    vt = *(void ***)item;
+    if (!vt) continue;
+    /* 실측(양 플랫폼): vt[2]=getGachaId, vt[12]=getButton */
+    /* isTouchButton은 히트 시 SpriteButton의 pushed 상태를 소비하므로
+     * 폴더(자식 있는 배너)일 때만 호출해야 직행 배너 클릭이 원본으로 정상 전달됨 */
+    gid = ((int (*)(void *))vt[2])(item);
+    if (!sum_has_children(gid)) continue;
+    btn = ((void *(*)(void *))vt[12])(item);
+    if (!btn) continue;
+    if (!p_is_touch_btn_spr(scene, btn, touch)) continue;
+    return gid;
+  }
+  return 0;
+}
+
+static void sum_exit_sub(void *scene) {
+  int restore_tab = g_gview.parent_tab;
+  int restore_y = (int)g_gview.saved_scroll_y;
+  g_gview.mode = GACHA_VIEW_TOP;
+  g_gview.parent_id = 0;
+  g_gview.header_title[0] = 0;
+  if (restore_tab < 0 || restore_tab > 2) restore_tab = 0;
+  p_scroll(700, restore_tab, 0, restore_y);
+  sum_set_subheader_title(scene, SUM_TITLE_DEFAULT);
+  p_slide_out(scene);
+  EXVKR_LOG("JP_GACHA_2TIER exit sub -> top tab=%d y=%d", restore_tab, restore_y);
+}
+
+int exvkr_h_sum_top_subheader(exvkr_ctx *c) {
+  void *scene = (void *)c->x[0];
+  exvkr_call_orig(c, sum_top_subheader);
+  if (sum_resolve()) {
+    int was_empty = (g_nnames == 0);
+    exvkr_gacha_ensure_hierarchy();
+    if (was_empty && g_nnames > 0)
+      EXVKR_LOG("JP_SUMMON_3TAB_READY count=%d win=%dx%d folders=%d",
+                g_nnames, p_width(), p_height(), g_nfolders);
+    exvkr_gacha_on_top_scene(scene);
+    if (g_gview.mode == GACHA_VIEW_SUB && g_gview.header_title[0] && sum_resolve_2tier()) {
+      sum_set_subheader_title(scene, g_gview.header_title);
+    }
   }
   return 1;
+}
+
+int exvkr_h_sum_top_touch_ended(exvkr_ctx *c) {
+  void *scene = (void *)c->x[0];
+  void *touch = (void *)c->x[1];
+  void *event = (void *)c->x[2];
+  int cur_tab;
+  if (!scene || !touch || !sum_resolve_2tier()) return 0;
+  exvkr_gacha_ensure_hierarchy();
+  if (g_nfolders == 0 && g_gview.mode == GACHA_VIEW_TOP) return 0;
+  if (*(const uint8_t *)((const char *)scene + EXVKR_SCENE_OFF(0x5b0)) != 0) return 0;
+  if (*(const int32_t *)((const char *)scene + EXVKR_SCENE_OFF(0x5a0)) != 0) {
+    c->x[0] = 1;
+    return 1;
+  }
+  if (sum_top_state(scene) != 2) return 0;
+  if (sum_touch_is_drag(touch)) return 0;
+
+  cur_tab = p_selected_tab ? *p_selected_tab : 0;
+
+  /* 1. Back button (-2000) while in SUB/SPECIAL -> return to TOP */
+  if (g_gview.mode != GACHA_VIEW_TOP && p_is_touch_btn_id(scene, -2000, touch)) {
+    p_play_cancel(scene, 1);
+    sum_exit_sub(scene);
+    c->x[0] = 1;
+    return 1;
+  }
+
+  /* 2. Same active tab re-click while in SUB -> return to TOP */
+  if (g_gview.mode == GACHA_VIEW_SUB && g_gview.parent_tab >= 0 && g_gview.parent_tab <= 2) {
+    if (p_is_touch_obj(scene, 0xb + g_gview.parent_tab, touch, 0.0f, 0.0f, 0.0f, 0.0f, 1)) {
+      p_play_ok(scene, 1);
+      sum_exit_sub(scene);
+      c->x[0] = 1;
+      return 1;
+    }
+  }
+
+  /* 3. Other tab click while in SUB/SPECIAL -> reset to TOP and let original switch tab */
+  if (g_gview.mode != GACHA_VIEW_TOP) {
+    for (int t = 0; t < 3; t++) {
+      if (t == cur_tab) continue;
+      if (p_is_touch_obj(scene, 0xb + t, touch, 0.0f, 0.0f, 0.0f, 0.0f, 1)) {
+        g_gview.mode = GACHA_VIEW_TOP;
+        g_gview.parent_id = 0;
+        g_gview.header_title[0] = 0;
+        sum_set_subheader_title(scene, SUM_TITLE_DEFAULT);
+        EXVKR_LOG("JP_GACHA_2TIER other tab=%d -> reset top", t);
+        return 0;
+      }
+    }
+  }
+
+  /* 4. Top-level folder banner click -> drill down to SUB */
+  if (g_gview.mode == GACHA_VIEW_TOP && sum_in_common_area(scene, touch)) {
+    int folder_id = sum_find_hit_folder(scene, touch);
+    if (folder_id > 0) {
+      if (p_touch_scrl_ended(scene, touch, event, 3)) {
+        c->x[0] = 1;
+        return 1;
+      }
+      int name_at = sum_name_lookup(folder_id);
+      g_gview.saved_scroll_y = sum_get_scroll_y();
+      g_gview.mode = GACHA_VIEW_SUB;
+      g_gview.parent_id = folder_id;
+      g_gview.parent_tab = (cur_tab >= 0 && cur_tab <= 2) ? cur_tab : 0;
+      if (name_at >= 0)
+        sum_copy_utf8(g_gview.header_title, sizeof g_gview.header_title, g_names[name_at].name);
+      else
+        sum_copy_utf8(g_gview.header_title, sizeof g_gview.header_title, SUM_TITLE_DEFAULT);
+      p_scroll(700, g_gview.parent_tab, 0, 0);
+      sum_set_subheader_title(scene, g_gview.header_title);
+      p_play_ok(scene, 1);
+      p_slide_out(scene);
+      EXVKR_LOG("JP_GACHA_2TIER enter sub parent=%d tab=%d saved_y=%.1f title=%s",
+                folder_id, g_gview.parent_tab, g_gview.saved_scroll_y, g_gview.header_title);
+      c->x[0] = 1;
+      return 1;
+    }
+  }
+
+  return 0;
+}
+
+int exvkr_h_sum_top_back_scene(exvkr_ctx *c) {
+  void *scene = (void *)c->x[0];
+  if (!scene || g_gview.mode == GACHA_VIEW_TOP || !sum_resolve_2tier()) return 0;
+  if (*(const int32_t *)((const char *)scene + EXVKR_SCENE_OFF(0x5a0)) != 0 || sum_top_state(scene) != 2)
+    return 1;
+  p_play_cancel(scene, 1);
+  sum_exit_sub(scene);
+  return 1;
+}
+
+int exvkr_h_sum_top_set_tab(exvkr_ctx *c) {
+  g_gview.returning_scene = (void *)c->x[0];
+  return 0;
 }
 
 int exvkr_h_sum_touch_ended(exvkr_ctx *c) {
@@ -697,6 +1132,8 @@ int exvkr_h_sum_scene_invisible(exvkr_ctx *c) {
 
 int exvkr_h_sum_scene_dtor(exvkr_ctx *c) {
   void *scene = (void *)c->x[0];
+  if (g_gview.active_scene == scene) g_gview.active_scene = NULL;
+  if (g_gview.returning_scene == scene) g_gview.returning_scene = NULL;
   for (int i = 0; i < SUM_MAX_OWNED; i++)
     if (g_owned[i].scene == scene) {
       g_owned[i].scene = NULL;

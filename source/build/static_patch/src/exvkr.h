@@ -110,6 +110,11 @@ const char *exvkr_json_str(const exvkr_json *j, const char *dflt);
 
 extern volatile int exvkr_in_gacha_subheader;
 extern volatile int exvkr_in_talk_script;
+int exvkr_gacha_in_top_list(void);
+int exvkr_gacha_parent_of(int gacha_id);
+int exvkr_gacha_tab_filter(int gacha_id, int tab_slot);
+void exvkr_gacha_ensure_hierarchy(void);
+void exvkr_gacha_on_top_scene(void *scene);
 const char *exvkr_icon_fallback(const char *name);
 int exvkr_battle_speed_mult(void);
 int exvkr_battle_speed_touched(void);

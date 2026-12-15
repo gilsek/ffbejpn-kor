@@ -4,6 +4,7 @@
 #include "exvkr.h"
 #include "exvkr_sites.h"
 
+#define OFF_GACHA_ID              0x24
 #define OFF_GACHA_TYPE            0xbc
 #define STEPUP_TYPE               5
 #ifdef __APPLE__
@@ -20,6 +21,10 @@
 #define OFF_SUMMON_RIGHT_BTN_STR  0x25e0bc4
 #endif
 
+static int gacha_id(uint64_t self) {
+  return self ? *(const int32_t *)((const char *)(uintptr_t)self + OFF_GACHA_ID) : 0;
+}
+
 static int gacha_type(uint64_t self) {
   return self ? *(const int32_t *)((const char *)(uintptr_t)self + OFF_GACHA_TYPE) : -1;
 }
@@ -31,6 +36,10 @@ static int caller_is(const exvkr_ctx *c, uint32_t offset) {
 int exvkr_h_stepup_pay_type(exvkr_ctx *c) {
   static unsigned hits;
   if (caller_is(c, OFF_PAY_LIST_TICKET_RET)) { c->x[0] = 0; return 1; }
+  if (exvkr_gacha_in_top_list()) {
+    int f = exvkr_gacha_tab_filter(gacha_id(c->x[0]), 0);
+    if (f >= 0) { c->x[0] = (uint32_t)f; return 1; }
+  }
   int t = gacha_type(c->x[0]);
   int r = t == 1;
   c->x[0] = (uint32_t)r;
@@ -41,6 +50,10 @@ int exvkr_h_stepup_pay_type(exvkr_ctx *c) {
 int exvkr_h_stepup_free_type(exvkr_ctx *c) {
   static unsigned hits;
   if (caller_is(c, OFF_FREE_LIST_TICKET_RET)) { c->x[0] = 0; return 1; }
+  if (exvkr_gacha_in_top_list()) {
+    int f = exvkr_gacha_tab_filter(gacha_id(c->x[0]), 1);
+    if (f >= 0) { c->x[0] = (uint32_t)f; return 1; }
+  }
   int t = gacha_type(c->x[0]);
   int r = (t == 2 || t == 0 || t == 7);
   c->x[0] = (uint32_t)r;
@@ -51,6 +64,10 @@ int exvkr_h_stepup_free_type(exvkr_ctx *c) {
 int exvkr_h_stepup_exchange_type(exvkr_ctx *c) {
   static unsigned hits;
   if (caller_is(c, OFF_LIST_BADGE_RET)) { c->x[0] = 0; return 1; }
+  if (exvkr_gacha_in_top_list()) {
+    int f = exvkr_gacha_tab_filter(gacha_id(c->x[0]), 2);
+    if (f >= 0) { c->x[0] = (uint32_t)f; return 1; }
+  }
   int t = gacha_type(c->x[0]);
   int r = (t == 3 || t == STEPUP_TYPE || t == 6 || t == 8);
   c->x[0] = (uint32_t)r;

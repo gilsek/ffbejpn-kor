@@ -19,12 +19,23 @@
       "iconURL": "https://raw.githubusercontent.com/gilsek/ffbejpn-kor/main/data/icon.png",
       "tintColor": "#1E6BFF",
       "category": "games",
-      "version": "0.2.5",
-      "versionDate": "2026-12-13T22:47:58+09:00",
-      "versionDescription": "Exvius KR v0.2.5-hotfix2 업데이트 (빌드 251). 기존 설치된 앱 위에 덮어쓰기 설치 시 세이브 데이터가 유지됩니다.",
-      "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.5-hotfix2/ExviusKR-v0.2.5-hotfix2.ipa",
-      "size": 254178234,
+      "version": "0.2.6",
+      "versionDate": "2026-12-15T12:48:20+09:00",
+      "versionDescription": "Exvius KR v0.2.6 업데이트 (빌드 252). 기존 설치된 앱 위에 덮어쓰기 설치 시 세이브 데이터가 유지됩니다.",
+      "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/ExviusKR-v0.2.6.ipa",
+      "size": 315993248,
       "versions": [
+        {
+          "version": "0.2.6",
+          "buildVersion": "252",
+          "marketingVersion": "0.2.6",
+          "date": "2026-12-15T12:48:20+09:00",
+          "localizedDescription": "Exvius KR v0.2.6 업데이트 (빌드 252). 기존 설치된 앱 위에 덮어쓰기 설치 시 세이브 데이터가 유지됩니다.",
+          "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/ExviusKR-v0.2.6.ipa",
+          "size": 315993248,
+          "sha256": "f41a38c7a76edaebe8f4ccb63e616b2ecdb53d57b58b8c94c1d6583ed98f26f0",
+          "minOSVersion": "12.0"
+        },
         {
           "version": "0.2.5",
           "buildVersion": "251",
@@ -68,17 +79,6 @@
           "size": 254084723,
           "sha256": "11e2eccf6df946e4f0d33923de35b5e6afe5054b46724c33f8e513f4436b7a01",
           "minOSVersion": "12.0"
-        },
-        {
-          "version": "0.2.4",
-          "buildVersion": "247",
-          "marketingVersion": "0.2.4-hotfix1",
-          "date": "2026-12-11T20:03:38+09:00",
-          "localizedDescription": "Exvius KR v0.2.4-hotfix1 업데이트 (빌드 247). 기존 설치된 앱 위에 덮어쓰기 설치 시 세이브 데이터가 유지됩니다.",
-          "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.4-hotfix1/ExviusKR-v0.2.4-hotfix1.ipa",
-          "size": 254083960,
-          "sha256": "0aa8d4564e1f2443515577eaaf6ad7b7759a3895422299dc11f70ba1a49f059b",
-          "minOSVersion": "12.0"
         }
       ],
       "appPermissions": {
@@ -92,10 +92,10 @@
   ],
   "news": [
     {
-      "identifier": "release-0.2.5-hotfix2-b251",
-      "title": "Exvius KR v0.2.5-hotfix2 업데이트",
-      "caption": "Exvius KR v0.2.5-hotfix2 업데이트 (빌드 251). 기존 설치된 앱 위에 덮어쓰기 설치 시 세이브 데이터가 유지됩니다.",
-      "date": "2026-12-13T22:47:58+09:00",
+      "identifier": "release-0.2.6-b252",
+      "title": "Exvius KR v0.2.6 업데이트",
+      "caption": "Exvius KR v0.2.6 업데이트 (빌드 252). 기존 설치된 앱 위에 덮어쓰기 설치 시 세이브 데이터가 유지됩니다.",
+      "date": "2026-12-15T12:48:20+09:00",
       "tintColor": "#1E6BFF",
       "appID": "com.exvius.jpkorean.app",
       "notify": false

@@ -3483,19 +3483,26 @@ def _mission_multi_scene_resources(mission_id: str) -> tuple[list[dict], bool]:
         if len(maps) != len(scenes) or start >= len(maps) or maps[start].get('pJ56sAEo') != own_maps[0].get('pJ56sAEo'):
             return [], False
         _, _, common = _resolve_assets(str(mrow.get('q4f9IdMs') or '').split(','), resources)
+        import ffbe_player as _fp
+        import player_state as _ps
+        _player = _fp.State.player
+
+        def _switch_on(sid):
+            return (_player is not None and getattr(_player, 'mode', '') != 'frozen'
+                    and _has_mission_switch(_ps, _player, sid))
+
+        active_cond_rows = [
+            r for r in cond_rows
+            if _switch_on(str(r.get('a3u6d1re') or ''))
+            and not _switch_on(str(r.get('ECcDwp14') or ''))
+        ]
         cond_rids = []
-        for crow in cond_rows:
+        for crow in active_cond_rows:
             cond_rids.extend(str(crow.get('Y4PER0gB') or '').split(','))
         _, cond_scenes, cond_common = _resolve_assets(cond_rids, resources)
-        pair_count = len(maps)
-        groups = []
-        for progress in range(pair_count):
-            pair_idx = (start + progress) % pair_count
-            group = [maps[pair_idx], scenes[pair_idx]] + common
-            if progress == 0 and (cond_scenes or cond_common):
-                group = group + cond_scenes + cond_common
-            groups.append(group)
-        groups.append(groups[0])
+        scene_list = cond_scenes or [scenes[start]]
+        own_pair = [maps[start]] + scene_list + common + cond_common
+        groups = [own_pair for _ in range(8)]
         sr_rows = []
         for progress, group in enumerate(groups):
             for res in group:
@@ -4075,14 +4082,6 @@ def install_encount(server):
             if bc._FIELD_GROUP_BINDINGS is None:
                 bc._FIELD_GROUP_BINDINGS = {k: list(v) for k, v in bindings()['missions'].items()}
             have = bc._FIELD_GROUP_BINDINGS.setdefault(mid, [])
-            if mid in _SIX_REALMS_MID_SET:
-                own_bosses = {str(g) for g in scen_map.get(mid, ())}
-                realm_bosses = {
-                    str(g)
-                    for realm_mid in _SIX_REALMS_MIDS
-                    for g in scen_map.get(realm_mid, ())
-                }
-                have[:] = [g for g in have if str(g) not in realm_bosses or str(g) in own_bosses]
             mid_own = [
                 g for g in sorted(top)
                 if g.startswith(mid) and len(g) in (len(mid) + 1, len(mid) + 2)
@@ -5045,9 +5044,61 @@ def install_jp_gl_reward_guards(valid=None, conflict=None):
         rp.personal_event = _filtered_personal_event
 
 
-STORE_LINES = {'900105': ('내 소장품을 성석의 조각과 기꺼이 바꿔 줄게, 쿠포!',
-                          '성석의 조각을 모으면 또 찾아와 줘, 쿠포!')}
+STORE_LINES = {
+    '900105': ('내 소장품을 성석의 조각과 기꺼이 바꿔 줄게, 쿠포!',
+               '성석의 조각을 모으면 또 찾아와 줘, 쿠포!'),
+    '900202': ('『「덧없는 주미의 운명」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「덧없는 주미의 운명」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900215': ('『「이질적인 톱니바퀴」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「이질적인 톱니바퀴」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900217': ('『「비섹트람 정상결전」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「비섹트람 정상결전」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900221': ('『「대소환사의 발자취」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「대소환사의 발자취」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900227': ('『「마황도시에서 싸우는 자들」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「마황도시에서 싸우는 자들」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900228': ('『「SeeD가 짊어진 숙명」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「SeeD가 짊어진 숙명」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900229': ('『「낙원으로부터의 추방」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「낙원으로부터의 추방」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900230': ('『「다이의 대모험」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「다이의 대모험」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900231': ('『「왕자들의 여정」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「왕자들의 여정」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900232': ('『「극한의 강적들」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「극한의 강적들」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900233': ('『「『신』의 해방」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「『신』의 해방」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900234': ('『「로토의 문장의 인도」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「로토의 문장의 인도」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900235': ('『「클라이브 로즈필드라는 남자」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「클라이브 로즈필드라는 남자」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900236': ('『「왕도 결전」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「왕도 결전」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+    '900238': ('『「별을 둘러싼 자들의 사투」의 메모리 프래그먼트』를 내 소장품과 교환하는 쿠포!',
+               '『「별을 둘러싼 자들의 사투」의 메모리 프래그먼트』를 모으면 또 찾아와 줘, 쿠포!'),
+}
 FIXED_STORES = (('900122', '900105'),)
+KING_MOG_BASE_STORES = ('900104', '900113', '900160')
+VW_AREA_STORES = {
+    '947': '900202',   # 儚き珠魅の運命 (235039900)
+    '951': '900215',   # 異質なる歯車 (235041600)
+    '954': '900217',   # ヴィセクトラム頂上決戦 (235044000)
+    '957': '900230',   # ドラゴンクエスト ダイの大冒険 (235053700)
+    '961': '900221',   # 大召喚士の足跡 (235048400)
+    '965': '900227',   # 魔晄都市で闘う者達 (235051300)
+    '970': '900228',   # SeeDが背負う宿命 (235052100)
+    '973': '900229',   # 楽園からの追放 (235053100)
+    '975': '900230',   # ドラゴンクエスト ダイの大冒険 (235053700)
+    '977': '900231',   # 王子たちの旅路 (235055400)
+    '979': '900232',   # 極まりし強敵たち (235055800)
+    '981': '900233',   # 『神』の解放 (235057400)
+    '984': '900234',   # ロトの紋章の導き (235058800)
+    '986': '900235',   # クライヴ・ロズフィールドという男 (235059800)
+    '995': '900236',   # 王都決戦 (235061200)
+    '2504': '900238',  # 星を巡る者たちの死闘 (235062900)
+}
+VW_DEFAULT_STORE = '900231'
 
 
 def install_stores(server):
@@ -5058,11 +5109,27 @@ def install_stores(server):
 
     DM_CURRENCY = '235018200'
     DM_ANCHOR_STORE = '900225'
-    DM_PLACEHOLDER_STORES = frozenset((
-        '900179', '900180', '900191', '900192', '900193', '900194', '900195', '900196',
-        '900198', '900200', '900203', '900205', '900207', '900209', '900211', '900213',
-        '900224'))
-    DM_GUARD_STORES = frozenset(('900122', '900104', '900113', '900160'))
+    DM_PLACEHOLDER_MAP = {
+        '900191': '900164',        # 다크 감반테인
+        '900192': '900169',        # 다크 마사무네
+        '900193': '900170',        # 다크 간디바
+        '900194': '900177',        # 다크 라이징 선
+        '900195': '900178',        # 다크 카이저 너클
+        '900196': '900197',        # 다크 하르페
+        '900198': '900199',        # 다크 포차드
+        '900200': '900201',        # 다크 셉터
+        '900203': '900204',        # 다크 도르히
+        '900205': '900206',        # 다크 액스트
+        '900207': '900208',        # 다크 알데바란
+        '900209': '900210',        # 다크 샤르울
+        '900211': '900212',        # 다크 마이티 해머
+        '900213': '900214',        # 다크 미스티 뷰트
+        '900179': DM_ANCHOR_STORE,
+        '900180': DM_ANCHOR_STORE,
+        '900224': DM_ANCHOR_STORE, # 모그리 위병대장 어비스 20종
+    }
+    DM_PLACEHOLDER_STORES = frozenset(DM_PLACEHOLDER_MAP.keys())
+    DM_GUARD_STORES = frozenset(('900122', *KING_MOG_BASE_STORES))
 
     if getattr(sh._rows, '_jp_dm_union', False):
         snapshot_rows = list(sh._rows._jp_dm_orig_rows('F_STORE_ITEM_MST'))
@@ -5138,13 +5205,77 @@ def install_stores(server):
         _dm_union_rows._jp_dm_orig_rows = orig_dm_rows
         sh._rows = _dm_union_rows
 
+    def _resolve_king_mog_store(state, m):
+        data = getattr(state, 'data', None)
+        if not isinstance(data, dict):
+            data = state if isinstance(state, dict) else None
+        if isinstance(data, dict):
+            parade = data.get('exvius_parade')
+            if isinstance(parade, dict):
+                area = parade.get('area')
+                if area is not None:
+                    sid = VW_AREA_STORES.get(str(area))
+                    if sid and sid in m:
+                        return sid
+        best_key = None
+        best_sid = None
+        for sid in sorted(set(VW_AREA_STORES.values()), key=int):
+            if sid not in m:
+                continue
+            curr = str(m[sid])
+            qty = 0
+            if state is not None and callable(getattr(state, 'item_count', None)):
+                try:
+                    qty = int(state.item_count(20, int(curr)) or 0)
+                except (TypeError, ValueError):
+                    qty = 0
+            elif isinstance(data, dict):
+                items = (data.get('inventory') or {}).get('items') or ()
+                for it in items:
+                    if not isinstance(it, dict):
+                        continue
+                    if str(it.get('item_type')) == '20' and str(it.get('item_id')) == curr:
+                        try:
+                            qty += int(it.get('count') or 0)
+                        except (TypeError, ValueError):
+                            pass
+            if qty > 0:
+                key = (qty, int(sid))
+                if best_key is None or key > best_key:
+                    best_key = key
+                    best_sid = sid
+        if best_sid is not None:
+            return best_sid
+        return VW_DEFAULT_STORE if VW_DEFAULT_STORE in m else None
+
+    def king_mog_store_schedules(state=None):
+        m = merchants()
+        if state is None:
+            state = getattr(sh.State, 'player', None)
+        target_sid = _resolve_king_mog_store(state, m)
+        if not target_sid:
+            return []
+        return [schedule(base, target_sid) for base in KING_MOG_BASE_STORES]
+
+    def _dm_placeholder_schedules():
+        m = merchants()
+        rows = []
+        for ph in sorted(DM_PLACEHOLDER_MAP, key=int):
+            target = DM_PLACEHOLDER_MAP[ph]
+            if target not in m:
+                target = DM_ANCHOR_STORE if DM_ANCHOR_STORE in m else None
+            if target:
+                rows.append(schedule(ph, target))
+        return rows
+
     @sh._action
     def variable_store_check(spec, req):
         out = sh._reply(spec)
-        out['3VS1Bhmf'] = ([schedule(base, sid) for base, sid in FIXED_STORES if sid in merchants()]
+        m = merchants()
+        out['3VS1Bhmf'] = ([schedule(base, sid) for base, sid in FIXED_STORES if sid in m]
                            + [dict(r) for r in archived_store_schedules()]
-                           + [schedule(sid, DM_ANCHOR_STORE)
-                              for sid in sorted(DM_PLACEHOLDER_STORES, key=int)])
+                           + _dm_placeholder_schedules()
+                           + king_mog_store_schedules())
         return out
 
     def select_prism(spec, req):
@@ -5155,6 +5286,9 @@ def install_stores(server):
         return out
 
     sh.archived_store_schedules = archived_store_schedules
+    sh.king_mog_store_schedules = king_mog_store_schedules
+    sh._dm_placeholder_schedules = _dm_placeholder_schedules
+    sh._resolve_king_mog_store = _resolve_king_mog_store
     sh.variable_store_check = variable_store_check
     gs.select_prism = select_prism
 
@@ -10627,8 +10761,9 @@ def install_nonempty_reply_guard(server=None):
 
         def _safe_lapis_shop(spec, reply_id, plaintext):
             try:
-                return _orig_lapis_shop(spec, reply_id, plaintext)
+                out = _orig_lapis_shop(spec, reply_id, plaintext)
             except ValueError as exc:
+                out = None
                 if str(reply_id or '') == 'w6Z9a6tD':
                     fs._note(f'serve_lapis_shop refused w6Z9a6tD: {exc}')
                     out = dict(spec) if isinstance(spec, dict) else {}
@@ -10641,6 +10776,21 @@ def install_nonempty_reply_guard(server=None):
                     }]
                     return out
                 raise
+            if str(reply_id or '') == 'X07iYtp5' and isinstance(out, dict):
+                import exvius_actions_shops as _sh
+                km_fn = getattr(_sh, 'king_mog_store_schedules', None)
+                dm_fn = getattr(_sh, '_dm_placeholder_schedules', None)
+                extra = []
+                if callable(dm_fn):
+                    extra.extend(dm_fn())
+                if callable(km_fn):
+                    extra.extend(km_fn())
+                if extra:
+                    existing = {str(r.get('Z20mNDvL')): dict(r) for r in out.get('3VS1Bhmf', [])}
+                    for row in extra:
+                        existing[str(row['Z20mNDvL'])] = dict(row)
+                    out['3VS1Bhmf'] = list(existing.values())
+            return out
 
         _safe_lapis_shop._jp_safe_lapis_wrapped = True
         fp.serve_lapis_shop = _safe_lapis_shop

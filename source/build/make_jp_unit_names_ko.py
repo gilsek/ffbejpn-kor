@@ -30,6 +30,17 @@ for line in (ROOT / 'build/out/jp_offline/engine/static/mst_decoded/F_UNIT_MST.n
         ko = fix_ko(ko)
     ko_n += bool(ko)
     out[uid] = ko or jp
+# GL port units exist only in the GL overlay (not in the JP unit master), so a
+# JP-only regeneration would silently drop them. Preserve any GL keys that are
+# absent from the JP-derived output; existing JP keys always win.
+gl_overlay = ROOT / 'build/out/v020_gl_port/overlay/jp_unit_names_ko.json'
+gl_restored = 0
+if gl_overlay.exists():
+    gl_names = json.loads(gl_overlay.read_text(encoding='utf-8'))
+    for uid, ko in gl_names.items():
+        if uid not in out:
+            out[uid] = ko
+            gl_restored += 1
 p = ROOT / 'build/engine_overlay/jp_unit_names_ko.json'
 p.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-print(p, len(out), 'units,', ko_n, 'korean')
+print(p, len(out), 'units,', ko_n, 'korean,', gl_restored, 'GL preserved')

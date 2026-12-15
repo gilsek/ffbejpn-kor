@@ -4165,6 +4165,774 @@
    "cpk": "banner2.cpk",
    "path": "exvius/data/static/client/files/ko/shop_banner/XenostoneShardExchange.png",
    "size": 37947
+  },
+  "gacha_20250319_NVticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500101_list.png",
+   "size": 81554
+  },
+  "gacha_20221228_FFBEanniv_reprintpickup.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500101_detail.png",
+   "size": 56283
+  },
+  "gacha_20250421_NVticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500102_list.png",
+   "size": 82822
+  },
+  "gacha_20230320_FF7event_reprintpickup.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500102_detail.png",
+   "size": 56249
+  },
+  "gacha_20250430_NVticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500103_list.png",
+   "size": 81856
+  },
+  "gacha_20230421_FF8_reprintevent_pickup.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500103_detail.png",
+   "size": 62485
+  },
+  "gacha_20250515_NVticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500201_list.png",
+   "size": 85838
+  },
+  "gacha_20230930_Party_fire.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500201_detail.png",
+   "size": 65321
+  },
+  "gacha_20250616_NVticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500202_list.png",
+   "size": 83055
+  },
+  "gacha_20230930_Party_light.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500202_detail.png",
+   "size": 63331
+  },
+  "gacha_20250630_7stepup1_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500203_list.png",
+   "size": 91471
+  },
+  "gacha_20230930_Party_water.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500203_detail.png",
+   "size": 61503
+  },
+  "gacha_20250630_FFBE_pickup1_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500204_list.png",
+   "size": 92465
+  },
+  "gacha_20231010_event_ticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500204_detail.png",
+   "size": 59772
+  },
+  "gacha_20250630_NVticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500205_list.png",
+   "size": 83676
+  },
+  "gacha_20240111_Party_soil.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500205_detail.png",
+   "size": 61983
+  },
+  "gacha_20250630_allNV_BS_NVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500206_list.png",
+   "size": 89581
+  },
+  "gacha_20240719_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500206_detail.png",
+   "size": 58460
+  },
+  "gacha_20250630_allNV_FFBE_NVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500207_list.png",
+   "size": 91696
+  },
+  "gacha_20240719_NVticket2.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500207_detail.png",
+   "size": 57202
+  },
+  "gacha_20250630_allNV_LS_NVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500208_list.png",
+   "size": 92405
+  },
+  "gacha_20240719_NVticket_WOTV.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500208_detail.png",
+   "size": 65014
+  },
+  "gacha_20250630_allNV_NVplus1_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500301_list.png",
+   "size": 86592
+  },
+  "gacha_20241120_reprintevent_pickup.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500301_detail.png",
+   "size": 58553
+  },
+  "gacha_20250630_allNVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500302_list.png",
+   "size": 86020
+  },
+  "gacha_20250319_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500302_detail.png",
+   "size": 57648
+  },
+  "gacha_20250630_category_NVpickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500303_list.png",
+   "size": 68102
+  },
+  "gacha_20250421_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500303_detail.png",
+   "size": 57551
+  },
+  "gacha_20250630_coin_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500304_list.png",
+   "size": 79036
+  },
+  "gacha_20250430_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500304_detail.png",
+   "size": 57750
+  },
+  "gacha_20250630_special_NV10percent_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500401_list.png",
+   "size": 68415
+  },
+  "gacha_20250515_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500401_detail.png",
+   "size": 59832
+  },
+  "gacha_20250630_stepup_NV8_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500402_list.png",
+   "size": 88893
+  },
+  "gacha_20250616_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500402_detail.png",
+   "size": 57837
+  },
+  "gacha_20250715_7stepup1_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500403_list.png",
+   "size": 105434
+  },
+  "gacha_20250630_FFBE_pickup1_single.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500403_detail.png",
+   "size": 65091
+  },
+  "gacha_20250715_7stepup2_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500501_list.png",
+   "size": 109278
+  },
+  "gacha_20250630_FFBE_pickup2_single.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500501_detail.png",
+   "size": 64680
+  },
+  "gacha_20250715_7stepup3_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500502_list.png",
+   "size": 108814
+  },
+  "gacha_20250630_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500502_detail.png",
+   "size": 58726
+  },
+  "gacha_20250715_FFBE_pickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500503_list.png",
+   "size": 105528
+  },
+  "gacha_20250630_category_NVpickup.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500503_detail.png",
+   "size": 50562
+  },
+  "gacha_20250715_NV5_30ren_reprint_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500504_list.png",
+   "size": 85351
+  },
+  "gacha_20250630_event_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500504_detail.png",
+   "size": 59870
+  },
+  "gacha_20250715_NVticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500505_list.png",
+   "size": 82671
+  },
+  "gacha_20250630_event_ticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500505_detail.png",
+   "size": 58233
+  },
+  "gacha_20250715_SP_pickup_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500601_list.png",
+   "size": 83016
+  },
+  "gacha_20250630_free.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500601_detail.png",
+   "size": 54969
+  },
+  "gacha_20250715_WOTV_pickup1_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500602_list.png",
+   "size": 98773
+  },
+  "gacha_20250630_special_NV10percent.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500602_detail.png",
+   "size": 50255
+  },
+  "gacha_20250715_WOTV_pickup2_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500603_list.png",
+   "size": 109681
+  },
+  "gacha_20250715_FFBE_pickup_single.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500603_detail.png",
+   "size": 70449
+  },
+  "gacha_20250715_allNV_2025_NVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500604_list.png",
+   "size": 94608
+  },
+  "gacha_20250715_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500604_detail.png",
+   "size": 58018
+  },
+  "gacha_20250715_allNV_NV5_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500701_list.png",
+   "size": 101209
+  },
+  "gacha_20250715_SP_pickup.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500701_detail.png",
+   "size": 66031
+  },
+  "gacha_20250715_allNV_NVplus1_22ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500702_list.png",
+   "size": 101311
+  },
+  "gacha_20250715_SP_pickup_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500702_detail.png",
+   "size": 59672
+  },
+  "gacha_20250715_allNV_OD_NVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500703_list.png",
+   "size": 89399
+  },
+  "gacha_20250715_WOTV_pickup1_single.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500703_detail.png",
+   "size": 70488
+  },
+  "gacha_20250715_allNVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500704_list.png",
+   "size": 88586
+  },
+  "gacha_20250715_WOTV_pickup2_single.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500704_detail.png",
+   "size": 73424
+  },
+  "gacha_20250715_category_NVpickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500705_list.png",
+   "size": 67316
+  },
+  "gacha_20250715_allNV_NVplus1_22ren.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500705_detail.png",
+   "size": 102621
+  },
+  "gacha_20250715_coin_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500801_list.png",
+   "size": 74462
+  },
+  "gacha_20250715_category_NVpickup.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500801_detail.png",
+   "size": 50939
+  },
+  "gacha_20250715_stepup_NV20_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500802_list.png",
+   "size": 87318
+  },
+  "gacha_20250715_free.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500802_detail.png",
+   "size": 58879
+  },
+  "gacha_20250731_7stepup1_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500901_list.png",
+   "size": 89821
+  },
+  "gacha_20250715_stepup_NV20_01.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500901_detail.png",
+   "size": 68664
+  },
+  "gacha_20250731_7stepup2_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500902_list.png",
+   "size": 87775
+  },
+  "gacha_20250731_FFBE_pickup1_single.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500902_detail.png",
+   "size": 63847
+  },
+  "gacha_20250731_FFBE_pickup1_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500903_list.png",
+   "size": 92300
+  },
+  "gacha_20250731_FFBE_pickup2_single.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99500903_detail.png",
+   "size": 64659
+  },
+  "gacha_20250731_FFBE_pickup2_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501001_list.png",
+   "size": 95480
+  },
+  "gacha_20250731_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501001_detail.png",
+   "size": 58101
+  },
+  "gacha_20250731_NVticket2_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501002_list.png",
+   "size": 85431
+  },
+  "gacha_20250731_NVticket2.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501002_detail.png",
+   "size": 59294
+  },
+  "gacha_20250731_NVticket_FFBE5th_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501003_list.png",
+   "size": 80192
+  },
+  "gacha_20250731_NVticket_FFBE5th.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501003_detail.png",
+   "size": 55768
+  },
+  "gacha_20250731_NVticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501101_list.png",
+   "size": 83050
+  },
+  "gacha_20250731_allNV_NVplus1_22ren.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501101_detail.png",
+   "size": 101304
+  },
+  "gacha_20250731_allNV_BS_NVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501102_list.png",
+   "size": 91204
+  },
+  "gacha_20250731_event_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501102_detail.png",
+   "size": 59984
+  },
+  "gacha_20250731_allNV_LS_NVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501103_list.png",
+   "size": 90429
+  },
+  "gacha_20250731_event_ticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501103_detail.png",
+   "size": 59983
+  },
+  "gacha_20250731_allNV_NVplus1_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501104_list.png",
+   "size": 85760
+  },
+  "gacha_20250731_free.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501104_detail.png",
+   "size": 59245
+  },
+  "gacha_20250731_allNV_NVplus1_22ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501105_list.png",
+   "size": 96127
+  },
+  "gacha_20250731_special_NV10percent.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501105_detail.png",
+   "size": 50463
+  },
+  "gacha_20250731_allNVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501106_list.png",
+   "size": 84967
+  },
+  "gacha_20250815_FF5_pickup_single.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501106_detail.png",
+   "size": 64717
+  },
+  "gacha_20250731_category_NVpickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501107_list.png",
+   "size": 63703
+  },
+  "gacha_20250815_FFBE_pickup3_single.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501107_detail.png",
+   "size": 68670
+  },
+  "gacha_20250731_coin_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501201_list.png",
+   "size": 82549
+  },
+  "gacha_20250815_reprintevent_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501201_detail.png",
+   "size": 60143
+  },
+  "gacha_20250731_special_NV10percent_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501202_list.png",
+   "size": 68637
+  },
+  "gacha_20250815_reprintevent_ticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501202_detail.png",
+   "size": 59587
+  },
+  "gacha_20250731_stepup_NV8_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501203_list.png",
+   "size": 88262
+  },
+  "gacha_20250815_stepup_NV20_01.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501203_detail.png",
+   "size": 68693
+  },
+  "gacha_20250815_7stepup1_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501204_list.png",
+   "size": 97501
+  },
+  "gacha_20250901_allNV_11ren.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501204_detail.png",
+   "size": 347508
+  },
+  "gacha_20250815_7stepup4_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501205_list.png",
+   "size": 101431
+  },
+  "gacha_20250916_allNV_BS_NVplus_11ren.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501205_detail.png",
+   "size": 95663
+  },
+  "gacha_20250815_FF5_pickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501206_list.png",
+   "size": 97741
+  },
+  "gacha_20250930_FF11_reprintpickup.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501206_detail.png",
+   "size": 51510
+  },
+  "gacha_20250815_FFBE_pickup3_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501207_list.png",
+   "size": 97754
+  },
+  "gacha_20250930_allNVplus_11ren.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501207_detail.png",
+   "size": 88711
+  },
+  "gacha_20250815_allNV_2025_NVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501208_list.png",
+   "size": 89417
+  },
+  "gacha_20250930_reprintevent_NVticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501208_detail.png",
+   "size": 62056
+  },
+  "gacha_20250815_allNV_NVplus1_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501209_list.png",
+   "size": 87947
+  },
+  "gacha_20250930_reprintevent_ticket.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501209_detail.png",
+   "size": 60167
+  },
+  "gacha_20250815_allNV_OD_NVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501301_list.png",
+   "size": 85107
+  },
+  "gacha_20250815_allNVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501302_list.png",
+   "size": 86934
+  },
+  "gacha_20250815_stepup_NV20_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501401_list.png",
+   "size": 85020
+  },
+  "gacha_20250930_allNVplus_11ren_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501402_list.png",
+   "size": 90941
+  },
+  "gacha_20201216_ULTIMATE_premium_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501501_list.png",
+   "size": 90457
+  },
+  "gacha_20201216_stepup_FFBE_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501502_list.png",
+   "size": 82368
+  },
+  "gacha_20210331_banner_select_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501503_list.png",
+   "size": 47882
+  },
+  "gacha_20221228_FFBE_event_box_reprint_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501601_list.png",
+   "size": 51961
+  },
+  "gacha_20230421_FF8_event_box_reprint_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501602_list.png",
+   "size": 55380
+  },
+  "gacha_20230428_FF10_exchange_crown_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501603_list.png",
+   "size": 48353
+  },
+  "gacha_20230511_FF1_exchange_crown_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501604_list.png",
+   "size": 44415
+  },
+  "gacha_20230511_FF2_exchange_crown_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501701_list.png",
+   "size": 47641
+  },
+  "gacha_20230519_dai_exchange_crown_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501702_list.png",
+   "size": 48893
+  },
+  "gacha_20230531_FF7_reprint_event_box_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501703_list.png",
+   "size": 52375
+  },
+  "gacha_20230612_FF6_kakutei_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501801_list.png",
+   "size": 39697
+  },
+  "gacha_20230620_FF4_exchange_crown_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501802_list.png",
+   "size": 48558
+  },
+  "gacha_20230630_FF13_event_box_reprint_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501803_list.png",
+   "size": 55345
+  },
+  "gacha_20230630_reprintevent_pickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501901_list.png",
+   "size": 48842
+  },
+  "gacha_20230720_LoM_reprintevent_pickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501902_list.png",
+   "size": 45183
+  },
+  "gacha_20230731_reprintevent_pickup_FF_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501903_list.png",
+   "size": 47804
+  },
+  "gacha_20230731_reprintevent_pickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502001_list.png",
+   "size": 47335
+  },
+  "gacha_20230810_FF6_exchange_crown_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502002_list.png",
+   "size": 48937
+  },
+  "gacha_20230821_FFBE_NVticket_reprint_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502101_list.png",
+   "size": 78788
+  },
+  "gacha_20230821_FFBE_event_box_reprint_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502102_list.png",
+   "size": 52394
+  },
+  "gacha_20230821_reprintevent_pickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502103_list.png",
+   "size": 46483
+  },
+  "gacha_20230831_FA_exchange_crown2_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502201_list.png",
+   "size": 49278
+  },
+  "gacha_20230831_FA_exchange_crown_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502202_list.png",
+   "size": 49528
+  },
+  "gacha_20230911_FA_exchange_crown_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502203_list.png",
+   "size": 48798
+  },
+  "gacha_20230930_FF0_event_box_reprint_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502301_list.png",
+   "size": 54932
+  },
+  "gacha_20230930_Party_fire_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502302_list.png",
+   "size": 52102
+  },
+  "gacha_20230930_Party_light_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502401_list.png",
+   "size": 50887
+  },
+  "gacha_20230930_Party_water_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502402_list.png",
+   "size": 49852
+  },
+  "gacha_20230930_reprintevent_pickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502403_list.png",
+   "size": 47856
+  },
+  "gacha_20231010_event_ticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502501_list.png",
+   "size": 47098
+  },
+  "gacha_20231020_FFBE_exchange_crown2_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502502_list.png",
+   "size": 46313
+  },
+  "gacha_20231110_WOTV_event_box_reprint_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502503_list.png",
+   "size": 53273
+  },
+  "gacha_20231110_WOTV_exchange_crown_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502601_list.png",
+   "size": 45966
+  },
+  "gacha_20231120_xeno_reprintevent_pickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502602_list.png",
+   "size": 41747
+  },
+  "gacha_20231130_xeno_exchange_crown2_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502701_list.png",
+   "size": 47752
+  },
+  "gacha_20231130_xeno_exchange_crown_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502702_list.png",
+   "size": 48716
+  },
+  "gacha_20221228_FFBE_event_box_reprint_01.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501301_detail.png",
+   "size": 117739
+  },
+  "gacha_20221228_FFBE_event_box_reprint_02.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501302_detail.png",
+   "size": 90921
+  },
+  "gacha_20221228_FFBE_event_box_reprint_03.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501401_detail.png",
+   "size": 80320
+  },
+  "gacha_20221228_FFBE_event_box_reprint_04.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501402_detail.png",
+   "size": 117343
+  },
+  "gacha_20230320_CCFF7R_event_box_reprint_01.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501501_detail.png",
+   "size": 119697
+  },
+  "gacha_20230320_CCFF7R_event_box_reprint_02.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501502_detail.png",
+   "size": 94928
+  },
+  "gacha_20230320_CCFF7R_event_box_reprint_03.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501503_detail.png",
+   "size": 95903
+  },
+  "gacha_20230320_CCFF7R_event_box_reprint_04.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501601_detail.png",
+   "size": 80025
+  },
+  "gacha_20230320_CCFF7R_event_box_reprint_05.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501602_detail.png",
+   "size": 115754
+  },
+  "gacha_20230421_FF8_event_box_reprint_01.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501603_detail.png",
+   "size": 118049
+  },
+  "gacha_20230421_FF8_event_box_reprint_02.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501604_detail.png",
+   "size": 92709
+  },
+  "gacha_20230421_FF8_event_box_reprint_03.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501701_detail.png",
+   "size": 93183
+  },
+  "gacha_20230421_FF8_event_box_reprint_04.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501702_detail.png",
+   "size": 98150
+  },
+  "gacha_20230421_FF8_event_box_reprint_05.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501703_detail.png",
+   "size": 112727
+  },
+  "gacha_20230421_exchange_crown_fragment.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501801_detail.png",
+   "size": 50504
+  },
+  "gacha_20241120_seiken_event_box_reprint_01.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501802_detail.png",
+   "size": 121984
+  },
+  "gacha_20241120_seiken_event_box_reprint_02.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501803_detail.png",
+   "size": 93143
+  },
+  "gacha_20241120_seiken_event_box_reprint_03.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501901_detail.png",
+   "size": 99181
+  },
+  "gacha_20241120_seiken_event_box_reprint_04.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501902_detail.png",
+   "size": 100572
+  },
+  "gacha_20241120_seiken_event_box_reprint_05.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99501903_detail.png",
+   "size": 117686
+  },
+  "gacha_20250630_7stepup1_01.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502001_detail.png",
+   "size": 110345
+  },
+  "gacha_20250630_7stepup1_bg.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502002_detail.png",
+   "size": 451282
+  },
+  "gacha_20250630_7stepup2_01.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502101_detail.png",
+   "size": 111759
+  },
+  "gacha_20250630_7stepup2_bg.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502102_detail.png",
+   "size": 341781
+  },
+  "gacha_20250630_DVsmn.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502103_detail.png",
+   "size": 81909
+  },
+  "gacha_20250630_DVsmn_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502201_detail.png",
+   "size": 45714
+  },
+  "gacha_20250630_FFBE_event_box_01.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502202_detail.png",
+   "size": 120212
+  },
+  "gacha_20250630_FFBE_event_box_02.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502203_detail.png",
+   "size": 100733
+  },
+  "gacha_20250630_FFBE_event_box_03.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502301_detail.png",
+   "size": 102125
+  },
+  "gacha_20250630_FFBE_event_box_04.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502302_detail.png",
+   "size": 120546
+  },
+  "gacha_20250630_FFBE_event_box_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502401_detail.png",
+   "size": 56418
+  },
+  "gacha_20250630_FFBE_exchange_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502402_detail.png",
+   "size": 55065
+  },
+  "gacha_20250630_FFBE_pickup1_single_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502403_detail.png",
+   "size": 50848
+  },
+  "gacha_20250630_FFBE_pickup2_1500_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502501_detail.png",
+   "size": 51987
+  },
+  "gacha_20250630_FFBE_pickup2_single_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502502_detail.png",
+   "size": 51168
+  },
+  "gacha_20250630_coin.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502503_detail.png",
+   "size": 99014
+  },
+  "gacha_20250630_event_NVkakera_exchange_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502601_detail.png",
+   "size": 51840
+  },
+  "gacha_20250630_event_NVticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502602_detail.png",
+   "size": 44691
+  },
+  "gacha_20250630_event_ticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502701_detail.png",
+   "size": 44668
+  },
+  "gacha_20250630_exchange_02_top.png": {
+   "path": "exvius/data/static/client/files/ko/season_art/99502702_detail.png",
+   "size": 51665
   }
  },
  "stamp": "6cd6a99d15ec"

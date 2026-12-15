@@ -35,6 +35,8 @@ D1_GUARDS = {
     'crash_guard_ss_cell_add_texture': ('offset', '0x15c2634', 'attach'),
     'crash_guard_battle_bg_effect_tex': ('offset', '0x1434348', 'attach'),
     'crash_guard_battle_bg_set_tex': ('offset', '0x1446c20', 'attach'),
+    'crash_guard_uul_update_user_unit_info': ('symbol',
+                                             '_ZN10UnitUIList18updateUserUnitInfoEv', 'replace'),
 }
 
 
@@ -440,4 +442,58 @@ def test_ios_core_profile_cave_fits():
     assert 'stub_' in cave_src
     assert len(sites) * 44 + 256 < pib.EXVCAVE_SIZE
     assert len(sites) * 44 + 256 < pib.INLINE_CAVE_MAX_SIZE
+
+
+def test_uul_update_user_unit_info_guard_matches_android_and_ios():
+    data = _libgame()
+    elf, segs = _segments(data)
+    dynsym = {s.name: s['st_value'] for s in elf.get_section_by_name('.dynsym').iter_symbols()
+              if s['st_value'] and s['st_info']['type'] == 'STT_FUNC'}
+    binary = _ios_binary()
+    raw = binary.read_bytes() if binary.exists() else None
+    c_text = (SRC / 'jp_crash_guards.c').read_text(encoding='utf-8')
+    found = {site['handler']: site for _, site in _sites()}
+
+    site = found['crash_guard_uul_update_user_unit_info']
+    assert site['kind'] == 'replace'
+    assert site['symbol'] == '_ZN10UnitUIList18updateUserUnitInfoEv'
+    assert dynsym[site['symbol']] == 0x14d05cc
+    assert _read_word(data, segs, 0x14d05cc) == 0xf81d0ff5
+    assert _read_word(data, segs, 0x14d05e0) == 0xf9401808
+    assert _read_word(data, segs, 0x14d05e8) == 0xf9409115
+    assert _read_word(data, segs, 0x14d05ec) == 0xf9408513
+    assert _read_word(data, segs, 0x14d0600) == 0xf9403908
+    assert _read_word(data, segs, 0x14d060c) == 0xf9410d08
+    assert dynsym['_ZN6UnitUI14updateUnitInfoEP12UnitInfoBase'] == 0x1474934
+    assert _read_word(data, segs, 0x1474934) == 0xf9012401
+    assert _read_word(data, segs, 0x1474940) == 0xf9412400
+
+    if raw is not None:
+        assert struct.unpack_from('<I', raw, 0x6da7d4)[0] == 0xb40003a0
+        assert struct.unpack_from('<I', raw, 0x6da7e8)[0] == 0xf9401808
+        assert struct.unpack_from('<I', raw, 0x6da7f0)[0] == 0xf9409115
+        assert struct.unpack_from('<I', raw, 0x6da7f4)[0] == 0xf9408513
+        assert struct.unpack_from('<I', raw, 0x6da804)[0] == 0xf9403908
+        assert struct.unpack_from('<I', raw, 0x6da814)[0] == 0xf9410d08
+        assert _bl_target(struct.unpack_from('<I', raw, 0x6da7f8)[0],
+                          0x100000000 + 0x6da7f8) == 0x1005e8efc
+        assert _bl_target(struct.unpack_from('<I', raw, 0x6da824)[0],
+                          0x100000000 + 0x6da824) == 0x1005eb5b0
+        assert _bl_target(struct.unpack_from('<I', raw, 0x6da830)[0],
+                          0x100000000 + 0x6da830) == 0x1005356f4
+        assert struct.unpack_from('<I', raw, 0x5356f4)[0] == 0xf9012401
+
+    assert 'exvkr_h_crash_guard_uul_update_user_unit_info' in c_text
+    assert 'ui + 0x248' in c_text
+    assert 'vtbl + 0x218u' in c_text
+    assert 'CG_VTBL_LO' in c_text
+    assert 'CG_TEXT_LO' in c_text
+
+    addr_map = json.loads(IOS_MAP.read_text(encoding='utf-8'))
+    entry = addr_map['symbols']['_ZN10UnitUIList18updateUserUnitInfoEv']
+    assert entry['status'] == 'verified'
+    assert entry['ios_va'] == '0x1006da7d4'
+    assert entry['ios_expect'] == '0xb40003a0'
+    match_text = (ROOT / 'build/ios/match_static_patch.py').read_text(encoding='utf-8')
+    assert "'_ZN10UnitUIList18updateUserUnitInfoEv'" in match_text
 

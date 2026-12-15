@@ -124,7 +124,13 @@ static int offs_get(void *obj, float *dx) {
   return 0;
 }
 
+int exvkr_gacha_in_top_list(void) {
+  return g_top_list_depth > 0;
+}
+
 int exvkr_h_offline_gacha_list_depth(exvkr_ctx *c) {
+  exvkr_gacha_ensure_hierarchy();
+  exvkr_gacha_on_top_scene((void *)(uintptr_t)c->x[0]);
   g_top_list_depth++;
   exvkr_call_orig(c, offline_gacha_list_depth);
   g_top_list_depth--;
@@ -323,11 +329,15 @@ int exvkr_h_offline_ticket_mst_list(exvkr_ctx *c) {
   exvkr_call_orig(c, offline_ticket_mst_list);
   arr = (void *)(uintptr_t)c->x[0];
   if (!arr || group_id <= 0 || gacha_id <= 0 || tid_list_len > 0) return 1;
-
-  for (i = 0; i < sizeof(k_extra_tickets) / sizeof(k_extra_tickets[0]); i++) {
-    const exvkr_extra_ticket_t *e = &k_extra_tickets[i];
-    if (e->gacha_id == 0 || (group_id == 10020 && e->gacha_id == gacha_id))
-      append_extra_ticket(arr, group_id, e);
+  exvkr_gacha_ensure_hierarchy();
+  {
+    int32_t parent_id = exvkr_gacha_parent_of(gacha_id);
+    for (i = 0; i < sizeof(k_extra_tickets) / sizeof(k_extra_tickets[0]); i++) {
+      const exvkr_extra_ticket_t *e = &k_extra_tickets[i];
+      if (e->gacha_id == 0 ||
+          (group_id == 10020 && (e->gacha_id == gacha_id || (parent_id > 0 && e->gacha_id == parent_id))))
+        append_extra_ticket(arr, group_id, e);
+    }
   }
   return 1;
 }

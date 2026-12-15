@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "revision": 19,
-  "version": "2026.12.11.19",
+  "revision": 20,
+  "version": "2026.12.15.20",
   "minAppVersionCode": 241,
   "packs": [
     {
@@ -115,25 +115,31 @@
       "size": 1929323,
       "unpackedSize": 3026781,
       "sha256": "cc0800511e665aa500962a7b6062e1970464bcde67d1f62caac3da896315b4c2"
+    },
+    {
+      "id": "v026-ko-r1",
+      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/jpkr-v026-ko-r1.zip",
+      "size": 931041707,
+      "unpackedSize": 930647789,
+      "sha256": "6ee1cfbe6d670b165e8b3f0b75110038b7ef668b58eff48af764ca721db40395"
     }
   ],
-  "downloadBytes": 15666921194,
-  "installedBytes": 16168152851,
-  "files": 15566,
+  "downloadBytes": 16597962901,
+  "installedBytes": 17098800640,
+  "files": 15758,
   "app": {
-    "version": "0.2.5-hotfix2",
-    "versionName": "0.2.5-hotfix2",
-    "versionCode": 251,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.5-hotfix2/ExviusKR-v0.2.5-hotfix2.apk",
-    "size": 208650653,
-    "sha256": "43075b5898eddf1a12d71b44f766a3a5b7b25a9df509ce5bc74d0a290c1774db"
+    "version": "0.2.6",
+    "versionCode": 252,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/ExviusKR-v0.2.6.apk",
+    "size": 207806877,
+    "sha256": "6123ae7ce035da26b3f770dbb7937a85cda9c7bb0500be252b2c1925fa284eba"
   },
   "iosApp": {
-    "version": "0.2.5",
-    "versionName": "0.2.5-hotfix2",
-    "versionCode": 251,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.5-hotfix2/ExviusKR-v0.2.5-hotfix2.ipa",
-    "size": 254178234,
-    "sha256": "e0a001a2afdfc8c5ec00527f29343a3704a5629817abda2d6e0c39b2cb0e4678"
+    "version": "0.2.6",
+    "versionCode": 252,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/ExviusKR-v0.2.6.ipa",
+    "size": 315993248,
+    "sha256": "f41a38c7a76edaebe8f4ccb63e616b2ecdb53d57b58b8c94c1d6583ed98f26f0",
+    "versionName": "0.2.6"
   }
 }

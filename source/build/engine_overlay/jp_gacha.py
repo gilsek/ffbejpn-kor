@@ -28,6 +28,59 @@ PRESERVED_TICKET_ITEMS = frozenset(
     (row[0], row[1]) for row in EXTRA_TICKETS.values() if row[3] is not None
 )
 
+_PARENT_BY_CHILD = {}
+
+
+def extract_hierarchy(banners):
+    parents = {}
+    child_counts = {}
+    special_ids = []
+    for b in banners or ():
+        if not isinstance(b, dict):
+            continue
+        try:
+            bid = int(b.get('id') or 0)
+        except (TypeError, ValueError):
+            continue
+        if bid <= 0:
+            continue
+        raw_parent = b.get('parent_id')
+        if raw_parent not in (None, '', 0, '0'):
+            try:
+                pid = int(raw_parent)
+            except (TypeError, ValueError):
+                pid = 0
+            if pid > 0 and pid != bid:
+                parents[str(bid)] = pid
+                child_counts[pid] = child_counts.get(pid, 0) + 1
+        if b.get('special_view') or b.get('special_slot'):
+            special_ids.append(bid)
+    has_children = sorted(pid for pid, cnt in child_counts.items() if cnt >= 2)
+    _PARENT_BY_CHILD.clear()
+    for cid_s, pid in parents.items():
+        _PARENT_BY_CHILD[int(cid_s)] = pid
+    return {
+        'parents': parents,
+        'has_children': has_children,
+        'special_ids': special_ids,
+    }
+
+
+def parent_id_of(banner_or_id):
+    if isinstance(banner_or_id, dict):
+        raw_p = banner_or_id.get('parent_id')
+        if raw_p not in (None, '', 0, '0'):
+            try:
+                return int(raw_p)
+            except (TypeError, ValueError):
+                pass
+        banner_or_id = banner_or_id.get('id')
+    try:
+        bid = int(banner_or_id or 0)
+    except (TypeError, ValueError):
+        return 0
+    return _PARENT_BY_CHILD.get(bid, 0)
+
 
 def normalize_ticket_rarity(rar):
     s = str(rar if rar is not None else '').strip()
@@ -496,7 +549,9 @@ def install(gacha):
                             bid = int(banner.get('id') or 0)
                         except (TypeError, ValueError):
                             bid = 0
-                        if bid not in EXTRA_TICKETS[itid][3]:
+                        pid = parent_id_of(banner)
+                        allowed = EXTRA_TICKETS[itid][3]
+                        if bid not in allowed and (pid <= 0 or pid not in allowed):
                             return None
                 if ticket_id not in (None, '', 0, '0') and not offer:
                     try:
@@ -562,6 +617,18 @@ def install(gacha):
             dict(b, schedule=dict(b.get('schedule') or {}, disp_order=len(banners) - index))
             for index, b in enumerate(banners)
         ]
+        orig_menu = ga.menu
+
+        def jp_menu(player, banners, selection=''):
+            out = orig_menu(player, banners, selection)
+            if isinstance(out, dict):
+                out.update(extract_hierarchy(banners))
+            return out
+        ga.menu = jp_menu
+        try:
+            extract_hierarchy(gacha.all_banners())
+        except Exception:  # noqa: BLE001
+            pass
     except Exception as exc:  # noqa: BLE001
         print(f'JP: season banner patches NOT installed ({exc!r})', flush=True)
     try:

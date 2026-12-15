@@ -50,6 +50,13 @@ PREFIX_REMAP = {
     "4010143": "4010205",
     "4010145": "4010206",
     "4010146": "4010207",
+    "4010116": "4010208",
+    "4010117": "4010209",
+    "4010128": "4010210",
+    "4010132": "4010211",
+    "4010133": "4010212",
+    "4010134": "4010213",
+    "4010144": "4010214",
 }
 GAME_TITLE_REMAP = {
     "90001": "20009",
@@ -1926,12 +1933,16 @@ def localize_gl_tables(merged, jp, ability_old_to_new, ftext, ko_overlay, ko_ena
     for row, final_rk in gl_rows_of("F_PROCESS_TYPE_MST"):
         pid = str(row["apws18uk"])
         en_val = resolve_ftext("F_TEXT_PROCESS_TYPE_EXPLAIN_LONG.ndjson", "MST_PROCESS_TYPE_EXPLAIN_LONG_" + pid, row.get("VC9F3eJn", ""))
-        row["VC9F3eJn"] = pick_value("F_PROCESS_TYPE_MST", final_rk, "VC9F3eJn", en_val, "mechanics")
+        # KO/EN texts embed unit ids in <if cond=.../eq/<uid>> lists; remap again
+        # after localization so Track-B prefixes do not leak their GL ids.
+        row["VC9F3eJn"] = remap_prefix_value(
+            pick_value("F_PROCESS_TYPE_MST", final_rk, "VC9F3eJn", en_val, "mechanics"))
 
     for row, final_rk in gl_rows_of("F_PROCESS_PASSIVE_TYPE_MST"):
         pid = str(row["NEG80AtH"])
         en_val = resolve_ftext("F_TEXT_PROCESS_PASSIVE_TYPE_EXPLAIN_LONG.ndjson", "MST_PROCESS_PASSIVE_TYPE_EXPLAIN_LONG_" + pid, row.get("VC9F3eJn", ""))
-        row["VC9F3eJn"] = pick_value("F_PROCESS_PASSIVE_TYPE_MST", final_rk, "VC9F3eJn", en_val, "mechanics")
+        row["VC9F3eJn"] = remap_prefix_value(
+            pick_value("F_PROCESS_PASSIVE_TYPE_MST", final_rk, "VC9F3eJn", en_val, "mechanics"))
 
     stats["by_table_ko"] = dict(sorted(stats["by_table_ko"].items()))
     return en_unit_names, stats
@@ -2068,6 +2079,11 @@ def main():
     ap.add_argument("--no-ko", action="store_true",
                     help="disable GL Korean overlay (keep normalized official English from F_TEXT)")
     ap.add_argument("--no-zip", action="store_true", help="skip assembling the incremental zip")
+    ap.add_argument("--gacha-base", type=Path, default=None,
+                    help="base gacha_authored.json for the restructure step "
+                         "(default: <main-root>/build/engine_overlay/gacha_authored.json). "
+                         "The source file is never written; point this at a HEAD snapshot "
+                         "to preserve an in-progress working-tree gacha file untouched.")
     args = ap.parse_args()
 
     main_root = args.main_root
@@ -2090,6 +2106,20 @@ def main():
     all_prefixes = set(audit["target_prefixes"])
     all_unit_ids = set(audit["target_unit_ids"])
     collision_prefixes = list(PREFIX_REMAP)
+    if not args.pilot:
+        # Track B: PREFIX_REMAP additions not yet recorded in the audit file
+        # (e.g. 4010116..4010144 -> 4010208..4010214) are port targets too.
+        # Their unit ids come from the GL F_UNIT_MST rows of those prefixes.
+        missing_prefixes = set(PREFIX_REMAP) - all_prefixes
+        if missing_prefixes:
+            gl_unit_path = decoded / "F_UNIT_MST.ndjson.global"
+            for row in load_ndjson(gl_unit_path):
+                uid = str(row.get("3HriTp6B") or "")
+                if uid[:7] in missing_prefixes:
+                    all_unit_ids.add(uid)
+            all_prefixes |= set(PREFIX_REMAP)
+            log(f"[info] Track B prefixes added from PREFIX_REMAP: "
+                f"{sorted(missing_prefixes)} (+{len(all_unit_ids)} unit ids cumulative)")
 
     if args.pilot:
         selected_prefixes = set(PILOT_PREFIXES)
@@ -2486,6 +2516,10 @@ def main():
 
     lb_movies = scan_lb_movies(selected_prefixes)
     for m in lb_movies:
+        # Movie filenames embed the unit id; remapped (GL) units must ship
+        # under their new id, like unit32.cpk members.
+        m["name"] = remap_prefix_value(m["name"])
+    for m in lb_movies:
         (out / "flat" / m["name"]).write_bytes(m["body"])
     log(f"      CG LB movie cpks: {len(lb_movies)}")
 
@@ -2774,7 +2808,8 @@ def main():
     (out / "gl_ko_translation_source.json").write_text(
         json.dumps(tr, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    base_gacha = json.loads((_ENGINE_OVERLAY / "gacha_authored.json").read_text(encoding="utf-8"))
+    gacha_base_path = args.gacha_base or (_ENGINE_OVERLAY / "gacha_authored.json")
+    base_gacha = json.loads(gacha_base_path.read_text(encoding="utf-8"))
     base_banner_art_path = _ENGINE_OVERLAY / "jp_banner_art.json"
     if not base_banner_art_path.exists():
         base_banner_art_path = ROOT / "build" / "engine_overlay" / "jp_banner_art.json"
@@ -3024,6 +3059,7 @@ def main():
 
     summary = {
         "mode": "pilot" if args.pilot else "full",
+        "gacha_base": str(gacha_base_path),
         "prefixes": sorted(selected_prefixes),
         "prefix_count": len(selected_prefixes),
         "unit_ids": sorted(selected_unit_ids),

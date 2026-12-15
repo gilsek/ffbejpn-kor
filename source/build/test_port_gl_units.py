@@ -25,6 +25,8 @@ AUDIT_PATH = P.ROOT / "build" / "out" / "audit" / "gl_port_deps_audit.json"
 
 NEW_PREFIXES = set(P.PREFIX_REMAP.values())
 OLD_PREFIXES = set(P.PREFIX_REMAP)
+TRACKB_NEW_PREFIXES = {"4010208", "4010209", "4010210", "4010211",
+                       "4010212", "4010213", "4010214"}
 TABLES18 = [
     "F_LIMITBURST_LV_MST", "F_UNIT_SERIES_LV_ACQUIRE_MST",
     "F_SUBLIMATION_RECIPE_MST", "F_MEDAL_EXCHANGE_MST", "F_LIMITBURST_MST",
@@ -205,26 +207,31 @@ def main():
         return 1
     summary = json.loads((OUT / "summary.json").read_text(encoding="utf-8"))
     audit = json.loads(AUDIT_PATH.read_text(encoding="utf-8"))
-    target_prefixes = set(audit["target_prefixes"])
-    target_unit_ids = set(audit["target_unit_ids"])
+    target_prefixes = set(audit["target_prefixes"]) | set(P.PREFIX_REMAP)
+    _trackb_only = set(P.PREFIX_REMAP) - set(audit["target_prefixes"])
+    target_unit_ids = set(audit["target_unit_ids"]) | {
+        str(r.get("3HriTp6B"))
+        for r in src_rows("F_UNIT_MST", gl=True)
+        if str(r.get("3HriTp6B"))[:7] in _trackb_only
+    }
     expected_prefixes = {P.PREFIX_REMAP.get(p, p) for p in target_prefixes}
 
     print("=" * 72)
     print("1. summary / inventory")
     print("=" * 72)
     eq("summary.mode is full", summary["mode"], "full")
-    eq("summary.prefix_count", summary["prefix_count"], 155)
-    eq("summary.unit_id_count", summary["unit_id_count"], 427)
+    eq("summary.prefix_count", summary["prefix_count"], 162)
+    eq("summary.unit_id_count", summary["unit_id_count"], 441)
     eq("summary.prefix_remap", summary["prefix_remap"], P.PREFIX_REMAP)
     eq("summary.vision_card_count", summary["vision_card_count"], 108)
-    eq("unit source files", summary["unit_source_files"], 6855)
-    eq("unit32 unique members", summary["unit_cpk_members"], 6823)
+    eq("unit source files", summary["unit_source_files"], 7258)
+    eq("unit32 unique members", summary["unit_cpk_members"], 7040)
     eq("visioncard members", summary["visioncard_cpk_members"], 540)
-    eq("item_gl members", summary["item_cpk_members"], 391)
+    eq("item_gl members", summary["item_cpk_members"], 410)
     eq("series_gl members", summary["series_cpk_members"], 3)
-    eq("LB movie count", len(summary["lb_movies"]), 8)
-    check("8 LB movies are Ver1_LBMovie<9-digit>_common",
-          all(re.match(r"Ver1_LBMovie\d{9}_common\.cpk$", n)
+    eq("LB movie count", len(summary["lb_movies"]), 13)
+    check("13 LB movies are Ver<1|2>_LBMovie<9-digit>_common",
+          all(re.match(r"Ver\d+_LBMovie\d{9}_common\.cpk$", n)
               for n in summary["lb_movies"]))
     eq("re-encoded .dat count", len(summary["dat_files"]), len(P.PORT_TABLES))
     remap = summary["ability_remap"]
@@ -245,20 +252,20 @@ def main():
     check("all artifact sizes+sha256 match", not bad_art, str(bad_art[:5]))
 
     print("=" * 72)
-    print("2. F_UNIT_MST: 427 GL rows, (GL) suffix, JP preserved")
+    print("2. F_UNIT_MST: 441 GL rows, (GL) suffix, JP preserved")
     print("=" * 72)
     unit_out = out_rows("F_UNIT_MST")
     unit_src = src_rows("F_UNIT_MST")
-    eq("F_UNIT_MST rows == jp + 427", len(unit_out), len(unit_src) + 427)
+    eq("F_UNIT_MST rows == jp + 441", len(unit_out), len(unit_src) + 441)
     jp_unit_keys = {P.row_key("F_UNIT_MST", r) for r in unit_src}
     ported_units = [r for r in unit_out if P.row_key("F_UNIT_MST", r) not in jp_unit_keys]
-    eq("ported unit rows", len(ported_units), 427)
+    eq("ported unit rows", len(ported_units), 441)
     check("ported unit ids == audit target ids (post-remap)",
           {str(r.get("3HriTp6B")) for r in ported_units}
           == {P.remap_prefix_value(i) for i in target_unit_ids})
     check("all ported names end with ' (GL)'",
           all(str(r.get("G4L0YIB2", "")).endswith(" (GL)") for r in ported_units))
-    eq("distinct ported prefixes", len({str(r.get("3HriTp6B"))[:7] for r in ported_units}), 155)
+    eq("distinct ported prefixes", len({str(r.get("3HriTp6B"))[:7] for r in ported_units}), 162)
     check("ported unit prefixes == remapped target prefixes",
           {str(r.get("3HriTp6B"))[:7] for r in ported_units} == expected_prefixes)
     check("no old collision prefix residue in unit rows",
@@ -355,7 +362,7 @@ def main():
     unit_cpk = (OUT / "flat" / "unit32.cpk").read_bytes()
     _, members, _ = P.read_cpk(unit_cpk)
     names = [m["name"] for m in members]
-    eq("unit32 member count", len(members), 6823)
+    eq("unit32 member count", len(members), 7040)
     eq("unit32 member names unique", len(set(names)), len(names))
     check("unit32 has no movie entries",
           not any("movie" in n.lower() for n in names))
@@ -365,7 +372,7 @@ def main():
                 if re.search(r"(?<!\d)" + p + r"\d{0,2}(?!\d)", name))
         renamed += n
         check(f"unit32 contains renamed files for {p}", n > 0)
-    eq("unit32 renamed files total (7 prefixes)", renamed, 272)
+    eq("unit32 renamed files total (14 prefixes)", renamed, 489)
     old_files = [name for name in names
                  if any(re.search(r"(?<!\d)" + o + r"\d{0,2}(?!\d)", name)
                         for o in OLD_PREFIXES)]
@@ -386,7 +393,7 @@ def main():
     item_cpk = (OUT / "flat" / "item_gl.cpk").read_bytes()
     _, item_members, _ = P.read_cpk(item_cpk)
     item_names = {m["name"] for m in item_members}
-    eq("item_gl member count", len(item_members), 391)
+    eq("item_gl member count", len(item_members), 410)
     series_cpk = (OUT / "flat" / "series_gl.cpk").read_bytes()
     _, series_members, _ = P.read_cpk(series_cpk)
     series_names = {m["name"] for m in series_members}
@@ -636,8 +643,8 @@ def main():
     jp_eq_ids = {str(r.get("J1YX9kmM")) for r in src_rows("F_EQUIP_ITEM_MST")}
     ported_eq_ids = {str(r.get("J1YX9kmM")) for r in out_rows("F_EQUIP_ITEM_MST")} - jp_eq_ids
     eq_ex_ids = {str(r.get("J1YX9kmM")) for r in out_rows("F_EQUIP_ITEM_EXPLAIN_MST")}
-    check("F_EQUIP_ITEM_EXPLAIN_MST: covers all 187 ported equips",
-          len(ported_eq_ids) == 187 and ported_eq_ids <= eq_ex_ids,
+    check("F_EQUIP_ITEM_EXPLAIN_MST: covers all 200 ported equips",
+          len(ported_eq_ids) == 200 and ported_eq_ids <= eq_ex_ids,
           f"(ported={len(ported_eq_ids)}, missing={len(ported_eq_ids - eq_ex_ids)})")
 
     jp_mg_ids = {str(r.get("QV1HE7Wq")) for r in src_rows("F_MAGIC_MST")}
@@ -649,10 +656,10 @@ def main():
 
     jp_mat_ids = {str(r.get("H5jBL0Vf")) for r in src_rows("F_MATERIA_MST")}
     ported_mats = [r for r in out_rows("F_MATERIA_MST") if str(r.get("H5jBL0Vf")) not in jp_mat_ids]
-    eq("F_MATERIA_MST: 108 ported materias", len(ported_mats), 108)
+    eq("F_MATERIA_MST: 112 ported materias", len(ported_mats), 112)
     untr_mats = [(r.get("H5jBL0Vf"), r.get("G4L0YIB2")) for r in ported_mats
                  if not re.search(r"[가-힣]", str(r.get("G4L0YIB2", "")))]
-    check("F_MATERIA_MST: 108/108 ported materias localized to Korean", not untr_mats, str(untr_mats[:5]))
+    check("F_MATERIA_MST: 112/112 ported materias localized to Korean", not untr_mats, str(untr_mats[:5]))
 
     ex2_ab_ids = {"917446", "917941", "917992", "918322", "918390", "918536", "918598", "918679", "918739"}
     ab_by_id = {str(r.get("Ga5V42LZ")): r.get("G4L0YIB2", "") for r in out_rows("F_ABILITY_MST")}
@@ -779,8 +786,8 @@ def main():
                     tmr_stmr_bad.append((uid, col, tid, f"non_ko_name:{mat_r.get('G4L0YIB2')}"))
             else:
                 tmr_stmr_bad.append((uid, col, raw_ref, f"unexpected_kind:{kind}"))
-    check(f"155 GL chars (427 rows): 100% TMR/STMR resolvable + Korean + icons ({tmr_stmr_checked} refs)",
-          tmr_stmr_checked >= 427 and not tmr_stmr_bad, str(tmr_stmr_bad[:5]))
+    check(f"162 GL chars (441 rows): 100% TMR/STMR resolvable + Korean + icons ({tmr_stmr_checked} refs)",
+          tmr_stmr_checked >= 441 and not tmr_stmr_bad, str(tmr_stmr_bad[:5]))
 
     unit_by_uid = {str(r.get("3HriTp6B")): r for r in ported_units}
     for spot_uid, label in (("401013107", "Kaito"), ("401008407", "Elena")):
@@ -808,11 +815,11 @@ def main():
     item_out = out_rows("F_ITEM_MST")
     item_by_id = {str(r.get("tL6G9egd")): r for r in item_out}
     ported_item_ids = set(item_by_id) - jp_item_ids
-    eq("F_ITEM_MST: 123 GL items ported", len(ported_item_ids), 123)
+    eq("F_ITEM_MST: 133 GL items ported", len(ported_item_ids), 133)
     jp_item_ex_ids = {str(r.get("tL6G9egd")) for r in src_rows("F_ITEM_EXPLAIN_MST")}
     item_ex_by_id = {str(r.get("tL6G9egd")): r for r in out_rows("F_ITEM_EXPLAIN_MST")}
     ported_item_ex_ids = set(item_ex_by_id) - jp_item_ex_ids
-    eq("F_ITEM_EXPLAIN_MST: 123 GL item explains ported", len(ported_item_ex_ids), 123)
+    eq("F_ITEM_EXPLAIN_MST: 133 GL item explains ported", len(ported_item_ex_ids), 133)
     check("F_ITEM_EXPLAIN_MST: covers 100% of ported items", ported_item_ids <= set(item_ex_by_id))
 
     missing_item_fks = []
@@ -862,7 +869,7 @@ def main():
 
     fe_out = out_rows("F_FIELD_EFFECT_MST")
     fe_by_id = {str(r.get("Kj4V1iGe")): r for r in fe_out}
-    eq("F_FIELD_EFFECT_MST: +30 GL field effects", len(fe_out), len(src_rows("F_FIELD_EFFECT_MST")) + 30)
+    eq("F_FIELD_EFFECT_MST: +32 GL field effects", len(fe_out), len(src_rows("F_FIELD_EFFECT_MST")) + 32)
     miss_fe_refs = []
     for tbl in ("F_ABILITY_MST", "F_MAGIC_MST", "F_LIMITBURST_LV_MST", "F_LEADER_SKILL_MST"):
         jpk = {P.row_key(tbl, r) for r in src_rows(tbl)}
@@ -1019,7 +1026,7 @@ def main():
         if str(r.get("G4L0YIB2", ""))[:-4] not in unit_ko_clean
     ]
     check(f"F_ITEM_MST: all {len(prism_items)} prisms & {len(frag_items)} fragments match F_UNIT_MST Korean names",
-          len(prism_items) == 57 and len(frag_items) == 61 and not bad_pf,
+          len(prism_items) == 57 and len(frag_items) == 68 and not bad_pf,
           f"(prisms={len(prism_items)}, frags={len(frag_items)}, bad={bad_pf[:5]})")
 
     od_out = out_rows("F_OVER_DRIVE_MST")
@@ -1101,12 +1108,12 @@ def main():
         min(ids, key=lambda u: (ported_rarity_by_uid.get(u, 99), u))
         for ids in by_prefix.values()
     }
-    eq("gacha: one representative per GL character", len(rep_ids), 155)
+    eq("gacha: one representative per GL character", len(rep_ids), 162)
 
     all_banner = out_by["99200000"]
     all_bp_ids = {str(p.get("unit_id")) for p in all_banner["banner_pool"]}
-    eq("gacha: 99200000 has exact 1211 unique rare families (1056 JP + 155 GL)", len(all_bp_ids), 1211)
-    check("gacha: all 155 GL base representatives in 99200000", rep_ids <= all_bp_ids)
+    eq("gacha: 99200000 has exact 1218 unique rare families (1056 JP + 162 GL)", len(all_bp_ids), 1218)
+    check("gacha: all 162 GL base representatives in 99200000", rep_ids <= all_bp_ids)
     check("gacha: 99200000 contains 0 NVA duplicates", not any(_is_nva(u) for u in all_bp_ids))
     eq("gacha: 99100014 FP banner has 26 units", len(out_by["99100014"]["banner_pool"]), 26)
 
@@ -1161,7 +1168,7 @@ def main():
     check("gacha: NVA removed on all banners with Base-NV (preserved on 0-Base-NV 99920030)",
           not bad_nva_banners and sum(1 for p in out_by["99920030"]["banner_pool"] if _is_nva(str(p["unit_id"]))) == 2,
           str(bad_nva_banners))
-    check("gacha: 1211 rare families partition cleanly across category banners (0 dup, exact match to 99200000)",
+    check("gacha: 1218 rare families partition cleanly across category banners (0 dup, exact match to 99200000)",
           not dup_cat_uids and cat_rare_uids == all_bp_ids,
           f"(dups={dup_cat_uids[:3]}, diff={len(cat_rare_uids ^ all_bp_ids)})")
     check("gacha: all preview_units valid (<=12, in banner_pool, [] on FP/All)",
@@ -1176,8 +1183,8 @@ def main():
     from collections import Counter as _Counter
     gl_all_entries = [p for p in all_banner["banner_pool"] if str(p["unit_id"]) in rep_ids]
     gl_rar_dist = dict(sorted(_Counter(int(p["rarity"]) for p in gl_all_entries).items()))
-    eq("gacha: GL base rarity distribution {3:10, 4:26, 5:63, 7:56}",
-       gl_rar_dist, {3: 10, 4: 26, 5: 63, 7: 56})
+    eq("gacha: GL base rarity distribution {3:10, 4:26, 5:63, 7:63}",
+       gl_rar_dist, {3: 10, 4: 26, 5: 63, 7: 63})
 
     season_ids = {str(p.get("unit_id")) for p in out_by["99100011"]["banner_pool"]}
     action_ids = {str(p.get("unit_id")) for p in out_by["99920023"]["banner_pool"]}
@@ -1232,7 +1239,7 @@ def main():
           not art_mismatches, str(art_mismatches[:5]))
     manifest_doc = json.loads(manifest_path.read_text(encoding="utf-8"))
     eq("manifest: total_banners == 61", manifest_doc.get("total_banners"), 61)
-    eq("manifest: rare_families == 1211", manifest_doc.get("rare_families"), 1211)
+    eq("manifest: rare_families == 1218", manifest_doc.get("rare_families"), 1218)
     eq("manifest: season_art_entries == 118", manifest_doc.get("season_art_entries"), 118)
 
     base_names_path = P.ROOT / "build" / "engine_overlay" / "jp_unit_names_ko.json"
@@ -1244,11 +1251,11 @@ def main():
     out_names_path = OUT / "overlay" / "jp_unit_names_ko.json"
     check("overlay: jp_unit_names_ko.json exists", out_names_path.is_file())
     out_names = json.loads(out_names_path.read_text(encoding="utf-8"))
-    eq("overlay: jp_unit_names_ko.json count (3512 + 427)",
-       len(out_names), len(base_jp_names) + 427)
+    eq("overlay: jp_unit_names_ko.json count (3512 + 441)",
+       len(out_names), len(base_jp_names) + len(ported_units))
     check("overlay: jp_unit_names_ko.json preserves all base JP names",
           all(out_names.get(k) == v for k, v in base_jp_names.items()))
-    check("overlay: jp_unit_names_ko.json has all 427 GL (GL) names",
+    check("overlay: jp_unit_names_ko.json has all 441 GL (GL) names",
           all(out_names.get(str(r.get("3HriTp6B"))) == r.get("G4L0YIB2")
               and str(out_names.get(str(r.get("3HriTp6B")), "")).endswith(" (GL)")
               for r in ported_units))
@@ -1315,21 +1322,25 @@ def main():
 
     base_valid = json.loads((P._ENGINE_OVERLAY / "jp_valid_ids.json").read_text(encoding="utf-8"))
     valid = json.loads((OUT / "overlay" / "jp_valid_ids.json").read_text(encoding="utf-8"))
-    eq("valid: kind10 grew by 427",
-       len(valid["kinds"]["10"]), len(base_valid["kinds"]["10"]) + 427)
-    eq("valid: kind20 gained 123 items",
-       len(valid["kinds"]["20"]), len(base_valid["kinds"]["20"]) + 123)
-    check("valid: kind20 contains all 123 ported GL items",
-          ported_item_ids <= {str(i) for i in valid["kinds"]["20"]})
-    eq("valid: kind27 gained 108 VCs",
-       len(valid["kinds"]["27"]), len(base_valid["kinds"]["27"]) + 108)
-    eq("valid: kind21 gained 187 equips",
-       len(valid["kinds"]["21"]), len(base_valid["kinds"]["21"]) + 187)
-    eq("valid: kind22 gained 108 materias",
-       len(valid["kinds"]["22"]), len(base_valid["kinds"]["22"]) + 108)
     remapped_vcs = {P.remap_prefix_value(v) for v in summary["vision_cards"]}
+    # engine_overlay/jp_valid_ids.json already holds the v0.2.0 post-port state,
+    # so assert superset/containment against JP-derived ported sets, not base deltas.
+    check("valid: kind10/kind20/kind21/kind22/kind27 never shrink vs engine base",
+          all(len(valid["kinds"][k]) >= len(base_valid["kinds"][k])
+              for k in ("10", "20", "21", "22", "27")))
+    check("valid: kind10 contains all 441 ported GL unit ids",
+          ported_unit_ids <= {str(i) for i in valid["kinds"]["10"]})
+    check("valid: kind20 contains all 133 ported GL items",
+          ported_item_ids <= {str(i) for i in valid["kinds"]["20"]})
+    check("valid: kind21 contains all 200 ported GL equips",
+          ported_eq_ids <= {str(i) for i in valid["kinds"]["21"]})
+    _ported_mat_ids = {str(r.get("H5jBL0Vf")) for r in ported_mats}
+    check("valid: kind22 contains all 112 ported GL materias",
+          _ported_mat_ids <= {str(i) for i in valid["kinds"]["22"]})
+    check("valid: kind27 contains all 108 remapped GL VCs",
+          remapped_vcs <= {str(i) for i in valid["kinds"]["27"]})
     check("valid: kind27 contains remapped GL VCs (401020101/401020201) and all 16 newly ported VCs",
-          {"401020101", "401020201", "401007801", "401009501", "401011001", "401011101", "401011701"} <= set(valid["kinds"]["27"])
+          {"401020101", "401020201", "401007801", "401009501", "401011001", "401011101", "401020901"} <= set(valid["kinds"]["27"])
           and not ({"401008501", "401008601", "401020301"} & set(valid["kinds"]["27"])))
     check("valid: conflict units remapped (11)",
           len(valid["conflict_units"]) == 11
@@ -1361,8 +1372,8 @@ def main():
           not non_nv_polluted
           and all(u not in nv["units"] for u in ("401020107", "401020207", "401020307")),
           str(non_nv_polluted[:5]))
-    eq("nv: all 56 GL Base-NV chars + King Bradley NVA mapped (57 distinct prefixes)",
-       len({uid[:7] for uid in ported_in_nv}), 57)
+    eq("nv: all 63 GL Base-NV chars + King Bradley NVA mapped (64 distinct prefixes)",
+       len({uid[:7] for uid in ported_in_nv}), 64)
     check("nv: all ported VC links resolve in F_VISION_CARD_MST and match card_name verbatim",
           all(
               info["vision_card"] in all_vc_ids
@@ -1377,7 +1388,7 @@ def main():
         "401015907": "401009501",
         "401016407": "401011001",
         "401016507": "401011101",
-        "401016707": "401011701",
+        "401016707": "401020901",
         "401014807": "401006901",
         "401009127": "338000101",
         "401020407": "401005501", "401020417": "401005501",
@@ -1385,6 +1396,13 @@ def main():
         "401020607": "401006201", "401020617": "401006201",
         "401020707": "401006501", "401020717": "401006501",
         "401015507": "401020201", "401015517": "401020201",
+        "401020807": "401002201", "401020817": "401002201",
+        "401020907": "401002301", "401020917": "401002301",
+        "401021007": "401002801", "401021017": "401002801",
+        "401021107": "401003401", "401021117": "401003401",
+        "401021207": "401003601", "401021217": "401003601",
+        "401021307": "401003901", "401021317": "401003901",
+        "401021407": "401006101", "401021417": "401006101",
     }
     bad_canonical_nv = [
         (uid, nv["units"].get(uid, {}).get("vision_card"), want)
@@ -1645,6 +1663,105 @@ def main():
         jp_korean.apply_mst_ko_patch(_DummyServer())
         check("jp_korean: subsequent boot hits stamp cache and keeps fresh LM1APs6u.i",
               stale_icon_i.exists())
+
+    print("=" * 72)
+    print("11. Track B CoW 7 (4010208-4010214): names/stats/skills/LB/VC/morale")
+    print("=" * 72)
+    trackb_expected = {
+        "4010116": ("4010208", "루이즈"),
+        "4010117": ("4010209", "백룡의 링"),
+        "4010128": ("4010210", "폭풍 추적자 에스더"),
+        "4010132": ("4010211", "빌크"),
+        "4010133": ("4010212", "팔라딘 실비"),
+        "4010134": ("4010213", "사무라이 치즈루"),
+        "4010144": ("4010214", "복수의 칼날 이바라"),
+    }
+    stat_cols = ["em5hx4FX", "L0MX7edB", "o7Ynu1XP", "6tyb58Kc", "Y9H6TWnv", "sa8Ewx3H"]
+    gl_by_uid_tb = {str(r.get("3HriTp6B")): r for r in src_rows("F_UNIT_MST", gl=True)}
+    jp_by_uid_tb = {str(r.get("3HriTp6B")): r for r in src_rows("F_UNIT_MST")}
+    out_by_uid_tb = {str(r.get("3HriTp6B")): r for r in unit_out}
+    lb_by_id_tb = {str(r.get("PR2HIc71")): r for r in out_rows("F_LIMITBURST_MST")}
+    # Non-regression + Track B: for every remapped prefix, ported stats must
+    # equal the GL original and differ from the JP reverse-imported row.
+    for old_p, new_p in sorted(P.PREFIX_REMAP.items()):
+        for gl_uid in sorted(u for u in gl_by_uid_tb if u.startswith(old_p)):
+            new_uid = new_p + gl_uid[7:]
+            row = out_by_uid_tb.get(new_uid)
+            check(f"TrackB/remap {new_uid}: present (GL suffix, rarity kept)",
+                  row is not None
+                  and str(row.get("G4L0YIB2", "")).endswith(" (GL)")
+                  and int(row.get("9fW0TePj") or 0) == int(gl_by_uid_tb[gl_uid].get("9fW0TePj") or 0),
+                  f"(got {row.get('G4L0YIB2') if row else None!r})")
+            if row is None:
+                continue
+            gl_row = gl_by_uid_tb.get(gl_uid, {})
+            jp_row = jp_by_uid_tb.get(gl_uid, {})
+            check(f"TrackB/remap {new_uid}: stats == GL original, != JP counterpart",
+                  all(str(row.get(c)) == str(gl_row.get(c)) for c in stat_cols)
+                  and any(str(row.get(c)) != str(jp_row.get(c)) for c in stat_cols),
+                  f"(ported={[row.get(c) for c in stat_cols]}, gl={[gl_row.get(c) for c in stat_cols]})")
+    for old_p, (new_p, ko_name) in sorted(trackb_expected.items()):
+        for suf in ("07", "17"):
+            uid = new_p + suf
+            row = out_by_uid_tb.get(uid, {})
+            check(f"TrackB {uid}: Korean name '{ko_name} (GL)' in MST + jp_unit_names_ko",
+                  row.get("G4L0YIB2") == ko_name + " (GL)"
+                  and out_names.get(uid) == ko_name + " (GL)",
+                  f"(mst={row.get('G4L0YIB2')!r}, names={out_names.get(uid)!r})")
+            check(f"TrackB {uid}: LB row present with non-empty name",
+                  uid in lb_by_id_tb and bool(str(lb_by_id_tb[uid].get("G4L0YIB2", "")).strip()),
+                  f"(lb={lb_by_id_tb.get(uid, {}).get('G4L0YIB2')!r})")
+        # Skills: every ability referenced by this character's series rows resolves.
+        fam_uids = [new_p + suf for suf in ("07", "17")]
+        fam_keys = {str(out_by_uid_tb[u].get("woghJa61") or u) for u in fam_uids if u in out_by_uid_tb}
+        ref_aids = set()
+        for r in out_rows("F_UNIT_SERIES_LV_ACQUIRE_MST"):
+            if str(r.get("woghJa61")) in fam_keys:
+                ref_aids.update(t for t in tokens_of("".join(str(v) for v in r.values())) if t in ab_by_id)
+        check(f"TrackB {new_p}: series skills resolve ({len(ref_aids)} abilities, explains 100%)",
+              len(ref_aids) >= 10 and all(a in ae_by_id for a in ref_aids),
+              f"(refs={len(ref_aids)})")
+    trackb_vc_expected = {
+        "401020807": "401002201", "401020907": "401002301",
+        "401021007": "401002801", "401021107": "401003401",
+        "401021207": "401003601", "401021307": "401003901",
+        "401021407": "401006101",
+    }
+    check("TrackB: NV official VCs canonical for 07/17 forms and resolve in F_VISION_CARD_MST",
+          all(nv["units"].get(uid, {}).get("vision_card") == vc
+              and vc in all_vc_ids
+              for uid, vc in trackb_vc_expected.items())
+          and all(nv["units"].get(uid[:-2] + "17", {}).get("vision_card") == vc
+                  for uid, vc in trackb_vc_expected.items()),
+          str({u: nv["units"].get(u, {}).get("vision_card") for u in trackb_vc_expected}))
+    check("TrackB: GL-only VCs under remapped prefixes ported as [GL] rows (401020801/401020901)",
+          str(vc_out_by_id.get("401020801", {}).get("G4L0YIB2", "")).endswith(" [GL]")
+          and str(vc_out_by_id.get("401020901", {}).get("G4L0YIB2", "")).endswith(" [GL]"))
+    trackb_movies = {"Ver2_LBMovie401020807_common.cpk", "Ver1_LBMovie401021007_common.cpk",
+                     "Ver1_LBMovie401021107_common.cpk", "Ver1_LBMovie401021207_common.cpk",
+                     "Ver1_LBMovie401021407_common.cpk"}
+    check("TrackB: renamed CG LB movies shipped under new ids",
+          trackb_movies <= set(summary["lb_movies"])
+          and all((OUT / "flat" / m).is_file() and (OUT / "flat" / m).stat().st_size > 1_000_000
+                  for m in trackb_movies),
+          str(sorted(trackb_movies - set(summary["lb_movies"]))))
+    check("TrackB: morale UI assets present (10) in summary + out/ui_ko/morale",
+          len(summary.get("morale_ui_assets", [])) == 10
+          and all((OUT / "ui_ko" / "morale" / f).is_file() for f in summary["morale_ui_assets"]))
+    _proc_texts = [str(r.get("VC9F3eJn", "")) for tbl in ("F_PROCESS_TYPE_MST", "F_PROCESS_PASSIVE_TYPE_MST")
+                   for r in out_rows(tbl)]
+    check("TrackB: morale/process texts reference new ids, no old GL ids leak",
+          any("401021407" in tx for tx in _proc_texts)
+          and not any(old_p + suf in tx for tx in _proc_texts
+                      for old_p in trackb_expected for suf in ("07", "17")))
+    _ba = summary.get("banner_assignment", {})
+    check("TrackB: reps in 99200000 + JP-mirrored category banners",
+          all(uid in _ba.get("99200000", []) for uid in trackb_vc_expected)
+          and "401020807" in _ba.get("99100018", [])
+          and "401020907" in _ba.get("99100016", [])
+          and all(u in _ba.get("99100017", []) for u in
+                  ("401021007", "401021107", "401021207", "401021307"))
+          and "401021407" in _ba.get("99100013", []))
 
     print("=" * 72)
     print(f"RESULT: {_checks - len(_failures)}/{_checks} checks passed")

@@ -118,6 +118,10 @@ def run_host_tests():
     run([cc, f'--target={TARGET}', '-O1', '-Wall', '-Wextra', '-Werror',
          '-Wno-macro-redefined', '-I', SRC, '-I', ROOT / 'build/out/static_patch/gen',
          HERE / 'test_crash_guards_battle_bg.c', '-o', exe], check=True)
+    exe = BUILD / 'test_crash_guards_uul_update_user_unit_info'
+    run([cc, f'--target={TARGET}', '-O1', '-Wall', '-Wextra', '-Werror',
+         '-Wno-macro-redefined', '-I', SRC, '-I', ROOT / 'build/out/static_patch/gen',
+         HERE / 'test_crash_guards_uul_update_user_unit_info.c', '-o', exe], check=True)
     return exe
 
 

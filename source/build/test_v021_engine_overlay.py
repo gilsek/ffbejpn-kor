@@ -2294,7 +2294,7 @@ class TestSixRealmsExplorationFix(unittest.TestCase):
         for idx, mid in enumerate(self.MIDS):
             rows, is_story = jp_compat._mission_multi_scene_resources(mid)
             self.assertFalse(is_story, mid)
-            self.assertEqual(sorted(self._by_progress(rows).keys()), [str(i) for i in range(7)], mid)
+            self.assertEqual(sorted(self._by_progress(rows).keys(), key=int), [str(i) for i in range(8)], mid)
             expected_map = f'550730{idx + 1}00.cpk'
             self.assertEqual(self._files(rows, 0, '200'), [expected_map], mid)
             stage0_maps.add(expected_map)
@@ -2307,34 +2307,41 @@ class TestSixRealmsExplorationFix(unittest.TestCase):
         self.assertEqual(self._files(out['1IfDqR4n'], 0, '200'), ['550730300.cpk'])
         self.assertNotIn('bogus.cpk', [r['pJ56sAEo'] for r in out['1IfDqR4n']])
 
-    def test_02_stage0_scene_rotation_and_roundtrip_group(self):
+    def test_02_every_progress_slot_serves_own_map_and_scene(self):
         _fresh_player()
         for idx, mid in enumerate(self.MIDS):
             rows, _ = jp_compat._mission_multi_scene_resources(mid)
-            self.assertEqual(self._files(rows, 0, '300')[0], f'550730{idx + 1}0101.cpk', mid)
-            for progress in range(1, 6):
-                zone = ((idx + progress) % 6) + 1
-                self.assertEqual(self._files(rows, progress, '200'), [f'550730{zone}00.cpk'], f'{mid} progress {progress}')
-                if mid == '11720101' and progress == 1:
-                    self.assertEqual(self._files(rows, progress, '300'), ['55073020101.cpk'])
-                else:
-                    self.assertEqual(self._files(rows, progress, '300')[0], f'550730{zone}0101.cpk', f'{mid} progress {progress}')
             grouped = self._by_progress(rows)
             stage0_sig = [(r['dX0SkK3j'], r['pJ56sAEo']) for r in grouped['0']]
-            stage6_sig = [(r['dX0SkK3j'], r['pJ56sAEo']) for r in grouped['6']]
-            self.assertEqual(stage6_sig, stage0_sig, mid)
+            for progress in range(8):
+                self.assertEqual(self._files(rows, progress, '200'), [f'550730{idx + 1}00.cpk'], f'{mid} progress {progress}')
+                self.assertEqual(self._files(rows, progress, '300'), [f'550730{idx + 1}0101.cpk'], f'{mid} progress {progress}')
+                slot_sig = [(r['dX0SkK3j'], r['pJ56sAEo']) for r in grouped[str(progress)]]
+                self.assertEqual(slot_sig, stage0_sig, f'{mid} progress {progress}')
 
-    def test_03_conditional_scene_and_sounds_preserved_only_in_stage0(self):
-        _fresh_player()
+    def test_03_conditional_scene_replaces_general_only_while_effect_switch_off(self):
+        p = _fresh_player()
+
+        def grant(sid):
+            pos = ps.switch_position(sid)
+            self.assertIsNotNone(pos, sid)
+            p.grant_switch(str(pos[0]), int(pos[1]))
+
         rows, _ = jp_compat._mission_multi_scene_resources('11720101')
-        self.assertEqual(self._files(rows, 0, '300'), ['55073010101.cpk', '550730101.cpk'])
+        self.assertEqual(self._files(rows, 0, '300'), ['55073010101.cpk'])
+        self.assertNotIn('550730101.cpk', [r['pJ56sAEo'] for r in rows])
+        grant('10313004')
+        rows, _ = jp_compat._mission_multi_scene_resources('11720101')
+        self.assertEqual(self._files(rows, 0, '300'), ['550730101.cpk'])
+        self.assertEqual(self._files(rows, 7, '300'), ['550730101.cpk'])
+        self.assertNotIn('55073010101.cpk', [r['pJ56sAEo'] for r in rows])
         stage0_names = [r['pJ56sAEo'] for r in rows if str(r['0G7J2vfD']) == '0']
         self.assertIn('bg_Cold.acb', stage0_names)
         self.assertIn('bg_Snowstorm.acb', stage0_names)
-        stage1_names = [r['pJ56sAEo'] for r in rows if str(r['0G7J2vfD']) == '1']
-        self.assertNotIn('550730101.cpk', stage1_names)
-        self.assertNotIn('bg_Cold.acb', stage1_names)
-        self.assertNotIn('bg_Snowstorm.acb', stage1_names)
+        grant('10333001')
+        rows, _ = jp_compat._mission_multi_scene_resources('11720101')
+        self.assertEqual(self._files(rows, 0, '300'), ['55073010101.cpk'])
+        self.assertNotIn('550730101.cpk', [r['pJ56sAEo'] for r in rows])
 
     def test_04_ext_resource_dict_preserves_multiple_rows(self):
         _fresh_player()
@@ -2388,13 +2395,13 @@ class TestSixRealmsExplorationFix(unittest.TestCase):
             self.assertTrue(groups <= self._expected_pool(mid), mid)
             self.assertFalse(groups & all_bosses, mid)
 
-    def test_08_bundle_slots_keep_only_own_boss(self):
+    def test_08_bundle_slots_keep_all_six_realm_bosses(self):
         _fresh_player()
         all_bosses = set(self.BOSSES.values())
         for mid in self.MIDS:
             bundle = bc.field_mission_bundle({}, cs.mission_row(mid))
             slot_groups = {str(r['2fY1IomW']) for r in (bundle.get('Bi6hVv34') or []) if isinstance(r, dict) and r.get('2fY1IomW')}
-            self.assertEqual(slot_groups & all_bosses, {self.BOSSES[mid]}, mid)
+            self.assertEqual(slot_groups & all_bosses, all_bosses, mid)
 
     def test_09_scenario_drops_fourteen_rows_with_empty_drop(self):
         _fresh_player()
@@ -6098,21 +6105,44 @@ class TestDarkVisionsExchangeHybrid(unittest.TestCase):
         archived_bases = {r['Z20mNDvL'] for r in self._archived()}
         self.assertTrue(archived_bases.isdisjoint(self.PLACEHOLDERS))
 
+    PLACEHOLDER_MAP = {
+        '900191': '900164',
+        '900192': '900169',
+        '900193': '900170',
+        '900194': '900177',
+        '900195': '900178',
+        '900196': '900197',
+        '900198': '900199',
+        '900200': '900201',
+        '900203': '900204',
+        '900205': '900206',
+        '900207': '900208',
+        '900209': '900210',
+        '900211': '900212',
+        '900213': '900214',
+        '900179': '900225',
+        '900180': '900225',
+        '900224': '900225',
+    }
+    KING_MOG_BASES = ('900104', '900113', '900160')
+
     def test_02_schedule_placeholder_anchor_rows(self):
         rows = self._schedules()
         bases = [r['Z20mNDvL'] for r in rows]
-        self.assertEqual(len(rows), 153)
+        self.assertEqual(len(rows), 156)
         self.assertEqual(len(set(bases)), len(bases))
         dm_rows = [r for r in rows if r['Z20mNDvL'] in self.PLACEHOLDERS]
         self.assertEqual(len(dm_rows), 17)
         for row in dm_rows:
-            self.assertEqual(row['za2xsDj5'], self.ANCHOR)
+            self.assertEqual(row['za2xsDj5'], self.PLACEHOLDER_MAP[row['Z20mNDvL']])
             self.assertEqual(row['suR36Jpm'], '20:' + self.DM_CURRENCY)
             self.assertEqual(row['w7VR6ypY'], '0')
         fixed = next(r for r in rows if r['Z20mNDvL'] == '900122')
         self.assertEqual(fixed['za2xsDj5'], '900105')
-        for sid in ('900104', '900113', '900160'):
-            self.assertNotIn(sid, bases)
+        for sid in self.KING_MOG_BASES:
+            km_row = next(r for r in rows if r['Z20mNDvL'] == sid)
+            self.assertEqual(km_row['za2xsDj5'], '900231')
+            self.assertEqual(km_row['suR36Jpm'], '20:235055400')
 
     def test_03_server_union_all_dark_matter_stores(self):
         universe = sorted(self.COMPLETED | self.PLACEHOLDERS, key=int)
@@ -6225,6 +6255,126 @@ class TestDarkVisionsExchangeHybrid(unittest.TestCase):
         for sid in ('2512', '2008', '4000'):
             self.assertIn(sid, areas)
         self.assertTrue(effective.isdisjoint(areas))
+
+    def test_10_king_mog_vw_dynamic_routing_and_fallbacks(self):
+        # 1) Parade area 977 -> 900231 (20:235055400)
+        p = _fresh_player()
+        p.data['exvius_parade'] = {'area': '977'}
+        rows = self.sh.variable_store_check({}, {})['3VS1Bhmf']
+        bases = [r['Z20mNDvL'] for r in rows]
+        self.assertEqual(len(bases), len(set(bases)))
+        by_base = {r['Z20mNDvL']: r for r in rows}
+        for base in self.KING_MOG_BASES:
+            self.assertEqual(by_base[base]['za2xsDj5'], '900231')
+            self.assertEqual(by_base[base]['suR36Jpm'], '20:235055400')
+            self.assertTrue(by_base[base]['89YmCAzo'])
+
+        # 2) Dynamic switch to 995 -> 900236 and 961 -> 900221
+        for area_id, expected_sid, expected_curr in (
+            ('995', '900236', '20:235061200'),
+            ('961', '900221', '20:235048400'),
+        ):
+            p.data['exvius_parade'] = {'area': area_id}
+            rows = self.sh.variable_store_check({}, {})['3VS1Bhmf']
+            bases = [r['Z20mNDvL'] for r in rows]
+            self.assertEqual(len(bases), len(set(bases)))
+            by_base = {r['Z20mNDvL']: r for r in rows}
+            for base in self.KING_MOG_BASES:
+                self.assertEqual(by_base[base]['za2xsDj5'], expected_sid)
+                self.assertEqual(by_base[base]['suR36Jpm'], expected_curr)
+
+        # 3) No VW parade -> fallback to highest VW currency count in inventory (tie -> higher sid)
+        p = _fresh_player()
+        p.grant_item(20, 235052100, 50)  # 900228
+        p.grant_item(20, 235048400, 20)  # 900221
+        rows = self.sh.variable_store_check({}, {})['3VS1Bhmf']
+        by_base = {r['Z20mNDvL']: r for r in rows}
+        for base in self.KING_MOG_BASES:
+            self.assertEqual(by_base[base]['za2xsDj5'], '900228')
+            self.assertEqual(by_base[base]['suR36Jpm'], '20:235052100')
+
+        # Tie-breaker: equal amount -> higher store ID
+        p.grant_item(20, 235061200, 50)  # 900236 vs 900228
+        rows = self.sh.variable_store_check({}, {})['3VS1Bhmf']
+        by_base = {r['Z20mNDvL']: r for r in rows}
+        for base in self.KING_MOG_BASES:
+            self.assertEqual(by_base[base]['za2xsDj5'], '900236')
+
+        # 4) No parade and no VW currency -> default 900231; safe on None/{} state
+        p = _fresh_player()
+        rows = self.sh.variable_store_check({}, {})['3VS1Bhmf']
+        by_base = {r['Z20mNDvL']: r for r in rows}
+        for base in self.KING_MOG_BASES:
+            self.assertEqual(by_base[base]['za2xsDj5'], '900231')
+            self.assertEqual(self._wrapped_ids(base), [])
+        m_stub = {'900231': '235055400'}
+        self.assertEqual(self.sh._resolve_king_mog_store(None, m_stub), '900231')
+        self.assertEqual(self.sh._resolve_king_mog_store({}, m_stub), '900231')
+
+        # 5) Login X07iYtp5 3VS1Bhmf also includes King Mog & DM placeholder rows without duplicate bases
+        p = _fresh_player()
+        p.data['exvius_parade'] = {'area': '977'}
+        login_out = fp.serve_lapis_shop({'3VS1Bhmf': []}, 'X07iYtp5', '{}')
+        login_rows = login_out['3VS1Bhmf']
+        login_bases = [r['Z20mNDvL'] for r in login_rows]
+        self.assertEqual(len(login_bases), len(set(login_bases)))
+        login_by_base = {r['Z20mNDvL']: r for r in login_rows}
+        for base in self.KING_MOG_BASES:
+            self.assertEqual(login_by_base[base]['za2xsDj5'], '900231')
+
+    def test_11_dark_matter_placeholder_1to1_mapping_and_purchase(self):
+        rows = self._schedules()
+        by_base = {r['Z20mNDvL']: r for r in rows}
+        expected_14 = {
+            '900191': '900164', '900192': '900169', '900193': '900170',
+            '900194': '900177', '900195': '900178', '900196': '900197',
+            '900198': '900199', '900200': '900201', '900203': '900204',
+            '900205': '900206', '900207': '900208', '900209': '900210',
+            '900211': '900212', '900213': '900214',
+        }
+        for ph, tgt in expected_14.items():
+            self.assertEqual(by_base[ph]['za2xsDj5'], tgt, ph)
+            self.assertEqual(len(self._native_ids(tgt)), 12, tgt)
+        for self_open in ('900157', '900190'):
+            self.assertEqual(by_base[self_open]['za2xsDj5'], self_open)
+        for abyss in ('900179', '900180', '900224', '900225'):
+            self.assertEqual(by_base[abyss]['za2xsDj5'], '900225')
+
+        # Purchase 1* weapon/recipe from 900164 and verify dark matter deduction
+        p = _fresh_player()
+        pid = self._pick_native('900164')
+        price = self._price(pid)
+        p.grant_item(20, int(self.DM_CURRENCY), price)
+        self._buy(p, '900164', pid)
+        self.assertEqual(self._counts(p).get(pid), 1)
+        self.assertEqual(p.item_count(20, int(self.DM_CURRENCY)), 0)
+        self.assertTrue(self._reward_owned(p, pid))
+
+    def test_12_ff15_three_events_reclassified_from_ff16(self):
+        doc = jea.document()
+        areas = doc['areas']
+        for aid in ('995', '4600', '6480'):
+            row = areas[aid]
+            self.assertEqual(row['main'], 1, aid)
+            self.assertEqual(row['sub'], 3, aid)
+            self.assertEqual(row['wire'], 24, aid)
+            self.assertEqual(row['cluster_idx'], 4, aid)
+            self.assertEqual(row['cluster_name'], 'FF XV', aid)
+            self.assertTrue(row['name'].startswith('[FF XV]'), row['name'])
+        ff16_ids = {aid for aid, row in areas.items() if row.get('cluster_name') == 'FF XVI'}
+        self.assertEqual(ff16_ids, {'986', '4530', '6440'})
+        st13 = next(s for s in doc['subtabs'] if s['coord'] == '1-3')
+        st14 = next(s for s in doc['subtabs'] if s['coord'] == '1-4')
+        self.assertEqual(st13['total'], 66)
+        self.assertEqual(st13['jp_count'], 66)
+        self.assertEqual(st14['total'], 38)
+        self.assertEqual(st14['jp_count'], 36)
+        orders_13 = sorted(r['order'] for r in areas.values() if r['main'] == 1 and r['sub'] == 3)
+        orders_14 = sorted(r['order'] for r in areas.values() if r['main'] == 1 and r['sub'] == 4)
+        self.assertEqual(orders_13, list(range(1, 67)))
+        self.assertEqual(orders_14, list(range(1, 39)))
+        g_orders = sorted(r['global_order'] for r in areas.values())
+        self.assertEqual(g_orders, list(range(1, len(areas) + 1)))
 
 
 if __name__ == '__main__':

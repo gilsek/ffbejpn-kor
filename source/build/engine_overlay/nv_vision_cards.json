@@ -4805,6 +4805,90 @@
    "card_name": "힘의 대가 [GL]",
    "unit_name": "유적 탐험가 노라 (GL)",
    "source": "v020 GL port (EX official)"
+  },
+  "401020807": {
+   "vision_card": "401002201",
+   "card_name": "붉은 빛",
+   "unit_name": "루이즈 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401020907": {
+   "vision_card": "401002301",
+   "card_name": "무희의 또 다른 얼굴",
+   "unit_name": "백룡의 링 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401021007": {
+   "vision_card": "401002801",
+   "card_name": "가장 두려운 적은 나 자신 [GL]",
+   "unit_name": "폭풍 추적자 에스더 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401021107": {
+   "vision_card": "401003401",
+   "card_name": "고대 용의 힘 [GL]",
+   "unit_name": "빌크 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401021207": {
+   "vision_card": "401003601",
+   "card_name": "언제나 나를 지켜보는 눈길 [GL]",
+   "unit_name": "팔라딘 실비 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401021307": {
+   "vision_card": "401003901",
+   "card_name": "행복한 가족 [GL]",
+   "unit_name": "사무라이 치즈루 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401021407": {
+   "vision_card": "401006101",
+   "card_name": "사람의 마음에 다가가는 오니",
+   "unit_name": "복수의 칼날 이바라 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401020817": {
+   "vision_card": "401002201",
+   "card_name": "붉은 빛",
+   "unit_name": "루이즈 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401020917": {
+   "vision_card": "401002301",
+   "card_name": "무희의 또 다른 얼굴",
+   "unit_name": "백룡의 링 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401021017": {
+   "vision_card": "401002801",
+   "card_name": "가장 두려운 적은 나 자신 [GL]",
+   "unit_name": "폭풍 추적자 에스더 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401021117": {
+   "vision_card": "401003401",
+   "card_name": "고대 용의 힘 [GL]",
+   "unit_name": "빌크 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401021217": {
+   "vision_card": "401003601",
+   "card_name": "언제나 나를 지켜보는 눈길 [GL]",
+   "unit_name": "팔라딘 실비 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401021317": {
+   "vision_card": "401003901",
+   "card_name": "행복한 가족 [GL]",
+   "unit_name": "사무라이 치즈루 (GL)",
+   "source": "v020 GL port (EX official)"
+  },
+  "401021417": {
+   "vision_card": "401006101",
+   "card_name": "사람의 마음에 다가가는 오니",
+   "unit_name": "복수의 칼날 이바라 (GL)",
+   "source": "v020 GL port (EX official)"
   }
  }
 }
