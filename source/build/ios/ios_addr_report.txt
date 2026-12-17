@@ -1,5 +1,5 @@
 # iOS Static Patch Address Match Report (Step 1-B)
-Summary: {'android_only': 5, 'verified': 274, 'high': 91, 'skip_ios': 15, 'low': 12, 'medium': 4, 'missing': 0}
+Summary: {'android_only': 5, 'verified': 276, 'high': 91, 'skip_ios': 15, 'low': 12, 'medium': 4, 'missing': 0}
 
 ## 1. Symbols
 ### LOW (12)
@@ -115,7 +115,7 @@ Summary: {'android_only': 5, 'verified': 274, 'high': 91, 'skip_ios': 15, 'low':
   criAtomExVoicePool_AllocateHcaMxVoicePool                                   | and=0x1f5eeb0  -> ios=0x100e3b394  | direct_anchor | sites=['jp_offline.json:offline_hcamx_poolalloc']
   criFsBinder_Find                                                            | and=0x1fb8e7c  -> ios=0x100ea2fb4  | direct_anchor | sites=['jp_ui_override.json:uiovr_binder_find']
 
-### VERIFIED (274)
+### VERIFIED (276)
   _ZN10BattleUnit11isDeadStateEv                                              | and=0x1344078  -> ios=0x100564418  | verified ldr w8,[x0,#0x2c8]=EXVKR_NODE_OFF(0x310); cmp w8,#0xe; cset w0,eq; ret | sites=[]
   _ZN10BattleUnit11procCommandEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPS_S7_bbiS6_ | and=0x13308e8  -> ios=0x100554310  | verified BattleUnit::procCommand static ABI with [x29,#0x10] p9 stack slot | sites=['jp_morale.json:morale_proc_command']
   _ZN10BattleUnit12isPlayerUnitEv                                             | and=0x13424a0  -> ios=0x100562d78  | verified BattleUnit::isPlayerUnit() | sites=[]
@@ -186,6 +186,7 @@ Summary: {'android_only': 5, 'verified': 274, 'high': 91, 'skip_ios': 15, 'low':
   _ZN11LayoutUtils21createStringLabelListEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEffffPKcRKN7cocos2d7Color3BEiiibibi | and=0x1548aa8  -> ios=0x1004ee400  | verified LayoutUtils::createStringLabelList | sites=['jp_talk_wrap.json:talk_repeat_create']
   _ZN11LayoutUtils26getOrCreateSpriteBatchNodeERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEP13CriFileLoaderiij | and=0x154709c  -> ios=0x1004ecfc8  | verified LayoutUtils::getOrCreateSpriteBatchNode | sites=['jp_event_menu.json:evt_batch_node']
   _ZN11MissionUtil17getLastMissionMstEv                                       | and=0x14fb564  -> ios=0x10086fb94  | verified calls UserState::shared(0x1007993cc) + getLastMissionId(0x1000340c4) + MissionMstList::getObject | sites=[]
+  _ZN11MonsterUnit20reserveSpecialActionEi                                    | and=0x131b838  -> ios=0x10089b0a8  | verified MonsterUnit::reserveSpecialAction(int) iOS mirror of Android 0x131b838: alloc 0x270 BattleUnitSkill, retain, str xzr [x19,#0x318], MonsterSkillMstList::shared(0x10075b4b8) + objectForKey(sxtw w20), BattleUtils::setSkillParams(0x1009cb0d8), then getter 0x100037a5c ldr w0,[x0,#0x168] (Android inline crash load game+0x131b8fc, no NULL check); vtable slots 0x1013ba6f8/0x1013e4718 | sites=['jp_crash_guards.json:crash_guard_monster_reserve_special']
   _ZN11RmEventInfo6sharedEv                                                   | and=0x1d13db8  -> ios=0x10005acac  | verified in GateScene::touchEnded | sites=[]
   _ZN12BattleBgUtil17setBattleBgSpriteEPN7cocos2d9Texture2DEiffiRKNS0_4Vec2E  | and=0x1446d6c  -> ios=0x10023d7cc  | verified callee of MissionBattleManager::setBackGround iOS (vtable 0x10125bc98 slot+0x7b0 = 0x1001bd968) at bl 0x1001bda24; body mirrors Android 0x1446d6c: mov x22,x0 texture, bl getGameCanvasWidth 0x10067f428, mov x0,x22 bl Texture2D::getContentSize 0x100d3d454, Rect ctor, createGameSpriteByImage 0x1004ed95c (D1 game+0x21c49d4 NULL texture) | sites=['jp_crash_guards.json:crash_guard_battle_bg_sprite_tex']
   _ZN12EdgeAnimeCgg4readEPN7cocos2d7__ArrayEb                                 | and=0x15c45ec  -> ios=0x1000800d0  | verified EdgeAnimeCgg::read(__Array*, bool) called by cggWithArray (0x100080070); ldr x8,[x1,#0x30] at +0x30 | sites=['jp_crash_guards.json:crash_guard_edge_cgg_read']
@@ -273,6 +274,7 @@ Summary: {'android_only': 5, 'verified': 274, 'high': 91, 'skip_ios': 15, 'low':
   _ZN19GachaBoxDetailScene13initSubHeaderEv                                   | and=0x1aed6a0  -> ios=0x10002892c  | verified GachaBoxDetailScene::initSubHeader reading [x0,#0x4f0]=EXVKR_SCENE_OFF(0x558) | sites=['jp_summon_menu.json:sum_title_box']
   _ZN19GachaPayDetailScene13initSubHeaderEv                                   | and=0x1ad466c  -> ios=0x100848bbc  | verified GachaPayDetailScene::initSubHeader reading [x0,#0x538]=EXVKR_SCENE_OFF(0x5a0) | sites=['jp_summon_menu.json:sum_title_pay']
   _ZN19GachaPayDetailScene19setSubHeaderUiLabelENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEi | and=0x1ad4710  -> ios=0x100848c3c  | verified GachaPayDetailScene::setSubHeaderUiLabel | sites=['jp_summon_menu.json:sum_subheader_pay']
+  _ZN19MonsterSkillMstList6sharedEv                                           | and=0x1c66a38  -> ios=0x10075b4b8  | verified MonsterSkillMstList::shared() singleton (guard 0x10157b8d8, storage 0x10157b898, vtable 0x10139e0d0) called at MonsterUnit::reserveSpecialAction+0x44 before objectForKey(long) | sites=[]
   _ZN19NVShopItemListSceneC1Eii                                               | and=0x1929a7c  -> ios=0x100006410  | verified NVShopItemListScene::NVShopItemListScene(int, int) via ShopTopScene::touchEnded 0x10065fcf8 (alloc 0x5f8, BaseScene +0x18, shopType +0x5f4) | sites=[]
   _ZN19SpChallengeTopScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE          | and=0x19005d8  -> ios=0x1002ee0d0  | verified vtable SpChallengeTopScene[227]; contains 5th-tab cmp w8,#4 at 0x1002ee534 | sites=[]
   _ZN20FriendSuggestRequestC1Ev                                               | and=0x1e0d328  -> ios=0x10019e68c  | verified FriendSuggestRequest ctor before getRequestID iAs67PhJ | sites=[]

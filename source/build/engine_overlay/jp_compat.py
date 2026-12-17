@@ -2694,6 +2694,7 @@ def install_story_switches(server):
     cleared = []
     granted_recipes = []
     synced_story = []
+    synced_boundary = []
     if p is not None:
         for sid, pos in locked.items():
             pre = switch_position(STORY_PREREQ[sid])
@@ -2713,12 +2714,17 @@ def install_story_switches(server):
         except Exception as exc:
             print('JP compat: story map-event switch sync skipped (%r)' % (exc,), flush=True)
             synced_story = []
+        try:
+            synced_boundary = _sync_story_sub_boundary_switches(p)
+        except Exception as exc:
+            print('JP compat: story sub boundary switch sync skipped (%r)' % (exc,), flush=True)
+            synced_boundary = []
         pending_after = _pending_snapshot(p)
         state_file = getattr(getattr(server, 'st', None), 'STATE_FILE', None)
-        if (cleared or granted_recipes or synced_story or pending_before != pending_after) and state_file:
+        if (cleared or granted_recipes or synced_story or synced_boundary or pending_before != pending_after) and state_file:
             p.save(state_file, force=True)
-    print('JP compat: story switch %s not pre-granted (Vortex), cleared from save: %s; story recipes granted: %s; story map-event switches synced: %s'
-          % (','.join(STORY_LOCKED), ','.join(cleared) or '-', ','.join(granted_recipes) or '-', ','.join(synced_story) or '-'), flush=True)
+    print('JP compat: story switch %s not pre-granted (Vortex), cleared from save: %s; story recipes granted: %s; story map-event switches synced: %s; story sub boundary switches synced: %s'
+          % (','.join(STORY_LOCKED), ','.join(cleared) or '-', ','.join(granted_recipes) or '-', ','.join(synced_story) or '-', ','.join(synced_boundary) or '-'), flush=True)
 
 
 QUEST_SUB_TAGS = {'hQKAwj18': 'XoPQ5Rs3', 'JG96kr5C': 'mk5fza4r'}
@@ -2815,6 +2821,84 @@ STORY_MAP_EVENT_EVIDENCE_SWITCHES = {
 }
 STORY_MAP_EVENT_PENDING_KEY = 'jp_story_map_event_pending'
 STORY_MAP_EVENT_PENDING_MIN_AGE = 24 * 3600
+
+
+STORY_SUB_BOUNDARY_RULES = (
+# Same-dungeon F_STORY_SUB_MST segment boundaries: grant switch is not held by any
+# mission (dIPkNn61) but gates the next segment. Grant it only after every story
+# mission of the dungeon is cleared and the required switch is already set.
+# (required_switch, grant_switch, required_missions) - derived from mst_decoded,
+# digest/jump (closed-marker) missions are never required anchors.
+    ('10087600', '10087006', ('1410801', '1410802', '1410803', '1410804', '1410805', '1410806', '1410807')),
+    ('10124002', '10124004', ('1610801', '1610802', '1610803', '1610804', '1610805', '1610806')),
+    ('10132002', '10132004', ('1620801', '1620802', '1620803', '1620804', '1620805', '1620806')),
+    ('10143002', '10143004', ('1710801', '1710802', '1710803', '1710804', '1710805', '1710806')),
+    ('10152500', '10152004', ('1810801', '1810802', '1810803', '1810804', '1810805')),
+    ('10203500', '10203003', ('11310701', '11310702', '11310703', '11310704', '11310705')),
+    ('10308003', '10308004', ('11621401', '11621402')),
+    ('10316004', '10316005', ('11710701', '11710702', '11710703', '11710704', '11710705')),
+    ('10324001', '10324002', ('11711501', '11711502', '11711503', '11711504', '11711505')),
+    ('10344002', '10344003', ('11712001', '11712002', '11712003', '11712004', '11712005')),
+    ('10349006', '10349007', ('11712501', '11712502', '11712503', '11712504', '11712505', '11712506')),
+    ('10357002', '10357003', ('11120801',)),
+    ('10364003', '10364004', ('11130701', '11130702', '11130703', '11130704', '11130705')),
+    ('10376001', '10376002', ('11810701', '11810702', '11810703')),
+    ('10384003', '10384004', ('12110701', '12110702', '12110703', '12110704', '12110705')),
+    ('10391002', '10391003', ('12101401', '12101402', '12101403', '12101404', '12101405')),
+    ('10460002', '10460003', ('12200701', '12200702', '12200703', '12200704', '12200705')),
+    ('10540003', '10540004', ('12211401', '12211402', '12211403', '12211404', '12211405')),
+    ('10610002', '10610003', ('12310701', '12310702', '12310703')),
+    ('10760002', '10760003', ('12410801', '12410802', '12410803', '12410804')),
+    ('10830501', '10830502', ('12411501', '12411502', '12411503', '12411504', '12411505')),
+    ('10910004', '10910007', ('12510701', '12510702')),
+    ('10980501', '10980601', ('12511401', '12511402', '12511403', '12511404', '12511405')),
+    ('11060401', '11060501', ('12512001', '12512002', '12512003', '12512004')),
+    ('11130401', '11130601', ('12610701', '12610702', '12610703', '12610704', '12610705')),
+    ('11137501', '11137701', ('12611401', '12611402', '12611403', '12611404', '12611405', '12611406')),
+    ('11146501', '11146601', ('12710701', '12710702', '12710703', '12710704', '12710705')),
+    ('11153501', '11153601', ('12711401', '12711402', '12711403', '12711404', '12711405', '12711406')),
+    ('11160501', '11160502', ('12712101', '12712102', '12712103', '12712104', '12712105')),
+    ('11167501', '11167502', ('12810701', '12810702', '12810703', '12810704', '12810705')),
+    ('11174501', '11174502', ('12811401', '12811402', '12811403', '12811404', '12811405')),
+    ('11181501', '11181502', ('12910701', '12910702', '12910703', '12910704', '12910705')),
+    ('11188501', '11188502', ('12911401', '12911402', '12911403', '12911404', '12911405')),
+    ('11195501', '11195701', ('13010701', '13010702', '13010703', '13010704', '13010705', '13010706', '13010707')),
+    ('11210301', '11210501', ('14011001', '14011002', '14011003')),
+    ('11217301', '11217601', ('14011901', '14011902', '14011903')),
+    ('11224301', '11224401', ('14013101', '14013102', '14013103')),
+    ('11277301', '11279001', ('14017301', '14017302', '14017303')),
+    ('11290101', '11290301', ('14018401', '14018402', '14018403')),
+    ('11299101', '11302001', ('14019301',)),
+    ('11312301', '11313001', ('14020501', '14020502', '14020503')),
+    ('11322301', '11325001', ('14021401', '14021402', '14021403')),
+    ('11347001', '11347002', ('14022901', '14022902', '14022903')),
+    ('11350301', '11350002', ('14023801', '14023802', '14023803')),
+    ('11354301', '11354302', ('14024201', '14024202', '14024203')),
+    ('11358301', '11358302', ('14024601', '14024602', '14024603')),
+    ('11355401', '11355402', ('14024301', '14024302', '14024303', '14024304')),
+    ('11368301', '11368302', ('14025601', '14025602', '14025603')),
+    ('11378201', '11378001', ('14026601', '14026602')),
+    ('11390101', '11390102', ('14027801',)),
+    ('11397101', '11397001', ('14028501',)),
+    ('11400401', '11400402', ('14028801', '14028802', '14028803', '14028804')),
+    ('11410101', '11410001', ('14029801',)),
+    ('11417301', '11417001', ('14030501', '14030502', '14030503')),
+    ('11424201', '11425001', ('14031201', '14031202')),
+    ('11432301', '11433001', ('14031901', '14031902', '14031903')),
+    ('11438401', '11439001', ('14032401', '14032402', '14032403', '14032404')),
+    ('11444401', '11444601', ('14032901', '14032902', '14032903', '14032904', '14032905')),
+    ('11449401', '11450001', ('14033401', '14033402')),
+    ('11455101', '11456001', ('14033901',)),
+    ('11461401', '11462001', ('14034401', '14034402')),
+    ('11506401', '11507001', ('15010501', '15010502', '15010503', '15010504')),
+    ('11512401', '11513001', ('15011001', '15011002', '15011003', '15011004')),
+    ('11518401', '11519001', ('15011501', '15011502', '15011503', '15011504')),
+    ('11524401', '11525101', ('15012001', '15012002', '15012003', '15012004')),
+    ('11530301', '11531101', ('15012501', '15012502', '15012503')),
+    ('11534101', '11535101', ('15012801',)),
+    ('11538401', '11539101', ('15013101', '15013102', '15013103', '15013104')),
+    ('11542401', '11543101', ('15013401', '15013402', '15013403', '15013404')),
+)
 
 
 def _sync_story_map_event_switches(player):
@@ -2929,6 +3013,55 @@ def _sync_story_map_event_switches(player):
     print('JP compat: synced story map-event switch(es) %s' % ','.join(to_enable), flush=True)
     return to_enable
 
+
+def _sync_story_sub_boundary_switches(player):
+    """Grant same-dungeon story-segment boundary switches (e.g. 10376002).
+
+    A rule fires only when every required mission is cleared and the
+    required switch is already set; already-granted rules are skipped
+    without touching dirty, so repeated calls are idempotent.
+    """
+    if player is None or getattr(player, 'mode', None) == 'frozen':
+        return []
+    try:
+        from player_state import switch_position
+    except Exception:
+        return []
+    data = getattr(player, 'data', None)
+    progress = data.get('progress') if isinstance(data, dict) else None
+    cleared_raw = progress.get('cleared_missions') if isinstance(progress, dict) else None
+    cleared = {str(x).strip() for x in cleared_raw} if isinstance(cleared_raw, (list, tuple, set, frozenset)) else set()
+    if not cleared:
+        return []
+    try:
+        current = player.switches
+    except Exception:
+        current = {}
+    snapshot = set()
+    if isinstance(current, dict):
+        for stype, indices in current.items():
+            for idx in indices or ():
+                try:
+                    snapshot.add((str(stype), int(idx)))
+                except (TypeError, ValueError):
+                    continue
+    to_enable = []
+    for req, grant, missions in STORY_SUB_BOUNDARY_RULES:
+        grant_pos = switch_position(grant)
+        if grant_pos is None or (str(grant_pos[0]), int(grant_pos[1])) in snapshot:
+            continue
+        req_pos = switch_position(req)
+        if req_pos is None or (str(req_pos[0]), int(req_pos[1])) not in snapshot:
+            continue
+        if not all(str(m) in cleared for m in missions):
+            continue
+        to_enable.append(grant)
+    if not to_enable:
+        return []
+    if not _set_player_switches(player, to_enable):
+        return []
+    print('JP compat: synced story sub boundary switch(es) %s' % ','.join(to_enable), flush=True)
+    return to_enable
 
 def quest_rows(player):
     saved = ((getattr(player, 'data', None) or {}).get('exvius_map') or {}).get('quests') or {}
@@ -10390,29 +10523,69 @@ def backfill_cleared_mission_switches(player) -> int:
     if player is None or getattr(player, 'mode', '') == 'frozen':
         return 0
     import player_state as ps
-    cleared = (player.data.get('progress') or {}).get('cleared_missions') or ()
+    progress = player.data.get('progress')
+    if not isinstance(progress, dict):
+        return 0
+    if not isinstance(progress.get('switches'), dict):
+        progress['switches'] = {}
+    cleared = progress.get('cleared_missions') or ()
     if not cleared:
         return 0
-    mst_dir = getattr(ps, 'MST_DIR', '')
-    existing = player.switches.get('101') or set()
-    sig = (len(cleared), str(cleared[-1]), len(existing), mst_dir)
-    if getattr(player, '_v021_clear_sw_sig', None) == sig:
+    if isinstance(cleared, (set, frozenset)):
+        cleared_seq = sorted(str(x) for x in cleared)
+    else:
+        cleared_seq = list(cleared)
+    if not cleared_seq:
         return 0
+    mst_dir = getattr(ps, 'MST_DIR', '')
     added = 0
-    for mid in cleared:
-        sw = ps.mission_open_switch(str(mid))
-        if not sw:
-            continue
-        for raw in str(sw).split(','):
-            sid = raw.strip()
-            if not sid:
+    # Mission-open (type 101) backfill runs first so story-sub boundary
+    # rules that require a mission-open switch can fire in the same pass.
+    # Signature cache: re-evaluates only when cleared_missions shape or
+    # the type-101 switch count changes.
+    try:
+        switches = getattr(player, 'switches', None)
+        existing = (switches.get('101') or set()) if isinstance(switches, dict) else set()
+    except Exception:
+        existing = set()
+    sig = (len(cleared_seq), str(cleared_seq[-1]), len(existing), mst_dir)
+    if getattr(player, '_v021_clear_sw_sig', None) != sig:
+        for mid in cleared_seq:
+            sw = ps.mission_open_switch(str(mid))
+            if not sw:
                 continue
-            pos = ps.switch_position(sid)
-            if pos and str(pos[0]) == '101' and int(pos[1]) not in existing:
-                player.grant_switch('101', int(pos[1]))
-                existing = player.switches.get('101') or set()
-                added += 1
-    player._v021_clear_sw_sig = (len(cleared), str(cleared[-1]), len(existing), mst_dir)
+            for raw in str(sw).split(','):
+                sid = raw.strip()
+                if not sid:
+                    continue
+                pos = ps.switch_position(sid)
+                if pos and str(pos[0]) == '101' and int(pos[1]) not in existing:
+                    player.grant_switch('101', int(pos[1]))
+                    added += 1
+                    try:
+                        switches = getattr(player, 'switches', None)
+                        existing = (switches.get('101') or set()) if isinstance(switches, dict) else set()
+                    except Exception:
+                        existing = set()
+        player._v021_clear_sw_sig = (len(cleared_seq), str(cleared_seq[-1]), len(existing), mst_dir)
+    # Story-segment boundary grants run on login/load and on every
+    # serve_switches response even when cleared_missions is unchanged.
+    try:
+        switches = getattr(player, 'switches', None)
+        sw100 = frozenset(switches.get('100') or ()) if isinstance(switches, dict) else frozenset()
+        sw101 = frozenset(switches.get('101') or ()) if isinstance(switches, dict) else frozenset()
+        cleared_fs = frozenset(str(x).strip() for x in cleared)
+        bsig = (cleared_fs, sw100, sw101, mst_dir)
+        if getattr(player, '_jp_story_sub_boundary_sig', None) != bsig:
+            added += len(_sync_story_sub_boundary_switches(player))
+            switches_after = getattr(player, 'switches', None)
+            sw100_after = (frozenset(switches_after.get('100') or ())
+                           if isinstance(switches_after, dict) else frozenset())
+            sw101_after = (frozenset(switches_after.get('101') or ())
+                           if isinstance(switches_after, dict) else frozenset())
+            player._jp_story_sub_boundary_sig = (cleared_fs, sw100_after, sw101_after, mst_dir)
+    except Exception as exc:
+        print('JP compat: story sub boundary switch sync skipped (%r)' % (exc,), flush=True)
     if added:
         player.dirty = True
     return added

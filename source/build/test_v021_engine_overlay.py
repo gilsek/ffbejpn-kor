@@ -5666,6 +5666,221 @@ class TestStoryMapEventSwitchSync(unittest.TestCase):
         self.assertEqual(saves, [('dummy-state.json', True)])
 
 
+class TestStorySubBoundarySwitches(unittest.TestCase):
+    def _on(self, p, sid):
+        pos = ps.switch_position(sid)
+        self.assertIsNotNone(pos, sid)
+        return pos[1] in p.switches.get(str(pos[0]), set())
+
+    def _grant(self, p, sid):
+        pos = ps.switch_position(sid)
+        self.assertIsNotNone(pos, sid)
+        p.grant_switch(str(pos[0]), int(pos[1]))
+
+    def _player(self, cleared, granted=()):
+        p = _fresh_player()
+        p.data['progress']['cleared_missions'] = list(cleared)
+        for sid in granted:
+            self._grant(p, sid)
+        return p
+
+    def test_01_season2_boundary_grant_and_idempotent(self):
+        p = self._player(['11810701', '11810702', '11810703'], ['10376001'])
+        self.assertEqual(ps.switch_position('10376002'), ('100', 1216))
+        self.assertEqual(jp_compat._sync_story_sub_boundary_switches(p), ['10376002'])
+        self.assertTrue(self._on(p, '10376002'))
+        self.assertTrue(p.dirty)
+        p.dirty = False
+        self.assertEqual(jp_compat._sync_story_sub_boundary_switches(p), [])
+        self.assertFalse(p.dirty)
+        jp_compat.backfill_cleared_mission_switches(p)  # settle mission-open grants
+        p.dirty = False
+        self.assertEqual(jp_compat.backfill_cleared_mission_switches(p), 0)
+        self.assertFalse(p.dirty)
+
+    def test_02_no_early_grant_partial_or_missing_req(self):
+        p = self._player(['11810701', '11810702'], ['10376001'])
+        self.assertEqual(jp_compat._sync_story_sub_boundary_switches(p), [])
+        self.assertFalse(self._on(p, '10376002'))
+        p2 = self._player(['11810701', '11810702', '11810703'])
+        self.assertEqual(jp_compat._sync_story_sub_boundary_switches(p2), [])
+        self.assertFalse(self._on(p2, '10376002'))
+        p3 = self._player([])
+        self.assertEqual(jp_compat._sync_story_sub_boundary_switches(p3), [])
+        self.assertFalse(self._on(p3, '10376002'))
+
+    def test_03_season4_part1_boundary(self):
+        self.assertEqual(ps.switch_position('11354302'), ('100', 2106))
+        p = self._player(['14024201', '14024202', '14024203'], ['11354301'])
+        self.assertEqual(jp_compat._sync_story_sub_boundary_switches(p), ['11354302'])
+        self.assertTrue(self._on(p, '11354302'))
+        p2 = self._player(['14024201', '14024202'], ['11354301'])
+        self.assertEqual(jp_compat._sync_story_sub_boundary_switches(p2), [])
+        self.assertFalse(self._on(p2, '11354302'))
+
+    def test_04_digest_jump_missions_alone_never_grant(self):
+        p = self._player(['13910101', '13970101'], ['11354301', '11378201'])
+        self.assertEqual(jp_compat._sync_story_sub_boundary_switches(p), [])
+        self.assertFalse(self._on(p, '11354302'))
+        self.assertFalse(self._on(p, '11378001'))
+
+    def test_05_no_chain_runaway_to_next_dungeon(self):
+        p = self._player(['11810701', '11810702', '11810703'], ['10376001'])
+        self.assertEqual(jp_compat._sync_story_sub_boundary_switches(p), ['10376002'])
+        self.assertTrue(self._on(p, '10376002'))
+        self.assertFalse(self._on(p, '10377400'))
+        p2 = self._player(['14024201', '14024202', '14024203'], ['11354301'])
+        self.assertEqual(jp_compat._sync_story_sub_boundary_switches(p2), ['11354302'])
+        self.assertFalse(self._on(p2, '11378001'))
+
+    def test_06_all_rules_have_switch_positions_and_no_digest_anchors(self):
+        rules = jp_compat.STORY_SUB_BOUNDARY_RULES
+        self.assertEqual(len(rules), 69)
+        by_grant = {}
+        for req, grant, missions in rules:
+            self.assertIsNotNone(ps.switch_position(req), req)
+            self.assertIsNotNone(ps.switch_position(grant), grant)
+            self.assertIsInstance(missions, tuple)
+            self.assertGreaterEqual(len(missions), 1)
+            self.assertTrue(all(isinstance(m, str) and m.isdigit() and len(m) >= 6 for m in missions))
+            self.assertTrue(missions)
+            self.assertNotIn('13910101', missions)
+            self.assertNotIn('13970101', missions)
+            by_grant[grant] = (req, tuple(missions))
+        self.assertEqual(by_grant['10376002'], ('10376001', ('11810701', '11810702', '11810703')))
+        self.assertEqual(by_grant['11354302'], ('11354301', ('14024201', '14024202', '14024203')))
+        self.assertEqual(by_grant['11378001'], ('11378201', ('14026601', '14026602')))
+        self.assertEqual(ps.switch_position('11378001'), ('100', 2163))
+
+    def test_08_all_69_rules_fire_and_idempotent(self):
+        rules = jp_compat.STORY_SUB_BOUNDARY_RULES
+        self.assertEqual(len(rules), 69)
+        for req, grant, missions in rules:
+            self.assertIsInstance(missions, tuple)
+            p = self._player(list(missions), [req])
+            self.assertEqual(
+                jp_compat._sync_story_sub_boundary_switches(p), [grant],
+                f'rule {req}->{grant} did not fire')
+            self.assertTrue(self._on(p, grant), f'grant {grant} bit not set')
+            p.dirty = False
+            self.assertEqual(
+                jp_compat._sync_story_sub_boundary_switches(p), [],
+                f'rule {req}->{grant} not idempotent')
+            self.assertFalse(p.dirty)
+
+    def test_09_no_req_mission_requires_own_or_any_grant_switch(self):
+        import os
+        import re
+        master = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            'out', 'jp_offline', 'engine', 'static', 'mst_decoded',
+            'F_MISSION_MST.ndjson')
+        if not os.path.exists(master):
+            self.skipTest('F_MISSION_MST.ndjson not present')
+        req_switches = {}
+        with open(master, encoding='utf-8', errors='replace') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                row = json.loads(line)
+                req_switches[str(row.get('qo3PECw6'))] = {
+                    t for t in re.split(r'[^0-9A-Za-z]+', str(row.get('juA0Z4m7') or '')) if t}
+        all_grants = {grant for _req, grant, _ms in jp_compat.STORY_SUB_BOUNDARY_RULES}
+        for _req, grant, missions in jp_compat.STORY_SUB_BOUNDARY_RULES:
+            self.assertIsInstance(missions, tuple)
+            for mid in missions:
+                self.assertIn(mid, req_switches, f'req mission {mid} missing from master')
+                self.assertNotIn(
+                    grant, req_switches[mid],
+                    f'mission {mid} requires its own grant switch {grant} (deadlock)')
+                self.assertTrue(
+                    req_switches[mid].isdisjoint(all_grants),
+                    f'mission {mid} requires a boundary grant switch '
+                    f'{sorted(req_switches[mid] & all_grants)}')
+
+    def test_07_backfill_and_serve_switches_grant_existing_save(self):
+        p = self._player(['11810701', '11810702', '11810703'], ['10376001'])
+        p.dirty = False
+        self.assertGreaterEqual(jp_compat.backfill_cleared_mission_switches(p), 1)
+        self.assertTrue(self._on(p, '10376002'))
+        self.assertTrue(p.dirty)
+        p.dirty = False
+        self.assertEqual(jp_compat.backfill_cleared_mission_switches(p), 0)
+        self.assertFalse(p.dirty)
+        p2 = self._player(['14024201', '14024202', '14024203'], ['11354301'])
+        self.assertIs(p2, fp.State.player)
+        self.assertIs(p2, fs.State.player)
+        self.assertIs(p2, cs.State.player)
+        fp.serve_switches({'8J1R5PXG': []}, 'story-sub-boundary-test')
+        self.assertTrue(self._on(p2, '11354302'))
+        from ffbe_config import SWITCH_BITS_FIELD, SWITCH_TYPE_FIELD
+        out = fp.serve_switches({'8J1R5PXG': []}, '75fYdNxq')
+        rows = out.get('8J1R5PXG') or []
+        pos100 = ps.switch_position('11354302')
+        self.assertIsNotNone(pos100)
+        row100 = next(
+            (r for r in rows if str(r.get(SWITCH_TYPE_FIELD)) == str(pos100[0])), None)
+        self.assertIsNotNone(row100)
+        bits_hex = row100[SWITCH_BITS_FIELD]
+        idx = int(pos100[1])
+        self.assertTrue(
+            (int(bits_hex[idx // 4], 16) >> (3 - (idx % 4))) & 1,
+            '11354302 bit not set in served 100 container')
+
+    def test_10_type101_req_rule_backfill_single_pass(self):
+        p = self._player(
+            ['1410801', '1410802', '1410803', '1410804', '1410805', '1410806', '1410807'])
+        self.assertEqual(ps.switch_position('10087600'), ('101', 517))
+        self.assertEqual(ps.switch_position('10087006'), ('100', 233))
+        self.assertFalse(self._on(p, '10087600'))
+        self.assertFalse(self._on(p, '10087006'))
+        added = jp_compat.backfill_cleared_mission_switches(p)
+        self.assertGreaterEqual(added, 2)
+        self.assertTrue(self._on(p, '10087600'))
+        self.assertTrue(self._on(p, '10087006'))
+        self.assertTrue(p.dirty)
+
+    def test_11_same_length_sw100_swap_invalidates_bsig(self):
+        p = self._player(['11810701', '11810702', '11810703'], ['11354301'])
+        self.assertEqual(ps.switch_position('11354301'), ('100', 2096))
+        jp_compat.backfill_cleared_mission_switches(p)
+        self.assertFalse(self._on(p, '10376002'))
+        p.switches['100'].discard(2096)
+        self._grant(p, '10376001')
+        self.assertEqual(len(p.switches.get('100') or ()), 1)
+        added = jp_compat.backfill_cleared_mission_switches(p)
+        self.assertGreaterEqual(added, 1)
+        self.assertTrue(self._on(p, '10376002'))
+
+    def test_12_cleared_missions_set_supported(self):
+        p = self._player(['11810701', '11810702', '11810703'], ['10376001'])
+        p.data['progress']['cleared_missions'] = {
+            '11810701', '11810702', '11810703'}
+        added = jp_compat.backfill_cleared_mission_switches(p)
+        self.assertGreaterEqual(added, 1)
+        self.assertTrue(self._on(p, '10376002'))
+        self.assertTrue(p.dirty)
+
+    def test_13_frozenset_cleared_and_missing_switches_safe(self):
+        p = self._player([], ['10376001'])
+        p.data['progress']['cleared_missions'] = frozenset(
+            {'11810701', '11810702', '11810703'})
+        added = jp_compat.backfill_cleared_mission_switches(p)
+        self.assertGreaterEqual(added, 1)
+        self.assertTrue(self._on(p, '10376002'))
+
+        p2 = self._player(['11810701', '11810702', '11810703'], ['10376001'])
+        p2.data['progress']['switches'] = None
+        jp_compat.backfill_cleared_mission_switches(p2)
+        self.assertIsInstance(p2.data['progress']['switches'], dict)
+
+        p3 = self._player(['11810701', '11810702', '11810703'], ['10376001'])
+        p3.data['progress'].pop('switches', None)
+        jp_compat.backfill_cleared_mission_switches(p3)
+        self.assertIsInstance(p3.data['progress']['switches'], dict)
+
+
 class TestPushedMissionEndSwitchGate(unittest.TestCase):
     def _on(self, p, sid):
         pos = ps.switch_position(sid)

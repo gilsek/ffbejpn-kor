@@ -65,6 +65,11 @@
     "kind": "replace"
   },
   {
+    "handler": "crash_guard_monster_reserve_special",
+    "symbol": "_ZN11MonsterUnit20reserveSpecialActionEi",
+    "kind": "replace"
+  },
+  {
     "handler": "crash_guard_bc_permit_bs",
     "symbol": "_ZN15BattleCharacter18isPermitBraveShiftEv",
     "kind": "replace"

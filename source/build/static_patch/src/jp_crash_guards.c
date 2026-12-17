@@ -311,6 +311,46 @@ int exvkr_h_crash_guard_monster_entry_group(exvkr_ctx *c) {
   return 0;
 }
 
+int exvkr_h_crash_guard_monster_reserve_special(exvkr_ctx *c) {
+  if ((uintptr_t)c->x[0] < 0x10000u) {
+    c->x[0] = 0;
+    return 1;
+  }
+  int32_t skill_id = (int32_t)(uint32_t)c->x[1];
+  static void *(*fn_shared)(void);
+  static void *(*fn_obj_for_key)(void *, long);
+  static int resolved;
+  int state = __atomic_load_n(&resolved, __ATOMIC_ACQUIRE);
+  if (state != 2) {
+    int expected = 0;
+    if (__atomic_compare_exchange_n(&resolved, &expected, 1, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+      void *s1 = exvkr_sym("_ZN19MonsterSkillMstList6sharedEv");
+      void *s2 = exvkr_sym("_ZN7cocos2d12__Dictionary12objectForKeyEl");
+      if (s1 && s2) {
+        __atomic_store_n(&fn_shared, (void *(*)(void))s1, __ATOMIC_RELAXED);
+        __atomic_store_n(&fn_obj_for_key, (void *(*)(void *, long))s2, __ATOMIC_RELAXED);
+        __atomic_store_n(&resolved, 2, __ATOMIC_RELEASE);
+      } else {
+        __atomic_store_n(&resolved, 0, __ATOMIC_RELEASE);
+        return 0;
+      }
+    } else if (expected != 2) {
+      return 0;
+    }
+  }
+  void *(*shared_fn)(void) = __atomic_load_n(&fn_shared, __ATOMIC_RELAXED);
+  void *(*obj_fn)(void *, long) = __atomic_load_n(&fn_obj_for_key, __ATOMIC_RELAXED);
+  if (!shared_fn || !obj_fn) return 0;
+  void *list = shared_fn();
+  if ((uintptr_t)list < 0x10000u || !obj_fn(list, (long)skill_id)) {
+    EXVKR_LOG("CRASH_GUARD monster_reserve_special skipped missing skill_id=%d self=%p",
+              (int)skill_id, (void *)(uintptr_t)c->x[0]);
+    c->x[0] = 0; /* void fn: replace-hook skip convention */
+    return 1;
+  }
+  return 0;
+}
+
 #if defined(__APPLE__)
 #define BC_UNIT_INFO_OFF 0x1140u
 #define CG_VTBL_LO       0x11fce20u

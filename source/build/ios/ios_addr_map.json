@@ -1,7 +1,7 @@
 {
   "summary": {
     "android_only": 5,
-    "verified": 274,
+    "verified": 276,
     "high": 91,
     "skip_ios": 15,
     "low": 12,
@@ -1153,6 +1153,22 @@
       "src": [
         "jp_morale.c"
       ]
+    },
+    "_ZN11MonsterUnit20reserveSpecialActionEi": {
+      "status": "verified",
+      "reason": "verified MonsterUnit::reserveSpecialAction(int) iOS mirror of Android 0x131b838: alloc 0x270 BattleUnitSkill, retain, str xzr [x19,#0x318], MonsterSkillMstList::shared(0x10075b4b8) + objectForKey(sxtw w20), BattleUtils::setSkillParams(0x1009cb0d8), then getter 0x100037a5c ldr w0,[x0,#0x168] (Android inline crash load game+0x131b8fc, no NULL check); vtable slots 0x1013ba6f8/0x1013e4718",
+      "android_elf": "0x131b838",
+      "ios_va": "0x10089b0a8",
+      "ios_off": "0x89b0a8",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_monster_reserve_special",
+          "replace"
+        ]
+      ],
+      "src": [],
+      "ios_expect": "0xa9ba6ffc"
     },
     "_ZN11RmEventInfo6sharedEv": {
       "status": "verified",
@@ -3605,6 +3621,18 @@
       "src": [
         "jp_qol.c"
       ]
+    },
+    "_ZN19MonsterSkillMstList6sharedEv": {
+      "status": "verified",
+      "reason": "verified MonsterSkillMstList::shared() singleton (guard 0x10157b8d8, storage 0x10157b898, vtable 0x10139e0d0) called at MonsterUnit::reserveSpecialAction+0x44 before objectForKey(long)",
+      "android_elf": "0x1c66a38",
+      "ios_va": "0x10075b4b8",
+      "ios_off": "0x75b4b8",
+      "sites": [],
+      "src": [
+        "jp_crash_guards.c"
+      ],
+      "ios_expect": "0xa9be4ff4"
     },
     "_ZN19NVShopItemListSceneC1Eii": {
       "status": "verified",

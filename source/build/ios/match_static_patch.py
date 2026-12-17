@@ -176,6 +176,8 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN15BattleCharacter15setLimitBurstIDEii': {'ios_va': 0x1008f8580, 'reason': 'verified BattleCharacter::setLimitBurstID(int, int) via not found LimitBurstMst Id log 0x10fd4cd ([x19,#0x1110/#0x1118])'},
     '_ZN15BattleCharacter23reserveLimitBurstActionEib': {'ios_va': 0x1008fee18, 'reason': 'verified BattleCharacter::reserveLimitBurstAction(int, bool) from v0.1.18-hotfix4 iOS crash game+0x8fee9c ([x19,#0x1110/#0x1118])'},
     '_ZN12MonsterParty17entryMonsterGroupEib': {'ios_va': 0x100443670, 'reason': 'verified MonsterParty::entryMonsterGroup(int, bool) via group_id: log string 0x10d2548'},
+    '_ZN11MonsterUnit20reserveSpecialActionEi': {'ios_va': 0x10089b0a8, 'ios_expect': 0xa9ba6ffc, 'reason': 'verified MonsterUnit::reserveSpecialAction(int) iOS mirror of Android 0x131b838: alloc 0x270 BattleUnitSkill, retain, str xzr [x19,#0x318], MonsterSkillMstList::shared(0x10075b4b8) + objectForKey(sxtw w20), BattleUtils::setSkillParams(0x1009cb0d8), then getter 0x100037a5c ldr w0,[x0,#0x168] (Android inline crash load game+0x131b8fc, no NULL check); vtable slots 0x1013ba6f8/0x1013e4718'},
+    '_ZN19MonsterSkillMstList6sharedEv': {'ios_va': 0x10075b4b8, 'ios_expect': 0xa9be4ff4, 'reason': 'verified MonsterSkillMstList::shared() singleton (guard 0x10157b8d8, storage 0x10157b898, vtable 0x10139e0d0) called at MonsterUnit::reserveSpecialAction+0x44 before objectForKey(long)'},
     '_ZN18BattleGroupMstList6sharedEv': {'ios_va': 0x1005199f4, 'reason': 'verified BattleGroupMstList::shared() called at MonsterParty::entryMonsterGroup+0x24'},
     '_ZN7cocos2d12__Dictionary12objectForKeyEl': {'ios_va': 0x100cb874c, 'reason': 'verified cocos2d::__Dictionary::objectForKey(long) called at MonsterParty::entryMonsterGroup+0x2c'},
     '_ZN15BattleCharacter18isPermitBraveShiftEv': {'ios_va': 0x100900738, 'reason': 'verified BattleCharacter::isPermitBraveShift() from v0.1.18-hotfix4 iOS crash game+0x900768 ([x19,#0x1140] -> vtable+0x548)'},
@@ -777,7 +779,7 @@ def collect_targets(dynsym, addr_to_syms):
         t_joined = re.sub(r'"\s+"', '', t_joined)
         for m in re.finditer(r'"((?:_Z|cri(?=[A-Z])|Java_)[A-Za-z0-9_]+)"', t_joined):
             s = m.group(1)
-            if s != '_Znwm':
+            if s != '_Znwm' and p.name not in src_syms[s]:
                 src_syms[s].append(p.name)
         for m in re.finditer(r'#define\s+\w+_SYM\s+"(_Z[^"]+)"', t_clean):
             s = m.group(1)
