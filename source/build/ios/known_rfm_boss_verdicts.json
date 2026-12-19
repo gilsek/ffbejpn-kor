@@ -1,0 +1,398 @@
+[
+ {
+  "android_mangled": "CriFileLoader_getTexture_wrapper (unexported sub_0x15a2794)",
+  "ios_va": "0x10007bd2c",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일: ldr x0,[x0]; ldrsb w8,[x1,#0x17]; ldr x9,[x1]; csel x1,x9,x1,lt; ldr x8,[x0]; ldr x2,[x8,#0x30]; br x2 (Android 0x15a2794은 __ndk1 비트검사 tst/ldrb + [x1,#0x10])",
+   "직후 0x10007bd4c의 b 0x1000a16c8(plist 2-string), 0x10007bd54의 b 0x1000a1710과 분리되어 vtable+0x30 Texture2D 로더임이 확정",
+   "호출처 0x100398410/0x100226050에서 getAnimeImgFile(.png) 결과를 받아 EdgeAnime::init(Texture2D*)로 직접 전달"
+  ]
+ },
+ {
+  "android_mangled": "CriFileLoader_getCsvArray_wrapper (unexported sub_0x15a27c4)",
+  "ios_va": "0x10007bd5c",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일: ldr x0,[x0]; b 0x1000a1864 (8바이트 thunk, Android 0x15a27c4 = ldr x0,[x0]; b 0x15dda28)",
+   "함수 경계 확인: 0x10007bd64부터 새 prologue(sub sp,#0x20)로 다른 함수",
+   "호출처 0x100398444(getAnimeCggFile .csv) / 0x1003984d0(getAnimeCgsFile .csv) 결과 __Array*를 cggWithArray/cgsWithArray로 전달"
+  ]
+ },
+ {
+  "android_mangled": "CriFileLoader_sync_wrapper (unexported sub_0x15a2758)",
+  "ios_va": "0x10007bcf8",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일: ldr x0,[x0]; b 0x1000a0c94 (PR_OFF_LOADER_SYNC, 기존 verified) — 8바이트 thunk, Android 0x15a2758 = ldr x0,[x0]; b 0x15dc894",
+   "호출처 0x1003979c8 (ReadyForMissionScene::loadFiles)에서 PR_OFF_MGR_GET 직후, Android 0x019a25c8 -> 0x019a25d0 순서와 일치",
+   "전후 함수(0x10007bc80 bindCpk, 0x10007bd00 vtable+0x10, 0x10007bd2c getTexture)와 구분됨"
+  ]
+ },
+ {
+  "android_mangled": "_ZN13EdgeAnimeList6sharedEv",
+  "ios_va": "0x1005dd3f4",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "가드 싱글톤: ldarb 0x10156f618 / obj 0x10156f5e0 / 0x100f45ff0(__cxa_guard_acquire 계열)",
+   "ctor 0x1005dd4bc가 vtable 0x101343080 저장 + 0x38 __Array를 +0x28에 할당, vtable base 0x101343070의 typeinfo name = \"13EdgeAnimeList\"",
+   "호출처 0x100398364/0x10039860c/0x10001ae6c — 양쪽 drawBossAnimation의 removeAllAnime/action 직전 위치와 일치"
+  ]
+ },
+ {
+  "android_mangled": "_ZN13EdgeAnimeList8addAnimeEP9EdgeAnime",
+  "ios_va": "0x1005dd568",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일(8B): ldr x0,[x0,#0x28]; b __Array::addObject(0x100d62704), 다음 함수 0x1005dd570부터 새 prologue",
+   "호출처 0x100398614/0x100226254에서 setZorder 직후 + EdgeAnimeList::shared 재호출 뒤 (Android와 동일 순서)",
+   "removeAnime(ptr) 0x1005dd658 / removeAllAnime 0x1005dd5f4와 본문이 다름"
+  ]
+ },
+ {
+  "android_mangled": "_ZN13EdgeAnimeList11removeAnimeEP9EdgeAnime",
+  "ios_va": "0x1005dd658",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일(20B): cbz x1; ldr x0,[x0,#0x28]; mov w2,#1; b __Array::removeObject(0x100d62848); ret — 0x1005dd66c부터 removeAnime(int)",
+   "전체 60개 호출처(UI/Battle) — Android와 동일하게 광범위 사용",
+   "removeAllAnime(0x1005dd5f4)는 루프+removeAllObjects로 본문 상이"
+  ]
+ },
+ {
+  "android_mangled": "_ZN13EdgeAnimeList14removeAllAnimeEv",
+  "ios_va": "0x1005dd5f4",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 대응: [x0,#0x28] __Array -> +0x30 vector -> 개수/데이터 순회하며 0x100117cac 호출 후 b __Array::removeAllObjects(0x100d62864); 필드 오프셋 0x28/0x30/0x10 Android와 완전 동일",
+   "호출처 0x100398368/0x100225fa8 — 두 drawBossAnimation에서 EdgeAnimeList::shared 직후",
+   "다음 함수 0x1005dd658(removeAnime ptr)로 경계 확인"
+  ]
+ },
+ {
+  "android_mangled": "_ZN13EdgeAnimeList6actionEf",
+  "ios_va": "0x1005dd6f4",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문: new(0x38) -> __Array ctor(0x100d62604) -> autorelease -> 0x100118134(EdgeAnime::action) / 0x1001185f8(getIsEnable) / setIsVisible(0x10011771c) -> addObject — Android 0x15c54dc의 호출 구성과 동일",
+   "호출처가 정확히 2개: 0x10001ae74(BaseScene::update), 0x10067127c — Android의 2개 호출처와 일치",
+   "직전 0x1005dd5f4(removeAllAnime) / 직후 0x1005dd66c(removeAnime int) 사이"
+  ]
+ },
+ {
+  "android_mangled": "_ZN12EdgeAnimeCgg12cggWithArrayEPN7cocos2d7__ArrayEb",
+  "ios_va": "0x100080070",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문: new(0x68) -> EdgeAnimeCgg::ctor(0x10007ff58) -> EdgeAnimeCgg::read(__Array*,bool)(0x1000800d0, 기존 verified) -> 반환; Android 0x015c458c(96B)와 동일 구조",
+   "호출처 0x100398464/0x1002260a4에서 getAnimeCggFile(.csv) __Array*를 인자로 받음",
+   "직후 0x1000800bc부터 예외 경로(별도 함수)"
+  ]
+ },
+ {
+  "android_mangled": "_ZN12EdgeAnimeCgs12cgsWithArrayEPN7cocos2d7__ArrayEb",
+  "ios_va": "0x10070c01c",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문: new(0x78) -> EdgeAnimeCgs::ctor(0x10070bee0) -> EdgeAnimeCgs::read(0x10070c07c, 기존 verified) -> 반환; Android 0x015c4e64(96B)와 동일 구조",
+   "호출처 0x1003984f0/0x100226130에서 getAnimeCgsFile(monster_idle_cgs_ .csv) __Array* 전달",
+   "직후 0x10070c068부터 예외 경로"
+  ]
+ },
+ {
+  "android_mangled": "_ZN9EdgeAnimeC1Ev",
+  "ios_va": "0x10011720c",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "0x10011720c = b 0x1001172a4 (4바이트 C1 스텁). 호출처 0x100398478/0x1002260b8이 new(0x3b0) 직후 이 주소를 호출",
+   "0x1001172a4 본문: Node::Node(0x100ce8ff4) -> vtable 0x101231058(_ZTV9EdgeAnime 주소점) 저장 -> __Dictionary 0x40 x2 / __Array 0x38 x2 생성 -> scale 1.0 @0x2b8, visible=1 @0x32c 등 24개 필드가 Android 0x15c6298 ctor 필드의 정확한 -0x48 시프트",
+   "0x100117210은 3인자 setActiveCgs(int,bool,int)로 별개"
+  ]
+ },
+ {
+  "android_mangled": "_ZN9EdgeAnime10setIsFlipXEb",
+  "ios_va": "0x100118588",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일: strb w1,[x0,#0x308]; ret (Android 0x15c7d74: strb [x0,#0x350] — -0x48 시프트)",
+   "인접 필드 확증: setCggSprite(0x100117af8)가 [x19,#0x308]/[x19,#0x309] 쌍을 ldrb, getIsFlipX 0x100118580이 [x0,#0x308]",
+   "호출처 0x1003984b0/0x1002260f0 (getReverseFlg 0x1000982c0 직후), w1=1"
+  ]
+ },
+ {
+  "android_mangled": "_ZN9EdgeAnime6addCgsEiP12EdgeAnimeCgsi",
+  "ios_va": "0x100117814",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 대응: [x0,#0x2e0] __Dictionary::setObject(0x100cb9194)(key=id) -> setAfterMode(0x10070c284) -> Ref::release(0x100d5376c) -> count(0x100cb8324)==1이면 setActiveCgs(0x100117210)로 tail; Android 0x15c6948의 [x0,#0x328]/0x340/0x3ec/0x30c/0x3e0/0x358/0x398/0x3f0/0x3cc와 -0x48 대응",
+   "호출처 0x100398504/0x100226144 (anime,1,cgs,0)",
+   "직후 0x100117898 = setActiveCgs(int,int)로 경계 확인"
+  ]
+ },
+ {
+  "android_mangled": "_ZN9EdgeAnime11setPositionEff",
+  "ios_va": "0x100118104",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일: str s0,[x0,#0x2b0]; str s1,[x0,#0x2b4]; ret (Android 0x15c7838: 0x2f8/0x2fc — -0x48 시프트)",
+   "vtable 확인: _ZTV9EdgeAnime 주소점 0x101231058 + 0xc8 == 0x100118104 (Android _ZTV9EdgeAnime 동일 슬롯)",
+   "직접 bl 호출 0개(가상 호출 전용) + 0x1003985b4의 [x8,#0xc8] blr 호출처와 일치"
+  ]
+ },
+ {
+  "android_mangled": "_ZN9EdgeAnime12setActiveCgsEii",
+  "ios_va": "0x100117898",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문: mov w2,#0; mov w3,#0; b 0x100117210 (3인자 setActiveCgs 위임) — Android 0x015c69f8(96B)도 동일 필드 갱신을 수행하는 동일 함수",
+   "호출처 0x1003985c4/0x100226204 (anime,1,0) — addCgs 직후",
+   "직전 0x100117814(addCgs) / 직후 0x1001178a4(existCgs, [x0,#0x2e0] objectForKey)로 경계 확인"
+  ]
+ },
+ {
+  "android_mangled": "_ZN9EdgeAnime8setScaleEf",
+  "ios_va": "0x10011811c",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일: str s0,[x0,#0x2b8]; str s0,[x0,#0x2bc]; ret (Android 0x15c7850: 0x300/0x304 — -0x48)",
+   "vtable 확인: 주소점 0x101231058 + 0x80 == 0x10011811c (Android 동일 슬롯), +0x90 == 0x100118128(setScale f,f)",
+   "0x1003985f0-0x1003985fc의 [x9,#0x80] blr 호출처(scale/100 후 호출)와 일치"
+  ]
+ },
+ {
+  "android_mangled": "_ZN9EdgeAnime9setZorderEi",
+  "ios_va": "0x100118590",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일: ldr w8,[x0,#0x314]; cmp; str w1,[x0,#0x314]; strb #1,[x0,#0x341] (Android 0x15c7d94: 0x35c/0x389 — -0x48)",
+   "호출처 0x100398608/0x100226248 (w1=#0xa) — EdgeAnimeList::addAnime 직전",
+   "직후 0x1001185ac = getZorder([x0,#0x314])로 경계 확인"
+  ]
+ },
+ {
+  "android_mangled": "_ZN9EdgeAnime12setIsVisibleEb",
+  "ios_va": "0x10011771c",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일: strb w1,[x0,#0x32c]; ret (Android 0x15c67a4: strb [x0,#0x374] — -0x48)",
+   "ctor 0x100117364와 init 0x1001176e4가 같은 +0x32c에 1을 저장",
+   "호출처 0x1005dd768 (EdgeAnimeList::action 내부, getIsEnable()==0일 때)"
+  ]
+ },
+ {
+  "android_mangled": "_ZTV9EdgeAnime",
+  "ios_va": "0x101231048",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "0x101231048: offtop=0, +8 = typeinfo 0x1012315b0 -> name \"9EdgeAnime\", 주소점 0x101231058 (ctor 0x1001172bc가 저장하는 값과 일치)",
+   "슬롯 검증: +0x80 = 0x10011811c(setScale), +0x90 = 0x100118128(setScale f,f), +0xc8 = 0x100118104(setPosition) — Android _ZTV9EdgeAnime 슬롯과 동일",
+   "Mach-O 바이너리는 stripped(심볼 2830개 전부 import)이므로 심볼명 대조는 불가하나 vtable 구조·RTTI로 확정"
+  ]
+ },
+ {
+  "android_mangled": "_ZN14CaptureMstList6sharedEv",
+  "ios_va": "0x1004aade4",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "가드 싱글톤: ldarb 0x101567e38 / obj 0x101567df0 / 0x100f45ff0, ctor 0x1004aacc4",
+   "vtable 0x101308848(주소점) base 0x101308838의 typeinfo name = \"14CaptureMstList\"",
+   "호출처 0x10039836c/0x100225fac — getMstListWithMissionId 직전(Android 동일)"
+  ]
+ },
+ {
+  "android_mangled": "_ZN14CaptureMstList23getMstListWithMissionIdEi",
+  "ios_va": "0x1004ab334",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문: [x0,#0x38] std::map 순회, 노드 키 +0x20 비교, 히트 시 helper 0x1004ab3d4 호출 — Android 0x01ca6c74와 오프셋(0x38/0x20) 동일, __Array* 반환",
+   "호출처 0x100398384 결과를 [x0,#0x30]->[x8,#0x10]->[x8]로 첫 원소 추출 후 vtable 0x101250708(CaptureMst 주소점) 비교 — Android 0x19a3138-0x19a3148과 동일 시퀀스",
+   "0x1004ab520은 같은 map 순회지만 원소를 내부에서 꺼내는 단일 Mst 반환형으로 별개"
+  ]
+ },
+ {
+  "android_mangled": "_ZNK10CaptureMst8getScaleEv",
+  "ios_va": "0x10002c190",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일: ldr w0,[x8,#0x64]; ret (Android 0x01ca4518과 필드 오프셋 완전 동일, 시프트 없음)",
+   "_ZTV10CaptureMst 확인: base 0x1012506f8 typeinfo \"10CaptureMst\", 주소점 0x101250708 + 0x68 == 0x10002c190",
+   "호출처 0x1003985cc/0x10022620c — 직후 1/100(0x51eb851f magic) 곱셈 후 vtable+0x80 setScale 호출"
+  ]
+ },
+ {
+  "android_mangled": "_ZN24MonsterDictionaryMstList6sharedEv",
+  "ios_va": "0x10099fc54",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "가드 싱글톤: ldarb 0x10158dad8 / obj 0x10158da88, ctor 0x10099faec",
+   "직후 0x10099fcec가 \"F_MONSTER_DICTIONARY_MST\"(0x101103103) 리터럴 반환 — 클래스 특정 문자열로 확정",
+   "호출처 0x1003983e0/0x100226020 — getObjectWithDictionaryId 직전"
+  ]
+ },
+ {
+  "android_mangled": "_ZN24MonsterDictionaryMstList25getObjectWithDictionaryIdEi",
+  "ios_va": "0x10099fce4",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일(8B): sxtw x1,w1; b __Dictionary::objectForKey(0x100cb874c) — Android 0x01cdd474와 동일 thunk",
+   "직후 0x10099fcec가 \"F_MONSTER_DICTIONARY_MST\" 반환, 함수 경계 확인",
+   "호출처 0x1003983ec/0x10022602c"
+  ]
+ },
+ {
+  "android_mangled": "_ZNK20MonsterDictionaryMst15getDictionaryIdEv",
+  "ios_va": "0x100006764",
+  "status_in_candidates": "icf_folded",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문: ldr w0,[x8,#0x24]; ret — Android 0x01cdd704의 ldr w0,[x0,#0x24]와 필드 오프셋 동일(시프트 없음)",
+   "ICF 접힘 실측: 0x100006764가 350개 이상 vtable 슬롯에서 공유됨(예: 16ArmsUnitBonusMst +0x20, 10DiamondMst +0x28, 10CaptureMst +0x18) — 동일 본문 다중 심볼로 실제 접힘 확인",
+   "호출처: iOS getAnimeImgFile/CggFile/CgsFile(0x10039f3e0/4bc/598) 및 Parade 대응(0x100227ea4/f80/05c)에서 호출되어 \"monster_anime_<id>\" 조립에 사용"
+  ]
+ },
+ {
+  "android_mangled": "_ZNK20MonsterDictionaryMst13getReverseFlgEv",
+  "ios_va": "0x1000982c0",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문 동일: ldrb w8,[x8,#0x88]; uxtb w0,w8; ret — Android 0x01cdd824의 ldrb [x0,#0x88]와 필드 오프셋 동일",
+   "호출처 0x1003984a0/0x1002260e0 — setIsFlipX(0x100118588) 직전, 양쪽 drawBossAnimation에서 유일한 setIsFlipX 가드",
+   "직후 0x1000982dc는 \"monster_anime_\" 참조 별개 함수"
+  ]
+ },
+ {
+  "android_mangled": "_ZN11CommonUtils5splitERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPKc",
+  "ios_va": "0x10067de2c",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문: sret std::vector(x8) 3워드 0으로 초기화 후 0x10067de78(3인자 split)로 위임 — Android 0x015970f0과 동일 시그니처 패턴",
+   "호출처 0x1003983c8: CaptureMst::getBossInfo() 결과(std::string)와 ','(0x1010a1cd8) 전달 — Android 0x19a3174와 동일",
+   "0x10067e220(splitInt) / 0x10067de78(3인자)과 구분"
+  ]
+ },
+ {
+  "android_mangled": "_ZN11CommonUtils8splitIntERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPKc",
+  "ios_va": "0x10067e220",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "본문: sret vector<int> 3워드 초기화 후 0x10067e268(3인자 splitInt)로 위임 — Android 0x01597404와 동일",
+   "호출처 0x1003983dc: 상위 split 첫 토큰과 ':' 구분자로 [dict_id, off_x, off_y] 파싱",
+   "split(0x10067de2c)와 함수 경계로 분리"
+  ]
+ },
+ {
+  "android_mangled": "_ZN20ReadyForMissionScene17drawBossAnimationEv",
+  "ios_va": "0x100398314",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "머리 26명령 대조: add x0,x0,#0x10 / mov w1,#6 / bl 0x1000e0ca0(GameScene::getLayerId) 후 [x19,#0x788](Android 0x7f0-0x68), [x19,#0x548](0x5b0-0x68) — Android 0x019a30c4와 동일 시퀀스",
+   "\"parade_mission_start_boss_img\"(0x1010bac03) 참조가 0x100398510에 존재(이 함수 내부)",
+   "호출처 0x100398194(onSceneVisible tail) — 0x100225f58(Parade, layer=3, [x19,#0x690], x0=this)과 구분됨"
+  ]
+ },
+ {
+  "android_mangled": "_ZN20ReadyForMissionScene15getAnimeImgFileEP20MonsterDictionaryMst",
+  "ios_va": "0x10039f3e0",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "\"monster_anime_\"(0x1010a88bb) 참조가 함수 내부 0x10039f408에 존재 + getDictionaryId(0x100006764) -> IntToString(0x10067cfa8) 흐름",
+   "호출처 단 1개: 0x100398404 (ReadyForMissionScene::drawBossAnimation 내부)",
+   "직후 0x10039f4bc(getAnimeCggFile)로 함수 경계 확인"
+  ]
+ },
+ {
+  "android_mangled": "_ZN20ReadyForMissionScene15getAnimeCggFileEP20MonsterDictionaryMst",
+  "ios_va": "0x10039f4bc",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "\"monster_cgg_\"(0x1010a88ca) 참조가 0x10039f4e4에 존재",
+   "호출처 단 1개: 0x100398438 (ReadyForMissionScene::drawBossAnimation 내부)",
+   "앞 0x10039f3e0(Img) / 뒤 0x10039f598(Cgs) 사이"
+  ]
+ },
+ {
+  "android_mangled": "_ZN20ReadyForMissionScene15getAnimeCgsFileEP20MonsterDictionaryMst",
+  "ios_va": "0x10039f598",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "\"monster_idle_cgs_\"(0x1010bac21) 참조가 0x10039f5c0에 존재",
+   "호출처 단 1개: 0x1003984c4 (ReadyForMissionScene::drawBossAnimation 내부)",
+   "직전 0x10039f4bc(getAnimeCggFile)"
+  ]
+ },
+ {
+  "android_mangled": "_ZN26ParadeReadyForMissionScene17drawBossAnimationEv",
+  "ios_va": "0x100225f58",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "머리 12명령 대조: x0=this 그대로 / mov w1,#3 / bl getLayerId 후 [x19,#0x690](Android 0x6f8-0x68), [x19,#0x518](0x580-0x68) — Android 0x01886b2c와 동일",
+   "\"parade_mission_start_boss_img\" 참조 0x100226150이 함수 내부",
+   "호출처 0x100225f44(onSceneVisible의 b), [x19,#0x690]과 layer=3으로 Ready(0x100398314)와 구분"
+  ]
+ },
+ {
+  "android_mangled": "_ZN26ParadeReadyForMissionScene15getAnimeImgFileEP20MonsterDictionaryMst",
+  "ios_va": "0x100227ea4",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "\"monster_anime_\" 참조가 0x100227ecc에 존재 + getDictionaryId -> IntToString",
+   "호출처 단 1개: 0x100226044 (Parade drawBossAnimation)",
+   "0x100227ea4~0x10022805c 3연속 getAnime*File 블록의 첫 함수"
+  ]
+ },
+ {
+  "android_mangled": "_ZN26ParadeReadyForMissionScene15getAnimeCggFileEP20MonsterDictionaryMst",
+  "ios_va": "0x100227f80",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "\"monster_cgg_\" 참조가 0x100227fa8에 존재",
+   "호출처 단 1개: 0x100226078 (Parade drawBossAnimation)",
+   "앞 0x100227ea4(Img) / 뒤 0x10022805c(Cgs) 사이"
+  ]
+ },
+ {
+  "android_mangled": "_ZN26ParadeReadyForMissionScene15getAnimeCgsFileEP20MonsterDictionaryMst",
+  "ios_va": "0x10022805c",
+  "status_in_candidates": "candidate_verified",
+  "verdict": "일치",
+  "my_evidence": [
+   "\"monster_idle_cgs_\" 참조가 0x100228084에 존재",
+   "호출처 단 1개: 0x100226104 (Parade drawBossAnimation)",
+   "직전 0x100227f80(getAnimeCggFile)"
+  ]
+ }
+]

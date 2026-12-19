@@ -632,23 +632,31 @@ int exvkr_h_parade_touch_mission_start(exvkr_ctx *c) {
   static const char *k_notice_sym =
       "_ZN9GameScene17changeNoticeSceneEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEb";
   void *self = (void *)(uintptr_t)c->x[0];
-  get_active_deck_fn fn_active = (get_active_deck_fn)exvkr_sym("_ZN22ParadePartyCommonScene15getActiveDeckNoEv");
-  deck_list_shared_fn fn_shared = (deck_list_shared_fn)exvkr_sym("_ZN17UserPartyDeckList6sharedEv");
-  deck_at_fn fn_at = (deck_at_fn)exvkr_sym("_ZN17UserPartyDeckList16getObjectAtIndexEi");
-  deck_count_fn fn_count = (deck_count_fn)exvkr_sym("_ZN17BasePartyInfoList8getCountEv");
-  if (!self || !fn_active || !fn_shared || !fn_at || !fn_count) return 0;
+  int dvr = exvkr_cow_dvr_depart_ready();
+  int deck_no = -1;
+  play_ok_se_fn fn_se;
+  notice_fn fn_notice;
+  if (!self) return 0;
 
-  int deck_no = fn_active(self);
-  if (deck_no < 0) return 0;
-  void *list = fn_shared();
-  if (!list) return 0;
-  void *deck = fn_at(list, deck_no);
-  if (!deck) return 0;
-  int count = fn_count(deck);
-  if (count > 0) return 0;
+  if (dvr <= 0) {
+    get_active_deck_fn fn_active = (get_active_deck_fn)exvkr_sym("_ZN22ParadePartyCommonScene15getActiveDeckNoEv");
+    deck_list_shared_fn fn_shared = (deck_list_shared_fn)exvkr_sym("_ZN17UserPartyDeckList6sharedEv");
+    deck_at_fn fn_at = (deck_at_fn)exvkr_sym("_ZN17UserPartyDeckList16getObjectAtIndexEi");
+    deck_count_fn fn_count = (deck_count_fn)exvkr_sym("_ZN17BasePartyInfoList8getCountEv");
+    if (!fn_active || !fn_shared || !fn_at || !fn_count) return 0;
 
-  play_ok_se_fn fn_se = (play_ok_se_fn)exvkr_sym("_ZN9GameScene8playOkSeEb");
-  notice_fn fn_notice = (notice_fn)exvkr_sym(k_notice_sym);
+    deck_no = fn_active(self);
+    if (deck_no < 0) return 0;
+    void *list = fn_shared();
+    if (!list) return 0;
+    void *deck = fn_at(list, deck_no);
+    if (!deck) return 0;
+    int count = fn_count(deck);
+    if (count > 0) return 0;
+  }
+
+  fn_se = (play_ok_se_fn)exvkr_sym("_ZN9GameScene8playOkSeEb");
+  fn_notice = (notice_fn)exvkr_sym(k_notice_sym);
   if (fn_se) fn_se(self, 1);
   if (fn_notice) {
     unsigned char msg[24];
@@ -656,6 +664,7 @@ int exvkr_h_parade_touch_mission_start(exvkr_ctx *c) {
     fn_notice(self, 0, msg, 1);
     exvkr_str_destroy(msg);
   }
-  EXVKR_LOG("PARADE_RES blocked empty deck departure (deck=%d)", deck_no);
+  if (dvr > 0) EXVKR_LOG("PARADE_RES blocked departure dvr gate=%d", dvr);
+  else EXVKR_LOG("PARADE_RES blocked empty deck departure (deck=%d)", deck_no);
   return 1;
 }

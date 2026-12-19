@@ -523,6 +523,7 @@ int main(void) {
     {
       morale_popup_layout lay;
       float bx = 0.0f, by = 0.0f, bw = 0.0f, bh = 0.0f;
+      char b[64];
       int r;
 
       morale_badge_rect(1136, &bx, &by, &bw, &bh);
@@ -531,28 +532,232 @@ int main(void) {
       check_float("badge w", bw, 152.0f);
       check_float("badge h", bh, 28.0f);
 
+      // 640px r7u94 layout coordinates (top-down): expanded body, fixed 124px scrolling cards.
       morale_popup_compute_layout(640, 1136, 5, &lay);
       check_int("popup nrows=5", lay.nrows, 5);
-      check_float("popup panel_w", lay.panel_w, 580.0f);
-      check_float("popup panel_x", lay.panel_x, 30.0f);
-      check_int("popup hit outside top", morale_popup_hit_test(&lay, 320.0f, lay.panel_y - 10.0f), MORALE_HIT_CLOSE);
-      check_int("popup hit outside left", morale_popup_hit_test(&lay, lay.panel_x - 5.0f, lay.panel_y + 100.0f),
-                MORALE_HIT_CLOSE);
-      check_int("popup hit outside bot", morale_popup_hit_test(&lay, 320.0f, lay.panel_y + lay.panel_h + 10.0f),
-                MORALE_HIT_CLOSE);
-      check_int("popup hit header idle", morale_popup_hit_test(&lay, 320.0f, lay.panel_y + 20.0f),
-                MORALE_HIT_PANEL_IDLE);
-      for (r = 0; r < 5; r++) {
-        check_int("popup hit row", morale_popup_hit_test(&lay, lay.row_x + 40.0f, lay.row_y[r] + lay.row_h * 0.5f), r);
-      }
+      check_int("popup 5-row compact=0", lay.compact, 0);
+      check_float("popup disclaimer x", lay.disclaimer_x, 5.0f);
+      check_float("popup disclaimer y", lay.disclaimer_y, 48.0f);
+      check_float("popup disclaimer w", lay.disclaimer_w, 630.0f);
+      check_float("popup disclaimer h", lay.disclaimer_h, 36.0f);
+      check_float("popup bar x", lay.bar_x, 0.0f);
+      check_float("popup bar y", lay.bar_y, 94.0f);
+      check_float("popup bar w", lay.bar_w, 640.0f);
+      check_float("popup bar h", lay.bar_h, 70.0f);
+      check_float("popup fill x", lay.fill_x, 32.0f);
+      check_float("popup fill y", lay.fill_y, 95.0f);
+      check_float("popup fill w", lay.fill_w, 575.0f);
+      check_float("popup mission y", lay.mission_y, 184.0f);
+      check_float("popup mission h", lay.mission_h, 220.0f);
+      check_float("popup tab0 x", lay.tab_x[0], 2.0f);
+      check_float("popup tab1 x", lay.tab_x[1], 320.0f);
+      check_float("popup tab y", lay.tab_y, 416.0f);
+      check_float("popup tab w", lay.tab_w, 316.0f);
+      check_float("popup tab h", lay.tab_h, 64.0f);
+      check_float("popup body y", lay.body_y, 484.0f);
+      check_float("popup body h", lay.body_h, 490.0f);
+      check_float("popup enemy x", lay.enemy_x, 18.0f);
+      check_float("popup enemy w", lay.enemy_w, 292.0f);
+      check_float("popup row x", lay.row_x, 330.0f);
+      check_float("popup row w", lay.row_w, 292.0f);
+      check_float("popup row h", lay.row_h, 124.0f);
+      check_float("popup row pitch", lay.row_pitch, 132.0f);
+      check_float("popup row0 y", lay.row_y[0], 540.0f);
+      check_float("popup row4 y", lay.row_y[4], 1068.0f);
+      check_float("popup close x", lay.close_x, 508.0f);
+      check_float("popup close y", lay.close_y, 984.0f);
+      check_float("popup close w", lay.close_w, 126.0f);
+      check_float("popup close h", lay.close_h, 106.0f);
+      check_int("popup close right edge fits 640", lay.close_x + lay.close_w <= 640.0f ? 1 : 0, 1);
+      check_float("popup help x", lay.help_x, 6.0f);
+      check_float("popup help y", lay.help_y, 990.0f);
+      check_float("popup help w", lay.help_w, 96.0f);
+      check_float("popup help h", lay.help_h, 96.0f);
+
+      check_int("popup hit outside left", morale_popup_hit_test(&lay, -5.0f, 200.0f), MORALE_HIT_CLOSE);
+      check_int("popup hit outside right", morale_popup_hit_test(&lay, 645.0f, 200.0f), MORALE_HIT_CLOSE);
+      check_int("popup hit outside bottom", morale_popup_hit_test(&lay, 320.0f, 1140.0f), MORALE_HIT_CLOSE);
       check_int("popup hit close btn",
                 morale_popup_hit_test(&lay, lay.close_x + lay.close_w * 0.5f, lay.close_y + lay.close_h * 0.5f),
                 MORALE_HIT_CLOSE);
+      check_int("popup hit help btn",
+                morale_popup_hit_test(&lay, lay.help_x + lay.help_w * 0.5f, lay.help_y + lay.help_h * 0.5f),
+                MORALE_HIT_HELP);
+      check_int("popup hit tab0", morale_popup_hit_test(&lay, lay.tab_x[0] + 158.0f, lay.tab_y + 32.0f),
+                MORALE_HIT_TAB0);
+      check_int("popup hit tab1", morale_popup_hit_test(&lay, lay.tab_x[1] + 158.0f, lay.tab_y + 32.0f),
+                MORALE_HIT_TAB1);
+      check_int("popup hit panel idle", morale_popup_hit_test(&lay, 320.0f, 200.0f), MORALE_HIT_PANEL_IDLE);
+      check_int("popup hit enemy col idle",
+                morale_popup_hit_test(&lay, lay.enemy_x + 40.0f, lay.row_y[0] + lay.row_h * 0.5f),
+                MORALE_HIT_PANEL_IDLE);
+      check_int("popup ally col right of enemy col", lay.row_x > lay.enemy_x + lay.enemy_w ? 1 : 0, 1);
+      for (r = 0; r < 5; r++) {
+        check_int("popup row inside body", lay.row_y[r] == 540.0f + (float)r * 132.0f ? 1 : 0, 1);
+      }
+      check_int("popup first 3 rows fit viewport", lay.row_y[2] + lay.row_h <= 974.0f ? 1 : 0, 1);
+      check_int("popup 4th card peeks above footer", lay.row_y[3] < 974.0f && lay.row_y[3] + lay.row_h > 974.0f ? 1 : 0,
+                1);
+      for (r = 0; r < 3; r++) {
+        check_int("popup hit ally row", morale_popup_hit_test(&lay, lay.row_x + 40.0f, lay.row_y[r] + lay.row_h * 0.5f),
+                  r);
+      }
 
-      morale_popup_compute_layout(640, 1386, 6, &lay);
-      check_int("tall popup fits vertically", lay.panel_y >= 80.0f && lay.panel_y + lay.panel_h < 1386.0f, 1);
-      check_int("tall popup row 5 hit",
-                morale_popup_hit_test(&lay, lay.row_x + 10.0f, lay.row_y[5] + lay.row_h * 0.5f), 5);
+      // r7u94 scroll math: fixed card size for every row count (no shrinking).
+      morale_popup_compute_layout(640, 1136, 4, &lay);
+      check_int("4-row compact=0", lay.compact, 0);
+      check_float("4-row h=124", lay.row_h, 124.0f);
+      check_float("4-row pitch=132", lay.row_pitch, 132.0f);
+      check_float("4-row y0=540", lay.row_y[0], 540.0f);
+      check_float("4-row y3=936", lay.row_y[3], 936.0f);
+      morale_popup_compute_layout(640, 1136, 6, &lay);
+      check_int("6-row compact=0", lay.compact, 0);
+      check_float("6-row h=124", lay.row_h, 124.0f);
+      check_float("6-row y5=1200", lay.row_y[5], 1200.0f);
+
+      // Scroll clamp, max scroll, visibility, group assignment and scrolled hit testing.
+      check_float("scroll clamp neg", morale_popup_scroll_clamp(-10.0f, 100.0f), 0.0f);
+      check_float("scroll clamp over", morale_popup_scroll_clamp(150.0f, 100.0f), 100.0f);
+      check_float("scroll clamp in", morale_popup_scroll_clamp(50.0f, 100.0f), 50.0f);
+      check_float("scroll clamp zero max", morale_popup_scroll_clamp(20.0f, 0.0f), 0.0f);
+      check_float("scroll max 4 cards=86",
+                  morale_popup_scroll_max(4, 540.0f, 132.0f, 124.0f, MORALE_POPUP_TAB0_VIEW_TOP,
+                                          MORALE_POPUP_TAB0_VIEW_BOT),
+                  86.0f);
+      check_float("scroll max 5 cards=218",
+                  morale_popup_scroll_max(5, 540.0f, 132.0f, 124.0f, MORALE_POPUP_TAB0_VIEW_TOP,
+                                          MORALE_POPUP_TAB0_VIEW_BOT),
+                  218.0f);
+      check_float("scroll max 0 cards",
+                  morale_popup_scroll_max(0, 540.0f, 132.0f, 124.0f, MORALE_POPUP_TAB0_VIEW_TOP,
+                                          MORALE_POPUP_TAB0_VIEW_BOT),
+                  0.0f);
+      check_int("item visible partial", morale_popup_item_visible(540.0f, 664.0f, 86.0f, 538.0f, 974.0f), 1);
+      check_int("item hidden above", morale_popup_item_visible(540.0f, 664.0f, 200.0f, 538.0f, 974.0f), 0);
+      check_int("item hidden below", morale_popup_item_visible(1000.0f, 1124.0f, 0.0f, 538.0f, 974.0f), 0);
+      check_int("scroll group tab0 left", morale_popup_scroll_group_at(0, 100.0f, 600.0f), 0);
+      check_int("scroll group tab0 right", morale_popup_scroll_group_at(0, 400.0f, 600.0f), 1);
+      check_int("scroll group tab0 above viewport", morale_popup_scroll_group_at(0, 200.0f, 500.0f), -1);
+      check_int("scroll group tab1", morale_popup_scroll_group_at(1, 200.0f, 700.0f), 2);
+      check_int("scroll group tab1 above viewport", morale_popup_scroll_group_at(1, 200.0f, 600.0f), -1);
+
+      morale_popup_compute_layout(640, 1136, 5, &lay);
+      check_int("scrolled hit row0 at scroll0",
+                morale_popup_hit_test_scrolled(&lay, lay.row_x + 40.0f, lay.row_y[0] + 60.0f, 0.0f,
+                                               MORALE_POPUP_TAB0_VIEW_TOP, MORALE_POPUP_TAB0_VIEW_BOT),
+                0);
+      check_int("scrolled hit shifted row0",
+                morale_popup_hit_test_scrolled(&lay, lay.row_x + 40.0f, 560.0f, 86.0f, MORALE_POPUP_TAB0_VIEW_TOP,
+                                               MORALE_POPUP_TAB0_VIEW_BOT),
+                0);
+      check_int("scrolled hit visible row3",
+                morale_popup_hit_test_scrolled(&lay, lay.row_x + 40.0f, 950.0f, 86.0f, MORALE_POPUP_TAB0_VIEW_TOP,
+                                               MORALE_POPUP_TAB0_VIEW_BOT),
+                3);
+      check_int("scrolled tap above viewport blocked",
+                morale_popup_hit_test_scrolled(&lay, lay.row_x + 40.0f, 520.0f, 86.0f, MORALE_POPUP_TAB0_VIEW_TOP,
+                                               MORALE_POPUP_TAB0_VIEW_BOT),
+                MORALE_HIT_PANEL_IDLE);
+      check_int("scrolled tap below viewport blocked",
+                morale_popup_hit_test_scrolled(&lay, lay.row_x + 40.0f, 1000.0f, 86.0f, MORALE_POPUP_TAB0_VIEW_TOP,
+                                               MORALE_POPUP_TAB0_VIEW_BOT),
+                MORALE_HIT_PANEL_IDLE);
+      check_int("scrolled row0 tap offscreen at scroll 0",
+                morale_popup_hit_test_scrolled(&lay, lay.row_x + 40.0f, 1040.0f, 0.0f, 538.0f, 974.0f),
+                MORALE_HIT_PANEL_IDLE);
+
+      // Card status strings: never "남은 턴 0".
+      check_int("status ally ready code", morale_popup_card_status(1, 1, 0, 80, b, sizeof b), 0);
+      check_int("status ally ready text", strcmp(b, "사용 가능") == 0, 1);
+      check_int("status ally cd code", morale_popup_card_status(1, 1, 3, 80, b, sizeof b), 1);
+      check_int("status ally cd text", strcmp(b, "쿨 3턴") == 0, 1);
+      check_int("status ally cd over unmet", morale_popup_card_status(1, 0, 2, 150, b, sizeof b), 1);
+      check_int("status ally unmet code", morale_popup_card_status(1, 0, 0, 150, b, sizeof b), 2);
+      check_int("status ally unmet text", strcmp(b, "사기 150% 필요") == 0, 1);
+      check_int("status enemy ready code", morale_popup_card_status(0, 1, 0, 70, b, sizeof b), 0);
+      check_int("status enemy ready text", strcmp(b, "발동 대기") == 0, 1);
+      check_int("status enemy cd code", morale_popup_card_status(0, 1, 4, 70, b, sizeof b), 1);
+      check_int("status enemy unmet code", morale_popup_card_status(0, 0, 0, 70, b, sizeof b), 2);
+      check_int("status enemy unmet text", strcmp(b, "적 사기 70%") == 0, 1);
+      check_int("status no 남은 턴 0", strstr(b, "남은 턴") == NULL ? 1 : 0, 1);
+
+      // HUD ready/unready style, cd==0 hide, buff arrow inset.
+      {
+        uint8_t hop = 0, cr = 0, cg = 0, cb = 0;
+        float lx = 0.0f, rx = 0.0f;
+        morale_hud_sym_style(1, &hop, &cr, &cg, &cb);
+        check_int("hud ready opacity=255", (int)hop, 255);
+        check_int("hud ready tint r", (int)cr, 255);
+        check_int("hud ready tint g", (int)cg, 255);
+        check_int("hud ready tint b", (int)cb, 255);
+        morale_hud_sym_style(0, &hop, &cr, &cg, &cb);
+        check_int("hud unready opacity=135", (int)hop, 135);
+        check_int("hud unready tint r", (int)cr, 150);
+        check_int("hud unready tint g", (int)cg, 155);
+        check_int("hud unready tint b", (int)cb, 170);
+        check_int("hud cd 0 hides number", morale_hud_show_cd(0), 0);
+        check_int("hud cd 1 shows number", morale_hud_show_cd(1), 1);
+        check_int("hud cd 3 shows number", morale_hud_show_cd(3), 1);
+        check_float("hud ready scale pulses", morale_hud_sym_scale(1, 28.0f, 0.5f), 28.0f * 1.07f);
+        check_float("hud unready scale static", morale_hud_sym_scale(0, 28.0f, 0.5f), 28.0f);
+        morale_hud_buff_arrow_x(&lx, &rx);
+        check_float("hud buff arrow left inset", lx, 24.0f);
+        check_float("hud buff arrow right inset", rx, 616.0f);
+      }
+
+      // Bar direction: left = enemy red, right = ally blue; divider_x tracks actual morale.
+      {
+        morale_bar_geom geom;
+        morale_bar_compute(15000, 15000, 20000, 1136, &geom);
+        check_int("bar dir ally pct 150", geom.player_pct, 150);
+        check_int("bar dir enemy pct 50", geom.enemy_pct, 50);
+        check_float("bar dir enemy fill left ratio", geom.enemy_ratio, 0.25f);
+        check_float("bar dir divider_x", geom.divider_x, 32.0f + 575.0f * 0.25f);
+        check_float("bar dir ally threshold icon matches divider", morale_skill_icon_x(20000, 15000), geom.divider_x);
+        morale_bar_compute(5000, 5000, 20000, 1136, &geom);
+        check_int("bar dir enemy adv ally pct 50", geom.player_pct, 50);
+        check_int("bar dir enemy adv enemy pct 150", geom.enemy_pct, 150);
+        check_float("bar dir enemy adv enemy fill 75%", geom.enemy_ratio, 0.75f);
+      }
+
+      // Trigger delta signs & colors.
+      {
+        char db[48];
+        check_int("trigger enemy KO gain", morale_trigger_is_gain(5, 1, 300), 1);
+        check_int("trigger ally KO loss", morale_trigger_is_gain(5, 2, 300), 0);
+        check_int("trigger enemy heal loss", morale_trigger_is_gain(1, 1, 100), 0);
+        check_int("trigger negative loss", morale_trigger_is_gain(2, 0, -5), 0);
+        check_int("trigger fmt gain", morale_trigger_format_delta(5, 1, 300, 12000, db, sizeof db), 1);
+        check_int("trigger fmt gain text", strcmp(db, "+5.00%") == 0, 1);
+        check_int("trigger fmt loss", morale_trigger_format_delta(5, 2, 300, 12000, db, sizeof db), 0);
+        check_int("trigger fmt loss text", strcmp(db, "-5.00%") == 0, 1);
+      }
+
+      // Card description wrapping stays inside the text width.
+      {
+        static const char *desc = "아군 전체 방어·정신 +400% (1턴, 해제불가)";
+        char lines[3][MORALE_WRAP_LINE_CAP];
+        int n = morale_wrap_lines(desc, 182.0f, 12.0f, 2, lines, 3);
+        int li;
+        check_int("wrap lines>=1", n >= 1 && n <= 2 ? 1 : 0, 1);
+        for (li = 0; li < n; li++) {
+          float w = morale_text_width(lines[li], 12.0f);
+          check_int("wrap line fits width", w <= 182.0f + 0.01f ? 1 : 0, 1);
+          check_int("wrap line nonempty", lines[li][0] != '\0' ? 1 : 0, 1);
+        }
+        check_int("wrap long text truncated to max", morale_wrap_lines(desc, 60.0f, 12.0f, 2, lines, 3), 2);
+      }
+
+      // Space-priority wrapping keeps Korean words intact instead of splitting mid-word.
+      {
+        static const char *clause = "(1턴, 해제불가)";
+        char lines[3][MORALE_WRAP_LINE_CAP];
+        int n = morale_wrap_lines(clause, 60.0f, 12.0f, 2, lines, 3);
+        check_int("wrap space-priority lines=2", n, 2);
+        check_int("wrap space-priority line0", strcmp(lines[0], "(1턴,") == 0, 1);
+        check_int("wrap space-priority line1", strcmp(lines[1], "해제불가)") == 0, 1);
+        check_int("wrap space-priority no midword", strncmp(lines[1], "제불가", 9) != 0, 1);
+      }
     }
 
     {
@@ -607,6 +812,29 @@ int main(void) {
     d_cd[2] = 0;
     check_int("despair slot 2 ready when cd=0", morale_despair_pick_next(0, 20000, d_th, d_cd, used, 3), 2);
 
+    // 2단계: cd==0 slot already used this enemy turn must never re-pick (infinite-loop guard).
+    {
+      int32_t one_th[1] = {1000};
+      uint8_t one_cd[1] = {0};
+      check_int("despair cd0 unused picks", morale_despair_pick_next(0, 20000, one_th, one_cd, 0, 1), 0);
+      check_int("despair cd0 used blocked", morale_despair_pick_next(0, 20000, one_th, one_cd, 0x01u, 1), -1);
+      check_int("despair cd0 used blocked again", morale_despair_pick_next(0, 20000, one_th, one_cd, 0x01u, 1), -1);
+    }
+    // 2단계: count>6 clamp — slots 6..7 are never returned even when ready and unused.
+    {
+      int32_t many_th[8] = {1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000};
+      uint8_t many_cd[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+      uint8_t m = 0;
+      int q, expect;
+      for (expect = 0; expect < 6; expect++) {
+        q = morale_despair_pick_next(0, 20000, many_th, many_cd, m, 8);
+        check_int("despair count>6 sequential pick", q, expect);
+        if (q >= 0) m |= (uint8_t)(1u << q);
+      }
+      check_int("despair count>6 stops at 6 slots", morale_despair_pick_next(0, 20000, many_th, many_cd, m, 8), -1);
+      check_int("despair count=7 also clamped", morale_despair_pick_next(0, 20000, many_th, many_cd, m, 7), -1);
+    }
+
     check_int("can_tick inactive -> -1", morale_despair_can_tick(0, 1, 0, 2, 0, 0, 0, 180), -1);
     check_int("can_tick not pending -> -1", morale_despair_can_tick(1, 0, 0, 2, 0, 0, 0, 180), -1);
     check_int("can_tick player turn(1) -> -1", morale_despair_can_tick(1, 1, 0, 1, 0, 0, 0, 180), -1);
@@ -659,6 +887,571 @@ int main(void) {
     check_int("non-CoW 10003 TDH", morale_passive_action(10003), MORALE_PASS_TDH);
     check_int("non-CoW 10004 attr", morale_passive_action(10004), MORALE_PASS_ATTR);
     check_int("non-CoW 20001 leader", morale_passive_action(20001), MORALE_PASS_LEADER);
+  }
+
+
+  // ---- Skill symbols / icons / remaining-turn logic (GL MoraleBarUIObj sync) ----
+  {
+    morale_bar_geom geom;
+    int es = -1, as = -1;
+    // Shape mapping and code fallback (0 / out-of-range -> pentagon).
+    check_int("sym shape0 circle", strcmp(morale_symbol_shape(0), "circle") == 0, 1);
+    check_int("sym shape1 square", strcmp(morale_symbol_shape(1), "square") == 0, 1);
+    check_int("sym shape2 triangle", strcmp(morale_symbol_shape(2), "triangle") == 0, 1);
+    check_int("sym shape3 pentagon", strcmp(morale_symbol_shape(3), "pentagon") == 0, 1);
+    check_int("sym shape4 star", strcmp(morale_symbol_shape(4), "star") == 0, 1);
+    check_int("sym shape5 leaf", strcmp(morale_symbol_shape(5), "leaf") == 0, 1);
+    check_int("sym shape6 empty", strcmp(morale_symbol_shape(6), "") == 0, 1);
+    check_int("sym shape-1 empty", strcmp(morale_symbol_shape(-1), "") == 0, 1);
+    check_int("sym code0 pentagon", strcmp(morale_symbol_shape_from_code(0), "pentagon") == 0, 1);
+    check_int("sym code1 circle", strcmp(morale_symbol_shape_from_code(1), "circle") == 0, 1);
+    check_int("sym code6 leaf", strcmp(morale_symbol_shape_from_code(6), "leaf") == 0, 1);
+    check_int("sym code7 pentagon", strcmp(morale_symbol_shape_from_code(7), "pentagon") == 0, 1);
+    check_int("sym code255 pentagon", strcmp(morale_symbol_shape_from_code(255), "pentagon") == 0, 1);
+
+    // 915924 orig-idx preservation: mirrors a real despair slice
+    // {915769, 915770, 915924, 915924, 915924, 915768} (morale_mst_data.h).
+    check_int("915924 enemy even if is_despair=0", morale_skill_is_enemy(915924, 0), 1);
+    check_int("will not enemy", morale_skill_is_enemy(915319, 0), 0);
+    check_int("915924 slot0 skipped", morale_skill_shape_index(915924, 2, 1), -1);
+    check_int("915924 slot2 skipped", morale_skill_shape_index(915924, 4, 1), -1);
+    check_int("slot before 915924 kept", morale_skill_shape_index(915769, 0, 1), 0);
+    check_int("slot after 915924 keeps idx5", morale_skill_shape_index(915768, 5, 1), 5);
+    check_int("shape of kept idx5 leaf", strcmp(morale_symbol_shape(morale_skill_shape_index(915768, 5, 1)), "leaf") == 0, 1);
+    check_int("orig_idx6 ignored", morale_skill_shape_index(915319, 6, 0), -1);
+    check_int("orig_idx-1 ignored", morale_skill_shape_index(915319, -1, 0), -1);
+    check_int("orig_idx5 will kept", morale_skill_shape_index(915319, 5, 0), 5);
+
+    // Icon X must match morale_bar_compute divider_x for the same raw morale coordinate:
+    // left = enemy/red, right = player/blue; rising player morale moves divider LEFT.
+    morale_bar_compute(10000, 10000, 20000, 1136, &geom);
+    check_float("icon_x neutral==divider", morale_skill_icon_x(20000, 10000), geom.divider_x);
+    check_float("icon_x field max = left edge", morale_skill_icon_x(20000, 20000), 32.0f);
+    check_float("icon_x field 0 = right edge", morale_skill_icon_x(20000, 0), 607.0f);
+    morale_bar_compute(1600, 1600, 20000, 1136, &geom);
+    check_float("icon_x ally thr==divider", morale_skill_icon_x(20000, 1600), geom.divider_x);
+    check_float("icon_x clamp hi", morale_skill_icon_x(20000, 99999), 32.0f);
+    check_float("icon_x clamp lo", morale_skill_icon_x(20000, -5), 607.0f);
+    check_float("icon_x max0 ->32", morale_skill_icon_x(0, 100), 32.0f);
+    check_float("icon_x maxneg ->32", morale_skill_icon_x(-1, 100), 32.0f);
+    // Directionality: a higher ally field sits further LEFT (closer to centre) than a lower one.
+    check_int("icon_x ally higher thr sits left", morale_skill_icon_x(20000, 16000) < morale_skill_icon_x(20000, 1600), 1);
+
+    // Ready: non-strict inequalities at the exact threshold.
+    check_int("ready ally eq", morale_skill_ready(10000, 20000, 1, 10000), 1);
+    check_int("ready ally below", morale_skill_ready(9999, 20000, 1, 10000), 0);
+    check_int("ready ally above", morale_skill_ready(10001, 20000, 1, 10000), 1);
+    check_int("ready enemy eq", morale_skill_ready(10000, 20000, 0, 10000), 1);
+    check_int("ready enemy above-field", morale_skill_ready(10001, 20000, 0, 10000), 0);
+    check_int("ready enemy below-field", morale_skill_ready(9999, 20000, 0, 10000), 1);
+    check_int("ready max0", morale_skill_ready(0, 0, 1, 0), 0);
+    check_int("ready cur clamped hi ally", morale_skill_ready(99999, 20000, 1, 20000), 1);
+    check_int("ready cur clamped lo enemy", morale_skill_ready(-5, 20000, 0, 0), 1);
+
+    // Tick CD: strict beyond-field only, equality does not tick, floored at 0.
+    check_int("tick ally beyond", morale_skill_tick_cd(10001, 1, 10000, 3), 2);
+    check_int("tick ally eq holds", morale_skill_tick_cd(10000, 1, 10000, 3), 3);
+    check_int("tick ally below holds", morale_skill_tick_cd(9999, 1, 10000, 3), 3);
+    check_int("tick enemy beyond", morale_skill_tick_cd(9999, 0, 10000, 3), 2);
+    check_int("tick enemy eq holds", morale_skill_tick_cd(10000, 0, 10000, 3), 3);
+    check_int("tick enemy above holds", morale_skill_tick_cd(10001, 0, 10000, 3), 3);
+    check_int("tick zero stays zero", morale_skill_tick_cd(20000, 1, 0, 0), 0);
+    check_int("tick one to zero", morale_skill_tick_cd(20000, 1, 0, 1), 0);
+
+    // 2단계 turn scenario: player-party turn start does NOT finalize pending (and does not tick
+    // CDs); enemy-party turn start finalizes pending -> cur, THEN both colors tick inside interval.
+    {
+      int disp = 5000, pend = 15000;
+      check_int("turn player start keeps displayed", morale_turn_finalize_pending(disp, pend, 0), 5000);
+      check_int("turn player start leaves pending", pend, 15000);
+      disp = morale_turn_finalize_pending(disp, pend, 1);
+      check_int("turn enemy start finalizes pending", disp, 15000);
+      check_int("turn enemy tick ally inside interval", morale_skill_tick_cd(disp, 1, 10000, 3), 2);
+      check_int("turn enemy tick ally at field holds", morale_skill_tick_cd(disp, 1, 15000, 3), 3);
+      check_int("turn enemy tick enemy inside interval", morale_skill_tick_cd(disp, 0, 18000, 2), 1);
+      check_int("turn enemy tick enemy at field holds", morale_skill_tick_cd(disp, 0, 15000, 2), 2);
+      check_int("turn enemy tick cd0 stays 0", morale_skill_tick_cd(disp, 1, 10000, 0), 0);
+    }
+
+    // Buff arrows: symmetric up/down with 5pt hysteresis; debuff_zero suppresses down side.
+    morale_buff_arrow_states(100, 0, 0, &es, &as);
+    check_int("buff neutral enemy", es, 0); check_int("buff neutral ally", as, 0);
+    morale_buff_arrow_states(105, 0, 0, &es, &as);
+    check_int("buff ally-up enemy down", es, 2); check_int("buff ally-up ally", as, 1);
+    morale_buff_arrow_states(104, 0, 0, &es, &as);
+    check_int("buff 104 enemy", es, 0); check_int("buff 104 ally", as, 0);
+    morale_buff_arrow_states(95, 0, 0, &es, &as);
+    check_int("buff enemy-up enemy", es, 1); check_int("buff enemy-up ally down", as, 2);
+    morale_buff_arrow_states(200, 0, 1, &es, &as);
+    check_int("buff debuff_zero enemy", es, 0); check_int("buff debuff_zero ally up", as, 1);
+    morale_buff_arrow_states(0, 0, 1, &es, &as);
+    check_int("buff debuff_zero enemy up", es, 1); check_int("buff debuff_zero ally", as, 0);
+    morale_buff_arrow_states(114, 10, 0, &es, &as);
+    check_int("buff trigger10 at114 enemy", es, 0); check_int("buff trigger10 at114 ally", as, 0);
+    morale_buff_arrow_states(115, 10, 0, &es, &as);
+    check_int("buff trigger10 at115 ally", as, 1); check_int("buff trigger10 at115 enemy", es, 2);
+    morale_buff_arrow_states(84, 10, 0, &es, &as);
+    check_int("buff trigger10 at84 enemy", es, 1);
+    morale_buff_arrow_states(85, 10, 0, &es, &as);
+    check_int("buff trigger10 at85 enemy", es, 1);
+    morale_buff_arrow_states(86, 10, 0, &es, &as);
+    check_int("buff trigger10 at86 enemy", es, 0);
+  }
+
+  // r7u92/r7u94 label Y bias routing + large 124px card metrics (19/16/16).
+  {
+    float ny, dy, sy, pitch;
+    int nl, en;
+    check_float("r7u92 label Y bias = 5.3", MORALE_POPUP_LABEL_Y_BIAS, 5.3f);
+    check_int("label bias align1 top-left", morale_popup_label_uses_y_bias(1), 1);
+    check_int("label bias align2 top-centre", morale_popup_label_uses_y_bias(2), 1);
+    check_int("label bias align3 top-right", morale_popup_label_uses_y_bias(3), 1);
+    check_int("label bias align4 centre", morale_popup_label_uses_y_bias(4), 0);
+    check_int("label bias align5 centre", morale_popup_label_uses_y_bias(5), 0);
+    check_int("label bias align6 centre", morale_popup_label_uses_y_bias(6), 0);
+
+    for (nl = 1; nl <= 2; nl++) {
+      float y = 540.0f, h = 124.0f;
+      float card_sy = h / 108.0f;
+      float top_border = y + 10.0f * card_sy;
+      float bright_border = y + 92.0f * card_sy;
+      float title_top, title_bot, stat_top, stat_bot, desc_top, desc_bot, gap_stat, gap_title;
+      morale_popup_card_y_metrics(y, h, 19, 16, 16, nl, &ny, &dy, &sy, &pitch);
+      title_top = ny + 0.10f * 19.0f;
+      title_bot = ny + 0.90f * 19.0f;
+      stat_top = sy + 0.10f * 16.0f;
+      stat_bot = sy + 0.90f * 16.0f;
+      desc_top = dy + 0.10f * 16.0f;
+      desc_bot = dy + (float)(nl - 1) * pitch + 0.90f * 16.0f;
+      gap_title = desc_top - title_bot;
+      gap_stat = stat_top - desc_bot;
+      check_float("card124 name_y = y+14.5*sy", ny, y + 14.5f * card_sy);
+      check_float("card124 stat_y = y+92*sy-4-16", sy, y + 92.0f * card_sy - 4.0f - 16.0f);
+      check_float("card124 desc pitch = fs+4", pitch, 20.0f);
+      check_int("card124 title ink below top border", title_top > top_border + 0.01f ? 1 : 0, 1);
+      check_int("card124 title inside title band", title_top > y + 10.0f * card_sy && title_bot < y + 36.0f * card_sy ? 1 : 0, 1);
+      check_int("card124 status ink above bright bottom border", stat_bot < bright_border ? 1 : 0, 1);
+      check_int("card124 desc/title no overlap", gap_title > 2.0f ? 1 : 0, 1);
+      check_int("card124 desc/status >=6px", gap_stat >= 6.0f - 0.01f ? 1 : 0, 1);
+      check_int("card124 desc/status no overlap", desc_bot < stat_top ? 1 : 0, 1);
+      check_int("card124 title above status", title_bot < stat_top ? 1 : 0, 1);
+    }
+
+    for (en = 0; en < 2; en++) {
+      float x = 330.0f, y = 540.0f, w = 292.0f, h = 124.0f;
+      float card_sy = h / 108.0f;
+      float box_r = x + 91.0f * (w / 306.0f);
+      float box_t = y + 16.0f * card_sy;
+      float box_b = y + 91.0f * card_sy;
+      float max_icon = (74.0f * card_sy - 6.0f < 64.0f) ? (74.0f * card_sy - 6.0f) : 64.0f;
+      morale_popup_card_geom cg;
+      morale_popup_card_geom_compute(x, y, w, h, en, &cg);
+      check_int("card124 fs name=19", cg.fs_name, 19);
+      check_int("card124 fs desc=16", cg.fs_desc, 16);
+      check_int("card124 fs stat=16", cg.fs_stat, 16);
+      check_int("card124 max_desc_lines=2", cg.max_desc_lines, 2);
+      check_int("card124 sym_sz=44", (int)(cg.sym_sz + 0.5f), 44);
+      check_int("card124 stamp_w=90", (int)(cg.stamp_w + 0.5f), 90);
+      check_float("card text tx", cg.tx, x + 96.0f);
+      check_float("card text tw", cg.tw, 186.0f);
+      check_int("card text clears right inner border",
+                cg.tx + cg.tw <= x + 297.0f * (w / 306.0f) ? 1 : 0, 1);
+      check_int("card icon inside box horizontally",
+                cg.icon_x >= x + 16.0f * (w / 306.0f) - 0.01f && cg.icon_x + cg.icon_sz <= box_r + 0.01f ? 1 : 0, 1);
+      check_int("card icon inside box vertically",
+                cg.icon_y >= box_t - 0.01f && cg.icon_y + cg.icon_sz <= box_b + 0.01f ? 1 : 0, 1);
+      check_float("card icon centre x", cg.icon_cx, x + 50.7f);
+      check_float("card icon centre y", cg.icon_cy, y + 53.5f * card_sy);
+      check_int("card icon size fits box", cg.icon_sz <= max_icon + 0.01f ? 1 : 0, 1);
+      check_float("card sym x in box", cg.sym_x, x + 15.0f);
+      check_float("card sym y in box", cg.sym_y, y + 16.0f * card_sy);
+      check_int("card sym inside box",
+                cg.sym_x >= x + 14.99f && cg.sym_x + cg.sym_sz <= box_r + 0.01f &&
+                        cg.sym_y >= box_t - 0.01f && cg.sym_y + cg.sym_sz <= box_b + 0.01f
+                    ? 1
+                    : 0,
+                1);
+      {
+        float ink_bottom = cg.stamp_y + cg.stamp_h * (en ? (24.0f / 31.0f) : (23.0f / 30.0f));
+        check_int("card stamp shown h>=78", cg.stamp_show, 1);
+        check_float("card stamp centred on icon box x", cg.stamp_x + cg.stamp_w * 0.5f, x + 50.7f);
+        check_int("card stamp ink above box bottom line", ink_bottom <= box_b + 0.01f ? 1 : 0, 1);
+        check_int("card stamp ink not near top", ink_bottom > box_t + 12.0f ? 1 : 0, 1);
+      }
+    }
+
+    // Long card names shrink to fit the 186px text cell (918315 "방벽의 의지 (화/수/풍/광)").
+    {
+      static const char *long_name = "방벽의 의지 (화/수/풍/광)";
+      int nfs = morale_popup_fit_name_font(long_name, 19, 186.0f);
+      check_int("card name fit 918315 fs=14", nfs, 14);
+      check_int("card name fit 918315 width<=186",
+                morale_text_width(long_name, (float)nfs) <= 186.0f + 0.01f ? 1 : 0, 1);
+      check_int("card name fit short unchanged", morale_popup_fit_name_font("화염", 19, 186.0f), 19);
+      check_int("card name fit clamp min 13", morale_popup_fit_name_font(long_name, 19, 100.0f), 13);
+    }
+
+    // Legacy compact branch (h=103) keeps its old 15/12/13 scale and non-overlapping metrics.
+    {
+      morale_popup_card_geom cg;
+      float y = 540.0f, h = 103.0f;
+      morale_popup_card_geom_compute(18.0f, y, 292.0f, h, 1, &cg);
+      check_int("card103 fs name=15", cg.fs_name, 15);
+      check_int("card103 fs desc=12", cg.fs_desc, 12);
+      check_int("card103 fs stat=13", cg.fs_stat, 13);
+      check_int("card103 max_desc_lines=2", cg.max_desc_lines, 2);
+      morale_popup_card_y_metrics(y, h, 15, 12, 13, 2, &ny, &dy, &sy, &pitch);
+      check_float("card103 pitch=16", pitch, 16.0f);
+      check_int("card103 desc/status no overlap", dy + pitch + 0.90f * 12.0f < sy + 0.10f * 13.0f ? 1 : 0, 1);
+      check_int("card103 title above status", ny + 0.90f * 15.0f < sy + 0.10f * 13.0f ? 1 : 0, 1);
+    }
+  }
+
+  // ---- CoW gambit pure logic (Types 1..5, 8 HP Lock, 8003 initial HP 20%, non-CoW isolation) ----
+  {
+    morale_gambit_state st;
+    int32_t ids[4];
+    int64_t d;
+
+    // Type 1: 4001 DEF -25 / SPR -25; 4002 ATK -25 (MAG untouched).
+    ids[0] = 4001;
+    morale_gambit_init(&st, ids, 1);
+    check_int("gambit 4001 active", st.active, 1);
+    check_int("gambit 4001 DEF -25", st.party_stat_pct[1], -25);
+    check_int("gambit 4001 SPR -25", st.party_stat_pct[3], -25);
+    check_int("gambit 4001 ATK 0", st.party_stat_pct[0], 0);
+    check_int("gambit 4001 stat DEF 1000->750", (int)morale_gambit_apply_party_stat(&st, 1, 1000), 750);
+    check_int("gambit 4001 stat SPR 1000->750", (int)morale_gambit_apply_party_stat(&st, 3, 1000), 750);
+    check_int("gambit 4001 stat ATK 1000->1000", (int)morale_gambit_apply_party_stat(&st, 0, 1000), 1000);
+    check_int("gambit type1 float 1->0 (no floor)", (int)morale_gambit_apply_party_stat(&st, 1, 1), 0);
+    check_int("gambit type1 float 3->2", (int)morale_gambit_apply_party_stat(&st, 1, 3), 2);
+    check_float("gambit type1 scale -25 = 0.75", morale_gambit_party_stat_scale(-25), 0.75f);
+    check_int("gambit stat val<=0 kept", (int)morale_gambit_apply_party_stat(&st, 1, 0), 0);
+    check_int("gambit stat neg val kept", (int)morale_gambit_apply_party_stat(&st, 1, -5), -5);
+
+    ids[0] = 4002;
+    morale_gambit_init(&st, ids, 1);
+    check_int("gambit 4002 ATK -25", st.party_stat_pct[0], -25);
+    check_int("gambit 4002 DEF 0", st.party_stat_pct[1], 0);
+    check_int("gambit 4002 ATK 1000->750", (int)morale_gambit_apply_party_stat(&st, 0, 1000), 750);
+
+    // Type 2: 2002 -50, 2006 -150, stacking.
+    ids[0] = 2002;
+    morale_gambit_init(&st, ids, 1);
+    check_int("gambit 2002 elem -50", st.party_elem_add, -50);
+    check_int("gambit 2002 elem 100->50", morale_gambit_apply_party_elem(&st, 100), 50);
+    ids[0] = 2004; morale_gambit_init(&st, ids, 1);
+    check_int("gambit 2004 elem -25", st.party_elem_add, -25);
+    ids[0] = 2005; morale_gambit_init(&st, ids, 1);
+    check_int("gambit 2005 elem -75", st.party_elem_add, -75);
+    ids[0] = 2007; morale_gambit_init(&st, ids, 1);
+    check_int("gambit 2007 elem -100", st.party_elem_add, -100);
+    ids[0] = 2006; morale_gambit_init(&st, ids, 1);
+    check_int("gambit 2006 elem -150", st.party_elem_add, -150);
+    check_int("gambit 2006 elem 100->-50", morale_gambit_apply_party_elem(&st, 100), -50);
+    ids[0] = 2002; ids[1] = 2006;
+    morale_gambit_init(&st, ids, 2);
+    check_int("gambit 2002+2006 elem -200", st.party_elem_add, -200);
+    check_int("gambit 2002+2006 elem 100->-100", morale_gambit_apply_party_elem(&st, 100), -100);
+
+    // Type 3: 3001 -100 all ailments, clamp [-100, 100].
+    ids[0] = 3001;
+    morale_gambit_init(&st, ids, 1);
+    check_int("gambit 3001 status -100", st.party_status_add, -100);
+    check_int("gambit 3001 status 100->0", morale_gambit_apply_party_status(&st, 100), 0);
+    check_int("gambit 3001 status 50->-50", morale_gambit_apply_party_status(&st, 50), -50);
+    check_int("gambit 3001 status -50->-100", morale_gambit_apply_party_status(&st, -50), -100);
+    check_int("gambit 3001 status 150->50 (no upper clamp)", morale_gambit_apply_party_status(&st, 150), 50);
+    check_int("gambit 3001 status 250->150 (no upper clamp)", morale_gambit_apply_party_status(&st, 250), 150);
+    check_int("gambit 3001 status -250->-100 clamp", morale_gambit_apply_party_status(&st, -250), -100);
+
+    // Type 4: 4003 chain cap 400.
+    ids[0] = 4003;
+    morale_gambit_init(&st, ids, 1);
+    check_int("gambit 4003 chain cap 400", st.chain_cap_pct, 400);
+    check_int("gambit 4003 display rate 200->100", (int)morale_gambit_chain_display_rate(&st, 1, 200), 100);
+    check_int("gambit 4003 display rate 0", (int)morale_gambit_chain_display_rate(&st, 1, 0), 0);
+    check_int("gambit 4003 display rate 50", (int)morale_gambit_chain_display_rate(&st, 1, 50), 50);
+    check_int("gambit 4003 display rate 100", (int)morale_gambit_chain_display_rate(&st, 1, 100), 100);
+    check_int("gambit 4003 display rate 400->100", (int)morale_gambit_chain_display_rate(&st, 1, 400), 100);
+    check_int("gambit 4003 enemy display unchanged", (int)morale_gambit_chain_display_rate(&st, 0, 200), 200);
+    check_int("gambit 4003 decHp bonus +100", morale_gambit_chain_damage_bonus(&st), 100);
+    ids[0] = 4001;
+    morale_gambit_init(&st, ids, 1);
+    check_int("gambit non-4003 chain cap 0", st.chain_cap_pct, 0);
+    check_int("gambit non-4003 display unchanged", (int)morale_gambit_chain_display_rate(&st, 1, 200), 200);
+    check_int("gambit non-4003 decHp bonus 0", morale_gambit_chain_damage_bonus(&st), 0);
+
+    // Type 5: 5000 party healing -50%.
+    ids[0] = 5000;
+    morale_gambit_init(&st, ids, 1);
+    check_int("gambit 5000 heal pct -50", st.party_heal_pct, -50);
+    check_float("gambit 5000 heal scale 0.5", morale_gambit_heal_scale(-50), 0.5f);
+    check_float("gambit heal scale clamps pct<-100 to 0", morale_gambit_heal_scale(-150), 0.0f);
+    check_int("gambit 5000 heal 1000->500", (int)morale_gambit_apply_party_heal(&st, 1000), 500);
+    check_int("gambit 5000 heal 1->0", (int)morale_gambit_apply_party_heal(&st, 1), 0);
+    check_int("gambit 5000 heal 3->1 (float trunc)", (int)morale_gambit_apply_party_heal(&st, 3), 1);
+    check_int("gambit 5000 heal 0 kept", (int)morale_gambit_apply_party_heal(&st, 0), 0);
+    check_int("gambit 5000 heal neg kept", (int)morale_gambit_apply_party_heal(&st, -100), -100);
+
+    // Type 8 single-tier 8001 (50%): trigger turn 1, held same turn, released next turn.
+    {
+      int a = 1, b = 2;
+      ids[0] = 8001;
+      morale_gambit_init(&st, ids, 1);
+      check_int("gambit 8001 hp_lock 50", st.hp_lock_cnt == 1 && st.hp_lock_pcts[0] == 50, 1);
+      check_int("gambit 8001 no lock below threshold", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 1000, 1000, 300), 300);
+      check_int("gambit 8001 trigger clamps to 500hp", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 700, 1000, 400), 200);
+      check_int("gambit 8001 triggered flag", st.enemy_slots[0].triggered_this_turn, 1);
+      check_int("gambit 8001 same turn second hit 0", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 500, 1000, 100), 0);
+      check_int("gambit 8001 slot isolation", (int)morale_gambit_clamp_enemy_dmg(&st, &b, 1000, 1000, 300), 300);
+      morale_gambit_on_turn_advance(&st);
+      check_int("gambit 8001 turn advance idx=1", st.enemy_slots[0].next_idx, 1);
+      check_int("gambit 8001 turn advance reset", st.enemy_slots[0].triggered_this_turn, 0);
+      check_int("gambit 8001 next turn can kill", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 500, 1000, 1000), 1000);
+    }
+
+    // Type 8 two-tier 8013 (70%/30%).
+    {
+      int a = 1;
+      ids[0] = 8013;
+      morale_gambit_init(&st, ids, 1);
+      check_int("gambit 8013 2 tiers", st.hp_lock_cnt == 2 && st.hp_lock_pcts[0] == 70 && st.hp_lock_pcts[1] == 30, 1);
+      check_int("gambit 8013 turn1 clamp 700", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 1000, 1000, 900), 300);
+      check_int("gambit 8013 turn1 hold", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 700, 1000, 500), 0);
+      morale_gambit_on_turn_advance(&st);
+      check_int("gambit 8013 turn2 idx=1", st.enemy_slots[0].next_idx, 1);
+      check_int("gambit 8013 turn2 clamp 300", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 700, 1000, 900), 400);
+      check_int("gambit 8013 turn2 hold", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 300, 1000, 100), 0);
+      morale_gambit_on_turn_advance(&st);
+      check_int("gambit 8013 turn3 idx=2", st.enemy_slots[0].next_idx, 2);
+      check_int("gambit 8013 turn3 kill allowed", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 300, 1000, 300), 300);
+    }
+
+    // Type 8 HP Lock with post-chain final damage (hplock_final_dmg attach):
+    // 8001 50% lock, max 1000, cur 700, base 400 + chain 100% -> final 800 -> clamped 200 -> HP 500 kept.
+    {
+      int a = 1;
+      int64_t cur_hp = 700, max_hp = 1000, base_dmg = 400, chain_pct = 100;
+      int64_t chain_final = base_dmg + base_dmg * chain_pct / 100;
+      int64_t clamped;
+      ids[0] = 8001;
+      morale_gambit_init(&st, ids, 1);
+      check_int("gambit hplock chain final dmg 800", (int)chain_final, 800);
+      clamped = morale_gambit_clamp_enemy_dmg(&st, &a, cur_hp, max_hp, chain_final);
+      check_int("gambit hplock chain final clamp 200", (int)clamped, 200);
+      cur_hp -= clamped;
+      check_int("gambit hplock chain final hp stays 500", (int)cur_hp, 500);
+      check_int("gambit hplock chain same-turn hold 0", (int)morale_gambit_clamp_enemy_dmg(&st, &a, cur_hp, 1000, 500), 0);
+    }
+
+    // 8013 70%/30% multi-tier with chain overkill: turn1 cur 1000 + chain final 1600 -> 700;
+    // turn2 cur 700 + chain final 1400 -> 300; turn3 kill allowed.
+    {
+      int a = 1;
+      int64_t cur_hp = 1000;
+      int64_t clamped;
+      ids[0] = 8013;
+      morale_gambit_init(&st, ids, 1);
+      clamped = morale_gambit_clamp_enemy_dmg(&st, &a, cur_hp, 1000, 1600);
+      check_int("gambit 8013 chain turn1 overkill clamp 300", (int)clamped, 300);
+      cur_hp -= clamped;
+      check_int("gambit 8013 chain turn1 hp 700", (int)cur_hp, 700);
+      check_int("gambit 8013 chain turn1 hold", (int)morale_gambit_clamp_enemy_dmg(&st, &a, cur_hp, 1000, 500), 0);
+      morale_gambit_on_turn_advance(&st);
+      clamped = morale_gambit_clamp_enemy_dmg(&st, &a, cur_hp, 1000, 1400);
+      check_int("gambit 8013 chain turn2 overkill clamp 400", (int)clamped, 400);
+      cur_hp -= clamped;
+      check_int("gambit 8013 chain turn2 hp 300", (int)cur_hp, 300);
+      check_int("gambit 8013 chain turn2 hold", (int)morale_gambit_clamp_enemy_dmg(&st, &a, cur_hp, 1000, 100), 0);
+      morale_gambit_on_turn_advance(&st);
+      check_int("gambit 8013 chain turn3 kill allowed", (int)morale_gambit_clamp_enemy_dmg(&st, &a, cur_hp, 1000, 300), 300);
+    }
+
+    // Type 8 three-tier 8007 (75%/50%/25%).
+    {
+      int a = 1;
+      ids[0] = 8007;
+      morale_gambit_init(&st, ids, 1);
+      check_int("gambit 8007 3 tiers", st.hp_lock_cnt == 3 && st.hp_lock_pcts[0] == 75 && st.hp_lock_pcts[1] == 50 &&
+                                            st.hp_lock_pcts[2] == 25, 1);
+      check_int("gambit 8007 turn1 clamp 750", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 1000, 1000, 900), 250);
+      check_int("gambit 8007 turn1 hold", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 750, 1000, 100), 0);
+      morale_gambit_on_turn_advance(&st);
+      check_int("gambit 8007 turn2 clamp 500", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 750, 1000, 500), 250);
+      morale_gambit_on_turn_advance(&st);
+      check_int("gambit 8007 turn3 clamp 250", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 500, 1000, 500), 250);
+      morale_gambit_on_turn_advance(&st);
+      check_int("gambit 8007 turn4 kill allowed", (int)morale_gambit_clamp_enemy_dmg(&st, &a, 250, 1000, 250), 250);
+    }
+
+    // 8003: party initial HP 20% (one-shot flag) + enemy 50% lock.
+    ids[0] = 8003;
+    morale_gambit_init(&st, ids, 1);
+    check_int("gambit 8003 init hp pct 20", st.party_init_hp_pct, 20);
+    check_int("gambit 8003 init hp done 0", st.party_init_hp_done, 0);
+    check_int("gambit 8003 init hp 1000->200", (int)morale_gambit_init_hp_value(&st, 1000), 200);
+    check_int("gambit 8003 init hp min 1", (int)morale_gambit_init_hp_value(&st, 1), 1);
+    check_int("gambit 8003 lock 50", st.hp_lock_cnt == 1 && st.hp_lock_pcts[0] == 50, 1);
+    {
+      int64_t t = 0;
+      check_int("gambit 8003 full hp applies", morale_gambit_should_set_init_hp(&st, 1000, 1000, &t), 1);
+      check_int("gambit 8003 full target 200", (int)t, 200);
+      t = 0;
+      check_int("gambit 8003 hurt hp applies", morale_gambit_should_set_init_hp(&st, 1000, 500, &t), 1);
+      check_int("gambit 8003 hurt target 200", (int)t, 200);
+      check_int("gambit 8003 below target skipped", morale_gambit_should_set_init_hp(&st, 1000, 150, &t), 0);
+      check_int("gambit 8003 dead skipped", morale_gambit_should_set_init_hp(&st, 1000, 0, &t), 0);
+    }
+
+    // S1..S35 CoW mission detection: all 175 served missions active, 15 non-CoW morale entries inactive.
+    {
+      static const int non_cow[15] = {9630601, 9630602, 9630603, 9630701, 9630702, 9630703,
+                                      10320301, 10320302, 99420101, 99420102,
+                                      71000101, 71000102, 71000103, 71000104, 71000105};
+      int i, n_entries = (int)(sizeof(kMoraleMissions) / sizeof(kMoraleMissions[0]));
+      int active_cnt = 0;
+      for (i = 0; i < n_entries; i++) {
+        int mid = (int)kMoraleMissions[i].mission_id;
+        int j, expect_inactive = 0;
+        for (j = 0; j < 15; j++)
+          if (non_cow[j] == mid) expect_inactive = 1;
+        check_int("cow active matches kMoraleMissions", morale_cow_active_mission(mid), expect_inactive ? 0 : 1);
+        if (morale_cow_active_mission(mid)) active_cnt++;
+      }
+      check_int("cow active 175 served missions", active_cnt, 175);
+      check_int("cow active S1 served 98000018", morale_cow_active_mission(98000018), 1);
+      check_int("cow active S2 71010101", morale_cow_active_mission(71010101), 1);
+      check_int("cow active S35 95290105", morale_cow_active_mission(95290105), 1);
+      check_int("cow active JP chronicle 71000101 off", morale_cow_active_mission(71000101), 0);
+      check_int("cow active normal 10320301 off", morale_cow_active_mission(10320301), 0);
+      check_int("cow cur area 98000018->9530", morale_cow_cur_area(98000018), 9530);
+      check_int("cow cur area 71010101->9531", morale_cow_cur_area(71010101), 9531);
+      check_int("cow cur area 71020103->7102", morale_cow_cur_area(71020103), 7102);
+    }
+
+    // cow_gambit_sync.txt parser: normal / empty ids / area mismatch / corrupt.
+    {
+      int32_t sid[16];
+      int season = -1, area = -1, cnt = -1;
+      check_int("sync parse normal",
+                morale_parse_cow_gambit_sync("season=3;area=7102;ids=4001,4002,5000\r\n", &season, &area, sid, 16, &cnt),
+                0);
+      check_int("sync normal season", season, 3);
+      check_int("sync normal area", area, 7102);
+      check_int("sync normal cnt", cnt, 3);
+      check_int("sync normal id0", (int)sid[0], 4001);
+      check_int("sync normal id2", (int)sid[2], 5000);
+      check_int("sync area matches cur area", area == morale_cow_cur_area(71020101), 1);
+      check_int("sync area mismatch detected", area == morale_cow_cur_area(71030101), 0);
+
+      check_int("sync parse empty ids",
+                morale_parse_cow_gambit_sync("season=1;area=9530;ids=\n", &season, &area, sid, 16, &cnt), 0);
+      check_int("sync empty cnt", cnt, 0);
+      check_int("sync empty area", area, 9530);
+      check_int("sync empty matches 98000018 area", area == morale_cow_cur_area(98000018), 1);
+
+      check_int("sync corrupt garbage", morale_parse_cow_gambit_sync("garbage", &season, &area, sid, 16, &cnt), -1);
+      check_int("sync corrupt empty", morale_parse_cow_gambit_sync("", &season, &area, sid, 16, &cnt), -1);
+      check_int("sync corrupt bad season",
+                morale_parse_cow_gambit_sync("season=x;area=9530;ids=", &season, &area, sid, 16, &cnt), -1);
+      check_int("sync corrupt trailing comma",
+                morale_parse_cow_gambit_sync("season=1;area=9530;ids=4001,", &season, &area, sid, 16, &cnt), -1);
+      check_int("sync corrupt double comma",
+                morale_parse_cow_gambit_sync("season=1;area=9530;ids=4001,,5000", &season, &area, sid, 16, &cnt), -1);
+      check_int("sync corrupt zero id",
+                morale_parse_cow_gambit_sync("season=1;area=9530;ids=0", &season, &area, sid, 16, &cnt), -1);
+      check_int("sync corrupt negative id",
+                morale_parse_cow_gambit_sync("season=1;area=9530;ids=-4001", &season, &area, sid, 16, &cnt), -1);
+      check_int("sync corrupt missing area",
+                morale_parse_cow_gambit_sync("season=1;ids=4001", &season, &area, sid, 16, &cnt), -1);
+      check_int("sync corrupt overflow ids",
+                morale_parse_cow_gambit_sync("season=1;area=9530;ids=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17",
+                                             &season, &area, sid, 16, &cnt), -1);
+    }
+
+    // enemy_slots: death removal + slot reuse + multi-wave reset.
+    {
+      int u[18], i, found;
+      ids[0] = 8001;
+      morale_gambit_init(&st, ids, 1);
+      for (i = 0; i < 16; i++) {
+        u[i] = i;
+        (void)morale_gambit_clamp_enemy_dmg(&st, &u[i], 1000, 1000, 100);
+      }
+      check_int("slots full 16", st.enemy_slot_cnt, 16);
+      check_int("remove unknown slot 0", morale_gambit_remove_enemy_slot(&st, &u[16]), 0);
+      check_int("remove dead slot 5", morale_gambit_remove_enemy_slot(&st, &u[5]), 1);
+      check_int("remove dead count 15", st.enemy_slot_cnt, 15);
+      found = 0;
+      for (i = 0; i < st.enemy_slot_cnt; i++)
+        if (st.enemy_slots[i].unit_ptr == &u[5]) found = 1;
+      check_int("dead slot pointer gone", found, 0);
+      check_int("reuse freed slot clamps 500", (int)morale_gambit_clamp_enemy_dmg(&st, &u[16], 1000, 1000, 900), 500);
+      check_int("reuse count back 16", st.enemy_slot_cnt, 16);
+      check_int("fresh 17th unclamped again", (int)morale_gambit_clamp_enemy_dmg(&st, &u[17], 1000, 1000, 900), 900);
+      morale_gambit_reset_enemy_slots(&st);
+      check_int("wave reset count 0", st.enemy_slot_cnt, 0);
+      check_int("wave reset slot null", st.enemy_slots[0].unit_ptr == NULL ? 1 : 0, 1);
+    }
+
+    // max 16 enemy slots: slots 7..16 clamp normally, 17th+ falls back safely unclamped.
+    ids[0] = 8001;
+    morale_gambit_init(&st, ids, 1);
+    {
+      int u[18], k;
+      for (k = 0; k < 18; k++) {
+        u[k] = k;
+        (void)morale_gambit_clamp_enemy_dmg(&st, &u[k], 1000, 1000, 100);
+      }
+      check_int("gambit max 16 enemy slots", st.enemy_slot_cnt, 16);
+      for (k = 6; k < 16; k++) {
+        int idx = st.enemy_slots[k].next_idx;
+        check_int("gambit slot 7..16 usable index", idx == 0 ? 1 : 0, 1);
+        check_int("gambit slot 7..16 clamps to 500", (int)morale_gambit_clamp_enemy_dmg(&st, &u[k], 1000, 1000, 900), 500);
+      }
+      check_int("gambit 17th enemy unclamped", (int)morale_gambit_clamp_enemy_dmg(&st, &u[16], 1000, 1000, 900), 900);
+      check_int("gambit 18th enemy unclamped", (int)morale_gambit_clamp_enemy_dmg(&st, &u[17], 1000, 1000, 900), 900);
+    }
+
+    // HP cipher decode roundtrip ((c - b) ^ a) and decHp HP Lock integration path.
+    {
+      static const int64_t plains[] = {1, 200, 123456, 9999999999LL, 0x123456789ALL};
+      int k;
+      for (k = 0; k < (int)(sizeof(plains) / sizeof(plains[0])); k++) {
+        uint64_t a = 0x9e3779b97f4a7c15ULL + (uint64_t)k * 0x100000001b3ULL;
+        uint64_t b = 0x1122334455667788ULL ^ (uint64_t)k;
+        uint64_t c = b + ((uint64_t)plains[k] ^ a);
+        check_int("cipher decode roundtrip", (int)(morale_decode_cipher_i64(a, b, c) - plains[k]), 0);
+      }
+      // Known vector: a=0x10, b=0x20, c=0x20 + (500 ^ 0x10) -> plaintext 500.
+      check_int("cipher known vector 500", (int)morale_decode_cipher_i64(0x10ULL, 0x20ULL, 0x20ULL + (500ULL ^ 0x10ULL)),
+                500);
+      // decHp integration: decoded cur_hp feeds morale_gambit_clamp_enemy_dmg (8001 locks 1000 max HP at 500).
+      ids[0] = 8001;
+      morale_gambit_init(&st, ids, 1);
+      {
+        int dummy = 0x51;
+        uint64_t a = 0xabcdef0123456789ULL, b = 0x7777777777777777ULL;
+        uint64_t c = b + ((uint64_t)700 ^ a);
+        int64_t cur_hp = morale_decode_cipher_i64(a, b, c);
+        check_int("cipher decHp decoded hp 700", (int)cur_hp, 700);
+        check_int("cipher decHp HP Lock clamp 700->500", (int)morale_gambit_clamp_enemy_dmg(&st, &dummy, cur_hp, 1000, 400), 200);
+        check_int("cipher decHp HP Lock triggered", st.enemy_slots[0].triggered_this_turn, 1);
+      }
+    }
+
+    // Non-CoW (active=0): zeroed state leaves values untouched.
+    memset(&st, 0, sizeof st);
+    check_int("gambit inactive stat", (int)morale_gambit_apply_party_stat(&st, 1, 1000), 1000);
+    check_int("gambit inactive elem", morale_gambit_apply_party_elem(&st, 100), 100);
+    check_int("gambit inactive status", morale_gambit_apply_party_status(&st, 50), 50);
+    check_int("gambit inactive heal", (int)morale_gambit_apply_party_heal(&st, 1000), 1000);
+    check_int("gambit inactive init hp", (int)morale_gambit_init_hp_value(&st, 1000), 0);
+    check_int("gambit inactive lock dmg", (int)morale_gambit_clamp_enemy_dmg(&st, (void *)&d, 1000, 1000, 900), 900);
+    morale_gambit_init(&st, NULL, 0);
+    check_int("gambit init NULL inactive", st.active, 0);
+    check_int("gambit inactive general dmg", (int)(d = 777), 777);
   }
 
   if (g_fail == 0)

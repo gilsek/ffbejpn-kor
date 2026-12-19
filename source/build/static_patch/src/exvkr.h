@@ -75,6 +75,61 @@ void exvkr_call_orig_stack1(exvkr_ctx *c, uintptr_t fn, uint64_t stack_arg0);
 #include <stddef.h>
 
 void *exvkr_sym(const char *mangled);
+void *exvkr_cow_fn(const char *mangled);       // jp_cow_carve.c: carved English UI-part/data function by name
+unsigned exvkr_cow_size(const char *what);     // jp_cow_carve.c: English object size ("boss_level_popup")
+void *exvkr_cow_bind_res(void);                // jp_cow.c: bind files/tfa_cow.cpk to the current CriFileLoader
+void exvkr_cow_group_bind(const char *group);  // jp_cow.c: JP CriUtils::groupBindCpkAsync
+int exvkr_cow_area(void);                      // jp_cow.c: current tapped CoW area id
+void *exvkr_cow_new_manage_difficulty(void);
+void exvkr_cow_set_sel(int level, int gambit_bonus, int used_ex);
+void exvkr_cow_get_sel(int *level, int *gambit_bonus, int *used_ex);   // jp_cow_carve.c: allocate+construct carved TfaManageDifficultyScene
+int exvkr_cow_get_sel_ids(int32_t *out, int cap);                       // jp_cow.c: selected gambit option ids snapshot (clamped [0,16]/cap)
+void exvkr_cow_set_sel_ids(const int *ids, int cnt);                    // jp_cow_rfm.inc: replace selected gambit ids (clamped [0,16])
+int exvkr_cow_get_sel_area(void);                                       // jp_cow_rfm.inc: area that produced the current RAM gambit selection
+int exvkr_cow_dvr_depart_gate(void);    // jp_cow_rfm.inc: side-effect-free gate check (-1 not CoW, 0 ok, 1..4 blocked)
+int exvkr_cow_dvr_depart_ready(void);   // jp_cow_rfm.inc: departure commit (-1 not CoW, 0 ok, 1..4 blocked); r7u34: no deck0 restore here
+void exvkr_cow_clear_result_latch(void); // jp_cow.c: r7u70 non-CoW battle start releases the screen-8 result latch
+void exvkr_cow_fmt_comma(char *dst, unsigned long cap, long long v); // jp_cow.c: r7u71 thousands separators for score text (940008/940009)
+int exvkr_cow_morale_calc(int mission_id, int area_id, int total_ex, int *cur, int *max);
+// r7u65: read-only snapshot of the last CoW battle's result stats (jp_morale.c,
+// captured in the BattleScene destructor before its reset). Returns 1 when a
+// snapshot exists; outs are NULL-safe and zeroed when invalid.
+int exvkr_cow_battle_stats_snapshot(int64_t *max_dmg_turn, int *weak_hits, int *max_chain, int *turns,
+                                    int *final_morale, int *morale_gained, int *dead_count);
+// r7u59: read-only morale detail for the screen-4 DETAILS scene (940007).
+// Fills the current mission's Player Will / Enemy Despair skills
+// (threshold_pct is converted with morale_pct(threshold, max_morale) on
+// the 0..200 morale scale; the stored threshold is a raw morale amount,
+// not a percent), the distinct
+// in-battle trigger rules (type 1 heal/MP, 2 buff/debuff, 3 ailment,
+// 4 weakness hit, 5 KO; side 0 both, 1 enemy, 2 player) and start offsets.
+// Pure data lookup in jp_morale.c — never touches the battle popup scene.
+typedef struct {
+  int skill_id;
+  int threshold_pct;
+  int cooldown;
+  const char *name_ko;
+  const char *desc_ko;
+  const char *icon_file; // r7u63: tfa_cow.cpk root PNG (F_ICON_MST file), NULL if none
+  uint8_t symbol_code;   // 0 = unset (-> pentagon), 1..6 = orig_idx + 1 (see morale_symbol_shape_from_code)
+} exvkr_morale_skill_info;
+_Static_assert(sizeof(exvkr_morale_skill_info) == 48, "exvkr_morale_skill_info size drift");
+_Static_assert(offsetof(exvkr_morale_skill_info, symbol_code) == 40, "exvkr_morale_skill_info.symbol_code offset drift");
+typedef struct {
+  int type;
+  int side;
+  int value;
+  int cond_first; // r7u64: first condition (buff) id of the rule, 0 = wildcard
+  int cond_cnt;   // r7u64: condition count of the rule (0 = wildcard)
+} exvkr_morale_trigger_info;
+int exvkr_cow_morale_detail(int mission_id, int area_id, int total_ex, int *cur, int *max, int *init_offset,
+                            int *ko_delta, exvkr_morale_skill_info *wills, int will_cap, int *will_cnt,
+                            exvkr_morale_skill_info *despairs, int despair_cap, int *despair_cnt,
+                            exvkr_morale_trigger_info *triggers, int trigger_cap, int *trigger_cnt);
+// Calls the ORIGINAL (unhooked) code of a statically hooked libgame function from C: exvkr_orig_fn(handler).
+// Use it like Frida's NativeFunction on the replaced pointer, e.g.
+//   ((void (*)(void *, void *))exvkr_orig_fn(event_add_child))(self, child);
+// (only for `replace` sites at a function entry; the orig trampoline = displaced instruction + branch back)
 #define exvkr_orig_fn(handler) ((void *)(exvkr_base() + EXVKR_ORIG_##handler))
 
 int exvkr_qol_btalk_active(void);

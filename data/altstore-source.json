@@ -19,12 +19,23 @@
       "iconURL": "https://raw.githubusercontent.com/gilsek/ffbejpn-kor/main/data/icon.png",
       "tintColor": "#1E6BFF",
       "category": "games",
-      "version": "0.2.6",
-      "versionDate": "2026-12-17T17:00:58+09:00",
-      "versionDescription": "Exvius KR v0.2.6-hotfix4 업데이트 (빌드 256). 기존 설치된 앱 위에 덮어쓰기 설치 시 세이브 데이터가 유지됩니다.",
-      "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix4/ExviusKR-v0.2.6-hotfix4.ipa",
-      "size": 302796451,
+      "version": "0.2.7",
+      "versionDate": "2026-12-19T18:43:55+09:00",
+      "versionDescription": "# v0.2.7 (257)\n\n이계의 결전(CoW) 정식 지원과 함께 스토리 진행, 전투 안정성, 홈 화면 UI 관련 버그를 수정했습니다.\n\n## 이계의 결전(CoW)\n- **35개 시즌(175개 미션) 상시 개최**: 1–5단계 및 보스 레벨(Lv.1–99) 직접 선택 지원\n- **사기 시스템 및 전투 중 팝업**: GL 전용 오프코드 31종, 아군·적 사기 보정, 의지/절망 어빌리티 발동, 사기 어빌리티 / 사기 변동 조건 2탭 팝업(세로 드래그 스크롤) 지원\n- **챌린지 옵션(갬빗) 52종 전 유형 구현**: 능력치·속성 내성·상태이상 내성·체인 상한 400%·회복량 감소, S12/S24 보스 AI 변경 및 복원 스킬 33종, S12 필드 효과 3종, 적 HP Lock 19종 및 파티 초기 HP 20% 반영\n- **전용 편성·정산·보상 연동**: 전용 6슬롯 파티 편성, 스코어 정산(B–SSS 등급), 포르투나 보상(후보 3개·보관 4슬롯·중단 재개 및 중복 지급 방지), 이계의 결전 상점(제노스톤 파편 / 오브닉서스 드랍 등) 연결\n- **UI·안정성 보강**: 이계의 결전 UI 레이아웃 한글화·정렬 보정, `tfa_cow.cpk` APK 내장 및 누락 시 크래시 방지, 전투 포기/종료 시 `KeyError` 수정\n\n## 버그 수정 및 개선\n- **스토리 진행 막힘 수정**: 시즌 2→3, 시즌 4-2 등 던전 내 구간 경계 스위치 69건을 자동 부여하고 기존 세이브에도 자동 백필되도록 수정\n- **미션 피니시 챌린지 판정 수정**: 특수기·마법·LB·아이템·환수 피니시 행동 타입(`action_type`) 매핑 교정\n- **전투 크래시 방어**: 몬스터 특수 행동(`MonsterUnit::reserveSpecialAction`)의 비정상 포인터/누락 스킬로 인한 강제 종료 방지\n- **GL7 flat 데이터 최신화**: `unit32.cpk`, `item_gl.cpk`, `visioncard_gl.cpk`를 GL7 기준 데이터로 갱신\n- **홈 화면 하단 아레나 타일 소실 수정**: 에뮬레이터/저사양 환경 첫 진입 시 아레나 아이콘과 배경이 사라지던 문제를 동기 아틀라스 로드와 등장 팝인·페이드인 연출 안전 복원으로 해결\n\n## 다운로드\n- Android APK: https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.7/ExviusKR-v0.2.7.apk\n- iOS IPA: https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.7/ExviusKR-v0.2.7.ipa (AltStore/SideStore 소스 자동 갱신 포함)",
+      "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.7/ExviusKR-v0.2.7.ipa",
+      "size": 324890879,
       "versions": [
+        {
+          "version": "0.2.7",
+          "buildVersion": "257",
+          "marketingVersion": "0.2.7",
+          "date": "2026-12-19T18:43:55+09:00",
+          "localizedDescription": "# v0.2.7 (257)\n\n이계의 결전(CoW) 정식 지원과 함께 스토리 진행, 전투 안정성, 홈 화면 UI 관련 버그를 수정했습니다.\n\n## 이계의 결전(CoW)\n- **35개 시즌(175개 미션) 상시 개최**: 1–5단계 및 보스 레벨(Lv.1–99) 직접 선택 지원\n- **사기 시스템 및 전투 중 팝업**: GL 전용 오프코드 31종, 아군·적 사기 보정, 의지/절망 어빌리티 발동, 사기 어빌리티 / 사기 변동 조건 2탭 팝업(세로 드래그 스크롤) 지원\n- **챌린지 옵션(갬빗) 52종 전 유형 구현**: 능력치·속성 내성·상태이상 내성·체인 상한 400%·회복량 감소, S12/S24 보스 AI 변경 및 복원 스킬 33종, S12 필드 효과 3종, 적 HP Lock 19종 및 파티 초기 HP 20% 반영\n- **전용 편성·정산·보상 연동**: 전용 6슬롯 파티 편성, 스코어 정산(B–SSS 등급), 포르투나 보상(후보 3개·보관 4슬롯·중단 재개 및 중복 지급 방지), 이계의 결전 상점(제노스톤 파편 / 오브닉서스 드랍 등) 연결\n- **UI·안정성 보강**: 이계의 결전 UI 레이아웃 한글화·정렬 보정, `tfa_cow.cpk` APK 내장 및 누락 시 크래시 방지, 전투 포기/종료 시 `KeyError` 수정\n\n## 버그 수정 및 개선\n- **스토리 진행 막힘 수정**: 시즌 2→3, 시즌 4-2 등 던전 내 구간 경계 스위치 69건을 자동 부여하고 기존 세이브에도 자동 백필되도록 수정\n- **미션 피니시 챌린지 판정 수정**: 특수기·마법·LB·아이템·환수 피니시 행동 타입(`action_type`) 매핑 교정\n- **전투 크래시 방어**: 몬스터 특수 행동(`MonsterUnit::reserveSpecialAction`)의 비정상 포인터/누락 스킬로 인한 강제 종료 방지\n- **GL7 flat 데이터 최신화**: `unit32.cpk`, `item_gl.cpk`, `visioncard_gl.cpk`를 GL7 기준 데이터로 갱신\n- **홈 화면 하단 아레나 타일 소실 수정**: 에뮬레이터/저사양 환경 첫 진입 시 아레나 아이콘과 배경이 사라지던 문제를 동기 아틀라스 로드와 등장 팝인·페이드인 연출 안전 복원으로 해결\n\n## 다운로드\n- Android APK: https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.7/ExviusKR-v0.2.7.apk\n- iOS IPA: https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.7/ExviusKR-v0.2.7.ipa (AltStore/SideStore 소스 자동 갱신 포함)",
+          "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.7/ExviusKR-v0.2.7.ipa",
+          "size": 324890879,
+          "sha256": "05af1cc893a5846edf7e5b497a36b5166c7a9b3028f302cc81673aee69665d0d",
+          "minOSVersion": "12.0"
+        },
         {
           "version": "0.2.6",
           "buildVersion": "256",
@@ -68,17 +79,6 @@
           "size": 302791215,
           "sha256": "ec065c8cfd3f86a61fedfda29ed606b9e7efd755cb696969179e481171d8c100",
           "minOSVersion": "12.0"
-        },
-        {
-          "version": "0.2.6",
-          "buildVersion": "252",
-          "marketingVersion": "0.2.6",
-          "date": "2026-12-15T12:48:20+09:00",
-          "localizedDescription": "Exvius KR v0.2.6 업데이트 (빌드 252). 기존 설치된 앱 위에 덮어쓰기 설치 시 세이브 데이터가 유지됩니다.",
-          "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6/ExviusKR-v0.2.6.ipa",
-          "size": 315993248,
-          "sha256": "f41a38c7a76edaebe8f4ccb63e616b2ecdb53d57b58b8c94c1d6583ed98f26f0",
-          "minOSVersion": "12.0"
         }
       ],
       "appPermissions": {
@@ -92,10 +92,10 @@
   ],
   "news": [
     {
-      "identifier": "release-0.2.6-hotfix4-b256",
-      "title": "Exvius KR v0.2.6-hotfix4 업데이트",
-      "caption": "Exvius KR v0.2.6-hotfix4 업데이트 (빌드 256). 기존 설치된 앱 위에 덮어쓰기 설치 시 세이브 데이터가 유지됩니다.",
-      "date": "2026-12-17T17:00:58+09:00",
+      "identifier": "release-0.2.7-b257",
+      "title": "Exvius KR v0.2.7 업데이트",
+      "caption": "# v0.2.7 (257)",
+      "date": "2026-12-19T18:43:55+09:00",
       "tintColor": "#1E6BFF",
       "appID": "com.exvius.jpkorean.app",
       "notify": false
