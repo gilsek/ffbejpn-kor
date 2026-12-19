@@ -37,7 +37,8 @@
   {
     "handler": "qol_bag_limit_frame",
     "symbol": "_ZN9GameUtils16getLimitFrameCntEii",
-    "kind": "replace"
+    "kind": "replace",
+    "ios_expect": "0xa9bd57f6"
   },
   {
     "handler": "qol_shop_buy_max",

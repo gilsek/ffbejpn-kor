@@ -901,6 +901,30 @@ _MORALE_ATLAS_SPECS = (
             "moralebar_red.png",
             "moralebar_yellow.png",
             "tfa_tier_arrows.png",
+            "mb_icon_blue_circle.png",
+            "mb_icon_blue_square.png",
+            "mb_icon_blue_triangle.png",
+            "mb_icon_blue_pentagon.png",
+            "mb_icon_blue_star.png",
+            "mb_icon_blue_leaf.png",
+            "mb_icon_red_circle.png",
+            "mb_icon_red_square.png",
+            "mb_icon_red_triangle.png",
+            "mb_icon_red_pentagon.png",
+            "mb_icon_red_star.png",
+            "mb_icon_red_leaf.png",
+            "mb_arrow_red.png",
+            # 2단계: in-battle morale popup (layout_moralepagebattle_640x1136) 1:1 assets.
+            # Loose ui_ko/morale files only; no tfa_cow.cpk entry / BattleScene bind needed.
+            "morale_bg.png",
+            "monster_ability_btn1.png",
+            "player_ability_ready_text.png",
+            "monster_ability_warning_text.png",
+            "mba_tab_abilities_on.png",
+            "mba_tab_abilities_off.png",
+            "mba_tab_triggers_on.png",
+            "mba_tab_triggers_off.png",
+            "tfa_gambit_line.png",
         ),
     ),
     (
@@ -916,7 +940,79 @@ _MORALE_FONT_SPEC = (
     "exvius-data-006.zip",
     "native/common_lang/sd/resources/Ver101_resources_common_pretutorial.cpk",
     "font",
-    ("morale_num_blue", "morale_num_red"),
+    ("morale_num_blue", "morale_num_red", "morale_num_20"),
+)
+_MORALE_ANIM_SPEC = (
+    "exvius-data-006.zip",
+    "native/common_lang/sd/resources/Ver273_resources_common.cpk",
+    "spritestudio/tfa_animation",
+    "morale_animation.png",
+)
+# 3단계: in-battle MoraleBarPopupScene 1:1 GL assets (10 more files, 47 total).
+# (zip, inner cpk, folder, plist, atlas png, ((output filename, source frame name), ...))
+# Sources follow the official GL 9.0.0 layouts:
+#   layout_moralepagebattle_640x1136.csv -> tuto_help_icon1.png, battle_list_return_btn1.png
+#   layout_moralepagemission_space.csv   -> tfa_plate_* (tfa.plist), quest_raid_goldhorizontalframe.png
+#                                           (saved as tfa_mission_frame_top.png),
+#                                           campaign_frame_center.png (saved as tfa_campaign_frame_center.png),
+#                                           quest_raid_goldhorizontalframe_under.png
+#                                           (saved as tfa_score_bonus_frame.png)
+#   equipgrow.plist                      -> eg_web_frame_top.png
+_MORALE_EXTRA_SPRITE_SPECS = (
+    (
+        "exvius-data-010.zip",
+        "native/en/sd/resources/Ver202_resources.cpk",
+        "image/ui/equipgrow",
+        "equipgrow.plist",
+        "equipgrow.png",
+        (("eg_web_frame_top.png", "eg_web_frame_top.png"),),
+    ),
+    (
+        "exvius-data-010.zip",
+        "native/en/sd/resources/Ver162_resources_tutorial.cpk",
+        "image/battle",
+        "battle_ext2.plist",
+        "battle_ext2.png",
+        (("battle_list_return_btn1.png", "battle_list_return_btn1.png"),),
+    ),
+    (
+        "exvius-data-010.zip",
+        "native/en/sd/resources/Ver162_resources_tutorial.cpk",
+        "image/ui/quest",
+        "quest_ext3.plist",
+        "quest_ext3.png",
+        (
+            ("tuto_help_icon1.png", "tuto_help_icon1.png"),
+            ("tfa_mission_frame_top.png", "quest_raid_goldhorizontalframe.png"),
+            ("tfa_score_bonus_frame.png", "quest_raid_goldhorizontalframe_under.png"),
+        ),
+    ),
+    (
+        "exvius-data-010.zip",
+        "native/en/sd/resources/Ver202_resources.cpk",
+        "image/ui/tfa",
+        "tfa.plist",
+        "tfa.png",
+        (
+            ("tfa_plate_left.png", "tfa_plate_left.png"),
+            ("tfa_plate_middle.png", "tfa_plate_middle.png"),
+            ("tfa_plate_right.png", "tfa_plate_right.png"),
+        ),
+    ),
+    (
+        "exvius-data-010.zip",
+        "native/en/sd/resources/Ver202_resources.cpk",
+        "image/ui/tfa",
+        "tfa_ext2.plist",
+        "tfa_ext2.png",
+        (("tfa_campaign_frame_center.png", "campaign_frame_center.png"),),
+    ),
+)
+_MORALE_LOOSE_COMMON_BG_SPEC = (
+    "exvius-data-006.zip",
+    "native/common_lang/sd/resources/Ver101_resources_common_pretutorial.cpk",
+    "image/ui/common",
+    "common_bg.png",
 )
 _PLIST_NUM_RE = re.compile(r"-?\d+")
 
@@ -986,6 +1082,37 @@ def _slice_plist_sprite(atlas_img, frame_meta):
     return buf.getvalue()
 
 
+def _crop_common_bg_640x413(png_bytes):
+    """The popup tab-1 panel is a 640x413 window; raw common_bg.png is a
+    640x1385 full-screen backdrop. Keep a 1:1 top 640x413 crop so the panel
+    does not squash the 1385px art vertically (scaleY 0.2982)."""
+    with Image.open(io.BytesIO(png_bytes)) as img:
+        rgba = img.convert("RGBA")
+        if rgba.size[0] != 640 or rgba.size[1] < 413:
+            raise SystemExit(f"unexpected common_bg.png size {rgba.size}")
+        crop = rgba.crop((0, 0, 640, 413))
+        buf = io.BytesIO()
+        crop.save(buf, format="PNG")
+        return buf.getvalue()
+
+
+def _recolor_morale_num_white(png_bytes):
+    """Recolor the extracted red-core / black-outline morale_num_20 atlas into
+    a white-core / black-outline glyph (R intensity preserves antialiasing and
+    the black outline) so battle-HUD % labels keep high contrast over red/blue fills."""
+    with Image.open(io.BytesIO(png_bytes)) as img:
+        rgba = img.convert("RGBA")
+        px = rgba.load()
+        for y in range(rgba.size[1]):
+            for x in range(rgba.size[0]):
+                r, g, b, a = px[x, y]
+                v = r  # red core (255,24,24) -> 255 white; black outline stays 0
+                px[x, y] = (v, v, v, a)
+        buf = io.BytesIO()
+        rgba.save(buf, format="PNG")
+        return buf.getvalue()
+
+
 def _patch_bmfont_fnt(face, raw_fnt, png_bytes):
     with Image.open(io.BytesIO(png_bytes)) as img:
         scale_w, scale_h = img.size
@@ -1012,6 +1139,118 @@ def _patch_bmfont_fnt(face, raw_fnt, png_bytes):
             ln = re.sub(r'file="[^"]*"', f'file="{png_name}"', ln)
         fixed_lines.append(ln)
     return ("\n".join(fixed_lines) + "\n").encode("utf-8")
+
+
+_MORALE_TAB_TEXT_FRAMES = (
+    "mba_tab_abilities_on.png",
+    "mba_tab_abilities_off.png",
+    "mba_tab_triggers_on.png",
+    "mba_tab_triggers_off.png",
+)
+# Interior rectangle (x0, y0, x1, y1) inside the 316x64 tab frame's border/bevel:
+# covers only the smooth gradient + baked English title (rows 23..54, cols 14..301).
+_MORALE_TAB_INPAINT_RECT = (14, 23, 302, 55)
+
+
+def _strip_morale_tab_text(png_bytes):
+    """Remove the baked English label from one 316x64 mba_tab_* frame while
+    keeping its outer border/bevel and smooth gradient highlight intact.
+
+    The interior pixels of the rectangle are reconstructed as a harmonic
+    (Laplace) fill bounded by the clean frame pixels on all four sides, which
+    preserves the tab's central highlight and removes white lettering + its
+    dark outline/shadow completely."""
+    with Image.open(io.BytesIO(png_bytes)) as img:
+        rgba = img.convert("RGBA")
+    w, h = rgba.size
+    x0, y0, x1, y1 = _MORALE_TAB_INPAINT_RECT
+    if w < x1 + 1 or h < y1 + 1:
+        raise SystemExit(f"unexpected mba_tab size {rgba.size}")
+    px = rgba.load()
+    # Seed with per-row linear interpolation between the clean left/right frame pixels.
+    span = float(x1 - (x0 - 1))
+    for y in range(y0, y1):
+        lx = px[x0 - 1, y]
+        rx = px[x1, y]
+        for x in range(x0, x1):
+            t = (x - (x0 - 1)) / span
+            px[x, y] = (
+                int(round(lx[0] * (1.0 - t) + rx[0] * t)),
+                int(round(lx[1] * (1.0 - t) + rx[1] * t)),
+                int(round(lx[2] * (1.0 - t) + rx[2] * t)),
+                255,
+            )
+    # Gauss-Seidel harmonic relaxation (integer rounding converges fast on smooth gradients).
+    for _ in range(200):
+        maxd = 0
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                r, g, b, a = px[x, y]
+                n = px[x, y - 1]
+                s = px[x, y + 1]
+                wl = px[x - 1, y]
+                er = px[x + 1, y]
+                nr = (n[0] + s[0] + wl[0] + er[0] + 2) >> 2
+                ng = (n[1] + s[1] + wl[1] + er[1] + 2) >> 2
+                nb = (n[2] + s[2] + wl[2] + er[2] + 2) >> 2
+                d = max(abs(nr - r), abs(ng - g), abs(nb - b))
+                if d > maxd:
+                    maxd = d
+                px[x, y] = (nr, ng, nb, a)
+        if maxd <= 1:
+            break
+    buf = io.BytesIO()
+    rgba.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _crop_morale_arrows(png_bytes):
+    """Split morale_animation.png (128x128) into up/down arrow crops.
+
+    The .ssbp cell names are morale_bar_uparrow_1/2 (three solid green up
+    arrows, top-right), morale_bar_downarrow_1/2 (solid red down arrow,
+    top-left) and arrow_glow1/2 (bottom glow variants, skipped). Cells are
+    located by alpha connected components in the top half so no fragile
+    hard-coded pixel coordinates are needed.
+    """
+    with Image.open(io.BytesIO(png_bytes)) as atlas:
+        rgba = atlas.convert("RGBA")
+    w, h = rgba.size
+    alpha = rgba.getchannel(3)
+    pixels = alpha.load()
+    visited = set()
+    groups = {"down": [], "up": []}
+    for sy in range(h // 2):
+        for sx in range(w):
+            if pixels[sx, sy] <= 8 or (sx, sy) in visited:
+                continue
+            stack = [(sx, sy)]
+            visited.add((sx, sy))
+            minx = maxx = sx
+            miny = maxy = sy
+            while stack:
+                x, y = stack.pop()
+                minx, maxx = min(minx, x), max(maxx, x)
+                miny, maxy = min(miny, y), max(maxy, y)
+                for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                    if 0 <= nx < w and 0 <= ny < h // 2 and pixels[nx, ny] > 8 and (nx, ny) not in visited:
+                        visited.add((nx, ny))
+                        stack.append((nx, ny))
+            side = "down" if (minx + maxx) // 2 < w // 2 else "up"
+            groups[side].append((minx, miny, maxx + 1, maxy + 1))
+    out = {}
+    for side, boxes in groups.items():
+        if not boxes:
+            raise SystemExit(f"morale_animation.png: no {side}-arrow alpha component in top half")
+        x0 = min(b[0] for b in boxes); y0 = min(b[1] for b in boxes)
+        x1 = max(b[2] for b in boxes); y1 = max(b[3] for b in boxes)
+        crop = rgba.crop((x0, y0, x1, y1))
+        if crop.size[0] <= 0 or crop.size[1] <= 0 or crop.getchannel(3).getbbox() is None:
+            raise SystemExit(f"morale_animation.png: empty {side}-arrow crop")
+        buf = io.BytesIO()
+        crop.save(buf, format="PNG")
+        out[f"morale_arrow_{side}.png"] = buf.getvalue()
+    return out
 
 
 def extract_morale_ui_assets():
@@ -1046,7 +1285,10 @@ def extract_morale_ui_assets():
             for sp_name in sprite_names:
                 if sp_name not in frames:
                     raise SystemExit(f"sprite {sp_name} not found in {plist_name}")
-                assets[sp_name] = _slice_plist_sprite(rgba, frames[sp_name])
+                body = _slice_plist_sprite(rgba, frames[sp_name])
+                if sp_name in _MORALE_TAB_TEXT_FRAMES:
+                    body = _strip_morale_tab_text(body)
+                assets[sp_name] = body
 
     zname, inner, folder, faces = _MORALE_FONT_SPEC
     want_fonts = [(folder, f"{face}.{ext}") for face in faces for ext in ("fnt", "png")]
@@ -1056,10 +1298,53 @@ def extract_morale_ui_assets():
         png_raw = found.get((folder, f"{face}.png"))
         if not fnt_raw or not png_raw:
             raise SystemExit(f"missing BMFont {face}.fnt/.png in {inner}")
+        if face == "morale_num_20":
+            png_raw = _recolor_morale_num_white(png_raw)
         assets[f"{face}.png"] = png_raw
         assets[f"{face}.fnt"] = _patch_bmfont_fnt(face, fnt_raw, png_raw)
 
-    assert len(assets) == 10, f"expected 10 morale UI assets, got {len(assets)}"
+    zname, inner, folder, png_name = _MORALE_ANIM_SPEC
+    found = read_gl_cpk_members(zname, inner, [(folder, png_name)])
+    anim_raw = found.get((folder, png_name))
+    if not anim_raw:
+        raise SystemExit(f"missing {folder}/{png_name} in {inner}")
+    assets.update(_crop_morale_arrows(anim_raw))
+
+    # 2단계: button_item1.png (player morale card frame) is a loose PNG at the
+    # tfa_cow.cpk root (same source jp_cow_rfm.inc uses via p_spr_img). Read-only
+    # extraction here; the CPK itself is never modified (384 entries invariant).
+    cow_cpk_path = ROOT / "build" / "out" / "cow_ref" / "tfa_cow.cpk"
+    if not cow_cpk_path.is_file():
+        raise SystemExit(f"tfa_cow.cpk not found for morale button_item1: {cow_cpk_path}")
+    _, cow_members, _ = read_cpk(
+        cow_cpk_path.read_bytes(), lambda name, folder: name == "button_item1.png"
+    )
+    if len(cow_members) != 1:
+        raise SystemExit(f"button_item1.png: expected 1 entry in tfa_cow.cpk, got {len(cow_members)}")
+    assets["button_item1.png"] = crilayla_decompress(cow_members[0]["body"])
+
+    for zname, inner, folder, plist_name, png_name, sprite_map in _MORALE_EXTRA_SPRITE_SPECS:
+        found = read_gl_cpk_members(zname, inner, [(folder, plist_name), (folder, png_name)])
+        plist_raw = found.get((folder, plist_name))
+        atlas_raw = found.get((folder, png_name))
+        if not plist_raw or not atlas_raw:
+            raise SystemExit(f"missing {folder}/{plist_name} or {png_name} in {inner}")
+        frames = plistlib.loads(plist_raw).get("frames", {})
+        with Image.open(io.BytesIO(atlas_raw)) as atlas_img:
+            rgba = atlas_img.convert("RGBA")
+            for out_name, src_sprite in sprite_map:
+                if src_sprite not in frames:
+                    raise SystemExit(f"sprite {src_sprite} not found in {plist_name}")
+                assets[out_name] = _slice_plist_sprite(rgba, frames[src_sprite])
+
+    zname, inner, folder, loose_name = _MORALE_LOOSE_COMMON_BG_SPEC
+    found = read_gl_cpk_members(zname, inner, [(folder, loose_name)])
+    loose_raw = found.get((folder, loose_name))
+    if not loose_raw or loose_raw[:8] != b"\x89PNG\r\n\x1a\n":
+        raise SystemExit(f"missing/invalid loose PNG {folder}/{loose_name} in {inner}")
+    assets[loose_name] = _crop_common_bg_640x413(loose_raw)
+
+    assert len(assets) == 47, f"expected 47 morale UI assets, got {len(assets)}"
     return assets
 
 

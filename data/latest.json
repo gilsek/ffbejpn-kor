@@ -1327,12 +1327,12 @@
   "installedBytes": 15681491253,
   "files": 14479,
   "app": {
-    "version": "0.2.6-hotfix4",
-    "versionCode": 256,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.6-hotfix4/ExviusKR-v0.2.6-hotfix4.apk",
-    "size": 207806877,
-    "sha256": "f658a3e2427913fa3c0a6ce7a59b20e68fbed707e84c08c2bc41362c70a40c57",
-    "versionName": "0.2.6-hotfix4"
+    "version": "0.2.7",
+    "versionCode": 257,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.7/ExviusKR-v0.2.7.apk",
+    "size": 233083364,
+    "sha256": "c9d4b984aada411837834b8c432ecea483caeb0a524814134c6f08a0b48be065",
+    "versionName": "0.2.7"
   },
   "iosApp": {
     "version": "0.2.6-hotfix4",

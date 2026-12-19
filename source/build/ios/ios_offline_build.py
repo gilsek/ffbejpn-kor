@@ -152,6 +152,9 @@ IOS_CPK_KO_NAMES = (
     'map_common.cpk',
     'town1.cpk',
 )
+IOS_CPK_EXTRA_NAMES = (
+    ('tfa_cow.cpk', 'build/out/cow_ref/tfa_cow.cpk'),
+)
 IOS_CPK_STUB_NAMES = (
     'area1.cpk',
     'battleBg1.cpk',
@@ -244,9 +247,10 @@ def select_shim_sources(only_stems):
         return next((t for t in stems if p.stem == t or p.stem.startswith(t + '_')), None)
 
     srcs = sorted(SP_SRC.glob('*.c')) + sorted(SP_SRC.glob('*.S'))
+    srcs = [f for f in srcs if not f.stem.endswith('_carve')]
     if only_stems is not None:
         srcs = [f for f in srcs if owner(f) is None or owner(f) in only_stems]
-    hdrs = sorted(SP_SRC.glob('*.h'))
+    hdrs = sorted(SP_SRC.glob('*.h')) + sorted(SP_SRC.glob('*.inc'))
     return srcs, hdrs
 
 
@@ -514,6 +518,11 @@ def _resolve_ios_static_inputs():
         src = next((d / name for d in KO_CPK_DIRS if (d / name).is_file()), None)
         if src is None:
             raise FileNotFoundError(f'Missing Korean CPK override for ios/cpk/{name}')
+        cpk_files.append((name, src))
+    for name, rel in IOS_CPK_EXTRA_NAMES:
+        src = _resolve_read_input(rel)
+        if not src.is_file():
+            raise FileNotFoundError(f'Missing extra iOS CPK {name}: {src}')
         cpk_files.append((name, src))
     return banner_bytes, banner_files, cpk_files
 

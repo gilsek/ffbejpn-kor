@@ -1,0 +1,7 @@
+[
+  {
+    "handler": "home_icon_anim_safe",
+    "symbol": "_ZN16HomeMainMenuIcon16setIconAnimationEf",
+    "kind": "replace"
+  }
+]

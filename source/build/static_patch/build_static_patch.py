@@ -374,6 +374,14 @@ def run_datagen():
         run([sys.executable, '-I', '-X', 'utf8', script, ROOT, GEN])
 
 
+def require_cow_carve():
+    hdr = GEN / 'exvkr_cow_carve.h'
+    text = hdr.read_text(encoding='utf-8') if hdr.is_file() else ''
+    if '#define EXVKR_COW_CARVE 1' not in text:
+        raise SystemExit(f'{hdr}: EXVKR_COW_CARVE is not 1 - datagen/cow_carve.py needs the English 9.0.0 and '
+                         'JP 11.0.0 libgame.so (EXVKR_EN_LIBGAME / EXVKR_JP_LIBGAME or the standard paths)')
+
+
 def build_shim():
     out = OUT / 'libexvkr.so'
     srcs = sorted((HERE / 'src').glob('*.c')) + sorted((HERE / 'src').glob('*.S'))
@@ -384,8 +392,20 @@ def build_shim():
     srcs.append(GEN / 'exvkr_table.c')
     run([NDK_BIN / 'clang.exe', '--target=aarch64-linux-android21', '-shared', '-fPIC', '-O2', '-Wall', '-Werror',
          '-fvisibility=hidden', '-I', HERE / 'src', '-I', GEN, '-Wl,-z,max-page-size=16384', '-Wl,--build-id=sha1',
-         '-Wl,-soname,libexvkr.so', *srcs, '-llog', '-o', out])
+         '-Wl,-soname,libexvkr.so', '-Wl,--no-undefined', *srcs, '-llog', '-ldl', '-lm', '-o', out])
+    check_shim(out)
     return out
+
+
+def check_shim(shim):
+    """Every handler named by sites/*.json must be defined in the shim: a missing one leaves an unresolved
+    exvkr_* symbol that -shared accepts but dlopen(RTLD_NOW) rejects at runtime, silently voiding the patch."""
+    text = subprocess.run([NDK_BIN / 'llvm-readelf.exe', '--dyn-syms', '-W', str(shim)],
+                          capture_output=True, text=True, encoding='utf-8').stdout
+    und = sorted({ln.split()[-1] for ln in text.splitlines() if ' UND ' in ln and ln.split()[-1].startswith('exvkr_')})
+    if und:
+        raise SystemExit(f'{shim}: unresolved symbols {" ".join(und)} - a sites/*.json handler has no '
+                         'int exvkr_h_<handler>(exvkr_ctx *c) definition in src/')
 
 
 def b_insn(src, dst):
@@ -467,6 +487,7 @@ def build_patch(orig):
     gen_shim_sources(sites, origs)
     run_datagen()
     shim = build_shim().read_bytes()
+    require_cow_carve()
     patched, file_off = patch_libgame(orig, sites, blob, stubs, patches)
     report = dict(libgame_orig=LIBGAME_SHA256, libgame_patched=sha256(patched), libexvkr=sha256(shim),
                   cave=dict(va=hex(CAVE_VA), file_offset=hex(file_off), size=len(blob)),

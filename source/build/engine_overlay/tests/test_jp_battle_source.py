@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import os
 import sys
@@ -119,7 +120,15 @@ class JpBattleSourceTests(unittest.TestCase):
         self.assertIsNone(bc.assemble('8980102', mode='off'))
 
         res = bc.field_mission_bundle({'LhVz6aD2': []}, {'qo3PECw6': '7640101'})
-        self.assertEqual(res, {})
+        # 7640101 is repaired by jp_glance_castle when jp_compat.install() runs (for example
+        # in an earlier test module of the same pytest process); without the repair the
+        # derivation guard drops the broken bundle to {}.
+        glance = sys.modules.get('jp_glance_castle')
+        if glance is not None and getattr(glance, '_installed', False):
+            self.assertEqual(str(res['1IfDqR4n'][0]['qo3PECw6']), '7640101')
+            self.assertTrue(res.get('bV34YIJQ'))
+        else:
+            self.assertEqual(res, {})
 
     def test_jp_break_status_merged_and_safe(self):
         for mid in ('31520101', '31520102', '31880101', '62430101', '51520101', '32280101'):
@@ -244,6 +253,202 @@ class JpBattleSourceTests(unittest.TestCase):
         untouched = jbs.apply_cow_tier_scaling(non_cow, None, orig_mid='90000101', new_mid='90000101')
         self.assertEqual(untouched['bV34YIJQ'][0]['Rcqa1Zt7'], '0,0,0,0,0,0,0')
         self.assertEqual(untouched['bV34YIJQ'][0]['zPu2iUK8'], '')
+
+    def test_cow_boss_effect_rect_fix_s01_and_jp_isolation(self):
+        # S01 Morgana (900000017/900000018), missions 98000018-98000022: full CGG bbox 248x248
+        # @ raw 5:28:248:248 -> tight body-centered 136x144 => 7KYufEd5 "61:80:136:144".
+        # Effective in-battle boss pos = (156,357) (raw event_encounters MxLFKZ13 "170,310"
+        # is rewritten to "156,357" by jp_equip_grow._cow_pos_reply_pipeline):
+        #   effectRect = (156 + 61 - 248/2, 357 + 80 - 248, 136, 144) = (93,189,136,144),
+        #   center (161,261), proc=4 scatter y=189..333 (>= 175, never touches morale HUD y<=170).
+        #   OverHeadPos w04FtZqB: rect_y 189 < 194 -> over_y = 196 - 189 = 7 => "0:7",
+        #   getStateIconPoint().y = 189 + 7 = 196 >= 190.
+        for mid in ('98000018', '98000019', '98000020', '98000021', '98000022'):
+            with self.subTest(s01_mission=mid):
+                bundle = bc.assemble(mid)
+                self.assertIsNotNone(bundle)
+                self.assertEqual(bc.assemble(mid)['wbet57nF'][0]['V9j8wJcC'],
+                                 '900000017' if mid in ('98000018', '98000019', '98000020')
+                                 else '900000018')
+                parts = bundle.get('bV34YIJQ') or []
+                self.assertTrue(parts)
+                for part in parts:
+                    self.assertEqual(part.get('7KYufEd5'), '61:80:136:144')
+                    self.assertEqual(part.get('w04FtZqB'), '0:7')
+                    tx, ty, tw, th = (int(v) for v in part['7KYufEd5'].split(':'))
+                    raw_w = raw_h = 248
+                    pos_x, pos_y = 156, 357
+                    rect_x = pos_x + tx - raw_w // 2
+                    rect_y = pos_y + ty - raw_h
+                    self.assertEqual((rect_x, rect_y, tw, th), (93, 189, 136, 144))
+                    self.assertEqual((rect_x + tw // 2, rect_y + th // 2), (161, 261))
+                    # proc=4 scatter spans the rect: top >= 175, bottom 333 above HUD.
+                    scatter_top = rect_y
+                    scatter_bottom = rect_y + th
+                    self.assertGreaterEqual(scatter_top, 175)
+                    self.assertEqual((scatter_top, scatter_bottom), (189, 333))
+                    self.assertLessEqual(rect_y + th // 2 + th // 2, 385)
+                    over_x, over_y = (int(v) for v in part['w04FtZqB'].split(':'))
+                    self.assertGreaterEqual(rect_y + over_y, 194)
+                    self.assertGreaterEqual(rect_y + over_y, 190)
+                    self.assertEqual(rect_y + over_y, 196)
+
+        # Representative CoW bosses: tight 136x144 body rects + OverHeadPos lift (or untouched if safe).
+        reps = (
+            # mission, sprite, tight 7KYufEd5, w04FtZqB, raw_w, raw_h, rect_y
+            # huge-body bosses (<180) get ty pushed down so effectRect.y >= 180 (floor 184).
+            ('71010101', '900000025', '119:199:136:144', '0:12', 372, 372, 184),
+            ('71010105', '900000026', '119:199:136:144', '0:12', 372, 372, 184),
+            ('71020101', '900000031', '47:81:136:144', '0:14', 232, 256, 182),
+            ('95020101', '900000054', '57:72:136:144', '0:12', 254, 245, 184),
+            # raw_h 146 -> th 144, rect_y 223 already >= 194: OverHeadPos left untouched.
+            ('95010101', '900000056', '26:12:136:144', '0:0', 193, 146, 223),
+            ('95060101', '900000070', '58:74:136:144', '0:15', 250, 250, 181),
+            ('95220101', '900000119', '-5:42:135:144', '0:15', 135, 218, 181),
+        )
+        for mid, sprite, want_rect, want_over, raw_w, raw_h, want_rect_y in reps:
+            with self.subTest(cow_rep=mid, sprite=sprite):
+                bundle = bc.assemble(mid)
+                self.assertIsNotNone(bundle)
+                self.assertEqual(bundle['wbet57nF'][0]['V9j8wJcC'], sprite)
+                part = bundle['bV34YIJQ'][0]
+                self.assertEqual(part.get('7KYufEd5'), want_rect)
+                self.assertEqual(part.get('w04FtZqB'), want_over)
+                tx, ty, tw, th = (int(v) for v in want_rect.split(':'))
+                self.assertLessEqual(tw, 136)
+                self.assertLessEqual(th, 144)
+                rect_y = 357 + ty - raw_h
+                self.assertEqual(rect_y, want_rect_y)
+                _, over_y = (int(v) for v in want_over.split(':'))
+                self.assertGreaterEqual(rect_y + over_y, 194)
+                # No lowering: a boss already at/above 194 keeps its original OverHeadPos.
+                if sprite == '900000056':
+                    self.assertEqual(want_over, '0:0')
+                    self.assertGreaterEqual(rect_y, 194)
+
+        # Large CoW bosses (900000025 raw 372x372, 900000135 raw 256x472 at pos_y=357):
+        # ty is shifted down so effectRect.y >= 180 and iconY = rect_y + over_y >= 194.
+        for sprite, raw_spec, want_ty in (
+            ('900000025', '1:28:372:372', 199),
+            ('900000135', '2:1:256:472', 299),
+        ):
+            with self.subTest(large_boss=sprite):
+                large = {
+                    '1IfDqR4n': [{'uv60hgDW': '9529'}],
+                    'wbet57nF': [{'xqartN26': '900011099', 'V9j8wJcC': sprite}],
+                    'bV34YIJQ': [{'xqartN26': '900011099', 'fh31sk7B': '800000000',
+                                  'w04FtZqB': '0:0', '7KYufEd5': '0:0:64:64'}],
+                    'Bi6hVv34': [{'xqartN26': '900011099', 'MxLFKZ13': '156,357'}],
+                }
+                out = jbs.apply_cow_tier_scaling(large, {'minimum': 80},
+                                                 orig_mid='95290101', new_mid='95290115')
+                part = out['bV34YIJQ'][0]
+                tx, ty, tw, th = (int(v) for v in part['7KYufEd5'].split(':'))
+                raw_w, raw_h = (int(v) for v in raw_spec.split(':')[2:])
+                self.assertEqual(ty, want_ty)
+                rect_y = 357 + ty - raw_h
+                self.assertGreaterEqual(rect_y, 180)
+                _, over_y = (int(v) for v in part['w04FtZqB'].split(':'))
+                self.assertGreaterEqual(rect_y + over_y, 194)
+                self.assertEqual(rect_y + over_y, 196)
+                self.assertLessEqual(rect_y + th, 385)
+
+        # OverHeadPos preserves the existing over_x when lifting, and explicit safe positions are not lowered.
+        sample = {
+            '1IfDqR4n': [{'uv60hgDW': '9000'}],
+            'wbet57nF': [{'xqartN26': '900011024', 'V9j8wJcC': '900000017'}],
+            'bV34YIJQ': [{'xqartN26': '900011024', 'fh31sk7B': '100000',
+                           'w04FtZqB': '3:0', '7KYufEd5': '27:0:128:162'}],
+            'Bi6hVv34': [{'xqartN26': '900011024', 'MxLFKZ13': '170,310'}],
+        }
+        lifted = jbs.apply_cow_tier_scaling(sample, {'minimum': 80},
+                                            orig_mid='71000101', new_mid='98000018')
+        self.assertEqual(lifted['bV34YIJQ'][0]['7KYufEd5'], '61:80:136:144')
+        self.assertEqual(lifted['bV34YIJQ'][0]['w04FtZqB'], '3:7')
+
+        safe = copy.deepcopy(sample)
+        safe['Bi6hVv34'][0]['MxLFKZ13'] = '156,420'  # rect_y = 420 + 80 - 248 = 252 >= 194
+        safe_part = safe['bV34YIJQ'][0]
+        safe_part['w04FtZqB'] = '3:10'
+        safe_out = jbs.apply_cow_tier_scaling(safe, {'minimum': 80},
+                                               orig_mid='71000101', new_mid='98000018')
+        self.assertEqual(safe_out['bV34YIJQ'][0]['w04FtZqB'], '3:10')
+
+        # Ordinary JP missions remain untouched (no CoW rect override, no OverHeadPos lift).
+        for mid, want in (('8980102', '109:521:275:325'), ('30320101', '49:75:107:113'),
+                          ('9250101', '71:261:284:320')):
+            with self.subTest(jp_mission=mid):
+                bundle = bc.assemble(mid)
+                self.assertIsNotNone(bundle)
+                self.assertEqual(bundle['bV34YIJQ'][0].get('7KYufEd5'), want)
+        for mid, want_rect, want_over in (
+            ('8980102', '109:521:275:325', '91:24'),
+            ('30320101', '49:75:107:113', '0:0'),
+            ('9250101', '71:261:284:320', '10:7'),
+        ):
+            with self.subTest(jp_overhead=mid):
+                bundle = bc.assemble(mid)
+                self.assertEqual(bundle['bV34YIJQ'][0].get('7KYufEd5'), want_rect)
+                self.assertEqual(bundle['bV34YIJQ'][0].get('w04FtZqB'), want_over)
+
+        # Non-CoW bundle passed through apply_cow_tier_scaling keeps its own rect/OverHeadPos even for a CoW sprite id.
+        sample = {
+            '1IfDqR4n': [{'uv60hgDW': '9000'}],
+            'wbet57nF': [{'xqartN26': '900011024', 'V9j8wJcC': '900000017'}],
+            'bV34YIJQ': [{'xqartN26': '900011024', 'fh31sk7B': '100000',
+                           '7KYufEd5': '27:0:128:162', 'w04FtZqB': '3:10'}],
+            'Bi6hVv34': [{'xqartN26': '900011024', 'MxLFKZ13': '170,310'}],
+        }
+        untouched = jbs.apply_cow_tier_scaling(sample, None, orig_mid='90000101', new_mid='90000101')
+        self.assertEqual(untouched['bV34YIJQ'][0]['7KYufEd5'], '27:0:128:162')
+        self.assertEqual(untouched['bV34YIJQ'][0]['w04FtZqB'], '3:10')
+
+    def test_cow_s35_multiwave_bundle_synthesis_and_scaling(self):
+        cases = (
+            # mid, wave monster IDs, expected cNzS27x6 by monster ID, expected wave HP at tier start level
+            ('95290103', ('900011403', '900011424'),
+             {'900011403': '1', '900011424': '1'}, 279_840_000),
+            ('95290104', ('900011404', '900011425'),
+             {'900011404': '0', '900011425': '0'}, 636_000_000),
+            ('95290105', ('900011405', '900011406', '900011407'),
+             {'900011405': '1', '900011406': '0', '900011407': '1'}, 1_272_000_000),
+        )
+        for mid, monsters, c_nz, want_hp in cases:
+            with self.subTest(mid=mid):
+                bundle = bc.assemble(mid)
+                self.assertIsNotNone(bundle)
+                n = len(monsters)
+                phases = bundle.get('an6TB4WS') or []
+                spawns = bundle.get('Bi6hVv34') or []
+                drops = bundle.get('y35YvQjZ') or []
+                self.assertEqual(len(phases), n)
+                self.assertEqual(len(spawns), n)
+                self.assertEqual(len(drops), n)
+                self.assertEqual([str(r.get('6v7y3QcJ')) for r in phases],
+                                 [str(i) for i in range(1, n + 1)])
+                self.assertTrue(all(str(r.get('gou39JeI')) == '2' for r in phases))
+                groups = [str(r.get('2fY1IomW')) for r in phases]
+                self.assertEqual(len(set(groups)), n)
+                self.assertTrue(all(str(r.get('qo3PECw6')) == mid for r in phases))
+                self.assertEqual([str(r.get('2fY1IomW')) for r in spawns], groups)
+                self.assertEqual([str(r.get('xqartN26')) for r in spawns], list(monsters))
+                self.assertTrue(all(str(r.get('MxLFKZ13')) == '170,310' for r in spawns))
+                self.assertEqual([str(r.get('xqartN26')) for r in drops], list(monsters))
+                self.assertEqual([str(r.get('6v7y3QcJ')) for r in drops],
+                                 [str(i) for i in range(1, n + 1)])
+                for ph in phases:
+                    gid = str(ph.get('2fY1IomW'))
+                    matched = [s for s in spawns if str(s.get('2fY1IomW')) == gid]
+                    self.assertEqual(len(matched), 1)
+                parts = bundle.get('bV34YIJQ') or []
+                self.assertEqual([str(p.get('xqartN26')) for p in parts], list(monsters))
+                self.assertEqual({str(p.get('xqartN26')): str(p.get('cNzS27x6'))
+                                  for p in parts}, c_nz)
+                for part in parts:
+                    self.assertEqual(str(part.get('fh31sk7B')), str(want_hp))
+                    self.assertEqual(part.get('7KYufEd5'), '62:299:136:144')
+                    self.assertEqual(part.get('w04FtZqB'), '0:12')
+                self.assertTrue(jbs._passes(bundle, mid))
 
 
 if __name__ == '__main__':

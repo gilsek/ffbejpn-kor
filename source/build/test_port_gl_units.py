@@ -1447,8 +1447,8 @@ def main():
                sum(1 for n in names if n.startswith("res/mst/")), n_tables)
             eq(f"zip has {n_tables} merged ndjson",
                sum(1 for n in names if n.startswith("static/mst_decoded/")), n_tables)
-            eq("zip has 10 ui_ko/morale assets",
-               sum(1 for n in names if n.startswith("ui_ko/morale/")), 10)
+            eq("zip has 47 ui_ko/morale assets",
+               sum(1 for n in names if n.startswith("ui_ko/morale/")), 47)
             zip_ui_ko_root = sorted(
                 n[len("ui_ko/"):]
                 for n in names
@@ -1488,8 +1488,8 @@ def main():
                 zip_idx_text = raw_zip_idx.decode("utf-8")
                 zip_idx = [ln.strip() for ln in zip_idx_text.splitlines() if ln.strip()]
                 eq("baseline rev10 ui_ko/index.txt line count == 1135", len(base_idx), 1135)
-                eq("merged ui_ko/index.txt exact line count == 1149 (1135 + 10 morale + 4 ticket_btn)",
-                   len(zip_idx), 1149)
+                eq("merged ui_ko/index.txt exact line count == 1186 (1135 + 47 morale + 4 ticket_btn)",
+                   len(zip_idx), 1186)
                 eq("merged ui_ko/index.txt has 0 duplicates", len(zip_idx), len(set(zip_idx)))
                 check("merged ui_ko/index.txt uses LF and fits jp_ui_override.c limits (<=2048, <128B/line)",
                       b"\r" not in raw_zip_idx and zip_idx_text.endswith("\n")
@@ -1503,7 +1503,7 @@ def main():
                     if n.startswith("ui_ko/") and n != "ui_ko/index.txt"
                 ]
                 missing_assets = [a for a in zip_uiko_assets if a not in set(zip_idx)]
-                check("merged ui_ko/index.txt registers all 26 ui_ko/ assets in zip (incl. 4 gacha_button_* + 10 morale/*)",
+                check("merged ui_ko/index.txt registers all 63 ui_ko/ assets in zip (incl. 4 gacha_button_* + 47 morale/*)",
                       not missing_assets and set(expected_ticket_btns) <= set(zip_idx),
                       f"missing={missing_assets[:5]}")
                 check("zip ui_ko/index.txt matches OUT/ui_ko/index.txt byte-for-byte",
@@ -1745,9 +1745,22 @@ def main():
           and all((OUT / "flat" / m).is_file() and (OUT / "flat" / m).stat().st_size > 1_000_000
                   for m in trackb_movies),
           str(sorted(trackb_movies - set(summary["lb_movies"]))))
-    check("TrackB: morale UI assets present (10) in summary + out/ui_ko/morale",
-          len(summary.get("morale_ui_assets", [])) == 10
+    check("TrackB: morale UI assets present (47) in summary + out/ui_ko/morale",
+          len(summary.get("morale_ui_assets", [])) == 47
           and all((OUT / "ui_ko" / "morale" / f).is_file() for f in summary["morale_ui_assets"]))
+    _arrow_ok = True
+    for _an in ("morale_arrow_up.png", "morale_arrow_down.png", "mb_arrow_red.png"):
+        _ap = OUT / "ui_ko" / "morale" / _an
+        if not _ap.is_file():
+            _arrow_ok = False
+            break
+        with P.Image.open(_ap) as _im:
+            if _im.size[0] <= 0 or _im.size[1] <= 0 or _im.convert("RGBA").getchannel(3).getbbox() is None:
+                _arrow_ok = False
+    _fnt20 = OUT / "ui_ko" / "morale" / "morale_num_20.fnt"
+    check("TrackB: morale buff arrows non-empty PNGs + morale_num_20 page file matches",
+          _arrow_ok and _fnt20.is_file()
+          and 'file="morale_num_20.png"' in _fnt20.read_text(encoding="utf-8"))
     _proc_texts = [str(r.get("VC9F3eJn", "")) for tbl in ("F_PROCESS_TYPE_MST", "F_PROCESS_PASSIVE_TYPE_MST")
                    for r in out_rows(tbl)]
     check("TrackB: morale/process texts reference new ids, no old GL ids leak",
@@ -1770,6 +1783,80 @@ def main():
         return 1
     print("ALL PASS")
     return 0
+
+
+_MORALE_POPUP_EXPECTED_SIZES = {
+    "eg_web_frame_top.png": (640, 12),
+    "battle_list_return_btn1.png": (178, 150),
+    "tuto_help_icon1.png": (104, 104),
+    "common_bg.png": (640, 413),
+    "tfa_mission_frame_top.png": (640, 48),
+    "tfa_plate_left.png": (72, 48),
+    "tfa_plate_middle.png": (80, 48),
+    "tfa_plate_right.png": (72, 48),
+    "tfa_campaign_frame_center.png": (24, 24),
+    "tfa_score_bonus_frame.png": (640, 40),
+}
+
+_MORALE_TAB_NAMES = (
+    "mba_tab_abilities_on.png", "mba_tab_abilities_off.png",
+    "mba_tab_triggers_on.png", "mba_tab_triggers_off.png",
+)
+
+
+def _assert_tab_text_stripped(body):
+    with P.Image.open(P.io.BytesIO(body)) as im:
+        rgba = im.convert("RGBA")
+        assert rgba.size == (316, 64), rgba.size
+        px = rgba.load()
+        # Interior rectangle is a clean smooth gradient (no white English glyphs or dark outlines).
+        max_step = 0
+        max_bright = 0
+        for y in range(23, 55):
+            for x in range(14, 302):
+                r, g, b, _a = px[x, y]
+                max_bright = max(max_bright, min(r, g, b))
+                if x > 14:
+                    pr, pg, pb, _pa = px[x - 1, y]
+                    max_step = max(max_step, abs(r - pr), abs(g - pg), abs(b - pb))
+                if y > 23:
+                    pr, pg, pb, _pa = px[x, y - 1]
+                    max_step = max(max_step, abs(r - pr), abs(g - pg), abs(b - pb))
+        assert max_bright < 170, f"bright baked text pixel remains (min-channel={max_bright})"
+        assert max_step < 25, f"baked text edge remains (max pixel step={max_step})"
+
+
+def test_morale_tab_sprites_have_no_baked_english_text():
+    assets = P.extract_morale_ui_assets()
+    for name in _MORALE_TAB_NAMES:
+        body = assets.get(name)
+        assert body, f"missing morale tab asset {name}"
+        _assert_tab_text_stripped(body)
+        for root in (OUT / "ui_ko" / "morale",
+                     P.ROOT / "build" / "engine_overlay" / "morale_ko"):
+            p = root / name
+            assert p.is_file(), f"missing generated tab file {p}"
+            on_disk = p.read_bytes()
+            assert on_disk == body, f"{p} is not synced with extracted tab PNG"
+            _assert_tab_text_stripped(on_disk)
+
+
+def test_morale_popup_gl_assets():
+    assets = P.extract_morale_ui_assets()
+    assert len(assets) == 47, f"expected 47 morale UI assets, got {len(assets)}"
+    for name, size in _MORALE_POPUP_EXPECTED_SIZES.items():
+        body = assets.get(name)
+        assert body, f"missing morale popup asset {name}"
+        assert body[:8] == b"\x89PNG\r\n\x1a\n", f"{name} is not a PNG"
+        with P.Image.open(P.io.BytesIO(body)) as im:
+            assert im.size == size, f"{name}: got {im.size}, expected {size}"
+    for root in (OUT / "ui_ko" / "morale",
+                 P.ROOT / "build" / "engine_overlay" / "morale_ko"):
+        for name in _MORALE_POPUP_EXPECTED_SIZES:
+            p = root / name
+            assert p.is_file(), f"missing generated file {p}"
+            data = p.read_bytes()
+            assert data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) > 0, f"invalid PNG {p}"
 
 
 if __name__ == "__main__":

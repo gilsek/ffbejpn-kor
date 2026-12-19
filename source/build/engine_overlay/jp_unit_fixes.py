@@ -584,6 +584,8 @@ def install(server):
                 self.dirty = True
             if kind == '8' and _ensure_parade_16_decks(special[kind]):
                 self.dirty = True
+            if kind == '11' and _ensure_parade_16_decks(special[kind]):
+                self.dirty = True
             return special[kind]
 
         special_party._jp_unit_fixes_wrapped = True
@@ -596,6 +598,9 @@ def install(server):
             _scrub_special_parties(self)
             special8 = ((self.data.get('party') or {}).get('special') or {}).get('8')
             if special8 is not None and _ensure_parade_16_decks(special8):
+                self.dirty = True
+            special11 = ((self.data.get('party') or {}).get('special') or {}).get('11')
+            if special11 is not None and _ensure_parade_16_decks(special11):
                 self.dirty = True
             out = orig_groups(self)
             add_lv = _add_lv_rows(self)
