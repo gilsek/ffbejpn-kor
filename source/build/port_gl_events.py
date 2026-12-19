@@ -45,12 +45,20 @@ SPLIT_GL_AREA_SPEC: dict[str, tuple[str, str, str]] = {
     "9815": ("90005", "혹한의 공세 (GL)", "9000005"),
 }
 OP1027_ABILITY_IDS = frozenset({str(x) for x in range(918284, 918293)} | {"918378"})
-SPEC_FIELD_EFFECT_IDS = frozenset({"900000008", "900000009", "900000010", "900000015", "900000018", "900000032"})
+SPEC_FIELD_EFFECT_IDS = frozenset({"900000015", "900000018", "900000032"})
 
 STALE_COW_S1_CHALLENGES = frozenset(
     f"7100010{tier}{slot}" for tier in range(1, 6) for slot in range(0, 4)
 )
 COW_S1_RAW_MISSIONS = frozenset({f"7100010{tier}" for tier in range(1, 6)})
+
+COW_TIER_LABEL_KO: dict[int, str] = {
+    1: "(1단계 · Lv.15)",
+    2: "(2단계 · Lv.35)",
+    3: "(3단계 · Lv.60)",
+    4: "(4단계 · Lv.80)",
+    5: "(5단계 · Lv.99)",
+}
 
 
 def cow_progressive_bg_id(raw_area_id: str, tier: int) -> str:
@@ -1670,6 +1678,10 @@ def build_v021(args: argparse.Namespace) -> dict:
                 str(row.get("1x4bG2J8", "")), MISSION_10660804_FALLBACK_REWARDS
             )
         mis_name = lookup_ko("F_MISSION_MST", orig_mid, "G4L0YIB2", row.get("G4L0YIB2", ""))
+        if is_cow_mission:
+            tier_suffix = COW_TIER_LABEL_KO.get(int(row.get("Z0EN6jSh") or 1), "")
+            if tier_suffix and not mis_name.endswith(tier_suffix):
+                mis_name = P.safe_master_text(f"{mis_name} {tier_suffix}")
         row["G4L0YIB2"] = mis_name
         ported_missions.append(row)
 
@@ -1803,19 +1815,6 @@ def build_v021(args: argparse.Namespace) -> dict:
                 aid = str(part.get("8a6gAwN9", "")).strip()
                 if aid and aid != "0":
                     ref_ai_ids.add(aid)
-    # CoW Type 7 gambit rows replace the boss AI/skill-set with their xHZj7Va5 IDs, so the
-    # merged F_AI_MST must carry those AI rows even though no baseline bundle references them.
-    for gam_row in list(gl_gambit) + list(loader.gl("F_TFA_GAMBIT_MST")):
-        if not isinstance(gam_row, dict):
-            continue
-        if str(gam_row.get("sx4kyW0i") or "") != "7":
-            continue
-        if str(gam_row.get("a4hXTIm0") or "") != "1":
-            continue
-        for tok in str(gam_row.get("xHZj7Va5") or "").split(","):
-            aid = tok.strip()
-            if aid.isdigit() and aid != "0":
-                ref_ai_ids.add(aid)
 
     used_ai_ids = set(jp_ai_by_id) | set(gl_ai_by_id) | set(pinned_ai.values())
     next_ai = max([2070000001] + [int(v) + 1 for v in pinned_ai.values()])
@@ -2420,10 +2419,7 @@ def build_v021(args: argparse.Namespace) -> dict:
                 null_items.append((k, iid, "missing_from_F_RECIPE_MST"))
     assert not null_items, f"Null-Item gate FAILED ({len(null_items)}): {null_items[:15]}"
 
-    # 7g2. Hard EX/Unit awakening closure gate: 100% of ALL KCk8u0am and dX6cor8j entries
-    # across ALL rows of F_NV_EX_CLASS_UP_MST and F_UNIT_CLASS_UP_MST must exist
-    # in merged v0.2.1 masters AND jp_valid_ids.json (and F_RECIPE_MST for kind 60).
-    assert len(normalized_nv_ex_rows) == len(v20_nv_ex_rows), f"unexpected F_NV_EX_CLASS_UP_MST rows: {len(normalized_nv_ex_rows)} != base {len(v20_nv_ex_rows)}"
+    assert len(normalized_nv_ex_rows) == 2163, f"unexpected F_NV_EX_CLASS_UP_MST rows: {len(normalized_nv_ex_rows)}"
     assert len(v20_unit_cu_rows) == 1924, f"unexpected F_UNIT_CLASS_UP_MST rows: {len(v20_unit_cu_rows)}"
     awakening_refs: dict[str, set[str]] = defaultdict(set)
     for tbl_rows in (normalized_nv_ex_rows, v20_unit_cu_rows):

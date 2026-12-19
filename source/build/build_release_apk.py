@@ -199,23 +199,6 @@ def check(apk, expected):
                 errors.append('libexvkr.so does not match the static patch build')
         except KeyError as exc:
             errors.append(f'static patch library missing: {exc}')
-        try:
-            cow_info = archive.getinfo('assets/cpk/tfa_cow.cpk')
-            if not B.COW_CPK.is_file():
-                errors.append(f'CoW source CPK missing: {B.COW_CPK}')
-            elif cow_info.file_size != B.COW_CPK.stat().st_size or \
-                    hashlib.sha256(archive.read('assets/cpk/tfa_cow.cpk')).hexdigest() != \
-                    sha256_file(B.COW_CPK):
-                errors.append('assets/cpk/tfa_cow.cpk does not match build/out/cow_ref/tfa_cow.cpk')
-            if cow_info.compress_type != zipfile.ZIP_STORED:
-                errors.append('assets/cpk/tfa_cow.cpk is compressed (expected ZIP_STORED)')
-        except KeyError:
-            errors.append('assets/cpk/tfa_cow.cpk is missing from the APK')
-        cow_hdr = SP.GEN / 'exvkr_cow_carve.h'
-        cow_text = cow_hdr.read_text(encoding='utf-8') if cow_hdr.is_file() else ''
-        if '#define EXVKR_COW_CARVE 1' not in cow_text:
-            errors.append(f'{cow_hdr}: EXVKR_COW_CARVE is not 1 (CoW carve input libgame.so missing)')
-        # The distribution APK ships no Frida Gadget at all: no libexviustest* entry and no provider class.
         gadget = sorted(n for n in archive.namelist() if 'libexviustest' in n)
         if gadget:
             errors.append('Frida gadget files are still in the APK: ' + ', '.join(gadget))

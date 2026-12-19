@@ -242,7 +242,7 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
         _fresh_player()
 
     def test_01_remapped_cow_7100_loads_rewrites_ids_and_scales_tiers(self):
-        expected_levels = [1, 20, 40, 60, 80]
+        expected_levels = [15, 35, 60, 80, 99]
         hps = []
         atks = []
         for idx, (new_mid, exp_lv) in enumerate(zip(
@@ -280,15 +280,14 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
 
     def test_02_non_colliding_cow_9529_apex_lv99_and_ha9g5scs_and_ai_remap(self):
         b_t1 = bc.assemble('95290101')
-        _fresh_player().data.setdefault('cow_levels', {})['35'] = 99
         b_t5 = bc.assemble('95290105')
         self.assertIsNotNone(b_t1)
         self.assertIsNotNone(b_t5)
-        self.assertEqual(int(b_t1['bV34YIJQ'][0]['7wV3QZ80']), 1)
-        self.assertEqual(int(b_t1['bV34YIJQ'][0]['fh31sk7B']), 5_300_000)
+        self.assertEqual(int(b_t1['bV34YIJQ'][0]['7wV3QZ80']), 15)
+        self.assertEqual(int(b_t1['bV34YIJQ'][0]['fh31sk7B']), 79_500_000)
         self.assertEqual(int(b_t5['bV34YIJQ'][0]['7wV3QZ80']), 99)
         self.assertEqual(len(b_t5['bV34YIJQ']), 3)
-        self.assertEqual([int(p['fh31sk7B']) for p in b_t5['bV34YIJQ']], [2_544_000_000] * 3)
+        self.assertEqual([int(p['fh31sk7B']) for p in b_t5['bV34YIJQ']], [2_915_000_000] * 3)
         self.assertEqual(int(b_t5['bV34YIJQ'][0]['Pn5w9dfh']), 750_000)
         self.assertEqual(int(b_t5['bV34YIJQ'][0]['T8xMDAZ4']), 750_000)
 
@@ -379,7 +378,7 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
 
                 if season_no < 35:
                     self.assertTrue(f1 and f2 and f1 != f2)
-                    exp_sp = f2 if int(t_obj.get('min_level') or jbs._COW_TIER_START_LEVELS[tier]) >= 51 else f1
+                    exp_sp = f2 if int(t_obj['target_level']) >= 51 else f1
                     self.assertTrue(bundle.get('wbet57nF'))
                     for mon in bundle['wbet57nF']:
                         self.assertEqual(
@@ -392,29 +391,28 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
 
         self.assertEqual(bc.assemble('71020101')['wbet57nF'][0]['V9j8wJcC'], '900000031')
         self.assertEqual(bc.assemble('71020102')['wbet57nF'][0]['V9j8wJcC'], '900000031')
-        self.assertEqual(bc.assemble('71020103')['wbet57nF'][0]['V9j8wJcC'], '900000031')
+        self.assertEqual(bc.assemble('71020103')['wbet57nF'][0]['V9j8wJcC'], '900000032')
         self.assertEqual(bc.assemble('95030102')['wbet57nF'][0]['V9j8wJcC'], '900000058')
-        self.assertEqual(bc.assemble('95030103')['wbet57nF'][0]['V9j8wJcC'], '900000058')
+        self.assertEqual(bc.assemble('95030103')['wbet57nF'][0]['V9j8wJcC'], '900000059')
         self.assertEqual([m['V9j8wJcC'] for m in bc.assemble('95290105')['wbet57nF']], ['900000133', '900000134', '900000135'])
 
         p = _fresh_player()
-        p.data.setdefault('exvius_tfa', {})['active'] = {
-            'boss_level': 50, 'mission_id': '98000020', 'season': 1}
-        self.assertEqual(bc.assemble('98000020')['wbet57nF'][0]['V9j8wJcC'], '900000017')
+        p.data.setdefault('exvius_tfa', {}).setdefault('active', {})['boss_level'] = 50
+        self.assertEqual(bc.assemble('98000022')['wbet57nF'][0]['V9j8wJcC'], '900000017')
         p.data['exvius_tfa']['active']['boss_level'] = 51
-        self.assertEqual(bc.assemble('98000020')['wbet57nF'][0]['V9j8wJcC'], '900000018')
+        self.assertEqual(bc.assemble('98000018')['wbet57nF'][0]['V9j8wJcC'], '900000018')
         _fresh_player()
 
         osta_stats = []
         for idx, sm in enumerate(('71010101', '71010102', '71010103', '71010104', '71010105')):
             b = bc.assemble(sm)
             part = b['bV34YIJQ'][0]
-            self.assertEqual(int(part['7wV3QZ80']), (1, 20, 40, 60, 80)[idx])
+            self.assertEqual(int(part['7wV3QZ80']), (15, 35, 60, 80, 99)[idx])
             osta_stats.append(tuple(int(part[tok]) for tok in ('fh31sk7B', 'PC97pWQj', '9NBV1XCS', 'Pn5w9dfh', '84FJM3PD', 'T8xMDAZ4')))
         for stat_i, stat_name in enumerate(('HP', 'MP', 'ATK', 'DEF', 'MAG', 'SPR')):
             vals = [row[stat_i] for row in osta_stats]
             self.assertTrue(all(vals[i] < vals[i + 1] for i in range(4)), f'S02 Osta {stat_name} not strictly increasing: {vals}')
-        self.assertEqual(osta_stats[-1], (1_300_000_000, 75_000, 1_200, 210_000, 1_200, 210_000))
+        self.assertEqual(osta_stats[-1], (2_600_000_000, 100_000, 1_600, 350_000, 1_600, 350_000))
 
     def test_04_gl_and_cow_battle_text_korean_localization(self):
         import re
@@ -441,7 +439,7 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
             if str(r.get('uv60hgDW') or '') in gl_areas or str(r.get('U9iHsau3') or '') in shared_dungs:
                 ported_mids.add(str(r['qo3PECw6']))
 
-        self.assertGreaterEqual(len(ported_mids), 681)
+        self.assertGreaterEqual(len(ported_mids), 690)
 
         b_s01 = bc.assemble('98000022')
         self.assertEqual(b_s01['wbet57nF'][0]['G4L0YIB2'], '모르가나의 잔영')
@@ -569,13 +567,13 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
         self.assertEqual(len(cow_doc['seasons']), 35)
         self.assertEqual(len(cow_doc['mission_to_cow']), 175)
 
-        expected_levels = (1, 20, 40, 60, 99)
+        expected_levels = (15, 35, 60, 80, 99)
         expected_hp_t5 = {
             1: 2_649_153_234,
             3: 3_575_000_000,
             12: 5_100_000_000,
             24: 5_200_000_000,
-            35: 2_544_000_000,
+            35: 2_915_000_000,
         }
         for sn in range(2, 12):
             expected_hp_t5.setdefault(sn, 2_600_000_000)
@@ -593,7 +591,6 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
 
             tiers = sorted(s_obj['tiers'], key=lambda x: int(x['tier']))
             self.assertEqual([int(t['tier']) for t in tiers], [1, 2, 3, 4, 5])
-            _fresh_player().data.setdefault('cow_levels', {})[str(sn)] = 99
             per_tier = []
             for idx, t_obj in enumerate(tiers):
                 sm = str(t_obj['served_mission_id'])
@@ -632,14 +629,12 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
         self.assertEqual(checked, 175)
 
         s29_expected = [
-            ('95230101', 1, 5_300_000, 1_500, 20),
-            ('95230102', 20, 137_800_000, 45_000, 400),
-            ('95230103', 40, 466_400_000, 117_000, 780),
-            ('95230104', 60, 1_060_000_000, 225_000, 1_100),
+            ('95230101', 15, 79_500_000, 30_000, 300),
+            ('95230102', 35, 318_000_000, 90_000, 700),
+            ('95230103', 60, 1_060_000_000, 225_000, 1_100),
+            ('95230104', 80, 2_650_000_000, 450_000, 1_500),
             ('95230105', 99, 5_300_000_000, 750_000, 2_000),
         ]
-        p29 = _fresh_player()
-        p29.data.setdefault('cow_levels', {})['29'] = 99
         for mid, exp_lv, exp_hp, exp_ds, exp_am in s29_expected:
             p0 = bc.assemble(mid)['bV34YIJQ'][0]
             self.assertEqual(int(p0['7wV3QZ80']), exp_lv)
@@ -649,26 +644,18 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
             self.assertEqual(int(p0['9NBV1XCS']), exp_am)
             self.assertEqual(int(p0['84FJM3PD']), exp_am)
 
-        p2 = _fresh_player()
-        p2.data.setdefault('cow_levels', {})['2'] = 99
         p_s02 = bc.assemble('71010105')['bV34YIJQ'][0]
         self.assertEqual(int(p_s02['fh31sk7B']), 2_600_000_000)
         self.assertEqual(int(p_s02['9NBV1XCS']), 1_600)
         self.assertEqual(int(p_s02['Pn5w9dfh']), 350_000)
-        p3 = _fresh_player()
-        p3.data.setdefault('cow_levels', {})['3'] = 99
         p_s03 = bc.assemble('71020105')['bV34YIJQ'][0]
         self.assertEqual(int(p_s03['fh31sk7B']), 3_575_000_000)
         self.assertEqual(int(p_s03['9NBV1XCS']), 1_700)
         self.assertEqual(int(p_s03['Pn5w9dfh']), 350_000)
-        p4 = _fresh_player()
-        p4.data.setdefault('cow_levels', {})['4'] = 99
         p_s04 = bc.assemble('71030105')['bV34YIJQ'][0]
         self.assertEqual(int(p_s04['fh31sk7B']), 2_600_000_000)
         self.assertEqual(int(p_s04['Pn5w9dfh']), 350_000)
 
-        p1 = _fresh_player()
-        p1.data.setdefault('cow_levels', {})['1'] = 99
         synth = {
             '1IfDqR4n': [{'uv60hgDW': '7100'}],
             'bV34YIJQ': [
@@ -703,24 +690,19 @@ class TestBattleSourceGLAndCoWScaling(unittest.TestCase):
 class TestCoWEconomyVengefulMilestonesAndShops(unittest.TestCase):
     def test_01_cow_tier_1_to_5_multipliers_bonuses_and_repeatable_drops(self):
         p = _fresh_player()
-        p.data.setdefault('cow_levels', {})['1'] = 15
         jp_compat.award_cow_clear_rewards(p, '98000018')
         self.assertEqual(p.data['v021_cow']['9530']['rewarded_level'], 15)
         self.assertEqual(p.item_count(20, 1209001380), 300)
         self.assertEqual(p.item_count(20, 1209001163), 5)
 
-        p.data['cow_levels']['1'] = 35
         jp_compat.award_cow_clear_rewards(p, '98000019')
-        p.data['cow_levels']['1'] = 45
         jp_compat.award_cow_clear_rewards(p, '98000020')
         frac_before_t4 = p.item_count(20, 1209001428)
-        p.data['cow_levels']['1'] = 70
         jp_compat.award_cow_clear_rewards(p, '98000021')
         self.assertGreaterEqual(p.item_count(20, 1209001428), frac_before_t4 + 1)
 
         volt_before_t5 = p.item_count(20, 1209002133)
         cel_before_t5 = p.item_count(20, 1209002019)
-        p.data['cow_levels']['1'] = 99
         jp_compat.award_cow_clear_rewards(p, '98000022')
         self.assertEqual(p.item_count(20, 1209002133), volt_before_t5 + 2500)
         self.assertEqual(p.item_count(20, 1209002019), cel_before_t5 + 2)
@@ -869,21 +851,19 @@ class TestCoWEconomyVengefulMilestonesAndShops(unittest.TestCase):
             fn = checks.get(code)
             return fn(ctx, param)
 
-        # JP 11.0.0 table [2,1,3,4,5]: special=1, magic=2, beasts=3, items=4, lb=5.
-        # 환수 피니시 (32, 65): ActType=3 -> True, ActType=4/5 -> False
-        self.assertTrue(_eval('32', _ctx('10@200:1@3:15'), '10:200:1'))
+        # 환수 피니시 (32, 65): ActType=5 -> True, ActType=4(아이템) -> False
+        self.assertTrue(_eval('32', _ctx('10@200:1@5:15'), '10:200:1'))
         self.assertFalse(_eval('32', _ctx('10@200:1@4:15'), '10:200:1'))
-        self.assertFalse(_eval('32', _ctx('10@200:1@5:15'), '10:200:1'))
-        self.assertTrue(_eval('65', _ctx('10@200:1@3:15'), '10:200:1:15'))
-        self.assertFalse(_eval('65', _ctx('10@200:1@3:16'), '10:200:1:15'))
+        self.assertTrue(_eval('65', _ctx('10@200:1@5:15'), '10:200:1:15'))
+        self.assertFalse(_eval('65', _ctx('10@200:1@5:16'), '10:200:1:15'))
         self.assertFalse(_eval('65', _ctx('10@200:1@4:15'), '10:200:1:15'))
 
-        # LB 피니시 (18, 67): ActType=5 -> True, ActType=3 -> False
-        self.assertTrue(_eval('18', _ctx('10@200:1@5:9001'), '10:200:1'))
-        self.assertFalse(_eval('18', _ctx('10@200:1@3:9001'), '10:200:1'))
-        self.assertTrue(_eval('67', _ctx('10@200:1@5:9001'), '10:200:1:9001'))
-        self.assertFalse(_eval('67', _ctx('10@200:1@5:9002'), '10:200:1:9001'))
-        self.assertFalse(_eval('67', _ctx('10@200:1@3:9001'), '10:200:1:9001'))
+        # LB 피니시 (18, 67): ActType=3 -> True, ActType=5(환수) -> False
+        self.assertTrue(_eval('18', _ctx('10@200:1@3:9001'), '10:200:1'))
+        self.assertFalse(_eval('18', _ctx('10@200:1@5:9001'), '10:200:1'))
+        self.assertTrue(_eval('67', _ctx('10@200:1@3:9001'), '10:200:1:9001'))
+        self.assertFalse(_eval('67', _ctx('10@200:1@3:9002'), '10:200:1:9001'))
+        self.assertFalse(_eval('67', _ctx('10@200:1@5:9001'), '10:200:1:9001'))
 
         # 아이템 피니시 (4): ActType=4 -> True, ActType=3(LB) -> False
         self.assertTrue(_eval('4', _ctx('10@200:1@4:501'), '10:200:1'))
@@ -898,15 +878,15 @@ class TestCoWEconomyVengefulMilestonesAndShops(unittest.TestCase):
         self.assertFalse(_eval('15', _ctx('10@200:1@1:200'), '10:200:1'))
 
         # 오버킬/복수 킬로그 콤마 구분에서 환수 피니시 통과
-        overkill_ctx = _ctx('10@200:1@1:100,10@200:1@3:15')
+        overkill_ctx = _ctx('10@200:1@1:100,10@200:1@5:15')
         self.assertTrue(_eval('32', overkill_ctx, '10:200:1'))
         self.assertTrue(_eval('65', overkill_ctx, '10:200:1:15'))
 
         # 엣지 케이스: group_present=False -> None, 잘못된 73CfbLEx -> None, 빈 73CfbLEx -> False
-        self.assertIsNone(_eval('32', _ctx('10@200:1@3:15', group_present=False), '10:200:1'))
+        self.assertIsNone(_eval('32', _ctx('10@200:1@5:15', group_present=False), '10:200:1'))
         self.assertIsNone(_eval('32', _ctx('malformed_entry'), '10:200:1'))
         self.assertFalse(_eval('32', _ctx(''), '10:200:1'))
-        self.assertIsNone(_eval('32', _ctx('10@200:1@3:15'), '10:200'))
+        self.assertIsNone(_eval('32', _ctx('10@200:1@5:15'), '10:200'))
 
         # install_gl_challenge_evaluator() 중복 호출 idempotency
         finish_fn = ex_ch._finish
@@ -977,9 +957,7 @@ class TestCoWEconomyVengefulMilestonesAndShops(unittest.TestCase):
         for aid, sinfo in seasons.items():
             tiers = sinfo.get('tiers') or []
             self.assertEqual(len(tiers), 5, f'CoW area {aid} must have 5 tiers')
-            season_key = str(int(sinfo['cow_season']))
-            for idx, t in enumerate(sorted(tiers, key=lambda x: int(x['tier']))):
-                p.data.setdefault('cow_levels', {})[season_key] = (15, 35, 45, 70, 99)[idx]
+            for t in tiers:
                 jp_compat.award_cow_clear_rewards(p, t['served_mission_id'])
         self.assertGreaterEqual(p.item_count(20, 1209001426), 173250)
         self.assertGreaterEqual(p.item_count(20, 1209001428), 35)
@@ -1689,7 +1667,7 @@ class TestEquipGrowMuguBugFixes(unittest.TestCase):
             try:
                 ps.MST_DIR = str(tmp)
                 equips = eg._equip_table(ps)
-                self.assertEqual(len(equips), 4314)
+                self.assertEqual(len(equips), 4301)
                 all_cats = {str(c) for c in eg.ALL_CATEGORIES}
 
                 by_weapon_cat: dict[int, list[str]] = {c: [] for c in range(1, 17)}
@@ -3193,7 +3171,7 @@ class TestV021GLFragmentTrialsAndShop(unittest.TestCase):
                     cu_310.add(ps_tok[1])
         prism_310 = cu_310 - ex_310
         self.assertEqual(len(ex_250), 507)
-        self.assertEqual(len(ex_310), 68)
+        self.assertEqual(len(ex_310), 61)
         self.assertEqual(len(prism_310), 57)
 
         details, products, _ = sc.catalogue()
@@ -3221,20 +3199,19 @@ class TestV021GLFragmentTrialsAndShop(unittest.TestCase):
 
         owned_pool = by_did[did_owned]
         self.assertEqual(len(owned_pool), 568)
-        shop_ex_310 = ex_310 & owned_pool
-        self.assertEqual(len(shop_ex_310), 61)
+        self.assertTrue(ex_310.issubset(owned_pool))
         self.assertFalse(owned_pool & prism_310, '6* prisms leaked into fragment select shop')
 
-        for iid in sorted(shop_ex_310):
+        for iid in sorted(ex_310):
             pid = pids_by_did_iid[(did_owned, iid)]
             nm = lbls[pid]['name']
             self.assertNotEqual(nm, iid, f'missing Korean label for 310* fragment {iid}')
             self.assertFalse(nm.isdigit(), f'numeric fallback label for {iid}: {nm!r}')
 
         gl_nva_310 = {'310000620', '310000630', '310000650', '310000660', '310000750'}
-        self.assertEqual(shop_ex_310 & by_did[did_nva], gl_nva_310)
-        self.assertEqual(shop_ex_310 & by_did[did_ffbe], shop_ex_310 - gl_nva_310)
-        self.assertFalse(shop_ex_310 & by_did[did_collab], 'GL 401* fragments misclassified as Collab')
+        self.assertEqual(ex_310 & by_did[did_nva], gl_nva_310)
+        self.assertEqual(ex_310 & by_did[did_ffbe], ex_310 - gl_nva_310)
+        self.assertFalse(ex_310 & by_did[did_collab], 'GL 401* fragments misclassified as Collab')
 
         p = _fresh_player()
         p.data['roster'].clear()
@@ -5902,194 +5879,6 @@ class TestStorySubBoundarySwitches(unittest.TestCase):
         p3.data['progress'].pop('switches', None)
         jp_compat.backfill_cleared_mission_switches(p3)
         self.assertIsInstance(p3.data['progress']['switches'], dict)
-
-
-class TestStorySubChapter41Chain(unittest.TestCase):
-    CH41_RULES = (
-        # (missions, mission-clear switch, expected switches granted in one call)
-        (('14030401', '14030402', '14030403'), '11416300', ('11416301',)),
-        (('14030501', '14030502', '14030503'), '11417300', ('11417301', '11417001')),
-        (('14030601', '14030602'), '11418200', ('11418201',)),
-        (('14030701', '14030702', '14030703'), '11419300', ('11419301',)),
-        (('14030801', '14030802', '14030803'), '11420300', ('11420301',)),
-        (('14030901', '14030902', '14030903'), '11421300', ('11421301',)),
-        (('14031001', '14031002', '14031003'), '11422300', ('11422301',)),
-        (('14031101', '14031102', '14031103'), '11423300', ('11423301',)),
-        (('14031201', '14031202'), '11424200', ('11424201', '11425001')),
-        (('14031301', '14031302', '14031303'), '11426300', ('11426301',)),
-        (('14031401', '14031402', '14031403'), '11427300', ('11427301',)),
-        (('14031501',), '11428100', ('11428101',)),
-        (('14031601', '14031602', '14031603'), '11429300', ('11429301',)),
-        (('14031701', '14031702', '14031703'), '11430300', ('11430301',)),
-        (('14031801',), '11431100', ('11431101',)),
-        (('14031901', '14031902', '14031903'), '11432300', ('11432301', '11433001')),
-    )
-
-    def _on(self, p, sid):
-        pos = ps.switch_position(sid)
-        self.assertIsNotNone(pos, sid)
-        return pos[1] in p.switches.get(str(pos[0]), set())
-
-    def _grant(self, p, sid):
-        pos = ps.switch_position(sid)
-        self.assertIsNotNone(pos, sid)
-        p.grant_switch(str(pos[0]), int(pos[1]))
-
-    def _player(self, cleared, granted=()):
-        p = _fresh_player()
-        p.data['progress']['cleared_missions'] = list(cleared)
-        for sid in granted:
-            self._grant(p, sid)
-        return p
-
-    def test_01_stuck_140312_save_unblocks_in_one_call(self):
-        p = self._player(['14031201', '14031202'], ['11424200'])
-        self.assertFalse(self._on(p, '11424201'))
-        self.assertFalse(self._on(p, '11425001'))
-        self.assertEqual(
-            jp_compat._sync_story_sub_boundary_switches(p),
-            ['11424201', '11425001'])
-        self.assertTrue(self._on(p, '11424201'))
-        self.assertTrue(self._on(p, '11425001'))
-        self.assertTrue(p.dirty)
-        p.dirty = False
-        self.assertEqual(jp_compat._sync_story_sub_boundary_switches(p), [])
-        self.assertFalse(p.dirty)
-        self.assertFalse(self._on(p, '11418201'))
-        self.assertFalse(self._on(p, '11426301'))
-
-    def test_02_backfill_unblocks_140312_even_without_clear_switch(self):
-        p = _fresh_player()
-        p.data['progress']['cleared_missions'] = ['14031201', '14031202']
-        self.assertFalse(self._on(p, '11424200'))
-        added = jp_compat.backfill_cleared_mission_switches(p)
-        self.assertGreaterEqual(added, 4)
-        self.assertTrue(self._on(p, '11424200'))
-        self.assertTrue(self._on(p, '11424201'))
-        self.assertTrue(self._on(p, '11425001'))
-        self.assertTrue(p.dirty)
-        self.assertEqual(jp_compat.backfill_cleared_mission_switches(p), 0)
-
-    def test_03_140305_entrance_and_next_dungeon_chain(self):
-        p = self._player(('14030401', '14030402', '14030403'), ['11416300'])
-        self.assertEqual(jp_compat._sync_story_sub_boundary_switches(p), ['11416301'])
-        self.assertTrue(self._on(p, '11416301'))
-        p2 = self._player(('14030501', '14030502', '14030503'), ['11417300'])
-        self.assertEqual(
-            jp_compat._sync_story_sub_boundary_switches(p2),
-            ['11417301', '11417001'])
-        self.assertTrue(self._on(p2, '11417301'))
-        self.assertTrue(self._on(p2, '11417001'))
-        self.assertFalse(self._on(p2, '11418201'))
-
-    def test_04_140319_to_next_chapter_chain(self):
-        p = self._player(('14031901', '14031902', '14031903'), ['11432300'])
-        self.assertEqual(
-            jp_compat._sync_story_sub_boundary_switches(p),
-            ['11432301', '11433001'])
-        self.assertTrue(self._on(p, '11432301'))
-        self.assertTrue(self._on(p, '11433001'))
-        self.assertFalse(self._on(p, '11418201'))
-
-    def test_05_all_16_transitions_fire_and_idempotent(self):
-        self.assertEqual(len(jp_compat.STORY_SUB_CUTSCENE_RULES), 16)
-        for missions, req, expected in self.CH41_RULES:
-            p = self._player(missions, [req])
-            self.assertEqual(
-                jp_compat._sync_story_sub_boundary_switches(p), list(expected),
-                f'{req} chain did not fire for {missions}')
-            for sid in expected:
-                self.assertTrue(self._on(p, sid), f'{sid} not set')
-            p.dirty = False
-            self.assertEqual(
-                jp_compat._sync_story_sub_boundary_switches(p), [],
-                f'{req} chain not idempotent')
-            self.assertFalse(p.dirty)
-
-    def test_06_no_early_grant_partial_missions_or_req_off(self):
-        for missions, req, expected in self.CH41_RULES:
-            for drop in range(len(missions)):
-                partial = tuple(m for i, m in enumerate(missions) if i != drop)
-                p = self._player(partial, [req])
-                self.assertEqual(
-                    jp_compat._sync_story_sub_boundary_switches(p), [],
-                    f'partial {partial} granted for {req}')
-                for sid in expected:
-                    self.assertFalse(self._on(p, sid))
-            p2 = self._player(missions)
-            self.assertEqual(
-                jp_compat._sync_story_sub_boundary_switches(p2), [],
-                f'missing req {req} granted')
-            for sid in expected:
-                self.assertFalse(self._on(p2, sid))
-
-    def test_07_ch41_rules_match_master_mst_and_no_deadlock(self):
-        master = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)),
-            'out', 'jp_offline', 'engine', 'static', 'mst_decoded')
-        mission_path = os.path.join(master, 'F_MISSION_MST.ndjson')
-        dungeon_path = os.path.join(master, 'F_DUNGEON_MST.ndjson')
-        if not (os.path.exists(mission_path) and os.path.exists(dungeon_path)):
-            self.skipTest('master ndjson not present')
-        all_grants = {g for _r, g, _m in (
-            jp_compat.STORY_SUB_CUTSCENE_RULES + jp_compat.STORY_SUB_BOUNDARY_RULES)}
-        rule_reqs = {r for r, _g, _m in jp_compat.STORY_SUB_BOUNDARY_RULES}
-        entry_switches = set()
-        with open(dungeon_path, encoding='utf-8', errors='replace') as fh:
-            for line in fh:
-                line = line.strip()
-                if not line:
-                    continue
-                row = json.loads(line)
-                entry = str(row.get('juA0Z4m7') or '')
-                if entry and entry != '0':
-                    entry_switches.add(entry)
-        missions = {}
-        with open(mission_path, encoding='utf-8', errors='replace') as fh:
-            for line in fh:
-                line = line.strip()
-                if not line:
-                    continue
-                row = json.loads(line)
-                missions[str(row.get('qo3PECw6'))] = {
-                    'dungeon': str(row.get('U9iHsau3') or ''),
-                    'pre': str(row.get('juA0Z4m7') or ''),
-                    'clear': str(row.get('dIPkNn61') or ''),
-                }
-        for req, grant, req_missions in jp_compat.STORY_SUB_CUTSCENE_RULES:
-            self.assertIsNotNone(ps.switch_position(req), req)
-            self.assertIsNotNone(ps.switch_position(grant), grant)
-            self.assertNotIn(grant, all_grants - {grant})
-            self.assertTrue(
-                grant in entry_switches or grant in rule_reqs,
-                f'grant {grant} neither next entry nor chain req')
-            dungeons = set()
-            for mid in req_missions:
-                self.assertIn(mid, missions)
-                for token in missions[mid]['pre'].split(','):
-                    self.assertNotIn(
-                        token.strip(), all_grants,
-                        f'mission {mid} requires boundary grant {token}')
-                dungeons.add(missions[mid]['dungeon'])
-            self.assertEqual(len(dungeons), 1, f'{req_missions} not same dungeon')
-            self.assertIn(
-                req, {missions[m]['clear'] for m in req_missions},
-                f'{req} is not a clear switch of its missions')
-            self.assertEqual(
-                missions[req_missions[-1]]['clear'], req,
-                f'{req} is not the last mission clear switch')
-
-    def test_08_backfill_cleared_missions_only_unblocks_140312_chain(self):
-        p = _fresh_player()
-        p.data['progress']['cleared_missions'] = [
-            '14031201', '14031202']
-        added = jp_compat.backfill_cleared_mission_switches(p)
-        self.assertGreaterEqual(added, 4)
-        self.assertTrue(self._on(p, '11424201'))
-        self.assertTrue(self._on(p, '11425001'))
-        p.dirty = False
-        self.assertEqual(jp_compat.backfill_cleared_mission_switches(p), 0)
-        self.assertFalse(p.dirty)
 
 
 class TestPushedMissionEndSwitchGate(unittest.TestCase):

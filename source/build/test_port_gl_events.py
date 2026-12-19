@@ -1140,9 +1140,12 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                 mrow = missions[sm]
                 self.assertEqual(str(mrow["DYTx1Is3"]), exp_bg, f"F_MISSION_MST BG mismatch on {sm}")
                 self.assertNotEqual(str(mrow["DYTx1Is3"]), "100022")
-                name = str(mrow["G4L0YIB2"])
-                self.assertNotIn("단계 · Lv.", name, f"CoW mission {sm} must not carry fixed tier suffix: {name!r}")
-                self.assertLessEqual(len(name), 32)
+                exp_label = PGE.COW_TIER_LABEL_KO[tier]
+                self.assertTrue(
+                    str(mrow["G4L0YIB2"]).endswith(exp_label),
+                    f"CoW mission {sm} missing tier label {exp_label}: {mrow['G4L0YIB2']!r}",
+                )
+                self.assertLessEqual(len(str(mrow["G4L0YIB2"])), 32)
         self.assertEqual(form_pairs, 34)
         self.assertEqual((cow_doc["seasons"]["7102"]["form1_sprite"], cow_doc["seasons"]["7102"]["form2_sprite"]), ("900000031", "900000032"))
         self.assertEqual((cow_doc["seasons"]["9503"]["form1_sprite"], cow_doc["seasons"]["9503"]["form2_sprite"]), ("900000058", "900000059"))

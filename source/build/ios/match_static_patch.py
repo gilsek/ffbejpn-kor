@@ -69,16 +69,6 @@ KNOWN_IOS_SYMBOLS = {
     '_ZNK13LayoutControl9getHeightEv': {'ios_va': 0x100457e00, 'reason': 'verified ICF getter ldr s0,[x0,#0x30]'},
     '_ZN11LayoutCache8getWidthEv': {'ios_va': 0x100457df8, 'reason': 'verified ICF getter ldr s0,[x0,#0x2c]'},
     '_ZN11LayoutCache9getHeightEv': {'ios_va': 0x100457e00, 'reason': 'verified ICF getter ldr s0,[x0,#0x30]'},
-    '_ZN11LayoutCache4getXEv': {'ios_va': 0x100457de8, 'reason': 'verified ICF getter ldr s0,[x0,#0x24]'},
-    '_ZN11LayoutCache4getYEv': {'ios_va': 0x100457df0, 'reason': 'verified ICF getter ldr s0,[x0,#0x28]'},
-    '_ZN11LayoutCache11getFontSizeEv': {'ios_va': 0x100457e08, 'reason': 'verified ldrh w0,[x0,#0x34]; ret (same field as Android 0x14846c0)'},
-    '_ZNK11LayoutCache12getImageFileEv': {'ios_va': 0x1001ca79c, 'reason': 'verified ICF-folded add x0,x0,#0x38; ret (Android 0x14846e0 body); duplicate copy at 0x100d2f2bc'},
-    '_ZN16GameSceneFactory15createGameSceneEi': {'ios_va': 0x1003bac74, 'ios_expect': 0xa9be4ff4, 'reason': 'verified factory body: 0x1000d66ac is a 4-byte b stub into 0x1003bac74; switch constants 0x3a97/0x2edf and 0x4e0 GameScene allocation match Android 0x1a1d288'},
-    '_ZN9GameScene11changeSceneEP9BaseSceneb': {'ios_va': 0x1000d795c, 'ios_expect': 0x17fd0fa8, 'reason': 'verified iOS vtable slot 215 == 0x1000d795c, same slot as Android _ZTV9GameScene[215]; body forwards to virtual 2+0x6b0'},
-    '_ZN15UnitPartyCommon15getActiveDeckNoEv': {'ios_va': 0x1009714b0, 'ios_expect': 0x6dbd23e9, 'reason': 'verified same stp d9,d8 prologue + divide/modulo sequence as Android 0x16ab978; deck list field 0x578->0x510'},
-    '_ZTV9GameScene': {'ios_va': 0x10122cc00, 'reason': 'verified RTTI 9GameScene at 0x10122d4b8, address point 0x10122cc10, 277 slots + 2 header = 279 qwords'},
-    '_ZTV20ReadyForMissionScene': {'ios_va': 0x1012cb940, 'reason': 'verified RTTI 20ReadyForMissionScene at 0x1012cc648, address point 0x1012cb950, secondary vtables at +0x1c8/+0xc58/+0xcb8'},
-    # Verified virtual / touch / sprite / node methods
     '_ZN10GameSprite7setSizeEff': {'ios_va': 0x10048c994, 'reason': 'verified vtable #0x6c8/#0x6d0 + fmov s0,s8'},
     '_ZN18GachaDetailScrlObjD1Ev': {'ios_va': 0x100149e2c, 'reason': 'verified vtable slot[2] of GachaDetailScrlObj'},
     '_ZN7cocos2d4Node12setPositionXEf': {'ios_va': 0x100ce9ca8, 'reason': 'verified vtable slot[29]'},
@@ -422,145 +412,6 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN9GameScene19pushEndOfSalesPopupEv': {'ios_va': 0x1000d68fc, 'ios_expect': 0xd101c3ff, 'reason': 'verified GameScene::pushEndOfSalesPopup() entry via SHOP_END_OF_SALES_POPUP and ShopTopScene::touchEnded caller 0x10065fa60'},
     '_ZN19NVShopItemListSceneC1Eii': {'ios_va': 0x100006410, 'ios_expect': 0xa9be4ff4, 'reason': 'verified NVShopItemListScene::NVShopItemListScene(int, int) via ShopTopScene::touchEnded 0x10065fcf8 (alloc 0x5f8, BaseScene +0x18, shopType +0x5f4)'},
     '_ZN9GameScene15changeStepSceneEPS_b': {'ios_va': 0x1000d7b28, 'ios_expect': 0xa9bd57f6, 'reason': 'verified GameScene::changeStepScene(BaseScene*, bool) via ShopTopScene::touchEnded 0x10065fd4c'},
-    '_ZN11LayoutUtils26getOrCreateSpriteBatchNodeERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiij': {'ios_va': 0x1004ecf7c, 'reason': 'verified 2026-12-09: 76B body == Android 0x1547050 (76B), 2 calls, tail-call b to verified sibling getOrCreateSpriteBatchNode(CriFileLoader) 0x1004ecfc8 exactly as Android 0x1547050 tail-calls 0x154709c'},
-    '_ZN11LayoutUtils33createGameSpriteBySpriteFrameNameEPN7cocos2d15SpriteBatchNodeERKNSt6__ndk112basic_stringIcNS3_11char_traitsIcEENS3_9allocatorIcEEEEffffiRKNS0_4Vec2E': {'ios_va': 0x1004ed1fc, 'reason': 'verified 2026-12-09: 228B == Android 0x154736c (228B), single bl to 0x10048c668, same call shape as verified createGameSpriteBySpriteFrame 0x1004ed424 (Android 0x1547690), sits between verified siblings 0x1004ed088/0x1004ed424'},
-    '_ZN11LayoutUtils33createGameSpriteBySpriteFrameNameERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiffi': {'ios_va': 0x1004ed6b0, 'status': 'high', 'reason': '2026-12-09: 128B == Android 0x1547a44 (128B) with the same 3-call pattern (sprite create 0x10048c668 + 0x1006db7dc + 0x1006dd1d8); ordered between verified createGSByImage 0x1004ed788 and createGSBySF 0x1004ed424'},
-    '_ZN11LayoutUtils23createGameSpriteByImageEPKcRKNSt6__ndk112basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEii': {'ios_va': 0x1004ed788, 'status': 'high', 'reason': '2026-12-09: 156B == Android 0x1547b7c (156B); reads LayoutCacheList::getObject 0x1008bbe68 + LayoutCache getX/Y/W/H then tail-call b to the anchor overload 0x1004ed824, mirroring Android 0x1547b7c tail b 0x1122840'},
-    '_ZN11LayoutUtils23createGameSpriteByImageEPKciffffiRKN7cocos2d4Vec2E': {'ios_va': 0x1004ed824, 'status': 'high', 'reason': '2026-12-09: tail-call target of verified-neighbour 0x1004ed788 (Android 0x1547b7c tail-calls sibling 0x1547c18); function immediately after it, 284B vs Android 344B'},
-    '_ZN11LayoutUtils19createBitmapLabelExEiiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEfffffRKN7cocos2d4Vec2Ei': {'ios_va': 0x1004edd54, 'status': 'high', 'reason': '2026-12-09: ordered between createBitmapLabelEx siblings matched by exact size (setBitmapLabelExAnchorPosition 204==204 at 0x1004ede34; the 288/344 string-overload pair at 0x1004edf00/0x1004edfb4)'},
-    '_ZN11LayoutUtils21createStringLabelListERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiS8_PKcRKN7cocos2d7Color3BEiibibi': {'ios_va': 0x1004ee304, 'reason': 'verified 2026-12-09: 252B vs Android 0x15489a8 (256B), same 7-call string/LayoutUtils pattern and tail-call b to the verified (int,...) overload 0x1004ee400, exactly as Android 0x15489a8 tail-calls sibling 0x1548aa8'},
-    '_ZN11LayoutUtils37createStringLabelListWithFixWidthSizeEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEffffPKcRKN7cocos2d7Color3BEiiiib': {'ios_va': 0x1004eeedc, 'reason': 'verified 2026-12-09: byte-patch anchor of jp_ui_override store_item_name_fix_width (iOS bl at 0x100424e44 retargeted from 0x1004ee400 to this address, the same substitution the Android patch makes for 0x1549834)'},
-    '_ZN14ScrlObjectList11setObjWidthEf': {'ios_va': 0x100468ee0, 'reason': 'verified 2026-12-09: 8B str s0,[x0,#0x30]; ret identical to Android 0x1591a40, inside the byte-identical accessor run headed by touchEnded (mov w8,#1 / strb w8,[x0,#0x58]) 0x100468ed4'},
-    '_ZN14ScrlObjectList12setObjHeightEf': {'ios_va': 0x100468ee8, 'reason': 'verified 2026-12-09: 8B str s0,[x0,#0x34]; ret identical to Android 0x1591a48 (same accessor run as setObjWidth)'},
-    '_ZN14ScrlObjectList15setListPositionEff': {'ios_va': 0x100468ef0, 'reason': 'verified 2026-12-09: 8B stp s0,s1,[x0,#0x38]; ret identical to Android 0x1591a60 (same accessor run)'},
-    '_ZN14ScrlObjectList16setListDispWidthEf': {'ios_va': 0x1004695f8, 'reason': 'verified 2026-12-09: 8B str s0,[x0,#0x40]; ret identical to Android 0x1592218; immediately follows byte-identical getObject 0x1004695e4'},
-    '_ZN14ScrlObjectList17setListDispHeightEf': {'ios_va': 0x100469600, 'reason': 'verified 2026-12-09: 8B str s0,[x0,#0x44]; ret identical to Android 0x1592220 (same run)'},
-    '_ZN14ScrlObjectList14setPageScrlFlgEb': {'ios_va': 0x100469754, 'reason': 'verified 2026-12-09: 8B strb w1,[x0,#0x60]; ret (Android 0x159251c stores the same #0x60 flag); follows the 88B getNowIndex 0x1004696fc that matches Android 0x15924c4 (88B)'},
-    '_ZN14ScrlObjectList8addLayerEi': {'ios_va': 0x100469478, 'reason': 'verified 2026-12-09: 248B (Android 0x1592078 264B) immediately before the byte-identical addObject 0x100469570, same order as Android 0x1592078/0x1592180'},
-    '_ZN14ScrlObjectList9addObjectEP10ScrlObject': {'ios_va': 0x100469570, 'reason': 'verified 2026-12-09: 60B == Android 0x1592180 (60B), 2 identical calls, instruction-token ratio 0.93'},
-    '_ZN15StringLabelList14getStringWidthEv': {'ios_va': 0x1005d2700, 'status': 'high', 'reason': '2026-12-09: 172B vs Android 0x14c5320 (180B), ordered between getStringHeight (276 vs 284 at 0x1005d25ec) and setOpacity (128 vs 136), anchored by verified setVisible 0x1005d282c at the same relative position'},
-    '_ZN16UnitPartyScrlObjC1Eibi': {'ios_va': 0x10066e4dc, 'status': 'high', 'reason': '2026-12-09: first function of the UnitPartyScrlObj block (192B vs Android 232B), followed by verified getUnitUi 0x10066e79c / getBeastUi 0x10066e7b0 (20B) / getObjRect 0x10066e7c4 (24B) / addObject 0x10066e7dc'},
-    '_ZN22ParadeUnitPartyScrlObjC1Eibi': {'ios_va': 0x10066e4dc, 'status': 'high', 'reason': '2026-12-09: Android 0x18786b4 is 232B with the same 8 callees as UnitPartyScrlObj::C1 0x16b2400 (already ICF-folded on Android) -> shared iOS address 0x10066e4dc'},
-    '_ZN9GameScene18createSpriteButtonEiffiP10GameSpriteS1_S1_S1_': {'ios_va': 0x1000e13bc, 'status': 'high', 'reason': '2026-12-09: 84B == Android 0x1a36740 (84B), inside the GameScene method block, agreed by the feature matcher and the instruction-token scorer'},
-    '_ZN9GameScene30createSpriteButtonForBatchNodeEiffiP10GameSpriteS1_S1_S1_t': {'ios_va': 0x1000da7ec, 'status': 'high', 'reason': '2026-12-09: 92B == Android 0x1a2e854 (92B), same 2-call shape'},
-    '_ZN9GameScene15setSubHeaderNewENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x100526514, 'status': 'high', 'reason': '2026-12-09: 164B == Android 0x1a2cf04 (164B)'},
-    '_ZN9GameScene28loadDispLayoutFromFileLoaderERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEP13CriFileLoader': {'ios_va': 0x1000d8dec, 'status': 'high', 'reason': '2026-12-09: 136B vs Android 0x1a2cc68 (196B); immediately precedes loadLayoutFromFileLoader 0x1000d8e90, same order as Android 0x1a2cc68 -> 0x1a2cd2c'},
-    '_ZN9GameScene24loadLayoutFromFileLoaderERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_P13CriFileLoader': {'ios_va': 0x1000d8e90, 'status': 'high', 'reason': '2026-12-09: 148B vs Android 0x1a2cd2c (152B), follows its sibling loadDispLayoutFromFileLoader 0x1000d8dec'},
-    '_ZN17UserPartyDeckList9getObjectEi': {'ios_va': 0x100611858, 'status': 'high', 'reason': '2026-12-09: 120B vs Android 0x1d40c20 (68B); tail of the block aligned by addObject 8B==8B (0x100611850), getCount 16B==16B (0x100611924) and removeAllObjects 88B==88B (0x100611934)'},
-    '_ZN17UserPartyDeckList16getObjectAtIndexEi': {'ios_va': 0x1006118d0, 'status': 'high', 'reason': '2026-12-09: follows getObject 0x100611858 in the same order as Android 0x1d40c20 -> 0x1d40c64; 44B vs 64B'},
-    # CoW screens 1/4 (v0.2.2): verified 2026-12-09 against the Android JP 11.0.0 bodies
-    '_ZN11LayoutUtils33createGameSpriteBySpriteFrameNameERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPN7cocos2d15SpriteBatchNodeEi': {'ios_va': 0x1004ed150, 'reason': 'verified 2026-12-09: LayoutCacheList::shared 0x1008bbbb0 + getObject 0x1008bbe68 + vtable+0x10 getImageFile + verified getX/getY/getWidth/getHeight 0x100457de8..e00 then tail b 0x1004ed1fc, same shape/arg order as Android 0x1547244; between verified siblings 0x1004ecfc8 and 0x1004ed1fc'},
-    '_ZN14ScrlObjectListC1Ev': {'ios_va': 0x1004683c0, 'reason': 'verified 2026-12-09: constructor called right after operator new(0xb0) and before verified setListDispWidth 0x1004695f8 inside native ReadyForMissionScene::setScrlList (RFM vtable slot 0x900 = 0x1009720a0), mirroring Android 0x15903fc; earlier matcher candidate 0x100469478 is addLayer'},
-    '_ZN9BaseScene13isTouchObjectEiPN7cocos2d5TouchEffffb': {'ios_va': 0x10001b414, 'reason': 'verified 2026-12-09: same (int, Touch*, 4 floats, bool) marshal as Android 0x15e1160 -> Touch location 0x100d44fe0 then BaseScene::isTouchObject(int,Node*,Touch*) 0x10001b2c8'},
-    '_ZN17BasePartyInfoList18getObjectWithOrderEi': {'ios_va': 0x100076cbc, 'reason': 'verified 2026-12-09: same list walk as Android 0x1d33428 (ldr [x0,#0x28] -> [x8,#0x30] count -> [x8,#0x10] data) with the order compare inlined through 0x10001e1c0'},
-    '_ZNK10MissionMst14getMissionNameEv': {'skip_ios': True, 'reason': 'Android body is add x0,x0,#0x28; ret (returns &std::string, not sret); CoW screen 1 renders the JSON dungeon_name fallback on both platforms'},
-    '_ZN11LayoutCache12setImageFileERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'skip_ios': True, 'reason': 'replaced by exvkr_str_assign((char*)lc + 0x38, "") in jp_cow_rfm.inc (iOS getImageFile 0x1001ca79c returns &field +0x38)'},
-    '_ZN7cocos2d16SpriteFrameCache23addSpriteFramesWithFileERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE': {'skip_ios': True, 'reason': 'no call site in CoW screens 1-4; sprite sheets load through CriFileLoader + LayoutUtils::getOrCreateSpriteBatchNode'},
-    '_ZN7cocos2d6Sprite25createWithSpriteFrameNameERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE': {'skip_ios': True, 'reason': 'no call site in CoW screens 1-4; GameSprite::createWithSpriteFrameName 0x10048c668 is used instead'},
-    '_ZN2ss15ResourceManager11getInstanceEv': {'skip_ios': True, 'reason': 'no call site in CoW screens 1-4 (SpriteStudio resolve removed)'},
-    '_ZN2ss15ResourceManager7addDataERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEES9_': {'skip_ios': True, 'reason': 'no call site in CoW screens 1-4 (SpriteStudio resolve removed)'},
-    '_ZN2ss15ResourceManager7getDataERKNSt6__ndk112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE': {'skip_ios': True, 'reason': 'no call site in CoW screens 1-4 (SpriteStudio resolve removed)'},
-    # Release-map conflicts (1113313f) resolved against the iOS binary: these are the addresses that map
-    # to the Android body, overriding whatever the feature matcher or the release map claimed.
-    '_ZN7cocos2d8Director12replaceSceneEPNS_5SceneE': {'ios_va': 0x100cdaf88, 'reason': 'verified 2026-12-09: 288B body matches Android 0x227a010 (396B) one-to-one: guarded _nextScene [x0,#0x160], virtual calls vtable+0x318/+0x330/+0x340, _scenesStack push at 0x178, history vector 0x190 loop, and the no-running-scene branch ending in the virtual call with w1=1'},
-    '_ZN7cocos2d8Director8popSceneEv': {'ios_va': 0x100cdb0a8, 'reason': 'verified 2026-12-09: 84B body pops _scenesStack (0x180/0x178) and calls 0x100d5376c exactly as Android 0x217a19c calls 0x120f1a0; Director field offsets are unshifted on both platforms'},
-    '_ZN17UserPartyDeckList6sharedEv': {'ios_va': 0x100611364, 'reason': 'verified 2026-12-09: double-checked lazy singleton (0x1015ed000+0xdd8 then +0xd88, alloc 0x38, ctor 0x100611788) exactly as Android 0x1d403c8 (0x2f4a000+0x150 then +0xb98, alloc 0x38, same ctor order)'},
-    '_ZN22ParadePartyCommonScene15getActiveDeckNoEv': {'ios_va': 0x1003a6a84, 'reason': 'verified 2026-12-09: identical body to Android 0x187f560 apart from the scene shift (ldr [x0,#0x558] = 0x5c0-0x68, ldr [x19,#0x554] = 0x5bc-0x68) and the modulo-by-16 codegen variant (and/negs/csneg vs and #0xfffffff0)'},
-    # CoW screens 2/3 (v0.2.2): JP ScrlLayer / GameScene / GraphicUtils helpers resolved against the iOS JP binary.
-    '_ZN9ScrlLayer7setClipEffff': {'ios_va': 0x100396f24, 'ios_expect': 0xd10143ff, 'reason': 'verified 2026-12-09: 112B vs Android 0x15af128 (152B, canary removed); same sret Vec2 helper (0x10067ea18), same fadd of layer offset [x19,#0x39c]/[x19,#0x3a0] (= Android 0x3e4/0x3e8 - 0x48 as in verified setLayerPosition 0x15ae3c0->0x100396470), same Rect build + store into the clip rect at [x19,#0x41c] (= Android 0x494, the field read by 0x1003969b0 isScrlArea), and it precedes setScrlArea 0x100396f94 in the same order as Android 0x15af128 -> 0x15af1c0'},
-    '_ZN9ScrlLayer11setScrlAreaEffff': {'ios_va': 0x100396f94, 'ios_expect': 0xd10143ff, 'reason': 'verified 2026-12-09: 96B vs Android 0x15af1c0 (136B); same sret Vec2 (0x10067ea18) + fsub height + Rect + store into the scroll area at [x19,#0x388] (= Android 0x3d0 - 0x48); the same 0x388 field is written by the initScrlArea twin 0x1003963ac (Android initScrlArea 0x15ae2d4 writes 0x3d0), and the function sits directly after verified setClip 0x100396f24 as Android 0x15af1c0 follows 0x15af128'},
-    '_ZN9ScrlLayer9clearClipEv': {'ios_va': 0x100396350, 'ios_expect': 0xd10103ff, 'reason': 'verified 2026-12-09: 92B vs Android 0x15ae254 (128B); calls the verified CommonUtils getWinWidth/getWinHeight 0x10067f378/0x10067f398 (Android 0x112c560/0x111bf90, the same pair ScrlLayer::init uses to reset the clip), builds Rect(0,0,w,h) and stores it into [x19,#0x41c], the clip field setClip writes; it is invoked from the ScrlLayer::init body 0x1003962c4 together with initScrlArea 0x1003963ac'},
-    '_ZN9GameScene12setScrollBarEiifffffbb': {'ios_va': 0x1000de6dc, 'ios_expect': 0x6dba2beb, 'reason': 'verified 2026-12-09: 404B vs Android 0x1a331d0 (412B); identical prologue stp d11,d10 and identical argument register map (x1/x2 ints, s0-s4 floats, x3/x4 bools), identical GameLayer shared -> getLayer -> ScrlLayer::getScrollBar 0x100396dc8 chain, vtable+0x830 create sprite, setScrollBar/transform/content-size tail (Android bl 0x10e0800 = iOS bl 0x10046a9ec); immediately precedes removeScrollBar 0x1000de994 as Android 0x1a331d0 precedes 0x1a334a4'},
-    '_ZN9GameScene15removeScrollBarEi': {'ios_va': 0x1000de994, 'ios_expect': 0xa9be4ff4, 'reason': 'verified 2026-12-09: 88B == Android 0x1a334a4 (88B); same 5-call shape (GameLayer::shared, getLayer(0), shared, GameLayer::getLayer(tag) 0x1006dbcf0, ScrlLayer::getScrollBar 0x100396dc8 = ldr x0,[x0,#0x380] matching Android getScrollBar 0x15aefdc [x0,#0x3c8]), then vtable+0x4f8 tail branch; follows setScrollBar 0x1000de6dc exactly as Android'},
-    '_ZN12GraphicUtils16drawSystemWindowEiffff': {'ios_va': 0x10032bfb4, 'ios_expect': 0xa9bf7bfd, 'reason': 'verified 2026-12-09: 20B wrapper identical to Android 0x1482ba4 (bl SystemWindow::init, tail b SystemWindow::draw); iOS callees 0x1004a4464/0x1004a457c are the SystemWindow pair (init alloc 0x40 + draw 112B == Android SystemWindow::draw 0x1586774 112B), while the sibling wrapper 0x10032bfc8 calls the WideUseFrame pair 0x1006887ac/0x100688d48 (draw 108B == Android WideUseFrame::draw 0x1586394 108B = drawWideUseFrame 0x1482f9c); it follows the 304B drawString 0x10032be84 (== Android 0x1482a74 304B) in the GraphicUtils block'},
-    '_ZN9GameScene7setMaskERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiffffRKN7cocos2d7Color3BEii': {'ios_va': 0x1000d80d8, 'ios_expect': 0xd10283ff, 'reason': 'verified 2026-12-09: 344B vs Android 0x1a2b888 (392B); identical 9-argument map (x1 string, x2 int, s0-s3 floats, x3 Color3B*, x4/x5 ints) and identical two-path body: empty string -> GameLayer::shared + default window name helper 0x1006ddc34 + mask create 0x1006dda6c, non-empty -> inline string copy + same create, Color3B packed with orr lsl #16 instead of Android bfi; it is the last setMask overload, followed by removeMask 0x1000d8264 (20B) and removeMask(string) 0x1000d8278 as Android 0x1a2b888 -> 0x1a2ba10/0x1a2ba24'},
-    '_ZN15BitmapLabelUtil18FONT_RESOURCE_PATHE': {'ios_va': 0x1014080b0, 'reason': 'verified 2026-12-09: 82 consecutive const char* entries in __DATA,__const all naming font/* .fnt resources, in the exact order of the Android JP table _ZN15BitmapLabelUtil18FONT_RESOURCE_PATHE 0x2b91300 (656B = 82*8, same first font/unit_num12 and last font/gacha_num28_red_gd_outline); engine code indexes it as adrp 0x101408000 + add #0xb0 + ldr [x8, wN, sxtw #3] at 0x100923220/0x10092339c/0x100922f50 (BMFont label path lookup)'},
-    '_ZN9GameScene7setMaskERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEiffffRKN7cocos2d7Color3BEi': {'ios_va': 0x1000d7e10, 'ios_expect': 0x52801685, 'reason': 'verified 2026-12-09: 8B body mov w5,#0xb4; b 0x1000d80d8 byte-for-byte the same forwarder as Android 0x1a2b530 (mov w5,#0xb4; b setMask 9-arg 0x1a2b888), i.e. the 7-argument overload the plan names; sits at the head of the iOS setMask overload cluster 0x1000d7e10/0x1000d7f7c/... that mirrors Android 0x1a2b530/0x1a2b6e4/...'},
-    '_ZN9GameScene16slideInSubHeaderEf': {'ios_va': 0x1000dcff8, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): GameLayer::shared->getLayer->vt+0x250 cmp #1 guard, const -43.0f(0xc42c0000), fdiv 6.0f, stack Vec2 sub, tail 0x1000dcf20'},
-    '_ZN9GameScene18getSubHeaderButtonEv': {'ios_va': 0x1000e141c, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): ldr x0,[x0,#0x448] -> 0x400 (-0x48); siblings Bg 0x440->0x3f8 / Label 0x450->0x408 fix the assignment'},
-    '_ZN9GameScene18setMaskToSubHeaderEb': {'ios_va': 0x1000dd0c8, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): composite of 3 callees 0x1000d6158/0x1000dd100/0x1000dd15c = Android setMaskToSubHeader inline segments (vt 0x888/0x890/0x898, csel 0xff/0x60)'},
-    '_ZN9GameScene16slideInWorkLayerEv': {'ios_va': 0x1000d5c24, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): strb [x0,#0x508] -> 0x4a0 (-0x68), GameLayer::shared/getLayer, vt+0x250, loop cmp #0x63'},
-    '_ZN9GameScene12updateFooterEv': {'ios_va': 0x1000d5df8, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): ldrb [x19,#0x40d] -> 0x3c5 (-0x48); UIFooter/TextManager calls then sdiv by [x0,#0x38]'},
-    '_ZN9GameScene9pushSceneEP9BaseSceneb': {'ios_va': 0x1000d79c4, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): DelayTime::create(0x100cddf0c) + scene push; between verified changeScene 0x1000d795c and setStringLabel 0x1000d7da8'},
-    '_ZN9GameScene8popSceneEbb': {'ios_va': 0x1000d7a3c, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): DelayTime::create + release/changeScene; inside verified 0x1000d795c..0x1000d7da8 (gap 0x44c)'},
-    '_ZN9GameScene14onSceneVisibleEv': {'ios_va': 0x1000d5f74, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): [0x508]->0x4a0 (-0x68), [0x378]->0x330 (-0x48), loop to 0x63, calls FadeOut::create 0x100cdfbc8 and Sequence::create 0x100cdce50'},
-    '_ZN9GameScene16onSceneInvisibleEv': {'ios_va': 0x1000d61d4, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): vt+0x890 x2 -> GameLayer::clear(0x1006dcf80) -> Ref::release; fields -0x68/-0x48'},
-    '_ZN9GameScene14touchScrlBeganEPN7cocos2d5TouchEPNS0_5EventEi': {'ios_va': 0x1000de9ec, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): thin 15-insn wrapper: GameLayer::shared then tail with (touch,event,index); Began<Moved<Ended order matches Android'},
-    '_ZN9GameScene14touchScrlMovedEPN7cocos2d5TouchEPNS0_5EventEi': {'ios_va': 0x1000dea28, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): getLayer + node move + TextManager; sits between Began 0x1000de9ec and Ended 0x1000deab8 as in Android'},
-    '_ZN9GameScene14touchScrlEndedEPN7cocos2d5TouchEPNS0_5EventEi': {'ios_va': 0x1000deab8, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): thin 15-insn wrapper, tail 0x1006dd6a4 vs Began 0x1006dd67c; relative order matches Android'},
-    '_ZN9GameScene10removeMaskERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x1000d8278, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): GameLayer::shared -> string copy -> GameLayer::removeChild(0x1006ddba4) -> SSO dtor'},
-    '_ZN9GameScene12unlockScrollEv': {'ios_va': 0x1000df214, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): 6-insn body identical: bl helper, mov w1,#1, tail call'},
-    '_ZN9GameScene13initSubHeaderEv': {'ios_va': 0x1000d6568, 'reason': 'verified 2026-12-09 (vtable slot): Android _ZTV9GameScene slot[242] reloc == _ZN9GameScene13initSubHeaderEv; iOS GameScene vtable (typeinfo 9GameScene 0x10122d4b8, base 0x10122cc10, 277 slots) index 240 (slot-2) == 0x1000d6568; both bodies are a bare ret; slot base proven by verified slot[186]=0x1000dfbb8, slot[215]=0x1000d795c, slot[275]=0x1000e141c'},
-    '_ZN9GameScene10touchBeganEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1000d5abc, 'reason': 'verified 2026-12-09 (vtable slot): Android _ZTV9GameScene slot[227] reloc == touchBegan; iOS GameScene vtable index 225 (slot-2) == 0x1000d5abc; both bodies `mov w0,#0; ret`; same alignment as verified slot[186]/slot[215]/slot[275]; neighbour slots 228/229 hold the Moved/Ended entries in Android order'},
-    '_ZN9GameScene10touchMovedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1000d5ac4, 'reason': 'verified 2026-12-09 (vtable slot): Android _ZTV9GameScene slot[228] reloc == touchMoved; iOS GameScene vtable index 226 (slot-2) == 0x1000d5ac4; both bodies `mov w0,#0; ret`; same alignment as verified slot[186]/slot[215]/slot[275]'},
-    '_ZN9GameScene10touchEndedEPN7cocos2d5TouchEPNS0_5EventE': {'ios_va': 0x1000d5acc, 'reason': 'verified 2026-12-09 (vtable slot): Android _ZTV9GameScene slot[229] reloc == touchEnded; iOS GameScene vtable index 227 (slot-2) == 0x1000d5acc; both bodies `mov w0,#0; ret`; same alignment as verified slot[186]/slot[215]/slot[275]; following entry 0x1000d5ad4 is a distinct `ret` body'},
-    '_ZN9GameLayer5clearEib': {'ios_va': 0x1006dcf80, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): GameLayer::clear: cmp w1,#0xb2 special case, ldr x21,[x8,w19,sxtw #3], bool arg branch'},
-    '_ZN9ScrlLayer14getSlideEnableEv': {'ios_va': 0x10039707c, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): ldrb [x0,#0x3ec] -> 0x3a4 (-0x48)'},
-    '_ZN15LayoutCacheList6sharedEv': {'ios_va': 0x1008bbbb0, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): singleton guard/obj 0x8d8/0x8a8 delta -0x30 matches Android 0xe10/0xde0; guard_acquire -> ctor -> atexit'},
-    '_ZN11LayoutCache7getRectEv': {'ios_va': 0x100457e18, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): 4-insn body identical (ldp s0,s1,[x0,#0x24]; ldp s2,s3,[x0,#0x2c]); isTouchRect calls 0x100457e18'},
-    '_ZN11LayoutUtils17createStringLabelEiRKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEffPKcRKN7cocos2d7Color3BEiii': {'ios_va': 0x1004eea44, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): createStringLabel: 7 int + 2 float arg shuffle, Color3B 4B load, string SSO + operator delete'},
-    '_ZN11StringLabel12changeStringEPKc': {'ios_va': 0x1005c5bf0, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): string ctor -> vt+0x580 -> dtor -> [0x64c/0x644/0x648] (Android 0x6ac/0x6a4/0x6a8, -0x60)'},
-    '_ZN11StringLabel8getWidthEv': {'ios_va': 0x1005c5ca8, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): 9-insn body identical: vt+0x168 blr, ldr s0,[x0], fcvtzs'},
-    '_ZN13BitmapLabelEx12updateStringERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x10030778c, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): add #0x548 -> 0x500 (-0x48), SSO copy, __Array::removeAllObjects(0x100d62864), 0xaaab div3 loop'},
-    '_ZN13BitmapLabelEx13setUIPositionEff': {'ios_va': 0x1003076ec, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): str s0,[x0,#0x584]->0x53c, s1 0x588->0x540 (-0x48); same helpers and w1=0 relayout call'},
-    '_ZN13BitmapLabelEx12getPositionXEv': {'ios_va': 0x100308060, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): ldr s0,[x0,#0x584] -> 0x53c (-0x48); Y at 0x540 keeps X<Y order'},
-    '_ZN13BitmapLabelEx12getPositionYEv': {'ios_va': 0x100308068, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): ldr s0,[x0,#0x588] -> 0x540 (-0x48); X at 0x53c'},
-    '_ZN13BitmapLabelEx10setOpacityEi': {'ios_va': 0x1003076c0, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): mask w1,#0xff then tail call with w1=0; BitmapLabelEx cluster order preserved'},
-    '_ZN12SpriteButton13getBaseSpriteEv': {'ios_va': 0x1000e96e8, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): getBaseSprite: ldr x0,[x0,#0x360] -> 0x308 (-0x58)'},
-    '_ZN12SpriteButton8addLayerEv': {'ios_va': 0x1000e8a08, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): addLayer: ldrb [0x328]->0x2e0 (-0x48), [0x390]->0x338 (-0x58), GameLayer::shared'},
-    '_ZN10GameSprite12getPositionXEv': {'ios_va': 0x10048c9d8, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): Director::getInstance -> vt+0xb0 -> sret at sp+8, loads sp+8 (x component)'},
-    '_ZN10GameSprite12getPositionYEv': {'ios_va': 0x10048ca28, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): same path loads sp+0xc (y component); +0x50 after X as in Android (+0x78)'},
-    '_ZN11CommonUtils18getGameContentsTopEv': {'ios_va': 0x10067f4a8, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): struct-return path (obj -> member getter -> struct copy) loading 2nd component; distinct from getWinWidth/Height 0x10067f378/0x10067f398'},
-    '_ZN9GameUtils13getTouchPointEPN7cocos2d5TouchE': {'ios_va': 0x1001019ac, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): Touch location (sret) -> GameLayer origin add helper 0x1001019e4; precedes isTouchRect'},
-    '_ZN9GameUtils11isTouchRectEPN7cocos2d5TouchEP11LayoutCache': {'ios_va': 0x100101a68, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): calls LayoutCache::getRect(0x100457e18) then 4-way fcmp/b.hi compare helper 0x100101aa4'},
-    '_ZN8CriUtils12groupBindCpkEPKc': {'ios_va': 0x100880a70, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): 6-insn body identical, groupBindCpk argument forwarding + tail call'},
-    '_ZN7cocos2d4Node9runActionEPNS_6ActionE': {'ios_va': 0x100ceb794, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): Node::runAction: [0x1e8]/[0x1f8] fields, cset w3,eq, vt+0x10 blr'},
-    '_ZN7cocos2d9DelayTime6createEf': {'ios_va': 0x100cddf0c, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): alloc 0x60, s8 stored at 0x4c, zeros 0x50/0x54, Ref::autorelease(0x100d537e8)'},
-    '_ZN7cocos2d7FadeOut6createEf': {'ios_va': 0x100cdfbc8, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): alloc 0x60, 2 vtable writes (add #0x60), 0x58/0x4c/0x50/0x54/0x56, autorelease; called from item8 onSceneVisible'},
-    '_ZN7cocos2d6FadeIn6createEf': {'ios_va': 0x100cdfad8, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): alloc 0x60, same field set without 0x56 strb, 0xff constant, autorelease'},
-    '_ZN7cocos2d8Sequence6createEPNS_16FiniteTimeActionEz': {'ios_va': 0x100cdce50, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): variadic: va_list = register save area (x29+0x10) -> core 0x100cdce78; called from onSceneVisible 0x1000d5f74'},
-    '_ZN7cocos2d13RepeatForever6createEPNS_14ActionIntervalE': {'ios_va': 0x100cddab8, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): alloc 0x60, Ref ctor arg from GOT, vtable write; order before FadeIn/FadeOut as in Android'},
-    '_ZN7cocos2d7__Array16removeAllObjectsEv': {'ios_va': 0x100d62864, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): __Array::removeAllObjects: ldr x0,[x0,#0x30]; tail 0x100d3ca24 (same field 0x30); used by updateString 0x10030778c'},
-    '_ZN11UICacheList6sharedEv': {'ios_va': 0x10044a0ec, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): guard/obj 0xae8/0xae0 delta -8 (distinct from LayoutCacheList -0x30); guard_acquire -> ctor -> atexit'},
-    '_ZN11UICacheList16removeAllObjectsEv': {'ios_va': 0x10044a1fc, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): UICacheList::removeAllObjects: ldr x0,[x0]; tail 0x100cb81b0 (field 0, vs __Array field 0x30)'},
-    '_ZN7cocos2d16SpriteFrameCache18removeSpriteFramesEv': {'ios_va': 0x100d323f4, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): add #0x28 init, walk [0x78], ldr x1,[x20,#8]! unlink idiom identical'},
-
-    'CriFileLoader_getTexture_wrapper (unexported sub_0x15a2794)': {'ios_va': 0x10007bd2c, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): getTexture thunk: ldr x0,[x0]; ldrsb [x1,#0x17](__1 short flag); ldr x2,[x8,#0x30]; br x2; called 0x100398410 with getAnimeImgFile .png'},
-    'CriFileLoader_getCsvArray_wrapper (unexported sub_0x15a27c4)': {'ios_va': 0x10007bd5c, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): 8B thunk ldr x0,[x0]; b 0x1000a1864; used at 0x100398444/0x1003984d0 for .csv -> cggWithArray/cgsWithArray'},
-    'CriFileLoader_sync_wrapper (unexported sub_0x15a2758)': {'ios_va': 0x10007bcf8, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): 8B thunk ldr x0,[x0]; b PR_OFF_LOADER_SYNC 0x1000a0c94; used 0x1003979c8 right after PR_OFF_MGR_GET in loadFiles'},
-    '_ZN13EdgeAnimeList6sharedEv': {'ios_va': 0x1005dd3f4, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): guard 0x10156f618 / obj 0x10156f5e0; ctor 0x1005dd4bc stores vtable 0x101343080 and allocs 0x38 __Array at +0x28; RTTI 0x101343070 = 13EdgeAnimeList'},
-    '_ZN13EdgeAnimeList8addAnimeEP9EdgeAnime': {'ios_va': 0x1005dd568, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): 8B ldr x0,[x0,#0x28]; b __Array::addObject 0x100d62704; called 0x100398614/0x100226254 after setZorder'},
-    '_ZN13EdgeAnimeList11removeAnimeEP9EdgeAnime': {'ios_va': 0x1005dd658, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): 20B cbz x1; ldr x0,[x0,#0x28]; mov w2,#1; b __Array::removeObject 0x100d62848; 60 call sites; next func 0x1005dd66c'},
-    '_ZN13EdgeAnimeList14removeAllAnimeEv': {'ios_va': 0x1005dd5f4, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): walks [x0,#0x28] __Array (+0x30/+0x10) calling 0x100117cac then b __Array::removeAllObjects 0x100d62864; called 0x100398368/0x100225fa8'},
-    '_ZN13EdgeAnimeList6actionEf': {'ios_va': 0x1005dd6f4, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): new 0x38 + __Array ctor 0x100d62604 + EdgeAnime::action 0x100118134 + getIsEnable 0x1001185f8 + setIsVisible; exactly 2 callers 0x10001ae74/0x10067127c matching Android'},
-    '_ZN12EdgeAnimeCgg12cggWithArrayEPN7cocos2d7__ArrayEb': {'ios_va': 0x100080070, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): new 0x68 + EdgeAnimeCgg ctor 0x10007ff58 + read(__Array*,bool) 0x1000800d0; called 0x100398464/0x1002260a4'},
-    '_ZN12EdgeAnimeCgs12cgsWithArrayEPN7cocos2d7__ArrayEb': {'ios_va': 0x10070c01c, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): new 0x78 + EdgeAnimeCgs ctor 0x10070bee0 + read 0x10070c07c; called 0x1003984f0/0x100226130'},
-    '_ZN9EdgeAnimeC1Ev': {'ios_va': 0x10011720c, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): 4B C1 stub b 0x1001172a4; body stores vtable 0x101231058, Node ctor 0x100ce8ff4, 2x__Dictionary 0x40 / 2x__Array 0x38, fields = Android 0x15c6298 ctor exact -0x48 shift; called 0x100398478 after new 0x3b0'},
-    '_ZN9EdgeAnime10setIsFlipXEb': {'ios_va': 0x100118588, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): strb w1,[x0,#0x308] (Android +0x350, -0x48); flipX/flipY pair confirmed at setCggSprite 0x100117af8; called 0x1003984b0/0x1002260f0'},
-    '_ZN9EdgeAnime6addCgsEiP12EdgeAnimeCgsi': {'ios_va': 0x100117814, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): dict [x0,#0x2e0](=0x328-0x48) setObject 0x100cb9194 + setAfterMode 0x10070c284 + release + count 0x100cb8324==1 -> tail setActiveCgs 0x100117210; called 0x100226144'},
-    '_ZN9EdgeAnime11setPositionEff': {'ios_va': 0x100118104, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): str s0,[x0,#0x2b0]; str s1,[x0,#0x2b4] (Android 0x2f8/0x2fc, -0x48); vtable addr point 0x101231058 +0xc8 = this; blr at 0x1003985b4'},
-    '_ZN9EdgeAnime12setActiveCgsEii': {'ios_va': 0x100117898, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): mov w2,#0; mov w3,#0; b 0x100117210 (3-arg setActiveCgs); called 0x1003985c4/0x100226204; next func 0x1001178a4 existCgs'},
-    '_ZN9EdgeAnime8setScaleEf': {'ios_va': 0x10011811c, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): str s0,[x0,#0x2b8]; str s0,[x0,#0x2bc] (Android 0x300/0x304, -0x48); vtable +0x80 = this via addr point 0x101231058; +0x90 = 0x100118128'},
-    '_ZN9EdgeAnime9setZorderEi': {'ios_va': 0x100118590, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): ldr/cmp/str w1,[x0,#0x314] + strb #1,[x0,#0x341] (Android 0x35c/0x389, -0x48); called 0x100398608 w1=#0xa; next 0x1001185ac getZorder'},
-    '_ZN9EdgeAnime12setIsVisibleEb': {'ios_va': 0x10011771c, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): strb w1,[x0,#0x32c] (Android +0x374, -0x48); ctor 0x100117364 and init set same field to 1; called from EdgeAnimeList::action 0x1005dd768'},
-    '_ZTV9EdgeAnime': {'ios_va': 0x101231048, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): vtable at 0x101231048: offtop 0, typeinfo 0x1012315b0 name 9EdgeAnime, addr point 0x101231058 = value stored by ctor; slots +0x80 setScale, +0x90 setScale2, +0xc8 setPosition'},
-    '_ZN14CaptureMstList6sharedEv': {'ios_va': 0x1004aade4, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): guard 0x101567e38 / obj 0x101567df0, ctor 0x1004aacc4; RTTI 14CaptureMstList at vtable 0x101308848; called 0x10039836c before getMstListWithMissionId'},
-    '_ZN14CaptureMstList23getMstListWithMissionIdEi': {'ios_va': 0x1004ab334, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): std::map at [x0,#0x38] walk with node key +0x20, helper 0x1004ab3d4, returns __Array*; caller 0x100398384 takes first element via [x0,#0x30]/[x8,#0x10] and checks CaptureMst vtable 0x101250708 (same as Android 0x19a3138)'},
-    '_ZNK10CaptureMst8getScaleEv': {'ios_va': 0x10002c190, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): ldr w0,[x8,#0x64] with Android identical +0x64; _ZTV10CaptureMst addr point 0x101250708 +0x68 = this; called 0x1003985cc then /100 via 0x51eb851f before vtable+0x80 setScale'},
-    '_ZN24MonsterDictionaryMstList6sharedEv': {'ios_va': 0x10099fc54, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): guard 0x10158dad8 / obj 0x10158da88, ctor 0x10099faec; next func 0x10099fcec returns F_MONSTER_DICTIONARY_MST; called 0x1003983e0'},
-    '_ZN24MonsterDictionaryMstList25getObjectWithDictionaryIdEi': {'ios_va': 0x10099fce4, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): 8B sxtw x1,w1; b __Dictionary::objectForKey 0x100cb874c; called 0x1003983ec/0x10022602c'},
-    '_ZNK20MonsterDictionaryMst15getDictionaryIdEv': {'ios_va': 0x100006764, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): ICF: ldr w0,[x8,#0x24] shared by 350+ vtable slots (ArmsUnitBonusMst +0x20, DiamondMst +0x28, CaptureMst +0x18) i.e. truly folded; used by getAnime*File to build monster_anime_<id>'},
-    '_ZNK20MonsterDictionaryMst13getReverseFlgEv': {'ios_va': 0x1000982c0, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): ldrb w8,[x8,#0x88]; uxtb w0,w8 with Android identical +0x88; called 0x1003984a0/0x1002260e0 immediately before setIsFlipX(1)'},
-    '_ZN11CommonUtils5splitERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPKc': {'ios_va': 0x10067de2c, 'reason': "verified 2026-12-09 (blind disasm, independent review + candidates file both agree): zeroes sret vector (3 words) then delegates to 3-arg split 0x10067de78; called 0x1003983c8 with CaptureMst::getBossInfo() and ','"},
-    '_ZN11CommonUtils8splitIntERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPKc': {'ios_va': 0x10067e220, 'reason': "verified 2026-12-09 (blind disasm, independent review + candidates file both agree): zeroes sret vector<int> then delegates to 3-arg splitInt 0x10067e268; called 0x1003983dc with ':' to parse dict_id:off_x:off_y"},
-    '_ZN20ReadyForMissionScene17drawBossAnimationEv': {'ios_va': 0x100398314, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): add x0,x0,#0x10; mov w1,#6; bl getLayerId; [x19,#0x788] (0x7f0-0x68), [x19,#0x548] (0x5b0-0x68); parade_mission_start_boss_img ref at 0x100398510; caller 0x100398194; distinct from Parade (layer 3, [x19,#0x690])'},
-    '_ZN20ReadyForMissionScene15getAnimeImgFileEP20MonsterDictionaryMst': {'ios_va': 0x10039f3e0, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): "monster_anime_" ref at 0x10039f408 + getDictionaryId -> IntToString 0x10067cfa8; single caller 0x100398404'},
-    '_ZN20ReadyForMissionScene15getAnimeCggFileEP20MonsterDictionaryMst': {'ios_va': 0x10039f4bc, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): "monster_cgg_" ref at 0x10039f4e4; single caller 0x100398438; between Img 0x10039f3e0 and Cgs 0x10039f598'},
-    '_ZN20ReadyForMissionScene15getAnimeCgsFileEP20MonsterDictionaryMst': {'ios_va': 0x10039f598, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): "monster_idle_cgs_" ref at 0x10039f5c0; single caller 0x1003984c4'},
-    '_ZN26ParadeReadyForMissionScene17drawBossAnimationEv': {'ios_va': 0x100225f58, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): x0=this; mov w1,#3; bl getLayerId; [x19,#0x690] (0x6f8-0x68), [x19,#0x518] (0x580-0x68); parade_mission_start_boss_img ref at 0x100226150; caller tail 0x100225f44'},
-    '_ZN26ParadeReadyForMissionScene15getAnimeImgFileEP20MonsterDictionaryMst': {'ios_va': 0x100227ea4, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): "monster_anime_" ref at 0x100227ecc; single caller 0x100226044'},
-    '_ZN26ParadeReadyForMissionScene15getAnimeCggFileEP20MonsterDictionaryMst': {'ios_va': 0x100227f80, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): "monster_cgg_" ref at 0x100227fa8; single caller 0x100226078'},
-    '_ZN26ParadeReadyForMissionScene15getAnimeCgsFileEP20MonsterDictionaryMst': {'ios_va': 0x10022805c, 'reason': 'verified 2026-12-09 (blind disasm, independent review + candidates file both agree): "monster_idle_cgs_" ref at 0x100228084; single caller 0x100226104'},
 }
 
 KNOWN_IOS_OFFSETS = {
@@ -672,15 +523,6 @@ KNOWN_IOS_OFFSET_SKIPS = {
         '(0x1005819bc); both read the +0x16e equip-mst resist through the single EquipItemMst::getStatusResistDeath '
         'accessor (0x10013e22c) guarded by crash_guard_bu_resist_death_equip',
 }
-
-RELEASE_BASELINE_REV = '1113313f'
-RELEASE_BASELINE_MAP = 'build/ios/ios_addr_map.json'
-RELEASE_PRESERVED_STATUSES = frozenset(('verified', 'high', 'low', 'medium', 'skip_ios', 'android_only'))
-RELEASE_EMIT_EXCLUDED_STATUSES = frozenset(('skip_ios', 'android_only'))
-RELEASE_EMIT_STATUSES = frozenset(('verified', 'high'))
-RELEASE_EMIT_OPT_IN = frozenset()
-RELEASE_MATCHER_ONLY_KEYS = ('alternatives', 'evidence', 'top_score', 'a_size', 'ios_size')
-STATUS_RANK = {'verified': 4, 'high': 3, 'medium': 2, 'low': 1, 'missing': 0}
 
 
 
@@ -930,7 +772,7 @@ def collect_targets(dynsym, addr_to_syms):
 
     src_syms = defaultdict(list)
     tok_re = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*[\s\S]*?\*/')
-    for p in sorted(SRC_DIR.glob('*.c')) + sorted(SRC_DIR.glob('*.inc')):
+    for p in sorted(SRC_DIR.glob('*.c')):
         t = p.read_text(encoding='utf-8')
         t_clean = tok_re.sub(lambda m: '' if m.group(0).startswith('/') else m.group(0), t)
         t_joined = re.sub(r'"\s*\n\s*"', '', t_clean)
@@ -1226,13 +1068,13 @@ def score_target_func(taddr, sym_name, ctx):
         fr = max(1, a_freq.get(s, 1), i_freq.get(s, 1))
         return 1.0 / (1.0 + math.log2(fr))
 
-    rare_st = sorted(s for s in set(f['st']) if len(s) >= 3 and a_freq.get(s, 999) <= 40)
+    rare_st = [s for s in set(f['st']) if len(s) >= 3 and a_freq.get(s, 999) <= 40]
     for s in rare_st:
         w = 2.5 * str_weight(s)
         for ia in i_str_idx.get(s, ()):
             scores[ia] += w
             why[ia].append(f'str:{s[:45]}')
-    for s in sorted(set(f['st']) - set(rare_st)):
+    for s in set(f['st']) - set(rare_st):
         if len(s) >= 6:
             for ia in i_str_idx.get(s, ()):
                 scores[ia] += 0.15
@@ -1240,13 +1082,13 @@ def score_target_func(taddr, sym_name, ctx):
 
     callees = g['a_callees'].get(taddr, [])
     callers = g['a_callers'].get(taddr, set())
-    for c in sorted(set(callees)):
+    for c in set(callees):
         ic = anchors.get(c)
         if ic:
             for ia in g['i_callers'].get(ic, ()):
                 scores[ia] += 3.0
                 why[ia].append(f'callee_anchor:{hex(c)}')
-    for p in sorted(callers):
+    for p in callers:
         ip = anchors.get(p)
         if ip:
             for ia in g['i_callees'].get(ip, ()):
@@ -1259,14 +1101,14 @@ def score_target_func(taddr, sym_name, ctx):
             why[iq].append(f'vtable:{vt_sym}:{votes}')
 
     if not scores:
-        for p in sorted(callers)[:25]:
+        for p in list(callers)[:25]:
             p_rare = [s for s in android[p]['st'] if len(s) >= 6 and a_freq.get(s, 999) <= 5]
             for s in p_rare[:3]:
                 for ip in i_str_idx.get(s, ()):
                     for ia in g['i_callees'].get(ip, ()):
                         scores[ia] += 0.6
                         why[ia].append(f'soft_caller:{hex(p)}')
-        for c in sorted(set(callees))[:15]:
+        for c in list(set(callees))[:15]:
             c_rare = [s for s in android[c]['st'] if len(s) >= 6 and a_freq.get(s, 999) <= 5]
             for s in c_rare[:3]:
                 for ic in i_str_idx.get(s, ()):
@@ -1297,7 +1139,7 @@ def score_target_func(taddr, sym_name, ctx):
     aex = g['a_ext'].get(taddr, set())
     kset = set(f['k'])
 
-    pre_ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))[:40]
+    pre_ranked = sorted(scores.items(), key=lambda kv: -kv[1])[:40]
     cands = []
     for ia, sc in pre_ranked:
         if ia not in ios:
@@ -1347,10 +1189,10 @@ def score_target_func(taddr, sym_name, ctx):
             'size': gf['s'], 'blocks': gf['b'],
             'callees': len(g['i_callees'][ia]), 'callers': len(g['i_callers'][ia]),
             'strings': gf['st'][:6],
-            'evidence': sorted(why[ia])[:15],
+            'evidence': why[ia][:15],
         })
 
-    cands.sort(key=lambda c: (-c['score'], c['ios_int']))
+    cands.sort(key=lambda c: -c['score'])
     return cands[:10], {
         'a_size': f['s'], 'a_blocks': f['b'],
         'a_callees': len(callees), 'a_callers': len(callers),
@@ -1545,132 +1387,6 @@ def match_in_func_offset(elf_va, label, expect_words, a_raw, a_segs, i_raw, i_se
     }
 
 
-def load_release_baseline():
-    try:
-        blob = subprocess.check_output(
-            ['git', 'show', f'{RELEASE_BASELINE_REV}:{RELEASE_BASELINE_MAP}'],
-            cwd=ROOT, stderr=subprocess.DEVNULL,
-        )
-    except (OSError, subprocess.CalledProcessError) as exc:
-        raise RuntimeError(
-            f'release baseline {RELEASE_BASELINE_REV}:{RELEASE_BASELINE_MAP} is required to preserve the '
-            f'release address map but could not be read from git: {exc}'
-        ) from exc
-    return json.loads(blob.decode('utf-8'))['symbols']
-
-
-def known_ios_override(sym):
-    for known in (KNOWN_IOS_SYMBOLS, KNOWN_IOS_OFFSETS):
-        ov = known.get(sym)
-        if ov and ov.get('ios_va') and not ov.get('skip_ios'):
-            return ov
-    return None
-
-
-def load_confirmed_untargeted(dynsym):
-    path = ROOT / 'build/ios/known_screen23_verdicts.json'
-    if not path.exists():
-        return {}
-    out = {}
-    for ent in json.loads(path.read_text(encoding='utf-8')):
-        if ent.get('verdict') != '일치':
-            continue
-        sym = ent.get('android_mangled')
-        ov = KNOWN_IOS_SYMBOLS.get(sym)
-        if not sym or not ov or not ov.get('ios_va') or ov.get('skip_ios'):
-            continue
-        if int(ov['ios_va']) != int(ent['ios_va'], 16):
-            raise RuntimeError(
-                f'{sym}: KNOWN_IOS_SYMBOLS ios_va {ov["ios_va"]:#x} disagrees with '
-                f'known_screen23_verdicts.json {ent["ios_va"]}'
-            )
-        out[sym] = ov
-    return out
-
-
-def preserve_release_symbols(sym_results, baseline):
-    conflicts, added, upgraded, known_fixed, regressions, unresolved = [], [], [], [], [], []
-    for sym, ref in baseline.items():
-        if ref.get('status') not in RELEASE_PRESERVED_STATUSES:
-            continue
-        cur = sym_results.get(sym)
-        if cur is None:
-            added.append(sym)
-            merged = {'sites': ref.get('sites', []), 'src': ref.get('src', [])}
-        else:
-            merged = dict(cur)
-        ov = known_ios_override(sym)
-        va_diff = cur is not None and cur.get('ios_va') != ref.get('ios_va')
-        if va_diff:
-            rec = {
-                'symbol': sym,
-                'matcher_status': cur.get('status'), 'matcher_ios_va': cur.get('ios_va'),
-                'release_status': ref.get('status'), 'release_ios_va': ref.get('ios_va'),
-            }
-            if ov is None:
-                unresolved.append(rec)
-                continue
-            conflicts.append(dict(rec, resolved_by_known=hex(ov['ios_va'])))
-        elif cur is not None and cur.get('status') != ref.get('status'):
-            conflicts.append({
-                'symbol': sym,
-                'matcher_status': cur.get('status'), 'matcher_ios_va': cur.get('ios_va'),
-                'release_status': ref.get('status'), 'release_ios_va': ref.get('ios_va'),
-                'resolved_by_status': ref.get('status'),
-            })
-        for k, v in ref.items():
-            if k in RELEASE_MATCHER_ONLY_KEYS:
-                continue
-            merged[k] = v
-        if 'ios_expect' not in ref:
-            merged.pop('ios_expect', None)
-        if ov is not None:
-            merged['ios_va'] = hex(ov['ios_va'])
-            merged['ios_off'] = hex(ov['ios_va'] - IBASE)
-            merged['status'] = ov.get('status', 'verified')
-            merged['reason'] = ov.get('reason', merged.get('reason', ''))
-            merged.pop('ios_expect', None)
-            if ov.get('ios_expect') is not None:
-                exp = ov['ios_expect']
-                merged['ios_expect'] = [hex(w) for w in exp] if isinstance(exp, list) else hex(exp)
-            if va_diff:
-                known_fixed.append(sym)
-        if cur is not None and merged.get('ios_va') == ref.get('ios_va'):
-            if STATUS_RANK.get(cur.get('status'), 0) > STATUS_RANK.get(merged.get('status'), 0):
-                merged['status'] = cur['status']
-                upgraded.append(sym)
-        merged['release_baseline'] = RELEASE_BASELINE_REV
-        opt_in = sym in RELEASE_EMIT_OPT_IN
-        merged['release_emit_opt_in'] = opt_in
-        merged['release_emit'] = bool(merged.get('ios_va')) and (
-            merged.get('status') in RELEASE_EMIT_STATUSES or opt_in
-        )
-        emitted_at_release = bool(ref.get('ios_va')) and ref.get('status') not in RELEASE_EMIT_EXCLUDED_STATUSES
-        merged['release_emitted_at_baseline'] = emitted_at_release
-        if emitted_at_release and not merged['release_emit']:
-            regressions.append({
-                'symbol': sym, 'status': merged.get('status'), 'ios_va': merged.get('ios_va'),
-                'reason': merged.get('reason', ''),
-            })
-        sym_results[sym] = merged
-    if unresolved:
-        lines = [f'  {r["symbol"]}: matcher={r["matcher_status"]}/{r["matcher_ios_va"]} '
-                 f'release={r["release_status"]}/{r["release_ios_va"]}' for r in unresolved]
-        raise RuntimeError(
-            f'{len(unresolved)} symbol(s) disagree with the {RELEASE_BASELINE_REV} release map and have no '
-            'KNOWN_IOS_SYMBOLS/KNOWN_IOS_OFFSETS entry; resolve each against the iOS binary and add the '
-            'confirmed ios_va before building:\n' + '\n'.join(lines)
-        )
-    if regressions:
-        lines = [f'  {r["symbol"]}: status={r["status"]} ios_va={r["ios_va"]} | {r["reason"]}' for r in regressions]
-        raise RuntimeError(
-            f'{len(regressions)} symbol(s) emitted by the {RELEASE_BASELINE_REV} release would be dropped from '
-            'the iOS release because their merged status is not verified/high; promote them with binary evidence '
-            'or list them in RELEASE_EMIT_OPT_IN:\n' + '\n'.join(lines)
-        )
-    return conflicts, added, upgraded, known_fixed
-
-
 def main():
     print('Loading binaries and feature graphs...')
     a_raw, a_segs, dynsym, addr_to_syms, vt_relocs = load_android_elf()
@@ -1725,9 +1441,8 @@ def main():
                 counts['skip_ios'] += 1
                 continue
             iva = ov['ios_va']
-            st = ov.get('status', 'verified')
             entry = {
-                'status': st, 'reason': ov['reason'],
+                'status': 'verified', 'reason': ov['reason'],
                 'android_elf': hex(dynsym.get(sym, 0)),
                 'ios_va': hex(iva), 'ios_off': hex(iva - IBASE),
                 'sites': site_syms.get(sym, []), 'src': src_syms.get(sym, []),
@@ -1738,7 +1453,7 @@ def main():
             sym_results[sym] = entry
             if sym in dynsym:
                 ctx['sym_by_ga'][g['thunk_map'].get(dynsym[sym] + ABASE, dynsym[sym] + ABASE)] = iva
-            counts[st] += 1
+            counts['verified'] += 1
             continue
         if sym not in dynsym:
             sym_results[sym] = {'status': 'missing_android_dynsym', 'sites': site_syms.get(sym, []), 'src': src_syms.get(sym, [])}
@@ -1770,37 +1485,6 @@ def main():
             'a_size': ev.get('a_size'), 'ios_size': cands[0]['size'] if cands else None,
             'sites': site_syms.get(sym, []), 'src': src_syms.get(sym, []),
         }
-
-    release_baseline = load_release_baseline()
-    confirmed_untargeted = []
-    for sym, ov in sorted(load_confirmed_untargeted(dynsym).items()):
-        if sym in sym_results:
-            continue
-        iva = ov['ios_va']
-        sym_results[sym] = {
-            'status': ov.get('status', 'verified'),
-            'reason': ov['reason'],
-            'android_elf': hex(dynsym.get(sym, 0)),
-            'ios_va': hex(iva), 'ios_off': hex(iva - IBASE),
-            'sites': site_syms.get(sym, []), 'src': src_syms.get(sym, []),
-            'confirmed_source': 'build/ios/known_screen23_verdicts.json',
-        }
-        confirmed_untargeted.append(sym)
-    if confirmed_untargeted:
-        print(f'Confirmed CoW screen 2/3 symbols added without a build target: {len(confirmed_untargeted)}')
-    release_conflicts, release_added, release_upgraded, release_known_fixed = preserve_release_symbols(sym_results, release_baseline)
-    for sym, ent in sym_results.items():
-        if 'release_baseline' not in ent or not ent.get('ios_va') or sym not in dynsym:
-            continue
-        ga = g['thunk_map'].get(dynsym[sym] + ABASE, dynsym[sym] + ABASE)
-        ctx['sym_by_ga'][ga] = int(ent['ios_va'], 16)
-    counts = defaultdict(int)
-    for ent in sym_results.values():
-        st = ent.get('status')
-        counts['data_symbol' if st == 'data_static' else st] += 1
-    print(f'Release baseline {RELEASE_BASELINE_REV}: preserved={sum(1 for e in sym_results.values() if "release_baseline" in e)}, '
-          f'added={len(release_added)}, overridden={len(release_conflicts)}, status-upgraded={len(release_upgraded)}, '
-          f'known-fixes={len(release_known_fixed)}')
 
     c_helpers = {
         'PR_OFF_BIND_CPK': {'android_elf': '0x15dc78c', 'ios_va': '0x1000a0bc4', 'ios_off': '0xa0bc4', 'status': 'verified', 'reason': 'anchor + disassembly verified'},
@@ -1858,15 +1542,6 @@ def main():
     counts.setdefault('missing', 0)
     out = {
         'summary': dict(counts),
-        'release_baseline': {
-            'rev': RELEASE_BASELINE_REV,
-            'preserved': sum(1 for e in sym_results.values() if 'release_baseline' in e),
-            'added': release_added,
-            'status_upgraded': release_upgraded,
-            'overridden': release_conflicts,
-            'known_fixed': release_known_fixed,
-            'confirmed_untargeted': confirmed_untargeted,
-        },
         'struct_shifts': {'node': -0x48, 'scene': -0x68},
         'symbols': sym_results,
         'c_helpers': c_helpers,
@@ -1879,23 +1554,9 @@ def main():
     lines = [
         '# iOS Static Patch Address Match Report (Step 1-B)',
         f'Summary: {dict(counts)}',
-        f'Release baseline {RELEASE_BASELINE_REV}: preserved={out["release_baseline"]["preserved"]} '
-        f'added={len(release_added)} matcher-overrides={len(release_conflicts)} status-upgraded={len(release_upgraded)} '
-        f'known-fixes={len(release_known_fixed)}',
         '',
-        '## 0. Release baseline overrides',
+        '## 1. Symbols',
     ]
-    for c in release_conflicts:
-        resolved = f' -> known={c["resolved_by_known"]}' if 'resolved_by_known' in c else ''
-        lines.append(f'  {c["symbol"]:75s} | matcher={c["matcher_status"]}/{c["matcher_ios_va"]} -> release={c["release_status"]}/{c["release_ios_va"]}{resolved}')
-    for sym in release_known_fixed:
-        lines.append(f'  {sym:75s} | address fixed to the KNOWN confirmed value (release map disagreed)')
-    for sym in release_upgraded:
-        lines.append(f'  {sym:75s} | release status upgraded to the matcher status at the same address')
-    for sym in release_added:
-        lines.append(f'  {sym:75s} | restored from release baseline (absent from current match set)')
-    lines.append('')
-    lines.append('## 1. Symbols')
     for tier in ('missing', 'low', 'medium', 'high', 'verified', 'skip_ios', 'data_symbol', 'android_only'):
         items = [(k, v) for k, v in sym_results.items() if v.get('status') == tier or (tier == 'data_symbol' and v.get('status') == 'data_static')]
         if not items:
@@ -1904,7 +1565,7 @@ def main():
         for sym, v in items:
             ios_va = v.get('ios_va') or '-'
             reason = v.get('reason', '')
-            sites = [s if isinstance(s, str) else ':'.join(str(x) for x in s) for s in v.get('sites', [])]
+            sites = [f'{fn}:{h}' for fn, h, _ in v.get('sites', [])]
             lines.append(f'  {sym:75s} | and={v.get("android_elf","-"):10s} -> ios={ios_va:12s} | {reason} | sites={sites}')
         lines.append('')
 

@@ -117,52 +117,6 @@ public final class DataUpdates {
         }
     }
 
-    // CoW native shim opens files/tfa_cow.cpk (exvkr_files_dir()); seed it from the APK
-    // asset before any game/Chaquopy activity starts. Same size -> 0-byte skip.
-    private static final String COW_CPK_ASSET = "cpk/tfa_cow.cpk";
-    private static final String COW_CPK_NAME = "tfa_cow.cpk";
-
-    private static final Object COW_CPK_LOCK = new Object();
-
-    public static boolean seedCowCpk(Context context) {
-        synchronized (COW_CPK_LOCK) {
-            if (context == null) return false;
-            long length = -1;
-            try (android.content.res.AssetFileDescriptor fd = context.getAssets().openFd(COW_CPK_ASSET)) {
-                length = fd.getLength();
-            } catch (IOException compressedOrMissing) {
-                // Compressed or absent asset: open() below handles present/absent.
-            }
-            String appStamp = "";
-            try {
-                android.content.pm.PackageInfo info = context.getPackageManager()
-                    .getPackageInfo(context.getPackageName(), 0);
-                appStamp = info.versionCode + ":" + info.lastUpdateTime;
-            } catch (Throwable ignored) {
-            }
-            String stamp = appStamp + ":" + length;
-            File target = new File(context.getFilesDir(), COW_CPK_NAME);
-            File stampFile = new File(context.getFilesDir(), COW_CPK_NAME + ".ver");
-            String haveStamp = "";
-            if (stampFile.isFile()) {
-                try { haveStamp = read(stampFile).trim(); } catch (Throwable ignored) {}
-            }
-            if (length >= 0 && target.isFile() && target.length() == length && haveStamp.equals(stamp))
-                return false;
-            try (InputStream input = context.getAssets().open(COW_CPK_ASSET)) {
-                if (!CowCpkSeed.copyIfChanged(input, length, context.getFilesDir(), COW_CPK_NAME, true))
-                    return false;
-                try { write(stampFile, stamp); } catch (Throwable ignored) {}
-                return true;
-            } catch (java.io.FileNotFoundException missing) {
-                return false;
-            } catch (IOException error) {
-                android.util.Log.w("ExviusUpdates", "Cannot seed " + COW_CPK_NAME, error);
-                return false;
-            }
-        }
-    }
-
     static synchronized void initialize(Context context) {
         if (appContext == null && context != null) appContext = context.getApplicationContext();
         if (initialized) {
@@ -170,7 +124,6 @@ public final class DataUpdates {
             return;
         }
         initialized = true;
-        try { seedCowCpk(appContext); } catch (Throwable ignored) {}
         try { applyPendingResumeClear(appContext); } catch (Throwable ignored) {}
         ((Application) context.getApplicationContext()).registerActivityLifecycleCallbacks(
             new Application.ActivityLifecycleCallbacks() {

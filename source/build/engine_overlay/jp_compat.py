@@ -69,31 +69,6 @@ _ROTATION_ORDER = None
 _ROTATION_CLOCK = None
 
 
-HOME_ARENA_BADGE_KEY = 'HOME_MAINMENU_ARENA_ICON'
-
-
-def _strip_home_arena_badge(rows):
-    """Remove the arena HOME tile badge record so setIcon uses the home.plist atlas.
-
-    ``merqbE18`` is a comma-joined list of ``KEY:...:file:...`` records. Any
-    ``HOME_MAINMENU_ARENA_ICON`` record makes ``HomeMainMenuIcon::setIcon`` load
-    the image asynchronously from ``campaign_ui.cpk``; removing it forces the
-    synchronous ``resources.cpk`` ``home.plist`` frame (``homeBanner_01_blank.png``)
-    fallback. Other badge records are preserved.
-    """
-    if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
-        return rows
-    rows = [dict(r) if isinstance(r, dict) else r for r in rows]
-    row = rows[0]
-    raw = row.get('merqbE18')
-    records = [r.strip() for r in str(raw or '').split(',') if r.strip()]
-    kept = [rec for rec in records if rec.split(':')[0] != HOME_ARENA_BADGE_KEY]
-    if len(kept) == len(records):
-        return rows
-    row['merqbE18'] = ','.join(kept)
-    return rows
-
-
 def _sp_now():
     return _ROTATION_CLOCK() if _ROTATION_CLOCK is not None else time.time()
 
@@ -684,235 +659,6 @@ def install_pushed_switch_fix():
             pl.record_pushed_switches = wrapper
 
 
-_COW_GAMBIT_MASTER_SPECS = (
-    ('PCm9K3no', 'yFr6Kj3P', 'ai_rows', '8a6gAwN9'),
-    ('B9K8ULHc', 'p6iXmLh4', 'skill_set_rows', 'A5x02C6a'),
-    ('sd1a2bPL', 'GP2Y87Xt', 'field_effect_rows', 'Kj4V1iGe'),
-)
-_COW_DAT_IV = b'dZMjkk8gFDzKHlsx'
-
-
-def _cow_dat_decrypt_layer(line, key):
-    import base64 as _b64
-    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-    raw_key = key.encode('utf-8')[:16]
-    k = raw_key + b'\x00' * (16 - len(raw_key))
-    data = _b64.b64decode(line.strip(), validate=True)
-    dec = Cipher(algorithms.AES(k), modes.CBC(_COW_DAT_IV)).decryptor()
-    out = dec.update(data) + dec.finalize()
-    if not out or not 1 <= out[-1] <= 16 or out[-out[-1]:] != bytes([out[-1]]) * out[-1]:
-        raise ValueError('bad PKCS7 padding')
-    return out[:-out[-1]]
-
-
-def _cow_dat_decode_row(line, key):
-    import json as _json
-    raw = _cow_dat_decrypt_layer(line, key)
-    for _ in range(3):
-        try:
-            obj = _json.loads(raw.decode('utf-8'))
-            return obj if isinstance(obj, dict) else None
-        except (UnicodeDecodeError, ValueError):
-            pad = raw[-1] if raw else 0
-            if not 1 <= pad <= 16 or raw[-pad:] != bytes([pad]) * pad:
-                return None
-            raw = raw[:-pad]
-    return None
-
-
-def _cow_dat_encrypt_row(row, key, double_pad):
-    import base64 as _b64
-    import json as _json
-    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-    raw_key = key.encode('utf-8')[:16]
-    k = raw_key + b'\x00' * (16 - len(raw_key))
-    plain = _json.dumps(row, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
-    pad = 16 - (len(plain) % 16)
-    data = plain + bytes([pad]) * pad
-    if double_pad:
-        data += bytes([0x10]) * 16
-    enc = Cipher(algorithms.AES(k), modes.CBC(_COW_DAT_IV)).encryptor()
-    return _b64.b64encode(enc.update(data) + enc.finalize()).decode('ascii')
-
-
-def install_cow_gambit_ai_master(server):
-    """Append missing CoW Type 7 gambit AI / skill-set rows to runtime master .dat files.
-
-    The v0.2.1 master pack predates Type 7 gambit AI references (port_gl_events now adds them
-    for future packs). Existing installations get the rows injected once at startup, with a
-    lightweight stamp fast-path so unchanged masters skip decryption/scanning on later boots.
-    """
-    import hashlib as _hashlib
-    import json as _json
-    from pathlib import Path
-    try:
-        import jp_battle_source as _jbs
-        import jp_korean as _jk
-    except Exception:  # noqa: BLE001
-        return 0
-    data = _jbs._load_cow_gambit_ai() if callable(getattr(_jbs, '_load_cow_gambit_ai', None)) else {}
-    if not isinstance(data, dict) or not data:
-        return 0
-    native_files = _jk._resolve_native_files(server)
-    if native_files is None:
-        return 0
-    native_files = Path(native_files)
-    dirs = (
-        native_files / 'res' / 'mst',
-        native_files / 'ffbe' / 'mst_ko',
-        native_files / 'ffbe' / 'mst',
-        native_files,
-    )
-    bundle_sha = _hashlib.sha256(
-        _json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
-    ).hexdigest()
-
-    prepared = []
-    all_targets = []
-    for token, key, payload_key, id_field in _COW_GAMBIT_MASTER_SPECS:
-        payload = data.get(payload_key)
-        wanted = []
-        if isinstance(payload, dict):
-            for val in payload.values():
-                if isinstance(val, dict):
-                    wanted.append(val)
-                elif isinstance(val, list):
-                    wanted.extend(r for r in val if isinstance(r, dict))
-        elif isinstance(payload, list):
-            wanted = [r for r in payload if isinstance(r, dict)]
-        wanted = [r for r in wanted if str(r.get(id_field) or '')]
-        if not wanted:
-            continue
-        targets = []
-        seen = set()
-        for folder in dirs:
-            if not folder.is_dir():
-                continue
-            for p in sorted(folder.glob('Ver*_' + token + '.dat')):
-                rp = str(p.resolve())
-                if rp not in seen:
-                    seen.add(rp)
-                    targets.append(p)
-        if not targets:
-            continue
-        prepared.append((token, key, id_field, wanted, targets))
-        all_targets.extend(targets)
-
-    if not prepared:
-        return 0
-
-    stamp_dir = None
-    for candidate in dirs:
-        if candidate.is_dir():
-            stamp_dir = candidate
-            break
-    if stamp_dir is None:
-        return 0
-    stamp_path = stamp_dir / '.cow_gambit_ai_stamp.json'
-
-    def _target_stats():
-        stats = {}
-        for target in all_targets:
-            try:
-                st = target.stat()
-            except OSError:
-                return None
-            stats[str(target.resolve())] = [st.st_size, st.st_mtime_ns]
-        return stats
-
-    current_stats = _target_stats()
-    if current_stats is not None:
-        try:
-            stamp = _json.loads(stamp_path.read_text(encoding='utf-8'))
-        except (OSError, ValueError, TypeError):
-            stamp = None
-        if (
-            isinstance(stamp, dict)
-            and stamp.get('bundle_sha256') == bundle_sha
-            and stamp.get('files') == current_stats
-        ):
-            return 0
-
-    total = 0
-    all_ok = True
-    for token, key, id_field, wanted, targets in prepared:
-        token_additions = 0
-        wrote = 0
-        for target in targets:
-            try:
-                raw_bytes = target.read_bytes()
-                eol = b'\r\n' if b'\r\n' in raw_bytes else b'\n'
-                raw = raw_bytes.decode('ascii')
-            except (OSError, UnicodeDecodeError):
-                all_ok = False
-                continue
-            lines = [ln for ln in raw.splitlines() if ln.strip()]
-            if not lines:
-                continue
-            try:
-                first_inner = _cow_dat_decrypt_layer(lines[0], key)
-                pad = first_inner[-1] if first_inner else 0
-                double_pad = bool(first_inner) and 1 <= pad <= 16 and first_inner[-pad:] == bytes([pad]) * pad
-            except Exception:  # noqa: BLE001
-                double_pad = False
-            existing_ids = set()
-            for ln in lines:
-                try:
-                    row = _cow_dat_decode_row(ln, key)
-                except Exception:  # noqa: BLE001
-                    continue
-                if isinstance(row, dict):
-                    rid = str(row.get(id_field) or '')
-                    if rid:
-                        existing_ids.add(rid)
-            additions = [
-                dict(r) for r in wanted
-                if str(r.get(id_field) or '') not in existing_ids
-            ]
-            if not additions:
-                continue
-            try:
-                new_lines = [_cow_dat_encrypt_row(r, key, double_pad) for r in additions]
-            except Exception as exc:  # noqa: BLE001
-                all_ok = False
-                print('JP compat: cow gambit master encrypt skipped (%r)' % (exc,), flush=True)
-                continue
-            out_bytes = eol.join(ln.encode('ascii') for ln in lines + new_lines) + eol
-            try:
-                _jk._write_dat_atomic(target, out_bytes)
-                _jk._unlink_index_files(native_files, token, target.name)
-                wrote += 1
-                token_additions = max(token_additions, len(additions))
-            except OSError as exc:
-                all_ok = False
-                print('JP compat: cow gambit master write failed %s (%r)' % (target.name, exc), flush=True)
-        if wrote:
-            total += token_additions
-            _jk._LAST_MST_SCAN_SIG.pop(str(native_files.resolve()), None)
-            print(
-                'JP compat: cow gambit AI master injected token=%s rows=%d files=%d'
-                % (token, token_additions, wrote),
-                flush=True,
-            )
-    if all_ok:
-        final_stats = _target_stats()
-        if final_stats is not None:
-            try:
-                stamp = {'bundle_sha256': bundle_sha, 'files': final_stats}
-                _jk._write_dat_atomic(
-                    stamp_path,
-                    (_json.dumps(stamp, sort_keys=True) + '\n').encode('utf-8'),
-                )
-            except OSError:
-                pass
-    else:
-        try:
-            stamp_path.unlink(missing_ok=True)
-        except OSError:
-            pass
-    return total
-
-
 def install(server):
     if id(server) in _INSTALLED_SERVERS:
         return
@@ -1363,10 +1109,6 @@ def install(server):
     except Exception as exc:  # noqa: BLE001
         print('JP battle source guards NOT installed (%r)' % (exc,), flush=True)
     try:
-        install_cow_gambit_ai_master(server)
-    except Exception as exc:  # noqa: BLE001
-        print('JP compat: cow gambit AI master injection skipped (%r)' % (exc,), flush=True)
-    try:
         import jp_glance_castle
         jp_glance_castle.install(server)
     except Exception as exc:  # noqa: BLE001
@@ -1550,7 +1292,7 @@ def install(server):
         if isinstance(home_rows, list) and home_rows and isinstance(home_rows[0], dict):
             rows = [dict(r) if isinstance(r, dict) else r for r in home_rows]
             rows[0]['Ei5Kx2Bb'] = str((counters[0] if counters else {}).get('sC84jvZH', '0'))
-            out['QB47tpMF'] = _strip_home_arena_badge(rows)
+            out['QB47tpMF'] = rows
         schedules, statuses, was_reset = _build_sp_schedules_and_statuses()
         if schedules:
             out[SCHEDULE_TAG] = schedules
@@ -3159,37 +2901,6 @@ STORY_SUB_BOUNDARY_RULES = (
 )
 
 
-# Chapter 4 part 12 (F_STORY_SUB_MST 0J2VIT8w=41, dungeons 140305-140319)
-# map-event cutscene switches: a missed cutscene push leaves the *01 switch
-# off, and F_STORY_SUB_MST / the next dungeon entry (F_DUNGEON_MST
-# juA0Z4m7) cannot proceed. Grant it only after every story mission of the
-# preceding dungeon is cleared and its mission-clear switch (*00, also the
-# rule's required switch) is set. Chained rules fire in the same pass
-# (e.g. 11424200 -> 11424201 -> 11425001).
-# (required_switch, grant_switch, required_missions) - derived from
-# F_MISSION_MST / F_MAP_EVENT_MST / F_DUNGEON_MST (mst_decoded).
-STORY_SUB_CUTSCENE_RULES = (
-    # 140304 -> 140305 entrance (11416301 is the 140305 entry switch)
-    ('11416300', '11416301', ('14030401', '14030402', '14030403')),
-    # 140305 -> 140306 (11417301 then chains into 11417301 -> 11417001)
-    ('11417300', '11417301', ('14030501', '14030502', '14030503')),
-    ('11418200', '11418201', ('14030601', '14030602')),
-    ('11419300', '11419301', ('14030701', '14030702', '14030703')),
-    ('11420300', '11420301', ('14030801', '14030802', '14030803')),
-    ('11421300', '11421301', ('14030901', '14030902', '14030903')),
-    ('11422300', '11422301', ('14031001', '14031002', '14031003')),
-    ('11423300', '11423301', ('14031101', '14031102', '14031103')),
-    ('11424200', '11424201', ('14031201', '14031202')),
-    ('11426300', '11426301', ('14031301', '14031302', '14031303')),
-    ('11427300', '11427301', ('14031401', '14031402', '14031403')),
-    ('11428100', '11428101', ('14031501',)),
-    ('11429300', '11429301', ('14031601', '14031602', '14031603')),
-    ('11430300', '11430301', ('14031701', '14031702', '14031703')),
-    ('11431100', '11431101', ('14031801',)),
-    ('11432300', '11432301', ('14031901', '14031902', '14031903')),
-)
-
-
 def _sync_story_map_event_switches(player):
     if player is None or getattr(player, 'mode', None) == 'frozen':
         return []
@@ -3304,14 +3015,11 @@ def _sync_story_map_event_switches(player):
 
 
 def _sync_story_sub_boundary_switches(player):
-    """Grant same-dungeon story-segment boundary switches (e.g. 10376002)
-    and missed chapter 4 part 12 map-event cutscene switches (e.g. 11424201).
+    """Grant same-dungeon story-segment boundary switches (e.g. 10376002).
 
     A rule fires only when every required mission is cleared and the
     required switch is already set; already-granted rules are skipped
-    without touching dirty, so repeated calls are idempotent. Rules are
-    re-evaluated after each grant so chained switches (e.g. 140312:
-    11424200 -> 11424201 -> 11425001) unlock in one call.
+    without touching dirty, so repeated calls are idempotent.
     """
     if player is None or getattr(player, 'mode', None) == 'frozen':
         return []
@@ -3338,25 +3046,16 @@ def _sync_story_sub_boundary_switches(player):
                 except (TypeError, ValueError):
                     continue
     to_enable = []
-    rules = STORY_SUB_CUTSCENE_RULES + STORY_SUB_BOUNDARY_RULES
-    progressed = True
-    while progressed:
-        progressed = False
-        for req, grant, missions in rules:
-            grant_pos = switch_position(grant)
-            if grant_pos is None:
-                continue
-            grant_key = (str(grant_pos[0]), int(grant_pos[1]))
-            if grant_key in snapshot:
-                continue
-            req_pos = switch_position(req)
-            if req_pos is None or (str(req_pos[0]), int(req_pos[1])) not in snapshot:
-                continue
-            if not all(str(m) in cleared for m in missions):
-                continue
-            to_enable.append(grant)
-            snapshot.add(grant_key)
-            progressed = True
+    for req, grant, missions in STORY_SUB_BOUNDARY_RULES:
+        grant_pos = switch_position(grant)
+        if grant_pos is None or (str(grant_pos[0]), int(grant_pos[1])) in snapshot:
+            continue
+        req_pos = switch_position(req)
+        if req_pos is None or (str(req_pos[0]), int(req_pos[1])) not in snapshot:
+            continue
+        if not all(str(m) in cleared for m in missions):
+            continue
+        to_enable.append(grant)
     if not to_enable:
         return []
     if not _set_player_switches(player, to_enable):
@@ -10409,86 +10108,11 @@ def award_cow_clear_rewards(player, mid: str) -> list:
                 return []
     except Exception:  # noqa: BLE001
         pass
+    tier = max(1, min(5, int(info['tier'])))
+    target_level = int(info.get('target_level') or {1: 15, 2: 35, 3: 60, 4: 80, 5: 99}[tier])
     obnixus_id = str(info.get('obnixus_id') or '')
     season = (doc.get('seasons') or {}).get(served_aid) or {}
     levels = season.get('levels') or {}
-    season_no = None
-    try:
-        if season.get('cow_season') is not None:
-            season_no = int(season['cow_season'])
-    except (TypeError, ValueError):
-        season_no = None
-
-    def _level_1_99(val):
-        if isinstance(val, bool) or val is None or val == '':
-            return None
-        try:
-            n = int(val)
-        except (TypeError, ValueError, OverflowError):
-            return None
-        return n if 1 <= n <= 99 else None
-
-    # Unified mission tier range: only a boss_level/cow_levels value inside this
-    # mission's tier window (1-19 / 20-39 / 40-59 / 60-79 / 80-99) is trusted.
-    # Out-of-range stale values fall back to the tier start level (1/20/40/60/80).
-    try:
-        mission_tier = max(1, min(5, int(info['tier'])))
-    except (KeyError, TypeError, ValueError):
-        mission_tier = 1
-    lo, hi = {1: (1, 19), 2: (20, 39), 3: (40, 59), 4: (60, 79), 5: (80, 99)}[mission_tier]
-
-    cleared_level = None
-    data = getattr(player, 'data', None)
-    if not isinstance(data, dict):
-        data = {}
-    active = ((data.get('exvius_tfa') or {}).get('active') or {}) if isinstance(data, dict) else {}
-    if isinstance(active, dict):
-        armed_lv = _level_1_99(active.get('boss_level'))
-        armed_mid = active.get('mission_id')
-        armed_season = active.get('season', active.get('cow_season'))
-        has_mission = armed_mid not in (None, '')
-        has_season = armed_season is not None
-        matched = False
-        mismatched = False
-        if has_mission:
-            if str(armed_mid) == mid_s:
-                matched = True
-            else:
-                mismatched = True
-        if has_season:
-            try:
-                if season_no is not None and int(armed_season) == season_no:
-                    matched = True
-                else:
-                    mismatched = True
-            except (TypeError, ValueError):
-                mismatched = True
-        if armed_lv is not None and lo <= armed_lv <= hi and matched and not mismatched:
-            cleared_level = armed_lv
-    if cleared_level is None and season_no is not None and isinstance(data, dict):
-        cow_levels = data.get('cow_levels')
-        if isinstance(cow_levels, dict):
-            sel_lv = _level_1_99(cow_levels.get(str(season_no)))
-            if sel_lv is not None and lo <= sel_lv <= hi:
-                cleared_level = sel_lv
-    if cleared_level is None:
-        cleared_level = lo
-    try:
-        from jp_cow_ui import tier_for_level
-        cleared_tier = int(tier_for_level(cleared_level))
-    except Exception:  # noqa: BLE001
-        lv = max(1, min(99, cleared_level))
-        if lv <= 19:
-            cleared_tier = 1
-        elif lv <= 39:
-            cleared_tier = 2
-        elif lv <= 59:
-            cleared_tier = 3
-        elif lv <= 79:
-            cleared_tier = 4
-        else:
-            cleared_tier = 5
-    cleared_tier = max(1, min(5, cleared_tier))
 
     rules = doc.get('offline_balance_rule') or {}
     rule_a = rules.get('rule_a_one_time_milestones') or {}
@@ -10517,8 +10141,8 @@ def award_cow_clear_rewards(player, mid: str) -> list:
     to_grant = []
     emblems_to_grant = []
 
-    if cleared_level > prev_level:
-        for lv in range(prev_level + 1, cleared_level + 1):
+    if target_level > prev_level:
+        for lv in range(prev_level + 1, target_level + 1):
             ldata = levels.get(str(lv))
             if not isinstance(ldata, dict):
                 continue
@@ -10536,30 +10160,30 @@ def award_cow_clear_rewards(player, mid: str) -> list:
                 to_grant.append(r)
             for emb in ldata.get('emblems') or ():
                 emblems_to_grant.append(emb)
-        s_state['rewarded_level'] = cleared_level
+        s_state['rewarded_level'] = target_level
 
-    if cleared_tier not in first_tiers:
-        if cleared_tier == 4 and t4_fractal_bonus > 0:
+    if tier not in first_tiers:
+        if tier == 4 and t4_fractal_bonus > 0:
             to_grant.append({'kind': 20, 'id': int(fractal_id), 'count': t4_fractal_bonus})
-        if cleared_tier == 5:
+        if tier == 5:
             if t5_volt_bonus > 0:
                 to_grant.append({'kind': 20, 'id': int(volt_id), 'count': t5_volt_bonus})
             if t5_celestite_bonus > 0:
                 to_grant.append({'kind': 20, 'id': int(celestite_id), 'count': t5_celestite_bonus})
-        first_tiers.append(cleared_tier)
+        first_tiers.append(tier)
         s_state['first_clear_tiers'] = sorted(set(first_tiers))
 
-    rep_xeno = (rule_b.get('cow_tier_1_to_5_xenostone') or [100, 200, 400, 700, 1000])[cleared_tier - 1]
-    rep_ob = (rule_b.get('cow_tier_1_to_5_season_obnixus') or [200, 400, 800, 1400, 2000])[cleared_tier - 1]
+    rep_xeno = (rule_b.get('cow_tier_1_to_5_xenostone') or [100, 200, 400, 700, 1000])[tier - 1]
+    rep_ob = (rule_b.get('cow_tier_1_to_5_season_obnixus') or [200, 400, 800, 1400, 2000])[tier - 1]
     rep_volt = int(rule_b.get('cow_tier_5_bonus_volt_obnixus') or 500)
-    rep_ex = (rule_b.get('cow_tier_1_to_5_ex_coins') or [300, 500, 750, 1000, 1500])[cleared_tier - 1]
+    rep_ex = (rule_b.get('cow_tier_1_to_5_ex_coins') or [300, 500, 750, 1000, 1500])[tier - 1]
     rep_daily = int(rule_b.get('cow_or_vengeful_clear_daily_coins') or 5)
 
     if rep_xeno > 0:
         to_grant.append({'kind': 20, 'id': int(xeno_id), 'count': int(rep_xeno)})
     if rep_ob > 0 and obnixus_id.isdigit():
         to_grant.append({'kind': 20, 'id': int(obnixus_id), 'count': int(rep_ob)})
-    if cleared_tier == 5 and rep_volt > 0:
+    if tier == 5 and rep_volt > 0:
         to_grant.append({'kind': 20, 'id': int(volt_id), 'count': rep_volt})
     if rep_ex > 0:
         to_grant.append({'kind': 20, 'id': int(ex_coin_id), 'count': int(rep_ex)})
@@ -10816,30 +10440,28 @@ def install_gl_challenge_evaluator():
     try:
         import ffbe_battle as fb
         import exvius_challenges as ec
-        # JP 11.0.0 libgame.so MissionChallengeLog::addKoLog (0x144b028) reads the action enum
-        # table at 0x2578108 = [2,1,3,4,5]: special=1, magic=2, beasts=3, items=4, lb=5.
-        # Upstream exvius_challenges has items=3 / beasts=4 swapped; override ec._finish.
         if not getattr(ec._finish, '_jp_action_type_fixed', False):
-            _JP_FINISH_ACTION_TYPES = {
+            # MissionChallengeLog::addKoLog table (JP 0x2578108): {2, 1, 3, 4, 5}
+            # special(cmdType=3)->1, magic(2)->2, lb(4)->3, items(5)->4, beasts(6)->5
+            _finish_action_types = {
                 'special': '1',
                 'magic': '2',
-                'beasts': '3',
+                'lb': '3',
                 'items': '4',
-                'lb': '5',
+                'beasts': '5',
             }
 
-            def _finish_jp_jp1100(ctx, param, kind):
-                fields = str(param).split(':')
+            def _finish_jp_fixed(ctx, param, kind):
+                fields = param.split(':')
                 if len(fields) not in (3, 4) or not all(p.isdigit() for p in fields):
                     return None
                 rows = ec._kill_rows(ctx)
                 if rows is None or not ctx.get('group_present'):
                     return None
-                action_type = _JP_FINISH_ACTION_TYPES[kind]
-                for group, monster, parts, row_type, action in rows:
+                for group, monster, parts, action_type, action in rows:
                     if (group, monster, parts) != tuple(fields[:3]):
                         continue
-                    if row_type != action_type:
+                    if action_type != _finish_action_types[kind]:
                         continue
                     if len(fields) == 4:
                         if action == fields[3]:
@@ -10848,56 +10470,51 @@ def install_gl_challenge_evaluator():
                     return True
                 return False
 
-            _finish_jp_jp1100._jp_action_type_fixed = True
-            _finish_jp_jp1100._jp_finish_jp1100 = True
-            ec._finish = _finish_jp_jp1100
-        if not getattr(fb.CONDITION_CHECKS.get('21'), '_jp_gl_eval_wrapped', False):
-            ec.install(fb.CONDITION_CHECKS)
-            orig_21 = fb.CONDITION_CHECKS.get('21')
+            _finish_jp_fixed._jp_action_type_fixed = True
+            ec._finish = _finish_jp_fixed
+        if getattr(fb.CONDITION_CHECKS.get('21'), '_jp_gl_eval_wrapped', False):
+            return
+        ec.install(fb.CONDITION_CHECKS)
+        orig_21 = fb.CONDITION_CHECKS.get('21')
 
-            def _check_21_gl(ctx, param):
-                clauses = str(param).split(',')
-                if len(clauses) == 1:
-                    res = ec._evaluate('21', ctx, clauses[0])
-                    if res is not None:
-                        return res
-                    return orig_21(ctx, param) if callable(orig_21) else None
-                results = []
-                for idx, clause in enumerate(clauses):
-                    other, sep, val = clause.partition(':')
-                    if idx and sep and other in fb.CONDITION_CHECKS:
-                        results.append(fb.CONDITION_CHECKS[other](ctx, val))
-                    else:
-                        results.append(ec._evaluate('21', ctx, clause))
-                return None if any(r is None for r in results) else all(results)
+        def _check_21_gl(ctx, param):
+            clauses = str(param).split(',')
+            if len(clauses) == 1:
+                res = ec._evaluate('21', ctx, clauses[0])
+                if res is not None:
+                    return res
+                return orig_21(ctx, param) if callable(orig_21) else None
+            results = []
+            for idx, clause in enumerate(clauses):
+                other, sep, val = clause.partition(':')
+                if idx and sep and other in fb.CONDITION_CHECKS:
+                    results.append(fb.CONDITION_CHECKS[other](ctx, val))
+                else:
+                    results.append(ec._evaluate('21', ctx, clause))
+            return None if any(r is None for r in results) else all(results)
 
-            _check_21_gl._jp_gl_eval_wrapped = True
-            fb.CONDITION_CHECKS['21'] = _check_21_gl
-            orig_36 = fb.CONDITION_CHECKS.get('36')
+        _check_21_gl._jp_gl_eval_wrapped = True
+        fb.CONDITION_CHECKS['21'] = _check_21_gl
+        orig_36 = fb.CONDITION_CHECKS.get('36')
 
-            def _check_36_gl(ctx, param):
-                res = orig_36(ctx, param) if callable(orig_36) else None
-                if res is True:
-                    return True
-                try:
-                    import jp_battle_source as _jbs
-                    u_map = (_jbs._load_gl_remap().get('reward_by_kind') or {}).get(10) or {}
-                    alt = u_map.get(str(param))
-                    if alt and callable(orig_36):
-                        alt_res = orig_36(ctx, alt)
-                        if alt_res is True:
-                            return True
-                except Exception:  # noqa: BLE001
-                    pass
-                return res
+        def _check_36_gl(ctx, param):
+            res = orig_36(ctx, param) if callable(orig_36) else None
+            if res is True:
+                return True
+            try:
+                import jp_battle_source as _jbs
+                u_map = (_jbs._load_gl_remap().get('reward_by_kind') or {}).get(10) or {}
+                alt = u_map.get(str(param))
+                if alt and callable(orig_36):
+                    alt_res = orig_36(ctx, alt)
+                    if alt_res is True:
+                        return True
+            except Exception:  # noqa: BLE001
+                pass
+            return res
 
-            _check_36_gl._jp_gl_eval_wrapped = True
-            fb.CONDITION_CHECKS['36'] = _check_36_gl
-
-        for _finish_code in ('4', '15', '18', '23', '32', '63', '65', '67'):
-            _finish_check = fb.CONDITION_CHECKS.get(_finish_code)
-            if callable(_finish_check):
-                _finish_check._jp_finish_jp1100 = True
+        _check_36_gl._jp_gl_eval_wrapped = True
+        fb.CONDITION_CHECKS['36'] = _check_36_gl
     except Exception as exc:  # noqa: BLE001
         print('JP compat: GL challenge evaluator hook skipped (%r)' % (exc,), flush=True)
 

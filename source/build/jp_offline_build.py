@@ -15,10 +15,10 @@ JPP = 'com/square_enix/ffbejpn'
 ANDROID = '{http://schemas.android.com/apk/res/android}'
 RUNTIME_SRC = ROOT / 'build/android_runtime/src'
 DEX_TO_SMALI = ROOT / 'build/android_runtime/tools/DexToSmali.java'
-RUNTIME_CLASSES = ('DataUpdates.java', 'CowCpkSeed.java', 'DataPack.java', 'PackOrder.java',
-                   'DataDownloadActivity.java', 'DataDownloadService.java',
+RUNTIME_CLASSES = ('DataUpdates.java', 'DataPack.java', 'PackOrder.java', 'DataDownloadActivity.java',
+                   'DataDownloadService.java',
                    'UpdateProvider.java', 'AccountManagerActivity.java', 'RestartActivity.java')
-RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 257, '0.2.7'
+RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 256, '0.2.6-hotfix4'
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy_jp_frida as FRIDA  # noqa: E402
@@ -404,52 +404,6 @@ JP_TUTORIAL = r'''
                 _tf.write(_sdata)
             _os.replace(_tmp, _dst)
             print('JP: locked ui banner -> ' + _dst, flush=True)
-    _morale_dir = root / 'ui_ko' / 'morale'
-    _morale_src = _os.path.join(_cfg.HERE, 'morale_ko')
-    if _os.path.isdir(_morale_src):
-        _os.makedirs(str(_morale_dir), exist_ok=True)
-        for _fname in sorted(_os.listdir(_morale_src)):
-            if not (_fname.endswith('.png') or _fname.endswith('.fnt')):
-                continue
-            _src = _os.path.join(_morale_src, _fname)
-            _dst = str(_morale_dir / _fname)
-            if not _os.path.isfile(_src):
-                continue
-            with open(_src, 'rb') as _sf:
-                _sdata = _sf.read()
-            _need = True
-            if _os.path.isfile(_dst) and _os.path.getsize(_dst) == len(_sdata):
-                with open(_dst, 'rb') as _df:
-                    _need = (_df.read() != _sdata)
-            if _need:
-                _tmp = _dst + '.tmp'
-                with open(_tmp, 'wb') as _tf:
-                    _tf.write(_sdata)
-                _os.replace(_tmp, _dst)
-                print('JP: morale asset -> ' + _dst, flush=True)
-''' + r'''
-    # CoW screens (build/static_patch/src/jp_cow.c) ask through LocalGameBridge.shopArchive("cow_top:<area>"):
-    # shopArchive is the only String(String) bridge the C side reaches without new Java (build/engine_overlay/jp_cow_ui.py).
-    try:
-        import jp_cow_ui as _jp_cow_ui_boot
-        _jp_cow_ui_boot.install_cow_party_bridge()
-    except Exception as _cow_boot_err:
-        print('JP: cow party bridge boot skipped: ' + repr(_cow_boot_err), flush=True)
-    _shop_archive = shop_archive
-    def _jp_shop_archive(game, selection=''):
-        _sel = str(selection)
-        if _sel.startswith('cow_'):
-            import jp_cow_ui as _jp_cow_ui
-            try:
-                with game.server.STATE_LOCK:
-                    _row = getattr(_ps, 'mission_row', None)
-                    _jp_cow_ui.set_state_file(getattr(getattr(game.server, 'st', None), 'STATE_FILE', None))
-                    return json.dumps(_jp_cow_ui.handle(game.server.State.player, _sel, _row), ensure_ascii=False)
-            except Exception as _err:
-                print('JP: ' + _sel + ' failed: ' + repr(_err), flush=True)
-                return json.dumps({'ok': 0, 'error': repr(_err)})
-        return _shop_archive(game, selection)
-    globals()['shop_archive'] = _jp_shop_archive
 '''
 
 
@@ -524,30 +478,6 @@ def apply_ko_font(work):
 
 
 KO_UI = Path(os.environ['KO_UI_DIR']) if os.environ.get('KO_UI_DIR') else OUT.parent / 'ko_ui'
-
-
-COW_CPK = ROOT / 'build/out/cow_ref/tfa_cow.cpk'
-
-
-def bundle_cow_cpk(work, src=None):
-    """Bundle tfa_cow.cpk as assets/cpk/tfa_cow.cpk (stored) for DataUpdates.seedCowCpk."""
-    src = COW_CPK if src is None else Path(src)
-    if not src.is_file():
-        raise FileNotFoundError('tfa_cow.cpk missing: ' + str(src))
-    dst = work / 'assets/cpk/tfa_cow.cpk'
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(src, dst)
-    yml = work / 'apktool.yml'
-    if yml.is_file():
-        text = yml.read_text(encoding='utf-8')
-        entry = '- assets/cpk/tfa_cow.cpk'
-        lines = text.splitlines()
-        if entry not in lines:
-            idx = max((i for i, line in enumerate(lines) if line.startswith('- ')), default=-1)
-            lines.insert(idx + 1, entry)
-            yml.write_text('\n'.join(lines) + '\n', encoding='utf-8')
-    print('CoW CPK -> assets/cpk/tfa_cow.cpk', dst.stat().st_size, 'bytes')
-    return dst
 
 
 def apply_ko_ui(work):
@@ -841,17 +771,6 @@ def main():
     shutil.copytree(JP_DEC, WORK)
     apply_ko_font(WORK)
     apply_ko_ui(WORK)
-    bundle_cow_cpk(WORK)
-    _morale_src = ROOT / 'build/out/v020_gl_port/ui_ko/morale'
-    if _morale_src.is_dir():
-        _morale_dst = WORK / 'assets/ui_ko/morale'
-        _morale_dst.mkdir(parents=True, exist_ok=True)
-        _n = 0
-        for _p in sorted(_morale_src.iterdir()):
-            if _p.is_file():
-                shutil.copyfile(_p, _morale_dst / _p.name)
-                _n += 1
-        print('morale assets -> assets/ui_ko/morale:', _n, 'files')
     patch_java(WORK / 'smali')
     merge_runtime(WORK, release=args.release)
     install_runtime(WORK, args.manifest_url, args.assets_prefix, require_installed=args.release)

@@ -37,66 +37,6 @@ OPEN_UNTIL = '2037-12-31 23:59:59'
 HOME_SCHEDULE_CARRIERS = frozenset({'75fYdNxq', 'lEHBdOEf', '6H1R9WID', '4kA1Ne05', 'Daud71Hn'})
 _SEASON_IDS_CACHE = None
 
-# --- CoW deck-16 candidate guard (r7u41 HIGH-3) ---
-# The parade deck-edit builder may carry candidate deck 16 in the
-# active-deck setting row. Upstream apply_party_edit persists any
-# candidate that names a served deck (deck 16 always exists on the
-# special parties), and for special 11 it also writes the story
-# party (type 1) active deck. Snapshot both actives before the
-# original runs and put them back when the candidate is 16, so a
-# CoW-context request can never move special "8"/"11" or story
-# active_deck. Candidate keys are the confirmed upstream ones:
-# kind 8 -> b61ICxJk, kind 11 -> r21y0YzS.
-COW_GUARD_SPECIAL_KIND = {'8': '8', '11': '11', '50': '11'}
-
-
-def _cow_active_snapshot(player, special_kind):
-    snap = {'special_kind': special_kind, 'special': None,
-            'special_active': None, 'story_active': None}
-    try:
-        special = player.special_party(special_kind)
-    except Exception:
-        special = None
-    if isinstance(special, dict):
-        snap['special'] = special
-        snap['special_active'] = special.get('active_deck')
-    if special_kind == '11':
-        snap['story_active'] = (player.data.get('party') or {}).get('active_deck')
-    return snap
-
-
-def _cow_active_restore(player, snap, candidate):
-    """Undo a candidate-16 active write. Returns True when restored."""
-    if snap is None or str(candidate) != '16':
-        return False
-    restored = []
-    special = snap.get('special')
-    if special is not None and snap.get('special_active') is not None:
-        if str(special.get('active_deck')) != str(snap['special_active']):
-            special['active_deck'] = snap['special_active']
-            restored.append('special')
-    if snap.get('special_kind') == '11' and snap.get('story_active') is not None:
-        story = player.data.get('party') or {}
-        if str(story.get('active_deck')) != str(snap['story_active']):
-            setter = getattr(player, 'set_active_deck', None)
-            if callable(setter):
-                try:
-                    setter(str(snap['story_active']))
-                except Exception:
-                    pass
-            if str(story.get('active_deck')) != str(snap['story_active']):
-                story['active_deck'] = snap['story_active']
-            restored.append('story')
-    if restored:
-        try:
-            player.dirty = True
-        except Exception:
-            pass
-    print(f"party-guard: candidate 16 blocked kind={snap.get('special_kind')} "
-          f"restored={restored} special_active={snap.get('special_active')} "
-          f"story_active={snap.get('story_active')}", flush=True)
-    return bool(restored)
-
 ALL_CATEGORIES = tuple(range(1, 17)) + (30, 31, 40, 41, 50, 51, 52, 53, 60)
 CATEGORY_CSV = ','.join(str(c) for c in ALL_CATEGORIES)
 
@@ -2262,155 +2202,6 @@ def install_preload() -> None:
     ps.state_coherence_issues = state_coherence_issues
 
 
-_COW_REWARDS_DOC = None
-
-
-def _cow_rewards_doc():
-    global _COW_REWARDS_DOC
-    if _COW_REWARDS_DOC is None:
-        try:
-            path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gl_cow_rewards.json')
-            with open(path, encoding='utf-8') as fh:
-                _COW_REWARDS_DOC = json.load(fh)
-        except (OSError, ValueError):
-            _COW_REWARDS_DOC = {}
-    return _COW_REWARDS_DOC
-
-
-def _cow_clear_mission(mid: str) -> bool:
-    info = (_cow_rewards_doc().get('mission_to_cow') or {}).get(str(mid))
-    if not isinstance(info, dict):
-        return False
-    try:
-        from player_state import mission_row
-        row = mission_row(str(mid))
-        if isinstance(row, dict):
-            area = str(row.get('uv60hgDW') or '')
-            if area and (area == '7100' or area != str(info.get('served_area_id') or '')):
-                return False
-    except Exception:  # noqa: BLE001
-        pass
-    return True
-
-
-def _cow_served(mid):
-    return isinstance((_cow_rewards_doc().get('mission_to_cow') or {}).get(str(mid)), dict)
-
-
-def cow_mission_end_credit(player, out, attempt_before=None):
-    if player is None or not isinstance(out, dict) or getattr(player, 'mode', '') == 'frozen':
-        return out
-    attempt = (player.data.get('exvius_repeat') or {}).get('attempt') or {}
-    before = attempt_before if isinstance(attempt_before, dict) else {}
-    mid = str(attempt.get('mid') or '')
-    # r7u69: victory evidence must match the real JP MissionEndRequest
-    # completion recorded by exvius_repeat.complete_attempt on the device
-    # (status='completed' + cleared=True; a defeat records cleared=False,
-    # a retire never reaches 'completed'). Do NOT gate on
-    # `not attempt['v021_gl_paid']`: jp_compat's repeat_challenge_rewards
-    # wrapper runs INSIDE orig_credit and already set v021_gl_paid=True
-    # (and awarded) by the time this runs, so that conjunct made every
-    # real CoW clear skip with pending=0 and tfa_end_settle never ran
-    # (device campaign.json: completed+cleared+v021_gl_paid, no cow_tfa).
-    # Transition evidence: this End moved pending->completed, or the
-    # attempt already carries normal_rewards_recorded (JP duplicate End /
-    # jp_compat already awarded this clear).
-    cleared_ok = attempt.get('status') == 'completed' and attempt.get('cleared') is True
-    # r7u70 LOW: mission continuity guard. The normal_rewards_recorded
-    # shortcut must not fire when `before` was a different non-CoW
-    # mission (retire/quest switch left a stale completed CoW attempt
-    # in exvius_repeat): only a same-mission pending->completed move,
-    # or a rewards-recorded attempt with no foreign non-CoW `before`,
-    # counts as this clear's transition.
-    _before_mid = str(before.get('mid') or '')
-    try:
-        _before_mid_int = int(_before_mid)
-    except (TypeError, ValueError):
-        _before_mid_int = 0
-    _foreign_non_cow_before = bool(_before_mid) and _before_mid != mid and not (
-        98000000 <= _before_mid_int <= 98009999)
-    transition_ok = bool((before.get('mid') == mid and before.get('status') == 'pending')
-                         or (attempt.get('normal_rewards_recorded') and not _foreign_non_cow_before))
-    pending_ok = bool(mid) and cleared_ok and transition_ok
-    already_paid = bool(attempt.get('v021_gl_paid'))
-    clear = _cow_clear_mission(mid) if pending_ok else False
-    if not (pending_ok and clear):
-        if _cow_served(mid):
-            print('cow: mission_end_credit skip mid=%s pending=%d clear=%d before=%s/%s after=%s/%s paid=%s'
-                  % (mid, pending_ok, clear, before.get('mid'), before.get('status'),
-                     attempt.get('status'), attempt.get('cleared'),
-                     attempt.get('v021_gl_paid')), flush=True)
-        return out
-    if not already_paid:
-        attempt['v021_gl_paid'] = True
-        print('cow: mission_end_credit award mid=%s' % mid, flush=True)
-        import jp_compat
-        out = jp_compat.process_v021_mission_clear(player, mid, out)
-    else:
-        # Level/first-clear/repeat rewards were already awarded inside
-        # orig_credit (jp_compat wrapper); only the TFA settle below may
-        # still be owed. tfa_end_settle is idempotent per settlement key.
-        print('cow: mission_end_credit already_paid mid=%s -> settle only' % mid, flush=True)
-    # r7u65 M3-A: CoW victory settle (Fortuna candidates + score/best). Runs
-    # only on this completed&&cleared CoW path (never lose/retire/non-CoW);
-    # stats arrive later via the cow_tfa_end bridge and score exactly once.
-    # Level/first-clear/repeat rewards above stay solely owned by
-    # award_cow_clear_rewards inside process_v021_mission_clear.
-    try:
-        import jp_cow_ui
-        jp_cow_ui.tfa_end_settle(player, mid, attempt, None)
-    except Exception as exc:  # noqa: BLE001
-        print('cow: tfa_end_settle failed mid=%s: %r' % (mid, exc), flush=True)
-    # r7u72 CRITICAL: this CoW mission is over - drop the stale exvius_tfa
-    # active arm (upstream tfa_retire reads f['active']['mission'] directly).
-    # depart() re-arms it on the next departure; resolve_cow_target_level
-    # only reads it between depart() and MissionStart, both long past here.
-    # The retire path needs no cleanup: upstream tfa_retire itself sets
-    # active=None on a mission match.
-    try:
-        data = getattr(player, 'data', None)
-        if isinstance(data, dict):
-            tfa = data.get('exvius_tfa')
-            if isinstance(tfa, dict) and isinstance(tfa.get('active'), dict):
-                active = tfa['active']
-                if str(active.get('mission') or active.get('mission_id') or '') == mid:
-                    tfa['active'] = None
-                    player.dirty = True
-    except Exception:
-        pass
-    return out
-
-
-def _fix_legacy_tfa_active(player) -> None:
-    """r7u72 CRITICAL: legacy CoW saves can carry exvius_tfa['active'] dicts
-    written before r7u68 armed the 'mission' key (only boss_level/
-    mission_id/season). Upstream tfa_retire reads f['active']['mission']
-    directly (exvius_actions_modes.py), so a MissionRetire against such a
-    save crashes with KeyError: 'mission'. Repair in place before the
-    upstream handler runs: dict without 'mission' -> synthesize from
-    mission_id; non-dict junk -> None (upstream treats falsy as no-active).
-    """
-    if player is None:
-        return
-    try:
-        data = getattr(player, 'data', None)
-        if not isinstance(data, dict):
-            return
-        tfa = data.get('exvius_tfa')
-        if not isinstance(tfa, dict):
-            return
-        active = tfa.get('active')
-        if isinstance(active, dict):
-            if 'mission' not in active:
-                active['mission'] = str(active.get('mission_id') or '')
-                player.dirty = True
-        elif active is not None:
-            tfa['active'] = None
-            player.dirty = True
-    except Exception:
-        pass
-
-
 def install(server=None) -> None:  # noqa: ARG001
     import player_state as ps
     import ffbe_player as fp
@@ -2435,47 +2226,6 @@ def install(server=None) -> None:  # noqa: ARG001
                 _active_player.dirty = True
     ea._all_handlers()
     _install_web_routes(server, ps, fp)
-    try:
-        import jp_cow_ui as _cow_ui
-        _cow_ui.set_server(server)
-    except Exception:
-        pass
-
-    # r7u48: wrap server.reply_pipeline so CoW jnw49dUq (ResourceLoad / wave bundle)
-    # shifts the hardcoded "170,310" boss spawn position down onto the battlefield floor.
-    if server is not None and hasattr(server, 'reply_pipeline') and not getattr(server.reply_pipeline, '_cow_pos_wrapped', False):
-        _inner_cow_rp = server.reply_pipeline
-
-        def _cow_pos_reply_pipeline(spec, *args, **kwargs):
-            out = _inner_cow_rp(spec, *args, **kwargs)
-            reply_id = kwargs.get('reply_id') if 'reply_id' in kwargs else (args[0] if args else None)
-            if reply_id in ('jnw49dUq', 'BSq28mwY') and isinstance(out, dict) and isinstance(out.get('Bi6hVv34'), list):
-                mid = kwargs.get('mid')
-                if not mid:
-                    pt = kwargs.get('plaintext') if 'plaintext' in kwargs else (args[1] if len(args) > 1 else None)
-                    try:
-                        mid = fb.mission_id_from(pt)
-                    except Exception:
-                        mid = None
-                mid_s = str(mid or '')
-                try:
-                    import jp_cow_ui as _cow_ui
-                    if mid_s and mid_s in _cow_ui._cow_mission_ids():
-                        changed = 0
-                        for _row in out['Bi6hVv34']:
-                            if isinstance(_row, dict) and str(_row.get('MxLFKZ13') or '') == '170,310':
-                                # r7u52: exact median of 274 official FFBE single-boss encounters
-                                # (DV 60044..60062 = 156,357; GL CoW/event bosses = 149..167, 333..366).
-                                _row['MxLFKZ13'] = '156,357'
-                                changed += 1
-                        if changed:
-                            print('JP: cow boss pos %s 170,310 -> 156,357 (%d)' % (mid_s, changed), flush=True)
-                except Exception:
-                    pass
-            return out
-
-        _cow_pos_reply_pipeline._cow_pos_wrapped = True
-        server.reply_pipeline = _cow_pos_reply_pipeline
 
     if getattr(install, '_installed', False):
         return
@@ -2704,22 +2454,8 @@ def install(server=None) -> None:  # noqa: ARG001
         setting = _first_node(req, 'CN92arJK')
         kind = str(setting.get('xBi3L6yR') or '1')
         if kind != '4':
-            # r7u41 HIGH-3: snapshot the actives a candidate-16 write
-            # could move (special 8/11, plus story type 1 for 11)
-            # before the original persists anything, then restore.
-            guard_special = COW_GUARD_SPECIAL_KIND.get(kind)
-            guard_snap = None
-            guard_candidate = ''
-            if guard_special is not None and isinstance(setting, dict):
-                cand_key = 'b61ICxJk' if guard_special == '8' else 'r21y0YzS'
-                guard_candidate = str(setting.get(cand_key) or '')
-                guard_snap = _cow_active_snapshot(fp.State.player, guard_special)
             res = orig_apply_party_edit(plaintext)
-            if guard_snap is not None:
-                _cow_active_restore(fp.State.player, guard_snap, guard_candidate)
             _apply_beast_rows(req, kind, fp.State.player.data, fp.State.player)
-            if guard_snap is not None:
-                _cow_active_restore(fp.State.player, guard_snap, guard_candidate)
             return res
         rows = req.get('5Eb0Rig6')
         if not isinstance(rows, list) or fp.State.player.mode == 'frozen':
@@ -2996,20 +2732,7 @@ def install(server=None) -> None:  # noqa: ARG001
         op = _first_node(req, 'jQsE54Iz')
         mid = str(op.get('qo3PECw6') or '')
         if not _is_equip_grow_mission(ps, mid):
-            out = orig_tfa_start(spec, req)
-            # r7u47: event_encounters.json hardcodes MxLFKZ13="170,310" for all
-            # 150 CoW missions, which floats large CoW bosses into the upper
-            # morale bar. Shift only CoW missions onto the battlefield floor.
-            if isinstance(out, dict) and isinstance(out.get('Bi6hVv34'), list):
-                try:
-                    import jp_cow_ui as _cow_ui
-                    if mid in _cow_ui._cow_mission_ids():
-                        for _row in out['Bi6hVv34']:
-                            if isinstance(_row, dict) and str(_row.get('MxLFKZ13') or '') == '170,310':
-                                _row['MxLFKZ13'] = '160,405'
-                except Exception:
-                    pass
-            return out
+            return orig_tfa_start(spec, req)
         player = fp.State.player
         if player is None or player.mode == 'frozen':
             return _refuse_reply(eae, eam, ea, ps, spec, '현재 이용할 수 없는 이벤트입니다.')
@@ -3127,13 +2850,7 @@ def install(server=None) -> None:  # noqa: ARG001
     orig_credit = fb.credit_mission_rewards
 
     def credit_mission_rewards(plaintext, spec=None):
-        player = fp.State.player
-        attempt_before = (
-            dict((player.data.get('exvius_repeat') or {}).get('attempt') or {})
-            if player is not None else {}
-        )
         out = orig_credit(plaintext, spec=spec)
-        out = cow_mission_end_credit(fp.State.player, out, attempt_before)
         if (not plaintext or not isinstance(out, dict) or fp.State.player is None
                 or not isinstance(out.get('09HRWXDf'), list) or not out.get('09HRWXDf')):
             return out
@@ -3215,13 +2932,9 @@ def install(server=None) -> None:  # noqa: ARG001
         return _refresh_reply(ea, ps, spec, run_tags(ps, player, custom_deleted=custom_deleted))
 
     def tfa_retire(spec, req):
-        # r7u72 CRITICAL: repair legacy active dicts before the upstream
-        # handler reads f['active']['mission'] (KeyError: 'mission').
-        _fix_legacy_tfa_active(fp.State.player)
         return _equip_grow_retire(spec, req, orig_tfa_retire, is_continue=False)
 
     def continue_retire(spec, req):
-        _fix_legacy_tfa_active(fp.State.player)
         return _equip_grow_retire(spec, req, orig_continue_retire, is_continue=True)
 
     eam.tfa_retire = tfa_retire
@@ -3739,16 +3452,7 @@ def install(server=None) -> None:  # noqa: ARG001
             eae._put('party_register', block)
             return eae._out(eae._refresh(spec), **{'0wV1vDmK': [eae._slot_row(slot)]})
 
-        # Regular party load: preserve owned custom gear and vision cards against upstream filters.
-        # r7u46: when loading a template into CoW deck 16 (kind 8, did 16),
-        # upstream party_load sets party['active_deck'] = 16. Snapshot and
-        # restore active_deck so DV's active_deck (0-15) is never polluted.
         player = fp.State.player
-        cow_load_prev_active = None
-        if player is not None and raw_kind == '8' and did_check == '16':
-            p8 = player.special_party('8')
-            if isinstance(p8, dict) and 'active_deck' in p8:
-                cow_load_prev_active = p8['active_deck']
         before_custom = {}
         intended_vcs = {}
         if player is not None:
@@ -3768,13 +3472,6 @@ def install(server=None) -> None:  # noqa: ARG001
                     'shift_vision_card': str(src.get('shift_vision_card') or ''),
                 }
         out = orig_party_load(spec, req)
-        cow_active_restored = False
-        if player is not None and cow_load_prev_active is not None:
-            p8 = player.special_party('8')
-            if isinstance(p8, dict) and str(p8.get('active_deck')) == '16':
-                p8['active_deck'] = cow_load_prev_active
-                cow_active_restored = True
-                print('JP: cow party_load active_deck 16 restored -> %r' % (cow_load_prev_active,), flush=True)
         if player is not None and isinstance(out, dict) and '0wV1vDmK' in out:
             vc_restored = False
             if before_custom:
@@ -3829,7 +3526,7 @@ def install(server=None) -> None:  # noqa: ARG001
                             used_cards.add(key)
                 if vc_restored:
                     player.dirty = True
-            if before_custom or vc_restored or cow_active_restored:
+            if before_custom or vc_restored:
                 out = _refresh_reply(ea, ps, out)
             target_party = _resolve_party_for_type(player, raw_kind)
             if isinstance(target_party, dict) and slot:

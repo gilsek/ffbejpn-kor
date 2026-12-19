@@ -1,21 +1,3 @@
-"""JP-first battle bundle selection, derivation guards, and v0.2.1 GL Event / CoW support.
-
-Installed by jp_compat.install(server). The upstream engine (ffbe_offline_modfix) is NOT edited; this
-module wraps `battle_content.assemble` and `battle_content.field_mission_bundle` in place.
-
-RULES:
-  1. Ported GL missions (remapped via `gl_remap.json` or belonging to ported GL areas/dungeons)
-     bypass `_jp_derived` so the JP index never intercepts them. Lookup uses `orig_mid` when
-     remapped, applies Clash of Wills (CoW) Tier 1~5 scaling (direct Lv.1..99 selection;
-     unified tier ranges 1-19 / 20-39 / 40-59 / 60-79 / 80-99), rewrites
-     colliding IDs (`qo3PECw6`, `8a6gAwN9`, monster/part/skill/ability/drop IDs) and normalizes
-     `Wp39QX52.Ha9G5sCS` list syntax (`[a, b]` -> `a&b`) BEFORE `_passes(bundle, new_mid)`.
-  2. Standard JP missions keep strict JP-first priority: Authored `responses.json` wins first,
-     then `_jp_derived` (cached when `mode != 'on'`), then upstream GL fallback (with CoW scaling,
-     `Ha9G5sCS` normalization, and `gl_remap` rewriting applied).
-  3. Any exception (SystemExit included) while deriving a bundle becomes "nothing derivable" so
-     capture_server sends its ordinary refusal reply.
-"""
 from __future__ import annotations
 
 import copy
@@ -34,7 +16,6 @@ _gl_remap_cache: tuple[tuple[str, int | None, int | None], dict] | None = None
 _gl_cow_meta_cache: tuple[tuple[str, int | None, int | None], dict] | None = None
 _gl_battle_text_ko_cache: tuple[tuple[str, int | None, int | None], dict] | None = None
 _gl_encounters_raw_cache: dict | None = None
-_cow_gambit_ai_cache: dict | None = None
 
 _RAID_INCREASE_NORMALIZE_AREAS = frozenset({'6380', '6390', '6410', '6530'})
 _RAID_INCREASE_IDS = frozenset({'36', '37', '38'})
@@ -47,225 +28,28 @@ _RAID_NORMALIZED_BASE = {
     'T8xMDAZ4': '5',
 }
 
-# CoW Tier 1..5 -> tier start level (1/20/40/60/80); player selections can be any Lv 1..99.
 _COW_MIN_TO_TIER = {1: 1, 20: 2, 40: 3, 60: 4, 80: 5}
-_COW_TIER_START_LEVELS = {1: 1, 2: 20, 3: 40, 4: 60, 5: 80}
-# Official GL echelon level ranges per tier; a cow_levels selection is only
-# honoured for a mission whose tier range contains it (no cross-tier/season leak).
-_COW_TIER_RANGES = {1: (1, 19), 2: (20, 39), 3: (40, 59), 4: (60, 79), 5: (80, 99)}
-# CoW Stage 1..5 ratios in permille (parts per 1000) of the season's Lv.99 (Stage 5) target:
-#   (level, hp_permille, def_spr_permille, atk_mag_mp_permille)
+_COW_TIER_LEVELS = {1: 15, 2: 35, 3: 60, 4: 80, 5: 99}
 _COW_LEVEL_CURVE = (
-    (15, 15, 40, 150),      # Stage 1 (Lv.15): HP 1.5%, DEF/SPR 4%, ATK/MAG 15%
-    (35, 60, 120, 350),     # Stage 2 (Lv.35): HP 6.0%, DEF/SPR 12%, ATK/MAG 35%
-    (60, 200, 300, 550),    # Stage 3 (Lv.60): HP 20.0%, DEF/SPR 30%, ATK/MAG 55%
-    (80, 500, 600, 750),    # Stage 4 (Lv.80): HP 50.0%, DEF/SPR 60%, ATK/MAG 75%
-    (99, 1000, 1000, 1000), # Stage 5 (Lv.99): HP 100%, DEF/SPR 100%, ATK/MAG 100%
+    (15, 15, 40, 150),
+    (35, 60, 120, 350),
+    (60, 200, 300, 550),
+    (80, 500, 600, 750),
+    (99, 1000, 1000, 1000),
 )
-# Season-specific normalized Lv.99 baseline overrides (all other seasons default to 800M HP / 2,000 ATK·MAG).
-# S02 Osta (100M / 200) and S03 Kyros (190) placeholders are normalized upward here.
 _COW_BASE_HP_99 = {
-    1: 815_124_072,     # S01 Morgana (captured Lv.89 HP -> x3.25 = 2,649,153,234)
-    3: 1_100_000_000,   # S03 Kyros (1.1B -> x3.25 = 3,575,000,000)
-    12: 1_000_000_000,  # S12 Thranothor (1.0B -> x5.10 = 5,100,000,000)
+    1: 815_124_072,
+    3: 1_100_000_000,
+    12: 1_000_000_000,
 }
 _COW_BASE_ATK_MAG_99 = {
-    1: 1_598,  # S01 Morgana
-    2: 1_600,  # S02 Osta (replaces broken 200 placeholder)
-    3: 1_700,  # S03 Kyros (replaces broken 190 placeholder)
-    5: 2_500,  # S05 Treshen
+    1: 1_598,
+    2: 1_600,
+    3: 1_700,
+    5: 2_500,
 }
-_COW_MULTI_BODY_HP_PCT = 55  # 0.55x per equal major body (e.g. S35 Kag-Drekas 3 bodies -> 2.915B each)
-# Sequential multi-wave CoW encounters (each phase spawns exactly 1 boss) use per-wave
-# single-boss HP ratios instead of simultaneous multi-body splitting.
-_COW_MULTI_WAVE_HP_PCT = {2: 60, 3: 48}
-# S35 (9529) T3/T4/T5 upstream encounter bundles contain every wave's boss in
-# wbet57nF/bV34YIJQ but only phase 1 in an6TB4WS/y35YvQjZ and one Bi6hVv34 spawn.
-# Synthesize the full GL multi-phase rows from the existing bundle templates.
-_COW_S35_WAVE_MONSTERS = {
-    '95290103': ('900011403', '900011424'),
-    '95290104': ('900011404', '900011425'),
-    '95290105': ('900011405', '900011406', '900011407'),
-}
-# Collision-free 2fY1IomW/6uIYE15X group IDs (1709000173..175 are official phase-1 IDs).
-_COW_S35_WAVE_GROUP_IDS = {
-    '95290103': ('1709000173', '1709000176'),
-    '95290104': ('1709000174', '1709000177'),
-    '95290105': ('1709000175', '1709000178', '1709000179'),
-}
+_COW_MULTI_BODY_HP_PCT = 55
 
-# CoW boss `7KYufEd5` effect display rect overrides keyed by monster sprite id (wbet57nF.V9j8wJcC).
-# Reconstructed CoW bundles inherited donor JP rows' 7KYufEd5, whose rect is far smaller/offset from the boss's
-# own monster_cgg bbox (`centerX:bottomY:width:height`; getEffectDispRect(false) centers at
-# (unitX + centerX, unitY + bottomY - height / 2)). Values below are derived from the union CGG bbox of each
-# CoW form sprite in tfa_cow.cpk/monster_gl.cpk (anchor-normalized for S09/S19/S33). CoW-only: JP/DV untouched.
-_COW_BOSS_EFFECT_RECT_FIX = {
-    '900000017': '5:28:248:248',
-    '900000018': '5:28:248:248',
-    '900000025': '1:28:372:372',
-    '900000026': '1:28:372:372',
-    '900000031': '-1:25:232:256',
-    '900000032': '-1:25:232:256',
-    '900000035': '1:32:216:264',
-    '900000036': '1:32:216:264',
-    '900000038': '5:21:176:216',
-    '900000039': '7:32:194:234',
-    '900000046': '-3:11:192:192',
-    '900000047': '0:11:197:208',
-    '900000054': '-2:7:254:245',
-    '900000055': '-2:7:254:245',
-    '900000056': '-2:11:193:146',
-    '900000057': '5:19:224:200',
-    '900000058': '-2:10:186:187',
-    '900000059': '5:20:224:218',
-    '900000062': '-5:13:228:237',
-    '900000063': '-7:21:216:234',
-    '900000064': '2:19:165:192',
-    '900000065': '-3:19:229:241',
-    '900000070': '1:21:250:250',
-    '900000071': '1:21:250:250',
-    '900000072': '-6:5:199:180',
-    '900000073': '-14:8:219:196',
-    '900000074': '-6:10:138:208',
-    '900000075': '-7:21:196:237',
-    '900000077': '0:12:161:129',
-    '900000078': '2:33:181:208',
-    '900000079': '1:20:248:248',
-    '900000080': '1:20:248:248',
-    '900000086': '-7:1:207:146',
-    '900000087': '2:1:243:178',
-    '900000090': '2:19:236:290',
-    '900000091': '-2:25:232:301',
-    '900000094': '-1:16:190:248',
-    '900000095': '-1:40:212:275',
-    '900000096': '4:21:162:241',
-    '900000097': '1:21:208:251',
-    '900000101': '-4:15:222:275',
-    '900000102': '3:39:258:300',
-    '900000103': '-2:34:232:290',
-    '900000104': '-2:34:232:290',
-    '900000107': '2:40:243:210',
-    '900000108': '-3:41:248:217',
-    '900000109': '0:12:165:222',
-    '900000110': '1:17:196:239',
-    '900000111': '-3:20:207:242',
-    '900000112': '-2:21:209:246',
-    '900000115': '-6:22:178:186',
-    '900000116': '-1:22:195:183',
-    '900000117': '-5:3:156:200',
-    '900000118': '-3:3:170:218',
-    '900000119': '-5:5:135:218',
-    '900000120': '-20:5:180:216',
-    '900000121': '4:21:190:168',
-    '900000122': '2:21:221:239',
-    '900000123': '4:21:201:203',
-    '900000124': '4:21:201:203',
-    '900000125': '-6:21:153:167',
-    '900000126': '-3:28:243:224',
-    '900000127': '2:31:240:300',
-    '900000128': '2:31:240:300',
-    '900000129': '5:30:192:160',
-    '900000130': '1:20:192:160',
-    '900000131': '0:30:120:160',
-    '900000132': '0:11:152:184',
-    '900000133': '2:1:256:472',
-    '900000134': '2:1:256:472',
-    '900000135': '2:1:256:472',
-}
-
-
-# Tight body-centered effect rect caps (r7u88 follow-up): the donor/full CGG bbox can be
-# up to 472px tall, and BattleUnit::setDamage proc=4 multi-hit scatter spreads ±(tw/2, th/2)
-# across the whole 7KYufEd5 rect. Keep the full CGG center while capping the body rect at
-# 136x144 so hits stay inside the torso and never climb into the morale HUD (y=100..170).
-_COW_EFFECT_RECT_MAX_W = 136
-_COW_EFFECT_RECT_MAX_H = 144
-# BattleUnit::getStateIconPoint().y = rect.y + w04FtZqB.y; the morale HUD frame occupies
-# y=100..170, so keep status/debuff icons at least 24px below it (target 196).
-_COW_STATE_ICON_MIN_Y = 194
-_COW_STATE_ICON_TARGET_Y = 196
-# event_encounters.json hardcodes CoW boss MxLFKZ13="170,310"; jp_equip_grow's
-# _cow_pos_reply_pipeline (jnw49dUq/BSq28mwY, r7u52) moves it to the official single-boss
-# median "156,357". Use the effective in-battle posY for OverHeadPos/rect_y math.
-_COW_BOSS_DEFAULT_POS_Y = 357
-_COW_RAW_POS_KEYS = frozenset({'170,310'})
-
-
-def _parse_pair(text, sep: str):
-    parts = [p.strip() for p in str(text or '').split(sep)]
-    if len(parts) != 2:
-        return None
-    try:
-        return int(parts[0]), int(parts[1])
-    except (TypeError, ValueError):
-        return None
-
-
-def _cow_tight_effect_rect(raw_spec: str) -> tuple[int, int, int, int, int, int]:
-    """Return (tx, ty, tw, th, raw_w, raw_h) preserving the raw CGG bbox center."""
-    tx, ty, raw_w, raw_h = (int(v) for v in str(raw_spec).split(':'))
-    tw = min(raw_w, _COW_EFFECT_RECT_MAX_W)
-    th = min(raw_h, _COW_EFFECT_RECT_MAX_H)
-    tx += (raw_w - tw) // 2
-    ty += (raw_h - th) // 2
-    return tx, ty, tw, th, raw_w, raw_h
-
-
-def _apply_cow_boss_effect_rects(bundle: dict) -> None:
-    """Tighten CoW boss effect rects and lift status-icon OverHeadPos above the morale HUD."""
-    if not isinstance(bundle, dict):
-        return
-    monsters = bundle.get('wbet57nF')
-    parts = bundle.get('bV34YIJQ')
-    if not isinstance(monsters, list) or not isinstance(parts, list):
-        return
-    part_sprite: dict[str, str] = {}
-    for mon in monsters:
-        if not isinstance(mon, dict):
-            continue
-        pid = str(mon.get('xqartN26') or '')
-        sprite = str(mon.get('V9j8wJcC') or '')
-        if pid and sprite in _COW_BOSS_EFFECT_RECT_FIX:
-            part_sprite[pid] = sprite
-    if not part_sprite:
-        return
-    group_pos_y: dict[str, int] = {}
-    groups = bundle.get('Bi6hVv34')
-    if isinstance(groups, list):
-        for grp in groups:
-            if not isinstance(grp, dict):
-                continue
-            pid = str(grp.get('xqartN26') or '')
-            raw_pos = str(grp.get('MxLFKZ13') or '').strip()
-            pos = _parse_pair(raw_pos, ',')
-            if not pid or pos is None:
-                continue
-            # Mirror jp_equip_grow's CoW spawn correction (156,357) for the raw placeholder.
-            group_pos_y[pid] = _COW_BOSS_DEFAULT_POS_Y if raw_pos in _COW_RAW_POS_KEYS else pos[1]
-    for row in parts:
-        if not isinstance(row, dict):
-            continue
-        pid = str(row.get('xqartN26') or '')
-        sprite = part_sprite.get(pid)
-        if not sprite:
-            continue
-        tx, ty, tw, th, raw_w, raw_h = _cow_tight_effect_rect(_COW_BOSS_EFFECT_RECT_FIX[sprite])
-        pos_y = group_pos_y.get(pid, _COW_BOSS_DEFAULT_POS_Y)
-        rect_y = pos_y + ty - raw_h
-        # Large bodies (e.g. 900000135 raw_h=472 at pos_y=357) would leave rect_y at 50,
-        # letting proc=4 damage/VFX scatter across the morale HUD (y=100..170). Push the
-        # actual 7KYufEd5 ty down so rect_y >= 180 (floor 184) BEFORE computing w04FtZqB.
-        if rect_y < 180:
-            ty += 184 - rect_y
-            rect_y = pos_y + ty - raw_h
-        row['7KYufEd5'] = f'{tx}:{ty}:{tw}:{th}'
-        over = _parse_pair(row.get('w04FtZqB'), ':') or (0, 0)
-        over_x, over_y = over
-        if rect_y + over_y < _COW_STATE_ICON_MIN_Y:
-            over_y = _COW_STATE_ICON_TARGET_Y - rect_y
-            row['w04FtZqB'] = f'{over_x}:{over_y}'
-
-# Deterministic fallback remap tables when gl_remap.json has not yet been generated by Track 3.
 _DEFAULT_AREA_ORIG_TO_NEW = {
     '7100': '9530', '7101': '9531',
     '912': '9800', '967': '9801', '970': '9802', '975': '9803',
@@ -295,37 +79,19 @@ _KILLER_PAIR_OPS = frozenset({'92', '93', '153', '154'})
 _MST_TOKEN_RE = re.compile(r'MST_[A-Z0-9_]+')
 _MST_SKILL_NAME_RE = re.compile(r'^MST_MONSTER_SKILL_NAME_(\d+)$')
 
-# `Wp39QX52.Ha9G5sCS` is parsed natively by BattleUnit::procCommand / callSkillFromSkill:
-#   '@' separates one parameter blob per entry in `2kq0BpnD`,
-#   ',' separates the fields inside a blob,
-#   '&' joins the two halves of a killer `race&pct` pair,
-#   ':' separates `race:pct` before align_ha9g5scs_to_ops rewrites it.
-# Korean display text substituted into Ha9G5sCS must never smuggle any of these characters,
-# otherwise split() counts drift and the engine indexes past the vector (OOB read/crash).
-# Keep the structure 100% invariant by folding every delimiter to a middle dot (U+00B7),
-# a character already used throughout jp_monster_skills_ko.json / gl_battle_text_ko.json.
 _HA9_DELIMITERS = (',', '@', '&', ':')
 _HA9_DELIMITER_SAFE = str.maketrans({ch: '\u00b7' for ch in _HA9_DELIMITERS})
 
 
 def _same_delimiter_counts(original: str, replaced: str) -> bool:
-    """True when `replaced` keeps every Ha9G5sCS delimiter count of `original`."""
     return all(original.count(ch) == replaced.count(ch) for ch in _HA9_DELIMITERS)
 
 
 def sanitize_ha9_text(text: str) -> str:
-    """Fold Ha9G5sCS parser delimiters (`,` `@` `&` `:`) to a middle dot.
-
-    Display text injected into `Ha9G5sCS` must not change `split(',')` / `split('@')` /
-    `split('&')` counts, so every delimiter becomes U+00B7 instead of being parsed as syntax.
-    """
     if not isinstance(text, str) or not text:
         return text
     return text.translate(_HA9_DELIMITER_SAFE)
 
-# Complete F_MISSION_PHASE_MST defaults (matches JP F_MISSION_PHASE_MST.tsv & complete event_encounters rows).
-# MissionPhaseMst::MissionPhaseMst() only zeroes up to +0xd8, leaving +0xdc (m_turnLimit <- k6Y8ysMA)
-# and +0x80/+0x84/+0x90/+0x9c uninitialized on the heap when keys are omitted from an6TB4WS.
 _MISSION_PHASE_DEFAULTS = {
     'i2ar9yXM': '1',
     '5LZN8C9I': '0',
@@ -341,7 +107,6 @@ _MISSION_PHASE_DEFAULTS = {
 
 
 def ensure_mission_phase_defaults(bundle):
-    """Populate missing F_MISSION_PHASE_MST fields on every an6TB4WS row via setdefault."""
     if not isinstance(bundle, dict):
         return bundle
     rows = bundle.get('an6TB4WS')
@@ -355,7 +120,6 @@ def ensure_mission_phase_defaults(bundle):
 
 
 def _extract_map(doc: dict, *keys: str) -> dict[str, str]:
-    """Read a string->string remap dict from flat or nested gl_remap.json structures."""
     for key in keys:
         val = doc.get(key)
         if isinstance(val, dict):
@@ -377,7 +141,6 @@ def _file_sig(path: str) -> tuple[str, int | None, int | None]:
 
 
 def _load_gl_remap() -> dict:
-    """Load `gl_remap.json` beside this module with clean fallback defaults."""
     global _gl_remap_cache
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gl_remap.json')
     sig = _file_sig(path)
@@ -493,7 +256,6 @@ def _load_cow_meta() -> dict:
 
 
 def _load_gl_battle_text_ko() -> dict:
-    """Load `gl_battle_text_ko.json` beside this module with mtime/size caching."""
     global _gl_battle_text_ko_cache
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gl_battle_text_ko.json')
     sig = _file_sig(path)
@@ -528,8 +290,6 @@ def localize_gl_battle_bundle(
     orig_part_mon_ids: dict[int, str] | None = None,
     orig_skill_ids: dict[int, str] | None = None,
 ) -> dict:
-    """Localize GL/CoW monster names (wbet57nF, bV34YIJQ), skill cast names (Wp39QX52.G4L0YIB2),
-    and raw MST_* placeholder tokens in Wp39QX52.Ha9G5sCS to Korean in place."""
     if not isinstance(bundle, dict):
         return bundle
     text_ko = _load_gl_battle_text_ko()
@@ -542,13 +302,6 @@ def localize_gl_battle_bundle(
         return bundle
 
     def _replace_mst_tokens(val: str, *, ha9: bool = False) -> str:
-        """Swap raw `MST_*` placeholder tokens for Korean display text.
-
-        `ha9=True` marks a `Wp39QX52.Ha9G5sCS` parameter blob, where the native parser splits on
-        `@`/`,`/`&`/`:`. In that context only delimiter-free text may be substituted, so every
-        delimiter is folded to a middle dot and the delimiter counts are re-verified against the
-        original string; on any mismatch the raw token is kept rather than corrupting the blob.
-        """
         if 'MST_' not in val:
             return val
 
@@ -648,7 +401,6 @@ def _cow_mission_info(
 
 
 def normalize_ha9g5scs(val):
-    """Normalize Wp39QX52.Ha9G5sCS Python list syntax (`[2, 4, 7]` or list obj) into JP `a&b&c` string."""
     if isinstance(val, list):
         parts = []
         for elem in val:
@@ -665,7 +417,6 @@ def normalize_ha9g5scs(val):
         return '&'.join(items)
 
     out = val
-    # Handle any nested brackets defensively
     for _ in range(4):
         nxt = _BRACKET_RE.sub(_repl, out)
         if nxt == out:
@@ -675,13 +426,6 @@ def normalize_ha9g5scs(val):
 
 
 def align_ha9g5scs_to_ops(ha9_val, ops_val):
-    """Normalize Wp39QX52.Ha9G5sCS for JP BattleUnit::callSkillFromSkill & procCommand:
-      1. Convert Python list syntax (`[5, 50]`) into JP `&`-separated syntax (`5&50`).
-      2. For killer ops (92/93/153/154), convert any `race:pct` colon token in killer slots to `race&pct`
-         matching native JP F_ABILITY_MST (`4&125,5&125,-1,...`).
-      3. Pad `@`-delimited parameter segments with `'0'` whenever C++ split count < `len(2kq0BpnD.split('@'))`
-         (fixes S28 901977/901978 `2kq0BpnD="0", Ha9G5sCS=""` OOB read in callSkillFromSkill 0x1357df8).
-    """
     norm = normalize_ha9g5scs(ha9_val)
     if norm is None:
         norm = ''
@@ -692,7 +436,6 @@ def align_ha9g5scs_to_ops(ha9_val, ops_val):
     if not ops_s:
         return norm
     ops_list = [tok.strip() for tok in ops_s.split('@')]
-    # Match C++ CommonUtils::split("", '@') -> empty vector (size 0), not Python [""] (size 1).
     par_list = norm.split('@') if norm != '' else []
     changed = False
 
@@ -746,14 +489,12 @@ def _rewrite_reward_csv(raw_csv, reward_by_kind: dict[int, dict[str, str]]):
 
 
 def rewrite_gl_bundle(bundle: dict, new_mid: str, remap: dict | None = None) -> dict:
-    """Rewrite colliding GL IDs and normalize Ha9G5sCS in a battle bundle BEFORE _passes()."""
     if not isinstance(bundle, dict):
         return bundle
     rm = _load_gl_remap() if remap is None else remap
     mid_s = str(new_mid)
     out = copy.deepcopy(bundle)
 
-    # 1. Rewrite qo3PECw6 across all 3 mission-keyed bundle arrays and fill missing an6TB4WS fields
     for arr_key in ('an6TB4WS', 'y35YvQjZ', '1IfDqR4n'):
         rows = out.get(arr_key)
         if isinstance(rows, list):
@@ -762,7 +503,6 @@ def rewrite_gl_bundle(bundle: dict, new_mid: str, remap: dict | None = None) -> 
                     row['qo3PECw6'] = mid_s
     ensure_mission_phase_defaults(out)
 
-    # 1b. Replace hardcoded Earth Shrine BG ('100022') on CoW missions with 5-tier progressive CoW BG
     cow_info = _cow_mission_info(new_mid=mid_s, remap=rm)
     if isinstance(cow_info, dict):
         cow_bg = str(cow_info.get('battle_bg_id') or '').strip()
@@ -783,7 +523,6 @@ def rewrite_gl_bundle(bundle: dict, new_mid: str, remap: dict | None = None) -> 
     dungeon_map = rm.get('dungeon_orig_to_new') or {}
     reward_by_kind = rm.get('reward_by_kind') or {}
 
-    # 2. Rewrite 1IfDqR4n area/dungeon/rewards and normalize CoW subType/costType 50 -> 0
     if isinstance(out.get('1IfDqR4n'), list):
         for row in out['1IfDqR4n']:
             if not isinstance(row, dict):
@@ -802,13 +541,11 @@ def rewrite_gl_bundle(bundle: dict, new_mid: str, remap: dict | None = None) -> 
                 if col in row:
                     row[col] = _rewrite_reward_csv(row[col], reward_by_kind)
 
-    # 3. Rewrite wave drops in y35YvQjZ
     if isinstance(out.get('y35YvQjZ'), list):
         for row in out['y35YvQjZ']:
             if isinstance(row, dict) and '9BetM2Ds' in row:
                 row['9BetM2Ds'] = _rewrite_reward_csv(row['9BetM2Ds'], reward_by_kind)
 
-    # 4. Rewrite monster/part/AI/skillset IDs in bV34YIJQ
     ai_map = rm.get('ai_orig_to_new') or {}
     mon_map = rm.get('monster_orig_to_new') or {}
     part_map = rm.get('monster_part_orig_to_new') or {}
@@ -833,7 +570,6 @@ def rewrite_gl_bundle(bundle: dict, new_mid: str, remap: dict | None = None) -> 
             if ssid in ss_map:
                 part['A5x02C6a'] = ss_map[ssid]
 
-    # 5. Rewrite monster IDs in Bi6hVv34
     if mon_map and isinstance(out.get('Bi6hVv34'), list):
         for spawn in out['Bi6hVv34']:
             if isinstance(spawn, dict):
@@ -841,7 +577,6 @@ def rewrite_gl_bundle(bundle: dict, new_mid: str, remap: dict | None = None) -> 
                 if mid_mon in mon_map:
                     spawn['xqartN26'] = mon_map[mid_mon]
 
-    # 6. Rewrite skill/ability IDs and normalize Ha9G5sCS in Wp39QX52
     sk_map = rm.get('skill_orig_to_new') or {}
     ab_map = rm.get('ability_orig_to_new') or {}
     orig_skill_ids: dict[int, str] = {}
@@ -859,8 +594,6 @@ def rewrite_gl_bundle(bundle: dict, new_mid: str, remap: dict | None = None) -> 
             if 'Ha9G5sCS' in sk or '2kq0BpnD' in sk:
                 sk['Ha9G5sCS'] = align_ha9g5scs_to_ops(sk.get('Ha9G5sCS', ''), sk.get('2kq0BpnD', ''))
 
-    # 7. Localize GL/CoW monster names (wbet57nF/bV34YIJQ), enemy skill cast banners (Wp39QX52.G4L0YIB2),
-    # and embedded MST_* placeholder tokens in Wp39QX52.Ha9G5sCS to Korean.
     localize_gl_battle_bundle(
         out,
         orig_part_mon_ids=orig_part_mon_ids,
@@ -872,12 +605,6 @@ def rewrite_gl_bundle(bundle: dict, new_mid: str, remap: dict | None = None) -> 
 
 def resolve_cow_target_level(clash_scale: dict | None, orig_mid: str | None = None,
                              new_mid: str | None = None) -> int | None:
-    """Resolve the CoW target echelon level from the player's direct Lv 1..99 selection.
-
-    Priority: matching exvius_tfa.active.boss_level (requires mission_id/season
-    ownership; legacy unowned arms are ignored), range-checked cow_levels[season],
-    then the tier's start level (1/20/40/60/80).
-    """
     tier = None
     if isinstance(clash_scale, dict) and clash_scale.get('minimum') is not None:
         try:
@@ -894,81 +621,19 @@ def resolve_cow_target_level(clash_scale: dict | None, orig_mid: str | None = No
     if tier is None:
         return None
 
-    # Allow an explicit player boss_level override if set in exvius_tfa.active.
-    # An arm only applies when its mission_id/season actually owns this battle
-    # AND its level falls inside this mission tier's unified range; legacy
-    # entries carrying only boss_level (no mission_id/season) are ignored so a
-    # stale selection can never leak into another mission/season/tier.
-    tier_range = _COW_TIER_RANGES.get(tier)
     try:
         from ffbe_state import State
         player = getattr(State, 'player', None)
-        data = getattr(player, 'data', None) or {}
-        active = ((data.get('exvius_tfa') or {}).get('active') or {})
-        info = _cow_mission_info(new_mid=new_mid, orig_mid=orig_mid)
-        season = None
-        if isinstance(info, dict) and info.get('cow_season') is not None:
-            try:
-                season = int(info['cow_season'])
-            except (TypeError, ValueError):
-                season = None
-        if season is None:
-            for cand in (new_mid, orig_mid):
-                if cand is not None:
-                    season = _cow_season_from_area(str(cand).strip()[:4])
-                    if season is not None:
-                        break
+        active = ((getattr(player, 'data', None) or {}).get('exvius_tfa') or {}).get('active') or {}
         if isinstance(active, dict) and active.get('boss_level') is not None:
-            armed_mid = active.get('mission_id')
-            armed_season = active.get('season', active.get('cow_season'))
-            has_mission = armed_mid not in (None, '')
-            has_season = armed_season is not None
-            mismatch = False
-            if has_mission:
-                cands = {str(c) for c in (new_mid, orig_mid) if c is not None}
-                if not cands or str(armed_mid) not in cands:
-                    mismatch = True
-            if has_season:
-                if season is None:
-                    mismatch = True
-                else:
-                    try:
-                        if int(armed_season) != season:
-                            mismatch = True
-                    except (TypeError, ValueError):
-                        mismatch = True
-            if (has_mission or has_season) and not mismatch:
-                boss_lv = active['boss_level']
-                boss_lv_int = None
-                if not isinstance(boss_lv, bool):
-                    try:
-                        boss_lv_int = int(boss_lv)
-                    except (TypeError, ValueError):
-                        boss_lv_int = None
-                if boss_lv_int is not None and 1 <= boss_lv_int <= 99:
-                    if tier_range is None or tier_range[0] <= boss_lv_int <= tier_range[1]:
-                        return boss_lv_int
-        # Safe fallback: the persisted UI selection for this season, honoured
-        # only when it falls inside this mission's unified tier range. Out-of-range
-        # residues (other tier/season) fall through to the tier start level.
-        levels = data.get('cow_levels')
-        if season is not None and tier_range is not None and isinstance(levels, dict):
-            sel = levels.get(str(season))
-            if sel is not None and not isinstance(sel, bool):
-                try:
-                    sel_lv = int(sel)
-                except (TypeError, ValueError):
-                    sel_lv = None
-                if sel_lv is not None and 1 <= sel_lv <= 99 and tier_range[0] <= sel_lv <= tier_range[1]:
-                    return sel_lv
+            return max(1, min(99, int(active['boss_level'])))
     except Exception:  # noqa: BLE001
         pass
 
-    return _COW_TIER_START_LEVELS.get(tier, 1)
+    return _COW_TIER_LEVELS.get(tier, 99)
 
 
 def _cow_season_from_area(area_id: str | None) -> int | None:
-    """Map canonical CoW area ID to season 1..35 (7100..7104 / 9530..9531 -> S01..S05, 9500..9529 -> S06..S35)."""
     if not area_id:
         return None
     s = str(area_id).strip()
@@ -992,7 +657,6 @@ def _resolve_cow_season(
     orig_mid: str | None = None,
     new_mid: str | None = None,
 ) -> int | None:
-    """Resolve exact CoW season number (1..35) from gl_cow_rewards metadata or canonical area IDs."""
     if isinstance(cow_info, dict):
         if cow_info.get('cow_season') is not None:
             try:
@@ -1023,23 +687,22 @@ def _resolve_cow_season(
 
 
 def _cow_lv99_targets(season: int | None) -> tuple[int, int, int]:
-    """Return era-calibrated Lv.99 (Stage 5) (HP, DEF/SPR, ATK/MAG) targets for CoW season 1..35."""
     s = 1 if season is None else int(season)
     base_hp = _COW_BASE_HP_99.get(s, 800_000_000)
     if s <= 11:
-        hp_num, hp_den = 3250, 1000   # 3.25x (S01 26.49억, S02/S04..S11 26억, S03 35.75억)
+        hp_num, hp_den = 3250, 1000
         def_spr_99 = 350_000
     elif s == 12:
-        hp_num, hp_den = 5100, 1000   # 5.10x of 1.0B = 51억 (Thranothor)
+        hp_num, hp_den = 5100, 1000
         def_spr_99 = 500_000
     elif s == 24:
-        hp_num, hp_den = 6500, 1000   # 6.50x of 800M = 52억 (Vestige of Eithne)
+        hp_num, hp_den = 6500, 1000
         def_spr_99 = 750_000
     elif s <= 26:
-        hp_num, hp_den = 4225, 1000   # 4.225x of 800M = 33.8억 (S13..S23, S25..S26)
+        hp_num, hp_den = 4225, 1000
         def_spr_99 = 500_000
     else:
-        hp_num, hp_den = 6625, 1000   # 6.625x of 800M = 53억 (S27..S35 incl. S29 Lynx XO-5)
+        hp_num, hp_den = 6625, 1000
         def_spr_99 = 750_000
     hp_99 = base_hp * hp_num // hp_den
     atk_mag_99 = _COW_BASE_ATK_MAG_99.get(s, 2_000)
@@ -1047,7 +710,6 @@ def _cow_lv99_targets(season: int | None) -> tuple[int, int, int]:
 
 
 def _cow_tier_permille(level: int) -> tuple[int, int, int]:
-    """Return (hp_permille, def_spr_permille, atk_mag_mp_permille) for target CoW level 1..99."""
     lv = max(1, min(99, int(level)))
     first_lv, first_hp, first_def, first_atk = _COW_LEVEL_CURVE[0]
     if lv < first_lv:
@@ -1072,7 +734,6 @@ def _cow_tier_permille(level: int) -> tuple[int, int, int]:
 
 
 def _scale_paired_target(target: int, raw_a: int, raw_b: int) -> tuple[int, int]:
-    """Preserve raw_a:raw_b ratio around `target` when both are positive and unequal."""
     if raw_a > 0 and raw_b > 0 and raw_a != raw_b:
         total = raw_a + raw_b
         return (
@@ -1090,7 +751,6 @@ def _safe_int(val, default: int = 0) -> int:
 
 
 def _ensure_cow_boss_immunities(row: dict) -> None:
-    """Enforce CoW boss hidden immunities: Charm/Stop/Berserk >= 100 (Rcqa1Zt7[4..6]) and Death/Gravity ('1','2' in zPu2iUK8)."""
     raw_rcq = str(row.get('Rcqa1Zt7') or '').strip()
     rcq_tokens = [tok.strip() for tok in raw_rcq.split(',')] if raw_rcq else []
     vals = [_safe_int(tok, 0) for tok in rcq_tokens]
@@ -1107,423 +767,14 @@ def _ensure_cow_boss_immunities(row: dict) -> None:
     row['zPu2iUK8'] = ','.join(merged)
 
 
-def _cow_sequential_wave_parts(bundle: dict) -> tuple[int, set[str]]:
-    """Return (wave_count, part_ids) when each phase spawns exactly one distinct boss."""
-    phases = bundle.get('an6TB4WS')
-    spawns = bundle.get('Bi6hVv34')
-    if not isinstance(phases, list) or not isinstance(spawns, list):
-        return 0, set()
-    combat = [
-        r for r in phases
-        if isinstance(r, dict) and str(r.get('gou39JeI') or '2') == '2'
-    ]
-    if len(combat) < 2:
-        return 0, set()
-    groups: list[str] = []
-    for ph in combat:
-        gid = str(ph.get('2fY1IomW') or '')
-        if not gid or gid in groups:
-            return 0, set()
-        groups.append(gid)
-    if len(spawns) != len(groups):
-        return 0, set()
-    part_ids: set[str] = set()
-    for gid in groups:
-        matches = [
-            s for s in spawns
-            if isinstance(s, dict) and str(s.get('2fY1IomW') or '') == gid
-        ]
-        if len(matches) != 1:
-            return 0, set()
-        pid = str(matches[0].get('xqartN26') or '')
-        if not pid or pid in part_ids:
-            return 0, set()
-        part_ids.add(pid)
-    return len(groups), part_ids
-
-
-def _apply_cow_s35_multi_wave(bundle: dict, wave_key: str, row_mid: str | None = None) -> dict:
-    """Synthesize S35 T3/T4/T5 multi-wave phases/spawns/drops from the existing boss roster."""
-    if not isinstance(bundle, dict):
-        return bundle
-    targets = _COW_S35_WAVE_MONSTERS.get(str(wave_key))
-    group_ids = _COW_S35_WAVE_GROUP_IDS.get(str(wave_key))
-    if not targets or not group_ids or len(targets) != len(group_ids):
-        return bundle
-    parts = bundle.get('bV34YIJQ')
-    phases = bundle.get('an6TB4WS')
-    spawns = bundle.get('Bi6hVv34')
-    if not isinstance(parts, list) or not isinstance(phases, list) or not phases:
-        return bundle
-    if not isinstance(spawns, list) or not spawns:
-        return bundle
-    part_ids = {
-        str(p.get('xqartN26') or '')
-        for p in parts if isinstance(p, dict)
-    }
-    if not set(targets).issubset(part_ids):
-        return bundle
-    phase_tpl = phases[0] if isinstance(phases[0], dict) else None
-    spawn_tpl = spawns[0] if isinstance(spawns[0], dict) else None
-    if not isinstance(phase_tpl, dict) or not isinstance(spawn_tpl, dict):
-        return bundle
-    drops = bundle.get('y35YvQjZ')
-    drop_tpl = drops[0] if isinstance(drops, list) and drops and isinstance(drops[0], dict) else None
-    mid = str(row_mid if row_mid is not None else wave_key)
-    new_phases = []
-    new_spawns = []
-    new_drops = []
-    for idx, (mon, gid) in enumerate(zip(targets, group_ids), 1):
-        ph = copy.deepcopy(phase_tpl)
-        ph.update({
-            'qo3PECw6': mid,
-            '6v7y3QcJ': str(idx),
-            'gou39JeI': '2',
-            '6uIYE15X': gid,
-            '2fY1IomW': gid,
-        })
-        new_phases.append(ph)
-        sp = copy.deepcopy(spawn_tpl)
-        sp.update({
-            '2fY1IomW': gid,
-            'xqartN26': mon,
-            'MxLFKZ13': '170,310',
-            'Z0EN6jSh': '1',
-            '3t7pZM5V': '2',
-            'WJdBp9f0': '1',
-            'm9BvFk2X': '1',
-        })
-        new_spawns.append(sp)
-        if drop_tpl is not None:
-            dr = copy.deepcopy(drop_tpl)
-            dr.update({
-                'qo3PECw6': mid,
-                '6v7y3QcJ': str(idx),
-                'xqartN26': mon,
-            })
-            new_drops.append(dr)
-    bundle['an6TB4WS'] = new_phases
-    bundle['Bi6hVv34'] = new_spawns
-    if drop_tpl is not None:
-        bundle['y35YvQjZ'] = new_drops
-    return bundle
-
-
-# Type 7 gambit AI ids are season-specific (9000/900011203 -> S12, 9001/900011317 -> S24).
-_COW_GAMBIT_TYPE7_SEASONS = {
-    '9000': 12,
-    '900011203': 12,
-    '9001': 24,
-    '900011317': 24,
-}
-
-
-def _cow_gambit_type7_seasons() -> dict[str, int]:
-    """Return the Type 7 gambit/AI-id -> allowed season map (JSON metadata overrides defaults)."""
-    out = dict(_COW_GAMBIT_TYPE7_SEASONS)
-    meta = _load_cow_gambit_ai().get('type7_seasons')
-    if isinstance(meta, dict):
-        for k, v in meta.items():
-            try:
-                out[str(k)] = int(v)
-            except (TypeError, ValueError):
-                continue
-    return out
-
-
-def _cow_gambit_season_mismatch(gid, season) -> bool:
-    """True when Type 7 `gid` is restricted to a season different from `season`."""
-    allowed = _cow_gambit_type7_seasons().get(str(gid))
-    if allowed is None:
-        return False
-    if season is None:
-        return True
-    season_val = _strict_int_value(season)
-    if season_val is None:
-        return True
-    return season_val != allowed
-
-
-def _strict_int_value(value) -> int | None:
-    """Accept only int (excluding bool) or a pure decimal integer string."""
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        return value
-    if isinstance(value, str) and re.fullmatch(r'-?[0-9]+', value):
-        return int(value)
-    return None
-
-
-def _active_cow_gambit_ids(season: int | None = None, area_id=None) -> list[int]:
-    try:
-        if season is None:
-            return []
-        season_val = _strict_int_value(season)
-        if season_val is None or season_val == 0:
-            return []
-        from ffbe_state import State
-        player = getattr(State, 'player', None)
-        data = getattr(player, 'data', None)
-        if not isinstance(data, dict):
-            return []
-        stored_season = _strict_int_value(data.get('cow_tfa_gambit_season'))
-        if stored_season is None or stored_season == 0 or stored_season != season_val:
-            return []
-        if area_id is not None:
-            stored_area = _strict_int_value(data.get('cow_tfa_gambit_area'))
-            if stored_area is None or stored_area == 0:
-                return []
-            if isinstance(area_id, (list, tuple, set, frozenset)):
-                allowed_areas = {str(a) for a in area_id if a not in (None, '')}
-            elif area_id not in (None, ''):
-                allowed_areas = {str(area_id)}
-            else:
-                allowed_areas = set()
-            if not allowed_areas or str(stored_area) not in allowed_areas:
-                return []
-        raw = data.get('cow_tfa_gambit_ids')
-        if isinstance(raw, str):
-            raw = raw.split(',')
-        if not isinstance(raw, (list, tuple)):
-            return []
-        out: list[int] = []
-        seen: set[int] = set()
-        for val in raw:
-            gid = _strict_int_value(val)
-            if gid is None or gid <= 0:
-                continue
-            if gid not in seen:
-                seen.add(gid)
-                out.append(gid)
-        return out
-    except Exception:  # noqa: BLE001
-        return []
-
-
-def _parse_gambit_param_ints(param) -> list[int] | None:
-    out: list[int] = []
-    for tok in str(param or '').split(','):
-        try:
-            out.append(int(tok.strip()))
-        except (TypeError, ValueError):
-            return None
-    return out
-
-
-def _load_cow_gambit_ai() -> dict:
-    """Load bundled CoW Type 7 AI/skill-set/master rows (cached)."""
-    global _cow_gambit_ai_cache
-    if _cow_gambit_ai_cache is None:
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cow_gambit_ai.json')
-        try:
-            with open(path, encoding='utf-8') as fh:
-                raw = json.load(fh)
-            _cow_gambit_ai_cache = raw if isinstance(raw, dict) else {}
-        except (OSError, ValueError, TypeError):
-            _cow_gambit_ai_cache = {}
-    return _cow_gambit_ai_cache
-
-
-def _apply_cow_gambit_ai(bundle: dict, gambit_ai_ids: list[str],
-                         season: int | None = None) -> None:
-    """Type 7: swap boss part AI/skill-set to the gambit AI and inject its skill rows."""
-    if not isinstance(bundle, dict) or not gambit_ai_ids:
-        return
-    parts = bundle.get('bV34YIJQ')
-    if not isinstance(parts, list):
-        return
-    ids: list[str] = []
-    for x in gambit_ai_ids:
-        val = _strict_int_value(x)
-        if val is None or val <= 0:
-            continue
-        if _cow_gambit_season_mismatch(val, season):
-            continue
-        sid = str(val)
-        if sid not in ids:
-            ids.append(sid)
-    if not ids:
-        return
-    targets = [
-        row for row in parts
-        if isinstance(row, dict) and str(row.get('8a6gAwN9') or '0') not in ('', '0')
-    ]
-    if not targets:
-        targets = [row for row in parts if isinstance(row, dict)]
-    for idx, row in enumerate(targets):
-        gid = ids[idx] if len(ids) == len(targets) else ids[0]
-        row['8a6gAwN9'] = gid
-        row['A5x02C6a'] = gid
-
-    data = _load_cow_gambit_ai()
-    if not data:
-        return
-    skill_rows = data.get('skill_rows') if isinstance(data.get('skill_rows'), dict) else {}
-    skill_sets = data.get('skill_set_rows') if isinstance(data.get('skill_set_rows'), dict) else {}
-    skills = bundle.get('Wp39QX52')
-    if not isinstance(skills, list):
-        skills = []
-    existing = {
-        str(sk.get('6E5u1xrs'))
-        for sk in skills if isinstance(sk, dict) and sk.get('6E5u1xrs') is not None
-    }
-    changed = False
-    for gid in dict.fromkeys(ids):
-        ss = skill_sets.get(gid)
-        if not isinstance(ss, dict):
-            continue
-        for sid in str(ss.get('7qxLC5hP') or '').split(','):
-            sid = sid.strip()
-            if not sid or sid in existing:
-                continue
-            row = skill_rows.get(sid)
-            # Runtime guard: only bundled/defined skill rows may enter Wp39QX52.
-            if not isinstance(row, dict) or str(row.get('6E5u1xrs') or '') != sid:
-                continue
-            skills.append(copy.deepcopy(row))
-            existing.add(sid)
-            changed = True
-    if changed:
-        bundle['Wp39QX52'] = skills
-
-
-def _apply_cow_gambit_effects(bundle, gambit_ids: list[int],
-                              season: int | None = None) -> None:
-    """Apply selected F_TFA_GAMBIT_MST enemy stat (type 1), resist (type 2), and AI (type 7) effects.
-
-    Accepts either a battle bundle dict (preferred; enables Type 7 AI/skill-set swap and
-    Wp39QX52 skill-row injection) or a bare bV34YIJQ part list for backward compatibility.
-    """
-    if not gambit_ids:
-        return
-    is_bundle = isinstance(bundle, dict)
-    parts = bundle.get('bV34YIJQ') if is_bundle else bundle
-    if not isinstance(parts, list):
-        return
-    try:
-        import jp_cow_ui as _cu
-        tbl = _cu._gambit_tables()
-    except Exception:  # noqa: BLE001
-        return
-    mst = tbl.get('mst') or {}
-    stat_pct = {
-        '9NBV1XCS': 0,  # ATK
-        'Pn5w9dfh': 0,  # DEF
-        '84FJM3PD': 0,  # MAG
-        'T8xMDAZ4': 0,  # SPR
-        'fh31sk7B': 0,  # HP
-    }
-    elem_add = [0] * 8
-    gambit_ai_ids: list[str] = []
-    seen_gids: set[int] = set()
-    for raw_gid in gambit_ids:
-        try:
-            gid = int(raw_gid)
-        except (TypeError, ValueError):
-            continue
-        if gid in seen_gids:
-            continue
-        seen_gids.add(gid)
-        row = mst.get(str(gid))
-        if not isinstance(row, dict):
-            continue
-        # a4hXTIm0: 1 = enemy target, 0 = party target (party debuffs are not boss buffs).
-        if str(row.get('a4hXTIm0') or '') != '1':
-            continue
-        gtype = str(row.get('sx4kyW0i') or '')
-        param = row.get('xHZj7Va5')
-        if gtype == '1':
-            # xHZj7Va5 order: ATK,DEF,MAG,SPR,HP,?,?
-            vals = _parse_gambit_param_ints(param)
-            if not vals or len(vals) < 5:
-                continue
-            stat_pct['9NBV1XCS'] += vals[0]
-            stat_pct['Pn5w9dfh'] += vals[1]
-            stat_pct['84FJM3PD'] += vals[2]
-            stat_pct['T8xMDAZ4'] += vals[3]
-            stat_pct['fh31sk7B'] += vals[4]
-        elif gtype == '2':
-            vals = _parse_gambit_param_ints(param)
-            if not vals:
-                continue
-            for idx, val in enumerate(vals[:8]):
-                elem_add[idx] += val
-        elif gtype == '7':
-            if _cow_gambit_season_mismatch(gid, season):
-                continue
-            # xHZj7Va5: comma-separated gambit AI/skill-set IDs (e.g. 900011203,900011203,900011203).
-            vals = _parse_gambit_param_ints(param)
-            if not vals:
-                continue
-            for val in vals:
-                if val > 0:
-                    aid = str(val)
-                    if aid not in gambit_ai_ids:
-                        gambit_ai_ids.append(aid)
-    if any(stat_pct.values()) or any(elem_add):
-        for row in parts:
-            if not isinstance(row, dict):
-                continue
-            for key, pct in stat_pct.items():
-                if not pct or key not in row:
-                    continue
-                val = _safe_int(row.get(key))
-                if val <= 0:
-                    continue
-                row[key] = str(int(val * (100 + pct) // 100))
-            if any(elem_add) and 'hn42BL3Q' in row:
-                raw = str(row.get('hn42BL3Q') or '')
-                tokens = [t.strip() for t in raw.split(',')] if raw else []
-                changed = False
-                for idx, add in enumerate(elem_add):
-                    if not add or idx >= len(tokens):
-                        continue
-                    try:
-                        cur = int(tokens[idx])
-                    except ValueError:
-                        continue
-                    tokens[idx] = str(cur + add)
-                    changed = True
-                if changed:
-                    row['hn42BL3Q'] = ','.join(tokens)
-    if gambit_ai_ids:
-        if is_bundle:
-            _apply_cow_gambit_ai(bundle, gambit_ai_ids, season=season)
-        else:
-            allowed_ai_ids = [
-                gid for gid in gambit_ai_ids
-                if not _cow_gambit_season_mismatch(gid, season)
-            ]
-            if allowed_ai_ids:
-                targets = [
-                    row for row in parts
-                    if isinstance(row, dict) and str(row.get('8a6gAwN9') or '0') not in ('', '0')
-                ] or [row for row in parts if isinstance(row, dict)]
-                for idx, row in enumerate(targets):
-                    gid = allowed_ai_ids[idx] if len(allowed_ai_ids) == len(targets) else allowed_ai_ids[0]
-                    row['8a6gAwN9'] = gid
-                    row['A5x02C6a'] = gid
-
-
 def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
                            orig_mid: str | None = None, new_mid: str | None = None) -> dict:
-    """Apply CoW S01~S35 era-calibrated scaling for direct Lv.1..99 selection
-    (unified tier ranges 1-19 / 20-39 / 40-59 / 60-79 / 80-99) and Form-2 sprite swap."""
     if not isinstance(bundle, dict) or not isinstance(bundle.get('bV34YIJQ'), list):
         return bundle
     level = resolve_cow_target_level(clash_scale, orig_mid=orig_mid, new_mid=new_mid)
     if level is None:
         return bundle
     out = copy.deepcopy(bundle)
-    wave_key = ''
-    for cand in (new_mid, orig_mid):
-        if cand is not None and str(cand) in _COW_S35_WAVE_MONSTERS:
-            wave_key = str(cand)
-            break
-    if wave_key:
-        _apply_cow_s35_multi_wave(
-            out, wave_key, str(new_mid) if new_mid is not None else wave_key)
     cow_info = _cow_mission_info(new_mid=new_mid, orig_mid=orig_mid)
     season = _resolve_cow_season(cow_info, out, orig_mid=orig_mid, new_mid=new_mid)
     target_hp_99, target_def_spr_99, target_atk_mag_99 = _cow_lv99_targets(season)
@@ -1535,27 +786,13 @@ def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
         for row in parts
     ]
     max_raw_hp = max((h for h in raw_hps if h > 0), default=0)
-    # Only apply multi-body HP adjustment on equal/major multi-boss encounters (e.g. S35 Kag-Drekas 2~3 bodies),
-    # never halving a main boss that only has a small sub-part/helper (< 50% of main body HP).
     major_bodies = sum(1 for h in raw_hps if max_raw_hp > 0 and h * 2 >= max_raw_hp)
-    wave_count, wave_part_ids = _cow_sequential_wave_parts(out)
-    is_multi_wave = (
-        wave_count > 1
-        and len(wave_part_ids) == len(parts)
-        and all(
-            isinstance(row, dict) and str(row.get('xqartN26') or '') in wave_part_ids
-            for row in parts
-        )
-    )
-    wave_hp_pct = _COW_MULTI_WAVE_HP_PCT.get(wave_count, 50)
 
     for row, raw_hp in zip(parts, raw_hps):
         if not isinstance(row, dict):
             continue
         if raw_hp > 0:
-            if is_multi_wave:
-                part_hp_99 = target_hp_99 * wave_hp_pct // 100
-            elif major_bodies > 1 and raw_hp * 2 >= max_raw_hp:
+            if major_bodies > 1 and raw_hp * 2 >= max_raw_hp:
                 part_hp_99 = target_hp_99 * _COW_MULTI_BODY_HP_PCT * raw_hp // (100 * max_raw_hp)
             elif max_raw_hp > 0 and raw_hp != max_raw_hp:
                 part_hp_99 = max(1, target_hp_99 * raw_hp // max_raw_hp)
@@ -1586,7 +823,6 @@ def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
         row['7wV3QZ80'] = str(level)
         _ensure_cow_boss_immunities(row)
 
-    # Swap single-boss Form-1 (< Lv.51) / Form-2 (>= Lv.51) sprite on wbet57nF
     if isinstance(cow_info, dict) and isinstance(out.get('wbet57nF'), list):
         f1 = str(cow_info.get('form1_sprite') or '').strip()
         f2 = str(cow_info.get('form2_sprite') or '').strip()
@@ -1595,44 +831,10 @@ def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
             for mon in out['wbet57nF']:
                 if isinstance(mon, dict):
                     mon['V9j8wJcC'] = target_sprite
-    # CoW-only effect-display rect alignment (after Form-2 sprite swap so the active form's CGG is used)
-    _apply_cow_boss_effect_rects(out)
-    area_ids = set()
-    if isinstance(cow_info, dict):
-        for key in ('served_area_id', 'raw_area_id'):
-            val = cow_info.get(key)
-            if val not in (None, ''):
-                area_ids.add(str(val))
-    for cand in (new_mid, orig_mid):
-        if cand is not None and str(cand).strip():
-            area_ids.add(str(cand).strip()[:4])
-    gambit_ids = _active_cow_gambit_ids(season=season, area_id=area_ids or None)
-    if gambit_ids:
-        _apply_cow_gambit_effects(out, gambit_ids, season=season)
-    sync_area = None
-    if isinstance(cow_info, dict):
-        for key in ('served_area_id', 'raw_area_id'):
-            val = cow_info.get(key)
-            if val not in (None, '') and str(val).strip().isdigit():
-                sync_area = int(str(val).strip())
-                break
-    if sync_area is None:
-        for cand in (new_mid, orig_mid):
-            if cand is not None and len(str(cand).strip()) >= 4 and str(cand).strip()[:4].isdigit():
-                sync_area = int(str(cand).strip()[:4])
-                break
-    if season is not None and sync_area is not None:
-        try:
-            import jp_cow_ui as _cu
-            if callable(getattr(_cu, '_write_cow_gambit_sync', None)):
-                _cu._write_cow_gambit_sync(season, sync_area, gambit_ids)
-        except Exception:  # noqa: BLE001
-            pass
     return out
 
 
 def _raw_event_encounter_entry(bc, mid: str) -> dict | None:
-    """Read raw (unscaled) event_encounters.json entry for `mid`, without invoking bc's Lv.1..80 scaling."""
     global _gl_encounters_raw_cache
     enc = getattr(bc, '_EVENT_ENCOUNTERS', None)
     if enc is None:
@@ -1649,7 +851,6 @@ def _raw_event_encounter_entry(bc, mid: str) -> dict | None:
 
 
 def _is_ported_gl_mission(mid: str, remap: dict) -> bool:
-    """True when `mid` is a ported GL mission (remapped or belonging to a ported GL area/dungeon)."""
     mid_s = str(mid)
     if mid_s in (remap.get('mission_new_to_orig') or {}):
         return True
@@ -1735,7 +936,6 @@ def _apply_part_ai_fixes(bundle):
 
 
 def _normalize_raid_increase_stats(bundle, mission):
-    """Normalize inflated raid boss base stats when MissionIncreaseMst (36/37/38) scales Lv1-3."""
     if not isinstance(bundle, dict) or not isinstance(bundle.get('bV34YIJQ'), list):
         return bundle
     from player_state import mission_row
@@ -1782,7 +982,6 @@ def _load_authored(authored, default_path):
 
 
 def _wave_count(mission):
-    """The exact value capture_server's judge compares against (type 3/5 -> 0 via jp_compat)."""
     cs = sys.modules.get('capture_server')
     fn = getattr(cs, 'mission_wave_count', None) if cs is not None else None
     if fn is not None:
@@ -1795,7 +994,6 @@ def _wave_count(mission):
 
 
 def _passes(spec, mission):
-    """Mirror of capture_server.py's missing_battle judge; True when the bundle would be accepted."""
     if not isinstance(spec, dict):
         return False
     mid = str(mission)
@@ -1814,13 +1012,12 @@ def _passes(spec, mission):
 
 
 def _jp_derived(mission, authored):
-    """Derive from the JP battle index only: no event_encounters, no event_battles binding."""
     import battle_content as bc
     from player_state import mission_row
     mid = str(mission)
     bundle = bc.derive_mission(int(mid), bc._default_index_source())
     bundle = bc.wire_bundle(bundle, authored)
-    if bc.event_binding(mid):     # same row override assemble() applies to binding missions
+    if bc.event_binding(mid):
         row = mission_row(mid)
         if row:
             bundle['1IfDqR4n'] = [copy.deepcopy(row)]
@@ -1829,10 +1026,8 @@ def _jp_derived(mission, authored):
 
 def _assemble_gl_bundle(bc, inner_assemble, mid: str, lookup_mid: str, authored: dict,
                         remap: dict, args, kwargs):
-    """Load, scale (CoW Tier 1~5), rewrite IDs + Ha9G5sCS, and validate a GL battle bundle."""
     origin = kwargs.get('origin')
 
-    # 1. Authored bundle in responses.json (lookup_mid first, then mid)
     for cand in dict.fromkeys((lookup_mid, mid)):
         key = f'{bc.BATTLE_BUNDLE_REPLY_ID}@{cand}'
         if key in authored:
@@ -1844,7 +1039,6 @@ def _assemble_gl_bundle(bc, inner_assemble, mid: str, lookup_mid: str, authored:
                     origin['where'] = 'authored'
                 return cand_bundle
 
-    # 2. Raw GL event_encounters.json (with CoW Tier 1~5 scaling + rewrite BEFORE _passes)
     entry = _raw_event_encounter_entry(bc, lookup_mid)
     if entry is not None and isinstance(entry.get('bundle'), dict):
         cand_bundle = copy.deepcopy(entry['bundle'])
@@ -1859,7 +1053,6 @@ def _assemble_gl_bundle(bc, inner_assemble, mid: str, lookup_mid: str, authored:
                 origin.pop('path', None)
             return cand_bundle
 
-    # 3. Upstream inner_assemble(lookup_mid) (handles event_battles.json EventSource bindings)
     try:
         raw_bundle = inner_assemble(lookup_mid, *args, **kwargs)
     except (SystemExit, Exception) as exc:
@@ -1876,7 +1069,6 @@ def _assemble_gl_bundle(bc, inner_assemble, mid: str, lookup_mid: str, authored:
 
 
 def install(server=None):
-    """Wrap battle_content.assemble / field_mission_bundle (idempotent)."""
     global _installed
     if _installed:
         return
@@ -1893,13 +1085,10 @@ def install(server=None):
         remap = _load_gl_remap()
         orig_mid = remap['mission_new_to_orig'].get(mid)
 
-        # Ported GL missions (remapped colliding missions or active GL area/dungeon missions)
-        # bypass JP index derivation and go through the GL bundle rewrite + CoW scaling pipeline.
         if kwargs.get('source') is None and mode != 'off' and _is_ported_gl_mission(mid, remap):
             lookup_mid = orig_mid or mid
             return _assemble_gl_bundle(bc, inner_assemble, mid, lookup_mid, authored, remap, args, kwargs)
 
-        # Standard JP path: authored -> mode=='off' -> JP index -> GL/upstream fallback
         key = f'{bc.BATTLE_BUNDLE_REPLY_ID}@{mid}'
         if key in authored and not mid.startswith('970') and _passes(authored[key], mid):
             if origin is not None:
@@ -1931,8 +1120,6 @@ def install(server=None):
                 _note('battle: JP derivation failed the wave judge for %s; falling back to upstream'
                       % mid)
 
-            # Fallback for non-colliding GL missions (including before Track 3 master merge):
-            # check raw event_encounters first so CoW Tier 1~5 scaling & Ha9G5sCS normalization apply.
             gl_fallback = _assemble_gl_bundle(bc, inner_assemble, mid, mid, authored, remap, args, kwargs)
             if gl_fallback is not None:
                 return gl_fallback
@@ -1942,7 +1129,7 @@ def install(server=None):
             if isinstance(res, dict):
                 res = rewrite_gl_bundle(res, mid, remap)
             return _normalize_raid_increase_stats(_apply_part_ai_fixes(res), mid)
-        except (SystemExit, Exception) as exc:  # defensively: the upstream call already catches these
+        except (SystemExit, Exception) as exc:
             _note('battle: derived bundle unavailable for %s (%r)' % (mid, exc))
             return None
 

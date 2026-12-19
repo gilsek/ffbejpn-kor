@@ -2,9 +2,7 @@
   {
     "handler": "crash_guard_mission_result_play_end",
     "symbol": "_ZN21MissionResultUnitInfo15playEndCallbackEPN2ss6PlayerE",
-    "kind": "replace",
-    "ios_expect": "0xd10243ff",
-    "note": "Entry word pinned after iOS 0x100455c4c was compared with the Android 0x19d0c38 body (same +0x1cc/+0x1d0/+0x1c8/+0x228 field flow)"
+    "kind": "replace"
   },
   {
     "handler": "crash_guard_map_load_append",
@@ -14,9 +12,7 @@
   {
     "handler": "crash_guard_party_get_order",
     "symbol": "_ZN17BasePartyInfoList18getObjectWithOrderEi",
-    "kind": "replace",
-    "ios_expect": "0xa9bd57f6",
-    "note": "Entry word pinned after iOS 0x100076cbc was compared with the Android 0x1d33428 body (same +0x28 list -> +0x30 count -> +0x10 array -> +0x44 order compare loop)"
+    "kind": "replace"
   },
   {
     "handler": "crash_guard_party_scrl_add",
@@ -26,23 +22,17 @@
   {
     "handler": "crash_guard_mr_ctor",
     "symbol": "_ZN21MissionResultUnitInfoC2Ev",
-    "kind": "attach",
-    "ios_expect": "0xa9bf7bfd",
-    "note": "Entry word pinned after iOS 0x100453010 was compared with the Android 0x19cde28 body (same vtable store + [+0x1c0,+0x1c8,+0x1d0,+0x238] initialisation)"
+    "kind": "attach"
   },
   {
     "handler": "crash_guard_mr_dtor",
     "symbol": "_ZN21MissionResultUnitInfoD2Ev",
-    "kind": "attach",
-    "ios_expect": "0xa9be4ff4",
-    "note": "Entry word pinned after iOS 0x1004530a4 was compared with the Android 0x19cdeec body (same vtable store + [+0x2a0,+0x200,+0x208] release loop)"
+    "kind": "attach"
   },
   {
     "handler": "crash_guard_vc_set_back_info",
     "symbol": "_ZN24VcSceneTransitionManager28setBackToUnitDetailSceneInfoEPNS_25BackToUnitDetailSceneInfoE",
-    "kind": "attach",
-    "ios_expect": "0xa9bd57f6",
-    "note": "Entry word pinned after iOS 0x10099469c was compared with the Android 0x1982554 body (same [+0x28]->[+0x18] transfer, two calls, store back to +0x28)"
+    "kind": "attach"
   },
   {
     "handler": "crash_guard_vc_clear_infos",
@@ -194,10 +184,7 @@
   {
     "handler": "crash_guard_monster_explain_get",
     "symbol": "_ZN21MonsterExplainMstList9getObjectEi",
-    "kind": "replace",
-    "ios_expect": "0xd10083ff",
-    "note": "Return static empty ExplainMst when MonsterExplainMstList::getObject misses (LibraryMonsterDetailScene::setLayout)"
-  },
+    "kind": "replace"  },
   {
     "handler": "crash_guard_party_deck_linked_info",
     "symbol": "_ZN13PartyDeckUtil22setPartyDeckLinkedInfoEP13UserPartyDeckP17UserBeastDeckInfo",
