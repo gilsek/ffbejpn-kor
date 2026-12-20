@@ -1477,3 +1477,98 @@ int exvkr_h_crash_guard_gacha_pay_detail_anime_vec(exvkr_ctx *c) {
   c->x[30] = (uint64_t)(base + CG_GACHA_PAY_DETAIL_ANIME_SAFE_OFF);
   return 1;
 }
+
+#ifdef __APPLE__
+#define CG_SPRBTN_SPR0_OFF 0x308u
+#define CG_SPRBTN_SPR1_OFF 0x318u
+#define CG_SPRBTN_SPR2_OFF 0x328u
+#else
+#define CG_SPRBTN_SPR0_OFF 0x360u
+#define CG_SPRBTN_SPR1_OFF 0x370u
+#define CG_SPRBTN_SPR2_OFF 0x380u
+#endif
+
+#define CG_HOME_MAIL_BTN_OFF      EXVKR_SCENE_OFF(0x748u)
+#define CG_HOME_MAIL_ALT_OFF      EXVKR_SCENE_OFF(0x750u)
+#define CG_HOME_MAIL_ICO_OFF      EXVKR_SCENE_OFF(0x758u)
+#define CG_MAP_CHEST_BTN_OFF      0x25c8u
+#define CG_MAP_CHEST_COMP_BTN_OFF 0x25d0u
+#define CG_MAP_CHEST_ARR_OFF      0x2680u
+
+static int cg_vtbl_slot_ok(uintptr_t base, const void *obj, size_t vtbl_off) {
+  if (!base || !obj || ((uintptr_t)obj & 7u) != 0 || !cg_mem_ok(obj, sizeof(void *))) {
+    return 0;
+  }
+  uintptr_t vtbl = *(const uintptr_t *)obj;
+  if ((vtbl & 7u) != 0 || vtbl < base + CG_VTBL_LO ||
+      vtbl >= base + CG_VTBL_HI ||
+      vtbl + vtbl_off + sizeof(void *) > base + CG_VTBL_HI) {
+    return 0;
+  }
+  uintptr_t fn = *(const uintptr_t *)(vtbl + vtbl_off);
+  return (fn & 3u) == 0 && fn >= base + CG_TEXT_LO && fn < base + CG_TEXT_HI;
+}
+
+/* SpriteButton::setIsVisible derefs btn+SPR0 unconditionally; setIsEnable derefs btn+SPR2. */
+static int cg_sprite_btn_ok(uintptr_t base, const uint8_t *btn) {
+  if (!cg_vtbl_slot_ok(base, btn, 0x538u)) return 0;
+  if (!cg_mem_ok(btn, CG_SPRBTN_SPR2_OFF + sizeof(void *))) return 0;
+  const void *spr0 = *(void *const *)(btn + CG_SPRBTN_SPR0_OFF);
+  if (!cg_vtbl_slot_ok(base, spr0, 0x170u)) return 0;
+  const void *spr1 = *(void *const *)(btn + CG_SPRBTN_SPR1_OFF);
+  if (spr1 && !cg_vtbl_slot_ok(base, spr1, 0x170u)) return 0;
+  const void *spr2 = *(void *const *)(btn + CG_SPRBTN_SPR2_OFF);
+  return cg_vtbl_slot_ok(base, spr2, 0x170u);
+}
+
+int exvkr_h_crash_guard_home_update_mail_icon(exvkr_ctx *c) {
+  static unsigned hits;
+  uintptr_t base = exvkr_base();
+  const uint8_t *self = (const uint8_t *)(uintptr_t)c->x[0];
+  if (!base || !cg_mem_ok(self, CG_HOME_MAIL_ICO_OFF + sizeof(void *))) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD home_update_mail_icon skipped invalid self=%p", self);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  const uint8_t *btn1 = *(const uint8_t *const *)(self + CG_HOME_MAIL_BTN_OFF);
+  const uint8_t *btn2 = *(const uint8_t *const *)(self + CG_HOME_MAIL_ALT_OFF);
+  const void *ico = *(void *const *)(self + CG_HOME_MAIL_ICO_OFF);
+  if (!cg_sprite_btn_ok(base, btn1) || !cg_sprite_btn_ok(base, btn2) ||
+      !cg_vtbl_slot_ok(base, ico, 0x170u)) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD home_update_mail_icon skipped bad mail UI (self=%p btn1=%p btn2=%p ico=%p)",
+                self, btn1, btn2, ico);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}
+
+int exvkr_h_crash_guard_map_update_treasure_chest_btn(exvkr_ctx *c) {
+  static unsigned hits;
+  uintptr_t base = exvkr_base();
+  const uint8_t *self = (const uint8_t *)(uintptr_t)c->x[0];
+  if (!base || !cg_mem_ok(self, CG_MAP_CHEST_ARR_OFF + sizeof(void *))) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD map_update_treasure_chest_btn skipped invalid self=%p", self);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  const void *arr = *(void *const *)(self + CG_MAP_CHEST_ARR_OFF);
+  const uint8_t *btn1 = *(const uint8_t *const *)(self + CG_MAP_CHEST_BTN_OFF);
+  const uint8_t *btn2 = *(const uint8_t *const *)(self + CG_MAP_CHEST_COMP_BTN_OFF);
+  if (!cg_vtbl_slot_ok(base, arr, 0x0u) || !cg_mem_ok(arr, 0x38u) ||
+      !cg_sprite_btn_ok(base, btn1) || !cg_sprite_btn_ok(base, btn2)) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD map_update_treasure_chest_btn skipped bad chest UI (self=%p arr=%p btn1=%p btn2=%p)",
+                self, arr, btn1, btn2);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  return 0;
+}

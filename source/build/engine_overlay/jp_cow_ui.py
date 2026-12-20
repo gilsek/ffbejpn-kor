@@ -193,6 +193,24 @@ def _gambit_tables() -> dict:
         v = r.get('v')
         if k and isinstance(v, list) and v:
             explains[k] = str(v[0] or '')
+    ko_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gl_cow_gambit_ko.json')
+    if os.path.isfile(ko_path):
+        try:
+            with open(ko_path, encoding='utf-8-sig') as fh:
+                ko = json.load(fh)
+            if isinstance(ko, dict):
+                ko_names = ko.get('names')
+                if isinstance(ko_names, dict):
+                    for k, v in ko_names.items():
+                        if v:
+                            names[str(k)] = str(v)
+                ko_explains = ko.get('explains')
+                if isinstance(ko_explains, dict):
+                    for k, v in ko_explains.items():
+                        if v:
+                            explains[str(k)] = str(v)
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
     _GAMBIT_CACHE = {'mst': mst_by_id, 'evt': evt_by_id, 'names': names, 'explains': explains}
     return _GAMBIT_CACHE
 
@@ -582,8 +600,8 @@ def _cow_deck(party: dict) -> dict:
 def _cow_party_name(party: dict) -> None:
     deck = _cow_deck(party)
     name = str(deck.get('name') or '').strip()
-    if not name or name.upper() in ('EMPTY', 'NORMAL', 'ノーマル'):
-        deck['name'] = 'Party 1'
+    if not name or name.upper() in ('EMPTY', 'NORMAL', 'ノーマル', 'PARTY 1'):
+        deck['name'] = '파티 1'
 
 
 def _deck_no(deck) -> int | None:
@@ -794,7 +812,7 @@ def manage_difficulty(player, area, mission_row=None) -> dict:
 
 
 def _party_slots(player) -> tuple[str, int, int, list[dict]]:
-    party_name = 'Party 1'
+    party_name = '파티 1'
     max_ex = 0
     total_power = 0
     slots: list[dict] = [{'slot': i, 'member_type': 0 if i == 0 else 1, 'instance_id': '',
@@ -815,8 +833,8 @@ def _party_slots(player) -> tuple[str, int, int, list[dict]]:
                 beast_slots.append(0)
         if d0.get('name'):
             party_name = str(d0.get('name'))
-        if party_name.strip().upper() in ('', 'NORMAL', 'ノーマル'):
-            party_name = 'Party 1'  
+        if party_name.strip().upper() in ('', 'NORMAL', 'ノーマル', 'PARTY 1'):
+            party_name = '파티 1'
         roster = {str(u.get('instance_id')): u for u in (player.data.get('roster') or [])}
         for m in (d0.get('members') or []):
             try:

@@ -11,8 +11,9 @@ ROOT = Path(__file__).resolve().parents[3]
 BUILD = ROOT / 'build'
 SRC = ROOT / 'build/static_patch/src'
 COW_CPK = ROOT / 'build/out/cow_ref/tfa_cow.cpk'
-COW_CPK_SIZE = 22446080
-COW_CPK_SHA256 = '8ba3e42c56f2a18144028be189bc537ee293a4fe92cab30d129833c3677813b1'
+ORIG_COW_CPK_SHA256 = '8ba3e42c56f2a18144028be189bc537ee293a4fe92cab30d129833c3677813b1'
+COW_CPK_SIZE = 24526848
+COW_CPK_SHA256 = '47c4d07bb50dbc6f534008c07e9fda56303fe817053fc452b2034afa65287fa0'
 
 
 def _load_build():
@@ -29,7 +30,7 @@ def _main_repo():
     return Path(common if os.path.isabs(common) else ROOT / common).resolve().parent
 
 
-def test_tfa_cow_cpk_source_unchanged_384_entries():
+def test_tfa_cow_cpk_ko_patched_384_entries():
     assert COW_CPK.is_file()
     raw = COW_CPK.read_bytes()
     assert len(raw) == COW_CPK_SIZE

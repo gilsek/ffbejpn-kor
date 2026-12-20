@@ -238,11 +238,11 @@ def test_c_result_screen8_static_contract():
     init = _fn_body(rfm, 'static void cow_rfm_result_init')
     spawn = _fn_body(rfm, 'static void cow_res_spawn_row')
     dmg_open = _fn_body(rfm, 'static void cow_res_dmg_open')
-    assert '< 에셜론 %d-%d >' in init
+    assert '< 단계 %d-%d >' in init
     assert 'exvkr_cow_fmt_comma' in spawn
     assert init.count('단계 · 레벨 보너스') == 1
     assert '챌린지 보너스' in init and '찬스 타임 격파 보너스' in init
-    assert '"TOTAL"' in spawn
+    assert '"합계"' in spawn
     assert 'c_m3_total[3] = {138, 223, 255}' in rfm
     # r7u79: Overall Rating label right-aligned near grade icon + icon raised above divider
     assert '"종합 평가", g_res_bg_x + 108.0f, r->y + 8.0f, 240.0f, 28.0f, c_white, 6, 22, 1' in spawn

@@ -16535,6 +16535,38 @@
       "release_emit_opt_in": false,
       "release_emit": true,
       "release_emitted_at_baseline": true
+    },
+    "_ZN9HomeScene14updateMailIconEv": {
+      "status": "verified",
+      "reason": "verified HomeScene::updateMailIcon() mirroring Android 0x1656504: RoyalParadeEntryInfo::shared(0x10032aa88)->[+0x28]==1, SpriteButtons [+0x6e0/+0x6e8] (EXVKR_SCENE_OFF 0x748/0x750) calling setIsVisible(0x1000e8880) and vtbl+0x538, icon [+0x6f0] tail-calling vtbl+0x170",
+      "android_elf": "0x1656504",
+      "ios_va": "0x1006d4110",
+      "ios_off": "0x6d4110",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_home_update_mail_icon",
+          "replace"
+        ]
+      ],
+      "src": [],
+      "ios_expect": "0xa9be4ff4"
+    },
+    "_ZN14MapDrawManager22updateTreasureChestBtnEv": {
+      "status": "verified",
+      "reason": "verified MapDrawManager::updateTreasureChestBtn() mirroring Android 0x1581e04: same offsets __Array [+0x2680], badge pos [+0x2660/+0x2664], uninitialized SpriteButtons [+0x25c8/+0x25d0] calling vtbl+0x538 and setIsVisible(0x1000e8880)",
+      "android_elf": "0x1581e04",
+      "ios_va": "0x1007c2f3c",
+      "ios_off": "0x7c2f3c",
+      "sites": [
+        [
+          "jp_crash_guards.json",
+          "crash_guard_map_update_treasure_chest_btn",
+          "replace"
+        ]
+      ],
+      "src": [],
+      "ios_expect": "0xa9be4ff4"
     }
   },
   "c_helpers": {

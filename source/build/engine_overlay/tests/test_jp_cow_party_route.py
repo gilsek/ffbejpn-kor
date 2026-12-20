@@ -144,7 +144,7 @@ def test_party_slots_read_special8_deck16():
         {'member_type': 0, 'disp_order': 0, 'instance_id': UNIT_C},
     ]
     name, max_ex, _power, slots = cu._party_slots(player)
-    assert name == 'Party 1'
+    assert name == '파티 1'
     assert max_ex == 5
     assert slots[0]['name'] == 'u01'
     assert slots[1]['name'] == 'u82'
@@ -323,4 +323,22 @@ def test_battle_party_uses_deck16_for_cow_mission():
     mid = sorted(mids)[0]
     assert player.party_instance_ids(mid) == [UNIT_A, UNIT_B]
     assert player.data['party']['special']['8']['active_deck'] == 0
+
+
+def test_party_name_localizes_legacy_party1_and_preserves_custom():
+    player = _player(deck16_members=[{'member_type': 0, 'disp_order': 0, 'instance_id': UNIT_A}])
+    deck16 = player.data['party']['special']['8']['decks'][16]
+    deck16['name'] = 'Party 1'
+    name, _ex, _power, _slots = cu._party_slots(player)
+    assert name == '파티 1'
+    assert deck16['name'] == '파티 1'
+
+    deck16['name'] = '  party 1  '
+    cu._cow_party_name(player.data['party']['special']['8'])
+    assert deck16['name'] == '파티 1'
+
+    deck16['name'] = 'MyTeam'
+    name, _ex, _power, _slots = cu._party_slots(player)
+    assert name == 'MyTeam'
+    assert deck16['name'] == 'MyTeam'
 

@@ -8,6 +8,9 @@ PARTY_EDIT_REQUEST = 'TS5Dx9aZ'
 
 DECK_TAGS = ('5Eb0Rig6', 'fqTUI1z6', 'GV7Ej6n0', 'zeucwm6H', 'm9n5WfZC', 'UC91b2Vj')
 EQUIP_TAGS = ('TJ9eL80N', 'DW7uH6Mn', 'VE7KZ8CY', 'wc8vSHPS', '2Vpt4r6j', 'IqkX0gV1')
+FAVORITE_EQUIP_FULL_TAG = '6Zt0dqzu'
+FAVORITE_EQUIP_UPDATE_TAG = '6tF80IJz'
+FAVORITE_EQUIPS_KEY = 'favorite_equips'
 BEAST_DECK_TAGS = ('49rQB3fP', 'REbh19u0', 'qVX5Lab8', 'g8ZuTVvQ', 'XHDGT97W', 'Bin1S0Wc')
 SAC_TAG = '6kvFj2Kw'
 NV_SAC_TAG = '4Ncra9DF'
@@ -226,6 +229,152 @@ def _plan(master, exe, rows):
 def _note(message):
     from ffbe_state import _note
     _note(message)
+
+
+def vc_ids(text):
+    ids = []
+    for part in str(text or '').split('@'):
+        if not part:
+            continue
+        segs = part.split('-')
+        if len(segs) == 1:
+            if segs[0] and segs[0] != '0':
+                ids.append(segs[0])
+        elif len(segs) == 2:
+            if segs[1] and segs[1] != '0':
+                ids.append(segs[1])
+        else:
+            for tok in segs[1:]:
+                if tok and tok != '0':
+                    ids.append(tok)
+                    break
+    return ids
+
+
+def collapse_single_vc(card, *, empty_as_zero=False):
+    if isinstance(card, str) and '|' in card:
+        parts = [p.strip() for p in card.split('|') if p.strip()]
+        return next((p for p in parts if vc_ids(p)), '0-0')
+    if empty_as_zero and not card:
+        return '0-0'
+    return card
+
+
+def format_equip_row(uid, loadout, did):
+    equip = loadout.get('equipment') or {}
+    has_shift = bool(
+        loadout.get('shift_equipment')
+        or loadout.get('shift_materia')
+        or loadout.get('shift_vision_card')
+    )
+    slots = '@'.join(f"{slot}-{equip.get(str(slot), equip.get(slot, '0'))}" for slot in range(1, 7))
+    if has_shift:
+        shift = loadout.get('shift_equipment') or {}
+        slots += '|' + '@'.join(f"{n}-{shift.get(str(n), shift.get(n, '0'))}" for n in range(1, 7))
+    materia = loadout.get('materia') or []
+    mat = '@'.join(f"{i + 1}-{m}" for i, m in enumerate(materia))
+    if has_shift:
+        mat += '|' + '@'.join(
+            f"{n + 1}-{m}" for n, m in enumerate(loadout.get('shift_materia') or ['0'] * 4)
+        )
+    card = loadout.get('vision_card', '')
+    if has_shift:
+        card = (card or '0-0') + '|' + (loadout.get('shift_vision_card') or '0-0')
+    row = {
+        'og2GHy49': str(uid),
+        'r21y0YzS': str(did),
+        '93Y6evuT': slots,
+        '80NUYFMJ': mat,
+        'nQ1iAGf3': card,
+    }
+    if 'skin_id' in loadout:
+        row['2c8nqLrM'] = str(loadout['skin_id'])
+    return row
+
+
+def format_favorite_equip_row(uid, loadout, did):
+    row = format_equip_row(uid, loadout, did)
+    row['nQ1iAGf3'] = collapse_single_vc(row.get('nQ1iAGf3'), empty_as_zero=True)
+    return row
+
+
+def _filter_vc_field(val, owned_vcs):
+    text = str(val or '').strip()
+    if not text:
+        return ''
+    kept = []
+    for form in text.split('|'):
+        form_s = form.strip()
+        if not form_s:
+            continue
+        kept_parts = []
+        for part in form_s.split('@'):
+            part_s = part.strip()
+            if not part_s:
+                continue
+            ids = vc_ids(part_s)
+            if not ids or any(tok in owned_vcs for tok in ids):
+                kept_parts.append(part_s)
+        kept.append('@'.join(kept_parts) if kept_parts else '0-0')
+    return '|'.join(kept) if any(vc_ids(p) for p in kept) else ''
+
+
+def _filter_favorite_loadout(loadout, owned_equips, owned_materia, owned_vcs):
+    out = dict(loadout)
+    for field in ('equipment', 'shift_equipment'):
+        eq = loadout.get(field)
+        if isinstance(eq, dict):
+            out[field] = {
+                k: (v if str(v) in ('', '0') or str(v) in owned_equips else '0')
+                for k, v in eq.items()
+            }
+    for field in ('materia', 'shift_materia'):
+        mats = loadout.get(field)
+        if isinstance(mats, list):
+            out[field] = [
+                (m if str(m) in ('', '0') or str(m) in owned_materia else '0')
+                for m in mats
+            ]
+    for field in ('vision_card', 'shift_vision_card'):
+        if field in loadout:
+            out[field] = _filter_vc_field(loadout.get(field), owned_vcs)
+    return out
+
+
+def favorite_equip_rows(player):
+    favs = player.data.get(FAVORITE_EQUIPS_KEY)
+    if not isinstance(favs, dict) or not favs:
+        return []
+    roster_ids = {
+        str(u['instance_id'])
+        for u in (player.data.get('roster') or [])
+        if isinstance(u, dict) and u.get('instance_id') is not None
+    }
+    owned_equips = {
+        str(row['J1YX9kmM'])
+        for row in (player.equip_item_rows() or [])
+        if isinstance(row, dict) and row.get('J1YX9kmM') and int(row.get('Qy5EvcK1') or 0) > 0
+    }
+    owned_materia = {
+        str(row['H5jBL0Vf'])
+        for row in (player.materia_rows() or [])
+        if isinstance(row, dict) and row.get('H5jBL0Vf') and int(row.get('Qy5EvcK1') or 0) > 0
+    }
+    owned_vcs = {
+        uid
+        for card in (player.data.get('vision_cards') or [])
+        if isinstance(card, dict)
+        for uid in (str(card.get('user_vc_id') or '').strip(), str(card.get('vc_id') or '').strip())
+        if uid and uid != '0'
+    }
+    rows = []
+    for uid, loadout in favs.items():
+        uid_s = str(uid)
+        if uid_s not in roster_ids or not isinstance(loadout, dict):
+            continue
+        filtered = _filter_favorite_loadout(loadout, owned_equips, owned_materia, owned_vcs)
+        rows.append(format_favorite_equip_row(uid_s, filtered, uid_s))
+    return rows
 
 
 def _over_level_max():
@@ -603,6 +752,9 @@ def install(server):
             if special11 is not None and _ensure_parade_16_decks(special11):
                 self.dirty = True
             out = orig_groups(self)
+            fav_equips = favorite_equip_rows(self)
+            if fav_equips:
+                out[FAVORITE_EQUIP_FULL_TAG] = fav_equips
             add_lv = _add_lv_rows(self)
             if add_lv:
                 out[ADD_LV_TAG] = add_lv
@@ -628,6 +780,11 @@ def install(server):
                     kept = [m for m in members if str(m.get('instance_id')) not in wanted]
                     if len(kept) != len(members):
                         deck['members'] = kept
+                        self.dirty = True
+            favs = self.data.get(FAVORITE_EQUIPS_KEY)
+            if isinstance(favs, dict):
+                for uid in wanted:
+                    if favs.pop(uid, None) is not None:
                         self.dirty = True
             return removed
 
@@ -733,6 +890,7 @@ def install(server):
             'GV7Ej6n0', 'VE7KZ8CY', 'qVX5Lab8',
             'zeucwm6H', 'wc8vSHPS', 'g8ZuTVvQ',
             'nE7pV2wr', 'uRZxw78i', '81kzGcgF', '2J1wCyhQ', 'w46Zt1MT', '4ixEZ1Pt',
+            FAVORITE_EQUIP_FULL_TAG, FAVORITE_EQUIP_UPDATE_TAG,
         ))
         _SPECIAL_APPLY_REPLY_IDS = frozenset((
             '68RQ9GwN', 'HaJp14F6', 'Q7jV6pno', 'Daud71Hn', '4kA1Ne05',
@@ -800,6 +958,7 @@ def install(server):
                 elif rid == EQUIP_REQUEST:
                     for tag in DECK_TAGS + BEAST_DECK_TAGS:
                         out.pop(tag, None)
+                    out.pop(FAVORITE_EQUIP_FULL_TAG, None)
                 elif rid == PARTY_EDIT_REQUEST:
                     for tag in EQUIP_TAGS:
                         out.pop(tag, None)
@@ -810,37 +969,7 @@ def install(server):
 
     if not getattr(ps.PlayerState._equip_rows, '_jp_all_deck_equip_wrapped', False):
         orig_equip_rows = ps.PlayerState._equip_rows
-
-        def _format_equip_row(uid, loadout, did):
-            equip = loadout.get('equipment') or {}
-            has_shift = bool(
-                loadout.get('shift_equipment')
-                or loadout.get('shift_materia')
-                or loadout.get('shift_vision_card')
-            )
-            slots = '@'.join(f"{slot}-{equip.get(str(slot), equip.get(slot, '0'))}" for slot in range(1, 7))
-            if has_shift:
-                shift = loadout.get('shift_equipment') or {}
-                slots += '|' + '@'.join(f"{n}-{shift.get(str(n), shift.get(n, '0'))}" for n in range(1, 7))
-            materia = loadout.get('materia') or []
-            mat = '@'.join(f"{i + 1}-{m}" for i, m in enumerate(materia))
-            if has_shift:
-                mat += '|' + '@'.join(
-                    f"{n + 1}-{m}" for n, m in enumerate(loadout.get('shift_materia') or ['0'] * 4)
-                )
-            card = loadout.get('vision_card', '')
-            if has_shift:
-                card = (card or '0-0') + '|' + (loadout.get('shift_vision_card') or '0-0')
-            row = {
-                'og2GHy49': str(uid),
-                'r21y0YzS': str(did),
-                '93Y6evuT': slots,
-                '80NUYFMJ': mat,
-                'nQ1iAGf3': card,
-            }
-            if 'skin_id' in loadout:
-                row['2c8nqLrM'] = str(loadout['skin_id'])
-            return row
+        _format_equip_row = format_equip_row
 
         def _equip_rows_per_deck(self, party=None):
             p = self.data['party'] if party is None else party

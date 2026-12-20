@@ -284,5 +284,19 @@
     "offset": "0x1ad2f44",
     "kind": "replace",
     "expect": "0xb9400101"
+  },
+  {
+    "handler": "crash_guard_home_update_mail_icon",
+    "symbol": "_ZN9HomeScene14updateMailIconEv",
+    "kind": "replace",
+    "ios_expect": "0xa9be4ff4",
+    "note": "Validate HomeScene mail SpriteButtons (+0x748/+0x750, iOS +0x6e0/+0x6e8), their inner sprites (Android +0x360/+0x370/+0x380, iOS +0x308/+0x318/+0x328), and icon node (+0x758, iOS +0x6f0) before setIsVisible/setIsEnable"
+  },
+  {
+    "handler": "crash_guard_map_update_treasure_chest_btn",
+    "symbol": "_ZN14MapDrawManager22updateTreasureChestBtnEv",
+    "kind": "replace",
+    "ios_expect": "0xa9be4ff4",
+    "note": "Validate MapDrawManager badge __Array (+0x2680) and uninitialized chest SpriteButtons (+0x25c8/+0x25d0) + inner sprites before removeAllObjects/setIsEnable/setIsVisible"
   }
 ]

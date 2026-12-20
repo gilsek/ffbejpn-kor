@@ -37,6 +37,10 @@ D1_GUARDS = {
     'crash_guard_battle_bg_set_tex': ('offset', '0x1446c20', 'attach'),
     'crash_guard_uul_update_user_unit_info': ('symbol',
                                              '_ZN10UnitUIList18updateUserUnitInfoEv', 'replace'),
+    'crash_guard_home_update_mail_icon': ('symbol',
+                                          '_ZN9HomeScene14updateMailIconEv', 'replace'),
+    'crash_guard_map_update_treasure_chest_btn': ('symbol',
+                                                  '_ZN14MapDrawManager22updateTreasureChestBtnEv', 'replace'),
 }
 
 
@@ -496,4 +500,66 @@ def test_uul_update_user_unit_info_guard_matches_android_and_ios():
     assert entry['ios_expect'] == '0xb40003a0'
     match_text = (ROOT / 'build/ios/match_static_patch.py').read_text(encoding='utf-8')
     assert "'_ZN10UnitUIList18updateUserUnitInfoEv'" in match_text
+
+
+def test_mail_and_treasure_chest_guards_match_android_and_ios():
+    data = _libgame()
+    elf, segs = _segments(data)
+    dynsym = {s.name: s['st_value'] for s in elf.get_section_by_name('.dynsym').iter_symbols()
+              if s['st_value'] and s['st_info']['type'] == 'STT_FUNC'}
+    binary = _ios_binary()
+    raw = binary.read_bytes() if binary.exists() else None
+    c_text = (SRC / 'jp_crash_guards.c').read_text(encoding='utf-8')
+    found = {site['handler']: site for _, site in _sites()}
+
+    mail = found['crash_guard_home_update_mail_icon']
+    assert mail['kind'] == 'replace'
+    assert mail['symbol'] == '_ZN9HomeScene14updateMailIconEv'
+    assert dynsym[mail['symbol']] == 0x1656504
+    assert _read_word(data, segs, 0x1656504) == 0xf81e0ff3
+    assert _read_word(data, segs, 0x165651c) == 0xf943a660  # ldr x0, [x19, #0x748]
+    assert _read_word(data, segs, 0x1656544) == 0xf943aa60  # ldr x0, [x19, #0x750]
+    assert _read_word(data, segs, 0x1656564) == 0xf943ae60  # ldr x0, [x19, #0x758]
+    assert dynsym['_ZN12SpriteButton12setIsVisibleEb'] == 0x158a4e4
+    assert _read_word(data, segs, 0x158a500) == 0xf941b280  # ldr x0, [x20, #0x360]
+    assert _read_word(data, segs, 0x158a514) == 0xf941ba80  # ldr x0, [x20, #0x370]
+    assert dynsym['_ZN12SpriteButton11setIsEnableEb'] == 0x158ac58
+    assert _read_word(data, segs, 0x158ac88) == 0xf941c260  # ldr x0, [x19, #0x380]
+
+    chest = found['crash_guard_map_update_treasure_chest_btn']
+    assert chest['kind'] == 'replace'
+    assert chest['symbol'] == '_ZN14MapDrawManager22updateTreasureChestBtnEv'
+    assert dynsym[chest['symbol']] == 0x1581e04
+    assert _read_word(data, segs, 0x1581e04) == 0xa9be4ff4
+    assert _read_word(data, segs, 0x1581e2c) == 0xf9534260  # ldr x0, [x19, #0x2680]
+    assert _read_word(data, segs, 0x1581e38) == 0xf952e660  # ldr x0, [x19, #0x25c8]
+    assert _read_word(data, segs, 0x1581e58) == 0xf952ea60  # ldr x0, [x19, #0x25d0]
+
+    if raw is not None:
+        assert struct.unpack_from('<I', raw, 0x6d4110)[0] == 0xa9be4ff4
+        assert struct.unpack_from('<I', raw, 0x6d4128)[0] == 0xf9437260  # ldr x0, [x19, #0x6e0]
+        assert struct.unpack_from('<I', raw, 0x6d4150)[0] == 0xf9437660  # ldr x0, [x19, #0x6e8]
+        assert struct.unpack_from('<I', raw, 0x6d4170)[0] == 0xf9437a60  # ldr x0, [x19, #0x6f0]
+        assert struct.unpack_from('<I', raw, 0x0e8898)[0] == 0xf9418680  # ldr x0, [x20, #0x308]
+        assert struct.unpack_from('<I', raw, 0x0e88ac)[0] == 0xf9418e80  # ldr x0, [x20, #0x318]
+        assert struct.unpack_from('<I', raw, 0x0e8cc8)[0] == 0xf9419680  # ldr x0, [x20, #0x328]
+        assert struct.unpack_from('<I', raw, 0x7c2f3c)[0] == 0xa9be4ff4
+        assert struct.unpack_from('<I', raw, 0x7c2f64)[0] == 0xf9534260  # ldr x0, [x19, #0x2680]
+        assert struct.unpack_from('<I', raw, 0x7c2f70)[0] == 0xf952e660  # ldr x0, [x19, #0x25c8]
+        assert struct.unpack_from('<I', raw, 0x7c2f90)[0] == 0xf952ea60  # ldr x0, [x19, #0x25d0]
+
+    for tok in ('cg_sprite_btn_ok', '0x308u', '0x318u', '0x328u', '0x360u', '0x370u', '0x380u',
+                'EXVKR_SCENE_OFF(0x748u)', 'EXVKR_SCENE_OFF(0x750u)', 'EXVKR_SCENE_OFF(0x758u)',
+                '0x25c8u', '0x25d0u', '0x2680u'):
+        assert tok in c_text, f'missing {tok} in jp_crash_guards.c'
+
+    addr_map = json.loads(IOS_MAP.read_text(encoding='utf-8'))
+    for sym, va in (
+        ('_ZN9HomeScene14updateMailIconEv', '0x1006d4110'),
+        ('_ZN14MapDrawManager22updateTreasureChestBtnEv', '0x1007c2f3c'),
+    ):
+        entry = addr_map['symbols'][sym]
+        assert entry['status'] == 'verified'
+        assert entry['ios_va'] == va
+        assert entry['ios_expect'] == '0xa9be4ff4'
 

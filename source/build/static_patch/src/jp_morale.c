@@ -1490,7 +1490,7 @@ static void morale_fb_draw(void *scene, int wh, int force_redraw) {
   g_fb_nodes[FB_BG] = p_rect(MORALE_LAYER, left, top, barw, barh, MORALE_BG, MORALE_Z, 230, 0);
   g_fb_nodes[FB_FILL] =
       p_rect(MORALE_LAYER, left + 1.0f, top + 1.0f, (float)fillw, barh - 2.0f, fill, MORALE_Z + 1, 255, 0);
-  snprintf(text, sizeof text, "MORALE %3d%%", pct);
+  snprintf(text, sizeof text, "사기 %3d%%", pct);
   morale_str_make(&str, text);
   g_fb_nodes[FB_LABEL] =
       p_label(scene, MORALE_LAYER, str.raw, left + 4.0f, top - 14.0f, MORALE_TEXT, 1, 18, MORALE_Z + 2);

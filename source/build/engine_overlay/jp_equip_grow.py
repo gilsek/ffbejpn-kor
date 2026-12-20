@@ -392,6 +392,11 @@ def migrate_legacy_custom_ids(data: dict) -> int:
                 for loadout in d_map.values():
                     changed += _remap_equip_fields(loadout, id_map)
 
+    favs = data.get('favorite_equips')
+    if isinstance(favs, dict):
+        for loadout in favs.values():
+            changed += _remap_equip_fields(loadout, id_map)
+
     party_reg = data.get('exvius_party_register')
     if isinstance(party_reg, dict):
         for slot_rec in (party_reg.get('slots') or {}).values():
@@ -1153,6 +1158,17 @@ def _finish_run(player, keep_before: bool) -> bool:
                                 for pos, val in list(eq.items()):
                                     if str(val) == cid:
                                         eq[pos] = '0'
+            favs = player.data.get('favorite_equips')
+            if isinstance(favs, dict):
+                for loadout in favs.values():
+                    if not isinstance(loadout, dict):
+                        continue
+                    for field in ('equipment', 'shift_equipment'):
+                        eq = loadout.get(field)
+                        if isinstance(eq, dict):
+                            for pos, val in list(eq.items()):
+                                if str(val) == cid:
+                                    eq[pos] = '0'
         _give_base_equip(player, base_id)
         player.dirty = True
         return True
@@ -1760,6 +1776,18 @@ def scrub_unowned_vision_cards(data: dict, *, allow_empty: bool = False) -> int:
                             loadout[field] = new_val
                             cleared += 1
                             print(f'state: stripped unowned deck {did_k} {field} {old_val!r} -> {new_val!r} for unit {uid}', flush=True)
+    favs = data.get('favorite_equips')
+    if isinstance(favs, dict):
+        for uid, loadout in favs.items():
+            if not isinstance(loadout, dict):
+                continue
+            for field in ('vision_card', 'shift_vision_card'):
+                old_val = loadout.get(field)
+                new_val, changed = _scrub_vc_value(old_val, owned_vc_uids)
+                if changed:
+                    loadout[field] = new_val
+                    cleared += 1
+                    print(f'state: stripped unowned favorite {field} {old_val!r} -> {new_val!r} for unit {uid}', flush=True)
     return cleared
 
 
@@ -1897,6 +1925,8 @@ def _quarantined_owners(records) -> dict:
         if not iid or iid == '0' or not uid or field not in ('equipment', 'shift_equipment'):
             continue
         path = tuple(str(step) for step in (rec.get('path') or []))
+        if path and path[0] == 'favorite_equips':
+            continue
         per = groups.setdefault((uid, iid), {'equipment': {}, 'shift_equipment': {}})
         per[field][path] = per[field].get(path, 0) + 1
     owners: dict = {}
@@ -1957,7 +1987,7 @@ def _restore_orphan_equipment(data: dict, equips: dict, valid_cids: set) -> int:
         if str(eq.get(slot) or '0') not in ('', '0'):
             continue                  # the player filled the slot meanwhile: keep their choice
         eq[slot] = iid
-        if 'bag' in rec:
+        if 'bag' in rec and not (path and path[0] == 'favorite_equips'):
             # Cancel the copy the quarantine floor added; the count that was in the bag stays.
             _lower_equipment_floor(data, iid, int(rec.get('bag') or 0))
         restored += 1
@@ -2201,6 +2231,20 @@ def install_preload() -> None:
                                 sval = str(val)
                                 if sval not in ('', '0') and equips.get(sval) is None and sval not in valid_cids:
                                     _quarantine_slot(loadout, field, slot, sval, path, uid, out)
+            favs = out.get('favorite_equips')
+            if isinstance(favs, dict):
+                for uid, loadout in favs.items():
+                    if not isinstance(loadout, dict):
+                        continue
+                    for field in ('equipment', 'shift_equipment'):
+                        eq = loadout.get(field)
+                        if not isinstance(eq, dict):
+                            continue
+                        path = ['favorite_equips', uid]
+                        for slot, val in list(eq.items()):
+                            sval = str(val)
+                            if sval not in ('', '0') and equips.get(sval) is None and sval not in valid_cids:
+                                _quarantine_slot(loadout, field, slot, sval, path, uid, out)
             owned_after = _equipment_owners(out)
             floor = {iid: n - int(owned_after.get(iid, 0))
                      for iid, n in owned_before.items()
@@ -3243,24 +3287,9 @@ def install(server=None) -> None:  # noqa: ARG001
 
     eae._retain_owned_equipment = retain_owned_equipment
 
-    def _vc_ids(text):
-        ids = []
-        for part in str(text or '').split('@'):
-            if not part:
-                continue
-            segs = part.split('-')
-            if len(segs) == 1:
-                if segs[0] and segs[0] != '0':
-                    ids.append(segs[0])
-            elif len(segs) == 2:
-                if segs[1] and segs[1] != '0':
-                    ids.append(segs[1])
-            else:
-                for tok in segs[1:]:
-                    if tok and tok != '0':
-                        ids.append(tok)
-                        break
-        return ids
+    import jp_unit_fixes as _juf
+
+    _vc_ids = _juf.vc_ids
 
     def _vc_part_owned(part, cards):
         key = _vc_key(part)
@@ -3414,6 +3443,14 @@ def install(server=None) -> None:  # noqa: ARG001
             out.append((did, decoded))
         return out
 
+    def _fav_has_any(fields):
+        if _loadout_has_any(fields):
+            return True
+        skin = (fields or {}).get('skin_id')
+        if skin is None or skin == '':
+            return False
+        return any(part not in ('', '0') for part in str(skin).split('|'))
+
     def unit_equip(spec, req):
         player = fp.State.player
         rows = req.get('Er92Kdhm') if isinstance(req, dict) else None
@@ -3433,13 +3470,17 @@ def install(server=None) -> None:  # noqa: ARG001
             if card.get('vc_id'):
                 cards.add(str(card['vc_id']))
         updates_by_bucket = {}
+        fav_updates = {}
         try:
             for row in rows:
                 ptype = str(row.get('xBi3L6yR', '1'))
-                target_party = _resolve_party_for_type(player, ptype)
-                if target_party is None:
-                    continue
-                default_did = str(target_party.get('active_deck', '0'))
+                if ptype == '0':
+                    default_did = ''
+                else:
+                    target_party = _resolve_party_for_type(player, ptype)
+                    if target_party is None:
+                        continue
+                    default_did = str(target_party.get('active_deck', '0'))
                 for did, decoded in _wire_loadouts_by_deck(row, roster, default_did):
                     for iid, fields in decoded.items():
                         for field, values in fields.items():
@@ -3457,7 +3498,10 @@ def install(server=None) -> None:  # noqa: ARG001
                             if field in ('vision_card', 'shift_vision_card') and values:
                                 if any(not _vc_part_owned(part, cards) for part in str(values).split('@') if part):
                                     raise ValueError('unowned vision card')
-                        updates_by_bucket.setdefault((ptype, str(did)), {}).setdefault(iid, {}).update(fields)
+                        if ptype == '0':
+                            fav_updates.setdefault(iid, {}).update(fields)
+                        else:
+                            updates_by_bucket.setdefault((ptype, str(did)), {}).setdefault(iid, {}).update(fields)
         except (AttributeError, TypeError, ValueError) as exc:
             print(f'unit-equip: refused invalid equipment update ({exc})', flush=True)
             return _refresh_reply(ea, ps, spec)
@@ -3538,7 +3582,32 @@ def install(server=None) -> None:  # noqa: ARG001
                         changed = True
             if changed:
                 player.dirty = True
-        return _refresh_reply(ea, ps, spec)
+        extra = None
+        if fav_updates:
+            favs = player.data.get(_juf.FAVORITE_EQUIPS_KEY)
+            if not isinstance(favs, dict):
+                favs = {}
+            fav_changed = False
+            fav_reply_rows = []
+            for iid, fields in fav_updates.items():
+                had_prev = iid in favs and isinstance(favs.get(iid), dict)
+                prev = copy.deepcopy(favs[iid]) if had_prev else {}
+                next_entry = copy.deepcopy(fields)
+                if _fav_has_any(next_entry):
+                    if not had_prev or prev != next_entry:
+                        favs[iid] = next_entry
+                        fav_changed = True
+                        fav_reply_rows.append(_juf.format_favorite_equip_row(iid, next_entry, iid))
+                elif had_prev:
+                    favs.pop(iid, None)
+                    fav_changed = True
+                    fav_reply_rows.append(_juf.format_favorite_equip_row(iid, next_entry, iid))
+            if fav_changed:
+                player.data[_juf.FAVORITE_EQUIPS_KEY] = favs
+                player.dirty = True
+            if fav_reply_rows:
+                extra = {_juf.FAVORITE_EQUIP_UPDATE_TAG: fav_reply_rows}
+        return _refresh_reply(ea, ps, spec, extra)
 
     ea.unit_equip = unit_equip
     ea.HANDLERS['pB3st6Tg'] = unit_equip
@@ -3553,9 +3622,7 @@ def install(server=None) -> None:  # noqa: ARG001
                     continue
                 card = row.get('nQ1iAGf3')
                 if isinstance(card, str) and '|' in card:
-                    parts = [p.strip() for p in card.split('|') if p.strip()]
-                    chosen = next((p for p in parts if _vc_ids(p)), '0-0')
-                    row['nQ1iAGf3'] = chosen
+                    row['nQ1iAGf3'] = _juf.collapse_single_vc(card)
             return rows
 
         _equip_rows_single_vc._jp_vc_single_slot_wrapped = True
