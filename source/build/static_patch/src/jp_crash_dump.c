@@ -197,6 +197,27 @@ static void chain_old_handler(int sig, siginfo_t *info, void *uctx) {
   raise(sig);
 }
 
+static uintptr_t exvkr_crash_read_pc(const void *uctx) {
+  if (!uctx) return 0;
+#ifdef __APPLE__
+  const ucontext_t *uc = (const ucontext_t *)uctx;
+#if defined(__arm64__) || defined(__aarch64__)
+  return (uintptr_t)arm_thread_state64_get_pc(uc->uc_mcontext->__ss);
+#else
+  (void)uc;
+  return 0;
+#endif
+#else
+  const ucontext_t *uc = (const ucontext_t *)uctx;
+#if defined(__aarch64__)
+  return (uintptr_t)uc->uc_mcontext.pc;
+#else
+  (void)uc;
+  return 0;
+#endif
+#endif
+}
+
 static void crash_signal_handler(int sig, siginfo_t *info, void *uctx) {
   uintptr_t pc = 0, lr = 0, sp = 0, fp = 0;
   if (uctx) {
@@ -219,7 +240,7 @@ static void crash_signal_handler(int sig, siginfo_t *info, void *uctx) {
 #endif
   }
 
-  if (sig == SIGSEGV && !in_patched_modules(pc)) {
+  if (sig == SIGSEGV && !in_patched_modules(pc) && !in_patched_modules(lr)) {
     chain_old_handler(sig, info, uctx);
     return;
   }
@@ -269,6 +290,10 @@ static void crash_signal_handler(int sig, siginfo_t *info, void *uctx) {
   }
 
   chain_old_handler(sig, info, uctx);
+  if (exvkr_crash_read_pc(uctx) != pc) {
+    if (g_crash_path[0]) unlink(g_crash_path);
+    __atomic_store_n(&g_in_crash, 0, __ATOMIC_RELEASE);
+  }
 }
 
 #ifdef __APPLE__

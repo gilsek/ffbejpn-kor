@@ -1109,7 +1109,7 @@ def sync_party(player, arg: str, mission_row=None) -> dict:
     if str(deck.get('id')) != COW_PARADE_DECK_ID:
         return {'ok': 0, 'error': 'refuse non-deck16 sync'}
     roster_ids = {str(u.get('instance_id')) for u in (player.data.get('roster') or []) if u.get('instance_id') is not None}
-    members: dict[int, dict] = {}
+    slot_iids: dict[int, str] = {}
     beasts: dict[int, int] = {}
     for tok in str(arg).split(','):
         tok = tok.strip()
@@ -1125,10 +1125,18 @@ def sync_party(player, arg: str, mission_row=None) -> dict:
         if not k.isdigit() or not v:
             continue
         slot = int(k)
-        if not (0 <= slot <= 5) or slot in members:
+        if not (0 <= slot <= 5) or slot in slot_iids:
             continue
         if roster_ids and v not in roster_ids:
             continue
+        slot_iids[slot] = v
+    members: dict[int, dict] = {}
+    seen_iids: set[str] = set()
+    for slot in sorted(slot_iids):
+        v = slot_iids[slot]
+        if v in seen_iids:
+            continue
+        seen_iids.add(v)
         members[slot] = {
             'member_type': 0 if slot == 0 else 1,
             'disp_order': slot,
@@ -1136,6 +1144,7 @@ def sync_party(player, arg: str, mission_row=None) -> dict:
         }
     if not members:
         return {'ok': 0, 'error': 'refuse to clear CoW party'}
+    beasts = {slot: bid for slot, bid in beasts.items() if slot in members}
     out: list[dict] = []
     prev = {str(m.get('instance_id')): m for m in (deck.get('members') or [])}
     for slot in sorted(members):
@@ -1148,6 +1157,8 @@ def sync_party(player, arg: str, mission_row=None) -> dict:
             if lv > 0 and int(old.get('beast_id') or 0) == bid:
                 m['beast_level'] = lv
         out.append(m)
+    if out and not any(m.get('member_type') == 0 for m in out):
+        out[0]['member_type'] = 0
     deck['members'] = out
     # r7u45 Stage A: persist b0..b5 into party['beast_decks']['16'] as well,
     # since _party_slots and special_party_groups read beast_decks['16'].

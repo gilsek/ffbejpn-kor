@@ -1458,3 +1458,22 @@ int exvkr_h_crash_guard_battle_bg_set_tex(exvkr_ctx *c) {
   c->x[0] = (uint64_t)(uintptr_t)dummy;
   return 0;
 }
+
+#ifdef __APPLE__
+#define CG_GACHA_PAY_DETAIL_ANIME_SAFE_OFF 0x00846850ULL
+#else
+#define CG_GACHA_PAY_DETAIL_ANIME_SAFE_OFF 0x01ad2fbcULL
+#endif
+
+int exvkr_h_crash_guard_gacha_pay_detail_anime_vec(exvkr_ctx *c) {
+  static unsigned hits;
+  if (!cg_ptr_bad((uintptr_t)c->x[8])) return 0;
+  uintptr_t base = exvkr_base();
+  if (!base) return 0;
+  if (exvkr_should_log(++hits)) {
+    EXVKR_LOG("CRASH_GUARD gacha_pay_detail_anime_vec bad vec=%p",
+              (void *)(uintptr_t)c->x[8]);
+  }
+  c->x[30] = (uint64_t)(base + CG_GACHA_PAY_DETAIL_ANIME_SAFE_OFF);
+  return 1;
+}

@@ -2016,6 +2016,12 @@ int exvkr_h_cow_selecting_save(exvkr_ctx *c) {
   return 0;
 }
 
+#ifdef __APPLE__
+#define COW_LR_IS_CUR_DECK_UNIT 0xefba4
+#else
+#define COW_LR_IS_CUR_DECK_UNIT 0x148bd54
+#endif
+
 int exvkr_h_cow_dvr_parade_deck(exvkr_ctx *c) {
   uintptr_t lr;
   if (!c->x[0]) return 0;
@@ -2032,6 +2038,10 @@ int exvkr_h_cow_dvr_parade_deck(exvkr_ctx *c) {
     static int n;
     if (++n <= 5) COW_LOG("s0: parade createBody caller excluded lr=0x%lx", (unsigned long)lr);
     return 0;
+  }
+  if (g_cow_screen4_beast_active && lr == COW_LR_IS_CUR_DECK_UNIT && (g_cow_dvr_active || cow_deck16_gate() == 0)) {
+    c->x[0] = COW_DECK_NO;
+    return 1;
   }
   if (g_cow_dvr_active) {
     c->x[0] = COW_DECK_NO;

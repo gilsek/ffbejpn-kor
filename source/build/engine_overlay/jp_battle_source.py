@@ -337,11 +337,37 @@ _MISSION_PHASE_DEFAULTS = {
     'Us0znif6': '0',
     'k6Y8ysMA': '0',
     'wTMK0x5p': '0:0:0:0',
+    '4K8t5dVh': '0',
 }
+
+# Verified enemy-preemptive missions (`4K8t5dVh` = '1' on combat phases):
+# 33 CoW seasons (S04 71030101..05 and S08 95020101..05 intentionally excluded) + 1 non-CoW GL boss.
+# JP-colliding IDs (71000101..05 Behemoth, 9470101 Do Ink Lv1) are excluded; S01 uses served remap 98000018..22.
+_PREEMPTIVE_MISSION_IDS = frozenset({
+    # CoW T1-T5 (S01 served remap only, S02, S03, S05, S06)
+    '98000018', '98000019', '98000020', '98000021', '98000022',
+    '71010101', '71010102', '71010103', '71010104', '71010105',
+    '71020101', '71020102', '71020103', '71020104', '71020105',
+    '71040101', '71040102', '71040103', '71040104', '71040105',
+    '95000101', '95000102', '95000103', '95000104', '95000105',
+    # CoW T2-T5 (S10 Dream Wraith)
+    '95040102', '95040103', '95040104', '95040105',
+    # CoW T3-T5 (S12 Thranothor, S16 The Crumblier)
+    '95060103', '95060104', '95060105',
+    '95100103', '95100104', '95100105',
+    # CoW T5 only (25 seasons: S07, S09, S11, S13-S15, S17-S35)
+    '95010105', '95030105', '95050105', '95070105', '95080105',
+    '95090105', '95110105', '95120105', '95130105', '95140105',
+    '95150105', '95160105', '95170105', '95180105', '95190105',
+    '95200105', '95210105', '95220105', '95230105', '95240105',
+    '95250105', '95260105', '95270105', '95280105', '95290105',
+    # Non-CoW GL confirmed preemptive boss without JP mission ID collision (Tel-Fulsanis)
+    '9960101',
+})
 
 
 def ensure_mission_phase_defaults(bundle):
-    """Populate missing F_MISSION_PHASE_MST fields on every an6TB4WS row via setdefault."""
+    """Populate missing F_MISSION_PHASE_MST fields and verified preemptive flags on an6TB4WS."""
     if not isinstance(bundle, dict):
         return bundle
     rows = bundle.get('an6TB4WS')
@@ -351,6 +377,9 @@ def ensure_mission_phase_defaults(bundle):
                 for key, val in _MISSION_PHASE_DEFAULTS.items():
                     if key not in row or row[key] is None:
                         row[key] = val
+                if (str(row.get('qo3PECw6') or '') in _PREEMPTIVE_MISSION_IDS
+                        and str(row.get('gou39JeI') or '2') == '2'):
+                    row['4K8t5dVh'] = '1'
     return bundle
 
 

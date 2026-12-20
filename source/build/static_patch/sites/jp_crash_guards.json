@@ -278,5 +278,11 @@
     "handler": "crash_guard_uul_update_user_unit_info",
     "symbol": "_ZN10UnitUIList18updateUserUnitInfoEv",
     "kind": "replace"
+  },
+  {
+    "handler": "crash_guard_gacha_pay_detail_anime_vec",
+    "offset": "0x1ad2f44",
+    "kind": "replace",
+    "expect": "0xb9400101"
   }
 ]

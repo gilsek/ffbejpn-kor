@@ -410,8 +410,11 @@ int exvkr_h_battle_speed_exit(exvkr_ctx *c) {
   return 0;
 }
 
+__attribute__((weak)) void exvkr_morale_on_wave_switch(void) {}
+
 int exvkr_h_battle_speed_wave_progress(exvkr_ctx *c) {
   g_in_wave_switch = 1;
+  exvkr_morale_on_wave_switch();
   exvkr_call_orig(c, battle_speed_wave_progress);
   g_in_wave_switch = 0;
   return 1;

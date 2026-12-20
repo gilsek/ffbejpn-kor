@@ -585,7 +585,8 @@ def test_morale_stats_hooks_and_accessor():
     dtor = _fn_body(mor, 'int exvkr_h_morale_scene_dtor')
     assert dtor.index('g_cow_snap_valid = 1') < dtor.index('g_morale_active = 0')
     assert 'g_cow_snap_final_morale = g_morale_pending' in dtor
-    assert 'p_bmgr_now_turn' in dtor  # turns backup
+    assert 'p_bmgr_turn_cnt' in dtor  # turns backup
+    assert '_ZN13BattleManager10getTurnCntEv' in mor
     accessor = _fn_body(mor, 'int exvkr_cow_battle_stats_snapshot')
     assert 'g_cow_snap_valid ?' in accessor
     init = _fn_body(mor, 'int exvkr_h_morale_battle_init')

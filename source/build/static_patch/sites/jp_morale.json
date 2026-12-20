@@ -157,5 +157,10 @@
     "offset": "0x1331bd0",
     "kind": "attach",
     "expect": "0x912e63e0"
+  },
+  {
+    "handler": "morale_ability_is_use_enable",
+    "symbol": "_ZN22BattleAbilityMenuScene11isUseEnableEP9SkillDataRi",
+    "kind": "replace"
   }
 ]

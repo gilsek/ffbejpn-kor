@@ -1454,6 +1454,154 @@ int main(void) {
     check_int("gambit inactive general dmg", (int)(d = 777), 777);
   }
 
+  // GL Grandis (op 1014) limited skill table, multicast block logic, and AoE/W-cast use tracking.
+  {
+    size_t i, n = sizeof(MORALE_LIMITED_SKILLS) / sizeof(MORALE_LIMITED_SKILLS[0]);
+    morale_use_slot slots[8];
+    int unit_a = 1, unit_b = 2;
+    int used = 0, lim = 0;
+
+    check_int("limited skills count 320", (int)n, 320);
+    for (i = 1; i < n; i++) {
+      if (MORALE_LIMITED_SKILLS[i - 1].skill_id >= MORALE_LIMITED_SKILLS[i].skill_id) {
+        printf("FAIL MORALE_LIMITED_SKILLS not strictly sorted at %u\n", (unsigned)i);
+        g_fail++;
+        break;
+      }
+    }
+    check_int("limited lookup 908609 (1014-only)", morale_limited_skill_limit(908609u), 1);
+    check_int("limited lookup 917062 (enemy AoE)", morale_limited_skill_limit(917062u), 1);
+    check_int("limited lookup 917872", morale_limited_skill_limit(917872u), 1);
+    check_int("limited lookup 913425 (limit=2)", morale_limited_skill_limit(913425u), 2);
+    check_int("limited lookup 913706 (limit=3)", morale_limited_skill_limit(913706u), 3);
+    check_int("limited lookup non-limited", morale_limited_skill_limit(100001u), 0);
+
+    check_int("blocked non-limited", morale_limited_skill_is_blocked(0, 5, 5), 0);
+    check_int("blocked limit=1 used=0 q=0", morale_limited_skill_is_blocked(1, 0, 0), 0);
+    check_int("blocked limit=1 used=0 q=1", morale_limited_skill_is_blocked(1, 0, 1), 1);
+    check_int("blocked limit=2 used=1 q=0", morale_limited_skill_is_blocked(2, 1, 0), 0);
+    check_int("blocked limit=2 used=1 q=1", morale_limited_skill_is_blocked(2, 1, 1), 1);
+    check_int("blocked limit=3 used=1 q=1", morale_limited_skill_is_blocked(3, 1, 1), 0);
+    check_int("blocked limit=3 used=1 q=2", morale_limited_skill_is_blocked(3, 1, 2), 1);
+
+    check_int("record target_idx 0", morale_use_count_should_record(0), 1);
+    check_int("skip target_idx 1", morale_use_count_should_record(1), 0);
+    check_int("skip target_idx -1", morale_use_count_should_record(-1), 0);
+
+    memset(slots, 0, sizeof slots);
+    // 917062 enemy AoE (3 enemies, limit=1): target_idx=0 locks immediately, 1 & 2 ignored.
+    check_int("917062 idx0 locks", morale_use_record(slots, 8, &unit_a, 917062, 1, 0, &used, &lim), 1);
+    check_int("917062 used=1", used, 1);
+    check_int("917062 lim=1", lim, 1);
+    check_int("917062 idx1 skipped", morale_use_record(slots, 8, &unit_a, 917062, 1, 1, &used, &lim), 0);
+    check_int("917062 idx2 skipped", morale_use_record(slots, 8, &unit_a, 917062, 1, 2, &used, &lim), 0);
+    check_int("917062 total used still 1", morale_use_get(slots, 8, &unit_a, 917062), 1);
+    check_int("917062 other unit still 0", morale_use_get(slots, 8, &unit_b, 917062), 0);
+
+    // W-cast limit=2 AoE skill: cast 1 (idx 0,1,2) -> used=1; cast 2 (idx 0,1,2) -> used=2 & lock.
+    check_int("wcast1 idx0 no lock", morale_use_record(slots, 8, &unit_a, 913425, 2, 0, &used, &lim), 0);
+    check_int("wcast1 idx1 skip", morale_use_record(slots, 8, &unit_a, 913425, 2, 1, &used, &lim), 0);
+    check_int("wcast1 idx2 skip", morale_use_record(slots, 8, &unit_a, 913425, 2, 2, &used, &lim), 0);
+    check_int("wcast1 used=1", morale_use_get(slots, 8, &unit_a, 913425), 1);
+    check_int("wcast2 idx0 locks", morale_use_record(slots, 8, &unit_a, 913425, 2, 0, &used, &lim), 1);
+    check_int("wcast2 idx1 skip", morale_use_record(slots, 8, &unit_a, 913425, 2, 1, &used, &lim), 0);
+    check_int("wcast2 used=2", morale_use_get(slots, 8, &unit_a, 913425), 2);
+
+    // Grandis op 1014 alias canonicalization (all 10 aliases -> param_skill_id).
+    {
+      uint32_t k918109 = morale_limited_skill_key(918109u);
+      uint32_t k918111 = morale_limited_skill_key(918111u);
+      uint32_t k918609 = morale_limited_skill_key(918609u);
+      int lim_918109 = morale_limited_skill_limit(918109u);
+      int lim_918111 = morale_limited_skill_limit(918111u);
+      int used_alias;
+
+      check_int("alias 915812->915793", (int)morale_limited_skill_key(915812u), 915793);
+      check_int("alias 917753->917737", (int)morale_limited_skill_key(917753u), 917737);
+      check_int("alias 917755->917737", (int)morale_limited_skill_key(917755u), 917737);
+      check_int("alias 918109->918107", (int)k918109, 918107);
+      check_int("alias 918111->918107", (int)k918111, 918107);
+      check_int("alias 918113->918107", (int)morale_limited_skill_key(918113u), 918107);
+      check_int("alias 918115->918107", (int)morale_limited_skill_key(918115u), 918107);
+      check_int("alias 918289->918286", (int)morale_limited_skill_key(918289u), 918286);
+      check_int("alias 918609->908609", (int)k918609, 908609);
+      check_int("alias 950337->950338", (int)morale_limited_skill_key(950337u), 950338);
+      check_int("alias canonical passthrough", (int)morale_limited_skill_key(918107u), 918107);
+      check_int("alias limit 918109 == 2", lim_918109, 2);
+      check_int("alias limit 918111 == 2", lim_918111, 2);
+      check_int("alias limit 918609 == 1", morale_limited_skill_limit(918609u), 1);
+
+      // 918109 (-> 918107, limit=2) used once: queuing 918111 (-> 918107) once is allowed, twice is blocked.
+      memset(slots, 0, sizeof slots);
+      check_int("918109 cast1 no lock", morale_use_record(slots, 8, &unit_a, (int)k918109, lim_918109, 0, &used, &lim), 0);
+      used_alias = morale_use_get(slots, 8, &unit_a, (int)k918111);
+      check_int("918111 sees shared used=1", used_alias, 1);
+      check_int("918111 queue 1 allowed", morale_limited_skill_is_blocked(lim_918111, used_alias, 0), 0);
+      check_int("918111 queue 2 blocked", morale_limited_skill_is_blocked(lim_918111, used_alias, 1), 1);
+      check_int("918111 cast2 locks group", morale_use_record(slots, 8, &unit_a, (int)k918111, lim_918111, 0, &used, &lim), 1);
+      check_int("918107 group used=2", morale_use_get(slots, 8, &unit_a, 918107), 2);
+
+      // 918609 (-> 908609, limit=1) used once blocks 908609 immediately.
+      check_int("918609 cast1 locks group", morale_use_record(slots, 8, &unit_a, (int)k918609, 1, 0, &used, &lim), 1);
+      check_int("908609 blocked after 918609",
+                morale_limited_skill_is_blocked(morale_limited_skill_limit(908609u),
+                                                morale_use_get(slots, 8, &unit_a, (int)morale_limited_skill_key(908609u)), 0),
+                1);
+    }
+  }
+
+  // #8: In-battle rule caster allowance & pull delta for enemy actions (side==1 type 2/3 are [양측];
+  // 101101..101105 = type=2, side=0, cond_cnt=1, cond_first=19 stone resist are [플레이어] only).
+  {
+    check_int("rule (1,0) player +", morale_rule_delta(1, 0, 0, 0, 30, 1), 30);
+    check_int("rule (1,0) enemy -", morale_rule_delta(1, 0, 0, 0, 30, 0), -30);
+    check_int("rule (2,1) player +", morale_rule_delta(2, 1, 4, 95, 20, 1), 20);
+    check_int("rule (2,1) enemy -", morale_rule_delta(2, 1, 4, 95, 20, 0), -20);
+    check_int("rule (3,1) player +", morale_rule_delta(3, 1, 8, 12, 45, 1), 45);
+    check_int("rule (3,1) enemy -", morale_rule_delta(3, 1, 8, 12, 45, 0), -45);
+    check_int("rule (4,1) player +", morale_rule_delta(4, 1, 0, 0, 14, 1), 14);
+    check_int("rule (4,1) enemy skip", morale_rule_delta(4, 1, 0, 0, 14, 0), 0);
+    check_int("rule (2,2) player +", morale_rule_delta(2, 2, 1, 14, 16, 1), 16);
+    check_int("rule (2,2) enemy skip", morale_rule_delta(2, 2, 1, 14, 16, 0), 0);
+    check_int("rule (3,2) player +", morale_rule_delta(3, 2, 1, 2, 28, 1), 28);
+    check_int("rule (3,2) enemy skip", morale_rule_delta(3, 2, 1, 2, 28, 0), 0);
+    check_int("rule (5,1) enemy -", morale_rule_delta(5, 1, 0, 0, 300, 0), -300);
+    check_int("rule 101101 allows player", morale_rule_allows_caster(2, 0, 1, 19, 1), 1);
+    check_int("rule 101101 blocks enemy", morale_rule_allows_caster(2, 0, 1, 19, 0), 0);
+    check_int("rule 101101 player +", morale_rule_delta(2, 0, 1, 19, 4, 1), 4);
+    check_int("rule 101101 enemy skip", morale_rule_delta(2, 0, 1, 19, 4, 0), 0);
+    check_int("rule (2,0) all-ailment enemy -", morale_rule_delta(2, 0, 8, 12, 2, 0), -2);
+    {
+      int ri;
+      for (ri = 80; ri <= 84; ri++) {
+        const morale_in_rule *rr = &kMoraleInRules[ri];
+        uint16_t cf = rr->cond_cnt > 0 ? kMoraleRuleConds[rr->cond_off] : 0;
+        check_int("kMoraleInRules[80..84] enemy skip",
+                  morale_rule_allows_caster(rr->type, rr->side, rr->cond_cnt, cf, 0), 0);
+        check_int("kMoraleInRules[80..84] player allow",
+                  morale_rule_allows_caster(rr->type, rr->side, rr->cond_cnt, cf, 1), 1);
+      }
+    }
+  }
+
+  // #8: 0.5s (30-frame) tug-of-war bar ease-out interpolation boundary tests.
+  {
+    int done = -1;
+    check_int("anim tick=0 -> from", morale_bar_anim_value(10000, 12000, 0, 30, &done), 10000);
+    check_int("anim tick=0 done=0", done, 0);
+    // t=0.5 -> ease-out cubic = 1 - 0.5^3 = 0.875 -> 10000 + 2000 * 0.875 = 11750.
+    check_int("anim tick=15 push", morale_bar_anim_value(10000, 12000, 15, 30, &done), 11750);
+    check_int("anim tick=15 done=0", done, 0);
+    check_int("anim tick=15 pull", morale_bar_anim_value(10000, 8000, 15, 30, &done), 8250);
+    check_int("anim tick=15 pull done=0", done, 0);
+    check_int("anim tick=dur -> to", morale_bar_anim_value(10000, 12000, 30, 30, &done), 12000);
+    check_int("anim tick=dur done=1", done, 1);
+    check_int("anim from==to -> to", morale_bar_anim_value(10000, 10000, 5, 30, &done), 10000);
+    check_int("anim from==to done=1", done, 1);
+    check_int("anim dur=0 snap", morale_bar_anim_value(10000, 12000, 0, 0, &done), 12000);
+    check_int("anim dur=0 done=1", done, 1);
+  }
+
   if (g_fail == 0)
     printf("PASS: all morale logic / dispatch / CoW Phase 0+3+4+Fix3 checks (%d active + %d passive = %d GL opcodes)\n",
            active, passive, active + passive);

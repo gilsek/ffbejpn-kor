@@ -450,6 +450,57 @@ class JpBattleSourceTests(unittest.TestCase):
                     self.assertEqual(part.get('w04FtZqB'), '0:12')
                 self.assertTrue(jbs._passes(bundle, mid))
 
+    def test_preemptive_mission_whitelist_4k8t5dvh(self):
+        # S01 served remap (98000018..22) is whitelisted; colliding JP Behemoth IDs (71000101..05) stay '0'.
+        for mid in ('98000018', '98000019', '98000020', '98000021', '98000022'):
+            with self.subTest(s01_preemptive=mid):
+                b = bc.assemble(mid)
+                self.assertIsNotNone(b)
+                phases = b.get('an6TB4WS') or []
+                self.assertTrue(phases)
+                self.assertTrue(all(str(r.get('4K8t5dVh')) == '1' for r in phases))
+
+        for mid in ('71000101', '71000102', '71000103', '71000104', '71000105'):
+            with self.subTest(jp_behemoth_protected=mid):
+                b = bc.assemble(mid)
+                self.assertIsNotNone(b)
+                phases = b.get('an6TB4WS') or []
+                self.assertTrue(phases)
+                self.assertTrue(all(str(r.get('4K8t5dVh')) == '0' for r in phases))
+
+        # S04 and S08 are excluded across all tiers.
+        for mid in ('71030101', '71030102', '71030103', '71030104', '71030105',
+                    '95020101', '95020102', '95020103', '95020104', '95020105'):
+            with self.subTest(excluded_cow=mid):
+                b = bc.assemble(mid)
+                self.assertIsNotNone(b)
+                phases = b.get('an6TB4WS') or []
+                self.assertTrue(phases)
+                self.assertTrue(all(str(r.get('4K8t5dVh')) == '0' for r in phases))
+
+        # Tier boundaries: S10 (T2-T5), S12 (T3-T5), S24 (T5 only); JP 9470101 protected, GL 9960101 preemptive.
+        for mid, want in (
+            ('95040101', '0'), ('95040102', '1'),
+            ('95060102', '0'), ('95060103', '1'),
+            ('95180104', '0'), ('95180105', '1'),
+            ('9470101', '0'), ('9960101', '1'),
+            ('8980102', '0'), ('9250101', '0'),
+        ):
+            with self.subTest(mission=mid, want=want):
+                b = bc.assemble(mid)
+                self.assertIsNotNone(b)
+                phases = b.get('an6TB4WS') or []
+                self.assertTrue(phases)
+                self.assertTrue(all(str(r.get('4K8t5dVh')) == want for r in phases))
+
+        # S35 T5 (95290105): all 3 synthesized combat waves must be preemptive.
+        b_s35 = bc.assemble('95290105')
+        self.assertIsNotNone(b_s35)
+        phases_s35 = b_s35.get('an6TB4WS') or []
+        self.assertEqual(len(phases_s35), 3)
+        self.assertTrue(all(str(r.get('gou39JeI')) == '2' for r in phases_s35))
+        self.assertTrue(all(str(r.get('4K8t5dVh')) == '1' for r in phases_s35))
+
 
 if __name__ == '__main__':
     unittest.main()

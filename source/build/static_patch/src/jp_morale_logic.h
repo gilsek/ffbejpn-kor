@@ -781,6 +781,48 @@ static inline int morale_turn_finalize_pending(int cur_morale, int pending_moral
   return is_enemy_party ? pending_morale : cur_morale;
 }
 
+// F_MORALE_IN_BATTLE_RULE_MST side semantics (verified across all 205 rows):
+//   side==0 -> [양측] (types 1..4), EXCEPT 101101..101105 (MST_MORALE_IN_BATTLE_RULE_11,
+//              type=2, cond_cnt=1, cond_first=19 stone resist), which is [플레이어] only.
+//   side==1 -> [양측] for types 2 (102801..102805) and 3 (100101301);
+//              [플레이어] for type 4 (weakness hit, 100201..); [적] for type 5 (KO, 100101..)
+//   side==2 -> [플레이어] only (types 2/3)
+static inline int morale_rule_allows_caster(uint8_t rtype, uint8_t side, uint8_t cond_cnt, uint16_t cond_first,
+                                            int caster_is_player) {
+  if (side == 2 && !caster_is_player) return 0;
+  if (rtype == 4 && side == 1 && !caster_is_player) return 0;
+  // 101101..101105: the only (type=2, side=0) rules with a single condition buffId 19 (stone resist).
+  if (rtype == 2 && side == 0 && cond_cnt == 1 && cond_first == 19 && !caster_is_player) return 0;
+  return 1;
+}
+
+static inline int morale_rule_delta(uint8_t rtype, uint8_t side, uint8_t cond_cnt, uint16_t cond_first,
+                                    int16_t value, int caster_is_player) {
+  if (!morale_rule_allows_caster(rtype, side, cond_cnt, cond_first, caster_is_player)) return 0;
+  return caster_is_player ? (int)value : -(int)value;
+}
+
+// Ease-out cubic interpolation for the 0.5s (30-frame @60fps) tug-of-war bar transition.
+#define MORALE_BAR_ANIM_FRAMES 30
+
+static inline int morale_bar_anim_value(int from, int to, int tick, int dur, int *out_done) {
+  float t, inv, e, dv;
+  if (dur <= 0 || from == to || tick >= dur) {
+    if (out_done) *out_done = 1;
+    return to;
+  }
+  if (tick <= 0) {
+    if (out_done) *out_done = 0;
+    return from;
+  }
+  t = (float)tick / (float)dur;
+  inv = 1.0f - t;
+  e = 1.0f - inv * inv * inv;
+  dv = (float)(to - from) * e;
+  if (out_done) *out_done = 0;
+  return from + (int)(dv >= 0.0f ? dv + 0.5f : dv - 0.5f);
+}
+
 // End buff arrows. State per side: 0 = hidden, 1 = up arrow, 2 = down arrow.
 // pct is player morale pct (0..200; 100 = neutral). trigger_gauge is the extra
 // trigger margin beyond the 5-point passive-bonus step hysteresis.
@@ -1732,4 +1774,61 @@ static inline void morale_gambit_on_turn_advance(morale_gambit_state *st) {
       slot->triggered_this_turn = 0;
     }
   }
+}
+
+// Per-battle GL Grandis (op 1014) use-limit tracking.
+// Verified in JP 11.0.0 BattleUnit::procSkill (0x134c218/0x134c244/0x134cd1c): w7 is the
+// target loop index (0..getTargetCnt()-1), while autoSkill/nvxSkill pass w7=0. Counting only
+// target_idx==0 records AoE/self/all-ally skills exactly once per cast and still records each
+// separate cast of a W-casted limit>=2 skill.
+typedef struct {
+  void *unit;
+  int skill_id;
+  int used;
+  int limit;
+} morale_use_slot;
+
+static inline int morale_use_count_should_record(int target_idx) {
+  return target_idx == 0;
+}
+
+static inline int morale_limited_skill_is_blocked(int limit, int used, int queued) {
+  return (limit > 0 && used + queued >= limit) ? 1 : 0;
+}
+
+static inline int morale_use_get(const morale_use_slot *slots, int max_slots, const void *unit, int skill_id) {
+  int i;
+  if (!slots || max_slots <= 0 || skill_id <= 0) return 0;
+  for (i = 0; i < max_slots; i++) {
+    if (slots[i].unit == unit && slots[i].skill_id == skill_id) return slots[i].used;
+  }
+  return 0;
+}
+
+// Returns 1 when the skill reached its limit after recording and should be locked.
+static inline int morale_use_record(morale_use_slot *slots, int max_slots, void *unit, int skill_id, int limit,
+                                    int target_idx, int *out_used, int *out_limit) {
+  int i, slot = -1;
+  if (out_used) *out_used = 0;
+  if (out_limit) *out_limit = 0;
+  if (!slots || max_slots <= 0 || skill_id <= 0 || !morale_use_count_should_record(target_idx)) return 0;
+  if (limit <= 0) limit = 1;
+  for (i = 0; i < max_slots; i++) {
+    if (slots[i].unit == unit && slots[i].skill_id == skill_id) {
+      slot = i;
+      break;
+    }
+    if (slot < 0 && !slots[i].unit) slot = i;
+  }
+  if (slot < 0) return 0;
+  if (!slots[slot].unit) {
+    slots[slot].unit = unit;
+    slots[slot].skill_id = skill_id;
+    slots[slot].used = 0;
+    slots[slot].limit = limit;
+  }
+  slots[slot].used++;
+  if (out_used) *out_used = slots[slot].used;
+  if (out_limit) *out_limit = slots[slot].limit;
+  return (slots[slot].used >= slots[slot].limit) ? 1 : 0;
 }

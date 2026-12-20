@@ -273,7 +273,9 @@ def test_r7u41_pulse_sites_fingerprint_and_createbody_exclusion():
     assert parade.index('lr == 0x1e0f054') < parade.index('g_cow_dvr_active')
     assert 'g_cow_template_pulse_depth > 0' in parade
     assert 'g_cow_depart_started' in parade
-    assert 'g_cow_screen4_beast_active' not in parade
+    assert parade.count('g_cow_screen4_beast_active') == 1
+    assert 'if (g_cow_screen4_beast_active && lr == COW_LR_IS_CUR_DECK_UNIT && (g_cow_dvr_active || cow_deck16_gate() == 0))' in parade
+    assert parade.index('lr == 0x1e0f054') < parade.index('COW_LR_IS_CUR_DECK_UNIT')
     link = src.split('int exvkr_h_cow_dvr_link_info(exvkr_ctx *c)', 1)[1].split('\n}', 1)[0]
     assert 'int gate_dvr = g_cow_dvr_active != 0;' in link
     assert 'int gate_latch = g_cow_depart_started != 0;' in link
