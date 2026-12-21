@@ -18,7 +18,7 @@ DEX_TO_SMALI = ROOT / 'build/android_runtime/tools/DexToSmali.java'
 RUNTIME_CLASSES = ('DataUpdates.java', 'CowCpkSeed.java', 'DataPack.java', 'PackOrder.java',
                    'DataDownloadActivity.java', 'DataDownloadService.java',
                    'UpdateProvider.java', 'AccountManagerActivity.java', 'RestartActivity.java')
-RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 259, '0.2.7-hotfix2'
+RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 260, '0.2.7-hotfix3'
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy_jp_frida as FRIDA  # noqa: E402

@@ -439,7 +439,9 @@ def test_ios_core_profile_cave_fits():
     assert any(s['handler'] == 'crash_guard_shop_exchange_currency_item' for s in sites)
     assert any(s['handler'] == 'crash_guard_shop_exchange_currency_layout' for s in sites)
     for handler in ('crash_guard_battle_bg_sprite_tex', 'crash_guard_ss_cell_add_texture',
-                    'crash_guard_battle_bg_effect_tex', 'crash_guard_battle_bg_set_tex'):
+                    'crash_guard_battle_bg_effect_tex', 'crash_guard_battle_bg_set_tex',
+                    'crash_guard_parse_list_strtok_null',
+                    'crash_guard_aimst_get_act_term_list_short'):
         assert any(s['handler'] == handler for s in sites), f'{handler} missing from iOS core sites'
     assert len(sites) >= 87
     _, cave_src = pib.cave_source(sites)
@@ -562,4 +564,93 @@ def test_mail_and_treasure_chest_guards_match_android_and_ios():
         assert entry['status'] == 'verified'
         assert entry['ios_va'] == va
         assert entry['ios_expect'] == '0xa9be4ff4'
+
+
+def test_parse_list_strtok_null_guard_matches_android_and_ios():
+    data = _libgame()
+    elf, segs = _segments(data)
+    binary = _ios_binary()
+    raw = binary.read_bytes() if binary.exists() else None
+    c_text = (SRC / 'jp_crash_guards.c').read_text(encoding='utf-8')
+    found = {site['handler']: site for _, site in _sites()}
+
+    site = found['crash_guard_parse_list_strtok_null']
+    assert site['kind'] == 'replace'
+    assert int(site['offset'], 16) == 0x159a314
+    assert int(site['expect'], 16) == 0xaa0003e1
+
+    assert _plt_call_symbol(elf, data, _bl_target(_read_word(data, segs, 0x159a310), 0x159a310)) == 'strtok'
+    assert _read_word(data, segs, 0x159a314) == 0xaa0003e1
+    assert _read_word(data, segs, 0x159a388) == 0xb4000400  # cbz x0, #0x159a408
+    assert _read_word(data, segs, 0x159a408) == 0x394083e8  # ldrb w8, [sp, #0x20]
+
+    if raw is not None:
+        assert _bl_target(struct.unpack_from('<I', raw, 0x680168)[0], 0x100000000 + 0x680168) == 0x100f47520
+        assert struct.unpack_from('<I', raw, 0x68016c)[0] == 0xaa0003e1
+        assert struct.unpack_from('<I', raw, 0x68028c)[0] == 0xb4000880  # cbz x0, #0x10068039c
+        assert struct.unpack_from('<I', raw, 0x68039c)[0] == 0x39c0dfe8  # ldrsb w8, [sp, #0x37]
+
+    assert 'exvkr_h_crash_guard_parse_list_strtok_null' in c_text
+    assert '0x0159a408ULL' in c_text
+    assert '0x0068039cULL' in c_text
+
+    addr_map = json.loads(IOS_MAP.read_text(encoding='utf-8'))
+    entry = {x['label']: x for x in addr_map['in_func_offsets']}[
+        'site:jp_crash_guards.json:crash_guard_parse_list_strtok_null'
+    ]
+    assert entry['status'] == 'verified'
+    assert entry['ios_va'] == '0x10068016c'
+    assert entry['ios_expect'] == '0xaa0003e1'
+
+
+def test_aimst_get_act_term_list_short_guard_matches_android_and_ios():
+    data = _libgame()
+    elf, segs = _segments(data)
+    dynsym = {s.name: s['st_value'] for s in elf.get_section_by_name('.dynsym').iter_symbols()
+              if s['st_value'] and s['st_info']['type'] == 'STT_FUNC'}
+    binary = _ios_binary()
+    raw = binary.read_bytes() if binary.exists() else None
+    c_text = (SRC / 'jp_crash_guards.c').read_text(encoding='utf-8')
+    found = {site['handler']: site for _, site in _sites()}
+
+    site = found['crash_guard_aimst_get_act_term_list_short']
+    assert site['kind'] == 'replace'
+    assert int(site['offset'], 16) == 0x1c628e8
+    assert int(site['expect'], 16) == 0xf94027e1
+
+    assert dynsym['_ZN5AIMst14getActTermListEv'] == 0x1c627e0
+    assert _plt_call_symbol(elf, data, _bl_target(_read_word(data, segs, 0x1c628b4), 0x1c628b4)) == '_ZN6AITermC1Ev'
+    assert _plt_call_symbol(elf, data, _bl_target(_read_word(data, segs, 0x1d8e128), 0x1d8e128)) == \
+        '_ZN7cocos2d3Ref11autoreleaseEv'
+    assert _plt_call_symbol(elf, data, _bl_target(_read_word(data, segs, 0x1c628d4), 0x1c628d4)) == \
+        '_ZN11CommonUtils9parseListERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEES8_'
+    assert _read_word(data, segs, 0x1c628e8) == 0xf94027e1  # ldr x1, [sp, #0x48]
+    assert _read_word(data, segs, 0x1c62914) == 0x91006101  # add x1, x8, #0x18
+    assert _read_word(data, segs, 0x1c62948) == 0xf94027f5  # ldr x21, [sp, #0x48]
+    assert _read_word(data, segs, 0x1c6294c) == 0xb4fffa15  # cbz x21, #0x1c6288c
+    assert _read_word(data, segs, 0x1c6288c) == 0xa94623f5  # ldp x21, x8, [sp, #0x60]
+
+    if raw is not None:
+        assert struct.unpack_from('<I', raw, 0x19e0cc)[0] == 0xd10343ff  # sub sp, sp, #0xd0
+        assert _bl_target(struct.unpack_from('<I', raw, 0x19e16c)[0], 0x10019e16c) == 0x10074a98c
+        assert _bl_target(struct.unpack_from('<I', raw, 0x74a93c)[0], 0x10074a93c) == 0x100d537e8
+        assert _bl_target(struct.unpack_from('<I', raw, 0x19e18c)[0], 0x10019e18c) == 0x1006800cc
+        assert struct.unpack_from('<I', raw, 0x19e1a0)[0] == 0xf9402be8  # ldr x8, [sp, #0x50]
+        assert struct.unpack_from('<I', raw, 0x19e1ec)[0] == 0x39c0bd09  # ldrsb w9, [x8, #0x2f]
+        assert struct.unpack_from('<I', raw, 0x19e23c)[0] == 0xf9001ff8  # str x24, [sp, #0x38]
+        assert _bl_target(struct.unpack_from('<I', raw, 0x19e244)[0], 0x10019e244) == 0x100005e68
+        assert struct.unpack_from('<I', raw, 0x19e248)[0] == 0x910006f7  # add x23, x23, #1
+
+    for tok in ('exvkr_h_crash_guard_aimst_get_act_term_list_short',
+                '0x50u', '0x48u', '0x0019e23cULL', '0x0019e248ULL',
+                '0x01c62948ULL', '0x01c6288cULL', '0x30u'):
+        assert tok in c_text, f'missing {tok} in jp_crash_guards.c'
+
+    addr_map = json.loads(IOS_MAP.read_text(encoding='utf-8'))
+    entry = {x['label']: x for x in addr_map['in_func_offsets']}[
+        'site:jp_crash_guards.json:crash_guard_aimst_get_act_term_list_short'
+    ]
+    assert entry['status'] == 'verified'
+    assert entry['ios_va'] == '0x10019e1a0'
+    assert entry['ios_expect'] == '0xf9402be8'
 

@@ -407,11 +407,11 @@ class JpBattleSourceTests(unittest.TestCase):
         cases = (
             # mid, wave monster IDs, expected cNzS27x6 by monster ID, expected wave HP at tier start level
             ('95290103', ('900011403', '900011424'),
-             {'900011403': '1', '900011424': '1'}, 279_840_000),
+             {'900011403': '1', '900011424': '1'}, 42_240_000),
             ('95290104', ('900011404', '900011425'),
-             {'900011404': '0', '900011425': '0'}, 636_000_000),
+             {'900011404': '0', '900011425': '0'}, 96_000_000),
             ('95290105', ('900011405', '900011406', '900011407'),
-             {'900011405': '1', '900011406': '0', '900011407': '1'}, 1_272_000_000),
+             {'900011405': '1', '900011406': '0', '900011407': '1'}, 192_000_000),
         )
         for mid, monsters, c_nz, want_hp in cases:
             with self.subTest(mid=mid):
@@ -500,6 +500,203 @@ class JpBattleSourceTests(unittest.TestCase):
         self.assertEqual(len(phases_s35), 3)
         self.assertTrue(all(str(r.get('gou39JeI')) == '2' for r in phases_s35))
         self.assertTrue(all(str(r.get('4K8t5dVh')) == '1' for r in phases_s35))
+
+    def test_cow_lv99_no_double_hp_scaling_all_seasons_and_s3_kyros(self):
+        import ffbe_state
+
+        class _Player:
+            def __init__(self, data):
+                self.data = data
+
+        # All 35 seasons return pure base Lv.99 HP (no pre-multiplied gambit factor).
+        expected_base = {1: 815_124_072, 3: 1_100_000_000, 12: 1_000_000_000}
+        for s in range(1, 36):
+            hp99, _def99, _atk99 = jbs._cow_lv99_targets(s)
+            self.assertEqual(hp99, expected_base.get(s, 800_000_000), f'season {s}')
+
+        # Every season gets gambit HP 1000 (+75%) + 1001 (+150%) = +225% applied exactly once.
+        old_player = getattr(ffbe_state.State, 'player', None)
+        try:
+            for s in range(1, 36):
+                area = '9530' if s == 1 else ('9531' if s == 2 else (str(7100 + s - 1) if s <= 5 else str(9500 + s - 6)))
+                mid = f'{area}0105'
+                sample = {
+                    '1IfDqR4n': [{'uv60hgDW': area}],
+                    'bV34YIJQ': [{'xqartN26': '900099999', 'fh31sk7B': '100000000'}],
+                }
+                ffbe_state.State.player = _Player({
+                    'exvius_tfa': {'active': {'boss_level': 99, 'mission_id': mid, 'season': s}},
+                    'cow_tfa_gambit_ids': [],
+                    'cow_tfa_gambit_season': s,
+                    'cow_tfa_gambit_area': area,
+                })
+                base_out = jbs.apply_cow_tier_scaling(sample, {'minimum': 80}, orig_mid=mid, new_mid=mid)
+                base_hp = int(base_out['bV34YIJQ'][0]['fh31sk7B'])
+                self.assertEqual(base_hp, expected_base.get(s, 800_000_000), f'season {s} base')
+
+                ffbe_state.State.player = _Player({
+                    'exvius_tfa': {'active': {'boss_level': 99, 'mission_id': mid, 'season': s}},
+                    'cow_tfa_gambit_ids': [1000, 1001],
+                    'cow_tfa_gambit_season': s,
+                    'cow_tfa_gambit_area': area,
+                })
+                boost_out = jbs.apply_cow_tier_scaling(sample, {'minimum': 80}, orig_mid=mid, new_mid=mid)
+                boost_hp = int(boost_out['bV34YIJQ'][0]['fh31sk7B'])
+                self.assertEqual(boost_hp, base_hp * 325 // 100, f'season {s} boosted')
+
+            # Absolute regression check on real S3 Kyros Lv.99 bundle:
+            # no gambits -> 1,100,000,000; HP gambits 1000+1001 (+225%) -> 3,575,000,000.
+            entry = jbs._raw_event_encounter_entry(bc, '71020105')
+            self.assertIsNotNone(entry)
+            ffbe_state.State.player = _Player({
+                'exvius_tfa': {'active': {'boss_level': 99, 'mission_id': '71020105', 'season': 3}},
+                'cow_tfa_gambit_ids': [],
+                'cow_tfa_gambit_season': 3,
+                'cow_tfa_gambit_area': '7102',
+            })
+            kyros_base = jbs.apply_cow_tier_scaling(
+                copy.deepcopy(entry['bundle']), entry.get('clash_scale'),
+                orig_mid='71020105', new_mid='71020105',
+            )
+            self.assertEqual(int(kyros_base['bV34YIJQ'][0]['fh31sk7B']), 1_100_000_000)
+
+            ffbe_state.State.player = _Player({
+                'exvius_tfa': {'active': {'boss_level': 99, 'mission_id': '71020105', 'season': 3}},
+                'cow_tfa_gambit_ids': [1000, 1001],
+                'cow_tfa_gambit_season': 3,
+                'cow_tfa_gambit_area': '7102',
+            })
+            kyros_gambit = jbs.apply_cow_tier_scaling(
+                copy.deepcopy(entry['bundle']), entry.get('clash_scale'),
+                orig_mid='71020105', new_mid='71020105',
+            )
+            self.assertEqual(int(kyros_gambit['bV34YIJQ'][0]['fh31sk7B']), 3_575_000_000)
+        finally:
+            ffbe_state.State.player = old_player
+
+    def test_cow_s3_kyros_actions_and_counter_ai_restoration(self):
+        import tempfile
+        import jp_compat
+
+        expected_indices = {
+            '71020101': ('900011100', 26, 27),
+            '71020102': ('900011101', 32, 33),
+            '71020103': ('900011102', 34, 35),
+            '71020104': ('900011103', 42, 43),
+            '71020105': ('900011104', 43, 44),
+        }
+        old_installed = set(jbs._s3_kyros_ai_installed)
+        try:
+            # Fail-safe: without master injection or bundle['ai'], keep original AiID but fix 4Y2DGP7m.
+            jbs._s3_kyros_ai_installed.clear()
+            for mid, (part_id, phys_idx, mag_idx) in expected_indices.items():
+                entry = jbs._raw_event_encounter_entry(bc, mid)
+                self.assertIsNotNone(entry)
+                scaled = jbs.apply_cow_tier_scaling(
+                    copy.deepcopy(entry['bundle']), entry.get('clash_scale'),
+                    orig_mid=mid, new_mid=mid,
+                )
+                part = scaled['bV34YIJQ'][0]
+                self.assertEqual(part['4Y2DGP7m'], '30,30', mid)
+                self.assertEqual(part['8a6gAwN9'], part_id, mid)
+
+                # Bundle-level ai injection dynamically locates 901074/901075 from Wp39QX52.
+                with_ai = copy.deepcopy(entry['bundle'])
+                with_ai['ai'] = [
+                    {
+                        '8a6gAwN9': part_id, 'w7VR6ypY': '1', 'WhQL5ev9': f'TFA 3: Kyros {mid}',
+                        'B2FW5Qjq': '0:non:non:non@0:non:non:non@0:non:non:non@0:non:non:non@#non:0@non:0@non:0@non:0@non:0@',
+                        'ry3J4UNG': '0', '9Fe2mBtK': 'non', '0wEykBj5': '0', 'J38o4DRA': 'non',
+                        '8vTj4XRb': '0', 'piK07TV4': '2', 'VuUTL8v6': 'random:0',
+                        'z5hB3P01': 'attack@-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,@-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,',
+                        'ixDq7yJ8': '100.00',
+                    },
+                ]
+                out = jbs.apply_cow_tier_scaling(with_ai, entry.get('clash_scale'), orig_mid=mid, new_mid=mid)
+                new_ai = jbs._COW_S3_KYROS_AI_REMAP[part_id]
+                self.assertEqual(out['bV34YIJQ'][0]['4Y2DGP7m'], '30,30')
+                self.assertEqual(out['bV34YIJQ'][0]['8a6gAwN9'], new_ai)
+                injected = [r for r in out['ai'] if str(r.get('8a6gAwN9')) == new_ai]
+                self.assertEqual(len(injected), 4)
+                self.assertIn(f'before_turn_special_attack:1', injected[0]['B2FW5Qjq'])
+                self.assertIn(f'flg_off:19@skill:{phys_idx}@', injected[0]['B2FW5Qjq'])
+                self.assertIn(f'before_turn_attack:1', injected[1]['B2FW5Qjq'])
+                self.assertIn(f'flg_off:19@skill:{phys_idx}@', injected[1]['B2FW5Qjq'])
+                self.assertIn(f'before_turn_magic_attack:1', injected[2]['B2FW5Qjq'])
+                self.assertIn(f'flg_off:20@skill:{mag_idx}@', injected[2]['B2FW5Qjq'])
+                self.assertEqual(injected[3]['w7VR6ypY'], '4')
+
+                # Idempotency check on build_cow_s3_kyros_counter_ai_rows.
+                again = jbs.build_cow_s3_kyros_counter_ai_rows(injected, new_ai, phys_idx, mag_idx)
+                self.assertEqual(len(again), 4)
+
+            # Runtime master injection round-trip against Ver807_PCm9K3no.dat + Ver807_B9K8ULHc.dat.
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                mst = root / 'res' / 'mst'
+                mst.mkdir(parents=True)
+                state_file = root / 'a' / 'b' / 'state.json'
+                state_file.parent.mkdir(parents=True)
+                state_file.write_text('{}', encoding='utf-8')
+
+                ss_lines = []
+                ai_lines = []
+                for mid, (part_id, phys_idx, mag_idx) in expected_indices.items():
+                    entry = jbs._raw_event_encounter_entry(bc, mid)
+                    toks = [str(sk.get('6E5u1xrs')) for sk in entry['bundle']['Wp39QX52']]
+                    self.assertEqual(toks[phys_idx - 1], '901074')
+                    self.assertEqual(toks[mag_idx - 1], '901075')
+                    ss_lines.append(jp_compat._cow_dat_encrypt_row(
+                        {'A5x02C6a': part_id, '7qxLC5hP': ','.join(toks)}, 'p6iXmLh4', True,
+                    ))
+                    ai_lines.append(jp_compat._cow_dat_encrypt_row(
+                        {
+                            '8a6gAwN9': part_id, 'w7VR6ypY': '1', 'WhQL5ev9': f'Kyros {part_id}',
+                            'B2FW5Qjq': '0:non:non:non@0:non:non:non@0:non:non:non@0:non:non:non@#non:0@non:0@non:0@non:0@non:0@',
+                            'ry3J4UNG': '0', '9Fe2mBtK': 'non', '0wEykBj5': '0', 'J38o4DRA': 'non',
+                            '8vTj4XRb': '0', 'piK07TV4': '2', 'VuUTL8v6': 'random:0',
+                            'z5hB3P01': 'turn_end@-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,@-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,',
+                            'ixDq7yJ8': '100.00',
+                        },
+                        'yFr6Kj3P', True,
+                    ))
+                (mst / 'Ver807_B9K8ULHc.dat').write_text('\n'.join(ss_lines) + '\n', encoding='ascii')
+                ai_dat = mst / 'Ver807_PCm9K3no.dat'
+                ai_dat.write_text('\n'.join(ai_lines) + '\n', encoding='ascii')
+
+                class _St:
+                    STATE_FILE = str(state_file)
+
+                class _Srv:
+                    st = _St()
+
+                added = jbs.install_cow_s3_kyros_ai_master(_Srv())
+                self.assertEqual(added, 20)  # 5 tiers * (3 counter rows + 1 cloned base row)
+                self.assertTrue((mst / '.cow_s3_kyros_ai_stamp.json').is_file())
+                # Second call uses stamp fast-path.
+                self.assertEqual(jbs.install_cow_s3_kyros_ai_master(_Srv()), 0)
+
+                decoded = [
+                    jp_compat._cow_dat_decode_row(ln, 'yFr6Kj3P')
+                    for ln in ai_dat.read_text(encoding='ascii').splitlines()
+                ]
+                for mid, (part_id, phys_idx, mag_idx) in expected_indices.items():
+                    new_ai = jbs._COW_S3_KYROS_AI_REMAP[part_id]
+                    rows = [r for r in decoded if str(r.get('8a6gAwN9')) == new_ai]
+                    self.assertEqual(len(rows), 4)
+                    self.assertIn(f'skill:{phys_idx}@', rows[0]['B2FW5Qjq'])
+                    self.assertIn(f'skill:{mag_idx}@', rows[2]['B2FW5Qjq'])
+                    # Once master injection succeeds, apply_cow_tier_scaling switches AiID.
+                    entry = jbs._raw_event_encounter_entry(bc, mid)
+                    out = jbs.apply_cow_tier_scaling(
+                        copy.deepcopy(entry['bundle']), entry.get('clash_scale'),
+                        orig_mid=mid, new_mid=mid,
+                    )
+                    self.assertEqual(out['bV34YIJQ'][0]['8a6gAwN9'], new_ai)
+                    self.assertEqual(out['bV34YIJQ'][0]['4Y2DGP7m'], '30,30')
+        finally:
+            jbs._s3_kyros_ai_installed.clear()
+            jbs._s3_kyros_ai_installed.update(old_installed)
 
 
 if __name__ == '__main__':

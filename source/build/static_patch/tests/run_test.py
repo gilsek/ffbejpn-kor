@@ -17,7 +17,7 @@ TARGET = 'aarch64-linux-android21'
 NDK = Path(os.environ.get('LOCALAPPDATA', str(Path.home() / 'AppData/Local'))) / \
     'Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/bin'
 CLANGXX = NDK / 'clang++.exe'
-DEFAULT_SERIAL = 'adb-HA261BB2-spJg9u._adb-tls-connect._tcp'
+DEFAULT_SERIAL = '127.0.0.1:16416'
 REMOTE = '/data/local/tmp/exvkr_test'
 EXE = 'exvkr_test'
 LIBCXX_REMOTE_NAME = 'libc++_shared.so'
@@ -65,15 +65,23 @@ def adb(serial, *args, check=True):
                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
 
-def pick_serial(wanted):
+def _list_adb_devices():
     out = subprocess.run(['adb', 'devices'], stdout=subprocess.PIPE, text=True, check=True).stdout
-    devices = [line.split('\t')[0] for line in out.splitlines()[1:] if '\tdevice' in line]
+    return [line.split('\t')[0] for line in out.splitlines()[1:] if '\tdevice' in line]
+
+
+def pick_serial(wanted):
+    devices = _list_adb_devices()
     if wanted in devices:
         return wanted
-    if len(devices) == 1:
-        print(f'note: serial {wanted} not attached; using {devices[0]}')
-        return devices[0]
-    sys.exit(f'error: {wanted} not attached (devices: {devices})')
+    if wanted == DEFAULT_SERIAL:
+        subprocess.run(['adb', 'connect', DEFAULT_SERIAL],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
+        devices = _list_adb_devices()
+        if wanted in devices:
+            return wanted
+    print(f'error: {wanted} not attached (devices: {devices})', file=sys.stderr)
+    sys.exit(1)
 
 
 def run_speed_node_test():

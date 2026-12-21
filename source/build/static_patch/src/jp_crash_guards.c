@@ -1479,6 +1479,65 @@ int exvkr_h_crash_guard_gacha_pay_detail_anime_vec(exvkr_ctx *c) {
 }
 
 #ifdef __APPLE__
+#define CG_PARSE_LIST_STRTOK_NULL_SAFE_OFF 0x0068039cULL
+#else
+#define CG_PARSE_LIST_STRTOK_NULL_SAFE_OFF 0x0159a408ULL
+#endif
+
+/* CommonUtils::parseList feeds the first strtok result straight to std::string(const char*). */
+int exvkr_h_crash_guard_parse_list_strtok_null(exvkr_ctx *c) {
+  static unsigned hits;
+  if (c->x[0] != 0) return 0;
+  uintptr_t base = exvkr_base();
+  if (!base) return 0;
+  if (exvkr_should_log(++hits)) {
+    EXVKR_LOG("CRASH_GUARD parse_list_strtok_null skipped NULL first token");
+  }
+  c->x[30] = (uint64_t)(base + CG_PARSE_LIST_STRTOK_NULL_SAFE_OFF);
+  return 1;
+}
+
+#ifdef __APPLE__
+#define CG_AIMST_INNER_SP_OFF      0x50u
+#define CG_AIMST_SKIP_FREE_OFF     0x0019e23cULL
+#define CG_AIMST_SKIP_NEXT_OFF     0x0019e248ULL
+#else
+#define CG_AIMST_INNER_SP_OFF      0x48u
+#define CG_AIMST_SKIP_FREE_OFF     0x01c62948ULL
+#define CG_AIMST_SKIP_NEXT_OFF     0x01c6288cULL
+#endif
+
+/* AIMst::getActTermList copies inner[0] and inner[1] (sizeof(std::string)==0x18)
+ * right after CommonUtils::parseList(elem, ":") without checking inner.size() >= 2.
+ * AITerm::AITerm() already calls Ref::autorelease(), so skipping addObject does not leak. */
+int exvkr_h_crash_guard_aimst_get_act_term_list_short(exvkr_ctx *c) {
+  static unsigned hits;
+  uintptr_t base = exvkr_base();
+  if (!base) return 0;
+  const uintptr_t *vec = (const uintptr_t *)(uintptr_t)(c->sp + CG_AIMST_INNER_SP_OFF);
+  if (!cg_mem_ok(vec, sizeof(uintptr_t) * 2u)) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD aimst_get_act_term_list_short unreadable inner vec=%p",
+                (const void *)vec);
+    }
+    c->x[30] = (uint64_t)(base + CG_AIMST_SKIP_NEXT_OFF);
+    return 1;
+  }
+  uintptr_t begin = vec[0];
+  uintptr_t end = vec[1];
+  if (begin != 0 && end >= begin && (end - begin) >= 0x30u) return 0;
+  if (exvkr_should_log(++hits)) {
+    EXVKR_LOG("CRASH_GUARD aimst_get_act_term_list_short skipped short inner begin=%p end=%p",
+              (void *)begin, (void *)end);
+  }
+  uintptr_t safe_off = (begin != 0 && end < begin)
+      ? CG_AIMST_SKIP_NEXT_OFF
+      : CG_AIMST_SKIP_FREE_OFF;
+  c->x[30] = (uint64_t)(base + safe_off);
+  return 1;
+}
+
+#ifdef __APPLE__
 #define CG_SPRBTN_SPR0_OFF 0x308u
 #define CG_SPRBTN_SPR1_OFF 0x318u
 #define CG_SPRBTN_SPR2_OFF 0x328u

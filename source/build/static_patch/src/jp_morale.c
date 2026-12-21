@@ -530,7 +530,8 @@ static const uint8_t MORALE_POP_MUTED[3] = {178, 190, 205};
 static const uint8_t MORALE_POP_DARK[3] = {10, 16, 28};
 static const uint8_t MORALE_POP_GOLD[3] = {255, 232, 140};
 static const uint8_t MORALE_POP_GAIN[3] = {120, 235, 255};
-static const uint8_t MORALE_TOAST_ENEMY[3] = {255, 130, 100};
+static const uint8_t MORALE_TOAST_ALLY_GAIN[3] = {220, 120, 255};
+static const uint8_t MORALE_TOAST_ENEMY[3] = {255, 100, 90};
 static const uint8_t MORALE_POP_LOSS[3] = {255, 130, 90};
 static const uint8_t MORALE_POP_MISSION_BG[3] = {8, 40, 54};
 static const uint8_t MORALE_POP_MISSION_BORDER[3] = {190, 164, 96};
@@ -592,11 +593,15 @@ static int g_num_enemy_cache[6];
 static int g_num_ally_cache[6];
 
 // Floating morale delta toasts (8-slot ring buffer; zero new symbols/assets).
+// Placed on layer=10 (above units on layer=2 and skill name banner on layer=9, below menu/status windows on 32+).
+#define MORALE_TOAST_LAYER        10
+#define MORALE_TOAST_Z            (MORALE_Z + 100)
 #define MORALE_DELTA_TOAST_MAX    8
-#define MORALE_DELTA_TOAST_LIFE   54
-#define MORALE_DELTA_TOAST_FADE   20
-#define MORALE_DELTA_TOAST_RISE   26.0f
-#define MORALE_DELTA_TOAST_STACK  18.0f
+#define MORALE_DELTA_TOAST_LIFE   84
+#define MORALE_DELTA_TOAST_FADE   24
+#define MORALE_DELTA_TOAST_RISE   40.0f
+#define MORALE_DELTA_TOAST_STACK  28.0f
+#define MORALE_DELTA_TOAST_FONT   28
 
 typedef struct {
   void *node;
@@ -1003,10 +1008,13 @@ static void morale_hud_clear(void) {
   }
   for (i = 0; i < GL_NODE_COUNT; i++) morale_release_node(layer, expected_parent, &g_gl_nodes[i]);
   for (i = 0; i < FB_NODE_COUNT; i++) morale_release_node(layer, expected_parent, &g_fb_nodes[i]);
-  for (i = 0; i < MORALE_DELTA_TOAST_MAX; i++) {
-    morale_release_node(layer, expected_parent, &g_delta_toasts[i].node);
-    g_delta_toasts[i].age = 0;
-    g_delta_toasts[i].side = 0;
+  {
+    void *toast_parent = (layer && p_get_layer) ? p_get_layer(layer, MORALE_TOAST_LAYER) : NULL;
+    for (i = 0; i < MORALE_DELTA_TOAST_MAX; i++) {
+      morale_release_node_layer(layer, MORALE_TOAST_LAYER, toast_parent, &g_delta_toasts[i].node);
+      g_delta_toasts[i].age = 0;
+      g_delta_toasts[i].side = 0;
+    }
   }
   g_delta_toast_next = 0;
   g_hud_scene = NULL;
@@ -2296,28 +2304,38 @@ static void morale_heal_red_dispel(void *unit) {
   }
 }
 
-static void morale_tick_unit_effects(int is_player_turn) {
-  void *alive[MORALE_MAX_UNIT_SLOTS];
-  int nalive = 0, side, k, i;
+static int morale_ptr_in_list(const void *p, void *const *list, int n) {
+  int i;
+  if (!p || !list || n <= 0) return 0;
+  for (i = 0; i < n; i++)
+    if (list[i] == p) return 1;
+  return 0;
+}
+
+static int morale_collect_live_units(void **out, int cap, int include_dead) {
+  int n = 0, side, k;
+  if (!out || cap <= 0) return 0;
   for (side = 0; side < 2; side++) {
     void *party = morale_get_party(side ? 1 : 0);
     if (!party) continue;
     for (k = 0; k < 16; k++) {
       void *v = morale_party_unit(party, k);
       if (!v) break;
-      if (morale_unit_is_dead(v)) continue;
-      if (nalive < MORALE_MAX_UNIT_SLOTS) alive[nalive++] = v;
+      if (!include_dead && morale_unit_is_dead(v)) continue;
+      if (n < cap) out[n++] = v;
     }
   }
+  return n;
+}
+
+static void morale_tick_unit_effects(int is_player_turn) {
+  void *alive[MORALE_MAX_UNIT_SLOTS];
+  int nalive = morale_collect_live_units(alive, MORALE_MAX_UNIT_SLOTS, 0);
+  int i;
+  if (nalive <= 0) return;  // wait until parties are populated; never wipe effects during early init
   for (i = 0; i < MORALE_MAX_UNIT_SLOTS; i++) {
     if (g_elem_abs[i].unit) {
-      int found = 0;
-      for (k = 0; k < nalive; k++)
-        if (alive[k] == g_elem_abs[i].unit) {
-          found = 1;
-          break;
-        }
-      if (!found) {
+      if (!morale_ptr_in_list(g_elem_abs[i].unit, alive, nalive)) {
         memset(&g_elem_abs[i], 0, sizeof g_elem_abs[i]);
       } else if (g_elem_abs[i].turns > 0 && morale_unit_is_player(g_elem_abs[i].unit) == is_player_turn) {
         g_elem_abs[i].turns--;
@@ -2325,13 +2343,7 @@ static void morale_tick_unit_effects(int is_player_turn) {
       }
     }
     if (g_heal_red[i].unit) {
-      int found = 0;
-      for (k = 0; k < nalive; k++)
-        if (alive[k] == g_heal_red[i].unit) {
-          found = 1;
-          break;
-        }
-      if (!found) {
+      if (!morale_ptr_in_list(g_heal_red[i].unit, alive, nalive)) {
         memset(&g_heal_red[i], 0, sizeof g_heal_red[i]);
       } else if (g_heal_red[i].turns > 0 && morale_unit_is_player(g_heal_red[i].unit) == is_player_turn) {
         g_heal_red[i].turns--;
@@ -2447,14 +2459,63 @@ static void morale_toast_resolve(void) {
   if (!p_node_opacity) p_node_opacity = (morale_set_opacity_fn)exvkr_sym("_ZN7cocos2d4Node10setOpacityEh");
 }
 
-static void morale_push_delta_toast(int signed_delta) {
+typedef struct {
+  float x, y, w, h;
+} morale_rect;
+
+// Invoke BattleUnit::getEffectDispRect(false) via vtable slot +0xa00 (verified identical on Android
+// 0x1382fc0 and iOS 0x10058ee2c). Both platforms return cocos2d::Rect (non-trivial, x8 sret) in top-down
+// coordinates where smaller Y is higher on screen (matching GameScene::setStringLabel).
+static int morale_unit_head_pos_td(void *unit, int wh, float *out_x, float *out_y_td) {
+#if defined(__aarch64__)
+  uintptr_t u = (uintptr_t)unit;
+  void **vt;
+  uintptr_t fn;
+  morale_rect r = {0.0f, 0.0f, 0.0f, 0.0f};
+  if (!unit || (u & 7u) || u <= 0x10000u || wh <= 0) return 0;
+  vt = *(void ***)unit;
+  if (!vt || ((uintptr_t)vt & 7u) || (uintptr_t)vt <= 0x10000u) return 0;
+  fn = (uintptr_t)vt[0xa00 / 8];
+  if (!fn || (fn & 3u) || fn <= 0x10000u) return 0;
+  {
+    register void *x0 __asm__("x0") = unit;
+    register uint64_t x1 __asm__("x1") = 0;
+    register void *x8 __asm__("x8") = &r;
+    __asm__ volatile("blr %3"
+                     : "+r"(x0), "+r"(x1), "+r"(x8)
+                     : "r"(fn)
+                     : "x2", "x3", "x4", "x5", "x6", "x7", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16",
+                       "x17", "x30", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v20",
+                       "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31", "cc", "memory");
+  }
+  if (r.x != r.x || r.y != r.y || r.w != r.w || r.h != r.h) return 0;
+  if (r.w <= 0.0f || r.h <= 0.0f) return 0;
+  {
+    float cx = r.x + r.w * 0.5f;
+    float hy = r.y - 12.0f;
+    if (cx < -16.0f || cx > 656.0f || hy < 0.0f || hy > (float)wh) return 0;
+    if (out_x) *out_x = cx;
+    if (out_y_td) *out_y_td = hy;
+    return 1;
+  }
+#else
+  (void)unit;
+  (void)wh;
+  (void)out_x;
+  (void)out_y_td;
+  return 0;
+#endif
+}
+
+static void morale_push_delta_toast(int signed_delta, void *unit) {
   void *layer, *expected_parent, *n;
   morale_delta_toast *t;
   morale_str str;
   char buf[24];
   const uint8_t *col;
-  int wh, side, mag, i, stack = 0;
-  float x, y_td, base_cocos_y;
+  int wh, side, i, stack = 0, has_unit_pos;
+  unsigned int mag;
+  float x = 320.0f, y_td, base_cocos_y;
 
   if (signed_delta == 0 || !g_morale_active || !g_scene) return;
   morale_toast_resolve();
@@ -2463,9 +2524,8 @@ static void morale_push_delta_toast(int signed_delta) {
   if (wh <= 0) return;
 
   side = (signed_delta > 0) ? 1 : 0;
-  mag = (signed_delta > 0) ? signed_delta : -signed_delta;
-  col = side ? MORALE_POP_GAIN : MORALE_TOAST_ENEMY;
-  x = side ? 470.0f : 170.0f;
+  mag = (signed_delta > 0) ? (unsigned int)signed_delta : (unsigned int)(-(int64_t)signed_delta);
+  col = side ? MORALE_TOAST_ALLY_GAIN : MORALE_TOAST_ENEMY;
 
   for (i = 0; i < MORALE_DELTA_TOAST_MAX; i++) {
     if (g_delta_toasts[i].node && g_delta_toasts[i].side == side) stack++;
@@ -2473,19 +2533,33 @@ static void morale_push_delta_toast(int signed_delta) {
   if (stack > 4) stack = 4;
 
   layer = p_layer ? p_layer() : NULL;
-  expected_parent = (layer && p_get_layer) ? p_get_layer(layer, MORALE_LAYER) : NULL;
+  expected_parent = (layer && p_get_layer) ? p_get_layer(layer, MORALE_TOAST_LAYER) : NULL;
   t = &g_delta_toasts[g_delta_toast_next];
-  if (t->node) morale_release_node(layer, expected_parent, &t->node);
+  if (t->node) morale_release_node_layer(layer, MORALE_TOAST_LAYER, expected_parent, &t->node);
   g_delta_toast_next = (g_delta_toast_next + 1) % MORALE_DELTA_TOAST_MAX;
 
-  y_td = morale_bar_offset_y(wh) + 56.0f + (float)stack * MORALE_DELTA_TOAST_STACK;
-  snprintf(buf, sizeof buf, "+%d", mag);
+  has_unit_pos = morale_unit_head_pos_td(unit, wh, &x, &y_td);
+  if (has_unit_pos) {
+    // Both getEffectDispRect(0) and GameScene::setStringLabel use top-down Y (smaller Y = higher).
+    if (x < 56.0f) x = 56.0f;
+    if (x > 584.0f) x = 584.0f;
+    y_td -= (float)stack * MORALE_DELTA_TOAST_STACK;
+    if (y_td < 60.0f) y_td = 60.0f;
+    if (y_td > (float)wh - 120.0f) y_td = (float)wh - 120.0f;
+  } else {
+    x = 320.0f;
+    y_td = morale_bar_offset_y(wh) + 56.0f + (float)stack * MORALE_DELTA_TOAST_STACK;
+  }
+
+  snprintf(buf, sizeof buf, "%c%u", side ? '+' : '-', mag);
   morale_str_make(&str, buf);
-  n = p_label(g_scene, MORALE_LAYER, str.raw, x, y_td, col, 5, 18, MORALE_Z + 12);
+  n = p_label(g_scene, MORALE_TOAST_LAYER, str.raw, x, y_td, col, 5, MORALE_DELTA_TOAST_FONT, MORALE_TOAST_Z);
   morale_str_free(&str);
   if (!n) return;
 
   p_ref_retain(n);
+  // StringLabel::init converts top-down Y to GL bottom-up via Director::convertToGL;
+  // Node::setPosition (non-virtual) operates in GL bottom-up, so +RISE moves upward on screen.
   base_cocos_y = (float)wh - y_td;
   if (p_node_get_y) base_cocos_y = p_node_get_y(n);
   if (g_popup_open) morale_node_set_visible(n, 0);
@@ -2508,9 +2582,9 @@ static void morale_delta_toasts_tick(void) {
     if (t->age >= MORALE_DELTA_TOAST_LIFE || (p_node_parent && p_node_parent(t->node) == NULL)) {
       if (!layer) {
         layer = p_layer ? p_layer() : NULL;
-        expected_parent = (layer && p_get_layer) ? p_get_layer(layer, MORALE_LAYER) : NULL;
+        expected_parent = (layer && p_get_layer) ? p_get_layer(layer, MORALE_TOAST_LAYER) : NULL;
       }
-      morale_release_node(layer, expected_parent, &t->node);
+      morale_release_node_layer(layer, MORALE_TOAST_LAYER, expected_parent, &t->node);
       t->age = 0;
       t->side = 0;
       continue;
@@ -2563,7 +2637,7 @@ static void morale_apply_party_ex_bonus(void) {
 }
 
 // Evaluate F_MORALE_IN_BATTLE_RULE_MST (types 1, 2, 3, 4) with per-turn dedup bitmask.
-static void morale_eval_in_battle_rules(uint8_t rtype, int cond_val, int caster_is_player) {
+static void morale_eval_in_battle_rules(uint8_t rtype, int cond_val, int caster_is_player, void *unit) {
   uint8_t i;
   if (!g_mission || !g_morale_active || g_morale_action_busy) return;
   for (i = 0; i < g_mission->in_rule_cnt && i < 32; i++) {
@@ -2582,7 +2656,7 @@ static void morale_eval_in_battle_rules(uint8_t rtype, int cond_val, int caster_
       g_morale_pending = morale_clampi(g_morale_pending + delta, 0, g_morale_max);
       morale_stat_note_pending(before);
       diff = g_morale_pending - before;
-      if (diff != 0) morale_push_delta_toast(diff);
+      if (diff != 0) morale_push_delta_toast(diff, unit);
     }
     g_hud_pending = -1;
     g_in_rule_turn_mask |= bit;
@@ -2687,7 +2761,7 @@ static int morale_do_delta(exvkr_ctx *c, uint64_t p9) {
     g_morale_pending = morale_apply_delta(g_morale_pending, g_morale_max, is_player, p0, p1, match_cnt);
     morale_stat_note_pending(before);
     diff = g_morale_pending - before;
-    if (diff != 0) morale_push_delta_toast(diff);
+    if (diff != 0) morale_push_delta_toast(diff, caster);
   }
   g_hud_pending = -1;
   morale_note_active();
@@ -3076,9 +3150,13 @@ static int morale_do_lb_charge(exvkr_ctx *c, uint64_t p9, int op) {
 
 // ---- passive 10007 / 10002 / 10006 evaluation -------------------------------------------------------------
 static void morale_eval_unit_passives(void *unit) {
-  int i, is_player, turn_seq;
-  if (!unit || morale_unit_is_dead(unit)) return;
+  void *live[MORALE_MAX_UNIT_SLOTS];
+  int live_n, i, is_player, turn_seq;
+  if (!unit) return;
   morale_battle_resolve();
+  live_n = morale_collect_live_units(live, MORALE_MAX_UNIT_SLOTS, 1);
+  if (live_n <= 0 || !morale_ptr_in_list(unit, live, live_n)) return;
+  if (morale_unit_is_dead(unit)) return;
   is_player = morale_unit_is_player(unit);
   turn_seq = is_player ? g_morale_turn_seq : g_morale_enemy_turn_seq;
 
@@ -3091,6 +3169,11 @@ static void morale_eval_unit_passives(void *unit) {
     for (i = 0; i < g_npass_10007; i++) {
       morale_pass_10007_slot *p = &g_pass_10007[i];
       int slot_turn;
+      if (!p->unit) continue;
+      if (!morale_ptr_in_list(p->unit, live, live_n)) {
+        memset(p, 0, sizeof *p);
+        continue;
+      }
       if (p->unit == unit) {
         if (morale_pass_10007_try_trigger(p, turn_seq, g_morale, g_morale_max, is_player)) {
           char buf[48];
@@ -3120,6 +3203,12 @@ static void morale_eval_unit_passives(void *unit) {
     for (i = 0; i < g_npass_10002; i++) {
       morale_pass_10002_slot *p = &g_pass_10002[i];
       int ok = 0;
+      if (!p->unit) continue;
+      if (!morale_ptr_in_list(p->unit, live, live_n)) {
+        if (!p->fired && g_pass_10002_pending > 0) g_pass_10002_pending--;
+        memset(p, 0, sizeof *p);
+        continue;
+      }
       if (p->unit != unit || p->fired) continue;
       if (p->partner_id <= 0) {
         ok = 1;
@@ -3159,6 +3248,12 @@ static void morale_eval_unit_passives(void *unit) {
       int n, j;
       size_t blen;
       char vbuf[24];
+      if (!p->unit) continue;
+      if (!morale_ptr_in_list(p->unit, live, live_n)) {
+        if (!p->fired && g_pass_10006_pending > 0) g_pass_10006_pending--;
+        memset(p, 0, sizeof *p);
+        continue;
+      }
       if (p->unit != unit || p->fired) continue;
       p->fired = 1;
       if (g_pass_10006_pending > 0) g_pass_10006_pending--;
@@ -3339,8 +3434,10 @@ int exvkr_h_morale_battle_init(exvkr_ctx *c) {
   memset(g_use_1014, 0, sizeof g_use_1014);
   memset(g_pass_10007, 0, sizeof g_pass_10007);
   g_npass_10007 = 0;
+  memset(g_pass_10002, 0, sizeof g_pass_10002);
   g_npass_10002 = 0;
   g_pass_10002_pending = 0;
+  memset(g_pass_10006, 0, sizeof g_pass_10006);
   g_npass_10006 = 0;
   g_pass_10006_pending = 0;
   g_morale_turn_seq = 1;
@@ -3596,9 +3693,12 @@ int exvkr_h_morale_scene_dtor(exvkr_ctx *c) {
     g_morale_player_turn_seen = 0;
     g_despair_wait_ticks = 0;
     g_despair_chain_wait = 0;
+    memset(g_pass_10007, 0, sizeof g_pass_10007);
     g_npass_10007 = 0;
+    memset(g_pass_10002, 0, sizeof g_pass_10002);
     g_npass_10002 = 0;
     g_pass_10002_pending = 0;
+    memset(g_pass_10006, 0, sizeof g_pass_10006);
     g_npass_10006 = 0;
     g_pass_10006_pending = 0;
     g_morale_turn_seq = 0;
@@ -3808,7 +3908,7 @@ int exvkr_h_morale_init_dead(exvkr_ctx *c) {
         g_morale_pending = morale_clampi(g_morale_pending + delta, 0, g_morale_max);
         morale_stat_note_pending(before);
         diff = g_morale_pending - before;
-        if (diff != 0) morale_push_delta_toast(diff);
+        if (diff != 0) morale_push_delta_toast(diff, unit);
       }
       if (is_player) g_cow_stat_dead_count++;
       g_hud_pending = -1;
@@ -3838,11 +3938,12 @@ int exvkr_h_morale_proc_command(exvkr_ctx *c) {
     }
     // Evaluate F_MORALE_IN_BATTLE_RULE_MST (type 1 heal/MP, type 2 buff/debuff, type 3 ailment).
     if (g_mission && g_morale_active && !g_morale_action_busy) {
-      int is_player = morale_unit_is_player((void *)(uintptr_t)c->x[3]);
+      void *caster = (void *)(uintptr_t)c->x[3];
+      int is_player = morale_unit_is_player(caster);
       int rule_bid = morale_jp_op_to_rule_buff_id(op);
-      morale_eval_in_battle_rules(1, op, is_player);
-      if (rule_bid > 0) morale_eval_in_battle_rules(2, rule_bid, is_player);
-      if (op == 6) morale_eval_in_battle_rules(3, 0, is_player);
+      morale_eval_in_battle_rules(1, op, is_player, caster);
+      if (rule_bid > 0) morale_eval_in_battle_rules(2, rule_bid, is_player, caster);
+      if (op == 6) morale_eval_in_battle_rules(3, 0, is_player, caster);
     }
     if (morale_mark_op(op)) {
       size_t plen = 0;
@@ -3924,26 +4025,47 @@ int exvkr_h_morale_set_passive(exvkr_ctx *c) {
     case MORALE_PASS_MORALE_UNLOCK: {
       size_t len = 0;
       const char *s = params ? exvkr_str_data(params, &len) : NULL;
-      int sid = 0, thresh = 100, mode = 1, i, dup = 0;
-      if (unit && s && morale_csv_int(s, len, 0, &sid) && sid > 0) {
+      int sid = 0, thresh = 100, mode = 1, i, dup = -1, free_idx = -1;
+      if (!g_morale_active || !unit) return 1;
+      // Do not filter by live party here: PlayerParty::entry calls BattleCharacter::initialize ->
+      // setPassiveList BEFORE BattleParty::addBattleUnit. Non-party objects are pruned at eval time.
+      if (s && morale_csv_int(s, len, 0, &sid) && sid > 0) {
+        int clamped_thresh, clamped_mode;
         morale_csv_int(s, len, 1, &thresh);
         morale_csv_int(s, len, 2, &mode);
+        clamped_thresh = morale_clampi(thresh, 0, 200);
+        clamped_mode = mode ? 1 : 0;
         for (i = 0; i < g_npass_10007; i++) {
+          if (!g_pass_10007[i].unit) {
+            if (free_idx < 0) free_idx = i;
+            continue;
+          }
           if (g_pass_10007[i].unit == unit && g_pass_10007[i].skill_id == sid) {
-            dup = 1;
+            dup = i;
             break;
           }
         }
-        if (!dup && g_npass_10007 < MORALE_MAX_PASS_SLOTS) {
-          g_pass_10007[g_npass_10007].unit = unit;
-          g_pass_10007[g_npass_10007].skill_id = sid;
-          g_pass_10007[g_npass_10007].thresh_pct = morale_clampi(thresh, 0, 200);
-          g_pass_10007[g_npass_10007].cmp_mode = mode ? 1 : 0;
-          g_pass_10007[g_npass_10007].applied_turn = -1;
-          g_pass_10007[g_npass_10007].checked_turn = -1;
-          g_pass_10007[g_npass_10007].checked_morale = -1;
-          g_npass_10007++;
-          g_p10007_done_tp = -1;
+        if (dup >= 0) {
+          if (g_pass_10007[dup].thresh_pct != clamped_thresh || g_pass_10007[dup].cmp_mode != clamped_mode) {
+            g_pass_10007[dup].thresh_pct = clamped_thresh;
+            g_pass_10007[dup].cmp_mode = clamped_mode;
+            g_pass_10007[dup].applied_turn = -1;
+            g_pass_10007[dup].checked_turn = -1;
+            g_pass_10007[dup].checked_morale = -1;
+            g_p10007_done_tp = -1;
+          }
+        } else {
+          int slot_idx = (free_idx >= 0) ? free_idx : (g_npass_10007 < MORALE_MAX_PASS_SLOTS ? g_npass_10007++ : -1);
+          if (slot_idx >= 0) {
+            g_pass_10007[slot_idx].unit = unit;
+            g_pass_10007[slot_idx].skill_id = sid;
+            g_pass_10007[slot_idx].thresh_pct = clamped_thresh;
+            g_pass_10007[slot_idx].cmp_mode = clamped_mode;
+            g_pass_10007[slot_idx].applied_turn = -1;
+            g_pass_10007[slot_idx].checked_turn = -1;
+            g_pass_10007[slot_idx].checked_morale = -1;
+            g_p10007_done_tp = -1;
+          }
         }
       }
       if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE passive 10007 registered unit=%p skill=%d", unit, sid);
@@ -3952,22 +4074,31 @@ int exvkr_h_morale_set_passive(exvkr_ctx *c) {
     case MORALE_PASS_ALLY_AUTO: {
       size_t len = 0;
       const char *s = params ? exvkr_str_data(params, &len) : NULL;
-      int partner = 0, sid = 0, i, dup = 0;
-      if (unit && s && morale_csv_int(s, len, 2, &sid) && sid > 0) {
+      int partner = 0, sid = 0, i, dup = -1, free_idx = -1;
+      if (!g_battle_mgr || !unit) return 1;
+      if (s && morale_csv_int(s, len, 2, &sid) && sid > 0) {
         morale_csv_int(s, len, 0, &partner);
         for (i = 0; i < g_npass_10002; i++) {
+          if (!g_pass_10002[i].unit) {
+            if (free_idx < 0) free_idx = i;
+            continue;
+          }
           if (g_pass_10002[i].unit == unit && g_pass_10002[i].skill_id == sid) {
-            dup = 1;
+            dup = i;
             break;
           }
         }
-        if (!dup && g_npass_10002 < MORALE_MAX_UNIT_SLOTS) {
-          g_pass_10002[g_npass_10002].unit = unit;
-          g_pass_10002[g_npass_10002].partner_id = partner;
-          g_pass_10002[g_npass_10002].skill_id = sid;
-          g_pass_10002[g_npass_10002].fired = 0;
-          g_npass_10002++;
-          g_pass_10002_pending++;
+        if (dup >= 0) {
+          g_pass_10002[dup].partner_id = partner;
+        } else {
+          int slot_idx = (free_idx >= 0) ? free_idx : (g_npass_10002 < MORALE_MAX_UNIT_SLOTS ? g_npass_10002++ : -1);
+          if (slot_idx >= 0) {
+            g_pass_10002[slot_idx].unit = unit;
+            g_pass_10002[slot_idx].partner_id = partner;
+            g_pass_10002[slot_idx].skill_id = sid;
+            g_pass_10002[slot_idx].fired = 0;
+            g_pass_10002_pending++;
+          }
         }
       }
       if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE passive 10002 registered unit=%p partner=%d skill=%d", unit, partner, sid);
@@ -3977,21 +4108,44 @@ int exvkr_h_morale_set_passive(exvkr_ctx *c) {
       size_t len = 0, blen = 0;
       const char *s = params ? exvkr_str_data(params, &len) : NULL;
       const char *bf = NULL;
-      int val = 0, turns = 9999, hp = 50;
-      if (unit && s && morale_csv_field(s, len, 0, &bf, &blen) && blen > 0 && blen < 63 &&
-          g_npass_10006 < MORALE_MAX_UNIT_SLOTS) {
+      int val = 0, turns = 9999, hp = 50, i, dup = -1, free_idx = -1;
+      if (!g_battle_mgr || !unit) return 1;
+      if (s && morale_csv_field(s, len, 0, &bf, &blen) && blen > 0 && blen < 63) {
+        char bcsv[64];
+        int clamped_turns, clamped_hp;
+        memcpy(bcsv, bf, blen);
+        bcsv[blen] = '\0';
         morale_csv_int(s, len, 1, &val);
         morale_csv_int(s, len, 2, &turns);
         morale_csv_int(s, len, 3, &hp);
-        g_pass_10006[g_npass_10006].unit = unit;
-        g_pass_10006[g_npass_10006].value = val;
-        g_pass_10006[g_npass_10006].turns = morale_clampi(turns, 1, 9999);
-        g_pass_10006[g_npass_10006].hp_pct = morale_clampi(hp, 0, 100);
-        g_pass_10006[g_npass_10006].fired = 0;
-        memcpy(g_pass_10006[g_npass_10006].buffs_csv, bf, blen);
-        g_pass_10006[g_npass_10006].buffs_csv[blen] = '\0';
-        g_npass_10006++;
-        g_pass_10006_pending++;
+        clamped_turns = morale_clampi(turns, 1, 9999);
+        clamped_hp = morale_clampi(hp, 0, 100);
+        for (i = 0; i < g_npass_10006; i++) {
+          if (!g_pass_10006[i].unit) {
+            if (free_idx < 0) free_idx = i;
+            continue;
+          }
+          if (g_pass_10006[i].unit == unit && strcmp(g_pass_10006[i].buffs_csv, bcsv) == 0) {
+            dup = i;
+            break;
+          }
+        }
+        if (dup >= 0) {
+          g_pass_10006[dup].value = val;
+          g_pass_10006[dup].turns = clamped_turns;
+          g_pass_10006[dup].hp_pct = clamped_hp;
+        } else {
+          int slot_idx = (free_idx >= 0) ? free_idx : (g_npass_10006 < MORALE_MAX_UNIT_SLOTS ? g_npass_10006++ : -1);
+          if (slot_idx >= 0) {
+            g_pass_10006[slot_idx].unit = unit;
+            g_pass_10006[slot_idx].value = val;
+            g_pass_10006[slot_idx].turns = clamped_turns;
+            g_pass_10006[slot_idx].hp_pct = clamped_hp;
+            g_pass_10006[slot_idx].fired = 0;
+            memcpy(g_pass_10006[slot_idx].buffs_csv, bcsv, blen + 1);
+            g_pass_10006_pending++;
+          }
+        }
       }
       if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE passive 10006 registered unit=%p val=%d", unit, val);
       return 1;
@@ -4099,7 +4253,7 @@ int exvkr_h_morale_dec_hp(exvkr_ctx *c) {
       for (elem = 1; elem <= 8; elem++) {
         if (p_dd_is_elem(dd, elem) && p_unit_elem_resist(target, elem) < 0) {
           g_cow_stat_weak_hits++; /* r7u65: after the absorb branch */
-          morale_eval_in_battle_rules(4, 0, 1);
+          morale_eval_in_battle_rules(4, 0, 1, attacker ? attacker : target);
           break;
         }
       }

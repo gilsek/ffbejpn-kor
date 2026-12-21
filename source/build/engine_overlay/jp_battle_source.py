@@ -35,6 +35,28 @@ _gl_cow_meta_cache: tuple[tuple[str, int | None, int | None], dict] | None = Non
 _gl_battle_text_ko_cache: tuple[tuple[str, int | None, int | None], dict] | None = None
 _gl_encounters_raw_cache: dict | None = None
 _cow_gambit_ai_cache: dict | None = None
+_s3_kyros_ai_installed: set[str] = set()
+
+# S3 Kyros (71020101..71020105, parts/AI 900011100..900011104):
+# - 4Y2DGP7m is '1,1' in event_encounters.json; raise to '30,30' so counter + normal AI both run.
+# - Counter Kick Physical (901074) and Magic (901075) exist in each tier's skillset but lack AI rows.
+#   JP BattleUnit::checkAiActionTerm (0x1375484) recognises:
+#     * 1:0:before_turn_special_attack:1  (vtable[0x10]()==3 && vtable[0x20]()==1, all elements)
+#     * 5:0:before_turn_attack:1          (normal attack history)
+#     * 1:0:before_turn_magic_attack:1    (vtable[0x10]()==2 && vtable[0x20]()==1, all elements)
+#   Flag1 11..20 are turn-reset flags in F_AI_MST; Kyros uses 11..18, so 19 (phys) and 20 (mag)
+#   are unused across all 5 tiers and cap each counter at once per turn.
+_COW_S3_KYROS_PART_IDS = (
+    '900011100', '900011101', '900011102', '900011103', '900011104',
+)
+_COW_S3_KYROS_PART_ID_SET = frozenset(_COW_S3_KYROS_PART_IDS)
+_COW_S3_KYROS_AI_REMAP = {
+    pid: str(2070000100 + idx) for idx, pid in enumerate(_COW_S3_KYROS_PART_IDS)
+}
+_COW_S3_KYROS_COUNTER_PHYS_SKILL = '901074'
+_COW_S3_KYROS_COUNTER_MAG_SKILL = '901075'
+_COW_S3_KYROS_COUNTER_PHYS_FLAG = 19
+_COW_S3_KYROS_COUNTER_MAG_FLAG = 20
 
 _RAID_INCREASE_NORMALIZE_AREAS = frozenset({'6380', '6390', '6410', '6530'})
 _RAID_INCREASE_IDS = frozenset({'36', '37', '38'})
@@ -65,9 +87,9 @@ _COW_LEVEL_CURVE = (
 # Season-specific normalized Lv.99 baseline overrides (all other seasons default to 800M HP / 2,000 ATK·MAG).
 # S02 Osta (100M / 200) and S03 Kyros (190) placeholders are normalized upward here.
 _COW_BASE_HP_99 = {
-    1: 815_124_072,     # S01 Morgana (captured Lv.89 HP -> x3.25 = 2,649,153,234)
-    3: 1_100_000_000,   # S03 Kyros (1.1B -> x3.25 = 3,575,000,000)
-    12: 1_000_000_000,  # S12 Thranothor (1.0B -> x5.10 = 5,100,000,000)
+    1: 815_124_072,     # S01 Morgana (captured Lv.89 base HP; gambit multiplier applied once)
+    3: 1_100_000_000,   # S03 Kyros (1.1B base; +225% HP gambits 1000+1001 -> 3.575B)
+    12: 1_000_000_000,  # S12 Thranothor (1.0B base)
 }
 _COW_BASE_ATK_MAG_99 = {
     1: 1_598,  # S01 Morgana
@@ -1052,27 +1074,24 @@ def _resolve_cow_season(
 
 
 def _cow_lv99_targets(season: int | None) -> tuple[int, int, int]:
-    """Return era-calibrated Lv.99 (Stage 5) (HP, DEF/SPR, ATK/MAG) targets for CoW season 1..35."""
+    """Return era-calibrated Lv.99 (Stage 5) base (HP, DEF/SPR, ATK/MAG) targets for CoW season 1..35.
+
+    Gambit HP multipliers are applied exactly once in `_apply_cow_gambit_effects()` when selected.
+    """
     s = 1 if season is None else int(season)
     base_hp = _COW_BASE_HP_99.get(s, 800_000_000)
     if s <= 11:
-        hp_num, hp_den = 3250, 1000   # 3.25x (S01 26.49억, S02/S04..S11 26억, S03 35.75억)
         def_spr_99 = 350_000
     elif s == 12:
-        hp_num, hp_den = 5100, 1000   # 5.10x of 1.0B = 51억 (Thranothor)
         def_spr_99 = 500_000
     elif s == 24:
-        hp_num, hp_den = 6500, 1000   # 6.50x of 800M = 52억 (Vestige of Eithne)
         def_spr_99 = 750_000
     elif s <= 26:
-        hp_num, hp_den = 4225, 1000   # 4.225x of 800M = 33.8억 (S13..S23, S25..S26)
         def_spr_99 = 500_000
     else:
-        hp_num, hp_den = 6625, 1000   # 6.625x of 800M = 53억 (S27..S35 incl. S29 Lynx XO-5)
         def_spr_99 = 750_000
-    hp_99 = base_hp * hp_num // hp_den
     atk_mag_99 = _COW_BASE_ATK_MAG_99.get(s, 2_000)
-    return hp_99, def_spr_99, atk_mag_99
+    return base_hp, def_spr_99, atk_mag_99
 
 
 def _cow_tier_permille(level: int) -> tuple[int, int, int]:
@@ -1535,6 +1554,355 @@ def _apply_cow_gambit_effects(bundle, gambit_ids: list[int],
                     row['A5x02C6a'] = gid
 
 
+def _find_skill_indices_1based(skill_ids: list[str], targets: tuple[str, ...]) -> dict[str, int]:
+    """Return {skill_id: 1-based index} for the first occurrence of each target skill ID."""
+    want = set(targets)
+    found: dict[str, int] = {}
+    for idx, sid in enumerate(skill_ids, 1):
+        s = str(sid).strip()
+        if s in want and s not in found:
+            found[s] = idx
+            if len(found) == len(want):
+                break
+    return found
+
+
+def _make_kyros_counter_ai_row(ai_id: str, seq: int, label: str,
+                               cond_prefix: str, flag_id: int, skill_idx: int) -> dict:
+    return {
+        '8a6gAwN9': str(ai_id),
+        'w7VR6ypY': str(seq),
+        'WhQL5ev9': label,
+        'B2FW5Qjq': (
+            f'{cond_prefix}@0:non:non:non@0:non:non:non@0:non:non:non@#'
+            f'flg_off:{flag_id}@skill:{skill_idx}@non:0@non:0@non:0@'
+        ),
+        'ry3J4UNG': '0',
+        '9Fe2mBtK': 'flg_off',
+        '0wEykBj5': str(flag_id),
+        'J38o4DRA': 'skill',
+        '8vTj4XRb': str(skill_idx),
+        'piK07TV4': '2',
+        'VuUTL8v6': 'random:0',
+        'z5hB3P01': (
+            f'skill@{flag_id},1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,@'
+            '-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'
+        ),
+        'ixDq7yJ8': '100.00',
+    }
+
+
+def build_cow_s3_kyros_counter_ai_rows(
+    base_rows: list[dict],
+    new_ai_id: str,
+    phys_idx: int | None,
+    mag_idx: int | None,
+) -> list[dict]:
+    """Clone S3 Kyros AI rows under `new_ai_id` with physical/magic counter rows prepended.
+
+    Counters share turn-reset flag 19 (phys: special_attack or normal attack) and flag 20
+    (magic_attack) so each counter fires at most once per turn without blocking normal AI.
+    """
+    ordered = sorted(
+        (dict(r) for r in base_rows if isinstance(r, dict)),
+        key=lambda r: _safe_int(r.get('w7VR6ypY'), 0),
+    )
+    label = str(ordered[0].get('WhQL5ev9') or f'TFA 3: Kyros ({new_ai_id})') if ordered else f'TFA 3: Kyros ({new_ai_id})'
+    existing_conds = {str(r.get('B2FW5Qjq') or '') for r in ordered}
+    counters: list[dict] = []
+    specs = []
+    if phys_idx is not None and phys_idx >= 1:
+        specs.append(('1:0:before_turn_special_attack:1', _COW_S3_KYROS_COUNTER_PHYS_FLAG, phys_idx))
+        specs.append(('5:0:before_turn_attack:1', _COW_S3_KYROS_COUNTER_PHYS_FLAG, phys_idx))
+    if mag_idx is not None and mag_idx >= 1:
+        specs.append(('1:0:before_turn_magic_attack:1', _COW_S3_KYROS_COUNTER_MAG_FLAG, mag_idx))
+    for cond_prefix, flag_id, sk_idx in specs:
+        marker = f'{cond_prefix}@'
+        skill_marker = f'skill:{sk_idx}@'
+        if any(marker in c and skill_marker in c for c in existing_conds):
+            continue
+        counters.append(_make_kyros_counter_ai_row(
+            new_ai_id, len(counters) + 1, label, cond_prefix, flag_id, sk_idx,
+        ))
+    if not counters:
+        for row in ordered:
+            row['8a6gAwN9'] = str(new_ai_id)
+        return ordered
+    shift = len(counters)
+    out = list(counters)
+    for row in ordered:
+        row['8a6gAwN9'] = str(new_ai_id)
+        row['w7VR6ypY'] = str(_safe_int(row.get('w7VR6ypY'), 0) + shift)
+        out.append(row)
+    return out
+
+
+def _apply_cow_s3_kyros_fixes(bundle: dict) -> None:
+    """Fix S3 Kyros per-turn action count ('1,1' -> '30,30') and wire counter AI rows."""
+    parts = bundle.get('bV34YIJQ')
+    if not isinstance(parts, list):
+        return
+    kyros_parts = [
+        row for row in parts
+        if isinstance(row, dict) and (
+            str(row.get('xqartN26') or '') in _COW_S3_KYROS_PART_ID_SET
+            or str(row.get('8a6gAwN9') or '') in _COW_S3_KYROS_PART_ID_SET
+        )
+    ]
+    if not kyros_parts:
+        return
+    for row in kyros_parts:
+        if str(row.get('4Y2DGP7m') or '').strip() == '1,1':
+            row['4Y2DGP7m'] = '30,30'
+
+    skills = bundle.get('Wp39QX52')
+    skill_ids = [
+        str(sk.get('6E5u1xrs') or '') if isinstance(sk, dict) else ''
+        for sk in (skills if isinstance(skills, list) else [])
+    ]
+    idx_map = _find_skill_indices_1based(
+        skill_ids,
+        (_COW_S3_KYROS_COUNTER_PHYS_SKILL, _COW_S3_KYROS_COUNTER_MAG_SKILL),
+    )
+    phys_idx = idx_map.get(_COW_S3_KYROS_COUNTER_PHYS_SKILL)
+    mag_idx = idx_map.get(_COW_S3_KYROS_COUNTER_MAG_SKILL)
+
+    ai_list = bundle.get('ai')
+    if isinstance(ai_list, list):
+        for row in kyros_parts:
+            orig_ai = str(row.get('8a6gAwN9') or '')
+            if orig_ai not in _COW_S3_KYROS_AI_REMAP:
+                continue
+            new_ai = _COW_S3_KYROS_AI_REMAP[orig_ai]
+            if any(isinstance(r, dict) and str(r.get('8a6gAwN9') or '') == new_ai for r in ai_list):
+                row['8a6gAwN9'] = new_ai
+                continue
+            base_rows = [
+                r for r in ai_list
+                if isinstance(r, dict) and str(r.get('8a6gAwN9') or '') == orig_ai
+            ]
+            if base_rows and (phys_idx is not None or mag_idx is not None):
+                ai_list.extend(build_cow_s3_kyros_counter_ai_rows(
+                    base_rows, new_ai, phys_idx, mag_idx,
+                ))
+                row['8a6gAwN9'] = new_ai
+                continue
+            if new_ai in _s3_kyros_ai_installed:
+                row['8a6gAwN9'] = new_ai
+    else:
+        for row in kyros_parts:
+            orig_ai = str(row.get('8a6gAwN9') or '')
+            new_ai = _COW_S3_KYROS_AI_REMAP.get(orig_ai)
+            if new_ai and new_ai in _s3_kyros_ai_installed:
+                row['8a6gAwN9'] = new_ai
+
+
+def install_cow_s3_kyros_ai_master(server) -> int:
+    """Clone S3 Kyros (900011100..900011104) AI rows in Ver*_PCm9K3no.dat with counter rows.
+
+    Reads the exact 1-based indices of 901074/901075 dynamically from Ver*_B9K8ULHc.dat so the
+    counter rows never drift across tiers. Reuses jp_compat's DAT cipher helpers and records a
+    stamp file so subsequent boots skip decryption/scanning.
+    """
+    from pathlib import Path
+    try:
+        import jp_compat as _jc
+        import jp_korean as _jk
+    except Exception:  # noqa: BLE001
+        return 0
+    native_files = _jk._resolve_native_files(server)
+    if native_files is None:
+        return 0
+    native_files = Path(native_files)
+    dirs = (
+        native_files / 'res' / 'mst',
+        native_files / 'ffbe' / 'mst_ko',
+        native_files / 'ffbe' / 'mst',
+        native_files,
+    )
+    ai_targets: list[Path] = []
+    ss_targets: list[Path] = []
+    seen_ai: set[str] = set()
+    seen_ss: set[str] = set()
+    for folder in dirs:
+        if not folder.is_dir():
+            continue
+        for p in sorted(folder.glob('Ver*_PCm9K3no.dat')):
+            rp = str(p.resolve())
+            if rp not in seen_ai:
+                seen_ai.add(rp)
+                ai_targets.append(p)
+        for p in sorted(folder.glob('Ver*_B9K8ULHc.dat')):
+            rp = str(p.resolve())
+            if rp not in seen_ss:
+                seen_ss.add(rp)
+                ss_targets.append(p)
+    if not ai_targets or not ss_targets:
+        return 0
+
+    stamp_dir = next((d for d in dirs if d.is_dir()), None)
+    if stamp_dir is None:
+        return 0
+    stamp_path = stamp_dir / '.cow_s3_kyros_ai_stamp.json'
+    stamp_ver = 'v1-f19f20'
+
+    def _target_stats():
+        stats = {}
+        for target in ai_targets + ss_targets:
+            try:
+                st = target.stat()
+            except OSError:
+                return None
+            stats[str(target.resolve())] = [st.st_size, st.st_mtime_ns]
+        return stats
+
+    current_stats = _target_stats()
+    if current_stats is not None:
+        try:
+            stamp = json.loads(stamp_path.read_text(encoding='utf-8'))
+        except (OSError, ValueError, TypeError):
+            stamp = None
+        if (
+            isinstance(stamp, dict)
+            and stamp.get('version') == stamp_ver
+            and stamp.get('files') == current_stats
+        ):
+            _s3_kyros_ai_installed.update(str(v) for v in (stamp.get('installed') or ()))
+            return 0
+
+    # Resolve 1-based 901074/901075 indices dynamically from Ver*_B9K8ULHc.dat.
+    skill_indices: dict[str, dict[str, int]] = {}
+    for target in ss_targets:
+        try:
+            raw = target.read_bytes().decode('ascii')
+        except (OSError, UnicodeDecodeError):
+            continue
+        for ln in raw.splitlines():
+            if not ln.strip():
+                continue
+            try:
+                row = _jc._cow_dat_decode_row(ln, 'p6iXmLh4')
+            except Exception:  # noqa: BLE001
+                continue
+            if not isinstance(row, dict):
+                continue
+            ssid = str(row.get('A5x02C6a') or '')
+            if ssid not in _COW_S3_KYROS_PART_ID_SET or ssid in skill_indices:
+                continue
+            toks = [t.strip() for t in str(row.get('7qxLC5hP') or '').split(',') if t.strip()]
+            found = _find_skill_indices_1based(
+                toks,
+                (_COW_S3_KYROS_COUNTER_PHYS_SKILL, _COW_S3_KYROS_COUNTER_MAG_SKILL),
+            )
+            if found:
+                skill_indices[ssid] = found
+    if not skill_indices:
+        return 0
+
+    total = 0
+    all_ok = True
+    ready_ids: set[str] | None = None
+    for target in ai_targets:
+        try:
+            raw_bytes = target.read_bytes()
+            eol = b'\r\n' if b'\r\n' in raw_bytes else b'\n'
+            raw = raw_bytes.decode('ascii')
+        except (OSError, UnicodeDecodeError):
+            all_ok = False
+            continue
+        lines = [ln for ln in raw.splitlines() if ln.strip()]
+        if not lines:
+            continue
+        try:
+            first_inner = _jc._cow_dat_decrypt_layer(lines[0], 'yFr6Kj3P')
+            pad = first_inner[-1] if first_inner else 0
+            double_pad = bool(first_inner) and 1 <= pad <= 16 and first_inner[-pad:] == bytes([pad]) * pad
+        except Exception:  # noqa: BLE001
+            double_pad = False
+        existing_ids: set[str] = set()
+        base_by_id: dict[str, list[dict]] = {}
+        for ln in lines:
+            try:
+                row = _jc._cow_dat_decode_row(ln, 'yFr6Kj3P')
+            except Exception:  # noqa: BLE001
+                continue
+            if not isinstance(row, dict):
+                continue
+            aid = str(row.get('8a6gAwN9') or '')
+            if not aid:
+                continue
+            existing_ids.add(aid)
+            if aid in _COW_S3_KYROS_PART_ID_SET:
+                base_by_id.setdefault(aid, []).append(row)
+
+        additions: list[dict] = []
+        target_ready: set[str] = set()
+        for orig_ai, new_ai in _COW_S3_KYROS_AI_REMAP.items():
+            if new_ai in existing_ids:
+                target_ready.add(new_ai)
+                continue
+            base_rows = base_by_id.get(orig_ai)
+            idx_map = skill_indices.get(orig_ai)
+            if not base_rows or not idx_map:
+                continue
+            phys_idx = idx_map.get(_COW_S3_KYROS_COUNTER_PHYS_SKILL)
+            mag_idx = idx_map.get(_COW_S3_KYROS_COUNTER_MAG_SKILL)
+            if phys_idx is None and mag_idx is None:
+                continue
+            additions.extend(build_cow_s3_kyros_counter_ai_rows(
+                base_rows, new_ai, phys_idx, mag_idx,
+            ))
+            target_ready.add(new_ai)
+        if not additions:
+            ready_ids = target_ready if ready_ids is None else (ready_ids & target_ready)
+            continue
+        try:
+            new_lines = [_jc._cow_dat_encrypt_row(r, 'yFr6Kj3P', double_pad) for r in additions]
+        except Exception as exc:  # noqa: BLE001
+            all_ok = False
+            print('JP battle source: S3 Kyros AI encrypt skipped (%r)' % (exc,), flush=True)
+            continue
+        out_bytes = eol.join(ln.encode('ascii') for ln in lines + new_lines) + eol
+        try:
+            _jk._write_dat_atomic(target, out_bytes)
+            _jk._unlink_index_files(native_files, 'PCm9K3no', target.name)
+            total = max(total, len(additions))
+            ready_ids = target_ready if ready_ids is None else (ready_ids & target_ready)
+        except OSError as exc:
+            all_ok = False
+            print('JP battle source: S3 Kyros AI write failed %s (%r)' % (target.name, exc), flush=True)
+    final_ready = ready_ids or set()
+    if total:
+        _jk._LAST_MST_SCAN_SIG.pop(str(native_files.resolve()), None)
+        print(
+            'JP battle source: S3 Kyros counter AI injected rows=%d ids=%s'
+            % (total, sorted(final_ready)),
+            flush=True,
+        )
+    if all_ok and final_ready:
+        _s3_kyros_ai_installed.update(final_ready)
+        final_stats = _target_stats()
+        if final_stats is not None:
+            try:
+                stamp = {
+                    'version': stamp_ver,
+                    'installed': sorted(final_ready),
+                    'files': final_stats,
+                }
+                _jk._write_dat_atomic(
+                    stamp_path,
+                    (json.dumps(stamp, sort_keys=True) + '\n').encode('utf-8'),
+                )
+            except OSError:
+                pass
+    elif not all_ok:
+        try:
+            stamp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return total
+
+
 def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
                            orig_mid: str | None = None, new_mid: str | None = None) -> dict:
     """Apply CoW S01~S35 era-calibrated scaling for direct Lv.1..99 selection
@@ -1626,6 +1994,8 @@ def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
                     mon['V9j8wJcC'] = target_sprite
     # CoW-only effect-display rect alignment (after Form-2 sprite swap so the active form's CGG is used)
     _apply_cow_boss_effect_rects(out)
+    # S3 Kyros per-turn action count ('1,1' -> '30,30') and counter AI remap/injection.
+    _apply_cow_s3_kyros_fixes(out)
     area_ids = set()
     if isinstance(cow_info, dict):
         for key in ('served_area_id', 'raw_area_id'):
@@ -1907,6 +2277,11 @@ def _assemble_gl_bundle(bc, inner_assemble, mid: str, lookup_mid: str, authored:
 def install(server=None):
     """Wrap battle_content.assemble / field_mission_bundle (idempotent)."""
     global _installed
+    if server is not None:
+        try:
+            install_cow_s3_kyros_ai_master(server)
+        except Exception as exc:  # noqa: BLE001
+            print('JP battle source: S3 Kyros AI master injection skipped (%r)' % (exc,), flush=True)
     if _installed:
         return
     import battle_content as bc

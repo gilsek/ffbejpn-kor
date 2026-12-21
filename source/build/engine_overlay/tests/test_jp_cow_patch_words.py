@@ -65,13 +65,15 @@ def test_patch_does_not_drop_original_data_access():
                 op = insn.mnemonic
                 assert op in BRANCHES or insn.op_str.startswith('ret'), (
                     '%s dropped %s %s' % (name, op, insn.op_str))
-        kept = {insn.mnemonic for insn in decoded}
+        base_mnem = {'subs': 'sub', 'adds': 'add', 'ands': 'and', 'bics': 'bic'}
+        kept = {base_mnem.get(insn.mnemonic, insn.mnemonic) for insn in decoded}
         lost = [insn for insn in (_decode(w) for w in expect) if insn]
         if not lost:
             continue
         for insn in lost:
-            if insn.mnemonic in ('ldr', 'str', 'ldrb', 'strb', 'mov', 'add', 'sub', 'csinc', 'tst') and \
-                    insn.mnemonic not in kept:
+            op = base_mnem.get(insn.mnemonic, insn.mnemonic)
+            if op in ('ldr', 'str', 'ldrb', 'strb', 'mov', 'add', 'sub', 'csinc', 'tst') and \
+                    op not in kept:
                 raise AssertionError('%s uses %s %s but no longer emits that opcode: %s'
                                      % (name, insn.mnemonic, insn.op_str, site))
 

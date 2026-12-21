@@ -286,6 +286,18 @@
     "expect": "0xb9400101"
   },
   {
+    "handler": "crash_guard_parse_list_strtok_null",
+    "offset": "0x159a314",
+    "kind": "replace",
+    "expect": "0xaa0003e1"
+  },
+  {
+    "handler": "crash_guard_aimst_get_act_term_list_short",
+    "offset": "0x1c628e8",
+    "kind": "replace",
+    "expect": "0xf94027e1"
+  },
+  {
     "handler": "crash_guard_home_update_mail_icon",
     "symbol": "_ZN9HomeScene14updateMailIconEv",
     "kind": "replace",
@@ -298,5 +310,31 @@
     "kind": "replace",
     "ios_expect": "0xa9be4ff4",
     "note": "Validate MapDrawManager badge __Array (+0x2680) and uninitialized chest SpriteButtons (+0x25c8/+0x25d0) + inner sprites before removeAllObjects/setIsEnable/setIsVisible"
+  },
+  {
+    "kind": "patch",
+    "name": "ability_get_hit_str_vec0",
+    "offset": "0x1509844",
+    "expect": [
+      "0xb201f3eb",
+      "0xf295556b",
+      "0x93407e89",
+      "0xcb08014a",
+      "0x9343fd4a",
+      "0x9b0b7d4a",
+      "0xeb09015f",
+      "0x54000249"
+    ],
+    "words": [
+      "0x93407e89",
+      "0xeb08014a",
+      "0x540002e0",
+      "0x5280030b",
+      "0x9b0b7d2b",
+      "0xeb0b015f",
+      "0x9a8993e9",
+      "0xd503201f"
+    ],
+    "note": "AbilityDetailUtil::getHitStr: if hit vec is empty branch to 0x15098a8; otherwise fall back to vec[0] when index is out of range (GL parity)"
   }
 ]

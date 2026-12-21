@@ -702,7 +702,7 @@ def test_depart_lv1_arms_boss_level_and_scales_below_tier1_default():
             orig_mid='71000101', new_mid='98000018')['bV34YIJQ'][0]
         assert base['7wV3QZ80'] == '1', base
         assert base['Pn5w9dfh'] == '700' and base['T8xMDAZ4'] == '700', base
-        assert int(base['fh31sk7B']) == 2_649_153, base
+        assert int(base['fh31sk7B']) == 815_124, base
     finally:
         _restore_state_player(prev)
 

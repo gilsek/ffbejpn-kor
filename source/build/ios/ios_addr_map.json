@@ -18739,6 +18739,57 @@
       "ios_word": null,
       "insn": "ldr w1, [x8]",
       "note": "GachaPayDetailScene::setNewUILayout ldr w1, [x8] when anime vec is NULL/bad; skip to 0x100846850"
+    },
+    {
+      "label": "site:jp_crash_guards.json:crash_guard_parse_list_strtok_null",
+      "status": "verified",
+      "android_elf": "0x159a314",
+      "ios_va": "0x10068016c",
+      "ios_off": "0x68016c",
+      "ios_expect": "0xaa0003e1",
+      "ios_word": null,
+      "insn": "mov x1, x0",
+      "note": "CommonUtils::parseList mov x1, x0 after first strtok (0x100f47520); jump to 0x10068039c when x0 is NULL"
+    },
+    {
+      "label": "site:jp_crash_guards.json:crash_guard_aimst_get_act_term_list_short",
+      "status": "verified",
+      "android_elf": "0x1c628e8",
+      "ios_va": "0x10019e1a0",
+      "ios_off": "0x19e1a0",
+      "ios_expect": "0xf9402be8",
+      "ios_word": null,
+      "insn": "ldr x8, [sp, #0x50]",
+      "note": "AIMst::getActTermList ldr x8, [sp, #0x50] after parseList(elem, ':') and delim delete; skip to 0x10019e23c (free inner) or 0x10019e248 (next loop if corrupt) when inner.size() < 2"
+    },
+    {
+      "label": "patch:jp_crash_guards.json:ability_get_hit_str_vec0",
+      "status": "verified",
+      "android_elf": "0x1509844",
+      "ios_va": "0x1004392b8",
+      "ios_off": "0x4392b8",
+      "ios_expect": [
+        "0xcb080129",
+        "0x9343fd29",
+        "0xb201f3ea",
+        "0xf295556a",
+        "0x9b0a7d29",
+        "0xeb34c13f",
+        "0x540000e9",
+        "0x93407e89"
+      ],
+      "ios_word": [
+        "0xeb080129",
+        "0x54000180",
+        "0x93407e8a",
+        "0x5280030b",
+        "0x9b0b7d4b",
+        "0xeb0b013f",
+        "0x9a8a93e9",
+        "0xd503201f"
+      ],
+      "insn": "sub x9, x9, x8 .. sxtw x9, w20",
+      "note": "AbilityDetailUtil::getHitStr: if hit vec is empty branch to 0x1004392ec; otherwise fall back to vec[0] when index is out of range (GL parity)"
     }
   ]
 }
