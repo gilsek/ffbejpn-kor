@@ -909,32 +909,45 @@ def _mst_token_hits(directory, token):
     for name in names:
         m = pat.fullmatch(name)
         if m:
-            hits.append((int(m.group(1)), os.path.join(directory, name)))
+            full_path = os.path.join(directory, name)
+            if os.path.isfile(full_path):
+                hits.append((int(m.group(1)), full_path))
     hits.sort()
     return [path for _, path in hits]
 
 
-def _mst_lookup_fallback(root, rel):
+def _mst_lookup_fallback(roots, rel):
     """Find an mst/*.dat under iOS/Android resource dirs when <root>/mst misses."""
-    if not root:
+    if isinstance(roots, (str, os.PathLike)):
+        primary_cdn_root, fallback_roots = '', [roots]
+    elif (
+        isinstance(roots, tuple)
+        and len(roots) == 2
+        and isinstance(roots[0], (str, os.PathLike))
+        and not isinstance(roots[1], (str, bytes, os.PathLike))
+    ):
+        primary_cdn_root, fallback_roots = roots
+    else:
+        primary_cdn_root, fallback_roots = '', roots or ()
+    primary_cdn_root = str(primary_cdn_root or '')
+    roots = [os.fspath(root) for root in (fallback_roots or ()) if root and os.fspath(root) != '.']
+    if not primary_cdn_root and not roots:
         return None
     base = _mst_safe_base(rel)
     if base is None:
         return None
-    primary = os.path.join(root, 'mst')
     token = _mst_token(base)
-    if os.path.isfile(os.path.join(primary, base)):
-        return None
-    if token:
-        hits = _mst_token_hits(primary, token)
-        if hits:
-            return hits[-1]
-    for directory in (
-        os.path.join(root, 'ffbe', 'mst_ko'),
-        os.path.join(root, 'res', 'mst'),
-        os.path.join(root, 'ffbe', 'mst'),
-        root,
-    ):
+    if primary_cdn_root:
+        primary = os.path.join(primary_cdn_root, 'mst')
+        if os.path.isfile(os.path.join(primary, base)):
+            return None
+        if token:
+            hits = _mst_token_hits(primary, token)
+            if hits:
+                return hits[-1]
+    # Pass 1: Korean-patched ffbe/mst_ko across all roots (highest priority).
+    for root in roots:
+        directory = os.path.join(root, 'ffbe', 'mst_ko')
         if not os.path.isdir(directory):
             continue
         exact = os.path.join(directory, base)
@@ -944,6 +957,26 @@ def _mst_lookup_fallback(root, rel):
             hits = _mst_token_hits(directory, token)
             if hits:
                 return hits[-1]
+    # Pass 2: per-root resource dirs, then root itself.
+    primary_norm = os.path.realpath(primary_cdn_root) if primary_cdn_root else ''
+    for root in roots:
+        dirs = [
+            os.path.join(root, 'res', 'mst'),
+            os.path.join(root, 'ffbe', 'mst'),
+        ]
+        if not primary_norm or os.path.realpath(root) != primary_norm:
+            dirs.append(os.path.join(root, 'mst'))
+        dirs.append(root)
+        for directory in dirs:
+            if not os.path.isdir(directory):
+                continue
+            exact = os.path.join(directory, base)
+            if os.path.isfile(exact):
+                return exact
+            if token:
+                hits = _mst_token_hits(directory, token)
+                if hits:
+                    return hits[-1]
     return None
 
 
@@ -1000,10 +1033,15 @@ def install_mst_cdn_fallback(server=None):
     native_files = _resolve_native_files(server) if server is not None else None
 
     def _root_getter():
-        root = str(getattr(getattr(_cs, 'State', None), 'cdn_root', '') or '')
-        if root:
-            return root
-        return str(native_files) if native_files is not None else ''
+        primary_cdn_root = str(getattr(getattr(_cs, 'State', None), 'cdn_root', '') or '')
+        fallback_roots = []
+        for raw_root in (primary_cdn_root, str(native_files) if native_files is not None else ''):
+            if not raw_root or raw_root == '.':
+                continue
+            real_root = os.path.realpath(raw_root)
+            if real_root and real_root != '.' and real_root not in fallback_roots:
+                fallback_roots.append(real_root)
+        return (primary_cdn_root, tuple(fallback_roots))
 
     return _wrap_mst_cdn_fetch(handler_cls, _root_getter)
 
