@@ -107,7 +107,7 @@ def test_boss_weak_elements_parses_negative_resists():
     }
     try:
         assert cu._boss_weak_elements('95030101', '95030101') == [1, 6, 8]
-        assert cu._boss_weak_elements('71000105', '98000022') == []
+        assert cu._boss_weak_elements('71000105', '98000022') == [1, 7]
     finally:
         cu._ENCOUNTERS_CACHE = prev
 

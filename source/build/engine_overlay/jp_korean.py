@@ -5,6 +5,7 @@ import os
 import re
 import threading
 import time
+import urllib.parse
 from pathlib import Path
 
 _HANGUL_RE = re.compile(r'[\uac00-\ud7a3]')
@@ -876,6 +877,137 @@ def _resolve_native_files(server):
     return Path(state_file).resolve().parent.parent.parent
 
 
+def _mst_safe_base(rel):
+    """Return the safe basename for an mst/*.dat request, or None if unsafe/irrelevant."""
+    if not isinstance(rel, str) or not rel or not rel.endswith('.dat'):
+        return None
+    if '\x00' in rel or '\\' in rel or ':' in rel or rel.startswith('/'):
+        return None
+    parts = rel.split('/')
+    if len(parts) != 2 or parts[0] != 'mst':
+        return None
+    if any(part in ('', '.', '..') for part in parts):
+        return None
+    base = parts[1]
+    if base in ('.', '..') or '/' in base:
+        return None
+    return base
+
+
+def _mst_token(base):
+    m = re.fullmatch(r'Ver\d+_(.+)\.dat', base)
+    return m.group(1) if m else None
+
+
+def _mst_token_hits(directory, token):
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return []
+    pat = re.compile(r'Ver(\d+)_' + re.escape(token) + r'\.dat')
+    hits = []
+    for name in names:
+        m = pat.fullmatch(name)
+        if m:
+            hits.append((int(m.group(1)), os.path.join(directory, name)))
+    hits.sort()
+    return [path for _, path in hits]
+
+
+def _mst_lookup_fallback(root, rel):
+    """Find an mst/*.dat under iOS/Android resource dirs when <root>/mst misses."""
+    if not root:
+        return None
+    base = _mst_safe_base(rel)
+    if base is None:
+        return None
+    primary = os.path.join(root, 'mst')
+    token = _mst_token(base)
+    if os.path.isfile(os.path.join(primary, base)):
+        return None
+    if token:
+        hits = _mst_token_hits(primary, token)
+        if hits:
+            return hits[-1]
+    for directory in (
+        os.path.join(root, 'ffbe', 'mst_ko'),
+        os.path.join(root, 'res', 'mst'),
+        os.path.join(root, 'ffbe', 'mst'),
+        root,
+    ):
+        if not os.path.isdir(directory):
+            continue
+        exact = os.path.join(directory, base)
+        if os.path.isfile(exact):
+            return exact
+        if token:
+            hits = _mst_token_hits(directory, token)
+            if hits:
+                return hits[-1]
+    return None
+
+
+def _wrap_mst_cdn_fetch(handler_cls, root_getter):
+    orig = getattr(handler_cls, '_cdn_fetch', None)
+    if not callable(orig) or getattr(orig, '_jp_mst_fallback', False):
+        return False
+
+    def _mst_fallback_cdn_fetch(self):
+        hit = None
+        try:
+            raw_path = str(getattr(self, 'path', '') or '').split('?', 1)[0]
+            rel = urllib.parse.unquote(raw_path.lstrip('/'))
+            if rel and rel.endswith('.dat'):
+                hit = _mst_lookup_fallback(root_getter(), rel)
+        except Exception:
+            hit = None
+        if hit is None:
+            return orig(self)
+        try:
+            with open(hit, 'rb') as fh:
+                data = fh.read()
+        except Exception:
+            return orig(self)
+        try:
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/octet-stream')
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Connection', 'close')
+            self.end_headers()
+            if getattr(self, 'command', 'GET') != 'HEAD':
+                self.wfile.write(data)
+            self.close_connection = True
+            print('CDN  %s %s -> 200 %d B (mst fallback %s)' % (
+                getattr(self, 'command', 'GET'), getattr(self, 'path', ''),
+                len(data), hit), flush=True)
+        except Exception:
+            pass
+        return None
+
+    _mst_fallback_cdn_fetch._jp_mst_fallback = True
+    handler_cls._cdn_fetch = _mst_fallback_cdn_fetch
+    return True
+
+
+def install_mst_cdn_fallback(server=None):
+    try:
+        import capture_server as _cs
+    except Exception:
+        return False
+    handler_cls = getattr(_cs, 'Handler', None)
+    if handler_cls is None:
+        return False
+    native_files = _resolve_native_files(server) if server is not None else None
+
+    def _root_getter():
+        root = str(getattr(getattr(_cs, 'State', None), 'cdn_root', '') or '')
+        if root:
+            return root
+        return str(native_files) if native_files is not None else ''
+
+    return _wrap_mst_cdn_fetch(handler_cls, _root_getter)
+
+
 def install(server):
     global _INSTALLED
     if _INSTALLED:
@@ -887,6 +1019,10 @@ def install(server):
     except Exception as exc:                # noqa: BLE001
         print('JP area names skipped (%r)' % (exc,), flush=True)
     native_files = _resolve_native_files(server)
+    try:
+        install_mst_cdn_fallback(server)
+    except Exception as exc:                # noqa: BLE001
+        print('JP mst cdn fallback skipped (%r)' % (exc,), flush=True)
     if native_files is not None:
         prune_removed_dungeons(native_files)
         invalidate_stale_mst_indexes(native_files)

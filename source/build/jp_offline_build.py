@@ -18,7 +18,7 @@ DEX_TO_SMALI = ROOT / 'build/android_runtime/tools/DexToSmali.java'
 RUNTIME_CLASSES = ('DataUpdates.java', 'CowCpkSeed.java', 'DataPack.java', 'PackOrder.java',
                    'DataDownloadActivity.java', 'DataDownloadService.java',
                    'UpdateProvider.java', 'AccountManagerActivity.java', 'RestartActivity.java')
-RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 262, '0.2.8-hotfix1'
+RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 263, '0.2.8-hotfix2'
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy_jp_frida as FRIDA  # noqa: E402
@@ -361,6 +361,34 @@ JP_TUTORIAL = r'''
                 _os.replace(_tmp, _dst)
                 print('JP: ' + _label + ' -> ' + _dst, flush=True)
     _banner_dir = root / 'data' / 'static' / 'client' / 'files' / 'ko' / 'vortex_banner'
+    _banner_restore = _os.path.join(_cfg.HERE, 'banner_restore')
+    for _fname in sorted(_os.listdir(_banner_restore)) if _os.path.isdir(_banner_restore) else ():
+        if not _fname.endswith('.png'):
+            continue
+        _src = _os.path.join(_banner_restore, _fname)
+        _dst = str(_banner_dir / _fname)
+        if not _os.path.isfile(_src):
+            continue
+        with open(_src, 'rb') as _sf:
+            _sdata = _sf.read()
+        _need = True
+        if _os.path.isfile(_dst) and _os.path.getsize(_dst) == len(_sdata):
+            with open(_dst, 'rb') as _df:
+                _need = (_df.read() != _sdata)
+        if _need:
+            _os.makedirs(str(_banner_dir), exist_ok=True)
+            _tmp = _dst + '.tmp'
+            try:
+                with open(_tmp, 'wb') as _tf:
+                    _tf.write(_sdata)
+                _os.replace(_tmp, _dst)
+                print('JP: restored banner -> ' + _dst, flush=True)
+            except Exception as _exc:  # noqa: BLE001
+                try:
+                    _os.remove(_tmp)
+                except OSError:
+                    pass
+                print('JP: banner restore skipped (%r)' % (_exc,), flush=True)
     _banner_ko = _os.path.join(_cfg.HERE, 'banner_ko')
     for _fname in sorted(_os.listdir(_banner_ko)) if _os.path.isdir(_banner_ko) else ():
         if not _fname.endswith('.png'):

@@ -85,13 +85,51 @@ _COW_LEVEL_CURVE = (
     (80, 500, 600, 750),    # Stage 4 (Lv.80): HP 50.0%, DEF/SPR 60%, ATK/MAG 75%
     (99, 1000, 1000, 1000), # Stage 5 (Lv.99): HP 100%, DEF/SPR 100%, ATK/MAG 100%
 )
-# Season-specific normalized Lv.99 baseline overrides (all other seasons default to 800M HP / 2,000 ATK·MAG).
-# S02 Osta (100M / 200) and S03 Kyros (190) placeholders are normalized upward here.
+# Season-specific normalized Lv.99 base HP / ATK-MAG (gambit HP multipliers apply once in
+# _apply_cow_gambit_effects). Baselines match the 118357 check table.
 _COW_BASE_HP_99 = {
-    1: 815_124_072,     # S01 Morgana (captured Lv.89 base HP; gambit multiplier applied once)
-    3: 1_100_000_000,   # S03 Kyros (1.1B base; +225% HP gambits 1000+1001 -> 3.575B)
-    12: 1_000_000_000,  # S12 Thranothor (1.0B base)
+    1: 800_000_000,     # S01 Morgana (gambit multiplier applied once)
+    2: 550_000_000,     # S02 Osta (x3.25 max gambit = 1.7875B)
+    3: 1_100_000_000,   # S03 Kyros (x3.25 max gambit = 3.575B)
+    4: 1_100_000_000,
+    5: 1_100_000_000,
+    6: 1_100_000_000,
+    7: 1_100_000_000,
+    8: 1_100_000_000,
+    9: 1_100_000_000,
+    10: 1_100_000_000,
+    11: 1_100_000_000,
+    12: 2_500_000_000,  # S12 Thranothor (x6.0 max gambit = 15B)
+    13: 1_100_000_000,  # S13 (x3.25 max gambit = 3.575B)
+    14: 1_500_000_000,  # S14-S15 (x3.25 max gambit = 4.875B)
+    15: 1_500_000_000,
+    16: 1_800_000_000,  # S16-S23 (x3.25 max gambit = 5.85B)
+    17: 1_800_000_000,
+    18: 1_800_000_000,
+    19: 1_800_000_000,
+    20: 1_800_000_000,
+    21: 1_800_000_000,
+    22: 1_800_000_000,
+    23: 1_800_000_000,
+    24: 3_000_000_000,  # S24 (x6.5 max gambit = 19.5B)
+    25: 3_000_000_000,  # S25-S26 (x3.25 max gambit = 9.75B)
+    26: 3_000_000_000,
+    27: 3_000_000_000,  # S27-S34 (x5.0 max gambit = 15B)
+    28: 3_000_000_000,
+    29: 3_000_000_000,
+    30: 3_000_000_000,
+    31: 3_000_000_000,
+    32: 3_000_000_000,
+    33: 3_000_000_000,
+    34: 3_000_000_000,
+    35: 5_300_000_000,  # S35 Kag-Drekas (3-round boss; 3 waves x 48% = 2.544B each)
 }
+# S01 Vestige of Morgana (area 710001 / served 98000018..22) boss elemental resists:
+# fire, ice, thunder, water, wind, earth, light, dark, non-elemental.
+# Fire/Light are weak (-50%), Wind/Dark are resistant (+85%).
+_COW_S1_BOSS_RES = '-50,30,30,30,85,30,-50,85,0'
+_COW_S1_BOSS_RAW_MIDS = frozenset(('71000101', '71000102', '71000103', '71000104', '71000105'))
+_COW_S1_BOSS_SERVED_MIDS = frozenset(('98000018', '98000019', '98000020', '98000021', '98000022'))
 _COW_BASE_ATK_MAG_99 = {
     1: 1_598,  # S01 Morgana
     2: 1_600,  # S02 Osta (replaces broken 200 placeholder)
@@ -1983,6 +2021,12 @@ def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
 
         row['7wV3QZ80'] = str(level)
         _ensure_cow_boss_immunities(row)
+
+    # S01 Vestige of Morgana weakness correction (fire/light -50%, wind/dark +85%).
+    if str(orig_mid or '') in _COW_S1_BOSS_RAW_MIDS or str(new_mid or '') in _COW_S1_BOSS_SERVED_MIDS:
+        for row in parts:
+            if isinstance(row, dict) and 'hn42BL3Q' in row:
+                row['hn42BL3Q'] = _COW_S1_BOSS_RES
 
     # Swap single-boss Form-1 (< Lv.51) / Form-2 (>= Lv.51) sprite on wbet57nF
     if isinstance(cow_info, dict) and isinstance(out.get('wbet57nF'), list):

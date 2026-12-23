@@ -6,6 +6,19 @@ import math
 import os
 import copy
 
+try:
+    from jp_battle_source import (
+        _COW_S1_BOSS_RAW_MIDS,
+        _COW_S1_BOSS_SERVED_MIDS,
+        _COW_S1_BOSS_RES,
+    )
+except ImportError:  # pragma: no cover - package import
+    from .jp_battle_source import (
+        _COW_S1_BOSS_RAW_MIDS,
+        _COW_S1_BOSS_SERVED_MIDS,
+        _COW_S1_BOSS_RES,
+    )
+
 _DOC_CACHE: tuple | None = None
 _GAMBIT_CACHE: dict | None = None
 
@@ -904,6 +917,9 @@ def _boss_weak_elements(raw_mid: str, served_mid: str) -> list[int]:
     if not bv or not isinstance(bv[0], dict):
         return []
     raw_res = str(bv[0].get('hn42BL3Q') or '')
+    # S01 Vestige of Morgana: fire/light weak (-50%), wind/dark resistant (+85%).
+    if str(raw_mid) in _COW_S1_BOSS_RAW_MIDS or str(served_mid) in _COW_S1_BOSS_SERVED_MIDS:
+        raw_res = _COW_S1_BOSS_RES
     out: list[int] = []
     for idx, tok in enumerate(raw_res.split(',')[:8]):
         try:
