@@ -323,13 +323,26 @@ class TestRmNosceneList(unittest.TestCase):
 
 class TestLockedEpisodeAreas(unittest.TestCase):
 
-    def test_01_locked_list_is_the_eight_unplayable_areas(self):
+    def test_01_locked_list_includes_every_served_unrestored_rm_area(self):
+        from collections import Counter
+
         doc = jea.document()
         rows = {row['area']: row for row in doc['locked']}
-        self.assertEqual(set(rows), {'711', '717', '719', '910', '1000', '1004', '1002', '1006'})
-        self.assertEqual({area: row['missions'] for area, row in rows.items()},
-                         {'711': 10, '717': 5, '719': 5, '910': 50,
-                          '1000': 5, '1004': 3, '1002': 5, '1006': 3})
+        self.assertEqual(len(rows), len(doc['locked']))
+        original = {'711': 10, '717': 5, '719': 5, '910': 50,
+                    '1000': 5, '1004': 3, '1002': 5, '1006': 3}
+        missions = json.loads((OVERLAY_DIR / 'jp_rm_noscene.json').read_text(encoding='utf-8'))['missions']
+        restored = {'750', '775', '780'}
+        remaining = Counter(r['area'] for r in missions.values() if r['area'] not in restored)
+        self.assertEqual(set(remaining) - set(doc['areas']), {'866'})
+        del remaining['866']  # Duplicate of 796, no separately served banner.
+        self.assertEqual(len(remaining), 14)
+        self.assertEqual(sum(remaining.values()), 273)
+        self.assertTrue(restored.isdisjoint(rows))
+        self.assertEqual({area: row['missions'] for area, row in rows.items()}, {**original, **remaining})
+        for area in remaining:
+            self.assertEqual(rows[area]['flow'], 'rm')
+            self.assertEqual(rows[area]['name'], doc['areas'][area]['name'])
         for area in ('910', '1000', '1004', '1002', '1006'):
             self.assertEqual(rows[area]['flow'], 'tower')
         for area in ('711', '717', '719'):
@@ -427,7 +440,7 @@ class TestLockedEpisodeAreas(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         banner = json.loads((OVERLAY_DIR / 'jp_banner_art.json').read_text(encoding='utf-8'))['art']
         from PIL import Image
-        for area in ('711', '717', '719', '910', '1000', '1002', '1004', '1006'):
+        for area in jea.locked_area_ids():
             key = json.loads((OVERLAY_DIR / 'jp_event_art.json').read_text(encoding='utf-8'))['by_area'][area]
             rel = banner[key].get('path')
             self.assertTrue(rel, area)
@@ -443,7 +456,7 @@ class TestLockedEpisodeAreas(unittest.TestCase):
         banner = json.loads((OVERLAY_DIR / 'jp_banner_art.json').read_text(encoding='utf-8'))['art']
         ui_ko = {path.name for path in (OVERLAY_DIR / 'banner_ko_ui').glob('*.png')}
         served = {}
-        for area in ('711', '717', '719', '910', '1000', '1002', '1004', '1006'):
+        for area in jea.locked_area_ids():
             row, _changed = jp_compat._jp_gate_fix_art(
                 {'uv60hgDW': area, '4yT7FUqj': '0', 'A5efbo71': '0'}, True)
             name = row['4yT7FUqj']
@@ -458,7 +471,7 @@ class TestLockedEpisodeAreas(unittest.TestCase):
             with Image.open(png) as image:
                 self.assertEqual(image.size, (640, 240), name)
             served[area] = png
-        self.assertEqual(len({path for path in served.values()}), 8)
+        self.assertEqual(len(set(served.values())), len(jea.locked_area_ids()))
         self.assertEqual({path.parent.name for path in served.values()}, {'banner_ko', 'banner_ko_ui'})
         self.assertEqual(ui_ko, {path.name for path in served.values() if path.parent.name == 'banner_ko_ui'})
 

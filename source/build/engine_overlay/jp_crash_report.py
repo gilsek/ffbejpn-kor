@@ -430,6 +430,7 @@ def build_native_payload(dump_text: str, app_version: str = APP_VERSION) -> dict
         'detail': {
             'sig': sig,
             'si_code': kv.get('si_code', '0'),
+            'fault': kv.get('fault', ''),
             'pc': pc,
             'lr': lr,
             'frames': frames,

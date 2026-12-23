@@ -1,5 +1,6 @@
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -7,7 +8,8 @@
 #include "exvkr_sites.h"
 
 #ifdef __APPLE__
-#define OFF_RMEVENTINFO_SHARED 0x005acac
+// RmEventInfo::shared (the 0x05acac singleton is TowerEventInfo).
+#define OFF_RMEVENTINFO_SHARED 0x047f64c
 #define OFFLINE_PATH_MAX 512
 #else
 #define OFF_RMEVENTINFO_SHARED 0x1d13db8
@@ -48,22 +50,27 @@ static int rm_listed(int area) {
   return 0;
 }
 
-static void write_rm_area(int area) {
-  char path[OFFLINE_PATH_MAX];
-  snprintf(path, sizeof path, "%sexvius/jp_rm_area.txt", exvkr_files_dir());
-  unlink(path);
-  int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-  if (fd < 0) { EXVKR_LOG("RM_AREA write open failed %s", path); return; }
-  char text[16]; int n = snprintf(text, sizeof text, "%d\n", area);
-  fchmod(fd, 0644);
-  if (write(fd, text, (size_t)n) != n) EXVKR_LOG("RM_AREA write failed");
-  close(fd);
+static int write_rm_area(int area) {
+  char path[OFFLINE_PATH_MAX], tmp[OFFLINE_PATH_MAX + 16], text[16];
+  int n = snprintf(path, sizeof path, "%sexvius/jp_rm_area.txt", exvkr_files_dir());
+  if (n < 0 || (size_t)n >= sizeof path) return 0;
+  snprintf(tmp, sizeof tmp, "%s.XXXXXX", path);
+  int fd = mkstemp(tmp);
+  if (fd < 0) { EXVKR_LOG("RM_AREA create failed"); return 0; }
+  n = snprintf(text, sizeof text, "%d\n", area);
+  int ok = write(fd, text, (size_t)n) == n;
+  if (close(fd) != 0 || !ok || rename(tmp, path) != 0) {
+    unlink(tmp);
+    EXVKR_LOG("RM_AREA publish failed");
+    return 0;
+  }
+  return 1;
 }
 
 int exvkr_h_offline_gate_tap(exvkr_ctx *c) {
   static unsigned switches;
 #ifdef __APPLE__
-  int touched = (int32_t)c->x[21], current = (int32_t)c->x[0];
+  int touched = (int32_t)c->x[0], current = (int32_t)c->x[21];
 #else
   int touched = (int32_t)c->x[23], current = (int32_t)c->x[26];
 #endif
@@ -71,14 +78,13 @@ int exvkr_h_offline_gate_tap(exvkr_ctx *c) {
   if (!rm_listed(touched)) return 0;
   if (touched == current) { write_rm_area(touched); return 0; }
   char *info = EXVKR_FN(char *(*)(void), OFF_RMEVENTINFO_SHARED)();
-  if (!info) return 0;
+  if (!info || !write_rm_area(touched)) return 0;
   *(int32_t *)(info + 8) = touched;
 #ifdef __APPLE__
-  c->x[0] = (uint32_t)touched;
+  c->x[21] = (uint32_t)touched;
 #else
   c->x[26] = (uint32_t)touched;
 #endif
-  write_rm_area(touched);
   if (exvkr_should_log(++switches)) EXVKR_LOG("RM_AREA_SWITCH %d -> %d n=%u", current, touched, switches);
   return 0;
 }
@@ -89,10 +95,9 @@ int exvkr_h_offline_seal_tap(exvkr_ctx *c) {
   if (!rm_listed(touched)) return 0;
   if (touched == current) { write_rm_area(touched); return 0; }
   char *info = EXVKR_FN(char *(*)(void), OFF_RMEVENTINFO_SHARED)();
-  if (!info) return 0;
+  if (!info || !write_rm_area(touched)) return 0;
   *(int32_t *)(info + 8) = touched;
   c->x[21] = (uint32_t)touched;
-  write_rm_area(touched);
   EXVKR_LOG("SEAL_RM_AREA_SWITCH %d -> %d", current, touched);
   return 0;
 }

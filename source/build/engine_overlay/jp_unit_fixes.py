@@ -527,6 +527,29 @@ def _enrich_sacrifice_rows(rows):
     return rows
 
 
+def _complete_story_decks(player):
+    # The save checker projects a frozen copy and compares its deck IDs
+    # with the original. Only pad pages for a playable party.
+    if getattr(player, 'mode', None) == 'frozen':
+        return
+    # ReadyForMission builds ten pages for party type 1. A short imported
+    # list leaves UnitPartyScrlObj without its five UI slots on missing pages.
+    party = player.data.get('party')
+    decks = party.get('decks') if isinstance(party, dict) else None
+    if not isinstance(decks, list) or not 0 < len(decks) < 10:
+        return
+    have = {str(d.get('id')) for d in decks if isinstance(d, dict)}
+    if (len(have) != len(decks) or str(party.get('active_deck')) not in have or
+            not have.issubset({str(i) for i in range(10)})):
+        return
+    for i in range(10):
+        if str(i) not in have:
+            decks.append({'id': i, 'name': f'Party {i + 1}', 'members': []})
+    decks.sort(key=lambda deck: int(deck['id']))
+    player.dirty = True
+    print('JP party: added %d empty story decks' % (10 - len(have)), flush=True)
+
+
 def _scrub_special_parties(player):
     party = player.data.get('party') or {}
     special = party.get('special')
@@ -745,6 +768,7 @@ def install(server):
 
         def groups(self):
             _scrub_special_parties(self)
+            _complete_story_decks(self)
             special8 = ((self.data.get('party') or {}).get('special') or {}).get('8')
             if special8 is not None and _ensure_parade_16_decks(special8):
                 self.dirty = True

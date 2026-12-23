@@ -258,7 +258,14 @@ static void crash_signal_handler(int sig, siginfo_t *info, void *uctx) {
       write_str(fd, "\nsi_code=");
       write_dec64(fd, info ? (int64_t)info->si_code : 0);
       write_str(fd, "\nfault=");
-      write_hex64(fd, info ? (uint64_t)(uintptr_t)info->si_addr : 0ULL);
+      {
+        uintptr_t fault_addr = info ? (uintptr_t)info->si_addr : 0;
+        if (in_patched_modules(fault_addr)) {
+          write_mod_addr(fd, fault_addr);
+        } else {
+          write_hex64(fd, (uint64_t)fault_addr);
+        }
+      }
       write_str(fd, "\npc=");
       write_mod_addr(fd, pc);
       write_str(fd, "\nlr=");

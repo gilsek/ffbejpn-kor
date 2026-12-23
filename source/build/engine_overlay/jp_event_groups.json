@@ -476,27 +476,6 @@
  ],
  "locked": [
   {
-   "area": "711",
-   "name": "기억의 회랑",
-   "missions": 10,
-   "flow": "explore",
-   "cause": "scene-row-and-cpk-missing"
-  },
-  {
-   "area": "717",
-   "name": "제국의 그늘",
-   "missions": 5,
-   "flow": "explore",
-   "cause": "scene-row-and-cpk-missing"
-  },
-  {
-   "area": "719",
-   "name": "빛과 어둠의 제국",
-   "missions": 5,
-   "flow": "explore",
-   "cause": "scene-row-and-cpk-missing"
-  },
-  {
    "area": "910",
    "name": "성령전 엘티라",
    "missions": 50,
@@ -530,6 +509,20 @@
    "missions": 3,
    "flow": "tower",
    "cause": "tower-not-yet-playable"
+  },
+  {
+   "area": "3008",
+   "name": "아르도르 경찰 24시",
+   "missions": 17,
+   "flow": "rm",
+   "cause": "story-scene-auto-clear"
+  },
+  {
+   "area": "3020",
+   "name": "파도소리 데이드림",
+   "missions": 18,
+   "flow": "rm",
+   "cause": "story-scene-auto-clear"
   }
  ],
  "excluded": {

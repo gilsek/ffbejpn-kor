@@ -2288,11 +2288,14 @@ static void exv_updater_worker(void) {
                 continue;
             }
 
-            NSArray<NSDictionary *> *migrationPacks = exv_match_migration(manifest, installed);
+            // A stale manifest can have different pack hashes. Never use it to
+            // replace a complete, newer installation. Preserve recovery of partial installs.
+            BOOL olderManifest = !mustFinish && manRev < curRev;
+            NSArray<NSDictionary *> *migrationPacks = olderManifest ? nil : exv_match_migration(manifest, installed);
             BOOL migrated = (migrationPacks != nil);
             NSArray<NSDictionary *> *packs = migrated ? migrationPacks : manifest[@"packs"];
             BOOL needUpdate = (mustFinish || migrated || manRev > curRev);
-            if (!needUpdate) {
+            if (!needUpdate && !olderManifest) {
                 for (NSDictionary *pk in packs) {
                     if (!exv_is_pack_installed(installed, pk)) {
                         needUpdate = YES;
@@ -2315,7 +2318,11 @@ static void exv_updater_worker(void) {
                     [fm removeItemAtPath:pendingP error:nil];
                     exvkr_ios_log("UPDATER removed stale pending.json (revision %lld)", manRev);
                 }
-                exvkr_ios_log("UPDATER up-to-date (revision %lld, %lu packs)", manRev, (unsigned long)packs.count);
+                if (olderManifest) {
+                    exvkr_ios_log("UPDATER kept installed revision %lld, ignored older revision %lld", curRev, manRev);
+                } else {
+                    exvkr_ios_log("UPDATER up-to-date (revision %lld, %lu packs)", manRev, (unsigned long)packs.count);
+                }
                 exv_upd_mark_ready();
                 return;
             }

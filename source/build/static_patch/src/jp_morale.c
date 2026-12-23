@@ -78,6 +78,8 @@ static void morale_bar_anim_snap(void) {
 }
 static int g_morale_ex_bonus;
 static int g_morale_active;
+static int g_leader_ready;
+static int g_leader_logged;
 static int g_use_count_1014;
 // Re-entrancy suppression counter (>0 while delegating a pre-scaled morale opcode into JP BattleUnit::procCommand).
 // Prevents exvkr_h_morale_coeff_up (called inside BattleCalc::calcAttack/calcMagic) from double-applying morale.
@@ -3417,6 +3419,7 @@ int exvkr_h_morale_battle_init(exvkr_ctx *c) {
 
   morale_battle_resolve();
   g_battle_mgr = bmgr;
+  g_leader_ready = g_leader_logged = 0;
   g_mission = NULL;
   g_mission_id = 0;
   g_ex_bonus_applied = 0;
@@ -3521,6 +3524,7 @@ int exvkr_h_morale_battle_init(exvkr_ctx *c) {
   // Detach (if still parented to MORALE_LAYER) and release any retained HUD nodes from a previous battle.
   morale_hud_clear();
   g_scene = scene;
+  g_leader_ready = scene != NULL;
   if (g_mission) morale_apply_party_ex_bonus();
   EXVKR_LOG("JP_MORALE init scene=%p mid=%d aid=%d cow=%d start=%d max=%d", scene, mid, aid, g_mission ? 1 : 0,
             g_morale, g_morale_max);
@@ -3637,6 +3641,7 @@ int exvkr_h_morale_scene_invisible(exvkr_ctx *c) {
     g_touch_started_in_popup = 0;
     g_in_elem_absorb = 0;
     g_cow_active = 0;
+    g_leader_ready = 0;
   }
   return 0;
 }
@@ -3682,6 +3687,7 @@ int exvkr_h_morale_scene_dtor(exvkr_ctx *c) {
     g_touch_owned = NULL;
     g_touch_started_in_popup = 0;
     g_scene = NULL;
+    g_leader_ready = g_leader_logged = 0;
     g_battle_mgr = NULL;
     g_mission = NULL;
     g_morale_active = 0;
@@ -4003,6 +4009,41 @@ int exvkr_h_morale_proc_command(exvkr_ctx *c) {
   }
 }
 
+// Both setters take a string by value. Leave the caller's object intact
+// and give the original function its own six-field temporary, as in morale_delegate_proc_str.
+static int morale_delegate_leader(exvkr_ctx *c, int passive) {
+  const int op_reg = passive ? 2 : 1;
+  const int param_reg = op_reg + 1;
+  uint64_t saved_op = c->x[op_reg], saved_param = c->x[param_reg];
+  size_t len = 0, made_len = 0;
+  const char *s = exvkr_str_data((const void *)(uintptr_t)saved_param, &len);
+  // Bonuses depend on a morale battle (including non-CoW morale missions).
+  int morale = g_leader_ready && g_mission != NULL;
+  char buf[64];
+  int n = morale_leader_convert(s, len, morale, buf, sizeof buf);
+  if (n < 0) return 0;
+  morale_str tmp;
+  morale_str_make(&tmp, buf);
+  const char *made = exvkr_str_data(tmp.raw, &made_len);
+  if (!made || made_len != (size_t)n || memcmp(made, buf, made_len)) {
+    morale_str_free(&tmp);
+    return 0;
+  }
+  c->x[op_reg] = 1001;
+  c->x[param_reg] = (uint64_t)(uintptr_t)tmp.raw;
+  if (!passive && !g_leader_logged) {
+    g_leader_logged = 1;
+    EXVKR_LOG("JP_MORALE leader mid=%d morale=%d cow=%d ready=%d", g_leader_ready ? g_mission_id : 0,
+              morale, g_leader_ready && g_cow_active, g_leader_ready);
+  }
+  if (passive) exvkr_call_orig(c, morale_set_passive);
+  else exvkr_call_orig(c, morale_set_leader);
+  c->x[op_reg] = saved_op;
+  c->x[param_reg] = saved_param;
+  morale_str_free(&tmp);
+  return 1;
+}
+
 int exvkr_h_morale_set_passive(exvkr_ctx *c) {
   void *unit = (void *)(uintptr_t)c->x[0];
   int op = (int)c->x[2];
@@ -4020,8 +4061,7 @@ int exvkr_h_morale_set_passive(exvkr_ctx *c) {
       c->x[2] = 40;
       break;
     case MORALE_PASS_LEADER:
-      c->x[2] = 1001;
-      break;
+      return morale_delegate_leader(c, 1);
     case MORALE_PASS_MORALE_UNLOCK: {
       size_t len = 0;
       const char *s = params ? exvkr_str_data(params, &len) : NULL;
@@ -4157,6 +4197,11 @@ int exvkr_h_morale_set_passive(exvkr_ctx *c) {
   if (morale_mark_op(op)) EXVKR_LOG("JP_MORALE passive op=%d -> jp %d", op, (int)c->x[2]);
   exvkr_call_orig(c, morale_set_passive);
   return 1;
+}
+
+int exvkr_h_morale_set_leader(exvkr_ctx *c) {
+  if ((int)c->x[1] != 20001) return 0;
+  return morale_delegate_leader(c, 0);
 }
 
 int exvkr_h_morale_check_passive(exvkr_ctx *c) {

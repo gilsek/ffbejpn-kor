@@ -298,6 +298,13 @@
     "expect": "0xf94027e1"
   },
   {
+    "handler": "crash_guard_slb_brave_shift_update",
+    "symbol": "_ZN17BattleSlbFrameObj24updateBraveShiftBtnAnimeEb",
+    "kind": "replace",
+    "ios_expect": "0xa9bb67fa",
+    "note": "Skip the SLB animation update if the frame object is absent when closing the battle target menu"
+  },
+  {
     "handler": "crash_guard_home_update_mail_icon",
     "symbol": "_ZN9HomeScene14updateMailIconEv",
     "kind": "replace",

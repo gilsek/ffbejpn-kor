@@ -523,6 +523,22 @@ class TestV0112Fixes(unittest.TestCase):
             self.assertEqual(set(payload.keys()), {
                 'kind', 'app_version', 'platform', 'os_version', 'fingerprint', 'summary', 'detail',
             })
+            self.assertEqual(payload['detail']['fault'], '0x18')
+            dump_nofault = (
+                'sig=SIGSEGV\nsi_code=1\n'
+                'pc=game+0x123456\nlr=game+0x654321\nsp=0x7fff0000\nfp=0x7fff0020\n'
+                'f0=game+0x111111\nf1=exvkr+0x2220\n'
+            )
+            payload_nofault = jp_crash_report.build_native_payload(dump_nofault, app_version='0.1.18')
+            self.assertIsNotNone(payload_nofault)
+            self.assertEqual(payload_nofault['detail']['fault'], '')
+            self.assertEqual(payload_nofault['fingerprint'], payload['fingerprint'])
+            dump_fault2 = dump_text.replace('fault=0x18', 'fault=game+0xdead')
+            payload_fault2 = jp_crash_report.build_native_payload(dump_fault2, app_version='0.1.18')
+            self.assertEqual(payload_fault2['detail']['fault'], 'game+0xdead')
+            self.assertEqual(payload_fault2['fingerprint'], payload['fingerprint'])
+            small = jp_crash_report._parse_native_dump('sig=SIGSEGV\nsi_code=1\nfault=0x90\npc=game+0x1\n')
+            self.assertEqual(small['kv']['fault'], '0x90')
 
             pending = root / jp_crash_report.PENDING_FILENAME
             pending.write_text(dump_text, encoding='utf-8')

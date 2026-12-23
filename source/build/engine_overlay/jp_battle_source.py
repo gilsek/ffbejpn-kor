@@ -27,6 +27,7 @@ import sys
 _installed = False
 _warned: set[str] = set()
 _jp_cache: dict[str, dict] = {}
+served_groups_by_mission: dict[str, list[str]] = {}
 _authored_cache: dict | None = None
 _jp_break_cache: dict[str, dict] | None = None
 _jp_ai_fixes_cache: dict[str, dict] | None = None
@@ -2193,6 +2194,39 @@ def _wave_count(mission):
     return ps.mission_wave_count(mission)
 
 
+def turn_limit_groups(bundle):
+    rows = bundle.get('an6TB4WS') if isinstance(bundle, dict) else None
+    if not isinstance(rows, list) or not rows:
+        return []
+    # 2fY1IomW joins a combat phase to its enemies. YS9kfCX7 is the BGM,
+    # and 6uIYE15X can differ from the resolved group in JP battles.
+    enemies = bundle.get('Bi6hVv34')
+    if not isinstance(enemies, list) or not enemies:
+        return []
+    known = {str(r.get('2fY1IomW')) for r in enemies if isinstance(r, dict)}
+    groups = []
+    for row in rows:
+        if not isinstance(row, dict) or str(row.get('gou39JeI')) not in ('1', '2'):
+            return []
+        if str(row['gou39JeI']) == '1':
+            continue
+        gid = str(row.get('2fY1IomW') or '')
+        if not gid.isdecimal() or gid == '0' or gid not in known:
+            return []
+        groups.append(gid)  # Keep repeated group IDs as distinct waves.
+    return groups if set(groups) == known else []
+
+
+def _record_served(mid, bundle):
+    if mid:
+        groups = turn_limit_groups(bundle)
+        if groups or (isinstance(bundle, dict) and bundle.get('an6TB4WS')):
+            served_groups_by_mission[str(mid)] = groups
+        else:
+            served_groups_by_mission.pop(str(mid), None)
+    return bundle
+
+
 def _passes(spec, mission):
     """Mirror of capture_server.py's missing_battle judge; True when the bundle would be accepted."""
     if not isinstance(spec, dict):
@@ -2301,24 +2335,24 @@ def install(server=None):
         # bypass JP index derivation and go through the GL bundle rewrite + CoW scaling pipeline.
         if kwargs.get('source') is None and mode != 'off' and _is_ported_gl_mission(mid, remap):
             lookup_mid = orig_mid or mid
-            return _assemble_gl_bundle(bc, inner_assemble, mid, lookup_mid, authored, remap, args, kwargs)
+            return _record_served(mid, _assemble_gl_bundle(bc, inner_assemble, mid, lookup_mid, authored, remap, args, kwargs))
 
         # Standard JP path: authored -> mode=='off' -> JP index -> GL/upstream fallback
         key = f'{bc.BATTLE_BUNDLE_REPLY_ID}@{mid}'
         if key in authored and not mid.startswith('970') and _passes(authored[key], mid):
             if origin is not None:
                 origin['where'] = 'authored'
-            return ensure_mission_phase_defaults(copy.deepcopy(authored[key]))
+            return _record_served(mid, ensure_mission_phase_defaults(copy.deepcopy(authored[key])))
 
         if mode == 'off':
-            return ensure_mission_phase_defaults(inner_assemble(mission, *args, **kwargs))
+            return _record_served(mid, ensure_mission_phase_defaults(inner_assemble(mission, *args, **kwargs)))
 
         if kwargs.get('source') is None:
             if mode != 'on' and mid in _jp_cache:
                 if origin is not None:
                     origin['where'] = 'index-jp'
                     origin.pop('path', None)
-                return copy.deepcopy(_jp_cache[mid])
+                return _record_served(mid, copy.deepcopy(_jp_cache[mid]))
             try:
                 derived = _jp_derived(mid, authored)
             except (SystemExit, Exception) as exc:
@@ -2331,7 +2365,7 @@ def install(server=None):
                     if origin is not None:
                         origin['where'] = 'index-jp'
                         origin.pop('path', None)
-                    return derived
+                    return _record_served(mid, derived)
                 _note('battle: JP derivation failed the wave judge for %s; falling back to upstream'
                       % mid)
 
@@ -2339,13 +2373,13 @@ def install(server=None):
             # check raw event_encounters first so CoW Tier 1~5 scaling & Ha9G5sCS normalization apply.
             gl_fallback = _assemble_gl_bundle(bc, inner_assemble, mid, mid, authored, remap, args, kwargs)
             if gl_fallback is not None:
-                return gl_fallback
+                return _record_served(mid, gl_fallback)
 
         try:
             res = inner_assemble(mission, *args, **kwargs)
             if isinstance(res, dict):
                 res = rewrite_gl_bundle(res, mid, remap)
-            return _normalize_raid_increase_stats(_apply_part_ai_fixes(res), mid)
+            return _record_served(mid, _normalize_raid_increase_stats(_apply_part_ai_fixes(res), mid))
         except (SystemExit, Exception) as exc:  # defensively: the upstream call already catches these
             _note('battle: derived bundle unavailable for %s (%r)' % (mid, exc))
             return None

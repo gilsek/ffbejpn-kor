@@ -3804,7 +3804,26 @@ _SCENE_MAP_OVERRIDES = {
     '550411006.cpk': '550411100.cpk',
     '554141108.cpk': '554140200.cpk',
     '555070801.cpk': '555070500.cpk',
+    # v0.2.8 rc4: story 15 unlock overrides (transplanted from worktree jp_compat)
+    '397960804.cpk': '550510600.cpk',
+    '397700702.cpk': '29770100.cpk',
+    '398100501.cpk': '121020100.cpk',
+    '398100502.cpk': '29810100.cpk',
+    '397650101.cpk': '550320200.cpk',
+    '397650102.cpk': '29765100.cpk',
+    '397650803.cpk': '29765100.cpk',
+    '397650804.cpk': '550320200.cpk',
+    '397800802.cpk': '29780100.cpk',
+    '397800803.cpk': '550220100.cpk',
+    '397800804.cpk': '550450100.cpk',
+    '397550602.cpk': '29755100.cpk',
+    '397550603.cpk': '29755100.cpk',
+    '397550604.cpk': '29755100.cpk',
+    '397110101.cpk': '29711900.cpk',
 }
+
+
+_JP_HIDDEN_DUNGEON_IDS = frozenset({'71102'})  # 711 empty duplicate dungeon: never expose/enter (missions 7110111-7110115 crash)
 
 
 def _cpk_stem(row: dict) -> str:
@@ -3940,6 +3959,8 @@ def _mission_multi_scene_resources(mission_id: str) -> tuple[list[dict], bool]:
     mid = str(mission_id)
     mrow = missions.get(mid)
     if not isinstance(mrow, dict):
+        return [], False
+    if str(mrow.get('U9iHsau3') or '') in _JP_HIDDEN_DUNGEON_IDS:
         return [], False
     if mid in _DRAGON_KING_MID_SET:
         maps, scenes, common = _resolve_assets(str(mrow.get('q4f9IdMs') or '').split(','), resources)
@@ -4085,6 +4106,25 @@ def _mission_multi_scene_resources(mission_id: str) -> tuple[list[dict], bool]:
             return [], False
         return _build_progress_resources(mid, maps, scenes, common, roundtrip=True), (gqr in ('3', '5'))
 
+    if y4v == '2' and gqr == '0':
+        maps, scenes, common = _resolve_assets(str(mrow.get('q4f9IdMs') or '').split(','), resources)
+        scene_cpk = (scenes[0].get('pJ56sAEo') or '') if len(scenes) == 1 else ''
+        if scene_cpk in _SCENE_MAP_OVERRIDES:
+            ov_map = _SCENE_MAP_OVERRIDES[scene_cpk]
+            by_name = {m.get('pJ56sAEo'): m for m in maps if m.get('pJ56sAEo')}
+            base = by_name.get(ov_map) or {'dX0SkK3j': '200', 'pJ56sAEo': ov_map}
+            rows = [
+                {
+                    '6uIYE15X': mid,
+                    '0G7J2vfD': '0',
+                    'dX0SkK3j': str(res.get('dX0SkK3j') or ''),
+                    'pJ56sAEo': res.get('pJ56sAEo') or '',
+                }
+                for res in [base, scenes[0]] + common
+                if res.get('pJ56sAEo')
+            ]
+            return rows, False
+
     return [], False
 
 
@@ -4106,6 +4146,16 @@ def install_map_event_resources(server):
             plaintext = kwargs.get('plaintext') if 'plaintext' in kwargs else (args[1] if len(args) > 1 else None)
             mid = mission_id_from(plaintext)
         if not mid:
+            return out
+        try:
+            from player_state import mission_row as _jp_mission_row
+            _jp_row = _jp_mission_row(str(mid))
+        except Exception as exc:  # noqa: BLE001
+            print('JP compat: hidden-dungeon check failed for %s: %s' % (mid, exc), flush=True)
+            _jp_row = None
+        if _jp_row is not None and str(_jp_row.get('U9iHsau3') or '') in _JP_HIDDEN_DUNGEON_IDS:
+            out = dict(out)
+            out['1IfDqR4n'] = []
             return out
         has_real_res = any(isinstance(r, dict) and r.get('pJ56sAEo') for r in (out.get('1IfDqR4n') or ()))
         rows = _map_event_resources(str(mid)) if not has_real_res else []
@@ -4558,9 +4608,15 @@ def _strip_broken_field_replies(replies):
             continue
         mid = key.split('@', 1)[1]
         spec = replies.get(key)
-        if not isinstance(spec, dict) or spec.get('1IfDqR4n'):
+        if not isinstance(spec, dict):
             continue
         row = mission_row(mid)
+        if row is not None and str(row.get('U9iHsau3') or '') in _JP_HIDDEN_DUNGEON_IDS:
+            replies.pop(key, None)
+            removed.append(mid)
+            continue
+        if spec.get('1IfDqR4n'):
+            continue
         if row is not None and str(row.get('Y4VoF8yu') or '') == '2':
             replies.pop(key, None)
             removed.append(mid)
@@ -4604,6 +4660,8 @@ def install_encount(server):
                 continue
             sbid = str(row.get('ja07xgLF') or '')
             bg = str(row.get('2fY1IomW') or '')
+            if sbid[:-2] in _JP_HIDDEN_DUNGEON_IDS:
+                continue
             if len(sbid) >= 7 and bg:
                 sb_by_dun.setdefault(sbid[:-2], []).append(bg)
         _dun_sb_cache = sb_by_dun
@@ -4620,6 +4678,9 @@ def install_encount(server):
     def field_mission_bundle(carrier, mission):
         mid = str(mission.get('qo3PECw6'))
         dun = str(mission.get('U9iHsau3') or '')
+        if dun in _JP_HIDDEN_DUNGEON_IDS:
+            print('JP compat: blocked hidden dungeon %s mission %s entry' % (dun, mid), flush=True)
+            return {}
         try:
             top = group_top_hp()
             pool = [] if _is_esper_boss(mission) else exploration_pool(mid)[0]
@@ -6130,14 +6191,28 @@ def _jp_rm_area_path(state_file=None):
 
 
 def _jp_rm_area_id(state_file=None):
+    """Claim one native tap. A failed request must not redirect a later entry."""
+    import os
+    import threading
     path = _jp_rm_area_path(state_file)
     if not path:
         return ''
+    claimed = '%s.read-%d-%d' % (path, os.getpid(), threading.get_ident())
     try:
-        with open(path, encoding='utf-8') as fh:
-            return fh.read().strip()
+        os.replace(path, claimed)
     except OSError:
         return ''
+    try:
+        with open(claimed, encoding='utf-8') as fh:
+            return fh.read(32).strip()
+    except (OSError, UnicodeError):
+        return ''
+    finally:
+        try:
+            os.unlink(claimed)
+        except OSError:
+            pass
+
 
 JP_GATE_SAFE_ART = frozenset((
     'spd_bn_list_00003.png',
@@ -6644,6 +6719,48 @@ def _jp_gate_raid_ranking(inner):
     return serve_event_gate
 
 
+def _rm_has_idle_cow_level(data, rm_mid=None):
+    # CoW depart() writes the scaler's level into exvius_tfa.active even
+    # without a native TFA run. Only recognise that exact, redundant record.
+    tfa = data.get('exvius_tfa')
+    active = tfa.get('active') if isinstance(tfa, dict) else None
+    if not isinstance(active, dict) or set(active) not in (
+            {'mission_id', 'boss_level', 'season'}, {'mission_id', 'boss_level', 'season', 'mission'}):
+        return False
+    mid, level, season = active['mission_id'], active['boss_level'], active['season']
+    if not isinstance(mid, str) or not mid.isdecimal() or active.get('mission', mid) != mid:
+        return False
+    if type(level) is not int or not 1 <= level <= 99 or type(season) is not int:
+        return False
+    # depart() does not write an unchanged level. A season that has
+    # never been adjusted therefore has no entry and defaults to Lv.1.
+    levels = data.get('cow_levels', {})
+    if not isinstance(levels, dict):
+        return False
+    selected = levels.get(str(season), 1)
+    if type(selected) is not int or selected != level:
+        return False
+    repeat = data.get('exvius_repeat', {})
+    if not isinstance(repeat, dict):
+        return False
+    attempt = repeat.get('attempt')
+    if attempt is not None:
+        # serve_switches() initializes a missing attempt to {} on login.
+        # Only that empty mapping is idle without a terminal status.
+        if not isinstance(attempt, dict):
+            return False
+        if attempt and attempt.get('status') not in ('completed', 'retired'):
+            # Older clients could leave a bare attempt for this exact RM
+            # request. begin_attempt reuses its sequence on retry.
+            if (not rm_mid or set(attempt) != {'mid', 'sequence', 'status'} or
+                    attempt['status'] != 'pending' or attempt['mid'] != rm_mid or
+                    type(attempt['sequence']) is not int or attempt['sequence'] < 1):
+                return False
+    import jp_cow_ui
+    info = jp_cow_ui._tfa_mission_info(mid)
+    return bool(info and info[1] == season and info[2] == jp_cow_ui.tier_for_level(level))
+
+
 def install_rm_modes(server=None):
     import exvius_actions_modes as am
     if getattr(am, '_jp_rm_installed', False):
@@ -6656,6 +6773,19 @@ def install_rm_modes(server=None):
     state_file = getattr(getattr(server, 'st', None), 'STATE_FILE', None)
     base_missions, base_mission, base_rm = am._missions, am._mission, am._rm
     mst = lambda: am._mst('F_MISSION_MST.ndjson', 'qo3PECw6')
+
+    base_begin = am._begin
+
+    def _begin(name, f, row, op, extra=None):
+        # Run inside the upstream _handler rollback boundary. Refused starts
+        # restore the selection. Native TFA runs and pending attempts still block.
+        if name == 'rm' and not f.get('active') and str(row.get('uv60hgDW')) in areas:
+            data = am.State.player.data
+            if _rm_has_idle_cow_level(data, str(row['qo3PECw6'])):
+                data['exvius_tfa']['active'] = None
+        return base_begin(name, f, row, op, extra)
+
+    am._begin = _begin
 
     def _missions(name, dungeon=None):
         if name != 'rm':
@@ -6672,17 +6802,56 @@ def install_rm_modes(server=None):
         am._need(row and str(row.get('uv60hgDW')) in areas, 'mission is not in this mode')
         return row
 
-    def _rm(f, player=None):
+    import threading
+    entry = threading.local()
+    base_feature = am._feature
+    # Ignore any unconsumed tap from a previous launch before accepting requests.
+    _jp_rm_area_id(state_file)
+
+    def _select_area(f, entered=''):
         groups = f.setdefault('groups', {})
-        if f.get('area') is not None and str(f['area']) not in areas:
-            for k in ('area', 'dungeon', 'mission', 'last_completed', 'run', 'active'):
-                f.pop(k, None)
+        old = str(f.get('area') or '')
+        target = entered if entered in areas else (old if old in areas else default_area())
+        if target != old:
+            for key in ('dungeon', 'mission', 'last_completed', 'run', 'active'):
+                f.pop(key, None)
             groups.pop('Wmr7y9a0', None)
-        if not f.get('area'):
-            f['area'] = default_area()
-        old = (groups.get('Q4kJKh8b') or [{}])[0]
-        if str(old.get('uv60hgDW')) not in areas:
+        f['area'] = target
+        header = (groups.get('Q4kJKh8b') or [{}])[0]
+        if str(header.get('uv60hgDW')) != target:
             groups.pop('Q4kJKh8b', None)
+
+    def _feature(name, spec):
+        entered = getattr(entry, 'area', None)
+        if name != 'rm' or entered is None:
+            f = base_feature(name, spec)
+            # Retarget only the working copy owned by the upstream handler.
+            # A refusal must leave the original checkpoint and active run intact.
+            if name == 'rm' and getattr(entry, 'map_retire', False) and f.get('run'):
+                # A map-level give-up reports mission 0 even on an interrupted
+                # battle. Do not drop the live run before the handler accepts.
+                f['active'] = None
+            mid = getattr(entry, 'start_mid', None) if name == 'rm' else None
+            if mid and f.get('run') and mid != str(f.get('mission')):
+                row = _mission('rm', mid)
+                am._need(str(row['U9iHsau3']) == str(f.get('dungeon')), 'RM dungeon mismatch')
+                rows = _missions('rm', f['dungeon'])
+                pos = next(i for i, r in enumerate(rows) if str(r['qo3PECw6']) == mid)
+                f.update(active=None, mission=mid,
+                         last_completed=str(rows[pos - 1]['qo3PECw6']) if pos else '0')
+            return f
+        # A reply template is not a checkpoint. Only persisted RM state may
+        # resume a dungeon. Select on the working copy, before snapshot checks.
+        seed = dict(spec)
+        seed.pop('Wmr7y9a0', None)
+        seed.pop('Q4kJKh8b', None)
+        f = base_feature(name, seed)
+        _select_area(f, entered)
+        return f
+
+    def _rm(f, player=None):
+        _select_area(f)
+        groups = f['groups']
         base_rm(f, player)
         area = str(groups['Q4kJKh8b'][0].get('uv60hgDW'))
         groups['Q4kJKh8b'] = [{'uv60hgDW': area, 'VjJQ51uG': JP_RM_WINDOW[0], 'm8ivD4NX': JP_RM_WINDOW[1]}]
@@ -6711,32 +6880,14 @@ def install_rm_modes(server=None):
     base_entry = am.HANDLERS['wx5sg9ye']
 
     def rm_entry(spec, req):
+        previous = getattr(entry, 'area', None)
         try:
-            player = am.State.player
-            data = player.data if player is not None else None
-            f = data.get('exvius_rm') if isinstance(data, dict) else None
-            if isinstance(f, dict):
-                entered = _jp_rm_area_id(state_file)
-                print('JP rm: entry, area file says %r (saved area %r)' % (entered, f.get('area')), flush=True)
-                if entered not in areas:
-                    entered = ''
-                old_area = str(f.get('area') or '')
-                target = entered or (old_area if old_area in areas else default_area())
-                if target and target != old_area:
-                    if old_area:
-                        for key in ('area', 'dungeon', 'mission', 'last_completed', 'run', 'active'):
-                            f.pop(key, None)
-                        groups = f.get('groups')
-                        if isinstance(groups, dict):
-                            groups.pop('Wmr7y9a0', None)
-                            groups.pop('Q4kJKh8b', None)
-                        print('JP rm: area %s -> %s, running dungeon state cleared' % (old_area, target),
-                              flush=True)
-                    f['area'] = target
-                    player.dirty = True
-        except Exception as e:  # noqa: BLE001 -- never block RmEntry
-            print('JP rm: area switch skipped: %r' % (e,), flush=True)
-        return base_entry(spec, req)
+            entered = _jp_rm_area_id(state_file)
+            entry.area = entered if entered in areas else ''
+            print('JP rm: entry, selected area %r' % entry.area, flush=True)
+            return base_entry(spec, req)
+        finally:
+            entry.area = previous
 
     base_helper = am._helper
 
@@ -6751,36 +6902,48 @@ def install_rm_modes(server=None):
                   % (helper, op.get('qLke7K8f')), flush=True)
             return helper
 
+    am._feature = _feature
     am._missions, am._mission, am._rm, am._helper = _missions, _mission, _rm, _helper
 
     base_start = am.HANDLERS['7FyJS3Zn']
     prior_cleared = {}
 
     def rm_start(spec, req):
+        prepared = getattr(entry, 'prepared', None)
+        if prepared is not None:
+            # The pipeline already started this mission. Preserve unrelated
+            # response fields added by the steps preceding serve_actions.
+            return am._refresh({**(spec or {}), **prepared})
+        op = am._node(req, 'jQsE54Iz') if isinstance(req, dict) else None
+        mid = str((op or {}).get('qo3PECw6') or '')
+        player = am.State.player
+        if not mid or player is None:
+            return spec
+        data = player.data
+        rm, tfa = data.get('exvius_rm'), data.get('exvius_tfa', {})
+        if not isinstance(rm, dict) or not rm.get('run') or not isinstance(tfa, dict):
+            return spec
+        active = rm.get('active') or {}
+        if not isinstance(active, dict) or (active and not active.get('mission')):
+            return spec
+        if tfa.get('active') and (not _rm_has_idle_cow_level(data, mid) or
+                                  (active and active.get('mission') != mid)):
+            return spec
+        if active and any((data.get('exvius_' + name) or {}).get('active')
+                          for name in am.TAGS if name not in ('rm', 'tfa')):
+            return spec
+        previous = getattr(entry, 'start_mid', None)
+        entry.start_mid = mid
         try:
-            op = am._node(req, 'jQsE54Iz') or {}
-            mid = str(op.get('qo3PECw6') or '')
-            data = am.State.player.data if am.State.player is not None else {}
-            f = data.get('exvius_rm') or {}
-            row = mst().get(mid)
-            stale = f.get('active') or {}
-            if f.get('run') and row and mid != str(f.get('mission'))                     and str(row.get('U9iHsau3')) == str(f.get('dungeon')) and str(row.get('uv60hgDW')) in areas:
-                if stale:
-                    print('JP rm: dropping unfinished attempt %s' % stale.get('mission'), flush=True)
-                    f['active'] = None
-                rows = _missions('rm', f['dungeon'])
-                pos = next((i for i, r in enumerate(rows) if str(r['qo3PECw6']) == mid), 0)
-                print('JP rm: start %s (checkpoint was %s)' % (mid, f.get('mission')), flush=True)
-                f['mission'] = mid
-                f['last_completed'] = str(rows[pos - 1]['qo3PECw6']) if pos else '0'
-        except Exception as e:  # noqa: BLE001 -- never block the original handler
-            print('JP rm: start retarget skipped: %r' % (e,), flush=True)
+            out = base_start(spec, req)
+        finally:
+            entry.start_mid = previous
+        if out is spec or active.get('mission') == mid:
+            return out
         try:
-            op0 = am._node(req, 'jQsE54Iz') or {}
-            mid0 = str(op0.get('qo3PECw6') or '')
-            done = am.State.player.data['progress']['cleared_challenges'].get(mid0) or ()
+            done = data['progress']['cleared_challenges'].get(mid) or ()
             prior_cleared.clear()
-            prior_cleared[mid0] = {str(i) for i in done}
+            prior_cleared[mid] = {str(i) for i in done}
         except Exception as e:  # noqa: BLE001
             print('JP rm: prior challenge snapshot skipped: %r' % (e,), flush=True)
         try:
@@ -6788,7 +6951,39 @@ def install_rm_modes(server=None):
             jp_mission.on_start(req)
         except Exception as e:  # noqa: BLE001
             print('JP rm: continue count not reset: %r' % (e,), flush=True)
-        return base_start(spec, req)
+        return out
+
+    def rm_action_pipeline(pipeline, spec, *args, **kwargs):
+        # Run the real, rollback-protected action once before observe_load,
+        # reward hooks or save_state. Never enter the pipeline on refusal.
+        plaintext = kwargs.get('plaintext', args[1] if len(args) > 1 else None)
+        routed = kwargs.get('mid', args[2] if len(args) > 2 else None)
+        req = ea._request(plaintext)
+        op = ea._node(req, 'jQsE54Iz') or {}
+        mid = str(op.get('qo3PECw6') or '')
+        if not mid or (routed is not None and str(routed) != mid):
+            return None
+        rid = kwargs.get('reply_id', args[0] if args else None)
+        retire = rid == 'e0R3iDm1'
+        out = rm_retire(spec, req) if retire else rm_start(spec, req)
+        if out is spec:
+            return None
+        if retire:
+            # A retirement is never a battle load or a result. In particular,
+            # map give-up uses '0', which must not become a new attempt.
+            if len(args) > 2:
+                args = (*args[:2], None, *args[3:])
+            else:
+                kwargs['mid'] = None
+        previous = getattr(entry, 'prepared', None)
+        extra = 'nE7pV2wr' if retire else 'jQsE54Iz'
+        entry.prepared = {key: out[key] for key in (*am.TAGS['rm'], extra) if key in out}
+        try:
+            return pipeline(spec, *args, **kwargs)
+        finally:
+            entry.prepared = previous
+
+    am._jp_rm_action_pipeline = rm_action_pipeline
 
     base_challenges = am._challenges
 
@@ -6839,18 +7034,38 @@ def install_rm_modes(server=None):
     base_retire = am.HANDLERS['e0R3iDm1']
 
     def rm_retire(spec, req):
+        prepared = getattr(entry, 'prepared', None)
+        if prepared is not None:
+            return am._refresh({**(spec or {}), **prepared})
+        op = am._node(req, 'jQsE54Iz') if isinstance(req, dict) else None
+        mid = str((op or {}).get('qo3PECw6', ''))
+        player = am.State.player
+        if not mid or player is None:
+            return spec
+        rm = player.data.get('exvius_rm')
+        if not isinstance(rm, dict):
+            return spec
+        active = rm.get('active') or {}
+        if not isinstance(active, dict):
+            return spec
+        running = active.get('mission')
+        previous = getattr(entry, 'map_retire', False)
+        entry.map_retire = mid == '0'
         try:
-            op = am._node(req, 'jQsE54Iz') or {}
-            data = am.State.player.data if am.State.player is not None else {}
-            f = data.get('exvius_rm') or {}
-            if str(op.get('qo3PECw6') or '0') == '0' and f.get('run') and f.get('active'):
-                print('JP rm: map give-up while %s was running; attempt dropped'
-                      % (f['active'] or {}).get('mission'), flush=True)
-                f['active'] = None
-                am.State.player.dirty = True
-        except Exception as e:  # noqa: BLE001
-            print('JP rm: give-up fix skipped: %r' % (e,), flush=True)
-        return base_retire(spec, req)
+            out = base_retire(spec, req)
+        finally:
+            entry.map_retire = previous
+        if out is spec or not running:
+            return out
+        # Close only the bare attempt belonging to the battle just retired.
+        # Preserve unrelated, paid and partially settled receipts verbatim.
+        repeat = player.data.get('exvius_repeat')
+        attempt = repeat.get('attempt') if isinstance(repeat, dict) else None
+        if (isinstance(attempt, dict) and set(attempt) == {'mid', 'status', 'sequence'}
+                and attempt['mid'] == running and attempt['status'] == 'pending'
+                and type(attempt['sequence']) is int and attempt['sequence'] > 0):
+            attempt['status'] = 'retired'
+        return out
 
     am.HANDLERS['e0R3iDm1'] = rm_retire
     try:
@@ -7160,7 +7375,8 @@ def _jp_open_event_areas():
     with_mission = {str(row.get('U9iHsau3') or '') for mid, row in missions.items()
                     if mid and str(row.get('U9iHsau3') or '')}
     servable = {str(row.get('uv60hgDW') or '') for did, row in dungeons.items()
-                if str(did) in with_mission and str(row.get('uv60hgDW') or '')}
+                if str(did) in with_mission and str(did) not in _JP_HIDDEN_DUNGEON_IDS
+                and str(row.get('uv60hgDW') or '')}
     chambers = {str(a) for a in jp_seal_room.SEAL_AREAS}
     generic_parade = _jp_generic_parade_area_set()
     candidates = excluded = unservable = 0
@@ -7420,7 +7636,7 @@ def _jp_gate_tab_rows(inner, selected):
             if area in excluded_areas:
                 changed = True
                 continue
-            if str(row.get('U9iHsau3') or '') == '90009':
+            if str(row.get('U9iHsau3') or '') == '90009' or str(row.get('U9iHsau3') or '') in _JP_HIDDEN_DUNGEON_IDS:
                 changed = True
                 continue
             if str(row.get('qo3PECw6') or '') in drop_to_keep:
@@ -7593,6 +7809,8 @@ def install_events(server):
             by_area = {}
             for row in drows:
                 dungeon = str(row.get('U9iHsau3') or '')
+                if dungeon in _JP_HIDDEN_DUNGEON_IDS:
+                    continue
                 if dungeon in by_dungeon:
                     by_area.setdefault(str(row.get('uv60hgDW')), dungeon)
             _EVENT_FACTS_INDEX = (by_area, by_dungeon)
@@ -10893,6 +11111,56 @@ def install_gl_challenge_evaluator():
 
             _check_36_gl._jp_gl_eval_wrapped = True
             fb.CONDITION_CHECKS['36'] = _check_36_gl
+        if not getattr(fb, '_jp_turn_limit_installed', False):
+            fb._jp_turn_limit_installed = True
+
+            def _served_groups(mid):
+                try:
+                    import jp_battle_source as _jbs
+                    recorded = _jbs.served_groups_by_mission.get(str(mid))
+                    if recorded is not None:
+                        return recorded
+                    import battle_content as _bc
+                    return _jbs.turn_limit_groups(_bc.assemble(mid))
+                except Exception:
+                    return []
+
+            def _turn_limit_param(ctx, param):
+                # Keep the upstream evaluator for limits, malformed logs and
+                # compound conditions. Only resolve one proven group mismatch.
+                fields = str(param).split(':')
+                if len(fields) != 2 or not all(x.isdecimal() for x in fields) or not ctx.get('group_present'):
+                    return param
+                mid = str(ctx.get('mission_id') or '')
+                reported = ctx.get('battle_turns')
+                waves = ctx.get('wave_turns')
+                if (not mid or not isinstance(reported, dict) or len(reported) != 1 or fields[0] in reported
+                        or not isinstance(waves, dict) or len(waves) != 1):
+                    return param
+                gid, turns = next(iter(reported.items()))
+                if (type(turns) is not int or turns < 0 or ctx.get('turns') != turns
+                        or next(iter(waves.values())) != turns):
+                    return param
+                groups = _served_groups(mid)
+                return gid + ':' + fields[1] if groups == [gid] else param
+
+            for _turn_code in ('76', '77'):
+                _orig_turn = fb.CONDITION_CHECKS.get(_turn_code)
+                if not callable(_orig_turn) or getattr(_orig_turn, '_jp_turn_limit_wrapped', False):
+                    continue
+
+                def _make_turn_check(_orig):
+                    def _check_turn_limit(ctx, param):
+                        for clause in str(param).split(',')[1:]:
+                            other, sep, _ = clause.partition(':')
+                            if not sep or other not in fb.CONDITION_CHECKS:
+                                return None
+                        return _orig(ctx, _turn_limit_param(ctx, param))
+
+                    _check_turn_limit._jp_turn_limit_wrapped = True
+                    return _check_turn_limit
+
+                fb.CONDITION_CHECKS[_turn_code] = _make_turn_check(_orig_turn)
 
         for _finish_code in ('4', '15', '18', '23', '32', '63', '65', '67'):
             _finish_check = fb.CONDITION_CHECKS.get(_finish_code)
@@ -11525,13 +11793,17 @@ def install_nonempty_reply_guard(server=None):
     inner_pipeline = cs.reply_pipeline
 
     def _nonempty_reply_pipeline(spec, *args, **kwargs):
-        out = inner_pipeline(spec, *args, **kwargs)
-        if out is not None:
-            return out
         reply_id = kwargs.get('reply_id')
         if reply_id is None and len(args) >= 1:
             reply_id = args[0]
         rid = str(reply_id or '').strip()
+        if rid in ('7FyJS3Zn', 'e0R3iDm1') and fs.State.player is not None:
+            import exvius_actions_modes as am
+            out = am._jp_rm_action_pipeline(inner_pipeline, spec, *args, **kwargs)
+        else:
+            out = inner_pipeline(spec, *args, **kwargs)
+        if out is not None:
+            return out
         if not rid:
             return out
         fs._note(f'reply_pipeline guard: materialized refusal fallback for {rid} (was None)')

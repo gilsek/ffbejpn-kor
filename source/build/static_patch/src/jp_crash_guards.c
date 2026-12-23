@@ -2,6 +2,9 @@
 #include <stdint.h>
 #include <string.h>
 #include <sys/mman.h>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#endif
 #include <unistd.h>
 
 #include "exvkr.h"
@@ -1554,11 +1557,7 @@ int exvkr_h_crash_guard_aimst_get_act_term_list_short(exvkr_ctx *c) {
 #define CG_MAP_CHEST_COMP_BTN_OFF 0x25d0u
 #define CG_MAP_CHEST_ARR_OFF      0x2680u
 
-static int cg_vtbl_slot_ok(uintptr_t base, const void *obj, size_t vtbl_off) {
-  if (!base || !obj || ((uintptr_t)obj & 7u) != 0 || !cg_mem_ok(obj, sizeof(void *))) {
-    return 0;
-  }
-  uintptr_t vtbl = *(const uintptr_t *)obj;
+static int cg_vtbl_target_ok(uintptr_t base, uintptr_t vtbl, size_t vtbl_off) {
   if ((vtbl & 7u) != 0 || vtbl < base + CG_VTBL_LO ||
       vtbl >= base + CG_VTBL_HI ||
       vtbl + vtbl_off + sizeof(void *) > base + CG_VTBL_HI) {
@@ -1566,6 +1565,50 @@ static int cg_vtbl_slot_ok(uintptr_t base, const void *obj, size_t vtbl_off) {
   }
   uintptr_t fn = *(const uintptr_t *)(vtbl + vtbl_off);
   return (fn & 3u) == 0 && fn >= base + CG_TEXT_LO && fn < base + CG_TEXT_HI;
+}
+
+static int cg_vtbl_slot_ok(uintptr_t base, const void *obj, size_t vtbl_off) {
+  if (!base || !obj || ((uintptr_t)obj & 7u) != 0 || !cg_mem_ok(obj, sizeof(void *))) {
+    return 0;
+  }
+  return cg_vtbl_target_ok(base, *(const uintptr_t *)obj, vtbl_off);
+}
+
+static int cg_slb_read(uintptr_t ptr, void *dst, size_t size) {
+  if (cg_ptr_bad(ptr) || (ptr & 7u)) return 0;
+  uintptr_t addr = ptr & 0x00FFFFFFFFFFFFFFull;
+#ifdef __APPLE__
+  vm_size_t n = 0;
+  return vm_read_overwrite(mach_task_self(), addr, size, (vm_address_t)dst, &n) == KERN_SUCCESS && n == size;
+#else
+  if (!cg_mem_ok((const void *)addr, size)) return 0;
+#if defined(__aarch64__)
+  memcpy(dst, (const void *)ptr, size);
+#else
+  memcpy(dst, (const void *)addr, size);
+#endif
+  return 1;
+#endif
+}
+
+int exvkr_h_crash_guard_slb_brave_shift_update(exvkr_ctx *c) {
+  static unsigned hits;
+  uintptr_t base = exvkr_base(), self = (uintptr_t)c->x[0];
+  uintptr_t frame[0xb0 / sizeof(uintptr_t)];
+  size_t off = 0;
+  if (base && cg_slb_read(self, frame, sizeof frame) && cg_vtbl_target_ok(base, frame[0], 0)) {
+    for (off = 0x88; off < sizeof frame; off += sizeof(uintptr_t)) {
+      uintptr_t vtbl;
+      if (!cg_slb_read(frame[off / sizeof(uintptr_t)], &vtbl, sizeof vtbl) ||
+          !cg_vtbl_target_ok(base, vtbl, 0x170u)) break;
+    }
+    if (off == sizeof frame) return 0;
+  }
+  if (exvkr_should_log(++hits)) {
+    EXVKR_LOG("CRASH_GUARD slb_brave_shift_update skipped frame=%p slot=%zu", (void *)self, off);
+  }
+  c->x[0] = 0;
+  return 1;
 }
 
 /* SpriteButton::setIsVisible derefs btn+SPR0 unconditionally; setIsEnable derefs btn+SPR2. */

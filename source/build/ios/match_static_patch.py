@@ -50,8 +50,12 @@ CS.detail = True
 
 
 KNOWN_IOS_SYMBOLS = {
+    '_ZN17BattleSlbFrameObj24updateBraveShiftBtnAnimeEb': {
+        'ios_va': 0x100934b98, 'ios_expect': 0xa9bb67fa,
+        'reason': 'BattleAbilityMenuScene at 0x10091bc24 loads frame +0x618 and calls update(bool) at 0x100934b94, branching to this entry. Same initial +0x90/+0x98 sprite loads and vtable +0x170 as Android 0x132cbd0.',
+    },
     '_ZN12RmResumeInfoC2Ev': {'ios_va': 0x1003e4f94, 'reason': 'verified RmResumeInfo::RmResumeInfo via RTTI 0x1012db1c8 (vtable 0x1012db108)'},
-    '_ZN11RmEventInfo6sharedEv': {'ios_va': 0x10005acac, 'reason': 'verified in GateScene::touchEnded'},
+    '_ZN11RmEventInfo6sharedEv': {'ios_va': 0x10047f64c, 'reason': 'RmEventInfo RTTI, GateScene and SealRoom via 0x10053d4d4; area id at +8'},
     '_ZN8GateUtil14isOpenMoveAreaEP7AreaMst': {'ios_va': 0x10066c538, 'reason': 'verified prologue sub sp,sp,#0x40 and the call at GateScene::touchEnded 0x1002c5bcc'},
     '_ZN17OpeLoginBonusInfo6sharedEv': {'ios_va': 0x1004c5cb0, 'reason': 'verified in LoginBonusUtil::getNextLoginBonusSceneId'},
     '_ZN9GameScene22changeSceneWithSceneIDEi': {'ios_va': 0x1000d6674, 'reason': 'verified pair with changeSceneWithSceneID(int, bool)'},
@@ -215,6 +219,7 @@ KNOWN_IOS_SYMBOLS = {
     '_ZN10BattleUnit8nvxSkillEP12SkillMstBase': {'ios_va': 0x1005629e0, 'reason': 'verified BattleUnit::nvxSkill(SkillMstBase*) sibling of autoSkill, alloc 0x270 BattleUnitSkill + bl setSkillParams + bl procCommand(4)'},
     '_ZN15BattleUnitSkill10getSkillIDEv': {'ios_va': 0x100036670, 'reason': 'verified BattleUnitSkill::getSkillID() (ldr w0,[x0,#0x24]; ret) called by procCommand with [x20,#0x318]'},
     '_ZN10BattleUnit15setPassiveParamEiiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x100584fd0, 'reason': 'verified BattleUnit::setPassiveParam'},
+    '_ZN10BattleUnit19setLeaderSkillParamEiNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE': {'ios_va': 0x100585518, 'ios_expect': 0xd10683ff, 'reason': 'verified BattleUnit::setLeaderSkillParam(int,string), x2 params, caller 0x1008fc638'},
     '_ZN10BattleUnit16checkPassiveBuffEv': {'ios_va': 0x10056bbc4, 'reason': 'verified BattleUnit::checkPassiveBuff calling isDead(0x1005669f4)'},
     '_ZN10BattleUnit16getCoefficientUpEbb': {'ios_va': 0x100597974, 'reason': 'verified BattleUnit::getCoefficientUp(bool, bool)'},
     '_ZN10BattleUnit12isPlayerUnitEv': {'ios_va': 0x100562d78, 'reason': 'verified BattleUnit::isPlayerUnit()'},
@@ -586,7 +591,7 @@ KNOWN_IOS_OFFSETS = {
     'site:jp_crash_guards.json:crash_guard_battle_bg_effect_tex': {'ios_va': 0x1001bdad0, 'ios_expect': 0xb40002e9, 'note': 'MissionBattleManager::setBackGround iOS 0x1001bd968 cbz x9 on BattleBgMst +0x48 effect string length before mov x0,x22 (x22=texture lookup at 0x1001bda04) bl Texture2D::getContentSize 0x1001bdadc; force x9=0 when x22 NULL to skip effect branch (Android site 0x1434348 cbz x9,#0x14343e0)'},
     'site:jp_crash_guards.json:crash_guard_battle_bg_set_tex': {'ios_va': 0x10023d72c, 'ios_expect': 0xaa0003f6, 'note': 'BattleBgUtil::setBattleBg iOS 0x10023d6bc mov x22,x0 right after texture lookup bl 0x10007bd2c at 0x10023d728; substitute 1x1 dummy in x0 before displaced mov when NULL so getContentSize at 0x10023d774 (mov x0,x22 at 0x10023d770) and setBattleBgSprite call at 0x10023d748 never see NULL (Android site 0x1446c20 mov x22,x0)'},
     'site:jp_offline.json:offline_builtin_acb': {'ios_va': 0x100e33f84, 'ios_expect': 0xa9ba6ffc, 'note': 'criAtomExAcb_LoadAcbData prologue stp x28,x27,[sp,#-0x60]! (no 4B thunk on iOS)'},
-    'site:jp_offline.json:offline_gate_tap': {'ios_va': 0x1002c5d9c, 'ios_expect': 0x6b0002bf, 'note': 'cmp w21, w0 (touched=x21, current=x0)'},
+    'site:jp_offline.json:offline_gate_tap': {'ios_va': 0x1002c5d74, 'ios_expect': 0x6b15001f, 'note': 'cmp w0, w21 (touched=x0, RM=x21); equal selects 13000 before Tower 20000'},
     'site:jp_gate_lock.json:gate_lock_force_check': {'ios_va': 0x1002c5bc4, 'ios_expect': 0x34000d40, 'note': 'GateScene::touchEnded cbz w0, #0x1002c5d6c after AreaMst::haveMoveDestination 0x1002c5bc0 (x20=AreaMst*); force w0=1 for a locked area id'},
     'site:jp_offline.json:offline_seal_tap': {'ios_va': 0x1008b03c8, 'ios_expect': 0x6b15001f, 'note': 'cmp w0, w21'},
     'patch:jp_offline.json:define_mst_recover_time_arms_orb_180s': {'ios_va': 0x10062b278, 'ios_expect': 0x940a2d38, 'ios_word': 0x52801680, 'note': 'bl atoi -> mov w0, #180'},

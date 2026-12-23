@@ -21,6 +21,7 @@ IOS_TEXT_OFF = 0x366974
 IOS_TEXT_EXPECT = 0x97fe2e66
 
 D1_GUARDS = {
+    'crash_guard_slb_brave_shift_update': ('symbol', '_ZN17BattleSlbFrameObj24updateBraveShiftBtnAnimeEb', 'replace'),
     'crash_guard_scene_change_null': ('symbol', '_ZN9BaseScene11changeSceneEPS_bi', 'replace'),
     'crash_guard_party_active_deck': ('symbol', '_ZN15UnitPartyCommon18onChangeActiveDeckEi', 'replace'),
     'crash_guard_party_slot_count': ('offset', '0x16ab588', 'attach'),
@@ -422,6 +423,31 @@ def test_battle_bg_guards_match_android_and_ios():
     assert "'_ZN7cocos2d9Texture2DC1Ev'" in match_text
 
 
+def test_slb_frame_guard_matches_target_menu_on_both_platforms():
+    android = _libgame()
+    elf, segs = _segments(android)
+    sym = '_ZN17BattleSlbFrameObj24updateBraveShiftBtnAnimeEb'
+    addr = elf.get_section_by_name('.dynsym').get_symbol_by_name(sym)[0]['st_value']
+    assert addr == 0x132cbd0
+    assert _read_word(android, segs, addr) == 0xf81c0ff7
+    assert _read_word(android, segs, addr + 0x18) == 0xf9404800
+    assert _read_word(android, segs, 0x16006a4) == 0xf9434260
+    for va, op, expected in ((0x16006ac, 0x94000000, '_ZN17BattleSlbFrameObj6updateEb'),
+                             (0x132cbcc, 0x14000000, sym)):
+        word = _read_word(android, segs, va)
+        assert word & 0xfc000000 == op
+        assert _plt_call_symbol(elf, android, _bl_target(word, va)) == expected
+    binary = _ios_binary()
+    if not binary.exists():
+        pytest.skip(f'{binary} not present')
+    ios = binary.read_bytes()
+    entry = json.loads(IOS_MAP.read_text(encoding='utf-8'))['symbols'][sym]
+    assert int(entry['ios_off'], 16) == 0x934b98
+    assert struct.unpack_from('<III', ios, 0x91bcac) == (0xf9430e60, 0x52800021, 0x940063b8)
+    assert struct.unpack_from('<II', ios, 0x934b94) == (0x14000001, 0xa9bb67fa)
+    assert struct.unpack_from('<III', ios, 0x934bbc) == (0xf8490ec0, 0xf9400008, 0xf940b908)
+
+
 def test_ios_core_profile_cave_fits():
     import sys
     ios_dir = str(ROOT / 'build/ios')
@@ -438,7 +464,8 @@ def test_ios_core_profile_cave_fits():
     sites, patches, skipped = pib.load_ios_targets(pib.CORE_STEMS, addr_map, raw, segs)
     assert any(s['handler'] == 'crash_guard_shop_exchange_currency_item' for s in sites)
     assert any(s['handler'] == 'crash_guard_shop_exchange_currency_layout' for s in sites)
-    for handler in ('crash_guard_battle_bg_sprite_tex', 'crash_guard_ss_cell_add_texture',
+    for handler in ('crash_guard_slb_brave_shift_update', 'rm_noscene_update',
+                    'crash_guard_battle_bg_sprite_tex', 'crash_guard_ss_cell_add_texture',
                     'crash_guard_battle_bg_effect_tex', 'crash_guard_battle_bg_set_tex',
                     'crash_guard_parse_list_strtok_null',
                     'crash_guard_aimst_get_act_term_list_short'):

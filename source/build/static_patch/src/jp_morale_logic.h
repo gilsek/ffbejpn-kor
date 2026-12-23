@@ -1428,6 +1428,46 @@ static inline int morale_passive_action(int op) {
   }
 }
 
+// GL 20001 has six numeric JP fields and, when present, two identical
+// category lists. LeaderSkillMst already selected the unit by category.
+// Refuse unfamiliar layouts rather than applying an ambiguous bonus.
+static inline int morale_leader_convert(const char *s, size_t len, int morale_active, char *out, size_t cap) {
+  size_t pos = 0, used = 0;
+  if (!s || !out || !cap || !len || len > 4096) return -1;
+  for (int field = 0; field < 6; field++) {
+    size_t start = pos;
+    while (pos < len && s[pos] >= '0' && s[pos] <= '9') pos++;
+    size_t end = pos;
+    if (end == start || end - start > 9) return -1;
+    if (field < 4 && pos < len && s[pos] == '&') {
+      size_t second = ++pos;
+      while (pos < len && s[pos] >= '0' && s[pos] <= '9') pos++;
+      if (pos == second || pos - second > 9) return -1;
+      if (morale_active) { start = second; end = pos; }
+    }
+    if (field < 5 && (pos == len || s[pos++] != ',')) return -1;
+    if (used + (field != 0) + end - start >= cap) return -1;
+    if (field) out[used++] = ',';
+    memcpy(out + used, s + start, end - start);
+    used += end - start;
+  }
+  if (pos < len) {
+    if (s[pos++] != ',') return -1;
+    size_t tags = pos;
+    while (pos < len && s[pos] != ',') {
+      if (s[pos] == ':') {
+        if (pos == tags || s[pos - 1] == ':') return -1;
+      } else if (s[pos] < '0' || s[pos] > '9') return -1;
+      pos++;
+    }
+    size_t n = pos - tags;
+    if (!n || s[pos - 1] == ':' || pos == len || len - pos - 1 != n ||
+        memcmp(s + tags, s + pos + 1, n)) return -1;
+  }
+  out[used] = '\0';
+  return (int)used;
+}
+
 // ---- CoW gambit (challenge options) pure state & math ------------------------------------------------
 // Selected gambit ids (snapshot at BattleManager::initialize, CoW missions only):
 //   Type 1 party stat: 4001 (DEF -25, SPR -25), 4002 (ATK -25)
