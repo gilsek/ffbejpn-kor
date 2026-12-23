@@ -3868,8 +3868,8 @@ def _build_progress_resources(
     groups = []
     for idx, scene in enumerate(scenes):
         override_map = _SCENE_MAP_OVERRIDES.get(scene.get('pJ56sAEo') or '')
-        if override_map and override_map in maps_by_name:
-            base = maps_by_name[override_map]
+        if override_map:
+            base = maps_by_name.get(override_map) or {'dX0SkK3j': '200', 'pJ56sAEo': override_map}
         else:
             stem = _cpk_stem(scene)
             exact = [

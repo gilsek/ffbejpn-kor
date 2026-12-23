@@ -2149,9 +2149,27 @@ static void exv_updater_worker(void) {
         [fm createDirectoryAtPath:updatesDir withIntermediateDirectories:YES attributes:nil error:nil];
 
         for (;;) {
+            // res/mst/*.dat archives extract to <Lapis>/<name>.dat; the engine also scans res/mst, ffbe/mst, ffbe/mst_ko.
+            // Require a non-empty JP master .dat file so a device missing it (or holding a 0-byte/dir placeholder)
+            // is not treated as ready. Re-checked every iteration because the files can appear/change while retrying.
+            NSArray<NSString *> *requiredMstPaths = @[
+                [lapisDir stringByAppendingPathComponent:@"Ver20_4Qz7qK51.dat"],
+                [lapisDir stringByAppendingPathComponent:@"res/mst/Ver20_4Qz7qK51.dat"],
+                [lapisDir stringByAppendingPathComponent:@"ffbe/mst/Ver20_4Qz7qK51.dat"],
+                [lapisDir stringByAppendingPathComponent:@"ffbe/mst_ko/Ver20_4Qz7qK51.dat"],
+            ];
+            BOOL requiredMstPresent = NO;
+            for (NSString *mstPath in requiredMstPaths) {
+                BOOL isDir = NO;
+                if ([fm fileExistsAtPath:mstPath isDirectory:&isDir] && !isDir &&
+                    [[fm attributesOfItemAtPath:mstPath error:nil] fileSize] > 0) {
+                    requiredMstPresent = YES;
+                    break;
+                }
+            }
             NSDictionary *installed = exv_read_json_dict(installedP);
             NSDictionary *pendingManifest = exv_read_json_dict(pendingP);
-            BOOL installedReady = (installed != nil) && [fm fileExistsAtPath:fUnitPath];
+            BOOL installedReady = (installed != nil) && [fm fileExistsAtPath:fUnitPath] && requiredMstPresent;
             BOOL hasPartial = [fm fileExistsAtPath:progressP];
             BOOL mustFinish = (!installedReady || hasPartial);
             BOOL didExtractAny = hasPartial;
@@ -2355,6 +2373,17 @@ static void exv_updater_worker(void) {
             }
 
             NSIndexSet *plan = exv_plan_packs(packs, installed, completedHashes, migrated);
+            if (!requiredMstPresent) {
+                // installed.json still lists every pack when only the master .dat is missing (or is a
+                // 0-byte file/directory), so exv_plan_packs would skip the master pack and extraction
+                // would finish without restoring it. Force re-extraction of the ko-master-* pack(s) only.
+                NSMutableIndexSet *forcedPlan = [plan mutableCopy];
+                for (NSUInteger pi = 0; pi < packs.count; pi++) {
+                    NSString *pid = [packs[pi][@"id"] isKindOfClass:[NSString class]] ? packs[pi][@"id"] : @"";
+                    if ([pid hasPrefix:@"ko-master-"]) [forcedPlan addIndex:pi];
+                }
+                plan = forcedPlan;
+            }
 
             uint64_t totalBytes = 0;
             uint64_t transferred = 0;

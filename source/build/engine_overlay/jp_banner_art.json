@@ -281,7 +281,8 @@
   },
   "spd_20200531_bn_list_bossrush_01_last.png": {
    "cpk": "spdungeon2.cpk",
-   "size": 200560
+   "size": 200560,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/1d781795c8a4f96f.png"
   },
   "spd_20200531_bn_list_bossrush_02.png": {
    "cpk": "spdungeon2.cpk",
@@ -650,7 +651,8 @@
   },
   "spd_20200930_bn_list_FFBE_01_last.png": {
    "cpk": "spdungeon2.cpk",
-   "size": 65353
+   "size": 65353,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/08e99d6dbb0091b7.png"
   },
   "spd_20200930_bn_list_FFBE_02.png": {
    "cpk": "spdungeon2.cpk",
@@ -784,7 +786,8 @@
   },
   "spd_20201120_bn_list_LRFF13_02_last.png": {
    "cpk": "spdungeon3.cpk",
-   "size": 63653
+   "size": 63653,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/25b1447eff7d6829.png"
   },
   "spd_20201120_bn_shingi.png": {
    "cpk": "spdungeon3.cpk",
@@ -837,7 +840,8 @@
   },
   "spd_20201211_bn_list_FFBE_01_last.png": {
    "cpk": "spdungeon3.cpk",
-   "size": 54831
+   "size": 54831,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/ee211eb6bfb00e64.png"
   },
   "spd_20201211_bn_list_FFBE_04.png": {
    "cpk": "spdungeon3.cpk",
@@ -902,7 +906,8 @@
   },
   "spd_20201228_bn_list_FF8_reprint_last.png": {
    "cpk": "spdungeon5.cpk",
-   "size": 65801
+   "size": 65801,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/b7adc537dc69c44d.png"
   },
   "spd_20201231_bn_list_Chronicle_FF15_Ifrit.png": {
    "cpk": "spdungeon3.cpk",
@@ -936,7 +941,8 @@
   },
   "spd_20210121_bn_list_FF15_01_last.png": {
    "cpk": "spdungeon3.cpk",
-   "size": 62562
+   "size": 62562,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/6a82eb6a45a46a79.png"
   },
   "spd_20210121_bn_list_FF15_02.png": {
    "cpk": "spdungeon3.cpk",
@@ -1534,7 +1540,8 @@
   },
   "spd_20211110_bn_list_FF8_01_last.png": {
    "cpk": "spdungeon3.cpk",
-   "size": 63093
+   "size": 63093,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/00cb38793917963f.png"
   },
   "spd_20211110_bn_list_FF8_02.png": {
    "cpk": "spdungeon3.cpk",
@@ -1621,7 +1628,8 @@
   },
   "spd_20211217_bn_list_FFBE_01_last.png": {
    "cpk": "spdungeon3.cpk",
-   "size": 81731
+   "size": 81731,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/68213eb84aef9ac1.png"
   },
   "spd_20211217_bn_list_FFBE_02.png": {
    "cpk": "spdungeon3.cpk",
@@ -1917,7 +1925,8 @@
   },
   "spd_20220420_bn_list_FF10_last.png": {
    "cpk": "spdungeon4.cpk",
-   "size": 81981
+   "size": 81981,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/edbac7f1e781f0e1.png"
   },
   "spd_20220420_bn_list_FFBE_reprint_01.png": {
    "cpk": "spdungeon4.cpk",
@@ -1980,7 +1989,8 @@
   },
   "spd_20220520_bn_list_DQMSL_02.png": {
    "cpk": "spdungeon4.cpk",
-   "size": 56535
+   "size": 56535,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/a6f0d6d6033c9380.png"
   },
   "spd_20220520_bn_list_DQMSL_02_last.png": {
    "cpk": "spdungeon4.cpk",
@@ -2126,7 +2136,8 @@
   },
   "spd_20220711_bn_list_xeno_crown02_last.png": {
    "cpk": "spdungeon4.cpk",
-   "size": 62902
+   "size": 62902,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/e3bb6cb9c736202f.png"
   },
   "spd_20220720_bn_list_FFBE_01_last.png": {
    "cpk": "spdungeon4.cpk",
@@ -2135,7 +2146,8 @@
   },
   "spd_20220720_bn_list_FFBE_crown.png": {
    "cpk": "spdungeon4.cpk",
-   "size": 60021
+   "size": 60021,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/3910d78c1254466e.png"
   },
   "spd_20220720_bn_list_FFBE_crown_last.png": {
    "cpk": "spdungeon4.cpk",
@@ -2185,7 +2197,8 @@
   },
   "spd_20220729_bn_list_FF7_vison_last.png": {
    "cpk": "spdungeon4.cpk",
-   "size": 66569
+   "size": 66569,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/4889c179195d31eb.png"
   },
   "spd_20220729_bn_list_FF7_vw.png": {
    "cpk": "spdungeon4.cpk",
@@ -2296,7 +2309,8 @@
   },
   "spd_20220909_bn_list_FF5_vision.png": {
    "cpk": "spdungeon4.cpk",
-   "size": 71833
+   "size": 71833,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/86276ab983499b2d.png"
   },
   "spd_20220921_bn_list_FFBE_crown_last.png": {
    "cpk": "spdungeon4.cpk",
@@ -2469,7 +2483,8 @@
   },
   "spd_20221120_bn_list_ROTO_weapon1_last.png": {
    "cpk": "spdungeon5.cpk",
-   "size": 59814
+   "size": 59814,
+   "path": "exvius/data/static/client/files/ko/vortex_banner/1935afca6bad5b85.png"
   },
   "spd_20221120_bn_list_ROTO_weapon2.png": {
    "cpk": "spdungeon5.cpk",
