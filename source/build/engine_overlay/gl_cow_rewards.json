@@ -1044,7 +1044,7 @@
       "tier": 1,
       "target_level": 15,
       "obnixus_id": "1209001691",
-      "battle_bg_id": "1000052",
+      "battle_bg_id": "1000042",
       "form1_sprite": "900000090",
       "form2_sprite": "900000091"
     },
@@ -1054,7 +1054,7 @@
       "tier": 2,
       "target_level": 35,
       "obnixus_id": "1209001691",
-      "battle_bg_id": "1000053",
+      "battle_bg_id": "1000042",
       "form1_sprite": "900000090",
       "form2_sprite": "900000091"
     },
@@ -1064,7 +1064,7 @@
       "tier": 3,
       "target_level": 60,
       "obnixus_id": "1209001691",
-      "battle_bg_id": "1000054",
+      "battle_bg_id": "1000042",
       "form1_sprite": "900000090",
       "form2_sprite": "900000091"
     },
@@ -1074,7 +1074,7 @@
       "tier": 4,
       "target_level": 80,
       "obnixus_id": "1209001691",
-      "battle_bg_id": "1000055",
+      "battle_bg_id": "1000042",
       "form1_sprite": "900000090",
       "form2_sprite": "900000091"
     },
@@ -1084,7 +1084,7 @@
       "tier": 5,
       "target_level": 99,
       "obnixus_id": "1209001691",
-      "battle_bg_id": "1000056",
+      "battle_bg_id": "1000042",
       "form1_sprite": "900000090",
       "form2_sprite": "900000091"
     },
@@ -20798,7 +20798,7 @@
           "raw_mission_id": "95120101",
           "served_mission_id": "95120101",
           "raw_dungeon_id": "951201",
-          "battle_bg_id": "1000052"
+          "battle_bg_id": "1000042"
         },
         {
           "tier": 2,
@@ -20807,7 +20807,7 @@
           "raw_mission_id": "95120102",
           "served_mission_id": "95120102",
           "raw_dungeon_id": "951201",
-          "battle_bg_id": "1000053"
+          "battle_bg_id": "1000042"
         },
         {
           "tier": 3,
@@ -20816,7 +20816,7 @@
           "raw_mission_id": "95120103",
           "served_mission_id": "95120103",
           "raw_dungeon_id": "951201",
-          "battle_bg_id": "1000054"
+          "battle_bg_id": "1000042"
         },
         {
           "tier": 4,
@@ -20825,7 +20825,7 @@
           "raw_mission_id": "95120104",
           "served_mission_id": "95120104",
           "raw_dungeon_id": "951201",
-          "battle_bg_id": "1000055"
+          "battle_bg_id": "1000042"
         },
         {
           "tier": 5,
@@ -20834,7 +20834,7 @@
           "raw_mission_id": "95120105",
           "served_mission_id": "95120105",
           "raw_dungeon_id": "951201",
-          "battle_bg_id": "1000056"
+          "battle_bg_id": "1000042"
         }
       ],
       "levels": {

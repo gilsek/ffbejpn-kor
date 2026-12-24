@@ -750,6 +750,23 @@ def top(player, area, mission_row=None) -> dict:
     }
 
 
+# S2 (event 7100001) full gambit selection must total 300% score bonus; the
+# upstream master sums to 275%, so bump one gambit by +25 in both UI and settle.
+_COW_GAMBIT_SCORE_BONUS_OVERRIDES = {
+    ('7100001', '1007'): 80,
+}
+
+
+def _cow_gambit_score_bonus(event_id, gid, raw) -> int:
+    key = (str(event_id).strip(), str(gid).strip())
+    if key in _COW_GAMBIT_SCORE_BONUS_OVERRIDES:
+        return int(_COW_GAMBIT_SCORE_BONUS_OVERRIDES[key])
+    try:
+        return int(raw or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def manage_difficulty(player, area, mission_row=None) -> dict:
     del mission_row
     s = season_for_area(area)
@@ -800,7 +817,7 @@ def manage_difficulty(player, area, mission_row=None) -> dict:
             'target': int(m.get('a4hXTIm0') or 0),
             'point': int(m.get('Yc8Mm6y7') or 0),
             'img': str(m.get('e7018d59') or ''),
-            'score_bonus': int(m.get('b9ee82af') or 0),
+            'score_bonus': _cow_gambit_score_bonus(event_id, gid, m.get('b9ee82af')),
             'drop_bonus': int(m.get('eda4d200') or 0),
             'min_tier': gambit_min_tier[gid],
         })
@@ -1858,11 +1875,12 @@ def _tfa_gambit_permyriads(player, season_no: int, gambit_ids) -> tuple[int, int
     raw_ids = [str(g).strip() for g in (gambit_ids or []) if str(g).strip()]
     if raw_ids:
         tbl = _gambit_tables()
+        event_id = str(7100000 + int(season_no) - 1)
         score_pct = drop_pct = 0
         for gid_i in _valid_cow_gambit_ids(season_no, ','.join(raw_ids)):
             row = tbl['mst'].get(str(gid_i))
             if row:
-                score_pct += int(row.get('b9ee82af') or 0)
+                score_pct += _cow_gambit_score_bonus(event_id, gid_i, row.get('b9ee82af'))
                 drop_pct += int(row.get('eda4d200') or 0)
         return 1000 + 10 * score_pct, 1000 + 10 * drop_pct
     pct = _tfa_stashed_gambit_pct(player, season_no)

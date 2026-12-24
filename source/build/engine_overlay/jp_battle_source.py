@@ -2304,6 +2304,103 @@ def _jp_derived(mission, authored):
     return ensure_mission_phase_defaults(_normalize_raid_increase_stats(_apply_part_ai_fixes(bundle), mid))
 
 
+# Vengeful CoW 96306/96307: event_encounters.json wrongly shipped Calca AI/skills
+# (104151000 / 193520) in these Vestige of Morgana encounters. Rebuild each bundle
+# from the native Morgana tier profile (71000101..105) while keeping 963 HP/level,
+# then pin sprite/BGM/background as required for the 96306/96307 tiers.
+_COW_963_MORGANA_MIDS = {
+    '9630601': (1, '900000017'),
+    '9630602': (2, '900000017'),
+    '9630603': (3, '900000018'),
+    '9630701': (1, '900000017'),
+    '9630702': (2, '900000017'),
+    '9630703': (3, '900000018'),
+}
+_COW_963_MORGANA_BGM = '400330'
+_COW_963_MORGANA_BG = '1000025'
+
+
+def _apply_cow_963_morgana_profile(bc, bundle: dict, mid: str) -> dict:
+    """Replace the Calca-derived 96306/96307 boss data with native Morgana profile."""
+    if not isinstance(bundle, dict):
+        return bundle
+    spec = _COW_963_MORGANA_MIDS.get(str(mid))
+    if not spec:
+        return bundle
+    tier, sprite = spec
+    entry = _raw_event_encounter_entry(bc, '7100010%d' % tier)
+    donor_bundle = entry.get('bundle') if isinstance(entry, dict) else None
+    if not isinstance(donor_bundle, dict):
+        return bundle
+    donor = copy.deepcopy(donor_bundle)
+    localize_gl_battle_bundle(donor)
+
+    t_parts = [r for r in (bundle.get('bV34YIJQ') or []) if isinstance(r, dict)]
+    t_part = t_parts[0] if t_parts else {}
+    old_mon_ids = {
+        str(r.get('xqartN26') or '')
+        for key in ('bV34YIJQ', 'wbet57nF', 'Bi6hVv34')
+        for r in (bundle.get(key) or [])
+        if isinstance(r, dict) and r.get('xqartN26')
+    }
+    t_name = str(t_part.get('G4L0YIB2') or '')
+    donor_parts = [r for r in (donor.get('bV34YIJQ') or []) if isinstance(r, dict)]
+    donor_wbet = [r for r in (donor.get('wbet57nF') or []) if isinstance(r, dict)]
+    donor_bi = [r for r in (donor.get('Bi6hVv34') or []) if isinstance(r, dict)]
+    donor_skills = [r for r in (donor.get('Wp39QX52') or []) if isinstance(r, dict)]
+    if not donor_parts:
+        return bundle
+
+    new_parts = []
+    for idx, row in enumerate(donor_parts):
+        part = copy.deepcopy(row)
+        if idx == 0:
+            if t_part.get('fh31sk7B'):
+                part['fh31sk7B'] = t_part['fh31sk7B']
+            if t_part.get('7wV3QZ80'):
+                part['7wV3QZ80'] = t_part['7wV3QZ80']
+            if t_name:
+                part['G4L0YIB2'] = t_name
+        new_parts.append(part)
+    bundle['bV34YIJQ'] = new_parts
+
+    new_wbet = []
+    for idx, row in enumerate(donor_wbet):
+        mon = copy.deepcopy(row)
+        if idx == 0 or str(mon.get('xqartN26') or '') == str(donor_parts[0].get('xqartN26') or ''):
+            mon['V9j8wJcC'] = sprite
+            if t_name:
+                mon['G4L0YIB2'] = t_name
+        new_wbet.append(mon)
+    if new_wbet:
+        bundle['wbet57nF'] = new_wbet
+
+    t_bi = [r for r in (bundle.get('Bi6hVv34') or []) if isinstance(r, dict)]
+    new_bi = []
+    for idx, row in enumerate(donor_bi):
+        spawn = copy.deepcopy(row)
+        if idx < len(t_bi) and t_bi[idx].get('2fY1IomW'):
+            spawn['2fY1IomW'] = t_bi[idx]['2fY1IomW']
+        if idx < len(new_parts) and new_parts[idx].get('xqartN26'):
+            spawn['xqartN26'] = new_parts[idx]['xqartN26']
+        new_bi.append(spawn)
+    if new_bi:
+        bundle['Bi6hVv34'] = new_bi
+
+    if donor_skills:
+        bundle['Wp39QX52'] = donor_skills
+
+    main_mon_id = str(new_parts[0].get('xqartN26') or '')
+    for row in bundle.get('y35YvQjZ') or []:
+        if isinstance(row, dict) and str(row.get('xqartN26') or '') in old_mon_ids and main_mon_id:
+            row['xqartN26'] = main_mon_id
+    for row in bundle.get('an6TB4WS') or []:
+        if isinstance(row, dict):
+            row['YS9kfCX7'] = _COW_963_MORGANA_BGM
+            row['DYTx1Is3'] = _COW_963_MORGANA_BG
+    return bundle
+
+
 def _assemble_gl_bundle(bc, inner_assemble, mid: str, lookup_mid: str, authored: dict,
                         remap: dict, args, kwargs):
     """Load, scale (CoW Tier 1~5), rewrite IDs + Ha9G5sCS, and validate a GL battle bundle."""
@@ -2316,6 +2413,7 @@ def _assemble_gl_bundle(bc, inner_assemble, mid: str, lookup_mid: str, authored:
             cand_bundle = copy.deepcopy(authored[key])
             cand_bundle = apply_cow_tier_scaling(cand_bundle, None, orig_mid=lookup_mid, new_mid=mid)
             cand_bundle = rewrite_gl_bundle(cand_bundle, mid, remap)
+            cand_bundle = _apply_cow_963_morgana_profile(bc, cand_bundle, mid)
             if _passes(cand_bundle, mid):
                 if origin is not None:
                     origin['where'] = 'authored'
@@ -2330,6 +2428,7 @@ def _assemble_gl_bundle(bc, inner_assemble, mid: str, lookup_mid: str, authored:
                                                  orig_mid=lookup_mid, new_mid=mid)
         cand_bundle = bc.wire_bundle(cand_bundle, authored)
         cand_bundle = rewrite_gl_bundle(cand_bundle, mid, remap)
+        cand_bundle = _apply_cow_963_morgana_profile(bc, cand_bundle, mid)
         if _passes(cand_bundle, mid):
             if origin is not None:
                 origin['where'] = 'global-reconstruction'
@@ -2346,6 +2445,7 @@ def _assemble_gl_bundle(bc, inner_assemble, mid: str, lookup_mid: str, authored:
         return None
     cand_bundle = apply_cow_tier_scaling(raw_bundle, None, orig_mid=lookup_mid, new_mid=mid)
     cand_bundle = rewrite_gl_bundle(cand_bundle, mid, remap)
+    cand_bundle = _apply_cow_963_morgana_profile(bc, cand_bundle, mid)
     if _passes(cand_bundle, mid):
         return _normalize_raid_increase_stats(_apply_part_ai_fixes(cand_bundle), mid)
     _note('battle: GL bundle failed _passes for %s (orig=%s)' % (mid, lookup_mid))

@@ -2804,7 +2804,115 @@ static int morale_do_use_count(exvkr_ctx *c) {
   return 1;
 }
 
+// Remaining uses of a GL Grandis (op 1014) limited skill for a BattleUnit.
+// Returns -1 when the skill has no usage limit, otherwise limit - used clamped to >= 0.
+int morale_limited_skill_remaining(void *unit, int skill_id) {
+  uint32_t key;
+  int limit, used;
+  if (skill_id <= 0) return -1;
+  key = morale_limited_skill_key((uint32_t)skill_id);
+  limit = morale_limited_skill_limit(key);
+  if (limit <= 0) return -1;
+  used = ((uintptr_t)unit > 0x10000u) ? morale_use_get(g_use_1014, MORALE_MAX_USE_SLOTS, unit, (int)key) : 0;
+  if (used > limit) used = limit;
+  return limit - used;
+}
+
+// ---- Battle ability menu name marks (Grandis remaining count / morale charge skill) ----
+// libc++ std::string::assign(const char*, unsigned long) at dynsym 0x131e718.
+// SkillData+0x40 is a real libc++ std::string (getName 0x1600af0 adds #0x40),
+// so assign() mutates the member directly with no fabricated string object.
+// If the symbol is unavailable (Android only), the pointer stays NULL and all
+// name mutation below is skipped safely.
+typedef void *(*morale_str_assign_fn)(void *, const char *, size_t);
+static morale_str_assign_fn p_skill_name_assign;
+static int g_skill_name_resolved;
+
+static void morale_skill_name_resolve(void) {
+  if (g_skill_name_resolved) return;
+  p_skill_name_assign = (morale_str_assign_fn)exvkr_sym(
+      "_ZNSt6__ndk112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKcm");
+  g_skill_name_resolved = 1;
+}
+
+// Android SkillData::getName/setName operate on a libc++ std::string at SkillData+0x40
+// (verified from JP 11.0.0 disassembly: getName 0x1600af0 add x1,x0,#0x40; setName 0x1600afc).
+static int morale_skill_name_read(void *skill, char *out, size_t cap) {
+  const unsigned char *s;
+  uint64_t sz = 0, ptr = 0;
+  const char *data;
+  if (!skill || (uintptr_t)skill <= 0x10000u || cap == 0) return -1;
+  s = (const unsigned char *)skill + 0x40;
+  if (s[0] & 1u) {
+    memcpy(&sz, s + 8, sizeof sz);
+    memcpy(&ptr, s + 16, sizeof ptr);
+    if ((uintptr_t)ptr <= 0x10000u || sz > 511u) return -1;
+    data = (const char *)(uintptr_t)ptr;
+  } else {
+    sz = (uint64_t)(s[0] >> 1);
+    if (sz > 22u) return -1;
+    data = (const char *)(s + 1);
+  }
+  if (sz >= cap) return -1;
+  if (sz) memcpy(out, data, (size_t)sz);
+  out[sz] = 0;
+  return (int)sz;
+}
+
+static int morale_skill_marker_tail(const char *tail) {
+  if (tail[0] != '[') return 0;
+  if (strcmp(tail, "[사기]") == 0) return 1;
+  if (strncmp(tail, "[잔여", strlen("[잔여")) == 0) return 1;
+  if (strncmp(tail, "[사기·잔여", strlen("[사기·잔여")) == 0) return 1;
+  return 0;
+}
+
+static int morale_skill_name_strip_marker(char *buf) {
+  size_t len = strlen(buf);
+  if (len < 2) return 0;
+  while (len >= 2) {
+    if (buf[len - 2] == ' ' && buf[len - 1] == '[') {
+      char *tail = buf + len - 1;
+      if (tail[strlen(tail) - 1] == ']' && morale_skill_marker_tail(tail)) {
+        buf[len - 2] = 0;
+        return 1;
+      }
+    }
+    len--;
+  }
+  return 0;
+}
+
+static void morale_skill_name_write(void *skill, const char *name, size_t len) {
+  if (!p_skill_name_assign || !skill || !name) return;
+  p_skill_name_assign((uint8_t *)skill + 0x40, name, len);
+}
+
+static void morale_skill_apply_marks(void *skill, int skill_id, int remaining, int is_charge) {
+  char cur[192], base_name[192], next_name[192], marker[48];
+  int len, stripped;
+  (void)skill_id;
+  if (!skill || (uintptr_t)skill <= 0x10000u) return;
+  morale_skill_name_resolve();
+  if (!p_skill_name_assign) return;
+  len = morale_skill_name_read(skill, cur, sizeof cur);
+  if (len < 0) return;
+
+  if (remaining >= 0 && is_charge) snprintf(marker, sizeof marker, " [사기·잔여%d]", remaining);
+  else if (remaining >= 0) snprintf(marker, sizeof marker, " [잔여%d]", remaining);
+  else if (is_charge) snprintf(marker, sizeof marker, " [사기]");
+  else marker[0] = 0;
+
+  memcpy(base_name, cur, (size_t)len + 1);
+  stripped = morale_skill_name_strip_marker(base_name);
+  if (!marker[0] && !stripped) return;
+  if ((size_t)snprintf(next_name, sizeof next_name, "%s%s", base_name, marker) >= sizeof next_name) return;
+  if (strcmp(cur, next_name) == 0) return;
+  morale_skill_name_write(skill, next_name, strlen(next_name));
+}
+
 // Block duplicate selection of GL Grandis (op 1014) skills inside multicast queues before turn execution.
+// Also marks battle-ability names with remaining uses (Grandis) and/or a morale-charge tag.
 int exvkr_h_morale_ability_is_use_enable(exvkr_ctx *c) {
   void *scene = (void *)(uintptr_t)c->x[0];
   void *skill = (void *)(uintptr_t)c->x[1];
@@ -2812,7 +2920,7 @@ int exvkr_h_morale_ability_is_use_enable(exvkr_ctx *c) {
   void *const *svt;
   morale_int_p_fn get_sid;
   uint32_t skill_id, key;
-  int limit, used, queued = 0;
+  int limit, used, queued = 0, remaining = -1, is_charge;
   void *unit, *arr;
 
   if ((uintptr_t)scene <= 0x10000u || (uintptr_t)skill <= 0x10000u) return 0;
@@ -2824,44 +2932,54 @@ int exvkr_h_morale_ability_is_use_enable(exvkr_ctx *c) {
   skill_id = (uint32_t)get_sid(skill);
   key = morale_limited_skill_key(skill_id);
   limit = morale_limited_skill_limit(key);
-  if (limit <= 0) return 0;
+  is_charge = morale_is_charge_skill(skill_id) || morale_is_charge_skill(key);
+  if (limit <= 0 && !is_charge) return 0;
 
   unit = *(void *const *)((const char *)scene + EXVKR_SCENE_OFF(0x5a0));
   if ((uintptr_t)unit <= 0x10000u) return 0;
-  used = morale_use_get(g_use_1014, MORALE_MAX_USE_SLOTS, unit, (int)key);
+  used = (limit > 0) ? morale_use_get(g_use_1014, MORALE_MAX_USE_SLOTS, unit, (int)key) : 0;
+  remaining = (limit > 0) ? morale_limited_skill_remaining(unit, (int)skill_id) : -1;
 
-  arr = *(void *const *)((const char *)scene + EXVKR_SCENE_OFF(0x5d8));
-  if ((uintptr_t)arr > 0x10000u) {
-    const void *data = *(const void *const *)((const char *)arr + 0x30);
-    if ((uintptr_t)data > 0x10000u) {
-      int num = *(const int *)data;
-      void *const *elems = *(void *const *const *)((const char *)data + 0x10);
-      if (num > 0 && num <= 16 && (uintptr_t)elems > 0x10000u) {
-        int i;
-        for (i = 0; i < num; i++) {
-          void *elem = elems[i];
-          void *const *evt, *sd;
-          morale_ptr1_fn get_sd;
-          void *const *sdvt;
-          morale_int_p_fn get_sd_id;
-          if ((uintptr_t)elem <= 0x10000u) continue;
-          evt = *(void *const *const *)elem;
-          if ((uintptr_t)evt <= 0x10000u) continue;
-          get_sd = (morale_ptr1_fn)evt[0x10 / sizeof(void *)];
-          if ((uintptr_t)get_sd <= 0x10000u) continue;
-          sd = get_sd(elem);
-          if ((uintptr_t)sd <= 0x10000u) continue;
-          sdvt = *(void *const *const *)sd;
-          if ((uintptr_t)sdvt <= 0x10000u) continue;
-          get_sd_id = (morale_int_p_fn)sdvt[0x20 / sizeof(void *)];
-          if ((uintptr_t)get_sd_id <= 0x10000u) continue;
-          if (morale_limited_skill_key((uint32_t)get_sd_id(sd)) == key) queued++;
+  if (limit > 0) {
+    arr = *(void *const *)((const char *)scene + EXVKR_SCENE_OFF(0x5d8));
+    if ((uintptr_t)arr > 0x10000u) {
+      const void *data = *(const void *const *)((const char *)arr + 0x30);
+      if ((uintptr_t)data > 0x10000u) {
+        int num = *(const int *)data;
+        void *const *elems = *(void *const *const *)((const char *)data + 0x10);
+        if (num > 0 && num <= 16 && (uintptr_t)elems > 0x10000u) {
+          int i;
+          for (i = 0; i < num; i++) {
+            void *elem = elems[i];
+            void *const *evt, *sd;
+            morale_ptr1_fn get_sd;
+            void *const *sdvt;
+            morale_int_p_fn get_sd_id;
+            if ((uintptr_t)elem <= 0x10000u) continue;
+            evt = *(void *const *const *)elem;
+            if ((uintptr_t)evt <= 0x10000u) continue;
+            get_sd = (morale_ptr1_fn)evt[0x10 / sizeof(void *)];
+            if ((uintptr_t)get_sd <= 0x10000u) continue;
+            sd = get_sd(elem);
+            if ((uintptr_t)sd <= 0x10000u) continue;
+            sdvt = *(void *const *const *)sd;
+            if ((uintptr_t)sdvt <= 0x10000u) continue;
+            get_sd_id = (morale_int_p_fn)sdvt[0x20 / sizeof(void *)];
+            if ((uintptr_t)get_sd_id <= 0x10000u) continue;
+            if (morale_limited_skill_key((uint32_t)get_sd_id(sd)) == key) queued++;
+          }
         }
       }
     }
+    if (remaining >= 0) {
+      remaining -= queued;
+      if (remaining < 0) remaining = 0;
+    }
   }
 
-  if (morale_limited_skill_is_blocked(limit, used, queued)) {
+  morale_skill_apply_marks(skill, (int)skill_id, remaining, is_charge);
+
+  if (limit > 0 && morale_limited_skill_is_blocked(limit, used, queued)) {
     if ((uintptr_t)out_reason > 0x10000u) *out_reason = 6;
     c->x[0] = 0;
     return 1;

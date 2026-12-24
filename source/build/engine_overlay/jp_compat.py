@@ -10844,10 +10844,16 @@ def award_unit_series_challenges(player, mid: str, party_unit_ids=None) -> list:
             if u and u.get('master_id'):
                 raw_mids.append(str(u['master_id']))
     for uid in raw_mids:
-        m = unit_mst(uid) or {}
-        root = str(m.get('woghJa61') or uid)
-        if root:
-            unit_ids.append(root)
+        if uid is None:
+            continue
+        uid_s = str(uid).strip()
+        if not uid_s:
+            continue
+        # Count the unit's own master_id (never collapse to the series root
+        # woghJa61), so bringing different units from one series increases the
+        # total. Legacy vengeful_clears entries stored a woghJa61 root ID, which
+        # is itself a valid base-unit master_id and remains compatible.
+        unit_ids.append(uid_s)
 
     v_map = player.data.setdefault('vengeful_clears', {})
     state = v_map.setdefault(mid_s, {'units': [], 'claimed': []})
@@ -10880,7 +10886,26 @@ def award_unit_series_challenges(player, mid: str, party_unit_ids=None) -> list:
     if newly_claimed:
         claimed.update(newly_claimed)
         state['claimed'] = sorted(claimed)
-    if granted or unit_ids:
+        try:
+            progress = player.data.get('progress')
+            if not isinstance(progress, dict):
+                progress = {}
+                player.data['progress'] = progress
+            cleared_map = progress.get('cleared_challenges')
+            if not isinstance(cleared_map, dict):
+                cleared_map = {}
+                progress['cleared_challenges'] = cleared_map
+            norm_new = {str(x) for x in newly_claimed if x is not None and str(x).strip()}
+            cur = cleared_map.get(mid_s)
+            if isinstance(cur, (list, set, tuple)):
+                cur_set = {str(x) for x in cur if x is not None and str(x).strip()}
+            else:
+                cur_set = set()
+            cur_set.update(norm_new)
+            cleared_map[mid_s] = cur_set
+        except Exception as exc:  # noqa: BLE001
+            print('JP compat: cleared_challenges update failed for %s (%r)' % (mid_s, exc), flush=True)
+    if granted or unit_ids or newly_claimed:
         player.dirty = True
     return granted
 
