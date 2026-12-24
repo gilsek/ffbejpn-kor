@@ -1551,6 +1551,43 @@ COW_SCORE_CHAIN_PER = 100
 COW_SCORE_CHAIN_MAX = 10000
 COW_SCORE_FINAL_MORALE_MAX = 10000
 COW_SCORE_MORALE_GAINED_MAX = 30000
+# S31-S33 Echelon 5 ANOTHER Chance Time clear bonus (added after challenge multiplier).
+COW_SCORE_CHANCE_TIME_BONUS = 10000
+COW_ANOTHER_SEASONS = (31, 32, 33)
+COW_ANOTHER_ECHELON = 5
+
+
+def _cow_flag_true(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() in ('1', 'true', 'yes')
+    if isinstance(value, (int, float)):
+        return value != 0
+    return bool(value)
+
+
+def _cow_another_score_scope(season, tier, chance_time_clear) -> bool:
+    """True only for S31-S33 Echelon 5 with the Chance Time clear flag."""
+    if not _cow_flag_true(chance_time_clear):
+        return False
+    try:
+        season_i = int(season)
+        tier_i = int(tier)
+    except (TypeError, ValueError):
+        return False
+    seasons = COW_ANOTHER_SEASONS
+    echelon = COW_ANOTHER_ECHELON
+    try:
+        try:
+            from . import jp_battle_source as _jbs
+        except ImportError:
+            import jp_battle_source as _jbs
+        seasons = tuple(getattr(_jbs, 'COW_ANOTHER_SEASONS', seasons))
+        echelon = int(getattr(_jbs, 'COW_ANOTHER_ECHELON', echelon))
+    except Exception:  # noqa: BLE001
+        pass
+    return tier_i == echelon and season_i in seasons
 COW_STEP_TIER_BONUS = {1: 1000, 2: 6000, 3: 11000, 4: 16000, 5: 21000}
 COW_STEP_PER_LEVEL = 100
 # Total-grade thresholds on the (challenge-multiplied) total score.
@@ -1576,7 +1613,8 @@ def _cow_total_grade(total: int) -> str:
 def compute_cow_score(tier: int, level: int, max_dmg_turn: int = 0, weak_hits: int = 0,
                       max_chain: int = 0, turns: int = 0, final_morale: int = 0,
                       morale_gained: int = 0, morale_max: int = 20000,
-                      score_bonus_permyriad: int = 1000) -> dict:
+                      score_bonus_permyriad: int = 1000,
+                      season: int = 0, chance_time_clear: bool = False) -> dict:
     tier = max(1, min(5, int(tier)))
     level = max(1, min(99, int(level)))
     morale_max = max(1, int(morale_max))
@@ -1609,8 +1647,15 @@ def compute_cow_score(tier: int, level: int, max_dmg_turn: int = 0, weak_hits: i
         items.append({'key': key, 'name': name, 'score': int(score), 'max': int(maximum),
                       'grade': _cow_grade_for_fraction(frac)})
     subtotal = sum(i['score'] for i in items)
-    total = subtotal * max(0, int(score_bonus_permyriad)) // 1000
-    return {'items': items, 'subtotal': subtotal, 'total': int(total), 'grade': _cow_total_grade(int(total)),
+    base_total = subtotal * max(0, int(score_bonus_permyriad)) // 1000
+    chance_time_bonus = 0
+    if _cow_another_score_scope(season, tier, chance_time_clear):
+        chance_time_bonus = COW_SCORE_CHANCE_TIME_BONUS
+    total = base_total + chance_time_bonus
+    return {'items': items, 'subtotal': subtotal, 'base_total': int(base_total),
+            'challenge_bonus': max(0, int(base_total - subtotal)),
+            'chance_time_bonus': int(chance_time_bonus),
+            'total': int(total), 'grade': _cow_total_grade(int(total)),
             'tier': tier, 'level': level, 'score_bonus_permyriad': int(score_bonus_permyriad)}
 
 
@@ -1933,7 +1978,9 @@ def _tfa_apply_stats(player, state: dict, stats: dict) -> None:
         turns=int(stats.get('turns') or 0),
         final_morale=int(stats.get('final_morale') or 0),
         morale_gained=int(stats.get('morale_gained') or 0),
-        score_bonus_permyriad=score_pm)
+        score_bonus_permyriad=score_pm,
+        season=season_no,
+        chance_time_clear=_cow_flag_true(stats.get('chance_time_clear')))
     state['score'] = score
     state['stats'] = {k: stats.get(k) for k in
                       ('max_dmg_turn', 'weak_hits', 'max_chain', 'turns', 'final_morale', 'morale_gained', 'dead_count')}
@@ -2060,7 +2107,13 @@ def _tfa_payload(state: dict, mid) -> dict:
         0,
     ))
     items_sum = sum(int(item.get('score') or 0) for item in score_items if isinstance(item, dict))
-    challenge_bonus = max(0, score_total - items_sum)
+    chance_time_bonus = int(score.get('chance_time_bonus') or 0)
+    if 'challenge_bonus' in score:
+        challenge_bonus = max(0, int(score.get('challenge_bonus') or 0))
+    else:
+        raw_base = score.get('base_total')
+        base_total = int(raw_base) if raw_base is not None else max(0, score_total - chance_time_bonus)
+        challenge_bonus = max(0, base_total - items_sum)
     return {
         'ok': 1,
         'mid': int(str(mid)) if str(mid).isdigit() else 0,
@@ -2074,7 +2127,7 @@ def _tfa_payload(state: dict, mid) -> dict:
         'score_total': score_total,
         'step_level_bonus': step_level_bonus,
         'challenge_bonus': challenge_bonus,
-        'chance_time_bonus': 0,
+        'chance_time_bonus': chance_time_bonus,
         'stats': dict(state.get('stats') or {}),
         'grade': str(score.get('grade') or ''),
         'best_score': int(state.get('best_score') or 0),
@@ -2115,11 +2168,22 @@ def tfa_end(player, arg: str, mission_row=None) -> dict:
         except (TypeError, ValueError):
             return 0
 
+    # Backward-compatible optional tail after <gambits_csv>: C appends the S31-S33
+    # Echelon 5 Chance Time clear flag as a trailing token (e.g. ...:<dead>:ct=1).
+    # Legacy 8-field strings (and tokens without the flag) parse as False.
+    chance_time_clear = False
+    tail = list(parts[8:]) if len(parts) > 8 else []
+    if tail:
+        last = str(tail[-1]).strip().lower()
+        if last in ('ct=0', 'ct=1'):
+            tail.pop()
+            chance_time_clear = (last == 'ct=1')
     stats = {
         'max_dmg_turn': _num(1), 'weak_hits': _num(2), 'max_chain': _num(3),
         'turns': _num(4), 'final_morale': _num(5), 'morale_gained': _num(6),
         'dead_count': _num(7),
-        'gambits_csv': ':'.join(parts[8:]) if len(parts) > 8 else '',
+        'gambits_csv': ':'.join(tail),
+        'chance_time_clear': chance_time_clear,
     }
     # Strict server-side victory check (read-only peek: a rejected call
     # must not create/mutate any state). Accept only a completed&&cleared

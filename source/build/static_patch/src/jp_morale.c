@@ -175,6 +175,12 @@ static int g_cow_snap_dead_count;
 static int g_cow_snap_final_morale;
 static int g_cow_snap_morale_gained;
 static int g_cow_snap_valid;
+static int g_cow_snap_another_active;
+static int g_cow_snap_another_season;
+static int g_cow_snap_another_tier;
+static int g_cow_snap_another_chance_clear;
+static morale_another_state g_another;
+static morale_heal_charge_state g_heal_charge;
 static int g_p10007_done_tp = -1;
 static int g_p10007_done_te = -1;
 static int g_p10007_done_m = -1;
@@ -307,6 +313,7 @@ static void morale_battle_resolve(void) {
   p_dd_get_dmg = (morale_i64_p_fn)exvkr_sym("_ZN10DamageData9getDamageEv");
   p_dd_set_dmg = (morale_void_pi64_fn)exvkr_sym("_ZN10DamageData9setDamageEx");
   p_dd_get_act_unit = (morale_ptr1_fn)exvkr_sym("_ZN10DamageData13getActionUnitEv");
+  /* ARM64 Itanium ABI: _ZN10BattleUnit5incHpEx 'x' = long long (64-bit); getTotalUnitAtk/Def/Intl/Mnd return 64-bit int64_t in x0. */
   p_unit_inc_hp = (morale_void_pi64_fn)exvkr_sym("_ZN10BattleUnit5incHpEx");
   p_unit_get_hp = (morale_get_hp_fn)exvkr_sym("_ZNK10BattleUnit5getHpEv");
   p_unit_set_hp = (morale_void_pi64_fn)exvkr_sym("_ZN10BattleUnit5setHpEx");
@@ -2443,11 +2450,32 @@ static int morale_exec_action_skill(int32_t skill_id, void *caster, int caster_i
   return 1;
 }
 
-// r7u65: accumulate positive pending-morale gains for the result stats.
-// Call with the pending value captured BEFORE the assignment site.
-static void morale_stat_note_pending(int before) {
+// r7u65 / DC118366-1: accumulate positive pre-clamp morale deltas for the result stats.
+// Using the raw delta (instead of pending-after minus pending-before) keeps gains earned
+// while the gauge is capped at g_morale_max, with an overflow cap.
+static void morale_stat_note_gain(int delta) {
   if (!g_morale_active) return;
-  if (g_morale_pending > before) g_cow_stat_morale_gained += g_morale_pending - before;
+  g_cow_stat_morale_gained = morale_stat_gain_add(g_cow_stat_morale_gained, delta);
+}
+
+static int morale_mission_type1_rule_fired(void) {
+  uint8_t i;
+  if (!g_mission || !g_morale_active) return 0;
+  for (i = 0; i < g_mission->in_rule_cnt && i < 32; i++) {
+    const morale_in_rule *r = &kMoraleInRules[kMoraleMissionRuleIdx[g_mission->in_rule_off + i]];
+    if (r->type == 1 && morale_rule_matches_cond(r, 16) && (g_in_rule_turn_mask & (1u << i))) return 1;
+  }
+  return 0;
+}
+
+static int morale_mission_has_heal_type1_rule(void) {
+  uint8_t i;
+  if (!g_mission) return 0;
+  for (i = 0; i < g_mission->in_rule_cnt && i < 32; i++) {
+    const morale_in_rule *r = &kMoraleInRules[kMoraleMissionRuleIdx[g_mission->in_rule_off + i]];
+    if (r->type == 1 && morale_rule_matches_cond(r, 16)) return 1;
+  }
+  return 0;
 }
 
 static void morale_toast_resolve(void) {
@@ -2656,7 +2684,7 @@ static void morale_eval_in_battle_rules(uint8_t rtype, int cond_val, int caster_
       int before = g_morale_pending;
       int diff;
       g_morale_pending = morale_clampi(g_morale_pending + delta, 0, g_morale_max);
-      morale_stat_note_pending(before);
+      morale_stat_note_gain(delta);
       diff = g_morale_pending - before;
       if (diff != 0) morale_push_delta_toast(diff, unit);
     }
@@ -2760,8 +2788,12 @@ static int morale_do_delta(exvkr_ctx *c, uint64_t p9) {
   {
     int before = g_morale_pending;
     int diff;
+    long long total = (long long)p0 + (long long)match_cnt * (long long)p1;
+    long long signed_delta = is_player ? total : -total;
+    if (signed_delta > MORALE_STAT_GAIN_CAP) signed_delta = MORALE_STAT_GAIN_CAP;
+    if (signed_delta < 0) signed_delta = 0;
     g_morale_pending = morale_apply_delta(g_morale_pending, g_morale_max, is_player, p0, p1, match_cnt);
-    morale_stat_note_pending(before);
+    morale_stat_note_gain((int)signed_delta);
     diff = g_morale_pending - before;
     if (diff != 0) morale_push_delta_toast(diff, caster);
   }
@@ -3579,6 +3611,12 @@ int exvkr_h_morale_battle_init(exvkr_ctx *c) {
   g_cow_snap_dead_count = 0;
   g_cow_snap_final_morale = 0;
   g_cow_snap_morale_gained = 0;
+  g_cow_snap_another_active = 0;
+  g_cow_snap_another_season = 0;
+  g_cow_snap_another_tier = 0;
+  g_cow_snap_another_chance_clear = 0;
+  morale_another_reset(&g_another);
+  morale_heal_charge_reset(&g_heal_charge);
   g_p10007_done_tp = -1;
   g_p10007_done_te = -1;
   g_p10007_done_m = -1;
@@ -3592,6 +3630,10 @@ int exvkr_h_morale_battle_init(exvkr_ctx *c) {
     if (mmst) aid = p_mission_area_id(mmst);
   }
   g_mission_id = mid;
+  morale_another_init(&g_another, mid, aid);
+  if (g_another.active)
+    EXVKR_LOG("JP_MORALE another init season=%d tier=%d mania_thresh=%d", g_another.season, g_another.tier,
+              g_another.mania_threshold_pct);
   /* r7u70 HIGH: a non-CoW battle start must never inherit a stale
      CoW result latch left by a retire/defeat (retire -> next normal
      quest / DV battle). Release it structurally here. */
@@ -3631,6 +3673,10 @@ int exvkr_h_morale_battle_init(exvkr_ctx *c) {
   g_morale = start;
   morale_bar_anim_snap();
   g_morale_active = g_mission ? 1 : 0;
+  if (!g_morale_active) {
+    morale_another_reset(&g_another);
+    morale_heal_charge_reset(&g_heal_charge);
+  }
   g_use_count_1014 = 0;
   g_morale_delegating = 0;
   g_morale_stat_busy = 0;
@@ -3779,6 +3825,23 @@ int exvkr_cow_battle_stats_snapshot(int64_t *max_dmg_turn, int *weak_hits, int *
   return g_cow_snap_valid ? 1 : 0;
 }
 
+int exvkr_cow_another_result(int *season, int *tier, int *chance_time_clear) {
+  int valid = (g_cow_snap_valid && g_cow_snap_another_active) ? 1 : 0;
+  if (season) *season = valid ? g_cow_snap_another_season : 0;
+  if (tier) *tier = valid ? g_cow_snap_another_tier : 0;
+  if (chance_time_clear) *chance_time_clear = valid ? g_cow_snap_another_chance_clear : 0;
+  return valid;
+}
+
+int exvkr_cow_another_chance_defeated(void) {
+  return (g_cow_snap_valid && g_cow_snap_another_active && g_cow_snap_another_chance_clear) ? 1 : 0;
+}
+
+int exvkr_morale_active_mission_id(void) {
+  if (!g_morale_active) return -1;
+  return g_mission_id > 0 ? g_mission_id : -1;
+}
+
 int exvkr_h_morale_scene_dtor(exvkr_ctx *c) {
   void *scene = (void *)(uintptr_t)c->x[0];
   if (scene && scene == g_scene) {
@@ -3799,6 +3862,10 @@ int exvkr_h_morale_scene_dtor(exvkr_ctx *c) {
       g_cow_snap_dead_count = g_cow_stat_dead_count;
       g_cow_snap_final_morale = g_morale_pending;
       g_cow_snap_morale_gained = g_cow_stat_morale_gained;
+      g_cow_snap_another_active = g_another.active;
+      g_cow_snap_another_season = g_another.season;
+      g_cow_snap_another_tier = g_another.tier;
+      g_cow_snap_another_chance_clear = g_another.chance_time_clear_armed;
       g_cow_snap_valid = 1;
     }
     morale_hud_clear();
@@ -3836,6 +3903,8 @@ int exvkr_h_morale_scene_dtor(exvkr_ctx *c) {
     memset(g_use_1014, 0, sizeof g_use_1014);
     g_in_elem_absorb = 0;
     g_cow_active = 0;
+    morale_another_reset(&g_another);
+    morale_heal_charge_reset(&g_heal_charge);
     morale_bar_anim_snap();
     EXVKR_LOG("JP_MORALE dtor scene=%p", scene);
   }
@@ -3943,7 +4012,17 @@ int exvkr_h_morale_init_turn(exvkr_ctx *c) {
     }
   } else {
     g_morale_player_turn_seen = 1;
+    morale_heal_charge_reset(&g_heal_charge); /* reset once per player turn only, not on enemy turns */
     g_morale_turn_seq++;
+    if (g_another.active && g_morale_active) {
+      int aev = morale_another_on_player_turn(&g_another, morale_pct(g_morale, g_morale_max), g_morale_turn_seq);
+      if (aev & MORALE_ANOTHER_EVT_MANIA) morale_show_banner("ANOTHER: Mania Mode");
+      if (aev & MORALE_ANOTHER_EVT_CT_START) morale_show_banner("ANOTHER: Chance Time");
+      if (aev)
+        EXVKR_LOG("JP_MORALE another turn ev=%d season=%d pct=%d focus=%d/%d ct=%d left=%d", aev, g_another.season,
+                  morale_pct(g_morale, g_morale_max), g_another.focus_pts, g_another.focus_cap,
+                  g_another.chance_time_active, g_another.chance_time_turns_left);
+    }
     g_despair_pending_turn = 0;
     g_despair_used_mask = 0;
     g_despair_wait_ticks = 0;
@@ -4026,11 +4105,15 @@ int exvkr_h_morale_init_dead(exvkr_ctx *c) {
       int is_player = morale_unit_is_player(unit);
       int ko_mag = g_mission ? (int)g_mission->ko_delta : MORALE_KO_DELTA;
       int delta = is_player ? -ko_mag : ko_mag;
+      if (g_morale_active && !is_player && g_another.active && morale_another_on_boss_dead(&g_another)) {
+        morale_show_banner("ANOTHER: Chance Time Clear!");
+        EXVKR_LOG("JP_MORALE another chance_time boss defeated armed=1");
+      }
       {
         int before = g_morale_pending;
         int diff;
         g_morale_pending = morale_clampi(g_morale_pending + delta, 0, g_morale_max);
-        morale_stat_note_pending(before);
+        morale_stat_note_gain(delta);
         diff = g_morale_pending - before;
         if (diff != 0) morale_push_delta_toast(diff, unit);
       }
@@ -4068,6 +4151,12 @@ int exvkr_h_morale_proc_command(exvkr_ctx *c) {
       morale_eval_in_battle_rules(1, op, is_player, caster);
       if (rule_bid > 0) morale_eval_in_battle_rules(2, rule_bid, is_player, caster);
       if (op == 6) morale_eval_in_battle_rules(3, 0, is_player, caster);
+    }
+    if (g_another.active && g_mission && g_morale_active && !g_morale_action_busy && !(c->x[5] & 1u)) {
+      void *fcaster = (void *)(uintptr_t)c->x[3];
+      if (fcaster && (uintptr_t)fcaster > 0x10000u && morale_unit_is_player(fcaster) &&
+          morale_another_add_focus(&g_another, MORALE_ANOTHER_FOCUS_PER_CMD) && g_another.chance_time_pending)
+        EXVKR_LOG("JP_MORALE another focus ready=%d/%d op=%d", g_another.focus_pts, g_another.focus_threshold, op);
     }
     if (morale_mark_op(op)) {
       size_t plen = 0;
@@ -4355,10 +4444,33 @@ int exvkr_h_morale_inc_hp(exvkr_ctx *c) {
   void *unit = (void *)(uintptr_t)c->x[0];
   int64_t amt = (int64_t)c->x[1];
   int pct;
+  int64_t eff_amt;
   if (!unit || amt <= 0) return 0;
   pct = morale_heal_red_get(unit);
   if (pct > 0) {
     c->x[1] = (uint64_t)morale_apply_heal_reduce(amt, pct);
+  }
+  eff_amt = (int64_t)c->x[1];
+  /* DC118366-2: ally HP recovery charges morale (+150 per unit per turn, 1200 turn cap).
+     Skipped only when this mission has a type-1 heal rule (op 16 in its cond list) and that
+     rule already fired this turn: procCommand evaluates rules before returning 0, so the
+     original op-16 incHp call sees the mask bit and never double-charges. */
+  if (eff_amt > 0 && g_morale_active && (uintptr_t)unit > 0x10000u && morale_unit_is_player(unit) &&
+      !g_in_elem_absorb && !g_morale_action_busy && g_mission) {
+    int eligible = !(morale_mission_has_heal_type1_rule() && morale_mission_type1_rule_fired());
+    int gain = morale_heal_charge_next(&g_heal_charge, unit, eligible);
+    if (gain > 0) {
+      int before = g_morale_pending;
+      int diff;
+      g_morale_pending = morale_clampi(g_morale_pending + gain, 0, g_morale_max);
+      morale_stat_note_gain(gain);
+      diff = g_morale_pending - before;
+      if (diff != 0) morale_push_delta_toast(diff, unit);
+      g_hud_pending = -1;
+      EXVKR_LOG("JP_MORALE heal-charge unit=%p eff=%lld gain=%d pending=%d/%d", unit, (long long)eff_amt, gain,
+                g_morale_pending, g_morale_max);
+      if (g_scene && g_hud_mode != MORALE_HUD_NONE) morale_hud_draw(g_scene, 0);
+    }
   }
   return 0;
 }
@@ -4441,9 +4553,23 @@ int exvkr_h_morale_hplock_final_dmg(exvkr_ctx *c) {
   void *target = (void *)(uintptr_t)c->x[27];
   int64_t final_dmg = (int64_t)c->x[21];
 #endif
-  if (!g_gambit.active || g_gambit.hp_lock_cnt <= 0) return 0;
   if (!target || (uintptr_t)target <= 0x10000 || morale_unit_is_player(target)) return 0;
-  if (final_dmg <= 0 || !p_unit_total_max_hp) return 0;
+  if (final_dmg <= 0) return 0;
+  /* DC118366-4: ANOTHER Chance Time increases damage taken by the enemy boss. */
+  if (g_morale_active && g_another.active && g_another.chance_time_active) {
+    int permille = morale_another_dmg_permille(&g_another, 0);
+    int64_t nd = morale_scale_permille_i64(final_dmg, permille);
+    if (nd != final_dmg) {
+      final_dmg = nd;
+#ifdef __APPLE__
+      c->x[22] = (uint64_t)final_dmg;
+#else
+      c->x[21] = (uint64_t)final_dmg;
+#endif
+    }
+  }
+  if (!g_gambit.active || g_gambit.hp_lock_cnt <= 0) return 0;
+  if (!p_unit_total_max_hp) return 0;
   {
 #ifdef __APPLE__
     int64_t cur_hp = (int64_t)c->x[27];
@@ -4799,13 +4925,21 @@ int exvkr_h_morale_battle_touch_ended(exvkr_ctx *c) {
 // ---- F_MORALE_BONUS_RULE_MST passive stat bonus (+1% per +5% morale above 100%, up to +20% at 200%) -------
 // Base stat vtable offsets verified identical on Android JP 11.0.0 and iOS Mach-O:
 //   getBaseAtk = +0x910, getBaseDef = +0x918, getBaseIntl = +0x920, getBaseMnd = +0x928.
-static void morale_post_total_stat(exvkr_ctx *c, void *unit, int is_buff, size_t base_vtable_off) {
+static void morale_post_total_stat(exvkr_ctx *c, void *unit, int is_buff, size_t base_vtable_off, int stat_idx) {
   int bonus_pct;
   int64_t total, base;
   void **vt;
   morale_i64_p_fn get_base;
-  if (!g_morale_active || !unit || !is_buff || g_morale_stat_busy) return;
-  if (!morale_unit_is_player(unit)) return;
+  if (!g_morale_active || !unit || g_morale_stat_busy) return;
+  if (!morale_unit_is_player(unit)) {
+    if (g_another.active) {
+      int permille = morale_another_stat_permille(&g_another, 0, stat_idx);
+      total = (int64_t)c->x[0];
+      if (permille != 1000 && total > 0) c->x[0] = (uint64_t)morale_scale_permille_i64(total, permille);
+    }
+    return;
+  }
+  if (!is_buff) return;
   bonus_pct = morale_passive_stat_bonus(g_morale, g_morale_max, 1);
   if (bonus_pct <= 0) return;
   total = (int64_t)c->x[0];
@@ -4829,7 +4963,7 @@ int exvkr_h_morale_total_atk(exvkr_ctx *c) {
   unit = (void *)(uintptr_t)c->x[0];
   is_buff = (int)(c->x[1] & 1u);
   exvkr_call_orig(c, morale_total_atk);
-  morale_post_total_stat(c, unit, is_buff, 0x910);
+  morale_post_total_stat(c, unit, is_buff, 0x910, 0);
   return 1;
 }
 
@@ -4840,7 +4974,7 @@ int exvkr_h_morale_total_def(exvkr_ctx *c) {
   unit = (void *)(uintptr_t)c->x[0];
   is_buff = (int)(c->x[1] & 1u);
   exvkr_call_orig(c, morale_total_def);
-  morale_post_total_stat(c, unit, is_buff, 0x918);
+  morale_post_total_stat(c, unit, is_buff, 0x918, 1);
   return 1;
 }
 
@@ -4851,7 +4985,7 @@ int exvkr_h_morale_total_intl(exvkr_ctx *c) {
   unit = (void *)(uintptr_t)c->x[0];
   is_buff = (int)(c->x[1] & 1u);
   exvkr_call_orig(c, morale_total_intl);
-  morale_post_total_stat(c, unit, is_buff, 0x920);
+  morale_post_total_stat(c, unit, is_buff, 0x920, 2);
   return 1;
 }
 
@@ -4862,7 +4996,7 @@ int exvkr_h_morale_total_mnd(exvkr_ctx *c) {
   unit = (void *)(uintptr_t)c->x[0];
   is_buff = (int)(c->x[1] & 1u);
   exvkr_call_orig(c, morale_total_mnd);
-  morale_post_total_stat(c, unit, is_buff, 0x928);
+  morale_post_total_stat(c, unit, is_buff, 0x928, 3);
   return 1;
 }
 

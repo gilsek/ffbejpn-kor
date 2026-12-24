@@ -96,6 +96,9 @@ int exvkr_cow_morale_calc(int mission_id, int area_id, int total_ex, int *cur, i
 // snapshot exists; outs are NULL-safe and zeroed when invalid.
 int exvkr_cow_battle_stats_snapshot(int64_t *max_dmg_turn, int *weak_hits, int *max_chain, int *turns,
                                     int *final_morale, int *morale_gained, int *dead_count);
+int exvkr_cow_another_result(int *season, int *tier, int *chance_time_clear);
+int exvkr_cow_another_chance_defeated(void);
+int exvkr_morale_active_mission_id(void);
 // r7u59: read-only morale detail for the screen-4 DETAILS scene (940007).
 // Fills the current mission's Player Will / Enemy Despair skills
 // (threshold_pct is converted with morale_pct(threshold, max_morale) on

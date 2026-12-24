@@ -5,6 +5,7 @@
 // 9.0.0 MoraleBarManager::calcProcessTypeScaleMultiplier formula (verified by disassembly at 0x239a7d4).
 #pragma once
 
+#include <limits.h>
 #include <math.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -1871,4 +1872,174 @@ static inline int morale_use_record(morale_use_slot *slots, int max_slots, void 
   if (out_used) *out_used = slots[slot].used;
   if (out_limit) *out_limit = slots[slot].limit;
   return (slots[slot].used >= slots[slot].limit) ? 1 : 0;
+}
+
+// ---- DC118366-1: total morale gained accumulator (pre-clamp positive delta, capped) ----
+#define MORALE_STAT_GAIN_CAP 1000000
+static inline int morale_stat_gain_add(int cur, int delta) {
+  long long v;
+  if (delta <= 0) return cur;
+  v = (long long)cur + (long long)delta;
+  if (v < 0) v = 0;
+  if (v > MORALE_STAT_GAIN_CAP) v = MORALE_STAT_GAIN_CAP;
+  return (int)v;
+}
+
+// Saturating (v * permille) / 1000 with a 128-bit intermediate (no i64 overflow).
+static inline int64_t morale_scale_permille_i64(int64_t v, int permille) {
+  __int128 scaled;
+  if (v <= 0 || permille <= 0) return 0;
+  scaled = ((__int128)v * (__int128)permille) / 1000;
+  if (scaled > (__int128)INT64_MAX) return INT64_MAX;
+  return (int64_t)scaled;
+}
+
+// ---- DC118366-2: HP-heal morale charge (per-unit once per turn, turn total cap) ----
+#define MORALE_HEAL_CHARGE_PER      150
+#define MORALE_HEAL_CHARGE_TURN_CAP 1200
+#define MORALE_HEAL_CHARGE_MAX_UNITS 16
+typedef struct {
+  void *units[MORALE_HEAL_CHARGE_MAX_UNITS];
+  int count;
+  int turn_gain;
+} morale_heal_charge_state;
+
+static inline void morale_heal_charge_reset(morale_heal_charge_state *st) {
+  if (st) memset(st, 0, sizeof *st);
+}
+
+static inline int morale_heal_charge_next(morale_heal_charge_state *st, void *unit, int eligible) {
+  int i, gain;
+  if (!st || !unit || !eligible) return 0;
+  for (i = 0; i < st->count; i++)
+    if (st->units[i] == unit) return 0;
+  if (st->turn_gain >= MORALE_HEAL_CHARGE_TURN_CAP) return 0;
+  if (st->count < MORALE_HEAL_CHARGE_MAX_UNITS) st->units[st->count++] = unit;
+  gain = MORALE_HEAL_CHARGE_PER;
+  if (st->turn_gain + gain > MORALE_HEAL_CHARGE_TURN_CAP) gain = MORALE_HEAL_CHARGE_TURN_CAP - st->turn_gain;
+  st->turn_gain += gain;
+  return gain;
+}
+
+// ---- DC118366-4: S31-S33 Echelon 5 ANOTHER system (pure state machine, 0 regression outside scope) ----
+#define MORALE_ANOTHER_MANIA_NONE   0
+#define MORALE_ANOTHER_MANIA_ACTIVE 1
+#define MORALE_ANOTHER_EVT_MANIA     1
+#define MORALE_ANOTHER_EVT_CT_START  2
+#define MORALE_ANOTHER_EVT_CT_END    4
+#define MORALE_ANOTHER_EVT_CT_CLEAR  8
+#define MORALE_ANOTHER_FOCUS_PER_CMD 20
+#define MORALE_ANOTHER_CT_TURNS      2
+#define MORALE_ANOTHER_CT_STAT_PERMILLE   750
+#define MORALE_ANOTHER_CT_DMG_PERMILLE    1500
+#define MORALE_ANOTHER_MANIA_OFF_PERMILLE 1500
+#define MORALE_ANOTHER_MANIA_DEF_PERMILLE 1250
+
+typedef struct {
+  int active;
+  int season;
+  int tier;
+  int mania_state;
+  int mania_threshold_pct;
+  int focus_pts;
+  int focus_cap;
+  int focus_threshold;
+  int chance_time_active;
+  int chance_time_turns_left;
+  int chance_time_pending;
+  int chance_time_clear_armed;
+  int prev_player_turn_seq;
+} morale_another_state;
+
+static inline int morale_another_scope(int mid, int area) {
+  int a;
+  if (mid <= 0) return 0;
+  if ((mid % 100) != 5) return 0;
+  a = mid / 10000;
+  if (a < 9525 || a > 9527) a = area;
+  return (a >= 9525 && a <= 9527) ? 1 : 0;
+}
+
+static inline void morale_another_init(morale_another_state *st, int mid, int area) {
+  int a;
+  if (!st) return;
+  memset(st, 0, sizeof *st);
+  if (!morale_another_scope(mid, area)) return;
+  a = mid / 10000;
+  if (a < 9525 || a > 9527) a = area;
+  st->active = 1;
+  st->season = a - 9494; /* 9525->31, 9526->32, 9527->33 */
+  st->tier = 5;
+  st->mania_state = MORALE_ANOTHER_MANIA_NONE;
+  st->mania_threshold_pct = 125 + (st->season - 31) * 25; /* 125 / 150 / 175 */
+  st->focus_pts = 0;
+  st->focus_cap = 100;
+  st->focus_threshold = 100;
+  st->chance_time_active = 0;
+  st->chance_time_turns_left = 0;
+  st->chance_time_pending = 0;
+  st->chance_time_clear_armed = 0;
+  st->prev_player_turn_seq = 0;
+}
+
+static inline void morale_another_reset(morale_another_state *st) {
+  if (st) memset(st, 0, sizeof *st);
+}
+
+static inline int morale_another_add_focus(morale_another_state *st, int amount) {
+  if (!st || !st->active || !st->mania_state || st->chance_time_active || amount <= 0) return 0;
+  st->focus_pts = morale_clampi(st->focus_pts + amount, 0, st->focus_cap);
+  if (st->focus_pts >= st->focus_threshold) st->chance_time_pending = 1;
+  return 1;
+}
+
+/* Called at player-party turn start. Returns event bitmask. */
+static inline int morale_another_on_player_turn(morale_another_state *st, int pct, int player_turn_seq) {
+  int ev = 0;
+  if (!st || !st->active) return 0;
+  if (player_turn_seq != 0 && player_turn_seq == st->prev_player_turn_seq) return 0;
+  st->prev_player_turn_seq = player_turn_seq;
+  if (st->chance_time_active) {
+    if (st->chance_time_turns_left > 0) st->chance_time_turns_left--;
+    if (st->chance_time_turns_left <= 0) {
+      st->chance_time_active = 0;
+      st->chance_time_turns_left = 0;
+      st->chance_time_clear_armed = 0;
+      ev |= MORALE_ANOTHER_EVT_CT_END;
+    }
+    return ev;
+  }
+  if (st->chance_time_pending || st->focus_pts >= st->focus_threshold) {
+    st->chance_time_active = 1;
+    st->chance_time_turns_left = MORALE_ANOTHER_CT_TURNS;
+    st->chance_time_pending = 0;
+    st->focus_pts = 0;
+    st->mania_state = MORALE_ANOTHER_MANIA_NONE;
+    ev |= MORALE_ANOTHER_EVT_CT_START;
+  } else if (st->mania_state == MORALE_ANOTHER_MANIA_NONE && pct >= st->mania_threshold_pct) {
+    st->mania_state = MORALE_ANOTHER_MANIA_ACTIVE;
+    ev |= MORALE_ANOTHER_EVT_MANIA;
+  }
+  return ev;
+}
+
+static inline int morale_another_on_boss_dead(morale_another_state *st) {
+  if (!st || !st->active || !st->chance_time_active || st->chance_time_clear_armed) return 0;
+  st->chance_time_clear_armed = 1;
+  return MORALE_ANOTHER_EVT_CT_CLEAR;
+}
+
+static inline int morale_another_stat_permille(const morale_another_state *st, int is_player, int stat_idx) {
+  if (stat_idx < 0 || stat_idx > 3) return 1000;
+  if (!st || !st->active || is_player) return 1000;
+  if (st->chance_time_active) return MORALE_ANOTHER_CT_STAT_PERMILLE;
+  if (st->mania_state == MORALE_ANOTHER_MANIA_ACTIVE)
+    return (stat_idx == 0 || stat_idx == 2) ? MORALE_ANOTHER_MANIA_OFF_PERMILLE : MORALE_ANOTHER_MANIA_DEF_PERMILLE;
+  return 1000;
+}
+
+static inline int morale_another_dmg_permille(const morale_another_state *st, int is_player_target) {
+  if (!st || !st->active || is_player_target) return 1000;
+  if (st->chance_time_active) return MORALE_ANOTHER_CT_DMG_PERMILLE;
+  return 1000;
 }

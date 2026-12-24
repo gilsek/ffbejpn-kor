@@ -14,6 +14,13 @@ static void check_int(const char *what, int got, int want) {
   }
 }
 
+static void check_i64(const char *what, int64_t got, int64_t want) {
+  if (got != want) {
+    printf("FAIL %-40s got=%lld want=%lld\n", what, (long long)got, (long long)want);
+    g_fail++;
+  }
+}
+
 static void check_float(const char *what, float got, float want) {
   float diff = got - want;
   if (diff < 0.0f) diff = -diff;
@@ -1689,6 +1696,137 @@ int main(void) {
     check_int("anim from==to done=1", done, 1);
     check_int("anim dur=0 snap", morale_bar_anim_value(10000, 12000, 0, 0, &done), 12000);
     check_int("anim dur=0 done=1", done, 1);
+  }
+
+  // DC118366-1: Total Morale Gained pre-clamp accumulator + overflow cap.
+  {
+    int g = 0;
+    g = morale_stat_gain_add(g, 500);
+    check_int("gain add +500", g, 500);
+    g = morale_stat_gain_add(g, 700);
+    check_int("gain add +700", g, 1200);
+    check_int("gain add negative ignored", morale_stat_gain_add(g, -200), 1200);
+    check_int("gain add zero ignored", morale_stat_gain_add(g, 0), 1200);
+    check_int("gain cap at 1000000", morale_stat_gain_add(999990, 50), MORALE_STAT_GAIN_CAP);
+    check_int("gain cap exact", morale_stat_gain_add(MORALE_STAT_GAIN_CAP, 1), MORALE_STAT_GAIN_CAP);
+
+    check_i64("scale permille 800*1500", morale_scale_permille_i64(800, 1500), 1200);
+    check_i64("scale permille negative -> 0", morale_scale_permille_i64(-5, 1500), 0);
+    check_i64("scale permille zero permille -> 0", morale_scale_permille_i64(100, 0), 0);
+    check_i64("scale permille INT64_MAX*1000", morale_scale_permille_i64(INT64_MAX, 1000), INT64_MAX);
+    check_i64("scale permille INT64_MAX*1500 saturates", morale_scale_permille_i64(INT64_MAX, 1500), INT64_MAX);
+  }
+
+  // DC118366-2: heal morale charge per-unit once per turn + 1200 turn cap.
+  {
+    morale_heal_charge_state hc;
+    int u[10], i;
+    for (i = 0; i < 10; i++) u[i] = i + 1;
+    memset(&hc, 0, sizeof hc);
+    check_int("heal charge unit1 150", morale_heal_charge_next(&hc, &u[0], 1), 150);
+    check_int("heal charge unit1 duplicate", morale_heal_charge_next(&hc, &u[0], 1), 0);
+    check_int("heal charge ineligible", morale_heal_charge_next(&hc, &u[1], 0), 0);
+    check_int("heal charge null unit", morale_heal_charge_next(&hc, NULL, 1), 0);
+    for (i = 1; i < 8; i++) check_int("heal charge add 150", morale_heal_charge_next(&hc, &u[i], 1), 150);
+    check_int("heal charge 8 units total 1200", hc.turn_gain, 1200);
+    check_int("heal charge 9th capped 0", morale_heal_charge_next(&hc, &u[8], 1), 0);
+    check_int("heal charge turn cap stays 1200", hc.turn_gain, 1200);
+    morale_heal_charge_reset(&hc);
+    check_int("heal charge reset count", hc.count, 0);
+    check_int("heal charge reset cap", hc.turn_gain, 0);
+    check_int("heal charge reset unit1 150", morale_heal_charge_next(&hc, &u[0], 1), 150);
+  }
+
+  // DC118366-4: S31-S33 Echelon 5 ANOTHER scope + Mania/Focus/Chance Time transitions.
+  {
+    morale_another_state a;
+    int ev;
+    check_int("another scope S31 E5", morale_another_scope(95250105, 9525), 1);
+    check_int("another scope S31 E5 area0", morale_another_scope(95250105, 0), 1);
+    check_int("another scope S32 E5", morale_another_scope(95260105, 9526), 1);
+    check_int("another scope S33 E5", morale_another_scope(95270105, 9527), 1);
+    check_int("another scope S31 E4 off", morale_another_scope(95250104, 9525), 0);
+    check_int("another scope S31 E1 off", morale_another_scope(95250101, 9525), 0);
+    check_int("another scope S34 off", morale_another_scope(95280105, 9528), 0);
+    check_int("another scope S2 off", morale_another_scope(95300105, 9530), 0);
+    check_int("another scope S1 Morgana off", morale_another_scope(98000022, 9530), 0);
+    check_int("another scope 7100 off", morale_another_scope(71000105, 7100), 0);
+
+    morale_another_init(&a, 95250105, 9525);
+    check_int("another S31 active", a.active, 1);
+    check_int("another S31 season", a.season, 31);
+    check_int("another S31 tier", a.tier, 5);
+    check_int("another S31 threshold 125", a.mania_threshold_pct, 125);
+    morale_another_init(&a, 95260105, 9526);
+    check_int("another S32 threshold 150", a.mania_threshold_pct, 150);
+    morale_another_init(&a, 95270105, 9527);
+    check_int("another S33 threshold 175", a.mania_threshold_pct, 175);
+
+    // Non-ANOTHER mission: every transition is a no-op and all multipliers neutral.
+    morale_another_init(&a, 95250104, 9525);
+    check_int("another E4 inactive", a.active, 0);
+    check_int("another E4 turn ev 0", morale_another_on_player_turn(&a, 200, 1), 0);
+    check_int("another E4 focus noop", morale_another_add_focus(&a, 100), 0);
+    check_int("another E4 boss dead noop", morale_another_on_boss_dead(&a), 0);
+    check_int("another E4 enemy stat 1000", morale_another_stat_permille(&a, 0, 0), 1000);
+    check_int("another E4 enemy dmg 1000", morale_another_dmg_permille(&a, 0), 1000);
+
+    morale_another_init(&a, 95250105, 9525);
+    check_int("another S31 player stat neutral", morale_another_stat_permille(&a, 1, 0), 1000);
+    check_int("another S31 enemy pre-mania stat", morale_another_stat_permille(&a, 0, 0), 1000);
+    check_int("another S31 turn1 below thresh", morale_another_on_player_turn(&a, 124, 1), 0);
+    check_int("another S31 mania state none", a.mania_state, MORALE_ANOTHER_MANIA_NONE);
+    ev = morale_another_on_player_turn(&a, 125, 2);
+    check_int("another S31 turn2 mania", ev, MORALE_ANOTHER_EVT_MANIA);
+    check_int("another S31 mania active", a.mania_state, MORALE_ANOTHER_MANIA_ACTIVE);
+    check_int("another S31 enemy atk mania 1500", morale_another_stat_permille(&a, 0, 0), 1500);
+    check_int("another S31 enemy def mania 1250", morale_another_stat_permille(&a, 0, 1), 1250);
+    check_int("another S31 enemy intl mania 1500", morale_another_stat_permille(&a, 0, 2), 1500);
+    check_int("another S31 enemy mnd mania 1250", morale_another_stat_permille(&a, 0, 3), 1250);
+    check_int("another S31 player untouched", morale_another_stat_permille(&a, 1, 0), 1000);
+    check_int("another S31 stat_idx -1 neutral", morale_another_stat_permille(&a, 0, -1), 1000);
+    check_int("another S31 stat_idx 4 neutral", morale_another_stat_permille(&a, 0, 4), 1000);
+    check_int("another S31 mania dmg 1000", morale_another_dmg_permille(&a, 0), 1000);
+
+    check_int("another S31 focus add 1", morale_another_add_focus(&a, 20), 1);
+    check_int("another S31 focus 20", a.focus_pts, 20);
+    check_int("another S31 focus add 2", morale_another_add_focus(&a, 80), 1);
+    check_int("another S31 focus pending", a.chance_time_pending, 1);
+    check_int("another S31 focus cap", a.focus_pts, 100);
+    check_int("another S31 focus add cap", morale_another_add_focus(&a, 50), 1);
+    check_int("another S31 focus clamped", a.focus_pts, 100);
+
+    ev = morale_another_on_player_turn(&a, 160, 3);
+    check_int("another S31 CT start", ev, MORALE_ANOTHER_EVT_CT_START);
+    check_int("another S31 CT active", a.chance_time_active, 1);
+    check_int("another S31 CT turns 2", a.chance_time_turns_left, 2);
+    check_int("another S31 CT mania off", a.mania_state, MORALE_ANOTHER_MANIA_NONE);
+    check_int("another S31 CT focus reset", a.focus_pts, 0);
+    check_int("another S31 CT enemy stat 750", morale_another_stat_permille(&a, 0, 0), 750);
+    check_int("another S31 CT stat_idx 4 neutral", morale_another_stat_permille(&a, 0, 4), 1000);
+    check_int("another S31 CT enemy dmg 1500", morale_another_dmg_permille(&a, 0), 1500);
+    check_int("another S31 CT player dmg 1000", morale_another_dmg_permille(&a, 1), 1000);
+    check_int("another S31 CT focus blocked", morale_another_add_focus(&a, 20), 0);
+    check_int("another S31 CT dup turn ignored", morale_another_on_player_turn(&a, 160, 3), 0);
+    check_int("another S31 CT boss clear", morale_another_on_boss_dead(&a), MORALE_ANOTHER_EVT_CT_CLEAR);
+    check_int("another S31 CT clear flag", a.chance_time_clear_armed, 1);
+    check_int("another S31 CT boss clear dup ignored", morale_another_on_boss_dead(&a), 0);
+    check_int("another S31 CT clear flag stays 1", a.chance_time_clear_armed, 1);
+
+    ev = morale_another_on_player_turn(&a, 160, 4);
+    check_int("another S31 CT turn 2 no event", ev, 0);
+    check_int("another S31 CT still active", a.chance_time_active, 1);
+    check_int("another S31 CT left 1", a.chance_time_turns_left, 1);
+    ev = morale_another_on_player_turn(&a, 160, 5);
+    check_int("another S31 CT end event", ev, MORALE_ANOTHER_EVT_CT_END);
+    check_int("another S31 CT inactive", a.chance_time_active, 0);
+    check_int("another S31 CT stat restored", morale_another_stat_permille(&a, 0, 0), 1000);
+    check_int("another S31 CT dmg restored", morale_another_dmg_permille(&a, 0), 1000);
+    check_int("another S31 CT clear latch reset", a.chance_time_clear_armed, 0);
+    check_int("another S31 CT boss dead after end ignored", morale_another_on_boss_dead(&a), 0);
+    ev = morale_another_on_player_turn(&a, 150, 6);
+    check_int("another S31 mania can re-enter", ev, MORALE_ANOTHER_EVT_MANIA);
+    check_int("another S31 reset clears state", (morale_another_reset(&a), a.active), 0);
   }
 
   if (g_fail == 0)

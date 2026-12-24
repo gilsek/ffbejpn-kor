@@ -2389,20 +2389,57 @@ int exvkr_h_cow_equip_savestate_restore(exvkr_ctx *c) {
   return 0;
 }
 
-/* r7u43: CoW mission band check for the battle-name gate, without
-   the DVR-active requirement cow_battle_mission_id carries (that
-   helper gates on g_cow_dvr_active, which the RFM path never sets).
-   Mission id field offset +0xb8 matches cow_battle_mission_id. */
-static int cow_cow_mission_band_active(void) {
+static int cow_mid_in_band(int mid) { return mid >= 98000000 && mid <= 98009999; }
+
+/* Prefer already-verified CoW mission latches over the raw BattleState field. */
+static int cow_mission_latch_mid(void) {
+  int m;
+  if (cow_mid_in_band(g_cow_result_pending_mid)) return g_cow_result_pending_mid;
+  m = exvkr_morale_active_mission_id();
+  if (cow_mid_in_band(m)) return m;
+  return -1;
+}
+
+/* Guarded BattleState mission-id live read. Never consults a latch, so a
+   non-CoW battle can release a stale result latch. On __APPLE__ an
+   out-of-range raw value is rejected as -1 instead of surfacing bogus ids. */
+static int cow_battle_state_mid_raw(void) {
   static void *(*p_battle_state)(void);
   void *bs;
   int mid;
   if (!p_battle_state) p_battle_state = (void *(*)(void))exvkr_sym("_ZN11BattleState6sharedEv");
-  if (!p_battle_state) return 0;
+  if (!p_battle_state) return -1;
   bs = p_battle_state();
-  if (!bs) return 0;
-  mid = *(int *)((uint8_t *)bs + 0xb8);
-  return mid >= 98000000 && mid < 98010000;
+  if (!bs || (uintptr_t)bs <= 0x10000u || ((uintptr_t)bs & 3u)) return -1;
+  mid = *(const int *)((const uint8_t *)bs + 0xb8);
+#ifdef __APPLE__
+  if (mid <= 0 || mid > 99999999) return -1;
+#endif
+  return mid;
+}
+
+/* Live-first mission read; on __APPLE__ only, fall back to the verified
+   latch when the live read is unavailable or out of range. */
+static int cow_battle_state_mid_safe(void) {
+  int mid = cow_battle_state_mid_raw();
+  if (mid > 0 && mid <= 99999999) return mid;
+#ifdef __APPLE__
+  {
+    int latch = cow_mission_latch_mid();
+    if (latch >= 0) return latch;
+  }
+#endif
+  return mid;
+}
+
+/* r7u43: CoW mission band check for the battle-name gate, without
+   the DVR-active requirement cow_battle_mission_id carries (that
+   helper gates on g_cow_dvr_active, which the RFM path never sets). */
+static int cow_cow_mission_band_active(void) {
+  int live = cow_battle_state_mid_raw();
+  if (live > 0 && live <= 99999999) return cow_mid_in_band(live);
+  if (cow_mission_latch_mid() >= 0) return 1;
+  return 0;
 }
 
 static int cow_cow_party_active(void) {
@@ -2500,16 +2537,14 @@ int exvkr_h_cow_battle_party_restore(exvkr_ctx *c) {
 #define COW_WAVE_EXIT_OFF 0x163025c
 
 static int cow_battle_mission_id(void) {
-  static void *(*p_battle_state)(void);
-  void *bs;
   int mid;
   if (!g_cow_dvr_active) return -1;
-  if (!p_battle_state) p_battle_state = (void *(*)(void))exvkr_sym("_ZN11BattleState6sharedEv");
-  if (!p_battle_state) return -1;
-  bs = p_battle_state();
-  if (!bs) return -1;
-  mid = *(int *)((uint8_t *)bs + 0xb8);
-  if (mid < 98000000 || mid >= 98010000) return -1;
+  mid = cow_battle_state_mid_raw();
+  if (mid > 0 && mid <= 99999999) return cow_mid_in_band(mid) ? mid : -1;
+  mid = cow_mission_latch_mid();
+  if (mid >= 0) return mid;
+  mid = cow_battle_state_mid_safe();
+  if (!cow_mid_in_band(mid)) return -1;
   return mid;
 }
 
@@ -2552,18 +2587,7 @@ int exvkr_h_cow_battle_lose(exvkr_ctx *c) {
   return 0;
 }
 
-/* r7u70 HIGH: raw BattleState mission id (no CoW band filter), so a
-   live non-CoW mission can release the latch instead of falling back
-   to the stale g_cow_result_pending_mid. -1 when unavailable. */
-static int cow_battle_state_mid_raw(void) {
-  static void *(*p_battle_state)(void);
-  void *bs;
-  if (!p_battle_state) p_battle_state = (void *(*)(void))exvkr_sym("_ZN11BattleState6sharedEv");
-  if (!p_battle_state) return -1;
-  bs = p_battle_state();
-  if (!bs) return -1;
-  return *(int *)((uint8_t *)bs + 0xb8);
-}
+/* r7u70 HIGH: raw live BattleState mission id (no latch, no CoW band filter). */
 
 static int cow_tfa_battle_mid(void) {
   int mid = cow_battle_state_mid_raw();
@@ -2592,6 +2616,7 @@ int exvkr_h_cow_mission_end_update(exvkr_ctx *c) {
   int mid;
   int64_t max_dmg = 0;
   int weak = 0, chain = 0, turns = 0, final_morale = 0, gained = 0, dead = 0;
+  int another_season = 0, another_tier = 0, another_ct = 0;
   char req[256];
   const char *args[1];
   char *reply;
@@ -2652,6 +2677,12 @@ int exvkr_h_cow_mission_end_update(exvkr_ctx *c) {
   if (turns < 1) turns = 1; /* a valid victory snapshot always has >= 1 turn */
   snprintf(req, sizeof req, "cow_tfa_end:%d:%lld:%d:%d:%d:%d:%d:%d:", mid, (long long)max_dmg, weak, chain, turns,
            final_morale, gained, dead);
+  /* DC118366-4: S31-S33 Echelon 5 only - append optional 1 token (never touches other seasons). */
+  if (exvkr_cow_another_result(&another_season, &another_tier, &another_ct) && another_season >= 31 &&
+      another_season <= 33 && another_tier == 5) {
+    size_t used = strlen(req);
+    if (used + 5 <= sizeof req) snprintf(req + used, sizeof req - used, "ct=%d", another_ct ? 1 : 0);
+  }
   args[0] = req;
   reply = exvkr_bridge("shopArchive", "(Ljava/lang/String;)Ljava/lang/String;", 1, args);
   j = reply ? exvkr_json_parse(reply) : NULL;
@@ -2665,8 +2696,9 @@ int exvkr_h_cow_mission_end_update(exvkr_ctx *c) {
   g_cow_tfa_result = j;
   g_cow_tfa_end_self = self;
   g_cow_tfa_end_mid = mid;
-  COW_LOG("tfa_end: mid=%d dmg=%lld weak=%d chain=%d turns=%d morale=%d gained=%d dead=%d -> sceneId=%d", mid,
-          (long long)max_dmg, weak, chain, turns, final_morale, gained, dead, COW_RESULT_SCENE_ID);
+  COW_LOG("tfa_end: mid=%d dmg=%lld weak=%d chain=%d turns=%d morale=%d gained=%d dead=%d another=%d/%d ct=%d -> sceneId=%d", mid,
+          (long long)max_dmg, weak, chain, turns, final_morale, gained, dead, another_season, another_tier, another_ct,
+          COW_RESULT_SCENE_ID);
 #ifdef __APPLE__
   *(uint32_t *)((uint8_t *)self + 0x4dc) = 0;
 #else
