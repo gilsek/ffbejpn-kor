@@ -103,7 +103,12 @@ int exvkr_h_vc_guard_add_user_vc_object(exvkr_ctx *c) {
 int exvkr_h_vc_guard_resp_ctor(exvkr_ctx *c) {
   void *self = (void *)c->x[0];
   exvkr_call_orig(c, vc_guard_resp_ctor);
-  if (self) *(int32_t *)((char *)self + VC_FIELD_MODE) = 1;
+  /* Keep the original constructor mode. `2Xi0wuGA` is C1Ev (mode 0:
+     removeAllObjects + full replace); `4hPYneL3` is C1Ei(1) (mode 1) and
+     never passes through this hook. Forcing mode=1 here kept stale cards
+     alive after a full-list replacement and produced ghost VC counters.
+     The server only emits `2Xi0wuGA` as the complete owned-card list. */
+  (void)self;
   return 1;
 }
 

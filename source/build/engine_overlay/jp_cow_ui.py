@@ -545,17 +545,64 @@ def _mark_dirty(player) -> None:
         pass
 
 
-def _persist_player(player) -> None:
+def _persist_player(player, raise_on_error: bool = False) -> None:
     _mark_dirty(player)
     srv = _SERVER_REF
     if srv is not None:
         st = getattr(srv, 'st', None)
         save_fn = getattr(st, 'save_state', None)
         if callable(save_fn):
+            if not raise_on_error:
+                try:
+                    save_fn()
+                except Exception as exc:
+                    print('JP: cow save_state failed: ' + repr(exc), flush=True)
+                return
+            # raise_on_error path: ffbe_state.save_state() discards
+            # PlayerState.save()'s return value, and save() itself swallows
+            # write errors (e.g. PermissionError) into a False return. Wrap
+            # player.save so a False return is detected after save_state()
+            # runs (its side effects are preserved 100%), then fail loudly
+            # so callers can roll back.
+            _orig_save = getattr(player, 'save', None)
+            _failed = []
+            _wrapped = False
+            _had_inst = False
+            _inst_save = None
+            if callable(_orig_save):
+                try:
+                    _inst_save = vars(player).get('save')
+                    _had_inst = 'save' in vars(player)
+                except Exception:
+                    pass
+
+                def _save_wrap(*a, _orig=_orig_save, **kw):
+                    res = _orig(*a, **kw)
+                    if res is False:
+                        _failed.append(True)
+                    return res
+
+                try:
+                    player.save = _save_wrap
+                    _wrapped = True
+                except Exception:
+                    _wrapped = False
+            _result = None
             try:
-                save_fn()
-            except Exception as exc:
-                print('JP: cow save_state failed: ' + repr(exc), flush=True)
+                _result = save_fn()
+            finally:
+                if _wrapped:
+                    try:
+                        if _had_inst:
+                            player.save = _inst_save
+                        else:
+                            del player.save
+                    except Exception:
+                        pass
+            if _failed:
+                raise OSError('player.save() returned False')
+            if _result is False:
+                raise OSError('save_state() returned False')
 
 
 def _migrate_cow_party(player) -> bool:
@@ -573,12 +620,25 @@ def _migrate_cow_party(player) -> bool:
     if not isinstance(decks, list):
         return False
     d16 = next((d for d in decks if isinstance(d, dict) and str(d.get('id')) == COW_PARADE_DECK_ID), None)
-    if d16 is not None and (d16.get('members') or new.get('migrated_from_party11')):
-        return False
     old = special.get('11')
     old0 = None
     if isinstance(old, dict):
         old0 = next((d for d in (old.get('decks') or []) if isinstance(d, dict) and str(d.get('id')) == '0'), None)
+    if d16 is not None and (d16.get('members') or new.get('migrated_from_party11')):
+        # Even if deck 16 members already exist (e.g. created by the
+        # _ensure_cow_party fallback), repair a missing deck_equips['16']
+        # from the old party 11 deck 0 saved equips once.
+        eq_map = new.get('deck_equips')
+        if not (isinstance(eq_map, dict) and COW_PARADE_DECK_ID in eq_map and eq_map[COW_PARADE_DECK_ID] is not None):
+            old_eq = ((old.get('deck_equips') or {}).get('0') if isinstance(old, dict) else None)
+            if old_eq:
+                if not isinstance(eq_map, dict):
+                    eq_map = new['deck_equips'] = {}
+                eq_map[COW_PARADE_DECK_ID] = copy.deepcopy(old_eq)
+                _persist_player(player)
+                print('JP: cow party deck 16 equips supplemented from partyType 11 deck 0', flush=True)
+                return True
+        return False
     if not (old0 and old0.get('members')):
         return False
     if d16 is None:
@@ -590,9 +650,13 @@ def _migrate_cow_party(player) -> bool:
     beasts = (old.get('beast_decks') or {}).get('0')
     if beasts:
         new.setdefault('beast_decks', {})[COW_PARADE_DECK_ID] = copy.deepcopy(beasts)
-    equips = (old.get('deck_equips') or {}).get('0')
-    if equips:
-        new.setdefault('deck_equips', {})[COW_PARADE_DECK_ID] = copy.deepcopy(equips)
+    old_eq_map = new.get('deck_equips')
+    if not (isinstance(old_eq_map, dict) and COW_PARADE_DECK_ID in old_eq_map and old_eq_map[COW_PARADE_DECK_ID] is not None):
+        equips = (old.get('deck_equips') or {}).get('0')
+        if equips:
+            if not isinstance(old_eq_map, dict):
+                old_eq_map = new['deck_equips'] = {}
+            old_eq_map[COW_PARADE_DECK_ID] = copy.deepcopy(equips)
     new['migrated_from_party11'] = True
     _persist_player(player)
     print('JP: cow party migrated partyType 11 deck 0 -> partyType 8 deck 16', flush=True)
@@ -626,9 +690,126 @@ def _deck_no(deck) -> int | None:
         return None
 
 
+
+def _map_get(mapping, key):
+    if not isinstance(mapping, dict):
+        return None
+    if key in mapping:
+        return mapping[key]
+    try:
+        ikey = int(str(key))
+    except (TypeError, ValueError):
+        return None
+    return mapping.get(ikey)
+
+
+def _cleanup_parade_dup_decks(player, party) -> None:
+    if not isinstance(party, dict) or 'parade_dup_cleaned_v1' in party:
+        return
+    dirty_before = getattr(player, 'dirty', False)
+    _backups = []
+    _flag_set = False
+    def _rollback():
+        for _d, _mem in _backups:
+            try:
+                _d['members'] = _mem
+            except Exception:
+                pass
+        party.pop('parade_dup_cleaned_v1', None)
+        try:
+            player.dirty = dirty_before
+        except Exception:
+            pass
+    try:
+        main_party = (getattr(player, 'data', None) or {}).get('party') or {}
+        mdecks = main_party.get('decks') or []
+        by_id = {str(d.get('id')): d for d in mdecks if isinstance(d, dict)}
+        try:
+            active_idx = int(main_party.get('active_deck') or 0)
+        except (TypeError, ValueError):
+            active_idx = 0
+        active_deck = mdecks[active_idx] if 0 <= active_idx < len(mdecks) else None
+        active_ids = {str(active_idx)}
+        if isinstance(active_deck, dict):
+            active_ids.add(str(active_deck.get('id')))
+        def _sig(deck):
+            if not isinstance(deck, dict):
+                return None
+            _members = deck.get('members')
+            if not isinstance(_members, list) or not _members:
+                return None
+            _sig_list = []
+            for _m in _members:
+                if not isinstance(_m, dict):
+                    return None
+                _iid = _m.get('instance_id')
+                if _iid is None or str(_iid).strip() == '':
+                    return None
+                try:
+                    _sig_list.append((str(_iid).strip(), int(_m.get('disp_order', -1)), int(_m.get('member_type', -1))))
+                except (TypeError, ValueError):
+                    return None
+            return tuple(_sig_list)
+        sources = []
+        for cand in (active_deck, by_id.get('0')):
+            _s = _sig(cand)
+            if _s:
+                sources.append(_s)
+        # Protect parade party active deck by id and by array index.
+        _pdecks = party.get('decks') or []
+        try:
+            _p_active_idx = int(party.get('active_deck')) if party.get('active_deck') is not None else None
+        except (TypeError, ValueError):
+            _p_active_idx = None
+        if _p_active_idx is not None and 0 <= _p_active_idx < len(_pdecks) and isinstance(_pdecks[_p_active_idx], dict):
+            active_ids.add(str(_pdecks[_p_active_idx].get('id')))
+        equips_map = party.get('deck_equips') or {}
+        beasts_map = party.get('beast_decks') or {}
+        _targets = []
+        for deck in _pdecks:
+            if not isinstance(deck, dict):
+                continue
+            did = str(deck.get('id'))
+            if did not in {str(i) for i in range(1, 16)}:
+                continue
+            name = str(deck.get('name') or '')
+            if name not in ('', 'Party %d' % (int(did) + 1)):
+                continue
+            if _map_get(equips_map, did) or _map_get(beasts_map, did):
+                continue
+            if did in active_ids:
+                continue
+            if party.get('active_deck') is not None and str(party.get('active_deck')).strip() == did:
+                continue
+            member_sig = _sig(deck)
+            if not member_sig:
+                continue
+            cands = list(sources)
+            _same = _sig(by_id.get(did))
+            if _same:
+                cands.append(_same)
+            if member_sig not in cands:
+                continue
+            _targets.append(deck)
+        _backups = [(d, copy.deepcopy(d.get('members'))) for d in _targets]
+        for _d in _targets:
+            _d['members'] = []
+        party['parade_dup_cleaned_v1'] = True
+        _flag_set = True
+        try:
+            _persist_player(player, raise_on_error=True)
+        except Exception as exc:
+            print('JP: cow parade dup cleanup persist failed, rolled back: %r' % (exc,), flush=True)
+            _rollback()
+            return
+    except Exception as exc:
+        print('JP: cow parade dup cleanup failed, rolled back: %r' % (exc,), flush=True)
+        _rollback()
+
 def _ensure_cow_party(player) -> dict:
     _migrate_cow_party(player)
     party = player.special_party('8')
+    _cleanup_parade_dup_decks(player, party)
     deck = _cow_deck(party)
     if deck.get('members'):
         _cow_party_name(party)
@@ -651,6 +832,14 @@ def _ensure_cow_party(player) -> dict:
                     copied.append(dict(m))
             if copied:
                 deck['members'] = copied
+                eq_map = party.get('deck_equips')
+                if not (isinstance(eq_map, dict) and ('16' in eq_map or 16 in eq_map)):
+                    src_id = str(src.get('id')) if isinstance(src, dict) else ''
+                    src_eq = _map_get(main_party.get('deck_equips') or {}, src_id)
+                    if src_eq:
+                        if not isinstance(eq_map, dict):
+                            eq_map = party['deck_equips'] = {}
+                        eq_map['16'] = copy.deepcopy(src_eq)
                 _persist_player(player)
     except Exception:
         pass
@@ -1182,12 +1371,16 @@ def sync_party(player, arg: str, mission_row=None) -> dict:
             continue
         slot_iids[slot] = v
     members: dict[int, dict] = {}
-    seen_iids: set[str] = set()
+    seen_iids: dict[str, int] = {}
     for slot in sorted(slot_iids):
         v = slot_iids[slot]
         if v in seen_iids:
-            continue
-        seen_iids.add(v)
+            # Reject the whole sync instead of silently dropping a slot
+            # (which looked like a party member evaporating). Deck stays unchanged.
+            print('JP: cow sync duplicate instance_id=%s slots=%d,%d refused' % (
+                v, seen_iids[v], slot), flush=True)
+            return {'ok': 0, 'error': 'duplicate instance_id %s' % v}
+        seen_iids[v] = slot
         members[slot] = {
             'member_type': 0 if slot == 0 else 1,
             'disp_order': slot,
@@ -1197,10 +1390,18 @@ def sync_party(player, arg: str, mission_row=None) -> dict:
         return {'ok': 0, 'error': 'refuse to clear CoW party'}
     beasts = {slot: bid for slot, bid in beasts.items() if slot in members}
     out: list[dict] = []
-    prev = {str(m.get('instance_id')): m for m in (deck.get('members') or [])}
+    prev = {str(m.get('instance_id')): m for m in (deck.get('members') or []) if isinstance(m, dict)}
+    prev_slot = {}
+    for m in (deck.get('members') or []):
+        if isinstance(m, dict):
+            try:
+                prev_slot[int(m.get('disp_order', -1))] = m
+            except (TypeError, ValueError):
+                pass
+    saved_equips = copy.deepcopy((party.get('deck_equips') or {}).get(COW_PARADE_DECK_ID))
     for slot in sorted(members):
         m = members[slot]
-        old = prev.get(str(m.get('instance_id'))) or {}
+        old = prev.get(str(m.get('instance_id'))) or prev_slot.get(slot) or {}
         bid = beasts.get(slot, int(old.get('beast_id') or 0))
         if bid > 0:
             m['beast_id'] = bid
@@ -1211,6 +1412,12 @@ def sync_party(player, arg: str, mission_row=None) -> dict:
     if out and not any(m.get('member_type') == 0 for m in out):
         out[0]['member_type'] = 0
     deck['members'] = out
+    if saved_equips is not None:
+        eq_map = party.get('deck_equips')
+        if not isinstance(eq_map, dict) or COW_PARADE_DECK_ID not in eq_map:
+            if not isinstance(eq_map, dict):
+                eq_map = party['deck_equips'] = {}
+            eq_map[COW_PARADE_DECK_ID] = saved_equips
     # r7u45 Stage A: persist b0..b5 into party['beast_decks']['16'] as well,
     # since _party_slots and special_party_groups read beast_decks['16'].
     # Strictly scoped to COW_PARADE_DECK_ID ('16'); decks 0-15 are never touched.
@@ -1551,9 +1758,9 @@ COW_SCORE_CHAIN_PER = 100
 COW_SCORE_CHAIN_MAX = 10000
 COW_SCORE_FINAL_MORALE_MAX = 10000
 COW_SCORE_MORALE_GAINED_MAX = 30000
-# S31-S33 Echelon 5 ANOTHER Chance Time clear bonus (added after challenge multiplier).
+# S31-S34 Echelon 5 ANOTHER Chance Time clear bonus (added after challenge multiplier).
 COW_SCORE_CHANCE_TIME_BONUS = 10000
-COW_ANOTHER_SEASONS = (31, 32, 33)
+COW_ANOTHER_SEASONS = (31, 32, 33, 34)
 COW_ANOTHER_ECHELON = 5
 
 
@@ -1568,7 +1775,7 @@ def _cow_flag_true(value) -> bool:
 
 
 def _cow_another_score_scope(season, tier, chance_time_clear) -> bool:
-    """True only for S31-S33 Echelon 5 with the Chance Time clear flag."""
+    """True only for S31-S34 Echelon 5 with the Chance Time clear flag."""
     if not _cow_flag_true(chance_time_clear):
         return False
     try:
@@ -1583,7 +1790,7 @@ def _cow_another_score_scope(season, tier, chance_time_clear) -> bool:
             from . import jp_battle_source as _jbs
         except ImportError:
             import jp_battle_source as _jbs
-        seasons = tuple(getattr(_jbs, 'COW_ANOTHER_SEASONS', seasons))
+        seasons = tuple(getattr(_jbs, 'COW_ANOTHER_SEASONS', COW_ANOTHER_SEASONS))
         echelon = int(getattr(_jbs, 'COW_ANOTHER_ECHELON', echelon))
     except Exception:  # noqa: BLE001
         pass
@@ -2473,12 +2680,15 @@ def install_cow_party_bridge(ps_mod=None, fp_mod=None, pl_mod=None) -> bool:
                 deck = _cow_deck(cow)
                 cow_single = {
                     'decks': [deck],
-                    'active_deck': 0,
+                    'active_deck': int(COW_PARADE_DECK_ID),
                     'beast_decks': cow.get('beast_decks') or {},
                     'deck_equips': cow.get('deck_equips') or {},
                 }
                 did0 = str(deck.get('id', COW_PARADE_DECK_ID))
-                cow_single['active_deck'] = did0
+                try:
+                    cow_single['active_deck'] = int(did0)
+                except (TypeError, ValueError):
+                    cow_single['active_deck'] = int(COW_PARADE_DECK_ID)
                 drows = [dict(r, r21y0YzS=COW_PARADE_DECK_ID) for r in self._deck_rows(cow_single)]
                 erows = [dict(r, r21y0YzS=COW_PARADE_DECK_ID) for r in self._equip_rows(cow_single)]
                 bslots = list((cow.get('beast_decks') or {}).get(did0) or [0] * 6)

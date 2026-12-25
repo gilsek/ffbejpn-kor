@@ -280,12 +280,13 @@ _MST_DAT_SCAN_DIRS = (
 
 _KNOWN_MODIFIED_MST_TOKENS = frozenset((
     '0EvyjKh8', '0vf1STU2', '1Bj4oy5Q', '1CUX0Qwr', '1jVfJ6CB', '1ks9q4Pj', '1r6jb9wB',
+    'bMKn67IS',
     '24Eka6wL', '27pGMZDm', '2p79TmkL', '2qDEnLF9', '35SAR4Ui', '4b6NcpLo', '4vVe2hpL',
     '60FtuAhp', '65fHqgnT', '6J8jwSDW', '6ucn8IZ4', '7FGj2bCh', '7s4egUBN', '7zEc85n1',
     '8i9R2qUY', '8qbVQUx5', '8TtR1ezF', '91D3CfxA', '94diC1bt', '9uqRjwS6', '9Zdr5ap0',
     'Af46DrVW', 'B7LnP2TH', 'B9K8ULHc',
     'DQ71KBSd', 'Da62x85q', 'E7YMdK3P', 'Eb5ewi87', 'F2mQ87Wt', 'F4iU3HVM', 'Fvix6V0n',
-    'G9K8kLXz', 'GL9t6cMF', 'HfRPdg65', 'JQ1c6DCd', 'LM1APs6u', 'M9K0SJgR', 'Nny6xD90', 'P3raZX89',
+    'G9K8kLXz', 'GL9t6cMF', 'HfRPdg65', 'JQ1c6DCd', 'LM1APs6u', 'M9K0SJgR', 'NCPTw2p0', 'Nny6xD90', 'P3raZX89',
     'PCm9K3no', 'QH70YTbz', 'RU2MH9o5', 'S67QEJsz', 'Snj41EiQ', 'SsidX62G', 'SuM2XA05',
     'Svq1K0rh', 'T46RpNZH', 'TK61DudV', 'WbK40XqE', 'Y3H1q2XS', 'Y9yix20c', 'ZQqB38Ns',
     'b2VdS9Pv', 'bqR4p8SN', 'c5T4PIyL', 'cf29diuR', 'gd74jWQn', 'hJRV5oB0', 'i7STtbw8', 'jTGeKc87',
@@ -331,18 +332,99 @@ def _unlink_index_files(native_files: Path, token: str, bname: str = '') -> tupl
     return (removed, failed)
 
 
-def _dat_sha16(path: Path) -> str:
-    digest = hashlib.sha1()
+def _fastdecode_cache_dirs(native_files: Path) -> list:
+    # FastDecode.java writes <getCacheDir()>/fastdecode_v1/<basename>_<hash>_<len>_<mtime>_<khash>.txt
+    # (and .tmp while writing). On Android getCacheDir() is a sibling of getFilesDir()
+    # (/data/data/<pkg>/cache vs /data/data/<pkg>/files), i.e. native_files.parent/'cache'.
+    candidates = (
+        native_files.parent / 'cache' / 'fastdecode_v1',
+        native_files / 'cache' / 'fastdecode_v1',
+        native_files / 'fastdecode_v1',
+    )
+    out = []
+    seen = set()
+    for folder in candidates:
+        try:
+            key = str(folder.resolve())
+        except OSError:
+            key = str(folder)
+        if key not in seen:
+            seen.add(key)
+            out.append(folder)
+    return out
+
+
+def _unlink_fastdecode_cache(native_files: Path, bname: str) -> tuple[int, int]:
+    if not bname:
+        return (0, 0)
+    prefix = bname + '_'
+    removed = 0
+    failed = 0
+    for folder in _fastdecode_cache_dirs(native_files):
+        if not folder.is_dir():
+            continue
+        try:
+            entries = list(os.scandir(folder))
+        except OSError:
+            failed += 1
+            continue
+        for entry in entries:
+            ename = entry.name
+            if not ename.startswith(prefix):
+                continue
+            if not (ename.endswith('.txt') or ename.endswith('.tmp')):
+                continue
+            try:
+                if entry.is_file():
+                    Path(entry.path).unlink()
+                    removed += 1
+            except FileNotFoundError:
+                pass
+            except OSError:
+                failed += 1
+    return (removed, failed)
+
+
+def _remove_stale_mst_duplicates(native_files: Path, bname: str) -> tuple[int, int]:
+    # Drop an ffbe/mst duplicate only when the root install exists, differs,
+    # and is at least as new as the duplicate (jp_offline_loading.c prefers
+    # flat_root when root st_mtime >= ffbe/mst mtime). A strictly newer
+    # ffbe/mst copy is the file the engine will load, so keep it.
+    if not bname:
+        return (0, 0)
+    root_copy = native_files / bname
+    ffbe_copy = native_files / 'ffbe' / 'mst' / bname
+    try:
+        if not root_copy.is_file() or not ffbe_copy.is_file():
+            return (0, 0)
+        if root_copy.resolve() == ffbe_copy.resolve():
+            return (0, 0)
+        root_st = root_copy.stat()
+        ffbe_st = ffbe_copy.stat()
+        if root_st.st_mtime_ns < ffbe_st.st_mtime_ns:
+            return (0, 0)
+        if _dat_sha256(root_copy) == _dat_sha256(ffbe_copy):
+            return (0, 0)
+        ffbe_copy.unlink()
+        return (1, 0)
+    except FileNotFoundError:
+        return (0, 0)
+    except OSError:
+        return (0, 1)
+
+
+def _dat_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
     with path.open('rb') as fh:
         for chunk in iter(lambda: fh.read(65536), b''):
             digest.update(chunk)
-    return digest.hexdigest()[:16]
+    return digest.hexdigest()
 
 
 def _dat_fingerprint(path: Path, st=None) -> str:
     if st is None:
         st = path.stat()
-    return f'{st.st_size}:{_dat_sha16(path)}'
+    return f'{st.st_size}:{_dat_sha256(path)}'
 
 
 def _parse_prev_stamp(val):
@@ -350,15 +432,17 @@ def _parse_prev_stamp(val):
         try:
             size = int(val['size'])
             mtime_ns = int(val['mtime_ns']) if val.get('mtime_ns') is not None else None
-            sha16 = str(val['sha16'])
-            if sha16:
-                return (size, mtime_ns, sha16)
+            sha256 = str(val['sha256'])
+            if len(sha256) == 64 and all(c in '0123456789abcdef' for c in sha256):
+                return (size, mtime_ns, sha256)
         except (KeyError, TypeError, ValueError):
             return None
+        return None
     elif isinstance(val, str) and ':' in val:
-        size_s, sha16 = val.split(':', 1)
-        if size_s.isascii() and size_s.isdigit() and sha16:
-            return (int(size_s), None, sha16)
+        size_s, sha256 = val.split(':', 1)
+        if size_s.isascii() and size_s.isdigit() and len(sha256) == 64 and \
+                all(c in '0123456789abcdef' for c in sha256):
+            return (int(size_s), None, sha256)
     return None
 
 
@@ -422,7 +506,7 @@ def invalidate_stale_mst_indexes(native_files: Path, *, force_hash: bool = False
 def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool = False) -> dict:
     stamp_path = native_files / '.mst_dat_stamps.json'
     nf_key = str(native_files.resolve())
-    if not force_hash and stamp_path.is_file() and nf_key in _LAST_MST_SCAN_SIG:
+    if not force_hash and not _KNOWN_MODIFIED_MST_TOKENS and stamp_path.is_file() and nf_key in _LAST_MST_SCAN_SIG:
         if _mst_dirs_quick_sig(native_files) == _LAST_MST_SCAN_SIG[nf_key]:
             return {
                 'scanned': 0,
@@ -481,21 +565,45 @@ def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool
                     and prev[0] == size
                     and prev[1] == mtime_ns
                     and not older_idx
+                    and token not in _KNOWN_MODIFIED_MST_TOKENS
                 ):
-                    sha16 = prev[2]
+                    sha256 = prev[2]
                     content_changed = False
                 else:
-                    sha16 = _dat_sha16(Path(entry.path))
-                    content_changed = (prev is None) or (prev[0] != size) or (prev[2] != sha16)
+                    sha256 = _dat_sha256(Path(entry.path))
+                    content_changed = (prev is None) or (prev[0] != size) or (prev[2] != sha256)
             except OSError:
                 continue
             scanned += 1
-            cur_stamps[rel_key] = {'size': size, 'mtime_ns': mtime_ns, 'sha16': sha16}
+            cur_stamps[rel_key] = {'size': size, 'mtime_ns': mtime_ns, 'sha256': sha256}
             if first_run:
                 if older_idx or token in _KNOWN_MODIFIED_MST_TOKENS:
                     to_invalidate[token] = bname
             elif content_changed or older_idx:
                 to_invalidate[token] = bname
+
+    # Timestamp-only shifts leave content hashes intact, yet the loader's
+    # choice between root and ffbe/mst duplicate can flip (including mtime
+    # reversal from zip extraction and equal-timestamp tie transitions).
+    for root_key in list(cur_stamps):
+        if '/' in root_key:
+            continue
+        bname = root_key
+        dup_key = 'ffbe/mst/' + bname
+        if dup_key not in cur_stamps:
+            continue
+        p_root = _parse_prev_stamp(prev_stamps.get(root_key))
+        p_dup = _parse_prev_stamp(prev_stamps.get(dup_key))
+        if (p_root is None or p_dup is None
+                or p_root[1] is None or p_dup[1] is None):
+            continue
+        token = _extract_token(bname)
+        if not token:
+            continue
+        prev_dup_wins = p_dup[1] > p_root[1]
+        cur_dup_wins = cur_stamps[dup_key]['mtime_ns'] > cur_stamps[root_key]['mtime_ns']
+        if prev_dup_wins != cur_dup_wins:
+            to_invalidate[token] = bname
 
     for old_key in set(prev_stamps) - set(cur_stamps):
         old_bname = old_key.rsplit('/', 1)[-1]
@@ -504,12 +612,25 @@ def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool
             to_invalidate[old_token] = old_bname
 
     unlinked = 0
+    fastdecode_unlinked = 0
+    duplicates_unlinked = 0
     failed_tokens = set()
+    removed_dup_keys = set()
     for token, bname in to_invalidate.items():
         rem, fail = _unlink_index_files(native_files, token, bname)
         unlinked += rem
         if fail:
             failed_tokens.add(token)
+        fd_rem, fd_fail = _unlink_fastdecode_cache(native_files, bname)
+        fastdecode_unlinked += fd_rem
+        if fd_fail:
+            failed_tokens.add(token)
+        dup_rem, dup_fail = _remove_stale_mst_duplicates(native_files, bname)
+        duplicates_unlinked += dup_rem
+        if dup_fail:
+            failed_tokens.add(token)
+        elif dup_rem:
+            removed_dup_keys.add('ffbe/mst/' + bname)
 
     next_stamps = dict(cur_stamps)
     if failed_tokens:
@@ -522,6 +643,13 @@ def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool
         for old_key in set(prev_stamps) - set(cur_stamps):
             if _extract_token(old_key.rsplit('/', 1)[-1]) in failed_tokens:
                 next_stamps[old_key] = prev_stamps[old_key]
+    for dup_key in removed_dup_keys:
+        _tok = _extract_token(dup_key.rsplit('/', 1)[-1])
+        if _tok in failed_tokens:
+            if dup_key in cur_stamps:
+                next_stamps.setdefault(dup_key, cur_stamps[dup_key])
+            continue
+        next_stamps.pop(dup_key, None)
 
     if first_run or next_stamps != prev_stamps:
         try:
@@ -540,11 +668,13 @@ def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool
     else:
         _LAST_MST_SCAN_SIG[nf_key] = _mst_dirs_quick_sig(native_files)
 
-    if first_run or unlinked or to_invalidate:
+    if first_run or unlinked or fastdecode_unlinked or duplicates_unlinked or to_invalidate:
         print(
             'JP_KOREAN mst_index_check scanned=' + str(scanned)
             + ' invalidated=' + str(len(to_invalidate))
             + ' unlinked=' + str(unlinked)
+            + ' fastdecode_unlinked=' + str(fastdecode_unlinked)
+            + ' duplicates_unlinked=' + str(duplicates_unlinked)
             + ' first_run=' + str(first_run),
             flush=True,
         )
@@ -552,6 +682,8 @@ def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool
         'scanned': scanned,
         'invalidated': len(to_invalidate),
         'unlinked': unlinked,
+        'fastdecode_unlinked': fastdecode_unlinked,
+        'duplicates_unlinked': duplicates_unlinked,
         'first_run': first_run,
     }
 
@@ -881,8 +1013,11 @@ def _mst_safe_base(rel):
     """Return the safe basename for an mst/*.dat request, or None if unsafe/irrelevant."""
     if not isinstance(rel, str) or not rel or not rel.endswith('.dat'):
         return None
-    if '\x00' in rel or '\\' in rel or ':' in rel or rel.startswith('/'):
+    if '\x00' in rel or '\\' in rel or ':' in rel:
         return None
+    rel = rel.lstrip('/')
+    if rel.startswith('lapis/resource/'):
+        rel = rel[len('lapis/resource/'):]
     parts = rel.split('/')
     if len(parts) != 2 or parts[0] != 'mst':
         return None
@@ -916,7 +1051,29 @@ def _mst_token_hits(directory, token):
     return [path for _, path in hits]
 
 
+_MST_FB_LOGGED = set()
+
+
+def _mst_fb_log(rel, hit):
+    key = str(rel or '')
+    if key in _MST_FB_LOGGED:
+        return
+    _MST_FB_LOGGED.add(key)
+    try:
+        size = os.path.getsize(hit) if hit else 0
+    except Exception:
+        size = 0
+    print('EXVKR_MST_FB %s rel=%s file=%s size=%d' % (
+        'hit' if hit else 'miss', key, hit or '-', size), flush=True)
+
+
 def _mst_lookup_fallback(roots, rel):
+    hit = _mst_lookup_fallback_inner(roots, rel)
+    _mst_fb_log(rel, hit)
+    return hit
+
+
+def _mst_lookup_fallback_inner(roots, rel):
     """Find an mst/*.dat under iOS/Android resource dirs when <root>/mst misses."""
     if isinstance(roots, (str, os.PathLike)):
         primary_cdn_root, fallback_roots = '', [roots]
@@ -1058,7 +1215,8 @@ def install(server):
         print('JP area names skipped (%r)' % (exc,), flush=True)
     native_files = _resolve_native_files(server)
     try:
-        install_mst_cdn_fallback(server)
+        if not install_mst_cdn_fallback(server):
+            print('JP korean: WARNING install_mst_cdn_fallback returned False', flush=True)
     except Exception as exc:                # noqa: BLE001
         print('JP mst cdn fallback skipped (%r)' % (exc,), flush=True)
     if native_files is not None:

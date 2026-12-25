@@ -1,5 +1,8 @@
+#include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
 #ifdef __APPLE__
@@ -368,13 +371,160 @@ int exvkr_h_crash_guard_monster_reserve_special(exvkr_ctx *c) {
 #define CG_TEXT_HI       0x256fe3cu
 #endif
 
+#if defined(__ANDROID__) || defined(__linux__)
+/* Succeed only when the whole [first, last) range is continuously covered by
+   readable ('r') mappings in /proc/self/maps. Fail-closed on any gap, partial
+   read, parse error, or an unavailable maps file. */
+static int cg_maps_readable(uintptr_t first, uintptr_t last) {
+#ifdef __aarch64__
+  first &= ((uintptr_t)1u << 56) - 1u;
+  last &= ((uintptr_t)1u << 56) - 1u;
+#endif
+  if (last <= first) return 0;
+  FILE *f = fopen("/proc/self/maps", "r");
+  if (!f) return 0;
+  uintptr_t cur = first;
+  char line[512];
+  int ok = 0;
+  while (fgets(line, sizeof line, f)) {
+    if (!strchr(line, '\n')) {
+      int ch;
+      while ((ch = fgetc(f)) != EOF && ch != '\n') {
+      }
+      if (ch == EOF) break; /* partial final line: incomplete, fail-closed */
+    }
+    char *dash = strchr(line, '-');
+    if (!dash) break;
+    char *sp = strchr(dash, ' ');
+    if (!sp) break;
+    char *endp = NULL;
+    unsigned long long lo = strtoull(line, &endp, 16);
+    if (endp != dash) break;
+    unsigned long long hi = strtoull(dash + 1, &endp, 16);
+    if (endp != sp) break;
+    const char *perm = sp + 1;
+    while (*perm == ' ') perm++;
+    if (hi <= (unsigned long long)cur) continue;
+    if ((uint64_t)lo > (uint64_t)cur) break; /* gap before coverage */
+    if (perm[0] != 'r') break;               /* non-readable segment */
+    cur = (uintptr_t)hi;
+    if (cur >= last) {
+      ok = 1;
+      break;
+    }
+  }
+  fclose(f);
+  return ok;
+}
+
+/* One-shot stack-local readable ('r') VMA snapshot for a single Node::onEnter
+   entry. Adjacent readable VMAs are merged so a range crossing a VMA boundary
+   stays covered. Any miss, truncation, open/parse/partial-read failure falls
+   back to cg_maps_readable() (fail-closed) rather than trusting mincore. */
+#define CG_VMA_SNAP_CAP 256
+typedef struct {
+  uintptr_t lo[CG_VMA_SNAP_CAP];
+  uintptr_t hi[CG_VMA_SNAP_CAP];
+  int n;
+  int truncated;
+  int loaded;
+} cg_vma_snap;
+
+static int cg_vma_snap_load(cg_vma_snap *s) {
+  s->n = 0;
+  s->truncated = 0;
+  s->loaded = 0;
+  FILE *f = fopen("/proc/self/maps", "r");
+  if (!f) return 0;
+  s->loaded = 1;
+  char line[512];
+  while (fgets(line, sizeof line, f)) {
+    if (!strchr(line, '\n')) {
+      int ch;
+      while ((ch = fgetc(f)) != EOF && ch != '\n') {
+      }
+      if (ch == EOF) { /* partial final line */
+        s->truncated = 1;
+        break;
+      }
+    }
+    char *dash = strchr(line, '-');
+    if (!dash) { s->truncated = 1; break; }
+    char *sp = strchr(dash, ' ');
+    if (!sp) { s->truncated = 1; break; }
+    char *endp = NULL;
+    unsigned long long lo = strtoull(line, &endp, 16);
+    if (endp != dash) { s->truncated = 1; break; }
+    unsigned long long hi = strtoull(dash + 1, &endp, 16);
+    if (endp != sp) { s->truncated = 1; break; }
+    const char *perm = sp + 1;
+    while (*perm == ' ') perm++;
+    if (perm[0] != 'r') continue;
+    uintptr_t l = (uintptr_t)lo;
+    uintptr_t h = (uintptr_t)hi;
+#ifdef __aarch64__
+    l &= ((uintptr_t)1u << 56) - 1u;
+    h &= ((uintptr_t)1u << 56) - 1u;
+#endif
+    if (h <= l) continue;
+    if (s->n > 0 && l <= s->hi[s->n - 1]) {
+      if (h > s->hi[s->n - 1]) s->hi[s->n - 1] = h;
+      continue;
+    }
+    if (s->n < CG_VMA_SNAP_CAP) {
+      s->lo[s->n] = l;
+      s->hi[s->n] = h;
+      s->n++;
+    } else {
+      s->truncated = 1;
+    }
+  }
+  if (ferror(f)) s->truncated = 1;
+  fclose(f);
+  return 1;
+}
+
+static int cg_vma_snap_has(const cg_vma_snap *s, uintptr_t addr, size_t n) {
+  uintptr_t a = addr;
+#ifdef __aarch64__
+  a &= ((uintptr_t)1u << 56) - 1u;
+#endif
+  if (a < 0x10000u || !n || a + n < a) return 0;
+  uintptr_t end = a + n;
+  for (int i = 0; i < s->n; i++) {
+    if (a >= s->lo[i] && end <= s->hi[i]) return 1;
+  }
+  return 0;
+}
+
+static int cg_range_readable(uintptr_t addr, size_t n) {
+  uintptr_t a = addr;
+#ifdef __aarch64__
+  a &= ((uintptr_t)1u << 56) - 1u;
+#endif
+  if (a < 0x10000u || !n || a + n < a) return 0;
+  return cg_maps_readable(a, a + n);
+}
+
+static int cg_snap_readable(const cg_vma_snap *s, uintptr_t addr, size_t n) {
+  if (s->loaded && cg_vma_snap_has(s, addr, n)) return 1;
+  /* Snapshot miss, truncation, open failure, or partial parse: verify the
+     full byte range against readable mappings and fail-closed if unavailable. */
+  return cg_range_readable(addr, n);
+}
+#endif
+
 static int cg_mem_ok(const void *p, size_t n) {
   static size_t pg;
   if (!pg) {
     long ps = sysconf(_SC_PAGESIZE);
     pg = (ps > 0) ? (size_t)ps : 4096u;
   }
+#ifdef __aarch64__
+  uintptr_t a = (uintptr_t)p & (((uintptr_t)1u << 56) - 1u);
+#else
   uintptr_t a = (uintptr_t)p;
+#endif
   if (a < 0x10000u || !n || a + n < a) return 0;
   uintptr_t first = a & ~(uintptr_t)(pg - 1);
   uintptr_t last = (a + n - 1) & ~(uintptr_t)(pg - 1);
@@ -384,10 +534,28 @@ static int cg_mem_ok(const void *p, size_t n) {
   unsigned char vec;
 #endif
   for (uintptr_t x = first; x <= last; x += pg) {
-    if (mincore((void *)x, pg, &vec) != 0) return 0;
+    if (mincore((void *)x, pg, &vec) != 0) {
+#if defined(__ANDROID__) || defined(__linux__)
+      int err = errno;
+      if (err != ENOSYS && err != EPERM) {
+        return 0; /* ENOMEM/EINVAL/EFAULT etc.: fail-closed */
+      }
+      break; /* mincore unavailable: still require readable maps below */
+#else
+      return 0;
+#endif
+    }
     if (x + pg < x) break;
   }
+#if defined(__ANDROID__) || defined(__linux__)
+  {
+    uintptr_t end = last + pg;
+    if (end < last) return 0;
+    return cg_range_readable(first, end - first);
+  }
+#else
   return 1;
+#endif
 }
 
 int exvkr_h_crash_guard_bc_permit_bs(exvkr_ctx *c) {
@@ -1674,3 +1842,107 @@ int exvkr_h_crash_guard_map_update_treasure_chest_btn(exvkr_ctx *c) {
   }
   return 0;
 }
+
+/* P0-4: Android arm64 only (0x2123924 = cocos2d::Node::onEnter, 0x21239b8 is
+   the lr after the child vtable+0x320 call). Sanitize Node::_children in place
+   before the original onEnter loop runs: drop any child whose pointer/vptr
+   or onEnter slot is NULL / out of range, and log the faulty child. The
+   original iterator semantics (begin/end at this+0x178/0x180) are preserved
+   because the original function still performs the traversal itself. */
+#if defined(__ANDROID__) && defined(__aarch64__)
+int exvkr_h_crash_guard_node_on_enter(exvkr_ctx *c) {
+  static unsigned hits;
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
+  uintptr_t begin, end;
+  size_t n, w;
+  int removed = 0, why = 0;
+  cg_vma_snap snap;
+  if (!self || ((uintptr_t)self & 7u) != 0) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD node_on_enter skipped invalid self=%p", self);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  cg_vma_snap_load(&snap);
+#define CG_SNAP_READABLE(ptr, len) \
+  cg_snap_readable(&snap, (uintptr_t)(ptr), (size_t)(len))
+  if (!CG_SNAP_READABLE(self, 0x190u)) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD node_on_enter skipped invalid self=%p", self);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  begin = *(const uintptr_t *)(self + 0x178u);
+  end = *(const uintptr_t *)(self + 0x180u);
+  if (begin == end) return 0;
+  if ((begin & 7u) != 0 || begin > end || ((end - begin) & 7u) != 0) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD node_on_enter skipped bad children list self=%p begin=%p end=%p",
+                self, (void *)begin, (void *)end);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  n = (size_t)(end - begin) / sizeof(uintptr_t);
+  if (n > 4096) {
+    /* Oversized list: stop without dereferencing children (fail-closed). */
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD node_on_enter skipped oversized children list self=%p begin=%p end=%p n=%d",
+                self, (void *)begin, (void *)end, (int)n);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  if (!CG_SNAP_READABLE(begin, (size_t)(end - begin))) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD node_on_enter skipped bad children list self=%p begin=%p end=%p",
+                self, (void *)begin, (void *)end);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  w = 0;
+  for (size_t i = 0; i < n; i++) {
+    uintptr_t child = *(const uintptr_t *)(begin + i * sizeof(uintptr_t));
+    uintptr_t vptr = 0, fn = 0;
+    if (!child || (child & 7u) != 0 || !CG_SNAP_READABLE(child, sizeof(void *))) {
+      why = 1;
+    } else {
+      vptr = *(const uintptr_t *)child;
+      if (!vptr || (vptr & 7u) != 0 || vptr < 0x10000u ||
+          vptr > (UINTPTR_MAX - 0x328u) ||
+          !CG_SNAP_READABLE(vptr + 0x320u, sizeof(void *))) {
+        why = 2;
+      } else {
+        fn = *(const uintptr_t *)(vptr + 0x320u);
+        if (!fn || (fn & 3u) != 0 || fn < 0x10000u ||
+            !CG_SNAP_READABLE(fn, 4u)) why = 3;
+      }
+    }
+    if (why) {
+      removed++;
+      if (exvkr_should_log(++hits)) {
+        EXVKR_LOG("CRASH_GUARD node_on_enter dropped bad child self=%p child=%p vptr=%p onEnter=%p reason=%d",
+                  self, (void *)child, (void *)vptr, (void *)fn, why);
+      }
+      why = 0;
+    } else {
+      if (w != i) *(uintptr_t *)(begin + w * sizeof(uintptr_t)) = child;
+      w++;
+    }
+  }
+  if (removed) {
+    *(uintptr_t *)(self + 0x180u) = begin + w * sizeof(uintptr_t);
+    if (hits < 128u) {
+      EXVKR_LOG("CRASH_GUARD node_on_enter sanitized self=%p removed=%d remain=%d", self, removed,
+                (int)w);
+    }
+  }
+#undef CG_SNAP_READABLE
+  return 0;
+}
+#else
+int exvkr_h_crash_guard_node_on_enter(exvkr_ctx *c) { (void)c; return 0; }
+#endif

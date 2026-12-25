@@ -41,6 +41,20 @@
     "ios_expect": "0xa9bd57f6"
   },
   {
+    "handler": "qol_vc_max_frame",
+    "offset": "0x14792a0",
+    "kind": "replace",
+    "expect": "0xf81e0ff3",
+    "note": "Android-only VisionCardUtils::getMaxFrameCnt -> 6000 (1500 x 4 native pages) (dynsym verified). iOS: skip_ios (no unverified address); GameUtils kind 27 covers iOS."
+  },
+  {
+    "handler": "qol_vc_limit_frame",
+    "offset": "0x14792e8",
+    "kind": "replace",
+    "expect": "0xf81e0ff3",
+    "note": "Android-only VisionCardUtils::getLimitFrameCnt -> 6000 (1500 x 4 native pages) (dynsym verified). iOS: skip_ios (no unverified address); GameUtils kind 27 covers iOS."
+  },
+  {
     "handler": "qol_shop_buy_max",
     "symbol": "_ZN16StoreCommonScene17getMaxPurchaseNumEiiii",
     "kind": "replace"

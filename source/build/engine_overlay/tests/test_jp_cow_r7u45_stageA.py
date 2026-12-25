@@ -101,7 +101,9 @@ def test_sync_deck16_sets_pos_after_prefix():
     rfm = RFM.read_text(encoding='utf-8')
     body = rfm.split('static void cow_rfm_sync_deck16(void)', 1)[1].split('\n}\n', 1)[0]
     assert 'pos = snprintf(req, sizeof req, "cow_sync:");' in body
-    assert 'if (pos < 0 || pos >= (int)sizeof req) return;' in body
+    assert 'if (pos < 0 || pos >= (int)sizeof req) {' in body
+    assert 'sync_deck16 cancelled (req header truncated pos=%d)' in body
+    assert 'return;' in body
 
 
 def test_seed_party_skips_when_deck16_populated_and_prepare_presyncs():

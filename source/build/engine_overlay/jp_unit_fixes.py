@@ -670,6 +670,8 @@ def install(server):
             return ea._refresh(spec)
         before_data, before_dirty = copy.deepcopy(player.data), player.dirty
         try:
+            _before_ids = {str(u.get('instance_id')) for u in player.data.get('roster') or []
+                           if isinstance(u, dict)}
             player.drop_units(ids)
             granted = player._grant_items(rewards)
             if granted != rewards:
@@ -681,6 +683,20 @@ def install(server):
         out = ea._refresh(spec)
         out[tag] = result
         _note('unit-convert: granted rewards for %d unit(s) (exeType per unit)' % len(ids))
+        try:
+            _after_ids = {str(u.get('instance_id')) for u in player.data.get('roster') or []
+                          if isinstance(u, dict)}
+            if _before_ids - _after_ids:
+                import jp_compat as _jc
+                _rid = NV_SACRIFICE_REQUEST if tag == NV_SAC_TAG else SACRIFICE_REQUEST
+                _res = _jc._auto_compact_vision_cards(player)
+                if _res.get('consumed') or _res.get('metal_cards') or _res.get('synthesized'):
+                    player.dirty = True
+                    out = dict(out)
+                    out['2Xi0wuGA'] = player.vision_card_rows()
+                _jc._log_vc_compact(_rid, _res)
+        except Exception:  # noqa: BLE001 - VC compaction never breaks unit-convert
+            pass
         return out
 
     def nv_sacrifice(spec, req):
@@ -929,6 +945,8 @@ def install(server):
                 out = {tag: rows for tag, rows in spec.items() if tag not in groups}
                 out.pop(ea.UNIT_GROUP, None)
                 out['0dNXQa3R'] = groups['0dNXQa3R']
+                if '2Xi0wuGA' in spec and '3oU9Ktb7' in groups:
+                    out['3oU9Ktb7'] = groups['3oU9Ktb7']
                 granted = set()
                 for node in (spec.get(SAC_TAG) or []) + (spec.get(NV_SAC_TAG) or []):
                     granted.update(str(r['id']) for r in _reward_rows(node.get(SAC_ITEMS)))

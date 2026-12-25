@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "revision": 24,
-  "version": "2026.12.23.24",
+  "revision": 25,
+  "version": "2026.12.26.25",
   "minAppVersionCode": 261,
   "packs": [
     {
-      "id": "ko-master-r2",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-ko-master-r2.zip",
+      "id": "ko-master-r3",
+      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
       "size": 234487352,
       "unpackedSize": 492476023,
-      "sha256": "d0e5b112ee62dd283afc2d08acc82ba804ece122022d6e80fe753c633b31377e",
+      "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd",
       "overlaps": []
     },
     {
@@ -109,11 +109,11 @@
       "overlaps": []
     },
     {
-      "id": "ko-story-r1",
-      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-ko-story-r1.zip",
-      "size": 724106530,
-      "unpackedSize": 732333440,
-      "sha256": "356dc6e6b8383b15799bebf2fa5ce53b7c3cf800a4246394a05893ed8f6050ec",
+      "id": "v029-story-r3",
+      "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+      "size": 795737668,
+      "unpackedSize": 835671758,
+      "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a",
       "overlaps": []
     }
   ],
@@ -136,11 +136,18 @@
       },
       "deltaPacks": [
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -169,11 +176,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -213,11 +227,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -263,11 +284,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -319,11 +347,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -381,11 +416,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -464,11 +506,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -547,11 +596,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -630,11 +686,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -713,11 +776,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -802,11 +872,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -890,11 +967,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -977,11 +1061,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -1063,11 +1154,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -1148,11 +1246,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -1231,11 +1336,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -1313,11 +1425,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -1394,11 +1513,18 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     },
@@ -1474,32 +1600,73 @@
           "sha256": "6eaf87e058c53bdccf0c17c60fa509b9ba834e5c413ad76513d56e4f6c3e63e4"
         },
         {
-          "id": "v028-story-r1",
-          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/jpkr-v028-story-r1.zip",
-          "size": 759865272,
-          "unpackedSize": 796514358,
-          "sha256": "2fbc7d95974a4ea044cc090d87b01d96f0ab920f0da0a8ad6c06701f6ec848ba"
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
+        }
+      ]
+    },
+    {
+      "from": {
+        "ko-master-r2": "d0e5b112ee62dd283afc2d08acc82ba804ece122022d6e80fe753c633b31377e",
+        "ko-ui-r1": "e5fb5d1737deb35467c2a67f335096293946fb64dd417fbcacabf798c8eed83d",
+        "ko-flat-r2": "4bdca6ea98d0b731de4059ecb502469137afc34eadd2caa46a7b2811d29189be",
+        "base-001": "9a5b943018d2313ef0a99a03b9ea59bca7205e8e769dcb09342491f808f63501",
+        "base-002": "c45e4b4ef2808bda8fde926df54ec89ba4d791d9862f93fead8c24503943d06a",
+        "base-003": "d58e53cf09ff8c22c69304f75c88f7bcff635538b48adeb643cdca3f61c00dea",
+        "base-004": "382d6284119bc7ca7c823886e2ff5ff0fc8c24d40e5e8c068310c11a7194a55e",
+        "base-005": "3623ccdc5b12c11b05698f7d8e9c4fc7c3192d519ab0af3633d0d399042e25ba",
+        "base-006": "43c9d03c435c600b7105cea8db5d9527e295b491c5ba267befd478468b130da0",
+        "base-007": "bc17ef1be3a847700cd444009b5f39a54b16da707bb1bac96f7fc139233bae3b",
+        "base-008": "3a30c808e5012ff3ed7ee97dc74e8357c944eab2b223345c40960fb6d80d6ed1",
+        "base-009": "1143a7846af5b1dbcf3034a757300eab194c447e124efdcb315b231a8e939ba4",
+        "base-010": "d238337b87e90c4fb21c9660da60483ec521b0e2182e77b1b079bcb5812e209b",
+        "ko-story-r1": "356dc6e6b8383b15799bebf2fa5ce53b7c3cf800a4246394a05893ed8f6050ec"
+      },
+      "deltaPacks": [
+        {
+          "id": "ko-master-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip",
+          "size": 234487352,
+          "unpackedSize": 492476023,
+          "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd"
+        },
+        {
+          "id": "v029-story-r3",
+          "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip",
+          "size": 795737668,
+          "unpackedSize": 835671758,
+          "sha256": "b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a"
         }
       ]
     }
   ],
-  "downloadBytes": 16062890718,
-  "installedBytes": 16413842578,
+  "downloadBytes": 16134521856,
+  "installedBytes": 16517180896,
   "files": 14833,
   "app": {
-    "version": "0.2.8-hotfix4",
-    "versionCode": 265,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8-hotfix4/ExviusKR-v0.2.8-hotfix4.apk",
-    "size": 236003812,
-    "sha256": "0e835d9b38cf30d8d62e0e04a41ca1d232d4e8f85560b328c6fb04b43124e22f",
-    "versionName": "0.2.8-hotfix4"
+    "version": "0.2.9",
+    "versionCode": 266,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.apk",
+    "size": 236028388,
+    "sha256": "bef7222ea2f033491fc146e88d92e3e7d5475d967a0ca8afa40ca7d8b4ee7848",
+    "versionName": "0.2.9"
   },
   "iosApp": {
-    "version": "0.2.8-hotfix4",
-    "versionCode": 265,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8-hotfix4/ExviusKR-v0.2.8-hotfix4.ipa",
-    "size": 327745376,
-    "sha256": "eaa399effcd29af8c8e8ef987b8c0f060c2e277b6562d4f79f2a0583d69d970b",
-    "versionName": "0.2.8-hotfix4"
+    "version": "0.2.9",
+    "versionCode": 266,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.ipa",
+    "size": 327762568,
+    "sha256": "b713d09a7bd015281fc1edea3e1aadc32be5c898bd61a334ddc7c8af8c931ca0",
+    "versionName": "0.2.9"
   }
 }

@@ -124,6 +124,20 @@ static const void *cow_get_text(void *self, const void *key_str) {
       }
   }
   if (text) {
+    char fixed[96];
+    if (key && !strcmp(key, "TFA_MAX_LEVEL")) {
+      const char *pct = strstr(text, "%d");
+      if (pct) {
+        static const char rep[] = "<param=num>";
+        size_t pre = (size_t)(pct - text), rep_len = sizeof rep - 1, post_len = strlen(pct + 2);
+        if (pre + rep_len + post_len < sizeof fixed) {
+          memcpy(fixed, text, pre);
+          memcpy(fixed + pre, rep, rep_len);
+          memcpy(fixed + pre + rep_len, pct + 2, post_len + 1);
+          text = fixed;
+        }
+      }
+    }
     if (!g_get_text_inited) {
       exvkr_str_init(g_get_text_buf, text);
       g_get_text_inited = 1;

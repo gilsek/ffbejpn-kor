@@ -22,6 +22,7 @@
 #define QOL_ESPER_ORE_ID_MAX   106211000
 #define QOL_ESPER_ORE_SELL_GIL       400
 #define QOL_BAG_SLOT_LIMIT         8000
+#define QOL_VC_FRAME_LIMIT         6000
 #define QOL_SHOP_BUY_MAX            999
 
 typedef int (*qol_lb_is_anim_fn)(void *);
@@ -275,11 +276,27 @@ int exvkr_h_qol_item_mst_read_param(exvkr_ctx *c) {
 
 int exvkr_h_qol_bag_limit_frame(exvkr_ctx *c) {
   int32_t kind = (int32_t)(c->x[0] & 0xffffffffu);
+  if (kind == 27) { /* VisionCard: 1,500 per page x 4 native pages */
+    c->x[0] = QOL_VC_FRAME_LIMIT;
+    return 1;
+  }
   if (kind == 10 || kind == 20 || kind == 21 || kind == 22) {
     c->x[0] = QOL_BAG_SLOT_LIMIT;
     return 1;
   }
   return 0;
+}
+
+/* Android-only sites (VisionCardUtils dynsym 0x14792a0 / 0x14792e8);
+   iOS is skip_ios - the shared GameUtils kind 27 branch above applies there. */
+int exvkr_h_qol_vc_max_frame(exvkr_ctx *c) {
+  c->x[0] = QOL_VC_FRAME_LIMIT;
+  return 1;
+}
+
+int exvkr_h_qol_vc_limit_frame(exvkr_ctx *c) {
+  c->x[0] = QOL_VC_FRAME_LIMIT;
+  return 1;
 }
 
 int exvkr_h_qol_shop_buy_max(exvkr_ctx *c) {

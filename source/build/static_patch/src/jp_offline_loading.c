@@ -3,10 +3,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <sys/clonefile.h>
-#include <sys/stat.h>
 #endif
 
 #include "exvkr.h"
@@ -177,6 +177,21 @@ static void copy_file_fallback(const char *src, const char *dst) {
 }
 #endif
 
+static int cmp_mtime_ns(const struct stat *a, const struct stat *b) {
+#ifdef __APPLE__
+  if (a->st_mtimespec.tv_sec != b->st_mtimespec.tv_sec)
+    return a->st_mtimespec.tv_sec < b->st_mtimespec.tv_sec ? -1 : 1;
+  if (a->st_mtimespec.tv_nsec != b->st_mtimespec.tv_nsec)
+    return a->st_mtimespec.tv_nsec < b->st_mtimespec.tv_nsec ? -1 : 1;
+#else
+  if (a->st_mtim.tv_sec != b->st_mtim.tv_sec)
+    return a->st_mtim.tv_sec < b->st_mtim.tv_sec ? -1 : 1;
+  if (a->st_mtim.tv_nsec != b->st_mtim.tv_nsec)
+    return a->st_mtim.tv_nsec < b->st_mtim.tv_nsec ? -1 : 1;
+#endif
+  return 0;
+}
+
 static void localize(void *sp) {
   const char *s, *host_end, *rel, *name, *dir, *prefix;
   size_t len, rel_len;
@@ -214,7 +229,20 @@ static void localize(void *sp) {
     snprintf(path, sizeof path, "%s", ko);
     is_ko = 1;
   } else if (is_mst) {
+    const char *files_dir = exvkr_files_dir();
     snprintf(path, sizeof path, "%s%s", dir, rel_buf);
+    if (files_dir) {
+      char flat_root[768];
+      struct stat fs, cs;
+      int n = snprintf(flat_root, sizeof flat_root, "%s%s", files_dir, name);
+      if (n >= 0 && (size_t)n < sizeof flat_root && (size_t)n < sizeof path &&
+          access(flat_root, 0) == 0 && stat(flat_root, &fs) == 0 &&
+          stat(path, &cs) == 0 && S_ISREG(fs.st_mode) &&
+          cmp_mtime_ns(&fs, &cs) >= 0) {
+        snprintf(path, sizeof path, "%s", flat_root);
+        if (missing_first(rel_buf)) EXVKR_LOG("LOCAL_FLAT_OVERRIDE %s", rel_buf);
+      }
+    }
   } else {
     snprintf(path, sizeof path, "%sflat/%s", dir, name);
   }

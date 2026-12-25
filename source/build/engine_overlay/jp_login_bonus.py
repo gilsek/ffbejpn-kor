@@ -129,6 +129,7 @@ SUPPORTED_REWARD_KINDS = frozenset(set(ID_TABLES) | set(CURRENCY_KINDS))
 WEEK_DAYS = 7
 
 WEEKLY_REWARDS = '1@50:1:500,2@50:1:500,3@50:1:1000,4@50:1:500,5@50:1:500,6@50:1:1000,7@50:1:3000'
+WEEKLY_EXTRA_REWARDS = {7: '20:106213510:5:100'}
 STATE_KEY = 'jp_login_bonus'
 
 _FALLBACK_TIERS = (
@@ -428,7 +429,9 @@ def _weekly():
                 continue
             rows = _parse_rewards(rest)
             if rows:
-                out[int(day)] = rows
+                day_i = int(day)
+                rows.extend(_parse_rewards(WEEKLY_EXTRA_REWARDS.get(day_i, '')))
+                out[day_i] = rows
         _WEEKLY_CACHE = out
     return _WEEKLY_CACHE
 
@@ -1190,6 +1193,16 @@ def install(server):
         try:
             out = _home(server, out, reply_id)
             out = _serve_login(server, out, reply_id)
+            if reply_id == HOME_REQUEST:
+                # P1-7: one-shot idempotent 9630703 recipe backfill at login.
+                try:
+                    import jp_compat as _jpc
+                    _bp = fp.State.player
+                    if _jpc._backfill_empress_recipe(_bp) and isinstance(out, dict):
+                        out = dict(out)
+                        out['ZrDPm3j5'] = _bp.recipe_book_rows()
+                except Exception as _exc:  # noqa: BLE001 - backfill never breaks login
+                    _log(server, '9630703 backfill skipped: %r' % (_exc,))
         except Exception as exc:  # noqa: BLE001 - the login bonus must never break a reply
             _log(server, 'reply %s failed: %r' % (reply_id, exc))
         return out

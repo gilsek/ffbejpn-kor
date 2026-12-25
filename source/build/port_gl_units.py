@@ -870,6 +870,53 @@ def scan_bgm_assets(names):
     return [found[name] for name in sorted(found)]
 
 
+# --- P1-8 (v0.2.8 Phase 1-C): F_LIMITBURST_MST a9DvZ70c hit-frame guard ---
+# Measured on jpkr-ko-master-r2 (3806 rows) vs JP/GL sources: a9DvZ70c "@"
+# segments do NOT align 1:1 with 2kq0BpnD effect slots in the original data
+# (GL original matches a9==ops-seg in only 1496/3584 rows; non-damage slots
+# often have no segment, and multi-hit chains live inside one segment as
+# "-" separated frames). Forcing "@" equality would break original mechanics
+# (e.g. GL 401008505 ops 24@33@21@139 with a single 5-hit a9 segment).
+# So the only safe repair is source-faithful: copy a9DvZ70c verbatim from the
+# authoritative source row (JP row of the same id, or the GL row it was ported
+# from) when, and only when, the current value lost a damage-slot chain.
+LB_DAMAGE_OPS = frozenset({
+    "1", "9", "10", "15", "21", "25", "35", "40", "41", "43", "52", "70",
+    "72", "84", "112", "139", "140", "144", "146", "1016",
+})
+
+
+def _lb_seg_count(value):
+    return 0 if not value else len(str(value).split("@"))
+
+
+def lb_damage_op_count(row):
+    ops = str(row.get("2kq0BpnD") or "").split("@") if row.get("2kq0BpnD") else []
+    return sum(1 for op in ops if op in LB_DAMAGE_OPS)
+
+
+def lb_hiframe_lacks_damage_chain(row):
+    """True only when a damage effect exists but no hit-frame segment at all
+    (a9DvZ70c empty). Segment-count mismatch alone is original design, not
+    a bug, and must never be 'fixed' heuristically."""
+    return lb_damage_op_count(row) > 0 and _lb_seg_count(row.get("a9DvZ70c")) == 0
+
+
+def repair_lb_hiframe_from_source(row, source_row):
+    """Restore a9DvZ70c verbatim from source_row iff row lost its damage
+    hit-chain. Returns True when repaired. Asserts the restored value keeps
+    the source's exact segment structure; never synthesizes hit frames."""
+    if source_row is None or not lb_hiframe_lacks_damage_chain(row):
+        return False
+    src_a9 = source_row.get("a9DvZ70c") or ""
+    if _lb_seg_count(src_a9) == 0:
+        return False  # source itself is a no-chain row (e.g. JP 209001127): keep as-is
+    row["a9DvZ70c"] = src_a9
+    assert _lb_seg_count(row["a9DvZ70c"]) == _lb_seg_count(src_a9)
+    assert not lb_hiframe_lacks_damage_chain(row)
+    return True
+
+
 def scan_lb_movies(prefixes):
     lb_re = re.compile(r"Ver\d+_LBMovie(\d{7})\d{2}_common\.cpk$")
     out = []

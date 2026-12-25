@@ -19,12 +19,23 @@
       "iconURL": "https://raw.githubusercontent.com/gilsek/ffbejpn-kor/main/data/icon.png",
       "tintColor": "#1E6BFF",
       "category": "games",
-      "version": "0.2.8",
-      "versionDate": "2026-12-25T06:19:12+09:00",
-      "versionDescription": "# v0.2.8-hotfix4 (265)\n\n## 다운로드\n- [Android APK](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8-hotfix4/ExviusKR-v0.2.8-hotfix4.apk) · 236,003,812바이트\n  - SHA-256 `0e835d9b38cf30d8d62e0e04a41ca1d232d4e8f85560b328c6fb04b43124e22f`\n- [iOS IPA](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8-hotfix4/ExviusKR-v0.2.8-hotfix4.ipa) · 327,745,376바이트\n  - SHA-256 `eaa399effcd29af8c8e8ef987b8c0f060c2e277b6562d4f79f2a0583d69d970b`\n\n0.2.7-hotfix3에서 게임 데이터를 모두 받은 경우 추가 다운로드(차등 팩)는 약 725MiB입니다. 업데이트 전 저장 데이터를 백업해 주세요.\n\n## 핫픽스\n- 이계의 결전(CoW) 총 사기 획득량(`Total Morale Gained`)이 만점에 미달하던 버그를 수정했습니다. 게이지 200% 포화 이후 획득한 사기 오버캡분도 정상 누적되어 30,000 만점·SSS 달성이 가능합니다.\n- 이계의 결전 아군 HP 회복 시 사기 충전 기믹을 추가했습니다. 아군 유닛당 턴 1회 +150, 턴 합산 상한 1,200이며 기존 `type 1` 전투 규칙과 중복 발동을 차단했습니다.\n- iOS에서 CoW 클리어 시(S1 모르가나 등) `BattleState+0xb8` 미검증 오프셋 폴백을 보강하고 비-CoW 전환 시 stale 래치를 차단했습니다.\n- CoW 시즌 31–33(에셜론 5) ANOTHER 시스템을 구현했습니다. 마니아 모드·포커스·찬스 타임·찬스 타임 격파 보너스 +10,000점 및 결과 화면 연동을 포함하며 기존 S01–S30·S34–S35에는 0% 영향을 줍니다.\n- CoW 35시즌 + 복수의 방(963) 보스 공격 이펙트를 다양화했습니다. 기존 4종 공용 이펙트 돌려쓰기를 JP `F_EFFECT_MST`·`F_ABILITY_MST` 실존 검증 245쌍 카탈로그 기반의 속성·대상·물리/마법별 결정론적 다양화로 교체했습니다.\n\n# v0.2.8-hotfix3 (264)\n\n## 다운로드\n- [Android APK](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8-hotfix3/ExviusKR-v0.2.8-hotfix3.apk) · 235,999,716바이트\n  - SHA-256 `3b4be679c5af12835e318bc794d660e1921d843d4e2ff526dcf2a23789866d15`\n- [iOS IPA](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8-hotfix3/ExviusKR-v0.2.8-hotfix3.ipa) · 327,736,589바이트\n  - SHA-256 `19651738328b083d02cfe42916fc18f4de55f28108452b712ef65b347e8bd900`\n\n0.2.7-hotfix3에서 게임 데이터를 모두 받은 경우 추가 다운로드(차등 팩)는 약 725MiB입니다. 업데이트 전 저장 데이터를 백업해 주세요.\n\n## 핫픽스\n- 이계의 결전(CoW) 파티 편성 화면 6번째 슬롯 터치/휠 인식 불량을 수정했습니다(터치 이동 상태 삼킴·덱 순서 의존·태그 베이스 오류 해소).\n- 전투 어빌리티 목록에 그랜디스 어빌리티 잔여 사용 횟수(`[잔여N]`) 및 사기 충전 스킬(`[사기]`/`[사기·잔여N]`) 표기를 추가했습니다(Android).\n- 복수의 방(글로벌 에디션) 96306·96307 보스가 잡몹(Calca)·땅의 신전 배경·범용 BGM으로 잘못 출력되던 문제를 수정했습니다(모르가나의 잔영 본체 AI/스킬셋·전용 BGM/배경·스프라이트 복원).\n- 복수의 방 \"서로 다른 유닛 N종 클리어\" 챌린지가 시리즈 루트 대신 개별 유닛 기준으로 집계되도록 수정하고 완료 상태 반영을 보강했습니다.\n- 이계의 결전 S2 언데드 드래곤 오스타 스코어 보너스 합계를 275%에서 300%로 정상화했습니다.\n- 이계의 결전 S18 진저버프맨 전투 배경을 겨울 배경(`1000042`)으로 교체했습니다.\n- 업데이트 기기에서 복원된 스토리 이벤트 15편 배너에 예전 자물쇠 그림이 그대로 남아 있던 문제를 수정했습니다(부팅 시 원본 한국어 배너 15종 자동 복원).\n- iOS에서 PC 클라우드 세이브를 내려받아 접속할 때 메인 화면 초코보 로딩 중 튕기던 문제를 수정했습니다(로컬 마스터 `.dat` 조회 경로를 `ffbe/mst_ko`·`res/mst`·`ffbe/mst`·루트까지 통합 탐색).\n- 이계의 결전(CoW) 35시즌 전체 Lv99 기본 체력을 원작 기준으로 정상화했습니다(S2 5.5억, S3–S11·S13 11억, S12 25억, S14–S15 15억, S16–S23 18억, S24–S34 30억). S1 모르가나의 잔영 약점(불·빛 -50%, 풍·암 +85%)도 복원했습니다.\n- 복원된 스토리 이벤트 15편 배너가 다른 이벤트 배너로 잘못 표시되던 문제를 수정했습니다(정상 한국어 스토리 배너 15종 복원).\n- 교차하는 운명(7800807) 후반 장면 2곳의 배경 맵 오버라이드가 무시되던 문제를 수정했습니다.\n- iOS에서 마스터 데이터(`.dat`) 일부가 누락된 채로 설치 완료 판정되어 타이틀에서 진행 불가하던 문제를 보완했습니다(누락 감지 시 마스터 팩 자동 재추출).\n\n## 스토리 이벤트\n- 스토리 이벤트 18편 전체의 자물쇠를 해제했습니다. 기존 복원분 3편(750·775·780)에 더해 15편(711·717·719·755·765·770·791·796·801·806·812·817·823·828·878)을 새로 열었습니다.\n- ‘용기사의 숙명’, ‘환영의 설계서’, ‘교차하는 운명’에서 자동으로 넘어가던 미션에 장면과 한국어 대사를 복원했습니다.\n- 원본 영상과 남은 게임 자료를 바탕으로 장면 연결, 연출, 배경 접합을 보완했습니다. 일부 배경은 영상에 없는 부분을 새로 그려 원작과 차이가 있습니다.\n- iOS에서 스토리 배너를 눌렀을 때 성령전 엘티라가 열리는 문제와 Android에서 첫 입장 시 다른 에피소드로 연결되는 문제를 수정했습니다.\n- 던전 진행 중에는 원작처럼 뒤로 버튼 대신 기브업이 표시됩니다. 기브업을 확정하면 해당 던전의 진행 위치가 초기화됩니다.\n\n## 전투와 미션\n- 실제 전투와 미션 조건의 적 그룹 번호가 달라 턴 제한을 지켜도 실패하던 문제를 고쳤습니다. ‘여제의 결의’를 포함한 단일 웨이브 미션 26개가 대상입니다.\n- 일부 글로벌 리더 스킬이 일반 전투와 사기 전투에서 각각 해당 수치를 적용하도록 수정했습니다.\n\n## 안정성\n- 이계의 결전에서 보스 레벨을 선택한 기록만 남았을 때 스토리 시작이 거부되던 문제를 보완했습니다.\n- 일반 파티가 10개보다 적은 저장 데이터를 불러올 때, 빠진 파티를 빈 칸으로 채워 출격 준비 화면이 멈추는 문제를 고쳤습니다.\n- 사기 전투에서 퇴장한 유닛에 효과를 적용하는 경로와 잘못된 행동 조건을 처리하는 경로를 보완했습니다.\n- 전투 대상 선택창이 닫힐 때 일부 버튼이 사라진 상태를 처리하도록 방어 코드를 추가했습니다. 기존 종료 제보와 원인이 같은지는 확인 중입니다.\n- 오류 보고를 켠 경우 원인 확인을 위해 네이티브 오류가 발생한 메모리 주소도 기록합니다.\n- iOS에서 이전 버전의 데이터 목록을 받아도 설치가 완료된 최신 데이터를 유지하도록 변경했습니다.",
-      "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8-hotfix4/ExviusKR-v0.2.8-hotfix4.ipa",
-      "size": 327745376,
+      "version": "0.2.9",
+      "versionDate": "2026-12-26T01:47:54+09:00",
+      "versionDescription": "# v0.2.9 (266)\n\n## ????\n- [Android APK](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.apk) ? 236,028,388???\n  - SHA-256 `bef7222ea2f033491fc146e88d92e3e7d5475d967a0ca8afa40ca7d8b4ee7848`\n- [iOS IPA](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.ipa) ? 327,762,568???\n  - SHA-256 `b713d09a7bd015281fc1edea3e1aadc32be5c898bd61a334ddc7c8af8c931ca0`\n- [??? ??? r3](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip) ? 795,737,668???\n  - SHA-256 `b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a`\n- [??? ??? r3](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip) ? 234,487,352???\n  - SHA-256 `cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd`\n\n## ?? ??\n- ??? ??? r3 ? ??? ??? r3? ??????.\n- v0.2.8-hotfix4?? ?????? ?? ??? ??? r3? ??? ??? r3 ??? ??? ??????.",
+      "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.ipa",
+      "size": 327762568,
       "versions": [
+        {
+          "version": "0.2.9",
+          "buildVersion": "266",
+          "marketingVersion": "0.2.9",
+          "date": "2026-12-26T01:47:54+09:00",
+          "localizedDescription": "# v0.2.9 (266)\n\n## ????\n- [Android APK](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.apk) ? 236,028,388???\n  - SHA-256 `bef7222ea2f033491fc146e88d92e3e7d5475d967a0ca8afa40ca7d8b4ee7848`\n- [iOS IPA](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.ipa) ? 327,762,568???\n  - SHA-256 `b713d09a7bd015281fc1edea3e1aadc32be5c898bd61a334ddc7c8af8c931ca0`\n- [??? ??? r3](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip) ? 795,737,668???\n  - SHA-256 `b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a`\n- [??? ??? r3](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip) ? 234,487,352???\n  - SHA-256 `cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd`\n\n## ?? ??\n- ??? ??? r3 ? ??? ??? r3? ??????.\n- v0.2.8-hotfix4?? ?????? ?? ??? ??? r3? ??? ??? r3 ??? ??? ??????.",
+          "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.ipa",
+          "size": 327762568,
+          "sha256": "b713d09a7bd015281fc1edea3e1aadc32be5c898bd61a334ddc7c8af8c931ca0",
+          "minOSVersion": "12.0"
+        },
         {
           "version": "0.2.8",
           "buildVersion": "265",
@@ -68,17 +79,6 @@
           "size": 326898177,
           "sha256": "20fcc96ddda3544d927a6a931bdbd2c6d585229aa42b4c4cb25dbad0155af455",
           "minOSVersion": "12.0"
-        },
-        {
-          "version": "0.2.8",
-          "buildVersion": "261",
-          "marketingVersion": "0.2.8",
-          "date": "2026-12-23T00:00:00+09:00",
-          "localizedDescription": "# v0.2.8 (261)\n\n## 다운로드\n- [Android APK](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/ExviusKR-v0.2.8.apk) · 235,160,036바이트\n  - SHA-256 \\0cdc7f5b733f82e0a8f7275976ef2486f39595352d607a0041cda5758b08f742- [iOS IPA](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/ExviusKR-v0.2.8.ipa) · 326,065,163바이트\n  - SHA-256 \\815c2d2f8125bbcd665ba865696b9b9ed0c23352dcbdba58119d65a2b191c361\n0.2.7-hotfix3에서 게임 데이터를 모두 받은 경우 추가 다운로드(차등 팩)는 약 725MiB입니다. 업데이트 전 저장 데이터를 백업해 주세요.\n\n## 스토리 이벤트\n- 스토리 이벤트 18편 전체의 자물쇠를 해제했습니다. 기존 복원분 3편(750·775·780)에 더해 15편(711·717·719·755·765·770·791·796·801·806·812·817·823·828·878)을 새로 열었습니다.\n- ‘용기사의 숙명’, ‘환영의 설계서’, ‘교차하는 운명’에서 자동으로 넘어가던 미션에 장면과 한국어 대사를 복원했습니다.\n- 원본 영상과 남은 게임 자료를 바탕으로 장면 연결, 연출, 배경 접합을 보완했습니다. 일부 배경은 영상에 없는 부분을 새로 그려 원작과 차이가 있습니다.\n- iOS에서 스토리 배너를 눌렀을 때 성령전 엘티라가 열리는 문제와 Android에서 첫 입장 시 다른 에피소드로 연결되는 문제를 수정했습니다.\n- 던전 진행 중에는 원작처럼 뒤로 버튼 대신 기브업이 표시됩니다. 기브업을 확정하면 해당 던전의 진행 위치가 초기화됩니다.\n\n## 전투와 미션\n- 실제 전투와 미션 조건의 적 그룹 번호가 달라 턴 제한을 지켜도 실패하던 문제를 고쳤습니다. ‘여제의 결의’를 포함한 단일 웨이브 미션 26개가 대상입니다.\n- 일부 글로벌 리더 스킬이 일반 전투와 사기 전투에서 각각 해당 수치를 적용하도록 수정했습니다.\n\n## 안정성\n- 이계의 결전에서 보스 레벨을 선택한 기록만 남았을 때 스토리 시작이 거부되던 문제를 보완했습니다.\n- 일반 파티가 10개보다 적은 저장 데이터를 불러올 때, 빠진 파티를 빈 칸으로 채워 출격 준비 화면이 멈추는 문제를 고쳤습니다.\n- 사기 전투에서 퇴장한 유닛에 효과를 적용하는 경로와 잘못된 행동 조건을 처리하는 경로를 보완했습니다.\n- 전투 대상 선택창이 닫힐 때 일부 버튼이 사라진 상태를 처리하도록 방어 코드를 추가했습니다. 기존 종료 제보와 원인이 같은지는 확인 중입니다.\n- 오류 보고를 켠 경우 원인 확인을 위해 네이티브 오류가 발생한 메모리 주소도 기록합니다.\n- iOS에서 이전 버전의 데이터 목록을 받아도 설치가 완료된 최신 데이터를 유지하도록 변경했습니다.",
-          "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.8/ExviusKR-v0.2.8.ipa",
-          "size": 326065163,
-          "sha256": "815c2d2f8125bbcd665ba865696b9b9ed0c23352dcbdba58119d65a2b191c361",
-          "minOSVersion": "12.0"
         }
       ],
       "appPermissions": {
@@ -92,10 +92,10 @@
   ],
   "news": [
     {
-      "identifier": "release-0.2.8-hotfix4-b265",
-      "title": "Exvius KR v0.2.8-hotfix4 업데이트",
-      "caption": "# v0.2.8-hotfix4 (265)",
-      "date": "2026-12-25T06:19:12+09:00",
+      "identifier": "release-0.2.9-b266",
+      "title": "Exvius KR v0.2.9 업데이트",
+      "caption": "# v0.2.9 (266)",
+      "date": "2026-12-26T01:47:54+09:00",
       "tintColor": "#1E6BFF",
       "appID": "com.exvius.jpkorean.app",
       "notify": false

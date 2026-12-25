@@ -70,9 +70,9 @@ _RAID_NORMALIZED_BASE = {
     'T8xMDAZ4': '5',
 }
 
-# DC118366-4 / v0.2.8-hotfix4: S31-S33 Echelon 5 ANOTHER system single source.
+# DC118366-4 / v0.2.8-hotfix4: S31-S34 Echelon 5 ANOTHER system single source.
 # Mirrors build/static_patch/src/jp_morale_logic.h (C) constants 1:1.
-COW_ANOTHER_SEASONS = (31, 32, 33)
+COW_ANOTHER_SEASONS = (31, 32, 33, 34)
 COW_ANOTHER_ECHELON = 5
 COW_ANOTHER_CONFIG = {
     31: {'season': 31, 'echelon': 5, 'mania_threshold_pct': 125,
@@ -87,11 +87,15 @@ COW_ANOTHER_CONFIG = {
          'focus_cap': 100, 'focus_threshold': 100, 'focus_per_cmd': 20,
          'chance_time_turns': 2, 'ct_stat_permille': 750, 'ct_dmg_permille': 1500,
          'mania_off_permille': 1500, 'mania_def_permille': 1250},
+    34: {'season': 34, 'echelon': 5, 'mania_threshold_pct': 200,
+         'focus_cap': 100, 'focus_threshold': 100, 'focus_per_cmd': 20,
+         'chance_time_turns': 2, 'ct_stat_permille': 750, 'ct_dmg_permille': 1500,
+         'mania_off_permille': 1500, 'mania_def_permille': 1250},
 }
 
 
 def cow_another_config(season, tier) -> dict | None:
-    """Return ANOTHER config for S31-S33 E5 only, else None."""
+    """Return ANOTHER config for S31-S34 E5 only, else None."""
     try:
         season_i = int(season)
         tier_i = int(tier)
@@ -167,7 +171,47 @@ _COW_BASE_ATK_MAG_99 = {
     1: 1_598,  # S01 Morgana
     2: 1_600,  # S02 Osta (replaces broken 200 placeholder)
     3: 1_700,  # S03 Kyros (replaces broken 190 placeholder)
+    4: 2_000,  # S04
     5: 2_500,  # S05 Treshen
+    6: 2_600,  # S06-S11 (1.1B HP / 350k DEF·SPR era)
+    7: 2_600,
+    8: 2_600,  # S08 Eggsterminator (replaces 20/2000 donor-scale residue)
+    9: 2_600,
+    10: 2_600,
+    11: 2_600,
+    12: 3_600,  # S12 Thranothor (2.5B HP / 500k DEF·SPR)
+    13: 3_000,
+    14: 3_200,
+    15: 3_200,
+    16: 3_600,  # S16-S23 (1.8B HP / 500k DEF·SPR)
+    17: 3_600,
+    18: 3_600,
+    19: 3_600,
+    20: 3_600,
+    21: 3_600,
+    22: 3_600,
+    23: 3_600,
+    24: 5_000,  # S24 Vestige of Eithne (3B HP / 750k DEF·SPR)
+    25: 4_500,
+    26: 4_500,
+    27: 5_500,  # S27-S34 (3B HP / 750k DEF·SPR era; includes S31 Kumochi)
+    28: 5_500,
+    29: 5_500,
+    30: 5_500,
+    31: 5_500,  # S31 Kumochi
+    32: 5_500,
+    33: 5_500,
+    34: 5_500,
+    35: 6_500,  # S35 Kag-Drekas (5.3B HP / 750k DEF·SPR)
+}
+# S08/S24 reconstructed part rows inherited unrelated donor normal-attack/EXP/steal columns.
+# Normalize them to safe neutral JP values so donor skills/drops never leak into battle.
+_COW_DONOR_PART_NEUTRAL = {
+    '5A8SmwyC': '40:1000770:1',
+    'a9DvZ70c': '42:100:2:2',
+    'B6H34Mea': '0',
+    'jmKe42Yg': '0',
+    'n0UEb71s': '0,100',
 }
 _COW_MULTI_BODY_HP_PCT = 55  # 0.55x per equal major body (e.g. S35 Kag-Drekas 3 bodies -> 2.915B each)
 # Sequential multi-wave CoW encounters (each phase spawns exactly 1 boss) use per-wave
@@ -1227,6 +1271,15 @@ def _ensure_cow_boss_immunities(row: dict) -> None:
     row['zPu2iUK8'] = ','.join(merged)
 
 
+def _sanitize_cow_donor_part_rows(season: int | None, parts: list) -> None:
+    """Clear S08/S24 donor normal-attack/EXP/steal residue on reconstructed part rows."""
+    if season not in (8, 24) or not isinstance(parts, list):
+        return
+    for row in parts:
+        if isinstance(row, dict):
+            row.update(_COW_DONOR_PART_NEUTRAL)
+
+
 def _cow_sequential_wave_parts(bundle: dict) -> tuple[int, set[str]]:
     """Return (wave_count, part_ids) when each phase spawns exactly one distinct boss."""
     phases = bundle.get('an6TB4WS')
@@ -1263,7 +1316,15 @@ def _cow_sequential_wave_parts(bundle: dict) -> tuple[int, set[str]]:
 
 
 def _apply_cow_s35_multi_wave(bundle: dict, wave_key: str, row_mid: str | None = None) -> dict:
-    """Synthesize S35 T3/T4/T5 multi-wave phases/spawns/drops from the existing boss roster."""
+    """Synthesize S35 T3/T4/T5 multi-wave phases/spawns/drops from the existing boss roster.
+
+    The GL client resolves each combat phase's group ID directly from `Bi6hVv34`, and both the
+    official phase-1 IDs (1709000173..175) and the synthesized follow-up IDs (1709000176..179)
+    are absent from the JP `F_BATTLE_GROUP_MST` master, so no synthetic ID collides with master
+    rows. The GL mission row still carries the single-wave `8xi6Xvyk=1` and the upstream phase
+    template carries the final-phase `i2ar9yXM=1`; without rewriting both, the client stops after
+    wave 1. Keep every synthesized phase/spawn/drop row aligned with its wave.
+    """
     if not isinstance(bundle, dict):
         return bundle
     targets = _COW_S35_WAVE_MONSTERS.get(str(wave_key))
@@ -1287,6 +1348,7 @@ def _apply_cow_s35_multi_wave(bundle: dict, wave_key: str, row_mid: str | None =
     spawn_tpl = spawns[0] if isinstance(spawns[0], dict) else None
     if not isinstance(phase_tpl, dict) or not isinstance(spawn_tpl, dict):
         return bundle
+    wave_count = len(targets)
     drops = bundle.get('y35YvQjZ')
     drop_tpl = drops[0] if isinstance(drops, list) and drops and isinstance(drops[0], dict) else None
     mid = str(row_mid if row_mid is not None else wave_key)
@@ -1301,6 +1363,7 @@ def _apply_cow_s35_multi_wave(bundle: dict, wave_key: str, row_mid: str | None =
             'gou39JeI': '2',
             '6uIYE15X': gid,
             '2fY1IomW': gid,
+            'i2ar9yXM': '1' if idx == wave_count else '0',
         })
         new_phases.append(ph)
         sp = copy.deepcopy(spawn_tpl)
@@ -1320,12 +1383,20 @@ def _apply_cow_s35_multi_wave(bundle: dict, wave_key: str, row_mid: str | None =
                 'qo3PECw6': mid,
                 '6v7y3QcJ': str(idx),
                 'xqartN26': mon,
+                '6Yc4RkdM': '1',
+                'Z0EN6jSh': '1',
             })
             new_drops.append(dr)
     bundle['an6TB4WS'] = new_phases
     bundle['Bi6hVv34'] = new_spawns
     if drop_tpl is not None:
         bundle['y35YvQjZ'] = new_drops
+    # Align the served mission row's BattleWaves with the synthesized combat waves.
+    mission_rows = bundle.get('1IfDqR4n')
+    if isinstance(mission_rows, list):
+        for row in mission_rows:
+            if isinstance(row, dict) and str(row.get('qo3PECw6') or '') == mid:
+                row['8xi6Xvyk'] = str(wave_count)
     return bundle
 
 
@@ -2023,6 +2094,7 @@ _COW_EFFECT_CATALOG: dict[str, tuple[tuple[str, str], ...]] = {
     'debuff_ally_e0': (('40:3000110:1:1:0', '120:100:2:2'), ('40:3000510:1:1:0&40:3000511:2:1:0', '130:100:3:2'), ('40:3000580:1:1:0&40:3000581:2:1:0', '120:100:2:2'), ('40:3000580:1:1:0&40:3000581:2:1:0', '120:100:3:2')),
     'debuff_self_e0': (('40:3000020:1:1:0&40:3000021:2:1:0', '120:100:2:2'), ('40:3000580:1:1:0&40:3000581:2:1:0', '120:100:2:2'), ('40:3000590:1:1:0&40:3000591:2:1:0', '130:100:3:2'), ('40:5000060:1:1:0', '120:100:3:2')),
     'debuff_single_e0': (('40:3000110:1:1:0', '120:100:2:2'), ('40:3000110:1:1:0', '120:100:3:2'), ('40:3000230:1:1:0', '130:100:2:2'), ('40:3000230:1:1:0&40:3000560:1:1:0&40:3000561:2:1:0', '130:100:2:2')),
+    'drain_all_e0': (('40:5010140:1:2:0&100:2000310:1:1:0&100:2000311:1:9:40&125:2000312:1:7:0', '200:100:2:2'),),
     'drain_self_e0': (('40:3000000:1:1:0&40:3000001:2:1:0', '90:100:2:2'),),
     'magic_all_e0': (('40:2000000:1:1:0', '80:100:2:2'), ('40:2000010:1:2:0', '80:100:2:2'), ('40:2000010:1:2:0', '95:100:2:2'), ('40:2000020:1:2:0', '150:100:2:2')),
     'magic_all_e1': (('40:2000000:1:1:0@40:5028060:2:1:0&40:5028070:1:1:0', '80:100:2:2'), ('40:2000010:1:2:0', '95:100:2:2'), ('40:2000010:1:2:0&40:5001770:2:4:0', '95:100:2:2'), ('40:2000010:1:2:0&40:5001930:2:4:0', '95:100:2:2')),
@@ -2219,6 +2291,16 @@ def _diversify_cow_skill_effects(bundle):
                 '%s_single_e0' % kind,
                 'buff_single_e0',
             ):
+                alt_parts = alt.split('_')
+                alt_target = alt_parts[1] if len(alt_parts) >= 3 else ''
+                # Never rescue a missing pool with a mismatched target: an all-enemy
+                # drain falling back to self/low-target (or vice versa) changes the
+                # battle effect semantics. Single-target drains may still use the
+                # catalog's drain_all_e0 animation pair.
+                if target == 'all' and alt_target != 'all':
+                    continue
+                if target != 'self' and alt_target == 'self':
+                    continue
                 pool = _COW_EFFECT_CATALOG.get(alt)
                 if pool:
                     pool_key = alt
@@ -2318,6 +2400,8 @@ def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
 
         row['7wV3QZ80'] = str(level)
         _ensure_cow_boss_immunities(row)
+
+    _sanitize_cow_donor_part_rows(season, parts)
 
     # S01 Vestige of Morgana weakness correction (fire/light -50%, wind/dark +85%).
     if str(orig_mid or '') in _COW_S1_BOSS_RAW_MIDS or str(new_mid or '') in _COW_S1_BOSS_SERVED_MIDS:

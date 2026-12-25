@@ -2179,7 +2179,10 @@ def install_field_treasures(server):
             _att_mid = str((((_pd.get('exvius_repeat') or {}).get('attempt') or {}).get('mid')) or '') if isinstance(_pd, dict) else ''
             _is_end = req_has_end or (isinstance(spec, dict) and '09HRWXDf' in spec)
             _rid_s = str(reply_id or '')
-            if _rid_s == 'BSq28mwY' and (req_loc in _DRAGON_KING_MID_SET or _att_mid in _DRAGON_KING_MID_SET):
+            _is_me_req = _is_map_event_request(plaintext, req_loc or None)
+            if _is_me_req:
+                pass
+            elif _rid_s == 'BSq28mwY' and (req_loc in _DRAGON_KING_MID_SET or _att_mid in _DRAGON_KING_MID_SET):
                 _req_ctx['dk_resume_mid'] = req_loc or _att_mid
                 _req_ctx['dk_skip_reset'] = True
             elif _rid_s == RESOURCE_LOAD and req_loc in _DRAGON_KING_MID_SET and _prev_resume_mid == req_loc:
@@ -2200,7 +2203,7 @@ def install_field_treasures(server):
             return _finalize_reply(out, reply_id)
         loc, files = _extract_request_loc_and_cpks(plaintext, with_ext=False)
         cat = ft.catalogue()
-        if loc in _DRAGON_KING_MID_SET:
+        if loc in _DRAGON_KING_MID_SET and not _is_map_event_request(plaintext, loc):
             keep = set(dk_treasures) & set(cat)
         else:
             keep = {iid for iid, row in cat.items() if belongs(row, loc, files)}
@@ -2603,7 +2606,8 @@ def install_harvest_points(server):
 
     def serve_with_harvest(spec, plaintext, reply_id=None):
         out = orig_serve(spec, plaintext, reply_id)
-        if reply_id == RESOURCE_LOAD and isinstance(out, dict):
+        if (reply_id == RESOURCE_LOAD and isinstance(out, dict)
+                and not _is_map_event_request(plaintext)):
             rows = harvest_tags_for_request(plaintext)
             if rows:
                 out = dict(out)
@@ -3932,13 +3936,130 @@ def _resolve_assets(rids: list[str], resources: dict) -> tuple[list[dict], list[
     return maps, scenes, common
 
 
-def _map_event_resources(event_id: str) -> list[dict]:
+def _parse_jnw_request(plaintext):
+    """Parse the fields of a `jnw49dUq` resource-load request that distinguish
+    a story map-event load from a colliding exploration mission load."""
+    import json as _json
+    try:
+        if isinstance(plaintext, str) and plaintext.strip():
+            req = _json.JSONDecoder().raw_decode(plaintext.lstrip())[0]
+        else:
+            req = {}
+    except (ValueError, TypeError, AttributeError):
+        req = {}
+    if not isinstance(req, dict):
+        return '', [], ''
+    mid = ''
+    kind_flag = ''
+    rows = req.get('1zTjkp5B')
+    if isinstance(rows, (list, tuple)):
+        row0 = next((r for r in rows if isinstance(r, dict)), None)
+        if row0 is not None:
+            if row0.get('6uIYE15X'):
+                mid = str(row0['6uIYE15X'])
+            kind_flag = str(row0.get('89EvGKHx') or '').strip()
+    if not mid:
+        rows = req.get('jQsE54Iz')
+        if isinstance(rows, (list, tuple)):
+            row0 = next((r for r in rows if isinstance(r, dict)), None)
+            if row0 is not None and row0.get('qo3PECw6'):
+                mid = str(row0['qo3PECw6'])
+    rids = []
+    seen = set()
+    req_rows = req.get('XTz8dp5A')
+    if isinstance(req_rows, (list, tuple)):
+        for row in req_rows:
+            if isinstance(row, dict) and row.get('Nnb20keZ'):
+                rid = str(row['Nnb20keZ']).strip()
+                if rid and rid not in seen:
+                    seen.add(rid)
+                    rids.append(rid)
+    return mid, rids, kind_flag
+
+
+def _is_map_event_request(plaintext, mid=None):
+    """True only for an F_MAP_EVENT_MST load, never for a colliding mission load.
+
+    Map event id 1920101 (chapter 4-12) collides with Dragon King exploration
+    mission 1920101. The request's XTz8dp5A resource ids / 89EvGKHx flag tell
+    them apart even though both use `1zTjkp5B.6uIYE15X = 1920101`.
+    """
+    map_events, _resources = _load_resource_lookup()
+    req_mid, req_rids, kind_flag = _parse_jnw_request(plaintext)
+    req_rid_set = set(req_rids)
+    mid_s = str(mid or req_mid or '')
+    row = map_events.get(mid_s)
+    if not isinstance(row, dict):
+        return False
+    row_rids = {r.strip() for r in str(row.get('q4f9IdMs') or '').split(',') if r.strip()}
+    if req_rid_set & row_rids:
+        return True
+    if kind_flag == '2':
+        from player_state import _load_ndjson
+        mrow = _load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6').get(mid_s) or {}
+        m_rids = {r.strip() for r in str(mrow.get('q4f9IdMs') or '').split(',') if r.strip()}
+        if not (req_rid_set & m_rids):
+            return True
+    return False
+
+
+def _map_event_resources(event_id: str, request_rids=None) -> list[dict]:
     map_events, resources = _load_resource_lookup()
     row = map_events.get(str(event_id))
     if not isinstance(row, dict):
         return []
-    maps, scenes, common = _resolve_assets(str(row.get('q4f9IdMs') or '').split(','), resources)
-    return _build_progress_resources(str(event_id), maps, scenes, common, roundtrip=True)
+    rids = []
+    seen = set()
+
+    def _add_rid(raw):
+        rid = str(raw or '').strip()
+        if rid and rid not in seen:
+            seen.add(rid)
+            rids.append(rid)
+
+    for tok in str(row.get('q4f9IdMs') or '').split(','):
+        _add_rid(tok)
+    if request_rids is not None:
+        from player_state import _load_ndjson
+        dungeons = _load_ndjson('F_DUNGEON_MST.ndjson', 'U9iHsau3')
+        drow = dungeons.get(str(row.get('6uIYE15X') or '')) or {}
+        for tok in str(drow.get('q4f9IdMs') or '').split(','):
+            _add_rid(tok)
+    if request_rids is not None:
+        for tok in request_rids:
+            _add_rid(tok)
+    maps, scenes, common = _resolve_assets(rids, resources)
+    if request_rids is None or len(scenes) >= 2:
+        return _build_progress_resources(str(event_id), maps, scenes, common, roundtrip=True)
+    groups = []
+    if scenes:
+        for idx, scene in enumerate(scenes):
+            stem = _cpk_stem(scene)
+            base = None
+            for m in maps:
+                mstem = _cpk_stem(m)
+                if (len(stem) >= 3 and len(mstem) >= 3 and stem.isdecimal()
+                        and mstem.isdecimal() and mstem[:-2] == stem[:-2]):
+                    base = m
+                    break
+            if base is None and maps:
+                base = maps[idx] if idx < len(maps) else maps[0]
+            groups.append(([base] if base else []) + [scene] + common)
+    elif maps:
+        groups = [[m] + common for m in maps]
+    elif common:
+        groups = [list(common)]
+    return [
+        {
+            '6uIYE15X': str(event_id),
+            '0G7J2vfD': str(progress),
+            'dX0SkK3j': str(res.get('dX0SkK3j') or ''),
+            'pJ56sAEo': res.get('pJ56sAEo') or '',
+        }
+        for progress, group in enumerate(groups)
+        for res in group
+        if res.get('pJ56sAEo')
+    ]
 
 
 def _mission_multi_scene_resources(mission_id: str) -> tuple[list[dict], bool]:
@@ -4156,6 +4277,25 @@ def install_map_event_resources(server):
         if _jp_row is not None and str(_jp_row.get('U9iHsau3') or '') in _JP_HIDDEN_DUNGEON_IDS:
             out = dict(out)
             out['1IfDqR4n'] = []
+            return out
+        plaintext = kwargs.get('plaintext') if 'plaintext' in kwargs else (args[1] if len(args) > 1 else None)
+        if _is_map_event_request(plaintext, mid):
+            _req_mid, _req_rids, _flag = _parse_jnw_request(plaintext)
+            rows = _map_event_resources(str(mid), request_rids=_req_rids)
+            out = dict(out)
+            if rows:
+                out['1IfDqR4n'] = rows
+            # A story map event must never inherit exploration battle/encounter,
+            # harvest, treasure or scenario-drop tags from a colliding mission
+            # bundle (e.g. Dragon King 1920101). Match the normal story event
+            # carrier shape: encounter groups present but empty.
+            import battle_content as _bc
+            for _tag in getattr(_bc, 'ENCOUNTER_GROUPS', ()):
+                if _tag != '1IfDqR4n':
+                    out[_tag] = []
+            for _tag in ('JR7jZci2', '6v0LPiRe', 'vM21k0do', 'pDFgB3i0',
+                         'BJ6A0KTt', '7KCkJd1E'):
+                out.pop(_tag, None)
             return out
         has_real_res = any(isinstance(r, dict) and r.get('pJ56sAEo') for r in (out.get('1IfDqR4n') or ()))
         rows = _map_event_resources(str(mid)) if not has_real_res else []
@@ -4375,6 +4515,16 @@ def _is_esper_boss(row):
 
 _PARTS_DROPS = None
 
+# MA-X Maniple (406121000..406121003) parts carry no drop row in the shipped
+# table even though the higher tiers drop the Maniple victory token
+# (20:235055100, マニプルス討伐の証) -- NOT 20:260000260.
+_PART_DROP_OVERRIDES = {
+    '406121000': '20:235055100:1:100',
+    '406121001': '20:235055100:1:100',
+    '406121002': '20:235055100:1:100',
+    '406121003': '20:235055100:1:100',
+}
+
 
 def _monster_parts_drops():
     global _PARTS_DROPS
@@ -4413,6 +4563,13 @@ def _monster_parts_drops():
                         valid.append(':'.join(parts[:4]))
                 if valid:
                     drops[(c[idx_mon].strip(), c[idx_parts].strip() or '1')] = tuple(valid)
+        for mon_id, drop_csv in _PART_DROP_OVERRIDES.items():
+            cur = list(drops.get((mon_id, '1')) or ())
+            for tok in drop_csv.split(','):
+                tok = tok.strip()
+                if tok and tok not in cur:
+                    cur.append(tok)
+            drops[(mon_id, '1')] = tuple(cur)
         _PARTS_DROPS = drops
     return _PARTS_DROPS
 
@@ -4712,13 +4869,14 @@ def install_encount(server):
     def reply_pipeline(spec, *args, **kwargs):
         out = inner(spec, *args, **kwargs)
         reply_id = kwargs.get('reply_id') if 'reply_id' in kwargs else (args[0] if args else None)
+        plaintext = kwargs.get('plaintext') if 'plaintext' in kwargs else (args[1] if len(args) > 1 else None)
         mid = kwargs.get('mid')
         if not mid:
-            plaintext = kwargs.get('plaintext') if 'plaintext' in kwargs else (args[1] if len(args) > 1 else None)
             from ffbe_battle import mission_id_from
             mid = mission_id_from(plaintext)
         mid_s = str(mid or '')
-        if (reply_id == 'jnw49dUq' and mid_s and isinstance(out, dict)
+        _is_me_req = _is_map_event_request(plaintext, mid_s or None)
+        if (reply_id == 'jnw49dUq' and mid_s and not _is_me_req and isinstance(out, dict)
                 and isinstance(out.get('Bi6hVv34'), list)):
             try:
                 rows = encount_rows(mid_s, out)
@@ -4728,7 +4886,8 @@ def install_encount(server):
                     print('JP compat: encounters for %s: %d groups x %d fields (%d rows)' % (mid_s, n_groups, len(ENCOUNT_FIELDS), len(rows)), flush=True)
             except Exception as e:
                 print('JP compat: encounters failed %r' % (e,), flush=True)
-        if reply_id in ('jnw49dUq', '29JRaDbd', 'BSq28mwY') and mid_s in _DRAGON_KING_MID_SET and isinstance(out, dict):
+        if (reply_id in ('jnw49dUq', '29JRaDbd', 'BSq28mwY') and mid_s in _DRAGON_KING_MID_SET
+                and not _is_me_req and isinstance(out, dict)):
             existing = list(out.get('JR7jZci2') or []) if isinstance(out.get('JR7jZci2'), list) else []
             seen = {
                 (str(r.get('ja07xgLF') or ''), str(r.get('2fY1IomW') or ''))
@@ -5063,6 +5222,29 @@ def install_shop(server):
                 kept_offers[pid] = {'detail': did, 'rewards': sc.parse(row['reward']), 'cost': (kind, str(currency)),
                                     'price': int(row['price']), 'limit': limit,
                                     'monthly': shop['reset_months'] or False}
+        # P2-11: fragment-select ticket (20:106213510) is also sold in the
+        # always-on gil shop (kind-30 currency shop from jp_shops) so the
+        # ticket supply is not limited to the weekly login grant.
+        for _s_idx, _shop in enumerate(jp_shops['shops']):
+            _kind, _cur = _shop['currency']
+            if int(_kind) == 30:
+                _gil_did = str(851000000 + _s_idx)
+                if not any(str(_p.get('3X1gLufw')) == _gil_did
+                           and str(_p.get('P4puB2ch') or '').startswith('20:106213510:')
+                           for _p in add_p):
+                    _ticket_pid = '953213510'
+                    add_p.append({'jPV7Xc4N': _ticket_pid, '3X1gLufw': _gil_did,
+                                  'P4puB2ch': '20:106213510:1',
+                                  'e4mG8jTc': '50000', 'uYcL8IQ1': '-1',
+                                  'Z0EN6jSh': '0', '6uvHX2JG': '',
+                                  'VjJQ51uG': sc.START, 'm8ivD4NX': sc.END,
+                                  'fbcj5Aq9': '', 'JasF1S3u': ''})
+                    kept_offers[_ticket_pid] = {
+                        'detail': _gil_did, 'rewards': sc.parse('20:106213510:1'),
+                        'cost': (30, '0'), 'price': 50000,
+                        'limit': 2147483647, 'monthly': False}
+                break
+
         all_d = add_d + kept_details + gl_perm_d
         all_p = add_p + kept_products + gl_perm_p
 
@@ -5289,6 +5471,12 @@ def install_shop(server):
                 key=lambda d: cow_rank.get(str(d.get('3X1gLufw') or ''), 999),
             )
         )
+        # P2-12 (measured): ShopUseRequest (73SD2aMR) is the orb-recharge
+        # request keyed by gdR2tJI9 (F_SHOP_MST id) -- it never reads
+        # Z0EN6jSh/jPV7Xc4N/3X1gLufw. Special-shop purchases key on
+        # jPV7Xc4N (product id). Z0EN6jSh is therefore only a display sort
+        # key: keep the stable enumeration renumber below, which guarantees
+        # a globally unique, gap-free order within each list.
         for n, d in enumerate(all_d):
             d['Z0EN6jSh'] = str(n + 1)
         for n, p in enumerate(all_p):
@@ -5444,7 +5632,7 @@ def install_shop(server):
             if '\u3000' in title or '메모리 플래그먼트' in title:
                 d = dict(d)
                 d['6uvHX2JG'] = title.replace('\u3000', ' ').replace('메모리 플래그먼트', '메모리 프래그먼트')
-            kept_d.append(d)
+            kept_d.append(dict(d))
 
         kept_dids = {str(d.get('3X1gLufw') or '') for d in kept_d}
         kept_p = []
@@ -5454,7 +5642,7 @@ def install_shop(server):
                 continue
             if did == owned_did and str(p.get('jPV7Xc4N')) not in owned_pids:
                 continue
-            kept_p.append(p)
+            kept_p.append(dict(p))
         kept_pids = {str(p.get('jPV7Xc4N')) for p in kept_p}
         kept_c = [c for c in counts if str(c.get('jPV7Xc4N')) in kept_pids]
         # Restored limits: a save that bought past the original limit during the
@@ -5474,6 +5662,14 @@ def install_shop(server):
             if bought > limit:
                 kept_c[index] = dict(c, Q8GLK1pz=str(limit))
 
+        def _stable_pos(item, key):
+            try:
+                return (0, int(str(item.get(key) or '0')))
+            except (TypeError, ValueError):
+                return (1, 0)
+
+        kept_d.sort(key=lambda d: (_stable_pos(d, 'Z0EN6jSh'), str(d.get('3X1gLufw') or '')))
+        kept_p.sort(key=lambda p: (_stable_pos(p, 'Z0EN6jSh'), str(p.get('jPV7Xc4N') or '')))
         for n, d in enumerate(kept_d):
             d['Z0EN6jSh'] = str(n + 1)
         for n, p in enumerate(kept_p):
@@ -7190,8 +7386,32 @@ def _jp_pad_parade_decks(inner):
     import copy
 
     def special_party(self, kind):
+        # P0-3: upstream special_party() deepcopies ALL main decks 0-4 when '8'
+        # is first created (player_state.py:4764-4774). Detect that first-create
+        # BEFORE calling inner, so the fresh copy can be de-duplicated below.
+        existed = str(kind) == '8' and '8' in (
+            (getattr(self, 'data', {}) or {}).get('party', {}).get('special') or {})
         party = inner(self, kind)
         if str(kind) == '8' and isinstance(party, dict):
+            if not existed:
+                # Brand-new special party: keep only deck id 0 (or the active
+                # deck) populated; clear members of every other deck (1..15)
+                # so a new save never inherits clones of the main party.
+                active_id = str(party.get('active_deck', 0))
+                _main_by_id = {str(_d.get('id')): _d for _d in
+                               (self.data.get('party') or {}).get('decks') or []
+                               if isinstance(_d, dict)}
+                for _d in party.get('decks') or []:
+                    if not isinstance(_d, dict):
+                        continue
+                    if str(_d.get('id')) in ('0', active_id):
+                        # Inner wrappers may have emptied every deck on
+                        # first create; restore the kept deck from main.
+                        _src = _main_by_id.get(str(_d.get('id')))
+                        if _src is not None:
+                            _d['members'] = copy.deepcopy(_src.get('members') or [])
+                    else:
+                        _d['members'] = []
             decks = party.setdefault('decks', [])
             have = {str(d.get('id')) for d in decks if isinstance(d, dict)}
             main = {str(d.get('id')): d for d in (self.data.get('party') or {}).get('decks') or []}
@@ -7200,9 +7420,13 @@ def _jp_pad_parade_decks(inner):
             for i in range(JP_PARADE_DECKS):
                 if str(i) in have:
                     continue
-                src = main.get(str(i)) or base
+                # Keep only the initial active deck populated. Padding every
+                # missing preset with a deepcopy of the main party duplicated
+                # units already shown in the CoW deck 16 and in other decks.
+                members = (copy.deepcopy(base.get('members') or [])
+                           if not have and i == 0 else [])
                 decks.append({'id': i, 'name': 'Party %d' % (i + 1),
-                              'members': copy.deepcopy(src.get('members') or [])})
+                              'members': members})
                 added += 1
             if added:
                 decks.sort(key=lambda d: int(d.get('id', 0)))
@@ -7286,6 +7510,23 @@ def _jp_extra_raid_index():
             counterpart_id = JP_RAID_COUNTERPARTS.get(area)
             base_ev = _JP_RAID_BASE(dungeon_id=counterpart_id) if (counterpart_id and _JP_RAID_BASE) else None
             milestones = copy.deepcopy(base_ev.get('personal_milestones') or []) if base_ev else []
+            if not milestones:
+                # P2-10: JP-only raid with no GL counterpart -> safe default
+                # personal milestones. Only rewards passing the JP master
+                # check (_jp_raid_has_reward, i.e. JP-valid ids that also
+                # survive _jp_raid_event pruning) are used, and each
+                # milestone id lives in an event-scoped namespace so ids
+                # can never collide across raid events.
+                _coin = {'kind': 20, 'id': COMMON_RAID_COIN_ID, 'count': 10}
+                if _jp_raid_has_reward(_coin):
+                    _pts = sorted({int(v) for v in _jp_raid_mission_points(mids).values()})
+                    milestones = [{
+                        'id': 'jp-extra-%s-%d' % (area, _p),
+                        'milestone_id': 'jp-extra-%s-%d' % (area, _p),
+                        'points': _p,
+                        'label': 'Raid %s: %d points' % (area, _p),
+                        'rewards': [dict(_coin)],
+                    } for _p in _pts]
             ev = {
                 'event_id': area,
                 'dungeon_id': did,
@@ -8717,6 +8958,9 @@ def _note_chronicle_condition75_unjudgeable(player, mid, plaintext):
     return unjudgeable
 
 
+_WELCOME_TRIAL_FRAG_DROP = '20:105009100:5:100,20:105009200:5:100,20:105009300:5:100,20:105009400:5:100,20:105009500:5:100,20:105009600:5:100,20:105009700:5:100,20:105009800:5:100'
+_WELCOME_TRIAL_EX_MISSIONS = ('9120103', '9120203', '9120403', '9120503', '9120603')
+
 _SPECIAL_ENHANCE_DROPS = {
     '8180101': '10:904000101:1:100',
     '8180105': '20:106200100:5:100',
@@ -8740,6 +8984,11 @@ _SPECIAL_ENHANCE_DROPS = {
     '21010104': '20:360005400:20:100',
     '21010202': '20:360005400:20:100',
     **{f'71601{i:02d}': '10:900010401:2:100,10:900010501:1:100' for i in range(1, 14)},
+    '9120103': _WELCOME_TRIAL_FRAG_DROP,
+    '9120203': _WELCOME_TRIAL_FRAG_DROP,
+    '9120403': _WELCOME_TRIAL_FRAG_DROP,
+    '9120503': _WELCOME_TRIAL_FRAG_DROP,
+    '9120603': _WELCOME_TRIAL_FRAG_DROP,
 }
 
 _APPEND_ENHANCE_DROPS = {
@@ -8763,6 +9012,11 @@ _APPEND_ENHANCE_DROPS = {
         )
         for st in (2, 4, 6, 8)
     },
+    '9120103': _WELCOME_TRIAL_FRAG_DROP,
+    '9120203': _WELCOME_TRIAL_FRAG_DROP,
+    '9120403': _WELCOME_TRIAL_FRAG_DROP,
+    '9120503': _WELCOME_TRIAL_FRAG_DROP,
+    '9120603': _WELCOME_TRIAL_FRAG_DROP,
 }
 
 _ALL_8_MAGICITE_IDS = (
@@ -8968,6 +9222,44 @@ def install_dungeon_key_drops(server):
             )
         return len(rows) - 1
 
+    def _apply_part_drop_overrides(spec):
+        if not isinstance(spec, dict):
+            return spec
+        parts = spec.get('bV34YIJQ')
+        if not isinstance(parts, list) or not parts:
+            return spec
+        mon_ids = {
+            str(p.get('xqartN26') or '').strip()
+            for p in parts if isinstance(p, dict)
+        }
+        tokens = []
+        for mon_id in sorted(mon_ids & set(_PART_DROP_OVERRIDES)):
+            for tok in _PART_DROP_OVERRIDES[mon_id].split(','):
+                tok = tok.strip()
+                if tok and tok not in tokens:
+                    tokens.append(tok)
+        if not tokens:
+            return spec
+        rows = spec.get('y35YvQjZ')
+        if not isinstance(rows, list) or not rows:
+            return spec
+        spec = dict(spec)
+        new_rows = [dict(r) if isinstance(r, dict) else r for r in rows]
+        target_idx = _last_wave_idx(new_rows)
+        if not isinstance(new_rows[target_idx], dict):
+            return spec
+        cur = str(new_rows[target_idx].get('9BetM2Ds') or '').strip()
+        have = {
+            ':'.join(t.strip().split(':')[:2])
+            for t in cur.split(',') if t.strip()
+        }
+        extra = [t for t in tokens if ':'.join(t.split(':')[:2]) not in have]
+        if extra:
+            new_rows[target_idx]['9BetM2Ds'] = (
+                (cur + ',' if cur else '') + ','.join(extra))
+            spec['y35YvQjZ'] = new_rows
+        return spec
+
     def roll_drops(spec, mid=None, is_battle_bundle=False):
         if isinstance(spec, dict):
             rows = spec.get('y35YvQjZ')
@@ -9088,6 +9380,7 @@ def install_dungeon_key_drops(server):
                                 cur = str(chronicle_rows[target_idx].get('9BetM2Ds') or '').strip()
                                 chronicle_rows[target_idx]['9BetM2Ds'] = (cur + ',' if cur else '') + chronicle_drop
                                 spec['y35YvQjZ'] = chronicle_rows
+        spec = _apply_part_drop_overrides(spec)
         return orig_roll_drops(spec, mid=mid, is_battle_bundle=is_battle_bundle)
 
     roll_drops._jp_key_drops_wrapped = True
@@ -9279,6 +9572,105 @@ _DOOR_UNIT_IDS = frozenset({
 })
 
 
+_MISSION_1X4_FALLBACK = {'9630703': '60:1000000507:1'}
+
+
+def _mission_1x4_raw(mid):
+    """First-clear reward string (`1x4bG2J8`) for a mission.
+
+    P1-7: the JP master row for 9630703 does carry
+    `1x4bG2J8='60:1000000507:1'` (verified in F_MISSION_MST.ndjson), so the
+    master is authoritative. Only when the master lookup comes up empty do
+    we fall back: first any `1x4bG2J8` recorded for the mission in
+    event_encounters.json, then the authored 9630703 fallback above.
+    """
+    from player_state import _load_ndjson
+    mid_str = str(mid or '')
+    row = _load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6').get(mid_str) or {}
+    raw = str(row.get('1x4bG2J8') or '').strip()
+    if raw:
+        return raw
+    try:
+        import json as _json, os as _os
+        _path = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
+                              'event_encounters.json')
+        with open(_path, encoding='utf-8') as _fh:
+            _data = _json.load(_fh)
+
+        def _find(obj):
+            if isinstance(obj, dict):
+                if str(obj.get('qo3PECw6') or '') == mid_str and obj.get('1x4bG2J8'):
+                    return str(obj['1x4bG2J8'])
+                for _v in obj.values():
+                    _hit = _find(_v)
+                    if _hit:
+                        return _hit
+            elif isinstance(obj, list):
+                for _v in obj:
+                    _hit = _find(_v)
+                    if _hit:
+                        return _hit
+            return ''
+
+        raw = _find(_data)
+    except Exception:  # noqa: BLE001 - fallback chain must never break a clear
+        raw = ''
+    return raw or _MISSION_1X4_FALLBACK.get(mid_str, '')
+
+
+def _backfill_empress_recipe(player):
+    """P1-7 one-shot idempotent backfill of the 9630703 recipe book.
+
+    Grants `60:1000000507:1` exactly once when the player has cleared
+    9630703, does not yet own book 1000000507, and has no 9630703 claim
+    recorded. Returns True only on the granting call; re-runs grant 0.
+    """
+    if player is None or not isinstance(getattr(player, 'data', None), dict):
+        return False
+    data = player.data
+    cleared = {str(m) for m in ((data.get('progress') or {}).get('cleared_missions') or ())}
+    if '9630703' not in cleared:
+        return False
+    _craft = data.get('exvius_craft') if isinstance(data.get('exvius_craft'), dict) else {}
+    books = _craft.get('books') if isinstance(_craft.get('books'), dict) else {}
+    if not isinstance(books, dict):
+        books = {}
+    if books.get('1000000507') or books.get(1000000507):
+        return False
+    claims = data.get('exvius_mission_1x4_claims')
+    if not isinstance(claims, list):
+        claims = data['exvius_mission_1x4_claims'] = []
+    if any(str(c) == '9630703' or str(c).startswith('9630703:') for c in claims):
+        return False
+    raw = _mission_1x4_raw('9630703')
+    if not raw:
+        return False
+    import exvius_repeat as _er
+    try:
+        parsed = _er.parse_rewards(raw.split(',')[0])
+    except Exception:  # noqa: BLE001
+        return False
+    if not parsed:
+        return False
+    row = parsed[0]
+    try:
+        if not isinstance(row, dict) or int(row.get('kind', 0)) != 60 or str(row.get('id')) != '1000000507':
+            return False
+    except (TypeError, ValueError):
+        return False
+    if not player._can_credit(row):
+        _mail_orphan_reward(player, row)
+        claims.append('9630703:0')
+        player.dirty = True
+        return False
+    granted = player._grant_items([row])
+    if not granted:
+        return False
+    claims.append('9630703:0')
+    player.dirty = True
+    return True
+
+
 def _credit_mission_clear_1x4(player, mid, spec):
     import copy as _copy
     import exvius_repeat as er
@@ -9289,8 +9681,7 @@ def _credit_mission_clear_1x4(player, mid, spec):
     mid_str = str(mid or '')
     if not mid_str:
         return spec
-    mrow = _load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6').get(mid_str)
-    raw = str((mrow or {}).get('1x4bG2J8') or '').strip()
+    raw = _mission_1x4_raw(mid_str)
     if not raw:
         return spec
 
@@ -9371,6 +9762,23 @@ def _credit_mission_clear_1x4(player, mid, spec):
     return out
 
 
+def _mission_party_master_ids(player, mid):
+    ids = []
+    try:
+        roster_by_id = {
+            str(u.get('instance_id')): u
+            for u in (player.data.get('roster') or [])
+            if isinstance(u, dict) and u.get('instance_id') is not None
+        }
+        for iid in player.party_instance_ids(str(mid)) or ():
+            u = roster_by_id.get(str(iid))
+            if u and u.get('master_id'):
+                ids.append(str(u['master_id']))
+    except Exception:
+        return []
+    return ids
+
+
 def install_challenge_item_sync(server):
     import exvius_repeat as er
     import ffbe_pipeline as pl
@@ -9397,17 +9805,27 @@ def install_challenge_item_sync(server):
             except Exception as exc:
                 print('JP compat: chronicle backfill skipped (%r)' % (exc,), flush=True)
             attempt_after = (player.data.get('exvius_repeat') or {}).get('attempt') or {}
-            if (getattr(player, 'mode', '') != 'frozen'
-                    and RESULT_TAG in out
-                    and mid
-                    and attempt_before.get('mid') == str(mid)
-                    and attempt_before.get('status') == 'pending'
-                    and attempt_after.get('mid') == str(mid)
-                    and attempt_after.get('status') == 'completed'
-                    and attempt_after.get('cleared') is True
-                    and not attempt_after.get('mission_1x4_paid')):
+            completed_clear = (
+                getattr(player, 'mode', '') != 'frozen'
+                and RESULT_TAG in out
+                and mid
+                and attempt_before.get('mid') == str(mid)
+                and attempt_before.get('status') == 'pending'
+                and attempt_after.get('mid') == str(mid)
+                and attempt_after.get('status') == 'completed'
+                and attempt_after.get('cleared') is True
+            )
+            if completed_clear and not attempt_after.get('mission_1x4_paid'):
                 attempt_after['mission_1x4_paid'] = True
                 out = _credit_mission_clear_1x4(player, mid, out)
+            if (completed_clear
+                    and _usc_tiers_for_mission(str(mid))
+                    and not attempt_after.get('v021_usc_paid')):
+                party_ids = _mission_party_master_ids(player, mid)
+                out = process_v021_mission_clear(
+                    player, str(mid), out, party_unit_ids=party_ids or None)
+                attempt_after['v021_usc_paid'] = True
+                attempt_after['v021_gl_paid'] = True
             if '0dNXQa3R' not in out:
                 after_items = player.item_rows()
                 if after_items != before_items:
@@ -11324,8 +11742,8 @@ def install_v021_gl_events(server):
                     and attempt_after.get('status') == 'completed'
                     and attempt_after.get('cleared') is True
                     and not attempt_after.get('v021_gl_paid')):
-                attempt_after['v021_gl_paid'] = True
                 out = process_v021_mission_clear(player, str(mid), out)
+                attempt_after['v021_gl_paid'] = True
         return out
 
     repeat_challenge_rewards_v021._jp_v021_gl_wrapped = True
@@ -11374,6 +11792,261 @@ def _next_unique_vc_id(occupied) -> str:
     return str(cand)
 
 
+_VC_METAL_CARD_ID = '900020101'
+_VC_COMPACT_GIL_PER_CARD = 10000
+
+
+def _vc_protected_uids(player, cards):
+    """Instance ids that must never be consumed as VC material (P2-11)."""
+    protected = set()
+    data = getattr(player, 'data', {}) or {}
+
+    def _add(value):
+        if value is None or isinstance(value, bool):
+            return
+        text = str(value).strip()
+        if not text:
+            return
+        for _tok in text.replace('@', ',').split(','):
+            _tok = _tok.strip()
+            if not _tok or _tok == '0':
+                continue
+            protected.add(_tok)
+            _last = _tok.split('-')[-1].strip()
+            if _last and _last != '0':
+                protected.add(_last)
+
+    def _collect(obj):
+        if isinstance(obj, dict):
+            for _v in obj.values():
+                _collect(_v)
+        elif isinstance(obj, (list, tuple)):
+            for _v in obj:
+                _collect(_v)
+        elif isinstance(obj, (str, int, float)):
+            _add(obj)
+
+    for _u in data.get('roster') or ():
+        if isinstance(_u, dict):
+            _add(_u.get('vision_card'))
+            _add(_u.get('shift_vision_card'))
+    _party = data.get('party') or {}
+    _parties = [_party] + list((_party.get('special') or {}).values())
+    for _p in _parties:
+        if isinstance(_p, dict):
+            _collect(_p.get('deck_equips'))
+    for _key in ('favourite_equips', 'favorite_equips', 'favourite_equip',
+                 'favorite_equip', 'equip_presets', 'presets'):
+        if _key in data:
+            _collect(data.get(_key))
+    if isinstance(data.get('profile'), dict):
+        _add(data.get('profile').get('decorate_home_vc_id'))
+        _collect(data.get('profile').get('decorate_home_vc_id'))
+    for _c in cards:
+        if _c.get('favourite'):
+            _add(_c.get('user_vc_id'))
+        if (_vc_safe_int(_c.get('level'), 1) or 1) > 1 or (_vc_safe_int(_c.get('exp'), 0) or 0) > 0 \
+                or (_vc_safe_int(_c.get('total_exp'), 0) or 0) > 0:
+            _add(_c.get('user_vc_id'))
+        if str(_c.get('vc_id') or '') == _VC_METAL_CARD_ID:
+            _add(_c.get('user_vc_id'))
+    return protected
+
+
+def _auto_compact_vision_cards(player):
+    """P2-11: auto-synthesise duplicate VCs into their base, then 10:1 compact.
+
+    Stage 1 feeds unprotected Lv1 duplicates into a same-vc_id base that is
+    below its level cap (stopping the moment the cap is hit). Stage 2 turns
+    each remaining group of 10 unprotected Lv1 duplicates into one metal
+    cactus card (900020101) plus 10,000 gil per consumed card; remainders
+    of 1-9 are always kept. One copy per vc_id is always preserved. Any
+    invariant violation (duplicate/missing user_vc_id, missing vc_id) or
+    exception aborts with a full rollback of cards and gil.
+    """
+    _zero = {'synthesized': 0, 'gained_exp': 0, 'compressed': 0,
+             'metal_cards': 0, 'gil': 0, 'consumed': 0}
+    if player is None or not isinstance(getattr(player, 'data', None), dict):
+        return dict(_zero)
+    import copy as _copy
+    _cards_was_none = player.data.get('vision_cards') is None
+    cards_before = _copy.deepcopy(player.data.get('vision_cards') or [])
+    currencies_before = _copy.deepcopy(getattr(player, 'currencies', {}) or {})
+    dirty_before = getattr(player, 'dirty', False)
+    had_qp = 'quest_progress' in player.data
+    qp_before = _copy.deepcopy(player.data.get('quest_progress'))
+    try:
+        cards = player.data.setdefault('vision_cards', [])
+        seen = set()
+        for _c in cards:
+            _uid = str(_c.get('user_vc_id') or '').strip() if isinstance(_c, dict) else ''
+            _vid = str(_c.get('vc_id') or '').strip() if isinstance(_c, dict) else ''
+            if not _uid or not _vid or _uid in seen:
+                return dict(_zero)
+            seen.add(_uid)
+        if not cards:
+            return dict(_zero)
+        protected = _vc_protected_uids(player, cards)
+        by_vc = {}
+        for _c in cards:
+            by_vc.setdefault(str(_c['vc_id']).strip(), []).append(_c)
+        keepers = {}
+        for _vid, _group in by_vc.items():
+            _keeper = next((c for c in _group
+                            if str(c.get('user_vc_id') or '').strip() in protected), _group[0])
+            keepers[_vid] = _keeper
+
+        def _is_dup_material(_c):
+            return (str(_c.get('user_vc_id') or '').strip() not in protected
+                    and str(_c.get('user_vc_id') or '').strip() not in consumed_set
+                    and _c is not keepers.get(str(_c.get('vc_id')).strip())
+                    and str(_c.get('vc_id') or '').strip() != _VC_METAL_CARD_ID
+                    and (_vc_safe_int(_c.get('level'), 1) or 1) == 1
+                    and not (_vc_safe_int(_c.get('exp'), 0) or 0)
+                    and not (_vc_safe_int(_c.get('total_exp'), 0) or 0))
+
+        consumed_set: set = set()
+        consumed_uids = consumed_set
+        synthesized = gained = 0
+        # Stage 1: repeated synthesis into a below-cap same-vc_id base.
+        try:
+            import exvius_actions_shops as _sh
+            _master = _sh._table('F_VISION_CARD_MST', '5giCMUd2')
+            _rate = _sh._int(_sh._define('DIFF_VISION_CARD_SERIES_MIX_EXP_RATE'))
+        except Exception:  # noqa: BLE001 - stage 2 still applies without masters
+            _sh = _master = None
+            _rate = 0
+        if _sh is not None:
+            for _vid, _base in keepers.items():
+                _bmaster = _master.get(str(_vid))
+                if _bmaster is None:
+                    continue
+                try:
+                    _cap, _level, _exp, _total, _pattern = _sh._card_progress(_base, _bmaster)
+                except Exception:  # noqa: BLE001
+                    continue
+                if _level >= _cap:
+                    continue
+                for _mat in list(by_vc.get(_vid) or ()):
+                    if _level >= _cap:
+                        break
+                    if not _is_dup_material(_mat):
+                        continue
+                    _mmaster = _master.get(str(_mat['vc_id']))
+                    if _mmaster is None:
+                        continue
+                    try:
+                        _, _mlevel, _, _mtotal, _ = _sh._card_progress(_mat, _mmaster)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    _rarity = _sh._int(_mmaster['9fW0TePj'])
+                    _value = _mtotal + _sh._int(_mmaster['N85uJT1d']) + (
+                        _sh.CARD_RARITY_EXP[_rarity]
+                        if _rarity < len(_sh.CARD_RARITY_EXP) else 0)
+                    if _mmaster['efb6J8AZ'] != _bmaster['efb6J8AZ'] and _mmaster['2odVXyT8'] != '1':
+                        _value = _value * _rate // 1000
+                    _exp += _value
+                    gained += _value
+                    while _level < _cap and _exp >= _pattern[_level + 1]:
+                        _level += 1
+                        _exp -= _pattern[_level]
+                    if _level >= _cap:
+                        _exp = 0
+                    _base.update(level=_level, exp=_exp,
+                                 total_exp=sum(_pattern[_l] for _l in range(2, _level + 1)) + _exp)
+                    consumed_set.add(str(_mat.get('user_vc_id') or '').strip())
+                    synthesized += 1
+        # Stage 2: 10:1 compression of the remaining duplicates.
+        compressed = metal = gil_gain = 0
+        occupied = {str(c.get('user_vc_id') or '').strip() for c in cards}
+        import time as _time_stage2
+        _nums = [int(k) for k in occupied if str(k).isdigit()]
+        next_num = max(_nums + [int(_time_stage2.time() * 1000)]) + 1
+        _new_metal_cards = []
+        for _vid, _group in list(by_vc.items()):
+            _dups = [c for c in _group if _is_dup_material(c)]
+            _take = (len(_dups) // 10) * 10
+            _used = _dups[:_take]
+            if not _used:
+                continue
+            for _mat in _used:
+                consumed_set.add(str(_mat.get('user_vc_id') or '').strip())
+            compressed += len(_used)
+            gil_gain += len(_used) * _VC_COMPACT_GIL_PER_CARD
+            for _ in range(len(_used) // 10):
+                while str(next_num) in occupied:
+                    next_num += 1
+                _key = str(next_num)
+                next_num += 1
+                occupied.add(_key)
+                _new_metal_cards.append({'user_vc_id': _key, 'vc_id': _VC_METAL_CARD_ID,
+                                         'level': 1, 'exp': 0, 'total_exp': 0})
+                metal += 1
+        cards[:] = [c for c in cards if str(c.get('user_vc_id') or '').strip() not in consumed_set]
+        cards.extend(_new_metal_cards)
+        if gil_gain:
+            if hasattr(player, 'add_currency'):
+                player.add_currency('gil', gil_gain)
+            else:
+                _cur = getattr(player, 'currencies', None)
+                if not isinstance(_cur, dict):
+                    _cur = {}
+                    try:
+                        player.currencies = _cur
+                    except Exception:  # noqa: BLE001
+                        pass
+                _cur['gil'] = int(_cur.get('gil', 0) or 0) + gil_gain
+        if consumed_set or metal:
+            player.dirty = True
+        return {'synthesized': synthesized, 'gained_exp': gained,
+                'compressed': compressed, 'metal_cards': metal,
+                'gil': gil_gain, 'consumed': len(consumed_set)}
+    except Exception:  # noqa: BLE001 - atomic rollback: never break the unit exchange
+        try:
+            player.data['vision_cards'] = None if _cards_was_none else cards_before
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            _cur = getattr(player, 'currencies', None)
+            if isinstance(_cur, dict):
+                _cur.clear()
+                _cur.update(currencies_before)
+            else:
+                player.currencies = _copy.deepcopy(currencies_before)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            if had_qp:
+                player.data['quest_progress'] = qp_before
+            else:
+                player.data.pop('quest_progress', None)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            player.dirty = dirty_before
+        except Exception:  # noqa: BLE001
+            pass
+        return dict(_zero)
+
+
+def _log_vc_compact(reply_id, res):
+    if not isinstance(res, dict):
+        return
+    if not (res.get('synthesized') or res.get('compressed')
+            or res.get('metal_cards') or res.get('gil')):
+        return
+    try:
+        print('EXVKR_VC_COMPACT reply_id=%s fused=%s compacted=%s metals=%s gil=%s' % (
+            reply_id,
+            res.get('synthesized', 0),
+            res.get('compressed', 0),
+            res.get('metal_cards', 0),
+            res.get('gil', 0),
+        ), flush=True)
+    except Exception:  # noqa: BLE001 - log output must never break a reply
+        pass
+
+
 def install_vision_card_live_sync(server=None):
     import sys
     import capture_server as cs
@@ -11381,6 +12054,15 @@ def install_vision_card_live_sync(server=None):
     import ffbe_pipeline as pl
     import ffbe_player as fp
     import player_state as ps
+
+    def _safe_full_vc_rows(player):
+        if player is None:
+            return None
+        try:
+            rows = player.vision_card_rows()
+        except Exception:  # noqa: BLE001
+            return None
+        return rows if isinstance(rows, list) else None
 
     if not getattr(sh._grant, '_jp_vc_sync_wrapped', False):
         orig_shop_grant = sh._grant
@@ -11471,6 +12153,44 @@ def install_vision_card_live_sync(server=None):
         _roll_gacha_unique_vc._jp_vc_sync_wrapped = True
         ps.PlayerState.roll_gacha = _roll_gacha_unique_vc
 
+    if not getattr(fp.serve_unit_exchange, '_jp_vc_auto_compact_wrapped', False):
+        _orig_unit_exchange = fp.serve_unit_exchange
+
+        def _unit_exchange_auto_compact(spec, reply_id, plaintext=None):
+            _player = fp.State.player
+            _before_ids = None
+            if _player is not None and isinstance(getattr(_player, 'data', None), dict):
+                _before_ids = {str(u.get('instance_id')) for u in _player.data.get('roster') or []
+                               if isinstance(u, dict)}
+            out = _orig_unit_exchange(spec, reply_id, plaintext)
+            try:
+                if (_before_ids is not None and isinstance(out, dict)
+                        and reply_id == '3ekgi8bh'):
+                    _after_ids = {str(u.get('instance_id')) for u in _player.data.get('roster') or []
+                                  if isinstance(u, dict)}
+                    if _before_ids - _after_ids:
+                        _res = _auto_compact_vision_cards(_player)
+                        if _res.get('consumed') or _res.get('metal_cards'):
+                            _player.dirty = True
+                            out = dict(out)
+                            _rows = _safe_full_vc_rows(_player)
+                            if _rows is None:
+                                out.pop('2Xi0wuGA', None)
+                            else:
+                                out['2Xi0wuGA'] = _rows
+                        _log_vc_compact(reply_id, _res)
+            except Exception:  # noqa: BLE001 - VC compaction never breaks the exchange
+                pass
+            return out
+
+        _unit_exchange_auto_compact._jp_vc_auto_compact_wrapped = True
+        fp.serve_unit_exchange = _unit_exchange_auto_compact
+        try:
+            import ffbe_pipeline as _pl_xe
+            _pl_xe.serve_unit_exchange = _unit_exchange_auto_compact
+        except Exception:  # noqa: BLE001
+            pass
+
     if not getattr(cs.reply_pipeline, '_jp_vc_live_sync_wrapped', False):
         inner_pipeline = cs.reply_pipeline
 
@@ -11479,8 +12199,28 @@ def install_vision_card_live_sync(server=None):
             before_vcs = _vc_snapshot(before_player)
             out = inner_pipeline(spec, *args, **kwargs)
             after_player = fp.State.player
-            if (not isinstance(out, dict)
-                    or after_player is None
+            if not isinstance(out, dict):
+                return out
+            if out.get('oh5yce1m'):
+                # VisionCardMixReply must never carry 2Xi0wuGA (mode-0 full
+                # replace would wipe the player's remaining cards).
+                if '2Xi0wuGA' in out:
+                    out = dict(out)
+                    out.pop('2Xi0wuGA', None)
+            elif '2Xi0wuGA' in out:
+                # Any 2Xi0wuGA in a non-mix reply is a C1Ev mode-0 full
+                # replace, so a stale/partial list from spec/responses.json
+                # must be normalized even when state is unchanged. If the
+                # owned list cannot be verified (missing player, exception,
+                # or non-list return), fail closed and drop the partial tag.
+                full_rows = _safe_full_vc_rows(after_player)
+                if full_rows is None:
+                    out = dict(out)
+                    out.pop('2Xi0wuGA', None)
+                elif out.get('2Xi0wuGA') != full_rows:
+                    out = dict(out)
+                    out['2Xi0wuGA'] = full_rows
+            if (after_player is None
                     or after_player is not before_player):
                 return out
             after_vcs = _vc_snapshot(after_player)
@@ -11491,7 +12231,12 @@ def install_vision_card_live_sync(server=None):
             removed = {e[0] for e in before_vcs} - {e[0] for e in after_vcs}
             if not changed and not removed:
                 return out
-            need_replace_tag = bool(removed) and 'oh5yce1m' not in out and '2Xi0wuGA' not in out
+            # P2-11 live-sync blind spot: a stale 2Xi0wuGA (or an empty
+            # oh5yce1m=[]) must not shadow a real VC change. Only a
+            # non-empty oh5yce1m (VisionCardMixRequest animation) keeps
+            # the existing preserve-materials behaviour.
+            _is_mix_reply = bool(out.get('oh5yce1m'))
+            need_replace_tag = bool(changed or removed) and not _is_mix_reply
             need_vc_tag = False
             if changed and not need_replace_tag and '2Xi0wuGA' not in out:
                 existing_rows = out.get('4hPYneL3')
@@ -11516,10 +12261,19 @@ def install_vision_card_live_sync(server=None):
             if not need_replace_tag and not need_vc_tag and not need_dict_tag:
                 return out
             out = dict(out)
+            full_rows = None
+            if need_replace_tag or need_vc_tag:
+                full_rows = _safe_full_vc_rows(after_player)
             if need_replace_tag:
-                out['2Xi0wuGA'] = after_player.vision_card_rows()
+                if full_rows is None:
+                    out.pop('2Xi0wuGA', None)
+                else:
+                    out['2Xi0wuGA'] = full_rows
             elif need_vc_tag:
-                out['4hPYneL3'] = after_player.vision_card_rows()
+                if full_rows is None:
+                    out.pop('2Xi0wuGA', None)
+                else:
+                    out['4hPYneL3'] = full_rows
             if need_dict_tag:
                 try:
                     was_dirty = after_player.dirty

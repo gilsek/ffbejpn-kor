@@ -670,6 +670,13 @@ KNOWN_IOS_OFFSETS = {
 }
 
 KNOWN_IOS_OFFSET_SKIPS = {
+    'site:jp_qol.json:qol_vc_max_frame':
+        'Android-only VisionCardUtils::getMaxFrameCnt site (0x14792a0); iOS native frame limit is raised via the shared GameUtils::getLimitFrameCnt kind 27 branch (6000) instead - no unverified iOS address registered',
+    'site:jp_qol.json:qol_vc_limit_frame':
+        'Android-only VisionCardUtils::getLimitFrameCnt site (0x14792e8); iOS native frame limit is raised via the shared GameUtils::getLimitFrameCnt kind 27 branch (6000) instead - no unverified iOS address registered',
+    'site:jp_crash_guards.json:crash_guard_node_on_enter':
+        'Android arm64 only: cocos2d::Node::onEnter entry 0x2123924 (onEnter child slot +0x320); '
+        'no verified iOS address/layout was mapped, so the guard is intentionally not installed on iOS',
     'site:jp_label_marquee.json:marquee_fixsize2':
         'iOS WithFixSize_2 tail-calls WithFixSize_1; internal bl site is Android-only',
     'site:jp_crash_guards.json:crash_guard_bu_resist_death_total':

@@ -237,32 +237,37 @@ def test_sync_party_drops_unknown_instance_and_keeps_five():
 
 
 def test_sync_party_dedups_instance_ids():
+    # New contract (Phase 3): duplicate instance_id refuses the whole sync
+    # and leaves deck 16 unchanged (mirrors cow_rfm_sync_deck16 C cancel).
     player = _player_six()
+    before = [dict(m) for m in player.data['party']['special']['8']['decks'][16]['members']]
     arg = '0=%s,1=%s,2=%s' % (SIX[0], SIX[0], SIX[1])
     out = cu.sync_party(player, arg)
-    assert out['ok'] == 1 and out['count'] == 2, out
+    assert out['ok'] == 0 and 'duplicate instance_id' in out['error'], out
     members = player.data['party']['special']['8']['decks'][16]['members']
-    assert [(m['disp_order'], m['instance_id']) for m in members] == [(0, SIX[0]), (2, SIX[1])]
+    assert members == before
 
 
 def test_sync_party_sorts_slots_before_dedup():
     player = _player_six()
+    before = [dict(m) for m in player.data['party']['special']['8']['decks'][16]['members']]
     arg = '3=%s,0=%s,1=%s' % (SIX[0], SIX[0], SIX[1])
     out = cu.sync_party(player, arg)
-    assert out['ok'] == 1 and out['count'] == 2, out
+    assert out['ok'] == 0 and 'duplicate instance_id' in out['error'], out
     members = player.data['party']['special']['8']['decks'][16]['members']
-    assert [(m['disp_order'], m['instance_id']) for m in members] == [(0, SIX[0]), (1, SIX[1])]
+    assert members == before
 
 
 def test_sync_party_drops_beast_for_deduped_slot():
     player = _player_six()
     player.data['party']['special']['8']['beast_decks'] = {'16': [0] * 6}
+    before = [dict(m) for m in player.data['party']['special']['8']['decks'][16]['members']]
     arg = '0=%s,1=%s,b0=5,b1=6' % (SIX[0], SIX[0])
     out = cu.sync_party(player, arg)
-    assert out['ok'] == 1 and out['count'] == 1, out
+    assert out['ok'] == 0 and 'duplicate instance_id' in out['error'], out
     members = player.data['party']['special']['8']['decks'][16]['members']
-    assert [(m['disp_order'], m['instance_id'], m.get('beast_id')) for m in members] == [(0, SIX[0], 5)]
-    assert player.data['party']['special']['8']['beast_decks']['16'] == [5, 0, 0, 0, 0, 0]
+    assert members == before
+    assert player.data['party']['special']['8']['beast_decks']['16'] == [0] * 6
 
 
 def test_sync_party_promotes_leader_when_slot0_empty():
