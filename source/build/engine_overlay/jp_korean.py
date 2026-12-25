@@ -280,6 +280,7 @@ _MST_DAT_SCAN_DIRS = (
 
 _KNOWN_MODIFIED_MST_TOKENS = frozenset((
     '0EvyjKh8', '0vf1STU2', '1Bj4oy5Q', '1CUX0Qwr', '1jVfJ6CB', '1ks9q4Pj', '1r6jb9wB',
+    'bMKn67IS',
     '24Eka6wL', '27pGMZDm', '2p79TmkL', '2qDEnLF9', '35SAR4Ui', '4b6NcpLo', '4vVe2hpL',
     '60FtuAhp', '65fHqgnT', '6J8jwSDW', '6ucn8IZ4', '7FGj2bCh', '7s4egUBN', '7zEc85n1',
     '8i9R2qUY', '8qbVQUx5', '8TtR1ezF', '91D3CfxA', '94diC1bt', '9uqRjwS6', '9Zdr5ap0',
@@ -881,8 +882,11 @@ def _mst_safe_base(rel):
     """Return the safe basename for an mst/*.dat request, or None if unsafe/irrelevant."""
     if not isinstance(rel, str) or not rel or not rel.endswith('.dat'):
         return None
-    if '\x00' in rel or '\\' in rel or ':' in rel or rel.startswith('/'):
+    if '\x00' in rel or '\\' in rel or ':' in rel:
         return None
+    rel = rel.lstrip('/')
+    if rel.startswith('lapis/resource/'):
+        rel = rel[len('lapis/resource/'):]
     parts = rel.split('/')
     if len(parts) != 2 or parts[0] != 'mst':
         return None

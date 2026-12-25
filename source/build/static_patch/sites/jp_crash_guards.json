@@ -319,6 +319,13 @@
     "note": "Validate MapDrawManager badge __Array (+0x2680) and uninitialized chest SpriteButtons (+0x25c8/+0x25d0) + inner sprites before removeAllObjects/setIsEnable/setIsVisible"
   },
   {
+    "handler": "crash_guard_node_on_enter",
+    "offset": "0x2123924",
+    "kind": "replace",
+    "expect": "0xf81d0ff5",
+    "note": "Android arm64 only: cocos2d::Node::onEnter entry. Sanitize Node::_children (+0x178/+0x180) in place, dropping any child with NULL/invalid vptr or NULL out-of-range onEnter slot (vptr+0x320) before the original loop runs; logs child/vptr/tag"
+  },
+  {
     "kind": "patch",
     "name": "ability_get_hit_str_vec0",
     "offset": "0x1509844",

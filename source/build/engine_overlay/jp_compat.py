@@ -4375,6 +4375,15 @@ def _is_esper_boss(row):
 
 _PARTS_DROPS = None
 
+# MA-X Maniple (406121000..406121003) parts carry no drop row in the shipped
+# table even though the higher tiers drop Maniple medals (20:260000260).
+_PART_DROP_OVERRIDES = {
+    '406121000': '20:260000260:1:100',
+    '406121001': '20:260000260:1:100',
+    '406121002': '20:260000260:1:100',
+    '406121003': '20:260000260:1:100',
+}
+
 
 def _monster_parts_drops():
     global _PARTS_DROPS
@@ -4413,6 +4422,13 @@ def _monster_parts_drops():
                         valid.append(':'.join(parts[:4]))
                 if valid:
                     drops[(c[idx_mon].strip(), c[idx_parts].strip() or '1')] = tuple(valid)
+        for mon_id, drop_csv in _PART_DROP_OVERRIDES.items():
+            cur = list(drops.get((mon_id, '1')) or ())
+            for tok in drop_csv.split(','):
+                tok = tok.strip()
+                if tok and tok not in cur:
+                    cur.append(tok)
+            drops[(mon_id, '1')] = tuple(cur)
         _PARTS_DROPS = drops
     return _PARTS_DROPS
 
@@ -5444,7 +5460,7 @@ def install_shop(server):
             if '\u3000' in title or '메모리 플래그먼트' in title:
                 d = dict(d)
                 d['6uvHX2JG'] = title.replace('\u3000', ' ').replace('메모리 플래그먼트', '메모리 프래그먼트')
-            kept_d.append(d)
+            kept_d.append(dict(d))
 
         kept_dids = {str(d.get('3X1gLufw') or '') for d in kept_d}
         kept_p = []
@@ -5454,7 +5470,7 @@ def install_shop(server):
                 continue
             if did == owned_did and str(p.get('jPV7Xc4N')) not in owned_pids:
                 continue
-            kept_p.append(p)
+            kept_p.append(dict(p))
         kept_pids = {str(p.get('jPV7Xc4N')) for p in kept_p}
         kept_c = [c for c in counts if str(c.get('jPV7Xc4N')) in kept_pids]
         # Restored limits: a save that bought past the original limit during the
@@ -5474,6 +5490,14 @@ def install_shop(server):
             if bought > limit:
                 kept_c[index] = dict(c, Q8GLK1pz=str(limit))
 
+        def _stable_pos(item, key):
+            try:
+                return (0, int(str(item.get(key) or '0')))
+            except (TypeError, ValueError):
+                return (1, 0)
+
+        kept_d.sort(key=lambda d: (_stable_pos(d, 'Z0EN6jSh'), str(d.get('3X1gLufw') or '')))
+        kept_p.sort(key=lambda p: (_stable_pos(p, 'Z0EN6jSh'), str(p.get('jPV7Xc4N') or '')))
         for n, d in enumerate(kept_d):
             d['Z0EN6jSh'] = str(n + 1)
         for n, p in enumerate(kept_p):
@@ -7200,9 +7224,13 @@ def _jp_pad_parade_decks(inner):
             for i in range(JP_PARADE_DECKS):
                 if str(i) in have:
                     continue
-                src = main.get(str(i)) or base
+                # Keep only the initial active deck populated. Padding every
+                # missing preset with a deepcopy of the main party duplicated
+                # units already shown in the CoW deck 16 and in other decks.
+                members = (copy.deepcopy(base.get('members') or [])
+                           if not have and i == 0 else [])
                 decks.append({'id': i, 'name': 'Party %d' % (i + 1),
-                              'members': copy.deepcopy(src.get('members') or [])})
+                              'members': members})
                 added += 1
             if added:
                 decks.sort(key=lambda d: int(d.get('id', 0)))
@@ -8717,6 +8745,9 @@ def _note_chronicle_condition75_unjudgeable(player, mid, plaintext):
     return unjudgeable
 
 
+_WELCOME_TRIAL_FRAG_DROP = '20:105009100:5:100,20:105009200:5:100,20:105009300:5:100,20:105009400:5:100,20:105009500:5:100,20:105009600:5:100,20:105009700:5:100,20:105009800:5:100'
+_WELCOME_TRIAL_EX_MISSIONS = ('9120103', '9120203', '9120403', '9120503', '9120603')
+
 _SPECIAL_ENHANCE_DROPS = {
     '8180101': '10:904000101:1:100',
     '8180105': '20:106200100:5:100',
@@ -8740,6 +8771,11 @@ _SPECIAL_ENHANCE_DROPS = {
     '21010104': '20:360005400:20:100',
     '21010202': '20:360005400:20:100',
     **{f'71601{i:02d}': '10:900010401:2:100,10:900010501:1:100' for i in range(1, 14)},
+    '9120103': _WELCOME_TRIAL_FRAG_DROP,
+    '9120203': _WELCOME_TRIAL_FRAG_DROP,
+    '9120403': _WELCOME_TRIAL_FRAG_DROP,
+    '9120503': _WELCOME_TRIAL_FRAG_DROP,
+    '9120603': _WELCOME_TRIAL_FRAG_DROP,
 }
 
 _APPEND_ENHANCE_DROPS = {
@@ -8763,6 +8799,11 @@ _APPEND_ENHANCE_DROPS = {
         )
         for st in (2, 4, 6, 8)
     },
+    '9120103': _WELCOME_TRIAL_FRAG_DROP,
+    '9120203': _WELCOME_TRIAL_FRAG_DROP,
+    '9120403': _WELCOME_TRIAL_FRAG_DROP,
+    '9120503': _WELCOME_TRIAL_FRAG_DROP,
+    '9120603': _WELCOME_TRIAL_FRAG_DROP,
 }
 
 _ALL_8_MAGICITE_IDS = (
@@ -8968,6 +9009,44 @@ def install_dungeon_key_drops(server):
             )
         return len(rows) - 1
 
+    def _apply_part_drop_overrides(spec):
+        if not isinstance(spec, dict):
+            return spec
+        parts = spec.get('bV34YIJQ')
+        if not isinstance(parts, list) or not parts:
+            return spec
+        mon_ids = {
+            str(p.get('xqartN26') or '').strip()
+            for p in parts if isinstance(p, dict)
+        }
+        tokens = []
+        for mon_id in sorted(mon_ids & set(_PART_DROP_OVERRIDES)):
+            for tok in _PART_DROP_OVERRIDES[mon_id].split(','):
+                tok = tok.strip()
+                if tok and tok not in tokens:
+                    tokens.append(tok)
+        if not tokens:
+            return spec
+        rows = spec.get('y35YvQjZ')
+        if not isinstance(rows, list) or not rows:
+            return spec
+        spec = dict(spec)
+        new_rows = [dict(r) if isinstance(r, dict) else r for r in rows]
+        target_idx = _last_wave_idx(new_rows)
+        if not isinstance(new_rows[target_idx], dict):
+            return spec
+        cur = str(new_rows[target_idx].get('9BetM2Ds') or '').strip()
+        have = {
+            ':'.join(t.strip().split(':')[:2])
+            for t in cur.split(',') if t.strip()
+        }
+        extra = [t for t in tokens if ':'.join(t.split(':')[:2]) not in have]
+        if extra:
+            new_rows[target_idx]['9BetM2Ds'] = (
+                (cur + ',' if cur else '') + ','.join(extra))
+            spec['y35YvQjZ'] = new_rows
+        return spec
+
     def roll_drops(spec, mid=None, is_battle_bundle=False):
         if isinstance(spec, dict):
             rows = spec.get('y35YvQjZ')
@@ -9088,6 +9167,7 @@ def install_dungeon_key_drops(server):
                                 cur = str(chronicle_rows[target_idx].get('9BetM2Ds') or '').strip()
                                 chronicle_rows[target_idx]['9BetM2Ds'] = (cur + ',' if cur else '') + chronicle_drop
                                 spec['y35YvQjZ'] = chronicle_rows
+        spec = _apply_part_drop_overrides(spec)
         return orig_roll_drops(spec, mid=mid, is_battle_bundle=is_battle_bundle)
 
     roll_drops._jp_key_drops_wrapped = True
@@ -9371,6 +9451,23 @@ def _credit_mission_clear_1x4(player, mid, spec):
     return out
 
 
+def _mission_party_master_ids(player, mid):
+    ids = []
+    try:
+        roster_by_id = {
+            str(u.get('instance_id')): u
+            for u in (player.data.get('roster') or [])
+            if isinstance(u, dict) and u.get('instance_id') is not None
+        }
+        for iid in player.party_instance_ids(str(mid)) or ():
+            u = roster_by_id.get(str(iid))
+            if u and u.get('master_id'):
+                ids.append(str(u['master_id']))
+    except Exception:
+        return []
+    return ids
+
+
 def install_challenge_item_sync(server):
     import exvius_repeat as er
     import ffbe_pipeline as pl
@@ -9397,17 +9494,27 @@ def install_challenge_item_sync(server):
             except Exception as exc:
                 print('JP compat: chronicle backfill skipped (%r)' % (exc,), flush=True)
             attempt_after = (player.data.get('exvius_repeat') or {}).get('attempt') or {}
-            if (getattr(player, 'mode', '') != 'frozen'
-                    and RESULT_TAG in out
-                    and mid
-                    and attempt_before.get('mid') == str(mid)
-                    and attempt_before.get('status') == 'pending'
-                    and attempt_after.get('mid') == str(mid)
-                    and attempt_after.get('status') == 'completed'
-                    and attempt_after.get('cleared') is True
-                    and not attempt_after.get('mission_1x4_paid')):
+            completed_clear = (
+                getattr(player, 'mode', '') != 'frozen'
+                and RESULT_TAG in out
+                and mid
+                and attempt_before.get('mid') == str(mid)
+                and attempt_before.get('status') == 'pending'
+                and attempt_after.get('mid') == str(mid)
+                and attempt_after.get('status') == 'completed'
+                and attempt_after.get('cleared') is True
+            )
+            if completed_clear and not attempt_after.get('mission_1x4_paid'):
                 attempt_after['mission_1x4_paid'] = True
                 out = _credit_mission_clear_1x4(player, mid, out)
+            if (completed_clear
+                    and _usc_tiers_for_mission(str(mid))
+                    and not attempt_after.get('v021_usc_paid')):
+                party_ids = _mission_party_master_ids(player, mid)
+                out = process_v021_mission_clear(
+                    player, str(mid), out, party_unit_ids=party_ids or None)
+                attempt_after['v021_usc_paid'] = True
+                attempt_after['v021_gl_paid'] = True
             if '0dNXQa3R' not in out:
                 after_items = player.item_rows()
                 if after_items != before_items:
@@ -11324,8 +11431,8 @@ def install_v021_gl_events(server):
                     and attempt_after.get('status') == 'completed'
                     and attempt_after.get('cleared') is True
                     and not attempt_after.get('v021_gl_paid')):
-                attempt_after['v021_gl_paid'] = True
                 out = process_v021_mission_clear(player, str(mid), out)
+                attempt_after['v021_gl_paid'] = True
         return out
 
     repeat_challenge_rewards_v021._jp_v021_gl_wrapped = True

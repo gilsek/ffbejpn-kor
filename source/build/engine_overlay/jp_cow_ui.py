@@ -573,12 +573,25 @@ def _migrate_cow_party(player) -> bool:
     if not isinstance(decks, list):
         return False
     d16 = next((d for d in decks if isinstance(d, dict) and str(d.get('id')) == COW_PARADE_DECK_ID), None)
-    if d16 is not None and (d16.get('members') or new.get('migrated_from_party11')):
-        return False
     old = special.get('11')
     old0 = None
     if isinstance(old, dict):
         old0 = next((d for d in (old.get('decks') or []) if isinstance(d, dict) and str(d.get('id')) == '0'), None)
+    if d16 is not None and (d16.get('members') or new.get('migrated_from_party11')):
+        # Even if deck 16 members already exist (e.g. created by the
+        # _ensure_cow_party fallback), repair a missing deck_equips['16']
+        # from the old party 11 deck 0 saved equips once.
+        eq_map = new.get('deck_equips')
+        if not (isinstance(eq_map, dict) and COW_PARADE_DECK_ID in eq_map and eq_map[COW_PARADE_DECK_ID] is not None):
+            old_eq = ((old.get('deck_equips') or {}).get('0') if isinstance(old, dict) else None)
+            if old_eq:
+                if not isinstance(eq_map, dict):
+                    eq_map = new['deck_equips'] = {}
+                eq_map[COW_PARADE_DECK_ID] = copy.deepcopy(old_eq)
+                _persist_player(player)
+                print('JP: cow party deck 16 equips supplemented from partyType 11 deck 0', flush=True)
+                return True
+        return False
     if not (old0 and old0.get('members')):
         return False
     if d16 is None:
@@ -590,9 +603,13 @@ def _migrate_cow_party(player) -> bool:
     beasts = (old.get('beast_decks') or {}).get('0')
     if beasts:
         new.setdefault('beast_decks', {})[COW_PARADE_DECK_ID] = copy.deepcopy(beasts)
-    equips = (old.get('deck_equips') or {}).get('0')
-    if equips:
-        new.setdefault('deck_equips', {})[COW_PARADE_DECK_ID] = copy.deepcopy(equips)
+    old_eq_map = new.get('deck_equips')
+    if not (isinstance(old_eq_map, dict) and COW_PARADE_DECK_ID in old_eq_map and old_eq_map[COW_PARADE_DECK_ID] is not None):
+        equips = (old.get('deck_equips') or {}).get('0')
+        if equips:
+            if not isinstance(old_eq_map, dict):
+                old_eq_map = new['deck_equips'] = {}
+            old_eq_map[COW_PARADE_DECK_ID] = copy.deepcopy(equips)
     new['migrated_from_party11'] = True
     _persist_player(player)
     print('JP: cow party migrated partyType 11 deck 0 -> partyType 8 deck 16', flush=True)
@@ -1182,12 +1199,16 @@ def sync_party(player, arg: str, mission_row=None) -> dict:
             continue
         slot_iids[slot] = v
     members: dict[int, dict] = {}
-    seen_iids: set[str] = set()
+    seen_iids: dict[str, int] = {}
     for slot in sorted(slot_iids):
         v = slot_iids[slot]
         if v in seen_iids:
-            continue
-        seen_iids.add(v)
+            # Reject the whole sync instead of silently dropping a slot
+            # (which looked like a party member evaporating). Deck stays unchanged.
+            print('JP: cow sync duplicate instance_id=%s slots=%d,%d refused' % (
+                v, seen_iids[v], slot), flush=True)
+            return {'ok': 0, 'error': 'duplicate instance_id %s' % v}
+        seen_iids[v] = slot
         members[slot] = {
             'member_type': 0 if slot == 0 else 1,
             'disp_order': slot,
@@ -1197,10 +1218,18 @@ def sync_party(player, arg: str, mission_row=None) -> dict:
         return {'ok': 0, 'error': 'refuse to clear CoW party'}
     beasts = {slot: bid for slot, bid in beasts.items() if slot in members}
     out: list[dict] = []
-    prev = {str(m.get('instance_id')): m for m in (deck.get('members') or [])}
+    prev = {str(m.get('instance_id')): m for m in (deck.get('members') or []) if isinstance(m, dict)}
+    prev_slot = {}
+    for m in (deck.get('members') or []):
+        if isinstance(m, dict):
+            try:
+                prev_slot[int(m.get('disp_order', -1))] = m
+            except (TypeError, ValueError):
+                pass
+    saved_equips = copy.deepcopy((party.get('deck_equips') or {}).get(COW_PARADE_DECK_ID))
     for slot in sorted(members):
         m = members[slot]
-        old = prev.get(str(m.get('instance_id'))) or {}
+        old = prev.get(str(m.get('instance_id'))) or prev_slot.get(slot) or {}
         bid = beasts.get(slot, int(old.get('beast_id') or 0))
         if bid > 0:
             m['beast_id'] = bid
@@ -1211,6 +1240,12 @@ def sync_party(player, arg: str, mission_row=None) -> dict:
     if out and not any(m.get('member_type') == 0 for m in out):
         out[0]['member_type'] = 0
     deck['members'] = out
+    if saved_equips is not None:
+        eq_map = party.get('deck_equips')
+        if not isinstance(eq_map, dict) or COW_PARADE_DECK_ID not in eq_map:
+            if not isinstance(eq_map, dict):
+                eq_map = party['deck_equips'] = {}
+            eq_map[COW_PARADE_DECK_ID] = saved_equips
     # r7u45 Stage A: persist b0..b5 into party['beast_decks']['16'] as well,
     # since _party_slots and special_party_groups read beast_decks['16'].
     # Strictly scoped to COW_PARADE_DECK_ID ('16'); decks 0-15 are never touched.
@@ -1551,9 +1586,9 @@ COW_SCORE_CHAIN_PER = 100
 COW_SCORE_CHAIN_MAX = 10000
 COW_SCORE_FINAL_MORALE_MAX = 10000
 COW_SCORE_MORALE_GAINED_MAX = 30000
-# S31-S33 Echelon 5 ANOTHER Chance Time clear bonus (added after challenge multiplier).
+# S31-S34 Echelon 5 ANOTHER Chance Time clear bonus (added after challenge multiplier).
 COW_SCORE_CHANCE_TIME_BONUS = 10000
-COW_ANOTHER_SEASONS = (31, 32, 33)
+COW_ANOTHER_SEASONS = (31, 32, 33, 34)
 COW_ANOTHER_ECHELON = 5
 
 
@@ -1568,7 +1603,7 @@ def _cow_flag_true(value) -> bool:
 
 
 def _cow_another_score_scope(season, tier, chance_time_clear) -> bool:
-    """True only for S31-S33 Echelon 5 with the Chance Time clear flag."""
+    """True only for S31-S34 Echelon 5 with the Chance Time clear flag."""
     if not _cow_flag_true(chance_time_clear):
         return False
     try:
@@ -1583,7 +1618,7 @@ def _cow_another_score_scope(season, tier, chance_time_clear) -> bool:
             from . import jp_battle_source as _jbs
         except ImportError:
             import jp_battle_source as _jbs
-        seasons = tuple(getattr(_jbs, 'COW_ANOTHER_SEASONS', seasons))
+        seasons = tuple(getattr(_jbs, 'COW_ANOTHER_SEASONS', COW_ANOTHER_SEASONS))
         echelon = int(getattr(_jbs, 'COW_ANOTHER_ECHELON', echelon))
     except Exception:  # noqa: BLE001
         pass
@@ -2473,12 +2508,15 @@ def install_cow_party_bridge(ps_mod=None, fp_mod=None, pl_mod=None) -> bool:
                 deck = _cow_deck(cow)
                 cow_single = {
                     'decks': [deck],
-                    'active_deck': 0,
+                    'active_deck': int(COW_PARADE_DECK_ID),
                     'beast_decks': cow.get('beast_decks') or {},
                     'deck_equips': cow.get('deck_equips') or {},
                 }
                 did0 = str(deck.get('id', COW_PARADE_DECK_ID))
-                cow_single['active_deck'] = did0
+                try:
+                    cow_single['active_deck'] = int(did0)
+                except (TypeError, ValueError):
+                    cow_single['active_deck'] = int(COW_PARADE_DECK_ID)
                 drows = [dict(r, r21y0YzS=COW_PARADE_DECK_ID) for r in self._deck_rows(cow_single)]
                 erows = [dict(r, r21y0YzS=COW_PARADE_DECK_ID) for r in self._equip_rows(cow_single)]
                 bslots = list((cow.get('beast_decks') or {}).get(did0) or [0] * 6)

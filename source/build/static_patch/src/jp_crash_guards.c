@@ -1674,3 +1674,97 @@ int exvkr_h_crash_guard_map_update_treasure_chest_btn(exvkr_ctx *c) {
   }
   return 0;
 }
+
+/* P0-4: Android arm64 only (0x2123924 = cocos2d::Node::onEnter, 0x21239b8 is
+   the lr after the child vtable+0x320 call). Sanitize Node::_children in place
+   before the original onEnter loop runs: drop any child whose pointer/vptr
+   or onEnter slot is NULL / out of range, and log the faulty child. The
+   original iterator semantics (begin/end at this+0x178/0x180) are preserved
+   because the original function still performs the traversal itself. */
+#if defined(__ANDROID__) && defined(__aarch64__)
+int exvkr_h_crash_guard_node_on_enter(exvkr_ctx *c) {
+  static unsigned hits;
+  uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
+  uintptr_t begin, end;
+  size_t n, w;
+  int removed = 0, why = 0;
+  if (!self || ((uintptr_t)self & 7u) != 0 || !cg_mem_ok(self, 0x190u)) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD node_on_enter skipped invalid self=%p", self);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  begin = *(const uintptr_t *)(self + 0x178u);
+  end = *(const uintptr_t *)(self + 0x180u);
+  if (begin == end) return 0;
+  if ((begin & 7u) != 0 || begin > end || ((end - begin) & 7u) != 0) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD node_on_enter skipped bad children list self=%p begin=%p end=%p",
+                self, (void *)begin, (void *)end);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  n = (size_t)(end - begin) / sizeof(uintptr_t);
+  if (n > 4096) {
+    if (!cg_mem_ok((const void *)begin, sizeof(uintptr_t)) || !cg_mem_ok((const void *)(end - sizeof(uintptr_t)), sizeof(uintptr_t))) {
+      if (exvkr_should_log(++hits)) {
+        EXVKR_LOG("CRASH_GUARD node_on_enter skipped bad children list self=%p begin=%p end=%p",
+                  self, (void *)begin, (void *)end);
+      }
+      c->x[0] = 0;
+      return 1;
+    }
+    return 0;
+  }
+  if (!cg_mem_ok((const void *)begin, (size_t)(end - begin))) {
+    if (exvkr_should_log(++hits)) {
+      EXVKR_LOG("CRASH_GUARD node_on_enter skipped bad children list self=%p begin=%p end=%p",
+                self, (void *)begin, (void *)end);
+    }
+    c->x[0] = 0;
+    return 1;
+  }
+  w = 0;
+  for (size_t i = 0; i < n; i++) {
+    uintptr_t child = *(const uintptr_t *)(begin + i * sizeof(uintptr_t));
+    uintptr_t vptr = 0, fn = 0;
+    if (!child || (child & 7u) != 0 || !cg_mem_ok((const void *)child, sizeof(void *))) {
+      why = 1;
+    } else {
+      vptr = *(const uintptr_t *)child;
+      if (!vptr || (vptr & 7u) != 0 || vptr < 0x10000u ||
+          vptr > (UINTPTR_MAX - 0x328u) ||
+          !cg_mem_ok((const void *)(vptr + 0x320u), sizeof(void *))) {
+        why = 2;
+      } else {
+        fn = *(const uintptr_t *)(vptr + 0x320u);
+        if (!fn || (fn & 3u) != 0 || fn < 0x10000u ||
+            !cg_mem_ok((const void *)fn, 4u)) why = 3;
+      }
+    }
+    if (why) {
+      removed++;
+      if (exvkr_should_log(++hits)) {
+        EXVKR_LOG("CRASH_GUARD node_on_enter dropped bad child self=%p child=%p vptr=%p onEnter=%p reason=%d",
+                  self, (void *)child, (void *)vptr, (void *)fn, why);
+      }
+      why = 0;
+    } else {
+      if (w != i) *(uintptr_t *)(begin + w * sizeof(uintptr_t)) = child;
+      w++;
+    }
+  }
+  if (removed) {
+    *(uintptr_t *)(self + 0x180u) = begin + w * sizeof(uintptr_t);
+    if (hits < 128u) {
+      EXVKR_LOG("CRASH_GUARD node_on_enter sanitized self=%p removed=%d remain=%d", self, removed,
+                (int)w);
+    }
+  }
+  return 0;
+}
+#else
+int exvkr_h_crash_guard_node_on_enter(exvkr_ctx *c) { (void)c; return 0; }
+#endif

@@ -3,10 +3,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <sys/clonefile.h>
-#include <sys/stat.h>
 #endif
 
 #include "exvkr.h"
@@ -214,7 +214,21 @@ static void localize(void *sp) {
     snprintf(path, sizeof path, "%s", ko);
     is_ko = 1;
   } else if (is_mst) {
+    const char *files_dir = exvkr_files_dir();
     snprintf(path, sizeof path, "%s%s", dir, rel_buf);
+    if (files_dir) {
+      char flat_root[768];
+      struct stat fs, cs;
+      int n = snprintf(flat_root, sizeof flat_root, "%s%s", files_dir, name);
+      if (n >= 0 && (size_t)n < sizeof flat_root && (size_t)n < sizeof path &&
+          access(flat_root, 0) == 0 && stat(flat_root, &fs) == 0 &&
+          stat(path, &cs) == 0 && S_ISREG(fs.st_mode) &&
+          (fs.st_mtime > cs.st_mtime ||
+           (fs.st_mtime == cs.st_mtime && fs.st_size != cs.st_size))) {
+        snprintf(path, sizeof path, "%s", flat_root);
+        if (missing_first(rel_buf)) EXVKR_LOG("LOCAL_FLAT_OVERRIDE %s", rel_buf);
+      }
+    }
   } else {
     snprintf(path, sizeof path, "%sflat/%s", dir, name);
   }

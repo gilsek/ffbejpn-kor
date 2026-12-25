@@ -17386,6 +17386,12 @@
       "reason": "iOS BattleUnit::getTotalStatusResistDeath (0x100581974) delegates to getEquipStatusResistDeath (0x1005819bc); both read the +0x16e equip-mst resist through the single EquipItemMst::getStatusResistDeath accessor (0x10013e22c) guarded by crash_guard_bu_resist_death_equip"
     },
     {
+      "label": "site:jp_crash_guards.json:crash_guard_node_on_enter",
+      "status": "skip_ios",
+      "android_elf": "0x2123924",
+      "reason": "Android arm64 only: cocos2d::Node::onEnter entry 0x2123924 (onEnter child slot +0x320); no verified iOS address/layout was mapped, so the guard is intentionally not installed on iOS"
+    },
+    {
       "label": "site:jp_crash_guards.json:crash_guard_bu_resist_death_equip",
       "status": "verified",
       "android_elf": "0x136bc84",

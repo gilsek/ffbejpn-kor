@@ -1921,7 +1921,7 @@ static inline int morale_heal_charge_next(morale_heal_charge_state *st, void *un
   return gain;
 }
 
-// ---- DC118366-4: S31-S33 Echelon 5 ANOTHER system (pure state machine, 0 regression outside scope) ----
+// ---- DC118366-4: S31-S34 Echelon 5 ANOTHER system (pure state machine, 0 regression outside scope) ----
 #define MORALE_ANOTHER_MANIA_NONE   0
 #define MORALE_ANOTHER_MANIA_ACTIVE 1
 #define MORALE_ANOTHER_EVT_MANIA     1
@@ -1956,8 +1956,8 @@ static inline int morale_another_scope(int mid, int area) {
   if (mid <= 0) return 0;
   if ((mid % 100) != 5) return 0;
   a = mid / 10000;
-  if (a < 9525 || a > 9527) a = area;
-  return (a >= 9525 && a <= 9527) ? 1 : 0;
+  if (a < 9525 || a > 9528) a = area;
+  return (a >= 9525 && a <= 9528) ? 1 : 0;
 }
 
 static inline void morale_another_init(morale_another_state *st, int mid, int area) {
@@ -1966,12 +1966,12 @@ static inline void morale_another_init(morale_another_state *st, int mid, int ar
   memset(st, 0, sizeof *st);
   if (!morale_another_scope(mid, area)) return;
   a = mid / 10000;
-  if (a < 9525 || a > 9527) a = area;
+  if (a < 9525 || a > 9528) a = area;
   st->active = 1;
-  st->season = a - 9494; /* 9525->31, 9526->32, 9527->33 */
+  st->season = a - 9494; /* 9525->31, 9526->32, 9527->33, 9528->34 */
   st->tier = 5;
   st->mania_state = MORALE_ANOTHER_MANIA_NONE;
-  st->mania_threshold_pct = 125 + (st->season - 31) * 25; /* 125 / 150 / 175 */
+  st->mania_threshold_pct = 125 + (st->season - 31) * 25; /* 125 / 150 / 175 / 200 */
   st->focus_pts = 0;
   st->focus_cap = 100;
   st->focus_threshold = 100;
