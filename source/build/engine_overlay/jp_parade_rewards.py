@@ -121,75 +121,14 @@ def _install_wrappers():
         return missions
 
     def _parade_archive(player, row, context):
-        # Preserve the raw turns value that orig_archive displays/stores in
-        # wF5Ac6ey (part 4 raw field); only its turn-score points are
-        # post-corrected below to the official free-turn allowance.
-        # orig_archive int-parses context['turns'] itself and raises on an
-        # unparsable value; sanitize an invalid turns to orig's own default
-        # (1) for that call only, then skip the turn-score recalculation
-        # below so the original out is preserved as-is.
-        _orig_context = context
-        if isinstance(context, dict) and 'turns' in context:
-            _raw = context.get('turns')
-            _ok = False
-            if _raw is not None:
-                try:
-                    _ok = int(_raw) >= 1
-                except (TypeError, ValueError):
-                    _ok = False
-            if not _ok:
-                _orig_context = dict(context)
-                _orig_context['turns'] = 1
-        out = orig_archive(player, row, _orig_context)
+        out = orig_archive(player, row, context)
         area_s = str(row.get('uv60hgDW') or '')
         sched = parade_schedule_for_area(area_s)
         out['L9IAY8iW'] = sched
         out['pvS5A4kE'] = sched
-        if isinstance(context, dict) and context:
-            try:
-                stage = int(row.get('Z0EN6jSh') or 0)
-            except (TypeError, ValueError):
-                stage = 0
-            raw_turns = context.get('turns')
-            turns = None
-            if raw_turns is not None:
-                try:
-                    _parsed_turns = int(raw_turns)
-                except (TypeError, ValueError):
-                    _parsed_turns = None
-                if _parsed_turns is not None and _parsed_turns >= 1:
-                    turns = _parsed_turns
-            if turns is not None:
-                free_turns = max(3, 5 if stage >= 4 else 3)
-                new_turn_points = max(0, 10000 - max(0, turns - free_turns) * 1000)
-                parts = str(out.get('wF5Ac6ey') or '').split(',')
-                if len(parts) >= 4:
-                    fields = parts[3].split(':')
-                    if len(fields) >= 4:
-                        try:
-                            old_turn_points = int(fields[2])
-                        except ValueError:
-                            old_turn_points = None
-                        if old_turn_points is not None:
-                            fields[1] = str(5 - min(5, new_turn_points * 5 // 10000))
-                            fields[2] = str(new_turn_points)
-                            # fields[3] (raw turns) intentionally untouched.
-                            parts[3] = ':'.join(fields)
-                            out['wF5Ac6ey'] = ','.join(parts)
-                            try:
-                                total_before = int(out.get('7HSK9eBV') or 0)
-                            except (TypeError, ValueError):
-                                total_before = 0
-                            out['7HSK9eBV'] = str(
-                                max(0, total_before + new_turn_points - old_turn_points))
-            try:
-                old_base = int(out.get('qf9S3TLg') or 0)
-            except (TypeError, ValueError):
-                old_base = 0
-            try:
-                old_total = int(out.get('7HSK9eBV') or 0)
-            except (TypeError, ValueError):
-                old_total = 0
+        if context:
+            old_base = int(out.get('qf9S3TLg') or 0)
+            old_total = int(out.get('7HSK9eBV') or 0)
             new_base = _stage_base_for_area(eam, area_s, sched)
             out['qf9S3TLg'] = str(new_base)
             out['7HSK9eBV'] = str(max(0, old_total - old_base) + new_base)

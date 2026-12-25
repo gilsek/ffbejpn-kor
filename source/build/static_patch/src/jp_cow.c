@@ -2380,18 +2380,7 @@ static void *cow_shared_deck(void) {
 
 int exvkr_h_cow_equip_savestate_restore(exvkr_ctx *c) {
   static int n;
-  if ((int)(uint32_t)c->x[23] != 11) return 0;
-  if (!g_cow_slot11_equip) {
-    void *(*p_shared11)(int) = (void *(*)(int))exvkr_sym("_ZN21UserUnitEquipInfoList6sharedEi");
-    if (p_shared11) {
-      void *ret = p_shared11(11);
-      if (!g_cow_slot11_equip && ret != NULL) g_cow_slot11_equip = ret;
-    }
-  }
-  if (!g_cow_slot11_equip) {
-    COW_LOG("equip savestate restore skipped (CoW slot11 equip unavailable)");
-    return 0;
-  }
+  if ((int)(uint32_t)c->x[23] != 11 || !g_cow_slot11_equip) return 0;
   c->x[20] = (uint64_t)(uintptr_t)g_cow_slot11_equip;
   if (n < 4) {
     n++;
@@ -2688,9 +2677,9 @@ int exvkr_h_cow_mission_end_update(exvkr_ctx *c) {
   if (turns < 1) turns = 1; /* a valid victory snapshot always has >= 1 turn */
   snprintf(req, sizeof req, "cow_tfa_end:%d:%lld:%d:%d:%d:%d:%d:%d:", mid, (long long)max_dmg, weak, chain, turns,
            final_morale, gained, dead);
-  /* DC118366-4: S31-S34 Echelon 5 only - append optional 1 token (never touches other seasons). */
+  /* DC118366-4: S31-S33 Echelon 5 only - append optional 1 token (never touches other seasons). */
   if (exvkr_cow_another_result(&another_season, &another_tier, &another_ct) && another_season >= 31 &&
-      another_season <= 34 && another_tier == 5) {
+      another_season <= 33 && another_tier == 5) {
     size_t used = strlen(req);
     if (used + 5 <= sizeof req) snprintf(req + used, sizeof req - used, "ct=%d", another_ct ? 1 : 0);
   }

@@ -129,7 +129,6 @@ SUPPORTED_REWARD_KINDS = frozenset(set(ID_TABLES) | set(CURRENCY_KINDS))
 WEEK_DAYS = 7
 
 WEEKLY_REWARDS = '1@50:1:500,2@50:1:500,3@50:1:1000,4@50:1:500,5@50:1:500,6@50:1:1000,7@50:1:3000'
-WEEKLY_EXTRA_REWARDS = {7: '20:106213510:1:100'}
 STATE_KEY = 'jp_login_bonus'
 
 _FALLBACK_TIERS = (
@@ -429,9 +428,7 @@ def _weekly():
                 continue
             rows = _parse_rewards(rest)
             if rows:
-                day_i = int(day)
-                rows.extend(_parse_rewards(WEEKLY_EXTRA_REWARDS.get(day_i, '')))
-                out[day_i] = rows
+                out[int(day)] = rows
         _WEEKLY_CACHE = out
     return _WEEKLY_CACHE
 

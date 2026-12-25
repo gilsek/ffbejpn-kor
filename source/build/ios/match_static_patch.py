@@ -670,9 +670,6 @@ KNOWN_IOS_OFFSETS = {
 }
 
 KNOWN_IOS_OFFSET_SKIPS = {
-    'site:jp_crash_guards.json:crash_guard_node_on_enter':
-        'Android arm64 only: cocos2d::Node::onEnter entry 0x2123924 (onEnter child slot +0x320); '
-        'no verified iOS address/layout was mapped, so the guard is intentionally not installed on iOS',
     'site:jp_label_marquee.json:marquee_fixsize2':
         'iOS WithFixSize_2 tail-calls WithFixSize_1; internal bl site is Android-only',
     'site:jp_crash_guards.json:crash_guard_bu_resist_death_total':

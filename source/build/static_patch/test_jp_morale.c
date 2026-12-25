@@ -1737,7 +1737,7 @@ int main(void) {
     check_int("heal charge reset unit1 150", morale_heal_charge_next(&hc, &u[0], 1), 150);
   }
 
-  // DC118366-4: S31-S34 Echelon 5 ANOTHER scope + Mania/Focus/Chance Time transitions.
+  // DC118366-4: S31-S33 Echelon 5 ANOTHER scope + Mania/Focus/Chance Time transitions.
   {
     morale_another_state a;
     int ev;
@@ -1745,10 +1745,9 @@ int main(void) {
     check_int("another scope S31 E5 area0", morale_another_scope(95250105, 0), 1);
     check_int("another scope S32 E5", morale_another_scope(95260105, 9526), 1);
     check_int("another scope S33 E5", morale_another_scope(95270105, 9527), 1);
-    check_int("another scope S34 E5", morale_another_scope(95280105, 9528), 1);
     check_int("another scope S31 E4 off", morale_another_scope(95250104, 9525), 0);
     check_int("another scope S31 E1 off", morale_another_scope(95250101, 9525), 0);
-    check_int("another scope S35 off", morale_another_scope(95290105, 9529), 0);
+    check_int("another scope S34 off", morale_another_scope(95280105, 9528), 0);
     check_int("another scope S2 off", morale_another_scope(95300105, 9530), 0);
     check_int("another scope S1 Morgana off", morale_another_scope(98000022, 9530), 0);
     check_int("another scope 7100 off", morale_another_scope(71000105, 7100), 0);
@@ -1762,12 +1761,6 @@ int main(void) {
     check_int("another S32 threshold 150", a.mania_threshold_pct, 150);
     morale_another_init(&a, 95270105, 9527);
     check_int("another S33 threshold 175", a.mania_threshold_pct, 175);
-    morale_another_init(&a, 95280105, 9528);
-    check_int("another S34 active", a.active, 1);
-    check_int("another S34 season", a.season, 34);
-    check_int("another S34 threshold 200", a.mania_threshold_pct, 200);
-    morale_another_init(&a, 95290105, 9529);
-    check_int("another S35 inactive", a.active, 0);
 
     // Non-ANOTHER mission: every transition is a no-op and all multipliers neutral.
     morale_another_init(&a, 95250104, 9525);
