@@ -10,7 +10,9 @@
       "size": 234487352,
       "unpackedSize": 492476023,
       "sha256": "cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd",
-      "overlaps": []
+      "overlaps": [
+        "v029-story-r3"
+      ]
     },
     {
       "id": "ko-ui-r1",
@@ -26,7 +28,9 @@
       "size": 1388063608,
       "unpackedSize": 1387766328,
       "sha256": "4bdca6ea98d0b731de4059ecb502469137afc34eadd2caa46a7b2811d29189be",
-      "overlaps": []
+      "overlaps": [
+        "v029-story-r3"
+      ]
     },
     {
       "id": "base-001",
@@ -50,7 +54,9 @@
       "size": 1453550212,
       "unpackedSize": 1453467624,
       "sha256": "d58e53cf09ff8c22c69304f75c88f7bcff635538b48adeb643cdca3f61c00dea",
-      "overlaps": []
+      "overlaps": [
+        "v029-story-r3"
+      ]
     },
     {
       "id": "base-004",

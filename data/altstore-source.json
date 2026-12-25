@@ -21,7 +21,7 @@
       "category": "games",
       "version": "0.2.9",
       "versionDate": "2026-12-26T01:47:54+09:00",
-      "versionDescription": "# v0.2.9 (266)\n\n## ????\n- [Android APK](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.apk) ? 236,028,388???\n  - SHA-256 `bef7222ea2f033491fc146e88d92e3e7d5475d967a0ca8afa40ca7d8b4ee7848`\n- [iOS IPA](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.ipa) ? 327,762,568???\n  - SHA-256 `b713d09a7bd015281fc1edea3e1aadc32be5c898bd61a334ddc7c8af8c931ca0`\n- [??? ??? r3](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip) ? 795,737,668???\n  - SHA-256 `b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a`\n- [??? ??? r3](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip) ? 234,487,352???\n  - SHA-256 `cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd`\n\n## ?? ??\n- ??? ??? r3 ? ??? ??? r3? ??????.\n- v0.2.8-hotfix4?? ?????? ?? ??? ??? r3? ??? ??? r3 ??? ??? ??????.",
+      "versionDescription": "v0.2.9 업데이트: 비전카드 소지 상한 6,000장 확장, 4부 12장 스토리 맵·CPK 누락 복구, 이계의 결전·다크비전 버그 수정, Android/iOS 크래시 안정화.\n- 기존 설치된 앱 위에 덮어쓰기 업데이트해도 세이브 데이터가 유지됩니다.\n- 자세한 변경 내역은 GitHub 릴리즈 노트를 확인해 주세요.",
       "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.ipa",
       "size": 327762568,
       "versions": [
@@ -30,7 +30,7 @@
           "buildVersion": "266",
           "marketingVersion": "0.2.9",
           "date": "2026-12-26T01:47:54+09:00",
-          "localizedDescription": "# v0.2.9 (266)\n\n## ????\n- [Android APK](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.apk) ? 236,028,388???\n  - SHA-256 `bef7222ea2f033491fc146e88d92e3e7d5475d967a0ca8afa40ca7d8b4ee7848`\n- [iOS IPA](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.ipa) ? 327,762,568???\n  - SHA-256 `b713d09a7bd015281fc1edea3e1aadc32be5c898bd61a334ddc7c8af8c931ca0`\n- [??? ??? r3](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-v029-story-r3.zip) ? 795,737,668???\n  - SHA-256 `b809b4913e9c13afb5a5916919cd9e22295574da0cae7e7d16e3728932bd1a9a`\n- [??? ??? r3](https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/jpkr-ko-master-r3.zip) ? 234,487,352???\n  - SHA-256 `cfc8d865ca0f37cd1afc0a066fe29525069a235196257ad5c07ee801464476cd`\n\n## ?? ??\n- ??? ??? r3 ? ??? ??? r3? ??????.\n- v0.2.8-hotfix4?? ?????? ?? ??? ??? r3? ??? ??? r3 ??? ??? ??????.",
+          "localizedDescription": "v0.2.9 업데이트: 비전카드 소지 상한 6,000장 확장, 4부 12장 스토리 맵·CPK 누락 복구, 이계의 결전·다크비전 버그 수정, Android/iOS 크래시 안정화.\n- 기존 설치된 앱 위에 덮어쓰기 업데이트해도 세이브 데이터가 유지됩니다.\n- 자세한 변경 내역은 GitHub 릴리즈 노트를 확인해 주세요.",
           "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.ipa",
           "size": 327762568,
           "sha256": "b713d09a7bd015281fc1edea3e1aadc32be5c898bd61a334ddc7c8af8c931ca0",
@@ -94,7 +94,7 @@
     {
       "identifier": "release-0.2.9-b266",
       "title": "Exvius KR v0.2.9 업데이트",
-      "caption": "# v0.2.9 (266)",
+      "caption": "v0.2.9 업데이트: 비전카드 소지 상한 6,000장 확장, 4부 12장 스토리 맵·CPK 누락 복구, 이계의 결전·다크비전 버그 수정, Android/iOS 크래시 안정화.",
       "date": "2026-12-26T01:47:54+09:00",
       "tintColor": "#1E6BFF",
       "appID": "com.exvius.jpkorean.app",
