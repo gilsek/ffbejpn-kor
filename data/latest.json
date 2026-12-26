@@ -1660,19 +1660,19 @@
   "installedBytes": 16517180896,
   "files": 14833,
   "app": {
-    "version": "0.2.9",
-    "versionCode": 266,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.apk",
+    "version": "0.2.9-hotfix1",
+    "versionCode": 267,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9-hotfix1/ExviusKR-v0.2.9-hotfix1.apk",
     "size": 236028388,
-    "sha256": "bef7222ea2f033491fc146e88d92e3e7d5475d967a0ca8afa40ca7d8b4ee7848",
-    "versionName": "0.2.9"
+    "sha256": "e3a0fabed6768c446c42f65d852b619b88e844fe0ecfc744a8e959b08e6ce99b",
+    "versionName": "0.2.9-hotfix1"
   },
   "iosApp": {
-    "version": "0.2.9",
-    "versionCode": 266,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.ipa",
-    "size": 327762568,
-    "sha256": "b713d09a7bd015281fc1edea3e1aadc32be5c898bd61a334ddc7c8af8c931ca0",
-    "versionName": "0.2.9"
+    "version": "0.2.9-hotfix1",
+    "versionCode": 267,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9-hotfix1/ExviusKR-v0.2.9-hotfix1.ipa",
+    "size": 327762575,
+    "sha256": "c82e1d140b621045ea2d20e3a2c468bb5d3937fd6ae3acfabd741919eccd14f8",
+    "versionName": "0.2.9-hotfix1"
   }
 }

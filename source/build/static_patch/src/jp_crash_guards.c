@@ -514,7 +514,50 @@ static int cg_snap_readable(const cg_vma_snap *s, uintptr_t addr, size_t n) {
 }
 #endif
 
+#if defined(__ANDROID__) || defined(__linux__)
+/* Return 1 when every page in [addr, addr + n) passes mincore(),
+   0 on hard failure (invalid input or ENOMEM/EINVAL/EFAULT etc.),
+   -1 when mincore() is blocked (ENOSYS/EPERM) so caller falls back to maps. */
+static int cg_mincore_pages_ok(const void *p, size_t n) {
+  static size_t pg;
+  if (!pg) {
+    long ps = sysconf(_SC_PAGESIZE);
+    pg = (ps > 0) ? (size_t)ps : 4096u;
+  }
+#ifdef __aarch64__
+  uintptr_t a = (uintptr_t)p & (((uintptr_t)1u << 56) - 1u);
+#else
+  uintptr_t a = (uintptr_t)p;
+#endif
+  if (a < 0x10000u || !n) return 0;
+  uintptr_t end = a + n - 1u;
+  if (end < a || end > (uintptr_t)0x0000ffffffffffffULL) return 0;
+  uintptr_t first = a & ~(uintptr_t)(pg - 1);
+  uintptr_t last = end & ~(uintptr_t)(pg - 1);
+  size_t np = (size_t)((last - first) / pg) + 1u;
+  unsigned char vec[16];
+  if (np == 0 || np > 16u) return 0; /* fail-closed beyond 16 pages (64KB @ 4KB) */
+  if (mincore((void *)first, np * pg, vec) != 0) {
+    int err = errno;
+    if (err == ENOSYS || err == EPERM) return -1;
+    return 0; /* ENOMEM/EINVAL/EFAULT etc.: fail-closed */
+  }
+  return 1;
+}
+#endif
+
 static int cg_mem_ok(const void *p, size_t n) {
+#if defined(__ANDROID__) || defined(__linux__)
+  int rc = cg_mincore_pages_ok(p, n);
+  if (rc >= 0) return rc;
+#ifdef __aarch64__
+  uintptr_t a = (uintptr_t)p & (((uintptr_t)1u << 56) - 1u);
+#else
+  uintptr_t a = (uintptr_t)p;
+#endif
+  if (a < 0x10000u || !n || a + n < a) return 0;
+  return cg_range_readable(a, n);
+#else
   static size_t pg;
   if (!pg) {
     long ps = sysconf(_SC_PAGESIZE);
@@ -534,26 +577,9 @@ static int cg_mem_ok(const void *p, size_t n) {
   unsigned char vec;
 #endif
   for (uintptr_t x = first; x <= last; x += pg) {
-    if (mincore((void *)x, pg, &vec) != 0) {
-#if defined(__ANDROID__) || defined(__linux__)
-      int err = errno;
-      if (err != ENOSYS && err != EPERM) {
-        return 0; /* ENOMEM/EINVAL/EFAULT etc.: fail-closed */
-      }
-      break; /* mincore unavailable: still require readable maps below */
-#else
-      return 0;
-#endif
-    }
+    if (mincore((void *)x, pg, &vec) != 0) return 0;
     if (x + pg < x) break;
   }
-#if defined(__ANDROID__) || defined(__linux__)
-  {
-    uintptr_t end = last + pg;
-    if (end < last) return 0;
-    return cg_range_readable(first, end - first);
-  }
-#else
   return 1;
 #endif
 }
@@ -1850,24 +1876,79 @@ int exvkr_h_crash_guard_map_update_treasure_chest_btn(exvkr_ctx *c) {
    original iterator semantics (begin/end at this+0x178/0x180) are preserved
    because the original function still performs the traversal itself. */
 #if defined(__ANDROID__) && defined(__aarch64__)
+static int cg_node_readable(cg_vma_snap *snap, int *snap_attempted,
+                            uintptr_t addr, size_t n) {
+  if (!*snap_attempted) {
+    int rc = cg_mincore_pages_ok((const void *)addr, n);
+    if (rc >= 0) return rc;
+    *snap_attempted = 1;
+    cg_vma_snap_load(snap);
+  }
+  return cg_snap_readable(snap, addr, n);
+}
+
+static __attribute__((noinline)) int cg_node_on_enter_check_children(
+    uint8_t *self, uintptr_t begin, uintptr_t end, unsigned *hits) {
+  size_t n = (size_t)(end - begin) / sizeof(uintptr_t);
+  size_t w = 0;
+  int removed = 0, why = 0;
+  cg_vma_snap snap;
+  int snap_attempted = 0;
+#define CG_SNAP_READABLE(ptr, len) \
+  cg_node_readable(&snap, &snap_attempted, (uintptr_t)(ptr), (size_t)(len))
+  if (!CG_SNAP_READABLE(begin, (size_t)(end - begin))) {
+    if (exvkr_should_log(++(*hits))) {
+      EXVKR_LOG("CRASH_GUARD node_on_enter skipped bad children list self=%p begin=%p end=%p",
+                self, (void *)begin, (void *)end);
+    }
+    return 1;
+  }
+  for (size_t i = 0; i < n; i++) {
+    uintptr_t child = *(const uintptr_t *)(begin + i * sizeof(uintptr_t));
+    uintptr_t vptr = 0, fn = 0;
+    if (!child || (child & 7u) != 0 || !CG_SNAP_READABLE(child, sizeof(void *))) {
+      why = 1;
+    } else {
+      vptr = *(const uintptr_t *)child;
+      if (!vptr || (vptr & 7u) != 0 || vptr < 0x10000u ||
+          vptr > (UINTPTR_MAX - 0x328u) ||
+          !CG_SNAP_READABLE(vptr + 0x320u, sizeof(void *))) {
+        why = 2;
+      } else {
+        fn = *(const uintptr_t *)(vptr + 0x320u);
+        if (!fn || (fn & 3u) != 0 || fn < 0x10000u ||
+            !CG_SNAP_READABLE(fn, 4u)) why = 3;
+      }
+    }
+    if (why) {
+      removed++;
+      if (exvkr_should_log(++(*hits))) {
+        EXVKR_LOG("CRASH_GUARD node_on_enter dropped bad child self=%p child=%p vptr=%p onEnter=%p reason=%d",
+                  self, (void *)child, (void *)vptr, (void *)fn, why);
+      }
+      why = 0;
+    } else {
+      if (w != i) *(uintptr_t *)(begin + w * sizeof(uintptr_t)) = child;
+      w++;
+    }
+  }
+  if (removed) {
+    *(uintptr_t *)(self + 0x180u) = begin + w * sizeof(uintptr_t);
+    if (*hits < 128u) {
+      EXVKR_LOG("CRASH_GUARD node_on_enter sanitized self=%p removed=%d remain=%d", self, removed,
+                (int)w);
+    }
+  }
+#undef CG_SNAP_READABLE
+  return 0;
+}
+
 int exvkr_h_crash_guard_node_on_enter(exvkr_ctx *c) {
   static unsigned hits;
   uint8_t *self = (uint8_t *)(uintptr_t)c->x[0];
   uintptr_t begin, end;
-  size_t n, w;
-  int removed = 0, why = 0;
-  cg_vma_snap snap;
-  if (!self || ((uintptr_t)self & 7u) != 0) {
-    if (exvkr_should_log(++hits)) {
-      EXVKR_LOG("CRASH_GUARD node_on_enter skipped invalid self=%p", self);
-    }
-    c->x[0] = 0;
-    return 1;
-  }
-  cg_vma_snap_load(&snap);
-#define CG_SNAP_READABLE(ptr, len) \
-  cg_snap_readable(&snap, (uintptr_t)(ptr), (size_t)(len))
-  if (!CG_SNAP_READABLE(self, 0x190u)) {
+  size_t n;
+  if (!self || ((uintptr_t)self & 7u) != 0 || !cg_mem_ok(self, 0x190u)) {
     if (exvkr_should_log(++hits)) {
       EXVKR_LOG("CRASH_GUARD node_on_enter skipped invalid self=%p", self);
     }
@@ -1895,52 +1976,10 @@ int exvkr_h_crash_guard_node_on_enter(exvkr_ctx *c) {
     c->x[0] = 0;
     return 1;
   }
-  if (!CG_SNAP_READABLE(begin, (size_t)(end - begin))) {
-    if (exvkr_should_log(++hits)) {
-      EXVKR_LOG("CRASH_GUARD node_on_enter skipped bad children list self=%p begin=%p end=%p",
-                self, (void *)begin, (void *)end);
-    }
+  if (cg_node_on_enter_check_children(self, begin, end, &hits)) {
     c->x[0] = 0;
     return 1;
   }
-  w = 0;
-  for (size_t i = 0; i < n; i++) {
-    uintptr_t child = *(const uintptr_t *)(begin + i * sizeof(uintptr_t));
-    uintptr_t vptr = 0, fn = 0;
-    if (!child || (child & 7u) != 0 || !CG_SNAP_READABLE(child, sizeof(void *))) {
-      why = 1;
-    } else {
-      vptr = *(const uintptr_t *)child;
-      if (!vptr || (vptr & 7u) != 0 || vptr < 0x10000u ||
-          vptr > (UINTPTR_MAX - 0x328u) ||
-          !CG_SNAP_READABLE(vptr + 0x320u, sizeof(void *))) {
-        why = 2;
-      } else {
-        fn = *(const uintptr_t *)(vptr + 0x320u);
-        if (!fn || (fn & 3u) != 0 || fn < 0x10000u ||
-            !CG_SNAP_READABLE(fn, 4u)) why = 3;
-      }
-    }
-    if (why) {
-      removed++;
-      if (exvkr_should_log(++hits)) {
-        EXVKR_LOG("CRASH_GUARD node_on_enter dropped bad child self=%p child=%p vptr=%p onEnter=%p reason=%d",
-                  self, (void *)child, (void *)vptr, (void *)fn, why);
-      }
-      why = 0;
-    } else {
-      if (w != i) *(uintptr_t *)(begin + w * sizeof(uintptr_t)) = child;
-      w++;
-    }
-  }
-  if (removed) {
-    *(uintptr_t *)(self + 0x180u) = begin + w * sizeof(uintptr_t);
-    if (hits < 128u) {
-      EXVKR_LOG("CRASH_GUARD node_on_enter sanitized self=%p removed=%d remain=%d", self, removed,
-                (int)w);
-    }
-  }
-#undef CG_SNAP_READABLE
   return 0;
 }
 #else
