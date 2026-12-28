@@ -114,7 +114,7 @@ def _repair(data):
 def install(server):
     import sys
     import player_state as ps
-    from ffbe_state import State
+    from functools import wraps
 
     global _installed
     if _installed:
@@ -160,13 +160,27 @@ def install(server):
         _wrapped_normalise._jp_multi_lb_wrapped = True
         ps._normalise = _wrapped_normalise
 
-    fixed = []
-    player = State.player
-    if player is not None and isinstance(getattr(player, 'data', None), dict):
-        before_sig = (player.data.get('meta') or {}).get('multi_lb_roster_sig')
-        fixed = _repair(player.data)
-        after_sig = (player.data.get('meta') or {}).get('multi_lb_roster_sig')
-        if fixed or after_sig != before_sig:
-            player.dirty = True
-    print('JP multi-LB: CSV limit-burst ids resolved + lb_level bounds enforced; repaired %d unit(s)%s'
-          % (len(fixed), ': ' + ','.join(fixed) if fixed else ''), flush=True)
+    # State.player may already exist when the overlay is installed. Repair
+    # before its first projection or battle, including an account replacement.
+    def on_first_use(original_fn):
+        @wraps(original_fn)
+        def wrapped(player, *args, **kwargs):
+            if not getattr(player, '_jp_lb_checked', False):
+                try:
+                    before = (player.data.get('meta') or {}).get('multi_lb_roster_sig')
+                    fixed = _repair(player.data)
+                    after = (player.data.get('meta') or {}).get('multi_lb_roster_sig')
+                    if fixed or after != before:
+                        player.dirty = True
+                    if after and after == _roster_lb_sig(player.data):
+                        player._jp_lb_checked = True
+                except Exception as exc:
+                    print('JP multi-LB: first use repair skipped: %s' % exc, flush=True)
+            return original_fn(player, *args, **kwargs)
+        return wrapped
+
+    for name in ('_unit_rows', 'battle_party'):
+        method = getattr(ps.PlayerState, name, None)
+        if callable(method):
+            setattr(ps.PlayerState, name, on_first_use(method))
+    print('JP multi-LB: CSV limit-burst ids resolved; repair on first use', flush=True)

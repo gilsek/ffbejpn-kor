@@ -498,6 +498,7 @@ def _resolve_ios_static_inputs():
     banner_paths = sorted(set(v['path'] for v in art.values() if isinstance(v, dict) and v.get('path')))
     static_root = ENGINE_STATIC_DIR.resolve()
     shop_banners_root = (OVERLAY_DIR / 'shop_banners').resolve()
+    banner_ko_root = (OVERLAY_DIR / 'banner_ko').resolve()
     banner_files = []
     for rel in banner_paths:
         if not rel.startswith('exvius/data/static/'):
@@ -507,6 +508,10 @@ def _resolve_ios_static_inputs():
             src = (shop_banners_root / sub[len('client/files/ko/shop_banner/'):]).resolve()
             if not src.is_relative_to(shop_banners_root) or not src.is_file():
                 raise FileNotFoundError(f'Missing shop banner asset: {src}')
+        elif sub.startswith('client/files/ko/vortex_banner/raid_box_'):
+            src = (banner_ko_root / sub[len('client/files/ko/vortex_banner/'):]).resolve()
+            if not src.is_relative_to(banner_ko_root) or not src.is_file():
+                raise FileNotFoundError(f'Missing raid box banner asset: {src}')
         else:
             src = (ENGINE_STATIC_DIR / sub).resolve()
             if not src.is_relative_to(static_root) or not src.is_file():

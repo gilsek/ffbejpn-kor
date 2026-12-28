@@ -230,15 +230,18 @@ int exvkr_h_qol_mission_loop_limit_raid(exvkr_ctx *c) {
 
 int exvkr_h_qol_item_mst_read_param(exvkr_ctx *c) {
   const char *key = (const char *)(uintptr_t)c->x[3];
+  if (!key) return 0;
+  char k0 = key[0];
+  if (k0 != '9' && k0 != 'b' && k0 != 't') return 0;
   const char *val = (const char *)(uintptr_t)c->x[4];
-  if (!key || !val) return 0;
+  if (!val) return 0;
 
-  if (strcmp(key, "9J6uRe8f") == 0 && strcmp(val, "999") == 0) {
+  if (k0 == '9' && strcmp(key, "9J6uRe8f") == 0 && strcmp(val, "999") == 0) {
     c->x[4] = (uint64_t)(uintptr_t)"9999";
     return 0;
   }
 
-  if (strcmp(key, "bz6RS3pI") == 0 && strcmp(val, "0") == 0) {
+  if (k0 == 'b' && strcmp(key, "bz6RS3pI") == 0 && strcmp(val, "0") == 0) {
     int32_t col = (int32_t)(c->x[2] & 0xffffffffu);
     const char *self = (const char *)(uintptr_t)c->x[0];
     if (col > 0 && self) {
@@ -252,7 +255,7 @@ int exvkr_h_qol_item_mst_read_param(exvkr_ctx *c) {
     }
   }
 
-  if (strcmp(key, "tL6G9egd") == 0) {
+  if (k0 == 't' && strcmp(key, "tL6G9egd") == 0) {
     int32_t col = (int32_t)(c->x[2] & 0xffffffffu);
     const char *self = (const char *)(uintptr_t)c->x[0];
     if (col > 0 && self) {

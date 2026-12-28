@@ -213,6 +213,19 @@ def _verify_dat_lines(lines, token, sample_indices=()):
     return all(_verify_dat_line(lines[i], token) for i in sorted(idxs))
 
 
+def _valid_unkeyed_lines(lines):
+    # Check the complete ASCII envelope, including canonical padding bits.
+    # Without a key this does not authenticate or decrypt the contents.
+    try:
+        for line in lines:
+            block = base64.b64decode(line, validate=True)
+            if not block or len(block) % 16 or base64.b64encode(block).decode('ascii') != line:
+                return False
+    except ValueError:
+        return False
+    return bool(lines)
+
+
 def _patch_one_dat(target, spec):
     if not target.is_file():
         return 'missing'
@@ -220,7 +233,7 @@ def _patch_one_dat(target, spec):
         raw = target.read_bytes()
     except OSError as exc:
         print('JP_KOREAN mst_ko_patch skip ' + target.name + ' err=' + repr(exc), flush=True)
-        return 'mismatch'
+        return 'io_error'
     if hashlib.sha256(raw).hexdigest() == spec['sha256']:
         return 'ok'
     try:
@@ -230,7 +243,13 @@ def _patch_one_dat(target, spec):
         return 'mismatch'
     token = _extract_token(target.name)
     if len(lines) > spec['total_lines']:
-        if _verify_dat_lines(lines, token):
+        if token and token not in _DAT_KEYS:
+            # splitlines also accepts ASCII controls that are not DAT delimiters.
+            if (raw.endswith(b'\n') and not re.search(rb'[\x0b\x0c\x1c-\x1e]|\r(?!\n)', raw)
+                    and _valid_unkeyed_lines(lines)):
+                print('JP_KOREAN mst_ko_patch skip_extended_unkeyed ' + target.name + ' line_count=' + str(len(lines)), flush=True)
+                return 'extended_unkeyed'
+        elif _verify_dat_lines(lines, token):
             print('JP_KOREAN mst_ko_patch skip_extended ' + target.name + ' line_count=' + str(len(lines)), flush=True)
             return 'extended'
         print('JP_KOREAN mst_ko_patch skip_corrupt_extended ' + target.name + ' line_count=' + str(len(lines)), flush=True)
@@ -259,7 +278,7 @@ def _patch_one_dat(target, spec):
         _write_dat_atomic(target, data)
     except OSError as exc:
         print('JP_KOREAN mst_ko_patch write failed ' + target.name + ' err=' + repr(exc), flush=True)
-        return 'mismatch'
+        return 'io_error'
     return 'patched'
 
 
@@ -480,8 +499,30 @@ def _mst_dirs_quick_sig(native_files: Path) -> tuple:
     return (tuple(dir_sigs), tuple(dat_sigs))
 
 
-def _has_older_index_file(native_files: Path, token: str, bname: str, dat_mtime_ns: int) -> bool:
+def _index_mtimes(native_files):
+    oldest = {}
+    for parts in _MST_INDEX_DIRS:
+        try:
+            scanner = os.scandir(native_files.joinpath(*parts))
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return None
+        try:
+            with scanner as entries:
+                for entry in entries:
+                    if entry.name.endswith('.i') and entry.is_file():
+                        mtime = entry.stat().st_mtime_ns
+                        oldest[entry.name] = min(oldest.get(entry.name, mtime), mtime)
+        except OSError:
+            return None
+    return oldest
+
+
+def _has_older_index_file(native_files: Path, token: str, bname: str, dat_mtime_ns: int, mtimes=None) -> bool:
     candidates = _index_candidate_names(token, bname)
+    if mtimes is not None:
+        return any(mtimes.get(name, dat_mtime_ns) < dat_mtime_ns for name in candidates)
     if not candidates:
         return False
     for parts in _MST_INDEX_DIRS:
@@ -532,6 +573,7 @@ def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool
 
     cur_stamps = {}
     to_invalidate = {}
+    index_mtimes = _index_mtimes(native_files)
     scanned = 0
 
     for rel_prefix, parts in _MST_DAT_SCAN_DIRS:
@@ -555,9 +597,15 @@ def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool
                 st = entry.stat()
                 size = st.st_size
                 mtime_ns = st.st_mtime_ns
-                older_idx = _has_older_index_file(native_files, token, bname, mtime_ns)
+                older_idx = _has_older_index_file(native_files, token, bname, mtime_ns, index_mtimes)
                 rel_key = f'{rel_prefix}/{bname}' if rel_prefix else bname
-                prev = _parse_prev_stamp(prev_stamps.get(rel_key))
+                prior = prev_stamps.get(rel_key)
+                prev = _parse_prev_stamp(prior)
+                # Known masters used to be hashed twice on every launch. On
+                # POSIX a restored mtime cannot hide a write from ctime.
+                identity = [st.st_dev, st.st_ino, st.st_ctime_ns]
+                unchanged = (os.name == 'posix' and st.st_ino and st.st_ctime_ns
+                             and isinstance(prior, dict) and prior.get('identity') == identity)
                 if (
                     not first_run
                     and not force_hash
@@ -565,7 +613,7 @@ def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool
                     and prev[0] == size
                     and prev[1] == mtime_ns
                     and not older_idx
-                    and token not in _KNOWN_MODIFIED_MST_TOKENS
+                    and (unchanged or token not in _KNOWN_MODIFIED_MST_TOKENS)
                 ):
                     sha256 = prev[2]
                     content_changed = False
@@ -575,7 +623,8 @@ def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool
             except OSError:
                 continue
             scanned += 1
-            cur_stamps[rel_key] = {'size': size, 'mtime_ns': mtime_ns, 'sha256': sha256}
+            cur_stamps[rel_key] = {'size': size, 'mtime_ns': mtime_ns, 'sha256': sha256,
+                                   'identity': identity}
             if first_run:
                 if older_idx or token in _KNOWN_MODIFIED_MST_TOKENS:
                     to_invalidate[token] = bname
@@ -663,7 +712,7 @@ def _invalidate_stale_mst_indexes_locked(native_files: Path, *, force_hash: bool
         except OSError as exc:
             print('JP_KOREAN mst_index_check stamp write failed err=' + repr(exc), flush=True)
 
-    if failed_tokens:
+    if failed_tokens or _KNOWN_MODIFIED_MST_TOKENS:
         _LAST_MST_SCAN_SIG.pop(nf_key, None)
     else:
         _LAST_MST_SCAN_SIG[nf_key] = _mst_dirs_quick_sig(native_files)
@@ -714,6 +763,27 @@ def _extended_fingerprint(path: Path) -> str:
     return f'{path.name}:{line_count}:{len(raw)}:{sha16}'
 
 
+def _fast_patch_stamp_sig(native_files, files, patch_bytes):
+    # A change to verification logic or the patch spec requires full validation.
+    from jp_fast_index import module_code_digest
+    digest = hashlib.sha256(module_code_digest(__file__, __name__, getattr(globals().get('__spec__'), 'loader', None) or globals().get('__loader__')))
+    digest.update(patch_bytes)
+    for name in sorted(files):
+        for base in (native_files, native_files / 'ffbe/mst', native_files / 'ffbe/mst_ko'):
+            path = base / name
+            try:
+                st = path.stat()
+            except FileNotFoundError:
+                digest.update(b'missing|')
+                continue
+            if not st.st_size:
+                return None
+            digest.update(f'{st.st_dev}:{st.st_ino}:{st.st_size}:{st.st_mtime_ns}:{st.st_ctime_ns}|'.encode())
+            if os.name == 'nt':  # Windows ctime is creation time.
+                digest.update(_sha256_file(path).encode())
+    return digest.hexdigest()
+
+
 def apply_mst_ko_patch(server):
     st = getattr(server, 'st', None)
     state_file = getattr(st, 'STATE_FILE', None)
@@ -722,7 +792,8 @@ def apply_mst_ko_patch(server):
     patch_path = Path(__file__).with_name('jp_mst_ko_patch.json')
     if not patch_path.is_file():
         return
-    patch = json.loads(patch_path.read_text(encoding='utf-8'))
+    patch_bytes = patch_path.read_bytes()
+    patch = json.loads(patch_bytes)
     version = str(patch.get('version') or '')
     files = patch.get('files') or {}
     if not version or not files:
@@ -736,14 +807,42 @@ def apply_mst_ko_patch(server):
     except (OSError, UnicodeDecodeError):
         stamped = ''
     need_idx_repair = (stamped == version + ':ios_mst')
-    cur_sig = _files_sig(native_files, files)
-    stamp_prefix = stamp_ver + '|' + cur_sig
-    if not need_idx_repair and (stamped == stamp_prefix or stamped.startswith(stamp_prefix + '|')):
-        return
+    fast_stamp = root / 'mst_ko_patch.fast.json'
+    if stamped.startswith(stamp_ver + '|') and os.environ.get('EXVKR_FORCE_MST_VERIFY') != '1':
+        try:
+            previous = json.loads(fast_stamp.read_bytes())
+            if (isinstance(previous, dict) and previous.get('version') == version
+                    and previous.get('stamp') == stamped):
+                sig = _fast_patch_stamp_sig(native_files, files, patch_bytes)
+                if sig and previous.get('sig') == sig:
+                    print('JP_KOREAN mst_ko_patch fast_stamp_hit', flush=True)
+                    return
+        except (OSError, ValueError, TypeError):
+            pass
+
+    # Invalidate a previous hit even if a forced check fails transiently.
+    try:
+        fast_stamp.unlink()
+    except FileNotFoundError:
+        pass
+    except OSError:
+        pass
+    io_failed = False
+    had_mismatch = False
+    accepted = ('ok', 'patched', 'extended', 'ko_superset', 'extended_unkeyed')
+
+    def check(path, spec):
+        nonlocal io_failed
+        status = _patch_one_dat(path, spec)
+        if status == 'io_error':
+            io_failed = True
+            return 'mismatch'
+        return status
 
     applied = 0
     ios_applied = 0
     verified = 0
+    unkeyed = 0
     present_count = 0
     changed_files = []
     ext_fps = []
@@ -754,31 +853,34 @@ def apply_mst_ko_patch(server):
         bundled = Path(__file__).with_name(bname)
         sync_ok = True
         file_modified = False
-        status = _patch_one_dat(target, spec)
+        status = check(target, spec)
         if status == 'patched':
             file_modified = True
-        if status in ('missing', 'mismatch') and ffbe_copy.is_file():
-            ffbe_status = _patch_one_dat(ffbe_copy, spec)
-            if ffbe_status == 'patched':
-                file_modified = True
+        ffbe_status = check(ffbe_copy, spec) if ffbe_copy.is_file() else 'missing'
+        if ffbe_status == 'patched':
+            file_modified = True
+        if status in ('missing', 'mismatch') and ffbe_status != 'missing':
             if ffbe_status in ('patched', 'ok', 'extended', 'ko_superset'):
                 try:
                     _write_dat_atomic(target, ffbe_copy.read_bytes())
                     file_modified = True
                     status = ffbe_status if ffbe_status in ('extended', 'ko_superset') else 'patched'
                 except OSError as exc:
+                    io_failed = True
                     print('JP_KOREAN mst_ko_patch copy_from_ffbe failed ' + bname + ' err=' + repr(exc), flush=True)
                     sync_ok = False
-        if status in ('missing', 'mismatch') and bundled.is_file():
+        if status in ('missing', 'mismatch') and ffbe_status != 'extended_unkeyed' and bundled.is_file():
             try:
                 bundled_bytes = bundled.read_bytes()
                 if hashlib.sha256(bundled_bytes).hexdigest() == spec['sha256']:
                     _write_dat_atomic(target, bundled_bytes)
                     _write_dat_atomic(ffbe_copy, bundled_bytes)
+                    ffbe_status = 'patched'
                     file_modified = True
                     status = 'patched'
                     print('JP_KOREAN mst_ko_patch restored ' + bname, flush=True)
             except OSError as exc:
+                io_failed = True
                 print('JP_KOREAN mst_ko_patch restore failed ' + bname + ' err=' + repr(exc), flush=True)
                 sync_ok = False
         token = _extract_token(bname)
@@ -791,30 +893,29 @@ def apply_mst_ko_patch(server):
                         _write_dat_atomic(ffbe_copy, target.read_bytes())
                         file_modified = True
                 except OSError as exc:
+                    io_failed = True
                     print('JP_KOREAN mst_ko_patch sync_ffbe failed ' + bname + ' err=' + repr(exc), flush=True)
                     sync_ok = False
         elif ffbe_copy.is_file():
-            ffbe_res = _patch_one_dat(ffbe_copy, spec)
-            if ffbe_res == 'patched':
-                file_modified = True
-            if ffbe_res not in ('ok', 'patched', 'extended', 'ko_superset'):
-                sync_ok = False
-        elif bundled.is_file() and target.is_file():
+            sync_ok = sync_ok and ffbe_status in accepted
+        elif status != 'extended_unkeyed' and bundled.is_file() and target.is_file():
             try:
                 _write_dat_atomic(ffbe_copy, target.read_bytes())
                 file_modified = True
             except OSError:
+                io_failed = True
                 sync_ok = False
         if status in ('extended', 'ko_superset') and target.is_file():
             try:
                 ext_fps.append(_extended_fingerprint(target))
             except OSError:
+                io_failed = True
                 sync_ok = False
 
         ios_status = 'none'
         ios_ok = True
         if ios_mst_copy.is_file():
-            ios_status = _patch_one_dat(ios_mst_copy, spec)
+            ios_status = check(ios_mst_copy, spec)
             if ios_status == 'patched':
                 file_modified = True
             if status == 'extended' and target.is_file():
@@ -824,6 +925,7 @@ def apply_mst_ko_patch(server):
                         file_modified = True
                     ios_status = 'extended'
                 except OSError as exc:
+                    io_failed = True
                     print('JP_KOREAN mst_ko_patch sync_ios failed ' + bname + ' err=' + repr(exc), flush=True)
                     ios_status = 'mismatch'
             elif ios_status in ('missing', 'mismatch') and status in ('ok', 'patched', 'ko_superset') and target.is_file():
@@ -832,10 +934,11 @@ def apply_mst_ko_patch(server):
                     file_modified = True
                     ios_status = 'ko_superset' if status == 'ko_superset' else 'patched'
                 except OSError:
+                    io_failed = True
                     ios_status = 'mismatch'
             if ios_status == 'patched':
                 ios_applied += 1
-            ios_ok = ios_status in ('ok', 'patched', 'extended', 'ko_superset')
+            ios_ok = ios_status in accepted
         if file_modified:
             changed_files.append(bname)
         if file_modified or need_idx_repair:
@@ -843,23 +946,40 @@ def apply_mst_ko_patch(server):
         is_present = target.is_file() or ffbe_copy.is_file() or ios_mst_copy.is_file()
         if is_present:
             present_count += 1
-        if is_present and (status in ('ok', 'patched', 'extended', 'ko_superset') or (not target.exists() and ios_mst_copy.is_file())) and ios_ok and sync_ok:
-            verified += 1
+        file_ok = (
+            is_present
+            and (status in accepted or status == 'missing')
+            and (ffbe_status in accepted or ffbe_status == 'missing')
+            and ios_ok
+            and sync_ok
+        )
+        if file_ok:
+            if 'extended_unkeyed' in (status, ffbe_status, ios_status):
+                unkeyed += 1
+            else:
+                verified += 1
+        elif is_present:
+            had_mismatch = True
 
-    all_present_verified = present_count > 0 and verified == present_count
-    if all_present_verified:
+    if not io_failed and not had_mismatch and present_count > 0 and (verified + unkeyed) == present_count:
         ext_sig = ','.join(ext_fps)
         new_stamp = stamp_ver + '|' + _files_sig(native_files, files) + ('|' + ext_sig if ext_sig else '')
         try:
             stamp.write_text(new_stamp, encoding='utf-8')
-        except OSError:
-            pass
+            stamped = new_stamp
+            from jp_fast_index import atomic
+            sig = _fast_patch_stamp_sig(native_files, files, patch_bytes)
+            if sig:
+                atomic(fast_stamp, json.dumps({'version': version, 'stamp': stamped, 'sig': sig}).encode())
+        except (ImportError, OSError) as exc:
+            print('JP_KOREAN fast_stamp_write_err=' + repr(exc), flush=True)
     print(
         'JP_KOREAN mst_ko_patch applied=' + str(applied)
         + ' ios_applied=' + str(ios_applied)
         + ' changed=' + str(len(changed_files))
         + ' verified=' + str(verified)
         + '/' + str(present_count) + ' (spec=' + str(len(files)) + ') extended=' + str(len(ext_fps))
+        + ' extended_unkeyed=' + str(unkeyed) + ' mismatch=' + str(int(had_mismatch))
         + ' version=' + version[:12],
         flush=True,
     )
@@ -1203,6 +1323,22 @@ def install_mst_cdn_fallback(server=None):
     return _wrap_mst_cdn_fetch(handler_cls, _root_getter)
 
 
+_MONSTER_TABLES = {}
+_MONSTER_LOCK = threading.Lock()
+
+
+def _monster_table(kind):
+    with _MONSTER_LOCK:
+        if kind not in _MONSTER_TABLES:
+            try:
+                path = Path(__file__).with_name('jp_monster_' + kind + '_ko.json')
+                _MONSTER_TABLES[kind] = json.loads(path.read_bytes())
+            except (OSError, ValueError) as exc:
+                print('JP_KOREAN monster table skipped ' + repr(exc), flush=True)
+                return {}
+        return _MONSTER_TABLES[kind]
+
+
 def install(server):
     global _INSTALLED
     if _INSTALLED:
@@ -1227,8 +1363,6 @@ def install(server):
     except ImportError:
         from . import jp_story_patch
     jp_story_patch.apply_story_ko_patch(server)
-    names = json.loads(Path(__file__).with_name('jp_monster_names_ko.json').read_text(encoding='utf-8'))
-    skills = json.loads(Path(__file__).with_name('jp_monster_skills_ko.json').read_text(encoding='utf-8'))
     original = server.reply_pipeline
     def reply(*args, **kwargs):
         reply_id = kwargs.get('reply_id')
@@ -1238,12 +1372,21 @@ def install(server):
             nf = native_files or _resolve_native_files(server)
             if nf is not None:
                 try:
+                    started = time.monotonic()
                     prune_removed_dungeons(nf)
                     invalidate_stale_mst_indexes(nf)
+                    print('LOGIN_STEP 75fYdNxq mst_index_check %.1fms' %
+                          ((time.monotonic() - started) * 1000), flush=True)
                 except Exception as exc:
                     print('JP_KOREAN mst_index_check init failed err=' + repr(exc), flush=True)
-        return localize_skills(localize_monsters(original(*args, **kwargs), names), skills)
+        out = original(*args, **kwargs)
+        if not isinstance(out, dict) or reply_id in (
+                '75fYdNxq', 'X07iYtp5', '2eK5Vkr8', '4rjw5pnv', 'AJhnI37s', 'Daud71Hn', '4kA1Ne05'):
+            return out
+        if any(out.get(group) for group in GROUPS):
+            out = localize_monsters(out, _monster_table('names'))
+        if out.get('Wp39QX52'):
+            out = localize_skills(out, _monster_table('skills'))
+        return out
     server.reply_pipeline = reply
     _INSTALLED = True
-    print('JP_KOREAN monster-name pairs=' + str(len(names)), flush=True)
-    print('JP_KOREAN monster-skill ids=' + str(len(skills)), flush=True)

@@ -1107,10 +1107,72 @@ def install(server):
         _plan_trust_fusion._jp_unit_fixes_wrapped = True
         ps.PlayerState._plan_trust_fusion = _plan_trust_fusion
 
-    original_ex = sh.HANDLERS.get('k6NI9Tm1')
-    if not getattr(original_ex, '_jp_unit_fixes_wrapped', False):
+    if not getattr(sh.HANDLERS.get('k6NI9Tm1'), '_jp_unit_fixes_wrapped', False):
+        @sh._action
+        def jp_ex_class_up(spec, req):
+            from player_state import unit_mst, owned_unit_stats
+            from ffbe_battle import _lv_half
+            node = sh._node(req, EX_TAG) or {}
+            unit = sh._unit(str(node.get(EX_UNIT, '')))
+            master = unit_mst(unit['master_id']) or {}
+            group = str(master.get('JPW8Vs40') or '0')
+            level = int(unit.get('nv_ex_level') or 0) + 1
+            sh._require(group != '0' and level <= 3, 'unit is not eligible for another EX awakening')
+            step = next((r for r in sh._rows('F_NV_EX_CLASS_UP_MST')
+                         if r['JPW8Vs40'] == group and int(r['f8vk4JrD']) == level), None)
+            sh._require(step is not None, 'EX awakening master is missing')
+            costs, gil = sh._awakening_cost(node, step)
+            rewards = []
+            for entry in str(step.get('dX6cor8j') or '').split(','):
+                if not entry:
+                    continue
+                fields = [field.strip() for field in entry.split(':')]
+                sh._require(len(fields) in (3, 4, 5, 9) and (len(fields) < 4 or fields[3] == '100'),
+                            'invalid EX awakening reward')
+                reward = sh._triples(':'.join(fields[:3]))[0]
+                if len(fields) >= 5:
+                    reward['level'] = sh._int(fields[4], 1)
+                if len(fields) == 9:
+                    sh._require(fields[5:8] == ['0', '0', '0'] and reward['kind'] == 10,
+                                'invalid EX trust reward metadata')
+                    target = sh._int(fields[8], 1)
+                    channel = 1 if target >= 1000000000 else 0
+                    target_master = unit_mst(target - channel * 1000000000)
+                    descriptor = (target_master or master).get(('9mu4boy7', 'C74EmZ1I')[channel])
+                    sh._require(descriptor and str(reward['id']).startswith(('904', '906')),
+                                'missing EX trust reward target')
+                    reward['affinity_info'] = ['', '']
+                    reward['affinity_points'] = ['', '']
+                    reward['affinity_info'][channel] = descriptor
+                    reward['affinity_points'][channel] = descriptor.split(':')[3]
+                rewards.append(reward)
+            recipe_books = sh._table('F_RECIPE_BOOK_MST', 'staFu8U1')
+            filtered = []
+            for row in rewards:
+                if (group == '401021107' and level == 1
+                        and row.get('kind') == 60
+                        and str(row.get('id')) in ('1000000326', '1000000327')
+                        and str(row.get('id')) not in recipe_books):
+                    _note(f"unit_ex_class_up: skipped missing recipe_book {row['id']}")
+                    continue
+                filtered.append(row)
+            sh._rewards(filtered)
+            before = _lv_half(unit['level'], unit['exp'], owned_unit_stats(unit),
+                              unit.get('lb_level', 1), unit.get('lb_exp', 0))
+            sh._pay(costs, gil)
+            unit['nv_ex_level'] = level
+            State.player.dirty = True
+            sh._grant(filtered)
+            after = _lv_half(unit['level'], unit['exp'], owned_unit_stats(unit),
+                             unit.get('lb_level', 1), unit.get('lb_exp', 0))
+            out = sh._reply(spec)
+            out['14vWb7kX'] = [{'og2GHy49': str(unit['instance_id']),
+                                'KCk8u0am': step.get('KCk8u0am', ''), 'Knra4I19': '0',
+                                'Qic38SuC': str(unit['instance_id']) + '@' + before + '_' + after}]
+            return out
+
         def unit_ex_class_up(spec, req):
-            out = original_ex(spec, req) if original_ex else spec
+            out = jp_ex_class_up(spec, req)
             node = ea._node(req, EX_TAG) or {}
             sent_id = str(node.get(EX_UNIT, ''))
             if not isinstance(out, dict):

@@ -293,6 +293,70 @@ def rates_page(banner_id):
             _NAMES_KO = _json.loads(_Path(__file__).with_name('jp_unit_names_ko.json').read_text(encoding='utf-8'))
         except (OSError, ValueError):
             _NAMES_KO = {}
+    if banner.get('boxes'):
+        def _rw_label(rw):
+            if not isinstance(rw, dict):
+                return str(rw)
+            lbl = str(rw.get('label') or '').strip()
+            if lbl:
+                return lbl
+            k = int(rw.get('kind') or 0)
+            iid = int(rw.get('id') or 0)
+            if k == 10:
+                return _NAMES_KO.get(str(iid)) or f'유닛 {iid}'
+            kind_lbl = {20: '아이템', 21: '장비', 22: '어빌리티', 23: '티켓/중요'}.get(k, f'종류{k}')
+            return f'{kind_lbl} {iid}'
+
+        boxes = banner.get('boxes') or []
+        rpool = banner.get('reward_pool') or []
+        coin_id = int(banner.get('coin_id') or (banner.get('cost') or {}).get('item_id') or MOOGLE_RAID_COIN_ID)
+        coin_name_ko = str(banner.get('coin_name_ko') or '모그리 왕 레이드 코인')
+        coin_cost = int((banner.get('cost') or {}).get('amount') or 400)
+        if coin_id != MOOGLE_RAID_COIN_ID:
+            coin_notice = f'사용 코인: {coin_name_ko} {coin_cost}개/1회 (보유 {coin_cost}개 미만 시 모그리 왕 레이드 코인 자동 사용)'
+        else:
+            coin_notice = f'사용 코인: 모그리 왕 레이드 코인 {coin_cost}개/1회'
+        body = ('<h1>' + escape(str(banner.get('name') or ''))
+                + '</h1><p class="notice">' + escape(coin_notice) + '<br>'
+                + '5단계 박스 소환 (총 ' + str(len(boxes))
+                + '단계) — 각 단계 확정 보상을 모두 뽑거나 다음 단계로 넘길 수 있으며, '
+                '5단계 완료 후 무한 반복 풀로 전환됩니다.</p>'
+                '<table><thead><tr><th style="white-space:nowrap">단계</th><th style="white-space:nowrap">총 수량</th><th>주요 확정 보상</th></tr></thead><tbody>')
+        for bi, box in enumerate(boxes, 1):
+            total_copies = sum(int(ent.get('copies') or 0) for ent in (box or []))
+            feats = []
+            for ent in (box or []):
+                if ent.get('featured'):
+                    rw = ent.get('reward') or {}
+                    lbl = str(ent.get('label') or _rw_label(rw))
+                    qty = int(ent.get('copies') or 1) * int(rw.get('count') or 1)
+                    feats.append(f'{lbl} ×{qty}')
+            feat_str = ', '.join(feats) if feats else '확정 보상 포함'
+            body += '<tr><td style="white-space:nowrap">%d단계</td><td style="white-space:nowrap">%d개</td><td>%s</td></tr>' % (
+                bi, total_copies, escape(feat_str))
+        body += '</tbody></table>'
+        if rpool:
+            rp_total = sum(max(0.0, float(r.get('rate') or 0)) for r in rpool) or 1.0
+            body += '<h2>5단계 완료 후 무한 반복 풀 (' + str(len(rpool)) + '종)</h2>'
+            body += '<table><thead><tr><th>보상</th><th>확률</th></tr></thead><tbody>'
+            sorted_pool = sorted(rpool, key=lambda x: -float(x.get('rate') or 0))
+            pcts = [round(float(rw.get('rate') or 0) * 100.0 / rp_total, 4) for rw in sorted_pool]
+            if pcts:
+                diff = round(100.0 - sum(pcts), 4)
+                pcts[-1] = max(0.0, round(pcts[-1] + diff, 4))
+            for rw, pct in zip(sorted_pool, pcts):
+                cnt = int(rw.get('count') or 1)
+                lbl = _rw_label(rw) + (f' ×{cnt}' if cnt > 1 else '')
+                body += '<tr><td>%s</td><td>%.4f%%</td></tr>' % (escape(lbl), pct)
+            body += '</tbody></table>'
+        return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
+                '<meta name="viewport" content="width=device-width,initial-scale=1"><title>제공 비율</title>'
+                '<style>body{margin:0;padding:14px;background:#081d43;color:#fff;font:16px sans-serif}h1{font-size:21px}'
+                'h1,h2{color:#ffe398}h2{font-size:18px;margin:18px 0 6px}.notice{padding:12px;background:#15385b;line-height:1.5}'
+                'table{width:100%;border-collapse:collapse}th,td{padding:8px;border:1px solid #4b6990;text-align:left}'
+                'td:last-child{white-space:nowrap;text-align:right}th{background:#194875}'
+                '@media (min-width:600px){html{zoom:1.35}}@media (min-width:840px){html{zoom:1.6}}</style></head><body>'
+                + body + '</body></html>')
     pool = [r for r in expand_pool(banner) if r.get('unit_id')]
     total = sum(max(0.0, float(r.get('rate', 0))) for r in pool) or 1.0
     owned_ids, owned_series = _owned_unit_sets()
@@ -405,6 +469,217 @@ def _nvplus_pattern(res, ps, banner):
     return res
 
 
+import re
+import threading
+
+MOOGLE_RAID_COIN_ID = 106301500
+_RAID_BOX_CACHE = None
+_RAID_PLAYER_TLS = threading.local()
+_STRICT_INT_RE = re.compile(r'[+-]?\d+')
+
+
+def _parse_strict_raid_count(raw):
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, str):
+        if _STRICT_INT_RE.fullmatch(raw) is None:
+            return None
+        try:
+            return int(raw)
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _raid_box_base_did(banner):
+    base = banner.get('raid_box_base_did')
+    if base is not None:
+        return int(base)
+    idx = banner.get('raid_box_idx')
+    if idx is not None:
+        return 982000000 + int(idx) * 40
+    return 982000000 + (int(banner.get('id') or 0) % 10000) * 40
+
+
+def _raid_box_pair(banner, stage, mode=0):
+    base = _raid_box_base_did(banner)
+    s = max(0, int(stage))
+    m_off = 20 if int(mode) else 0
+    return (str(base + m_off + s * 2 + 1), str(base + m_off + s * 2 + 2))
+
+
+def _raid_box_all_pairs_str(banner, mode=0):
+    num_stages = len(banner.get('boxes') or ()) + 1
+    base = _raid_box_base_did(banner)
+    m_off = 20 if int(mode) else 0
+    return '@'.join(f'{base + m_off + s * 2 + 1},{base + m_off + s * 2 + 2}' for s in range(num_stages))
+
+
+def _resolve_raid_box_detail(banner, req_detail_id):
+    try:
+        did = int(str(req_detail_id or '').strip())
+    except (TypeError, ValueError):
+        return None
+    base = _raid_box_base_did(banner)
+    off = did - base
+    if off < 1 or off > 40:
+        return None
+    mode = 1 if off > 20 else 0
+    if mode:
+        off -= 20
+    stage = (off - 1) // 2
+    num_stages = len(banner.get('boxes') or ()) + 1
+    if stage < 0 or stage >= num_stages:
+        return None
+    is_multi = ((off - 1) % 2) == 1
+    ind_coin = int(banner.get('coin_id') or (banner.get('cost') or {}).get('item_id') or MOOGLE_RAID_COIN_ID)
+    pay_coin = MOOGLE_RAID_COIN_ID if mode == 1 else ind_coin
+    return (stage, mode, is_multi, pay_coin)
+
+
+def _player_item_qty(player, item_id):
+    if player is None:
+        return 0
+    iid = int(item_id)
+    if hasattr(player, 'item_count'):
+        try:
+            return int(player.item_count(20, iid) or 0)
+        except Exception:  # noqa: BLE001
+            pass
+    data = getattr(player, 'data', None)
+    raw = data.get('items') if isinstance(data, dict) else getattr(player, 'items', None)
+    total = 0
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if str(k) == str(iid) or str(k) == f'20:{iid}':
+                if isinstance(v, dict):
+                    total += int(v.get('qty') or v.get('num') or v.get('count') or 0)
+                else:
+                    total += int(v or 0)
+    elif isinstance(raw, list):
+        for row in raw:
+            if not isinstance(row, dict):
+                continue
+            r_id = row.get('item_id') or row.get('id')
+            if str(r_id) == str(iid):
+                total += int(row.get('qty') or row.get('num') or row.get('count') or 0)
+    return total
+
+
+def _select_raid_box_coin(banner, player):
+    ind_coin = int(banner.get('coin_id') or (banner.get('cost') or {}).get('item_id') or MOOGLE_RAID_COIN_ID)
+    if ind_coin == MOOGLE_RAID_COIN_ID:
+        return (MOOGLE_RAID_COIN_ID, 0)
+    if player is not None and _player_item_qty(player, ind_coin) < 400 and _player_item_qty(player, MOOGLE_RAID_COIN_ID) >= 400:
+        return (MOOGLE_RAID_COIN_ID, 1)
+    return (ind_coin, 0)
+
+
+def _load_raid_box_banners():
+    global _RAID_BOX_CACHE
+    if _RAID_BOX_CACHE is not None:
+        return _RAID_BOX_CACHE
+    import json
+    from pathlib import Path
+    mf_path = Path(__file__).resolve().parent / 'raid_box_manifest.json'
+    if not mf_path.exists():
+        _RAID_BOX_CACHE = []
+        return _RAID_BOX_CACHE
+    try:
+        doc = json.loads(mf_path.read_text(encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        _RAID_BOX_CACHE = []
+        return _RAID_BOX_CACHE
+    common_coin_id = int(doc.get('common_coin_id') or MOOGLE_RAID_COIN_ID)
+    coin_cost = int(doc.get('coin_cost') or 400)
+    default_boxes = doc.get('default_boxes') or []
+    default_pool = doc.get('default_reward_pool') or []
+    banners = []
+    detail_standin = str(doc.get('detail_banner') or '')
+    for f_idx, f in enumerate(doc.get('folders') or []):
+        fid = str(f['banner_id'])
+        fdid = str(f.get('detail_id') or (980500000 + f_idx))
+        banners.append({
+            'id': fid,
+            'detail_id': fdid,
+            'name': str(f.get('title') or ''),
+            'type': 'normal',
+            'tab': 'limited',
+            'raid_box': True,
+            'raid_box_folder': True,
+            'raid_box_folder_idx': f_idx,
+            'raid_box_tab': int(f.get('tab') or 0),
+            'exe_type': 'primary',
+            'draws': 1,
+            'cost': {'kind': 'item', 'item_id': common_coin_id, 'amount': coin_cost, 'is_coin': True},
+            'pool': [],
+            'schedule': {
+                'disp_order': 110000 - f_idx,
+                'banner_type': 0,
+                'window': {'from': '2020-01-01 00:00:00', 'to': '2099-12-31 23:59:59'},
+            },
+            'art': {
+                'banner': f['standin_banner'],
+                'detail_banner': str(f.get('detail_banner') or detail_standin),
+                'anime_file': 'gacha_animation',
+                'anime_name': 'gacha_moogle_normal/anime',
+                'img_btn': 'gacha_btn_r_ticket',
+            },
+            'pool_authored': True,
+            'provenance': 'raid_box_folder',
+            'source': 'raid_box_manifest',
+        })
+    for idx, e in enumerate(doc.get('entries') or []):
+        bid = str(e['banner_id'])
+        base_did = 982000000 + idx * 40
+        did = str(e.get('detail_id') or (base_did + 1))
+        ind_coin_id = int(e.get('coin_id') or common_coin_id)
+        coin_name_ko = str(e.get('coin_name_ko') or '모그리 왕 레이드 코인')
+        child = {
+            'id': bid,
+            'detail_id': did,
+            'name': str(e.get('name') or ''),
+            'type': 'box',
+            'tab': 'limited',
+            'raid_box': True,
+            'raid_box_idx': idx,
+            'raid_box_base_did': base_did,
+            'raid_box_tab': int(e.get('tab') or 0),
+            'raid_event_id': str(e.get('event_id') or ''),
+            'coin_id': ind_coin_id,
+            'coin_name_ko': coin_name_ko,
+            'exe_type': 'primary',
+            'draws': 1,
+            'single_only': True,
+            'box_base_id': int(e['box_base_id']),
+            'boxes': e.get('boxes') if e.get('boxes') is not None else default_boxes,
+            'reward_pool': e.get('reward_pool') if e.get('reward_pool') is not None else default_pool,
+            'cost': {'kind': 'item', 'item_id': ind_coin_id, 'amount': coin_cost, 'is_coin': True},
+            'schedule': {
+                'disp_order': 5000 + idx,
+                'banner_type': 0,
+                'window': {'from': '2020-01-01 00:00:00', 'to': '2099-12-31 23:59:59'},
+            },
+            'art': {
+                'banner': e['standin_banner'],
+                'detail_banner': e['detail_banner'],
+                'anime_file': 'gacha_animation',
+                'anime_name': 'gacha_moogle_normal/anime',
+                'img_btn': 'gacha_btns_gold_1',
+            },
+            'pool_authored': True,
+            'provenance': 'raid_box',
+            'source': 'raid_box_manifest',
+        }
+        if e.get('parent_id'):
+            child['parent_id'] = str(e['parent_id'])
+        banners.append(child)
+    _RAID_BOX_CACHE = banners
+    return _RAID_BOX_CACHE
+
+
 def install(gacha):
     original_units = gacha.gacha_field_units
     try:
@@ -452,7 +727,17 @@ def install(gacha):
     if original_wgb is not None:
         gacha.with_global_buttons = lambda b: normalize_banner_for_jp(original_wgb(b), gacha)
     original_banners = gacha.all_banners
-    gacha.all_banners = lambda: [normalize_banner_for_jp(b, gacha) for b in original_banners()]
+
+    def _all_banners_with_raids():
+        base = [normalize_banner_for_jp(b, gacha) for b in original_banners()]
+        have_ids = {str(b.get('id')) for b in base if isinstance(b, dict)}
+        for rb in _load_raid_box_banners():
+            if str(rb['id']) not in have_ids:
+                base.append(normalize_banner_for_jp(dict(rb), gacha))
+                have_ids.add(str(rb['id']))
+        return base
+
+    gacha.all_banners = _all_banners_with_raids
     original_cost = gacha._gacha_cost_string
 
     def jp_cost(cost, draws=1, item_id=0):
@@ -595,9 +880,92 @@ def install(gacha):
                 _orig_box_roll = _gacha_box.roll
 
                 def jp_box_roll(player, banner, requested_detail, repeats=1):
-                    return _nvplus_pattern(_orig_box_roll(player, banner, requested_detail, repeats),
-                                           ps, banner)
+                    mapped_detail = requested_detail
+                    tapped = str(requested_detail or '')
+                    roll_banner = banner
+                    matched = False
+                    if banner.get('raid_box') and player is not None:
+                        saved = _gacha_box.state(player, banner)
+                        cur_stage = min(max(0, int(saved.get('index') or 0)), len(banner.get('boxes') or ()))
+                        resolved = _resolve_raid_box_detail(banner, tapped)
+                        if resolved is None or resolved[0] != cur_stage:
+                            return None
+                        is_multi = bool(resolved[2])
+                        req_count = _parse_strict_raid_count(repeats)
+                        if req_count is None:
+                            return None
+                        if is_multi:
+                            if req_count < 1 or req_count > 50:
+                                return None
+                        else:
+                            if req_count != 1:
+                                return None
+                        pay_coin = resolved[3]
+                        roll_banner = dict(banner)
+                        roll_banner['cost'] = {**(banner.get('cost') or {}), 'item_id': pay_coin}
+                        mapped_detail = _gacha_box.detail_id(player, roll_banner)
+                        matched = True
+                    res = _orig_box_roll(player, roll_banner, mapped_detail, req_count if matched else repeats)
+                    if res and matched:
+                        res['detail_id'] = tapped
+                    return _nvplus_pattern(res, ps, banner)
                 _gacha_box.roll = jp_box_roll
+                _orig_next_box = _gacha_box.next_box
+
+                def jp_next_box(spec, req):
+                    patched_req = req
+                    player = None
+                    try:
+                        import copy as _copy
+                        from exvius_actions import _node as _ea_node
+                        from ffbe_state import State as _State
+                        node = _ea_node(req, '5yLD4dYI') or {}
+                        bid = str(node.get('X1IuZnj2') or '')
+                        nqz = str(node.get('nqzG3b2v') or '0')
+                        player = _State.player
+                        banner = next((b for b in gacha.all_banners() if str(b['id']) == bid and b.get('boxes')), None)
+                        if banner is not None and player is not None and player.mode != 'frozen':
+                            valid = {'', '0'}
+                            if banner.get('raid_box'):
+                                saved = _gacha_box.state(player, banner)
+                                cur_stage = min(max(0, int(saved.get('index') or 0)), len(banner.get('boxes') or ()))
+                                valid.update(_raid_box_pair(banner, cur_stage, 0))
+                                valid.update(_raid_box_pair(banner, cur_stage, 1))
+                            if nqz in valid and isinstance(req, dict):
+                                patched_req = _copy.deepcopy(req)
+                                rows = patched_req.get('5yLD4dYI')
+                                if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+                                    rows[0]['nqzG3b2v'] = _gacha_box.detail_id(player, banner)
+                    except Exception as _exc:  # noqa: BLE001
+                        import sys
+                        sys.stderr.write(f'[jp_gacha] next_box req patch warning: {_exc}\n')
+                    out = _orig_next_box(spec, patched_req)
+                    try:
+                        import gacha_archive as _ga
+                        from ffbe_state import State as _State
+                        banners = gacha.all_banners()
+                        vis = _ga.visible_banners(_State.player, banners)
+                        if isinstance(out, dict):
+                            prev_p = getattr(_RAID_PLAYER_TLS, 'player', None)
+                            _RAID_PLAYER_TLS.player = _State.player
+                            try:
+                                out.update(gacha.gacha_groups(vis))
+                            finally:
+                                _RAID_PLAYER_TLS.player = prev_p
+                    except Exception as _exc:  # noqa: BLE001
+                        import sys
+                        sys.stderr.write(f'[jp_gacha] next_box warning: {_exc}\n')
+                    return out
+
+                _gacha_box.next_box = jp_next_box
+                _gacha_box.HANDLERS['xa9uR3pI'] = jp_next_box
+                try:
+                    import exvius_actions as _ea
+                    _ea._all_handlers()
+                    _ea.HANDLERS['xa9uR3pI'] = jp_next_box
+                except Exception as _exc:  # noqa: BLE001
+                    import sys
+                    sys.stderr.write(f'[jp_gacha] exvius_actions xa9uR3pI bind warning: {_exc}\n')
             except Exception:  # noqa: BLE001
                 pass
     except Exception:
@@ -613,16 +981,59 @@ def install(gacha):
             ids = [str(b['id']) for b in banners]
             return [{'id': 'all', 'label': 'All', 'ids': ids, 'count': len(ids), 'tab': 0}]
         ga.catalogue = jp_catalogue
-        ga.visible_banners = lambda player, banners: [
-            dict(b, schedule=dict(b.get('schedule') or {}, disp_order=len(banners) - index))
-            for index, b in enumerate(banners)
-        ]
+        def _jp_visible_banners(player, banners):
+            normal_total = sum(1 for b in banners if not (isinstance(b, dict) and b.get('raid_box')))
+            child_order = {}
+            if player is not None:
+                children = []
+                for pos, b in enumerate(banners):
+                    if isinstance(b, dict) and b.get('raid_box') and not b.get('raid_box_folder'):
+                        cid = int(b.get('coin_id') or MOOGLE_RAID_COIN_ID)
+                        qty = _player_item_qty(player, cid) if cid != MOOGLE_RAID_COIN_ID else 0
+                        if qty >= 400:
+                            tier = 0
+                        elif qty > 0:
+                            tier = 1
+                        else:
+                            tier = 2
+                        children.append((tier, -qty if tier < 2 else 0, pos, str(b.get('id'))))
+                children.sort()
+                for rank, (_t, _q, _p, bid_s) in enumerate(children):
+                    child_order[bid_s] = 100000 - rank
+            n_idx = 0
+            f_idx = 0
+            r_idx = 0
+            out = []
+            for b in banners:
+                if isinstance(b, dict) and b.get('raid_box_folder'):
+                    d_order = 110000 - f_idx
+                    f_idx += 1
+                elif isinstance(b, dict) and b.get('raid_box'):
+                    d_order = child_order.get(str(b.get('id')), 100000 - r_idx)
+                    r_idx += 1
+                else:
+                    d_order = normal_total - n_idx
+                    n_idx += 1
+                out.append(dict(b, schedule=dict(b.get('schedule') or {}, disp_order=d_order)))
+            return out
+
+        ga.visible_banners = _jp_visible_banners
         orig_menu = ga.menu
 
         def jp_menu(player, banners, selection=''):
             out = orig_menu(player, banners, selection)
             if isinstance(out, dict):
                 out.update(extract_hierarchy(banners))
+                rb_list = []
+                names = dict(out.get('names') or {})
+                for b in banners or ():
+                    if isinstance(b, dict) and b.get('raid_box'):
+                        bid_i = int(b['id'])
+                        rb_list.append({'id': bid_i, 'tab': int(b.get('raid_box_tab') or 0)})
+                        names[str(bid_i)] = str(b.get('name') or '')
+                if rb_list:
+                    out['raid_boxes'] = rb_list
+                    out['names'] = names
             return out
         ga.menu = jp_menu
         try:
@@ -642,10 +1053,155 @@ def install(gacha):
                     msg = msgs.get(str(row.get('X1IuZnj2')))
                     if msg:
                         row['VC9F3eJn'] = msg
+            raid_banners = {str(b['id']): b for b in banners if isinstance(b, dict) and b.get('raid_box') and b.get('boxes')}
+            if raid_banners:
+                from ffbe_state import State as _State
+                import gacha_box as _gb
+                player = getattr(_RAID_PLAYER_TLS, 'player', None)
+                if player is None:
+                    player = _State.player
+                det_tag = getattr(gacha, 'GACHA_DETAIL_TAG', 'IC0ueV5s')
+                sch_tag = getattr(gacha, 'GACHA_SCHEDULE_TAG', '4D5k8dpI')
+                orig_details = out.get(det_tag) or []
+                new_details = []
+                emitted = set()
+                box_pair_by_bid = {}
+                mode_by_bid = {}
+                for row in orig_details:
+                    rbid = str(row.get('X1IuZnj2') or '')
+                    if rbid not in raid_banners:
+                        new_details.append(row)
+                        continue
+                    if rbid in emitted:
+                        continue
+                    emitted.add(rbid)
+                    rb = raid_banners[rbid]
+                    active_coin, mode = _select_raid_box_coin(rb, player)
+                    mode_by_bid[rbid] = mode
+                    num_boxes = len(rb['boxes'])
+                    num_stages = num_boxes + 1
+                    box_base_id = int(rb['box_base_id'])
+                    cost = rb.get('cost') or {}
+                    coin_cost = int(cost.get('amount') or 400)
+                    art = rb.get('art') or {}
+                    detail_banner = str(art.get('detail_banner') or '')
+                    name = str(rb.get('name') or '')
+                    singles = []
+                    multis = []
+                    for s in range(num_stages):
+                        did_s, did_m = _raid_box_pair(rb, s, mode)
+                        b_id_str = str(box_base_id + s) if s < num_boxes else '0'
+                        if s < num_boxes:
+                            box_pair_by_bid[b_id_str] = f'{did_s},{did_m}'
+                        base_row = dict(row)
+                        base_row['X1IuZnj2'] = rbid
+                        base_row['iKJp3am4'] = b_id_str
+                        base_row['h6Tg0oGd'] = b_id_str
+                        base_row['3kQKydT5'] = '0'
+                        base_row['G4L0YIB2'] = name
+                        base_row['4yT7FUqj'] = f'0:{detail_banner}'
+                        base_row['XFLm4Mx6'] = 'gacha_btn_r_ticket'
+                        s_row = dict(base_row)
+                        s_row['nqzG3b2v'] = did_s
+                        s_row['ijEey5f7'] = '1'
+                        s_row['0GgK6ytT'] = f'20:{active_coin}:{coin_cost}:1'
+                        singles.append(s_row)
+                        m_row = dict(base_row)
+                        m_row['nqzG3b2v'] = did_m
+                        m_row['ijEey5f7'] = '2'
+                        m_row['0GgK6ytT'] = f'20:{active_coin}:{coin_cost}:50'
+                        multis.append(m_row)
+                    new_details.extend(singles)
+                    new_details.extend(multis)
+                out[det_tag] = new_details
+                for row in out.get(sch_tag) or []:
+                    rbid = str(row.get('X1IuZnj2') or '')
+                    if rbid in raid_banners:
+                        rb = raid_banners[rbid]
+                        mode = mode_by_bid.get(rbid, 0)
+                        saved = _gb.state(player, rb)
+                        cur_stage = min(max(0, int(saved.get('index') or 0)), len(rb['boxes']))
+                        did_s, did_m = _raid_box_pair(rb, cur_stage, mode)
+                        row['5vFjunq1'] = f'{did_s},{did_m}'
+                        row['iD5g8f7Q'] = _raid_box_all_pairs_str(rb, mode)
+                for row in out.get('05GvszcZ') or []:
+                    pair = box_pair_by_bid.get(str(row.get('h6Tg0oGd') or ''))
+                    if pair:
+                        row['5vFjunq1'] = pair
             return out
         gacha.gacha_groups = jp_groups
     except Exception as exc:  # noqa: BLE001
         print(f'JP: step-up moogle message NOT installed ({exc!r})', flush=True)
+    original_serve_gacha = getattr(gacha, 'serve_gacha', None)
+    if original_serve_gacha is not None:
+        def _jp_raid_decline(spec, req):
+            import copy as _copy
+            from ffbe_state import State as _State
+            out = _copy.deepcopy(spec)
+            gacha_tag = getattr(gacha, 'GACHA_TAG', None)
+            if gacha_tag:
+                out[gacha_tag] = [{
+                    'X1IuZnj2': str(req.get('X1IuZnj2') or '0'),
+                    'nqzG3b2v': str(req.get('nqzG3b2v') or '0'),
+                    'zJ1A6HXm': '0',
+                    '2RtVPS3b': '0',
+                    'UJz5QED2': '',
+                    'zoU5J3Kq': '1',
+                    'oY0vAuE9': '0',
+                }]
+            if _State.player:
+                out.update(_State.player.currency_groups())
+            return out
+
+        def jp_serve_gacha(spec, plaintext=None, reply_id=None):
+            gacha_tag = getattr(gacha, 'GACHA_TAG', None)
+            if ((reply_id is None or str(reply_id) == '9fVIioy1')
+                    and isinstance(spec, dict) and gacha_tag and gacha_tag in spec):
+                try:
+                    req = gacha._request_gacha(plaintext)
+                except Exception:  # noqa: BLE001
+                    req = None
+                if isinstance(req, dict):
+                    bid = str(req.get('X1IuZnj2') or '')
+                    banner = next((b for b in gacha.all_banners() if str(b.get('id')) == bid), None)
+                    if banner is not None and banner.get('raid_box_folder'):
+                        return _jp_raid_decline(spec, req)
+                    if banner is not None and banner.get('raid_box'):
+                        tapped = str(req.get('nqzG3b2v') or '')
+                        resolved = _resolve_raid_box_detail(banner, tapped)
+                        if resolved is None:
+                            return _jp_raid_decline(spec, req)
+                        is_multi = bool(resolved[2])
+                        if '2RtVPS3b' not in req:
+                            if is_multi:
+                                return _jp_raid_decline(spec, req)
+                            req_count = 1
+                        else:
+                            req_count = _parse_strict_raid_count(req.get('2RtVPS3b'))
+                        if req_count is None or req_count <= 0:
+                            return _jp_raid_decline(spec, req)
+                        if is_multi:
+                            if req_count < 1 or req_count > 50:
+                                return _jp_raid_decline(spec, req)
+                        elif req_count != 1:
+                            return _jp_raid_decline(spec, req)
+            return original_serve_gacha(spec, plaintext=plaintext, reply_id=reply_id)
+
+        gacha.serve_gacha = jp_serve_gacha
+        import sys as _sys
+        for _mod_name in ('ffbe_pipeline',):
+            _mod = _sys.modules.get(_mod_name)
+            if _mod is None:
+                try:
+                    import importlib as _importlib
+                    _mod = _importlib.import_module(_mod_name)
+                except Exception as _exc:  # noqa: BLE001
+                    _sys.stderr.write(f'[jp_gacha] bind {_mod_name}.serve_gacha warning: {_exc}\n')
+                    continue
+            if hasattr(_mod, 'serve_gacha'):
+                _mod.serve_gacha = jp_serve_gacha
+            else:
+                _sys.stderr.write(f'[jp_gacha] {_mod_name} missing serve_gacha attribute\n')
     try:
         _install_rates_page()
     except Exception as exc:  # noqa: BLE001

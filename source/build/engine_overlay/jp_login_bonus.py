@@ -891,7 +891,8 @@ def migrate_special_tickets(player):
             ]
             player.dirty = True
     except Exception as exc:  # noqa: BLE001
-        player.data = before_data
+        player.data.clear()
+        player.data.update(before_data)
         player.dirty = before_dirty
         print(f'JP login bonus: special ticket migration rolled back ({exc!r})', flush=True)
         return set()
@@ -959,17 +960,19 @@ def _ensure_day(server, new_session=False, save=True):
                  % (BONUS_TABLE, ymd))
         return {'blocked': True, 'reason': 'no master window for ' + ymd}
 
-    block = _block(player)
     changed = False
     credited_kinds = set()
     crossed = []
-    conn = int(block.get('conn_seq') or 0)
 
     migrated = migrate_special_tickets(player)
     if migrated:
         changed = True
         credited_kinds |= migrated
         _log(server, 'migrated legacy special ticket(s) in inventory (kinds %s)' % (sorted(migrated),))
+
+    # Fetch the block after migration so a rolled-back migration still yields a live reference.
+    block = _block(player)
+    conn = int(block.get('conn_seq') or 0)
 
     if new_session:
         conn += 1
@@ -1191,9 +1194,10 @@ def install(server):
         _note_login_flow(reply_id)
         out = inner(spec, *args, **kwargs)
         try:
-            out = _home(server, out, reply_id)
-            out = _serve_login(server, out, reply_id)
-            if reply_id == HOME_REQUEST:
+            if reply_id == LOGIN_REQUEST:
+                out = _serve_login(server, out, reply_id)
+            elif reply_id == HOME_REQUEST:
+                out = _home(server, out, reply_id)
                 # P1-7: one-shot idempotent 9630703 recipe backfill at login.
                 try:
                     import jp_compat as _jpc

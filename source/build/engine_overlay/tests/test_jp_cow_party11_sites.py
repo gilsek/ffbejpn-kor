@@ -139,7 +139,7 @@ def test_dvr_set_scrl_list_is_one_slot():
     assert 'for (i = 0; i < 17; ++i)' not in body
     assert 'setVisible' not in body
     assert body.count('p_add_obj(list, obj);') == 1
-    assert 'p_upso(obj, elem, 1, 0x24)' in body
+    assert 'p_upso(obj, COW_DECK_NO, 1, 0x24)' in body
     assert 'area + elem * 6 + 5' in body and 'area + elem * 6 + 0xcd' in body
     assert 'if (!obj) return 0;' in body
     assert 'elem=%d data=%d count=%d' in body

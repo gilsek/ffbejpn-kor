@@ -1,4 +1,5 @@
 #include <fcntl.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +15,8 @@
 
 #define HCAMX_RATE     48000
 #define HCAMX_RATE_OLD 44100
+
+static int load_access_cached(const char *path);
 
 static void hcamx_rate(const char *tag, uint64_t cfg, const int *offs, int n) {
   int i;
@@ -225,7 +228,7 @@ static void localize(void *sp) {
 
   prefix = is_mst ? "mst_ko/" : "flat_ko/";
   snprintf(ko, sizeof ko, "%s%s%s", dir, prefix, name);
-  if (access(ko, 0) == 0) {
+  if (load_access_cached(ko)) {
     snprintf(path, sizeof path, "%s", ko);
     is_ko = 1;
   } else if (is_mst) {
@@ -248,12 +251,12 @@ static void localize(void *sp) {
   }
 
 #ifdef __APPLE__
-  if (!is_ko && access(path, 0) != 0) {
+  if (!is_ko && !load_access_cached(path)) {
     const char *files_dir = exvkr_files_dir();
     if (files_dir) {
       char flat_root[768];
       snprintf(flat_root, sizeof flat_root, "%s%s", files_dir, name);
-      if (access(flat_root, 0) == 0) {
+      if (load_access_cached(flat_root)) {
         ensure_parent_dir(path);
         if (clonefile(flat_root, path, 0) != 0 && link(flat_root, path) != 0) {
           copy_file_fallback(flat_root, path);
@@ -261,28 +264,28 @@ static void localize(void *sp) {
       }
     }
   }
-  if (!is_ko && access(path, 0) != 0) {
+  if (!is_ko && !load_access_cached(path)) {
     exvkr_ios_fetch_resource(rel_buf, path);
   }
-  if (!is_ko && access(path, 0) != 0) {
+  if (!is_ko && !load_access_cached(path)) {
     exvkr_note_missing_asset(rel_buf);
     if (missing_first(rel_buf)) EXVKR_LOG("LOCAL_MISSING %s", rel_buf);
     return;
   }
   exvkr_str_assign(sp, path);
 #else
-  if (!is_ko && access(path, 0) != 0) {
+  if (!is_ko && !load_access_cached(path)) {
     const char *files_dir = exvkr_files_dir();
     if (files_dir) {
       char flat_root[768];
       snprintf(flat_root, sizeof flat_root, "%s%s", files_dir, name);
-      if (access(flat_root, 0) == 0) {
+      if (load_access_cached(flat_root)) {
         snprintf(path, sizeof path, "%s", flat_root);
         if (missing_first(rel_buf)) EXVKR_LOG("LOCAL_FILES_ROOT %s", rel_buf);
       }
     }
   }
-  if (!is_ko && access(path, 0) != 0) {
+  if (!is_ko && !load_access_cached(path)) {
     exvkr_note_missing_asset(rel_buf);
     if (missing_first(rel_buf)) EXVKR_LOG("LOCAL_MISSING %s", rel_buf);
   }
@@ -293,6 +296,54 @@ static void localize(void *sp) {
 #endif
   n = __atomic_add_fetch(&g_localized, 1, __ATOMIC_RELAXED);
   if (n <= 5 || (n & (n - 1)) == 0) EXVKR_LOG("LOCAL_FILE count=%u %s", n, path);
+}
+
+#define LOAD_AC_CAP 2048
+typedef struct { uint64_t hash; int8_t exists; char path[256]; } load_ac_ent;
+static load_ac_ent g_load_ac[LOAD_AC_CAP];
+static uint64_t g_load_ac_gen;
+static pthread_mutex_t g_load_ac_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static uint64_t load_fnv64(const char *s, size_t n) {
+  uint64_t h = 14695981039346656037ULL;
+  for (size_t i = 0; i < n; i++) {
+    h ^= (unsigned char)s[i];
+    h *= 1099511628211ULL;
+  }
+  return h;
+}
+
+void exvkr_offline_access_cache_clear(void) {
+  pthread_mutex_lock(&g_load_ac_lock);
+  g_load_ac_gen++;
+  memset(g_load_ac, 0, sizeof g_load_ac);
+  pthread_mutex_unlock(&g_load_ac_lock);
+}
+
+static int load_access_cached(const char *path) {
+  size_t len = strlen(path);
+  if (len == 0 || len >= sizeof g_load_ac[0].path) return access(path, 0) == 0;
+  uint64_t h = load_fnv64(path, len);
+  uint32_t slot = (uint32_t)(h & (LOAD_AC_CAP - 1));
+  pthread_mutex_lock(&g_load_ac_lock);
+  uint64_t gen = g_load_ac_gen;
+  if (g_load_ac[slot].exists > 0 && g_load_ac[slot].hash == h &&
+      strcmp(g_load_ac[slot].path, path) == 0) {
+    pthread_mutex_unlock(&g_load_ac_lock);
+    return 1;
+  }
+  pthread_mutex_unlock(&g_load_ac_lock);
+  int ok = access(path, 0) == 0;
+  if (ok) {
+    pthread_mutex_lock(&g_load_ac_lock);
+    if (g_load_ac_gen == gen) {
+      g_load_ac[slot].hash = h;
+      g_load_ac[slot].exists = 1;
+      memcpy(g_load_ac[slot].path, path, len + 1);
+    }
+    pthread_mutex_unlock(&g_load_ac_lock);
+  }
+  return ok;
 }
 
 static int vec_has_dst(const void *self, uint64_t vec_off, const char *dst, size_t dlen) {

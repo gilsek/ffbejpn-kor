@@ -23,13 +23,17 @@
 #define SUM_MAX_OWNED  64
 #define SUM_MAX_TOUCHES 16
 
-#define SUM_NAME_MAX   1024
+#define SUM_NAME_MAX   2048
 #define SUM_NAME_LEN   96
 #define SUM_MAX_PARENTS 512
 #define SUM_MAX_FOLDERS 128
-#define SUM_MAX_SPECIAL 64
+#define SUM_MAX_SPECIAL 256
+#define SUM_MAX_RAID_BOX 512
 
 #define SUM_TITLE_DEFAULT "\xEC\x86\x8C\xED\x99\x98" /* 소환 */
+#define SUM_TITLE_RAID_BOX "\xEB\xA0\x88\xEC\x9D\xB4\xEB\x93\x9C \xEB\xB0\x95\xEC\x8A\xA4 \xEC\x86\x8C\xED\x99\x98" /* 레이드 박스 소환 */
+#define SUM_BTN_RAID_BOX "\xEB\xA0\x88\xEC\x9D\xB4\xEB\x93\x9C \xEB\xB0\x95\xEC\x8A\xA4" /* 레이드 박스 */
+#define SUM_BTN_NORMAL "\xEC\x9D\xBC\xEB\xB0\x98 \xEC\x86\x8C\xED\x99\x98" /* 일반 소환 */
 
 typedef void *(*sum_rect_fn)(int, float, float, float, float, const void *, int, int, int);
 typedef void *(*sum_label_fn)(void *, int, const void *, float, float, const void *, int, int, int);
@@ -61,6 +65,7 @@ static sum_gname_fn p_detail_name;
 static sum_setname_fn p_set_name;
 #endif
 static sum_settab_fn p_settab;
+static sum_settab_fn p_update_tab_btn;
 static sum_scroll_fn p_scroll;
 static sum_void_fn p_refresh;
 static sum_int0_fn p_width;
@@ -176,18 +181,24 @@ typedef struct {
 } sum_parent_ent;
 
 typedef enum {
-  GACHA_VIEW_TOP     = 0,
-  GACHA_VIEW_SUB     = 1,
-  GACHA_VIEW_SPECIAL = 2,
+  GACHA_VIEW_TOP      = 0,
+  GACHA_VIEW_SUB      = 1,
+  GACHA_VIEW_SPECIAL  = 2,
+  GACHA_VIEW_RAID_BOX = 3,
 } gacha_view_mode_t;
 
 typedef struct {
   gacha_view_mode_t mode;
+  int sub_return_mode;
   int32_t parent_id;
   int32_t parent_tab;
+  int in_box_detail;
+  int saved_top_tab;
+  int raid_tab;
   void *active_scene;
   void *returning_scene;
   float saved_scroll_y;
+  float saved_raid_scroll_y;
   char header_title[SUM_NAME_LEN];
 } gacha_view_ctx_t;
 
@@ -199,8 +210,29 @@ static int32_t g_folders[SUM_MAX_FOLDERS];
 static int g_nfolders;
 static int32_t g_specials[SUM_MAX_SPECIAL];
 static int g_nspecials;
+static int32_t g_raid_box_ids[SUM_MAX_RAID_BOX];
+static int32_t g_raid_box_tabs[SUM_MAX_RAID_BOX];
+static int g_nraid_boxes;
 static int g_hierarchy_loaded;
 static gacha_view_ctx_t g_gview;
+
+typedef struct {
+  void *scene;
+  void *nodes[4];
+  int nnodes;
+  void *label;
+  sum_box hit;
+  int drawn_mode;
+} sum_raid_btn_t;
+
+static sum_raid_btn_t g_raid_btn;
+
+static const uint8_t SUM_BTN_GOLD[3] = {230, 194, 107};
+static const uint8_t SUM_BTN_BEVEL[3] = {26, 8, 12};
+static const uint8_t SUM_BTN_CRIMSON[3] = {122, 30, 44};
+static const uint8_t SUM_BTN_CRIMSON_HI[3] = {217, 140, 108};
+static const uint8_t SUM_BTN_BLUE[3] = {29, 78, 137};
+static const uint8_t SUM_BTN_BLUE_HI[3] = {126, 200, 227};
 
 typedef void (*sum_se_fn)(void *, int);
 typedef void (*sum_slide_fn)(void *);
@@ -264,6 +296,8 @@ static int sum_resolve_2tier(void) {
            "_ZN9GameUtils11isTouchRectEPN7cocos2d5TouchEP11LayoutCache");
   p_upd_subhdr = (sum_upd_subhdr_fn)exvkr_sym(
       "_ZN9GameScene24updateSubHeaderLabelTextENSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEE");
+  p_update_tab_btn = (sum_settab_fn)exvkr_sym(
+      "_ZN13GachaTopScene12updateTabBtnENS_9GACHA_TABE");
 #ifdef __APPLE__
   /* 실측: iOS m_selectedTab 0x15ed5cc (setTab 0x10008cb5c) */
   p_selected_tab = (int *)EXVKR_PTR(0x15ed5cc);
@@ -301,7 +335,7 @@ static void sum_name_add(long long id, const char *name) {
 
 static int sum_parse_menu(const char *text, sum_menu *m) {
   exvkr_json *j = exvkr_json_parse(text);
-  const exvkr_json *groups, *sel, *names, *parents, *folders, *specials;
+  const exvkr_json *groups, *sel, *names, *parents, *folders, *specials, *raid_boxes;
   memset(m, 0, sizeof *m);
   if (!j) return 0;
   groups = exvkr_json_get(j, "groups");
@@ -361,6 +395,25 @@ static int sum_parse_menu(const char *text, sum_menu *m) {
     if (exvkr_json_len(specials) > SUM_MAX_SPECIAL)
       EXVKR_LOG("JP_GACHA_2TIER warn special_ids=%d exceeds cap %d (truncated)",
                 exvkr_json_len(specials), SUM_MAX_SPECIAL);
+  }
+  raid_boxes = exvkr_json_get(j, "raid_boxes");
+  if (raid_boxes && exvkr_json_type(raid_boxes) == EXVKR_JARR) {
+    g_nraid_boxes = 0;
+    for (int i = 0; i < exvkr_json_len(raid_boxes) && g_nraid_boxes < SUM_MAX_RAID_BOX; i++) {
+      const exvkr_json *ent = exvkr_json_at(raid_boxes, i);
+      int32_t rid = (int32_t)exvkr_json_num(exvkr_json_get(ent, "id"), 0);
+      int32_t rtab = (int32_t)exvkr_json_num(exvkr_json_get(ent, "tab"), 0);
+      if (rid > 0) {
+        if (rtab < 0) rtab = 0;
+        if (rtab > 2) rtab = 2;
+        g_raid_box_ids[g_nraid_boxes] = rid;
+        g_raid_box_tabs[g_nraid_boxes] = rtab;
+        g_nraid_boxes++;
+      }
+    }
+    if (exvkr_json_len(raid_boxes) > SUM_MAX_RAID_BOX)
+      EXVKR_LOG("JP_GACHA_2TIER warn raid_boxes=%d exceeds cap %d (truncated)",
+                exvkr_json_len(raid_boxes), SUM_MAX_RAID_BOX);
   }
   g_hierarchy_loaded = 1;
   exvkr_json_free(j);
@@ -707,11 +760,17 @@ int exvkr_h_sum_title_pay(exvkr_ctx *c) {
 
 int exvkr_h_sum_title_detail(exvkr_ctx *c) {
   sum_gacha_title((void *)c->x[0], EXVKR_SCENE_OFF(0x550), EXVKR_SCENE_OFF(0x558));
+  if (g_gview.mode == GACHA_VIEW_RAID_BOX ||
+      (g_gview.mode == GACHA_VIEW_SUB && g_gview.sub_return_mode == GACHA_VIEW_RAID_BOX))
+    g_gview.in_box_detail = 1;
   return 0;
 }
 
 int exvkr_h_sum_title_box(exvkr_ctx *c) {
   sum_gacha_title((void *)c->x[0], EXVKR_SCENE_OFF(0x558), EXVKR_SCENE_OFF(0x560));
+  if (g_gview.mode == GACHA_VIEW_RAID_BOX ||
+      (g_gview.mode == GACHA_VIEW_SUB && g_gview.sub_return_mode == GACHA_VIEW_RAID_BOX))
+    g_gview.in_box_detail = 1;
   return 0;
 }
 
@@ -754,15 +813,37 @@ void exvkr_gacha_ensure_hierarchy(void) {
   }
 }
 
+void exvkr_gacha_reset_view(void) {
+  g_gview.mode = GACHA_VIEW_TOP;
+  g_gview.sub_return_mode = GACHA_VIEW_TOP;
+  g_gview.parent_id = 0;
+  g_gview.in_box_detail = 0;
+  g_gview.saved_raid_scroll_y = 0.0f;
+  g_gview.header_title[0] = 0;
+  g_gview.returning_scene = NULL;
+  g_gview.active_scene = NULL;
+}
+
 /* setTab 경유 복귀(SUB 유지) vs 외부 신규 진입(TOP 리셋)을 새 씬 포인터로 판정 */
 void exvkr_gacha_on_top_scene(void *scene) {
   if (!scene) return;
   if (scene != g_gview.active_scene) {
+    if (g_gview.in_box_detail &&
+        (g_gview.mode == GACHA_VIEW_RAID_BOX ||
+         (g_gview.mode == GACHA_VIEW_SUB && g_gview.sub_return_mode == GACHA_VIEW_RAID_BOX))) {
+      g_gview.in_box_detail = 0;
+      g_gview.active_scene = scene;
+      g_gview.returning_scene = NULL;
+      return;
+    }
     if (scene == g_gview.returning_scene) {
       g_gview.returning_scene = NULL;
     } else {
       g_gview.mode = GACHA_VIEW_TOP;
+      g_gview.sub_return_mode = GACHA_VIEW_TOP;
       g_gview.parent_id = 0;
+      g_gview.in_box_detail = 0;
+      g_gview.saved_raid_scroll_y = 0.0f;
       g_gview.header_title[0] = 0;
       g_gview.returning_scene = NULL;
     }
@@ -794,6 +875,14 @@ static int sum_is_special(int gacha_id) {
   return 0;
 }
 
+static int sum_raid_box_tab(int gid) {
+  if (gid <= 0) return -1;
+  for (int i = 0; i < g_nraid_boxes; i++) {
+    if (g_raid_box_ids[i] == (int32_t)gid) return (int)g_raid_box_tabs[i];
+  }
+  return -1;
+}
+
 int exvkr_gacha_tab_filter(int gacha_id, int tab_slot) {
   /* GachaTopScene::setListLayout uses exclusion checks (tbnz -> skip):
    *   tab 0 skips if isFreeType() || isExchangeType()
@@ -802,6 +891,7 @@ int exvkr_gacha_tab_filter(int gacha_id, int tab_slot) {
    * Therefore: return 1 to HIDE in all tabs; return (tab_slot == target_tab ? 1 : 0) to SHOW only in target_tab. */
   if (!g_hierarchy_loaded || gacha_id <= 0) return -1;
   if (g_gview.mode == GACHA_VIEW_TOP) {
+    if (sum_raid_box_tab(gacha_id) >= 0) return 1;
     if (exvkr_gacha_parent_of(gacha_id) != 0) return 1;
     return -1;
   }
@@ -812,6 +902,12 @@ int exvkr_gacha_tab_filter(int gacha_id, int tab_slot) {
   }
   if (g_gview.mode == GACHA_VIEW_SPECIAL) {
     return sum_is_special(gacha_id) ? ((tab_slot == 0) ? 1 : 0) : 1;
+  }
+  if (g_gview.mode == GACHA_VIEW_RAID_BOX) {
+    int rtab = sum_raid_box_tab(gacha_id);
+    if (rtab < 0) return 1;
+    if (exvkr_gacha_parent_of(gacha_id) != 0) return 1;
+    return (tab_slot == rtab) ? 1 : 0;
   }
   return -1;
 }
@@ -877,7 +973,11 @@ static int sum_find_hit_folder(void *scene, void *touch) {
   if (!data) return 0;
   n = *(const int32_t *)data;
   elems = *(void *const **)((char *)data + 0x10);
-  if (!elems || n <= 0 || n > 256) return 0;
+  if (!elems || n <= 0) return 0;
+  if (n > 4096) {
+    EXVKR_LOG("JP_GACHA sum_find_hit_folder n=%d > 4096", (int)n);
+    return 0;
+  }
   for (int32_t i = 0; i < n; i++) {
     void *item = elems[i];
     void **vt;
@@ -899,13 +999,131 @@ static int sum_find_hit_folder(void *scene, void *touch) {
   return 0;
 }
 
+static void sum_raid_btn_clear(void) {
+  if (p_layer && p_rm) {
+    void *layer = p_layer();
+    if (layer) {
+      for (int i = 0; i < g_raid_btn.nnodes; i++)
+        if (g_raid_btn.nodes[i]) p_rm(layer, SUM_LAYER, g_raid_btn.nodes[i]);
+      if (g_raid_btn.label) p_rm(layer, SUM_LAYER, g_raid_btn.label);
+    }
+  }
+  memset(&g_raid_btn, 0, sizeof g_raid_btn);
+}
+
+static void sum_raid_btn_draw(void *scene) {
+  float bx, by_draw, bw, bh, left, top;
+  int is_raid;
+  const uint8_t *bg, *hi;
+  const char *text;
+  sum_str str;
+  if (!scene || !sum_resolve()) return;
+  if (g_nraid_boxes <= 0) {
+    sum_raid_btn_clear();
+    return;
+  }
+  sum_raid_btn_clear();
+  bx = (float)p_width() - 104.0f;
+  by_draw = 196.0f;
+  bw = 184.0f;
+  bh = 54.0f;
+  left = bx - bw / 2.0f;
+  top = by_draw - bh / 2.0f;
+  is_raid = (g_gview.mode == GACHA_VIEW_RAID_BOX) ||
+            (g_gview.mode == GACHA_VIEW_SUB && g_gview.sub_return_mode == GACHA_VIEW_RAID_BOX);
+  bg = is_raid ? SUM_BTN_BLUE : SUM_BTN_CRIMSON;
+  hi = is_raid ? SUM_BTN_BLUE_HI : SUM_BTN_CRIMSON_HI;
+  text = is_raid ? SUM_BTN_NORMAL : SUM_BTN_RAID_BOX;
+  g_raid_btn.scene = scene;
+  g_raid_btn.drawn_mode = (int)g_gview.mode;
+  g_raid_btn.nodes[0] = p_rect(SUM_LAYER, left, top, bw, bh, SUM_BTN_GOLD, SUM_Z + 1, 255, 0);
+  g_raid_btn.nodes[1] = p_rect(SUM_LAYER, left + 2.0f, top + 2.0f, bw - 4.0f, bh - 4.0f, SUM_BTN_BEVEL, SUM_Z + 2, 255, 0);
+  g_raid_btn.nodes[2] = p_rect(SUM_LAYER, left + 4.0f, top + 4.0f, bw - 8.0f, bh - 8.0f, bg, SUM_Z + 3, 255, 0);
+  g_raid_btn.nodes[3] = p_rect(SUM_LAYER, left + 4.0f, top + 4.0f, bw - 8.0f, 3.0f, hi, SUM_Z + 4, 220, 0);
+  g_raid_btn.nnodes = 4;
+  sum_str_make(&str, text);
+  g_raid_btn.label = p_label(scene, SUM_LAYER, str.raw, bx, by_draw, SUM_WHITE, 5, 20, SUM_Z + 5);
+  sum_str_free(&str);
+  g_raid_btn.hit.x = bx;
+  g_raid_btn.hit.y = by_draw + SUM_DY_RECT;
+  g_raid_btn.hit.w = bw + 16.0f;
+  g_raid_btn.hit.h = bh + 16.0f;
+}
+
+static int sum_raid_btn_hit(float px, float py) {
+  return g_nraid_boxes > 0 && g_raid_btn.scene != NULL && sum_hit(&g_raid_btn.hit, px, py);
+}
+
+static void sum_enter_raid_box(void *scene) {
+  int cur_tab = p_selected_tab ? *p_selected_tab : 0;
+  if (cur_tab < 0 || cur_tab > 2) cur_tab = 0;
+  if (g_gview.mode == GACHA_VIEW_SUB) {
+    int ptab = g_gview.parent_tab;
+    g_gview.saved_top_tab = (ptab >= 0 && ptab <= 2) ? ptab : 0;
+  } else {
+    g_gview.saved_top_tab = cur_tab;
+    g_gview.saved_scroll_y = sum_get_scroll_y();
+  }
+  g_gview.mode = GACHA_VIEW_RAID_BOX;
+  g_gview.sub_return_mode = GACHA_VIEW_TOP;
+  g_gview.parent_id = 0;
+  g_gview.in_box_detail = 0;
+  g_gview.raid_tab = 0;
+  g_gview.saved_raid_scroll_y = 0.0f;
+  sum_copy_utf8(g_gview.header_title, sizeof g_gview.header_title, SUM_TITLE_RAID_BOX);
+  sum_set_subheader_title(scene, g_gview.header_title);
+  sum_raid_btn_draw(scene);
+  p_play_ok(scene, 1);
+  if (p_update_tab_btn) p_update_tab_btn(scene, 0);
+  else if (p_settab) p_settab(scene, 0);
+  p_scroll(700, 0, 0, 0);
+  p_slide_out(scene);
+  EXVKR_LOG("JP_GACHA_RAID_BOX enter saved_tab=%d saved_y=%.1f count=%d",
+            g_gview.saved_top_tab, g_gview.saved_scroll_y, g_nraid_boxes);
+}
+
+static void sum_exit_raid_box(void *scene) {
+  int restore_tab = g_gview.saved_top_tab;
+  int restore_y = (int)g_gview.saved_scroll_y;
+  if (restore_tab < 0 || restore_tab > 2) restore_tab = 0;
+  g_gview.mode = GACHA_VIEW_TOP;
+  g_gview.sub_return_mode = GACHA_VIEW_TOP;
+  g_gview.parent_id = 0;
+  g_gview.in_box_detail = 0;
+  g_gview.saved_raid_scroll_y = 0.0f;
+  g_gview.header_title[0] = 0;
+  sum_set_subheader_title(scene, SUM_TITLE_DEFAULT);
+  sum_raid_btn_draw(scene);
+  if (p_update_tab_btn) p_update_tab_btn(scene, restore_tab);
+  else if (p_settab) p_settab(scene, restore_tab);
+  p_scroll(700, restore_tab, 0, restore_y);
+  p_slide_out(scene);
+  EXVKR_LOG("JP_GACHA_RAID_BOX exit -> top tab=%d y=%d", restore_tab, restore_y);
+}
+
 static void sum_exit_sub(void *scene) {
   int restore_tab = g_gview.parent_tab;
   int restore_y = (int)g_gview.saved_scroll_y;
+  if (restore_tab < 0 || restore_tab > 2) restore_tab = 0;
+  if (g_gview.sub_return_mode == GACHA_VIEW_RAID_BOX) {
+    int raid_restore_y = (int)g_gview.saved_raid_scroll_y;
+    g_gview.mode = GACHA_VIEW_RAID_BOX;
+    g_gview.raid_tab = restore_tab;
+    g_gview.parent_id = 0;
+    g_gview.sub_return_mode = GACHA_VIEW_TOP;
+    sum_copy_utf8(g_gview.header_title, sizeof g_gview.header_title, SUM_TITLE_RAID_BOX);
+    sum_set_subheader_title(scene, g_gview.header_title);
+    sum_raid_btn_draw(scene);
+    if (p_update_tab_btn) p_update_tab_btn(scene, restore_tab);
+    p_scroll(700, restore_tab, 0, raid_restore_y);
+    p_slide_out(scene);
+    EXVKR_LOG("JP_GACHA_RAID_BOX exit sub -> raid_box tab=%d y=%d", restore_tab, raid_restore_y);
+    return;
+  }
   g_gview.mode = GACHA_VIEW_TOP;
+  g_gview.sub_return_mode = GACHA_VIEW_TOP;
   g_gview.parent_id = 0;
   g_gview.header_title[0] = 0;
-  if (restore_tab < 0 || restore_tab > 2) restore_tab = 0;
   p_scroll(700, restore_tab, 0, restore_y);
   sum_set_subheader_title(scene, SUM_TITLE_DEFAULT);
   p_slide_out(scene);
@@ -919,12 +1137,15 @@ int exvkr_h_sum_top_subheader(exvkr_ctx *c) {
     int was_empty = (g_nnames == 0);
     exvkr_gacha_ensure_hierarchy();
     if (was_empty && g_nnames > 0)
-      EXVKR_LOG("JP_SUMMON_3TAB_READY count=%d win=%dx%d folders=%d",
-                g_nnames, p_width(), p_height(), g_nfolders);
+      EXVKR_LOG("JP_SUMMON_3TAB_READY count=%d win=%dx%d folders=%d raid_boxes=%d",
+                g_nnames, p_width(), p_height(), g_nfolders, g_nraid_boxes);
     exvkr_gacha_on_top_scene(scene);
-    if (g_gview.mode == GACHA_VIEW_SUB && g_gview.header_title[0] && sum_resolve_2tier()) {
+    if ((g_gview.mode == GACHA_VIEW_SUB || g_gview.mode == GACHA_VIEW_SPECIAL ||
+         g_gview.mode == GACHA_VIEW_RAID_BOX) &&
+        g_gview.header_title[0] && sum_resolve_2tier()) {
       sum_set_subheader_title(scene, g_gview.header_title);
     }
+    sum_raid_btn_draw(scene);
   }
   return 1;
 }
@@ -934,9 +1155,10 @@ int exvkr_h_sum_top_touch_ended(exvkr_ctx *c) {
   void *touch = (void *)c->x[1];
   void *event = (void *)c->x[2];
   int cur_tab;
+  float px, py;
   if (!scene || !touch || !sum_resolve_2tier()) return 0;
   exvkr_gacha_ensure_hierarchy();
-  if (g_nfolders == 0 && g_gview.mode == GACHA_VIEW_TOP) return 0;
+  if (g_nfolders == 0 && g_nraid_boxes == 0 && g_gview.mode == GACHA_VIEW_TOP) return 0;
   if (*(const uint8_t *)((const char *)scene + EXVKR_SCENE_OFF(0x5b0)) != 0) return 0;
   if (*(const int32_t *)((const char *)scene + EXVKR_SCENE_OFF(0x5a0)) != 0) {
     c->x[0] = 1;
@@ -945,7 +1167,64 @@ int exvkr_h_sum_top_touch_ended(exvkr_ctx *c) {
   if (sum_top_state(scene) != 2) return 0;
   if (sum_touch_is_drag(touch)) return 0;
 
+  sum_touch_point(touch, &px, &py);
+  if (sum_raid_btn_hit(px, py)) {
+    if (g_gview.mode == GACHA_VIEW_RAID_BOX ||
+        (g_gview.mode == GACHA_VIEW_SUB && g_gview.sub_return_mode == GACHA_VIEW_RAID_BOX)) {
+      p_play_cancel(scene, 1);
+      sum_exit_raid_box(scene);
+    } else {
+      sum_enter_raid_box(scene);
+    }
+    sum_stop_touch(event);
+    c->x[0] = 1;
+    return 1;
+  }
+
   cur_tab = p_selected_tab ? *p_selected_tab : 0;
+
+  if (g_gview.mode == GACHA_VIEW_RAID_BOX) {
+    if (p_is_touch_btn_id(scene, -2000, touch)) {
+      p_play_cancel(scene, 1);
+      sum_exit_raid_box(scene);
+      c->x[0] = 1;
+      return 1;
+    }
+    for (int t = 0; t < 3; t++) {
+      if (p_is_touch_obj(scene, 0xb + t, touch, 0.0f, 0.0f, 0.0f, 0.0f, 1)) {
+        g_gview.raid_tab = t;
+        return 0;
+      }
+    }
+    {
+      int folder_id = sum_in_common_area(scene, touch) ? sum_find_hit_folder(scene, touch) : 0;
+      if (folder_id > 0) {
+        if (p_touch_scrl_ended(scene, touch, event, 3)) {
+          c->x[0] = 1;
+          return 1;
+        }
+        int name_at = sum_name_lookup(folder_id);
+        g_gview.saved_raid_scroll_y = sum_get_scroll_y();
+        g_gview.mode = GACHA_VIEW_SUB;
+        g_gview.sub_return_mode = GACHA_VIEW_RAID_BOX;
+        g_gview.parent_id = folder_id;
+        g_gview.parent_tab = (g_gview.raid_tab >= 0 && g_gview.raid_tab <= 2) ? g_gview.raid_tab : 0;
+        if (name_at >= 0)
+          sum_copy_utf8(g_gview.header_title, sizeof g_gview.header_title, g_names[name_at].name);
+        else
+          sum_copy_utf8(g_gview.header_title, sizeof g_gview.header_title, SUM_TITLE_RAID_BOX);
+        p_scroll(700, g_gview.parent_tab, 0, 0);
+        sum_set_subheader_title(scene, g_gview.header_title);
+        p_play_ok(scene, 1);
+        p_slide_out(scene);
+        EXVKR_LOG("JP_GACHA_RAID_BOX enter_sub folder=%d tab=%d title=%s",
+                  folder_id, g_gview.parent_tab, g_gview.header_title);
+        c->x[0] = 1;
+        return 1;
+      }
+    }
+    return 0;
+  }
 
   /* 1. Back button (-2000) while in SUB/SPECIAL -> return to TOP */
   if (g_gview.mode != GACHA_VIEW_TOP && p_is_touch_btn_id(scene, -2000, touch)) {
@@ -965,12 +1244,29 @@ int exvkr_h_sum_top_touch_ended(exvkr_ctx *c) {
     }
   }
 
-  /* 3. Other tab click while in SUB/SPECIAL -> reset to TOP and let original switch tab */
+  /* 3. Other tab click while in SUB/SPECIAL -> switch RAID_BOX tab if sub_return_mode==RAID_BOX, else reset to TOP */
   if (g_gview.mode != GACHA_VIEW_TOP) {
     for (int t = 0; t < 3; t++) {
       if (t == cur_tab) continue;
       if (p_is_touch_obj(scene, 0xb + t, touch, 0.0f, 0.0f, 0.0f, 0.0f, 1)) {
+        if (g_gview.mode == GACHA_VIEW_SUB && g_gview.sub_return_mode == GACHA_VIEW_RAID_BOX) {
+          g_gview.mode = GACHA_VIEW_RAID_BOX;
+          g_gview.raid_tab = t;
+          g_gview.parent_id = 0;
+          g_gview.sub_return_mode = GACHA_VIEW_TOP;
+          sum_copy_utf8(g_gview.header_title, sizeof g_gview.header_title, SUM_TITLE_RAID_BOX);
+          sum_set_subheader_title(scene, g_gview.header_title);
+          sum_raid_btn_draw(scene);
+          if (p_update_tab_btn) p_update_tab_btn(scene, t);
+          p_scroll(700, t, 0, 0);
+          p_play_ok(scene, 1);
+          p_slide_out(scene);
+          EXVKR_LOG("JP_GACHA_RAID_BOX sub other tab=%d -> raid_box", t);
+          c->x[0] = 1;
+          return 1;
+        }
         g_gview.mode = GACHA_VIEW_TOP;
+        g_gview.sub_return_mode = GACHA_VIEW_TOP;
         g_gview.parent_id = 0;
         g_gview.header_title[0] = 0;
         sum_set_subheader_title(scene, SUM_TITLE_DEFAULT);
@@ -991,6 +1287,7 @@ int exvkr_h_sum_top_touch_ended(exvkr_ctx *c) {
       int name_at = sum_name_lookup(folder_id);
       g_gview.saved_scroll_y = sum_get_scroll_y();
       g_gview.mode = GACHA_VIEW_SUB;
+      g_gview.sub_return_mode = GACHA_VIEW_TOP;
       g_gview.parent_id = folder_id;
       g_gview.parent_tab = (cur_tab >= 0 && cur_tab <= 2) ? cur_tab : 0;
       if (name_at >= 0)
@@ -1017,12 +1314,31 @@ int exvkr_h_sum_top_back_scene(exvkr_ctx *c) {
   if (*(const int32_t *)((const char *)scene + EXVKR_SCENE_OFF(0x5a0)) != 0 || sum_top_state(scene) != 2)
     return 1;
   p_play_cancel(scene, 1);
-  sum_exit_sub(scene);
+  if (g_gview.mode == GACHA_VIEW_RAID_BOX) {
+    sum_exit_raid_box(scene);
+  } else {
+    sum_exit_sub(scene);
+  }
   return 1;
 }
 
 int exvkr_h_sum_top_set_tab(exvkr_ctx *c) {
+  if (g_gview.in_box_detail) {
+    if (g_gview.mode == GACHA_VIEW_RAID_BOX && g_gview.raid_tab >= 0 && g_gview.raid_tab <= 2) {
+      c->x[1] = (uint64_t)(uint32_t)g_gview.raid_tab;
+    } else if (g_gview.mode == GACHA_VIEW_SUB &&
+               g_gview.sub_return_mode == GACHA_VIEW_RAID_BOX &&
+               g_gview.parent_tab >= 0 && g_gview.parent_tab <= 2) {
+      c->x[1] = (uint64_t)(uint32_t)g_gview.parent_tab;
+    }
+  }
   g_gview.returning_scene = (void *)c->x[0];
+  return 0;
+}
+
+int exvkr_h_sum_entry_reset(exvkr_ctx *c) {
+  (void)c;
+  exvkr_gacha_reset_view();
   return 0;
 }
 
@@ -1116,6 +1432,7 @@ int exvkr_h_sum_touches_ended(exvkr_ctx *c) {
 int exvkr_h_sum_scene_invisible(exvkr_ctx *c) {
   void *scene = (void *)c->x[0];
   sum_ui *ui;
+  if (g_raid_btn.scene == scene) sum_raid_btn_clear();
   for (int i = 0; i < SUM_MAX_OWNED; i++)
     if (g_owned[i].scene == scene) {
       g_owned[i].scene = NULL;
@@ -1132,6 +1449,7 @@ int exvkr_h_sum_scene_invisible(exvkr_ctx *c) {
 
 int exvkr_h_sum_scene_dtor(exvkr_ctx *c) {
   void *scene = (void *)c->x[0];
+  if (g_raid_btn.scene == scene) sum_raid_btn_clear();
   if (g_gview.active_scene == scene) g_gview.active_scene = NULL;
   if (g_gview.returning_scene == scene) g_gview.returning_scene = NULL;
   for (int i = 0; i < SUM_MAX_OWNED; i++)

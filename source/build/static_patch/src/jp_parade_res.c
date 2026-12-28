@@ -1,3 +1,4 @@
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,16 +84,47 @@ static char *pr_pool_take(void) {
   return p;
 }
 
+static uint32_t pr_fnv32(const char *s) {
+  uint32_t h = 2166136261u;
+  if (!s) return h;
+  while (*s) {
+    h ^= (unsigned char)*s++;
+    h *= 16777619u;
+  }
+  return h;
+}
+
 static const char *pr_intern(const char *s) {
-  static const char *tab[256];
-  static int n;
-  int i;
-  for (i = 0; i < n; i++)
-    if (strcmp(tab[i], s) == 0) return tab[i];
+  static pthread_mutex_t g_pr_intern_lock = PTHREAD_MUTEX_INITIALIZER;
+  static const char *tab[512];
+  static int warned_full;
+  if (!s) return s;
+  uint32_t slot = pr_fnv32(s) & 511u;
+  pthread_mutex_lock(&g_pr_intern_lock);
+  for (uint32_t p = 0; p < 512u; p++) {
+    uint32_t idx = (slot + p) & 511u;
+    if (!tab[idx]) {
+      char *d = strdup(s);
+      if (!d) {
+        pthread_mutex_unlock(&g_pr_intern_lock);
+        return s;
+      }
+      tab[idx] = d;
+      pthread_mutex_unlock(&g_pr_intern_lock);
+      return d;
+    }
+    if (strcmp(tab[idx], s) == 0) {
+      const char *ret = tab[idx];
+      pthread_mutex_unlock(&g_pr_intern_lock);
+      return ret;
+    }
+  }
+  int warn = !warned_full;
+  warned_full = 1;
+  pthread_mutex_unlock(&g_pr_intern_lock);
+  if (warn) EXVKR_LOG("PR_INTERN table full (512)");
   char *d = strdup(s);
-  if (!d) return s;
-  if (n < 256) tab[n++] = d;
-  return d;
+  return d ? d : s;
 }
 
 static int pr_ready(void) {
@@ -603,6 +635,9 @@ int exvkr_h_parade_entry_area(exvkr_ctx *c) {
   }
   {
     int area_id = *(const int32_t *)((const char *)area + PR_OFF_AREA_ID);
+    if (num > 0 && items && items[0] && *(const int32_t *)((const char *)items[0] + PR_OFF_EVENT_AREA) == area_id) {
+      return 0;
+    }
     for (int64_t i = 0; i < num; i++) {
       void *row = items[i];
       if (!row) continue;

@@ -595,7 +595,8 @@ def test_morale_stats_hooks_and_accessor():
     assert 'g_cow_stat_turns++' in turn
     dead = _fn_body(mor, 'int exvkr_h_morale_init_dead')
     assert 'g_cow_stat_dead_count++' in dead
-    assert 'morale_stat_note_pending(before)' in mor
+    assert 'morale_stat_note_gain(delta);' in mor
+    assert 'g_cow_stat_morale_gained = morale_stat_gain_add(g_cow_stat_morale_gained, delta);' in mor
     assert 'exvkr_cow_battle_stats_snapshot' in EXVKR_H.read_text(encoding='utf-8')
 
 
@@ -702,7 +703,7 @@ def test_depart_lv1_arms_boss_level_and_scales_below_tier1_default():
             orig_mid='71000101', new_mid='98000018')['bV34YIJQ'][0]
         assert base['7wV3QZ80'] == '1', base
         assert base['Pn5w9dfh'] == '700' and base['T8xMDAZ4'] == '700', base
-        assert int(base['fh31sk7B']) == 815_124, base
+        assert int(base['fh31sk7B']) == 800_000, base
     finally:
         _restore_state_player(prev)
 

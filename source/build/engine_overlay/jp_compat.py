@@ -917,15 +917,42 @@ def install(server):
     if id(server) in _INSTALLED_SERVERS:
         return
     _INSTALLED_SERVERS.add(id(server))
+    try:
+        install_fast_save_state(server)
+    except Exception as _exc:
+        print(f'JP compat: install_fast_save_state skipped ({_exc!r})', flush=True)
+    try:
+        install_release_request_optimizations(server)
+    except Exception as _exc:
+        print(f'JP compat: install_release_request_optimizations skipped ({_exc!r})', flush=True)
+    try:
+        from jp_fast_index import install_sqlite_ndjson_hook
+        install_sqlite_ndjson_hook()
+    except Exception as _exc:
+        print(f'JP compat: install_sqlite_ndjson_hook skipped ({_exc!r})', flush=True)
     import ffbe_player as fp
     import ffbe_pipeline as pl
     flags = {g: TAB_FLAGS[tab] for g, tab, _ in GROUPS}
     names = {g: n for g, _, n in GROUPS}
     v021_overlay = _v021_sp_challenge_overlay()
 
+    # The engine builds both dictionaries in-place. Serialize only those
+    # builders so a simultaneous home request cannot observe partial data.
+    import threading
+    from functools import wraps
+    _quest_lock = threading.RLock()
+
+    def _master_builder(fn):
+        @wraps(fn)
+        def wrapped(*args, **kwargs):
+            with _quest_lock:
+                return fn(*args, **kwargs)
+        return wrapped
+
     _sp_tables_cache = {}
     _orig_sp_challenge_tables = fp.sp_challenge_tables
 
+    @_master_builder
     def _cached_sp_challenge_tables():
         key = getattr(fp, 'MST_DIR', '')
         cached = _sp_tables_cache.get(key)
@@ -950,6 +977,7 @@ def install(server):
     _orig_quest_index = fp._quest_index
     _v021_index_applied = [False]
 
+    @_master_builder
     def _v021_quest_index():
         idx = _orig_quest_index()
         if not _v021_index_applied[0]:
@@ -3817,9 +3845,10 @@ _SCENE_MAP_OVERRIDES = {
     '397650102.cpk': '29765100.cpk',
     '397650803.cpk': '29765100.cpk',
     '397650804.cpk': '550320200.cpk',
+    # 7800807 uses slots 17, 18 and 19 in the restored map, including the plaza and manor.
     '397800802.cpk': '29780100.cpk',
-    '397800803.cpk': '550220100.cpk',
-    '397800804.cpk': '550450100.cpk',
+    '397800803.cpk': '29780100.cpk',
+    '397800804.cpk': '29780100.cpk',
     '397550602.cpk': '29755100.cpk',
     '397550603.cpk': '29755100.cpk',
     '397550604.cpk': '29755100.cpk',
@@ -3984,10 +4013,12 @@ def _is_map_event_request(plaintext, mid=None):
     mission 1920101. The request's XTz8dp5A resource ids / 89EvGKHx flag tell
     them apart even though both use `1zTjkp5B.6uIYE15X = 1920101`.
     """
-    map_events, _resources = _load_resource_lookup()
     req_mid, req_rids, kind_flag = _parse_jnw_request(plaintext)
-    req_rid_set = set(req_rids)
     mid_s = str(mid or req_mid or '')
+    if not mid_s or (not req_rids and kind_flag != '2'):
+        return False
+    map_events, _resources = _load_resource_lookup()
+    req_rid_set = set(req_rids)
     row = map_events.get(mid_s)
     if not isinstance(row, dict):
         return False
@@ -4937,19 +4968,92 @@ def install_encount(server):
     print('JP compat: exploration random encounters (EncountInfo) enabled', flush=True)
 
 
+def install_fast_save_state(server):
+    """Keep overlay and force semantics. State.state_dirty can be set independently."""
+    import hashlib as _hl
+    import json as _json
+    import os as _os
+    import threading as _th
+
+    # Share capture_server's reentrant request lock with state mutations.
+    _lock = getattr(server, 'STATE_LOCK', None) or _th.RLock()
+    _last_digest = {}
+
+    try:
+        import player_state as _ps
+        _cls = getattr(_ps, 'PlayerState', None)
+        _serialise = getattr(_ps, '_serialise', None)
+        if _cls is not None and callable(_serialise):
+            _orig_save = getattr(_cls, 'save', None)
+            if callable(_orig_save) and not getattr(_orig_save, '_jp_fast_save_wrapped', False):
+                def _fast_ps_save(self, path, force=False):
+                    try:
+                        with _lock:
+                            if self.mode != 'live' and not force:
+                                return False
+                            norm_path = _os.path.abspath(_os.fspath(path))
+                            payload = _serialise(self._persist_view(force=force))
+                            raw = _json.dumps(payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+                            digest = _hl.blake2b(raw, digest_size=16).hexdigest()
+                            if not force and _last_digest.get(norm_path) == digest and _os.path.isfile(path):
+                                # Account restore can replace a slot without changing its name.
+                                with open(path, 'rb') as current:
+                                    if current.read() == raw:
+                                        self.dirty = False
+                                        return True  # CoW interprets False as a persistence failure.
+                            _os.makedirs(_os.path.dirname(path) or '.', exist_ok=True)
+                            tmp = _os.fspath(path) + '.tmp'
+                            try:
+                                with open(tmp, 'wb') as fh:
+                                    fh.write(raw)
+                                    fh.flush()
+                                    _os.fsync(fh.fileno())
+                                _os.replace(tmp, path)
+                                tmp = None
+                            finally:
+                                if tmp is not None:
+                                    try:
+                                        _os.remove(tmp)
+                                    except OSError:
+                                        pass
+                            _last_digest[norm_path] = digest
+                            self.dirty = False
+                            return True
+                    except Exception as exc:  # noqa: BLE001
+                        print(f'state: could NOT write {path} ({exc!r})', flush=True)
+                        return False
+
+                _fast_ps_save._jp_fast_save_wrapped = True
+                _cls.save = _fast_ps_save
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def install_release_request_optimizations(server):
+    """Skip the development source scan in the packaged app."""
+    import os as _os
+    if _os.environ.get('EXVKR_DEBUG_WARN_NEWER') != '1' and _os.environ.get('EXVKR_RELEASE') == '1':
+        try:
+            import ffbe_state as _fs
+            if hasattr(_fs, 'warn_if_source_is_newer') and not getattr(_fs.warn_if_source_is_newer, '_jp_noop', False):
+                def _noop_warn(*args, **kwargs):
+                    return None
+                _noop_warn._jp_noop = True
+                _fs.warn_if_source_is_newer = _noop_warn
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def install_skill_names(server):
-    import json as _json, os
     import capture_server as cs
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'jp_monster_skills_ko.json'), encoding='utf-8') as fh:
-        skills = _json.load(fh)
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'jp_monster_names_ko.json'), encoding='utf-8') as fh:
-        names = _json.load(fh)
+    from jp_korean import _monster_table
     inner = cs.reply_pipeline
 
     def reply_pipeline(spec, *args, **kwargs):
         out = inner(spec, *args, **kwargs)
         rows = out.get('Wp39QX52') if isinstance(out, dict) else None
-        if isinstance(rows, list):
+        if isinstance(rows, list) and rows:
+            skills = _monster_table('skills')
             new = []
             for r in rows:
                 e = skills.get(str(r.get('6E5u1xrs'))) if isinstance(r, dict) else None
@@ -4959,14 +5063,14 @@ def install_skill_names(server):
             out = dict(out); out['Wp39QX52'] = new
         for g in ('bV34YIJQ', 'wbet57nF'):
             rows = out.get(g) if isinstance(out, dict) else None
-            if isinstance(rows, list):
+            if isinstance(rows, list) and rows:
+                names = _monster_table('names')
                 out = dict(out)
                 out[g] = [dict(r, G4L0YIB2=names[r['G4L0YIB2']]) if isinstance(r, dict) and r.get('G4L0YIB2') in names else r
                           for r in rows]
         return out
 
     cs.reply_pipeline = reply_pipeline
-    print('JP compat: monster skill names by id (%d), monster names (%d)' % (len(skills), len(names)), flush=True)
 
 
 _SHOP_TOP_BANNER_BIDS = ('49901', '49919', '80254', '80255', '80256', '80258', '80159', '80157')
@@ -6209,8 +6313,8 @@ def install_stores(server):
         sh.HANDLERS.get(rid) and sh.HANDLERS.__setitem__(rid, fn)
         gs.HANDLERS.get(rid) and gs.HANDLERS.__setitem__(rid, fn)
         ea.HANDLERS[rid] = fn
-    print('JP compat: event merchants %d (JP tables, always open), fixed %s, select prism declined'
-          % (len(merchants()), ','.join(i for _, i in FIXED_STORES)), flush=True)
+    print('JP compat: event merchants (lazy), fixed %s, select prism declined'
+          % ','.join(i for _, i in FIXED_STORES), flush=True)
 
 
 SLOT_SHOPS = {
@@ -6549,9 +6653,13 @@ def _jp_raid_event(event):
     name = JP_RAID_NAMES.get(str(ev.get('event_id')))
     if name:
         ev['name'] = name
-    coin_id = JP_RAID_COINS.get(str(ev.get('event_id')))
-    if coin_id or isinstance(ev.get('raid_coin'), dict):
-        ev['raid_coin'] = {'kind': 20, 'id': COMMON_RAID_COIN_ID}
+    ev['raid_coin'] = {'kind': 20, 'id': raid_coin_id_for_event(ev.get('event_id'), ev.get('raid_coin'))}
+    try:
+        _ppc = int(ev.get('points_per_coin') or 0)
+    except (TypeError, ValueError):
+        _ppc = 0
+    if _ppc <= 0:
+        ev['points_per_coin'] = 10
     by_did, _, _ = _jp_raid_missions_by_dungeon()
     mp = ev.get('mission_points')
     if isinstance(mp, dict):
@@ -6646,6 +6754,13 @@ JP_RAID_NAMES = {
     '879': '각성한 위협 웨폰',
     '884': '실크스 탑의 마왕',
     '889': '귀향',
+    '948': '팬 페스타 2018 레이드',
+    '972': '투기장의 사투',
+    '988': 'FFBE NYC 라이브스트림 레이드',
+    '1004': '장밋빛 가시밭길',
+    '1083': '툼 레이더: 잃어버린 계곡',
+    '9913': '기계생명체를 파괴하라 (2022)',
+    '9920': '붕괴에 대비하라!',
     '3002': '수수께끼의 소녀&바하무트',
     '3011': '염신 이프리트 토멸전',
     '3012': '암신 타이탄 토멸전',
@@ -6703,7 +6818,7 @@ JP_RAID_NAMES = {
     '6360': '나태한 인조인간',
     '6370': '다가오는 파멸의 힘',
     '6380': '미토콘드리아의 반란',
-    '6390': '셰바ト 습격!\u3000아버지의 유산',
+    '6390': '셰바트 습격!\u3000아버지의 유산',
     '6400': '거대한 재앙의 내부로',
     '6410': '반인반요의 운명',
     '6420': '신도 습격',
@@ -6778,6 +6893,26 @@ JP_RAID_COINS = {
     '6610': 106326600,
 }
 COMMON_RAID_COIN_ID = 106301500
+GL_PORTED_RAID_COIN_IDS = frozenset({
+    1209000825, 1209000865, 1209001140, 1209001472, 1209001748,
+})
+
+
+def raid_coin_id_for_event(event_id, raw_coin=None) -> int:
+    eid = str(event_id or '').strip()
+    mapped = JP_RAID_COINS.get(eid)
+    if mapped:
+        return int(mapped)
+    if isinstance(raw_coin, dict):
+        try:
+            rid = int(raw_coin.get('id') or 0)
+        except (TypeError, ValueError):
+            rid = 0
+        if rid > 0:
+            return rid
+    return COMMON_RAID_COIN_ID
+
+
 LEGACY_RAID_COIN_IDS = frozenset(
     {int(v) for v in JP_RAID_COINS.values() if int(v) != COMMON_RAID_COIN_ID} | {106309500}
 )
@@ -6809,6 +6944,9 @@ def _legacy_raid_coin_ids(ps=None) -> frozenset:
 
 
 def normalize_raid_coins(player) -> int:
+    """개별 레이드 코인 복원 이후에는 개별 코인을 공통 모그리 코인으로 흡수하지 않는다.
+    중복된 공통 모그리 코인 행 병합 및 상한 클램프만 안전하게 수행한다.
+    """
     if player is None:
         return 0
     inv = (getattr(player, 'data', None) or {}).get('inventory')
@@ -6816,8 +6954,6 @@ def normalize_raid_coins(player) -> int:
     if not isinstance(items, list):
         return 0
     import player_state as ps
-    legacy_ids = _legacy_raid_coin_ids(ps)
-    total = 0
     kept = []
     common_row = None
     common_sum = 0
@@ -6833,11 +6969,6 @@ def normalize_raid_coins(player) -> int:
         except (TypeError, ValueError):
             kept.append(row)
             continue
-        if itype == 20 and iid in legacy_ids:
-            changed = True
-            if cnt > 0:
-                total += cnt
-            continue
         if itype == 20 and iid == COMMON_RAID_COIN_ID:
             if common_row is None:
                 common_row = row
@@ -6850,27 +6981,24 @@ def normalize_raid_coins(player) -> int:
             continue
         kept.append(row)
     max_cap = _exchange_currency_max_cap(ps, COMMON_RAID_COIN_ID)
-    if total <= 0 and not changed:
+    if not changed:
         if common_row is not None and common_sum > max_cap:
             common_row['count'] = max_cap
             player.dirty = True
         return 0
-    new_total = common_sum + total
-    if new_total > max_cap:
+    if common_sum > max_cap:
         print(
             'JP compat: raid coin merge clamped %d -> %d (20:%d cap)'
-            % (new_total, max_cap, COMMON_RAID_COIN_ID),
+            % (common_sum, max_cap, COMMON_RAID_COIN_ID),
             flush=True,
         )
-        new_total = max_cap
+        common_sum = max_cap
     if common_row is not None:
-        common_row['count'] = new_total
-    elif new_total > 0:
-        kept.append({'item_type': 20, 'item_id': COMMON_RAID_COIN_ID, 'count': new_total})
+        common_row['count'] = common_sum
     inv['items'] = kept
     _enforce_bag_total_slot_budget(ps, inv['items'])
     player.dirty = True
-    return total
+    return 0
 JP_RAID_COUNTERPARTS = {
     '776': '734',
     '874': '824',
@@ -7517,7 +7645,7 @@ def _jp_extra_raid_index():
                 # survive _jp_raid_event pruning) are used, and each
                 # milestone id lives in an event-scoped namespace so ids
                 # can never collide across raid events.
-                _coin = {'kind': 20, 'id': COMMON_RAID_COIN_ID, 'count': 10}
+                _coin = {'kind': 20, 'id': raid_coin_id_for_event(area), 'count': 10}
                 if _jp_raid_has_reward(_coin):
                     _pts = sorted({int(v) for v in _jp_raid_mission_points(mids).values()})
                     milestones = [{
@@ -7535,7 +7663,7 @@ def _jp_extra_raid_index():
                 'menu_background': _jp_raid_backgrounds().get(area) or 'raid_king_mog.png',
                 'reward_banner_id': '0',
                 'mission_points': _jp_raid_mission_points(mids),
-                'raid_coin': {'kind': 20, 'id': COMMON_RAID_COIN_ID},
+                'raid_coin': {'kind': 20, 'id': raid_coin_id_for_event(area)},
                 'points_per_coin': 10,
                 'level_bonus_percent': 8,
                 'solo_pacing': {'shared_hp_per_level': 40000000, 'authored': True},
@@ -7719,8 +7847,8 @@ def _jp_event_art_map():
     document = _jp_event_document()
     stamp = document.get('stamp') or '-'
     print('JP compat: event art stamp=%s' % stamp, flush=True)
-    _JP_EVENT_ART_MAP = {str(k): str(v) for k, v in (document.get('by_global') or {}).items()}
     _JP_EVENT_AREA_MAP = {str(k): str(v) for k, v in (document.get('by_area') or {}).items()}
+    _JP_EVENT_ART_MAP = {str(k): str(v) for k, v in (document.get('by_global') or {}).items()}
     if not _JP_EVENT_ART_MAP and not _JP_EVENT_AREA_MAP and not _JP_EVENT_ART_NOTE[0]:
         _JP_EVENT_ART_NOTE[0] = True
         print('JP compat: jp_event_art.json not found; gate tile art -> %s' % JP_EVENT_ART, flush=True)
@@ -8146,53 +8274,42 @@ def install_home_prewarm(server):
 
     _lock = threading.Lock()
     _started = False
+    _ready = set()
     _LOGIN_PROF_IDS = frozenset({'75fYdNxq', 'X07iYtp5', '2eK5Vkr8', '4rjw5pnv', 'AJhnI37s', 'Daud71Hn', 'vw9RP3i4'})
     _profiled_ids = set()
     _inner = server.reply_pipeline
 
+    # 268 ships PIPELINE of mutable Step(key, call, ...), not STAGES.
+    def _timed(fn, name):
+        def run(ctx, *args, **kwargs):
+            rid = getattr(ctx, 'reply_id', None)
+            if rid not in _LOGIN_PROF_IDS or rid in _profiled_ids:
+                return fn(ctx, *args, **kwargs)
+            start = _t.monotonic()
+            result = fn(ctx, *args, **kwargs)
+            elapsed = (_t.monotonic() - start) * 1000
+            if elapsed >= 30:
+                print('LOGIN_STEP %s %s %.1fms' % (rid, name, elapsed), flush=True)
+            return result
+        return run
+
     try:
         import ffbe_pipeline as _pl
-        _orig_stages = getattr(_pl, 'STAGES', None)
-        if isinstance(_orig_stages, (list, tuple)) and not getattr(_pl, '_jp_init1_prof', False):
-            _wrapped = []
-            for _st in _orig_stages:
-                _fn = getattr(_st, 'fn', None)
-                _sname = getattr(_st, 'name', str(_st))
-                if callable(_fn):
-                    def _mk(orig_fn, sname):
-                        def _run_stage(ctx, *a, **kw):
-                            _rid = getattr(ctx, 'reply_id', None)
-                            if _rid in _LOGIN_PROF_IDS and _rid not in _profiled_ids:
-                                _t0 = _t.monotonic()
-                                _r = orig_fn(ctx, *a, **kw)
-                                _ms = (_t.monotonic() - _t0) * 1000.0
-                                if _ms >= 30.0:
-                                    print('LOGIN_STEP %s %s %.1fms' % (_rid, sname, _ms), flush=True)
-                                return _r
-                            return orig_fn(ctx, *a, **kw)
-                        return _run_stage
-                    try:
-                        _wrapped.append(_st._replace(fn=_mk(_fn, _sname)))
-                        continue
-                    except Exception:  # noqa: BLE001
-                        pass
-                _wrapped.append(_st)
-            _pl.STAGES = type(_orig_stages)(_wrapped)
+        if not getattr(_pl, '_jp_init1_prof', False):
+            for step in _pl.PIPELINE:
+                step.call = _timed(step.call, step.key)
             _pl._jp_init1_prof = True
-    except Exception:  # noqa: BLE001
+    except (ImportError, AttributeError, TypeError):
         pass
 
     def _run():
         t0 = _t.monotonic()
-        state_lock = getattr(server, 'STATE_LOCK', None)
 
         def _step(fn):
+            # Only immutable master inputs here. Player grants and save
+            # mutations stay on the normal, STATE_LOCK-protected request.
             try:
-                if state_lock is not None:
-                    with state_lock:
-                        fn()
-                else:
-                    fn()
+                fn()
             except Exception as exc:  # noqa: BLE001
                 print('JP compat: home prewarm step %s failed: %r' % (getattr(fn, '__name__', fn), exc), flush=True)
 
@@ -8207,22 +8324,26 @@ def install_home_prewarm(server):
                     _step(_fn)
         except Exception as exc:  # noqa: BLE001
             print('JP compat: home prewarm ffbe_player skipped: %r' % (exc,), flush=True)
-        try:
-            import jp_seal_room as _jsr
-            _step(_jsr.build_rows)
-            _step(_jsr.parade_rows)
-        except Exception as exc:  # noqa: BLE001
-            print('JP compat: home prewarm seal_room skipped: %r' % (exc,), flush=True)
-        try:
-            import jp_login_bonus as _jlb
-            for _fn in (_jlb._sp_pool, _jlb._tiers, _jlb._weekly, _jlb._item_meta, _jlb._medal_exchange_currencies):
-                _step(_fn)
-            _step(lambda: _jlb._window_row(_jlb._dates()[1]))
-            for _spec in _jlb.ID_TABLES.values():
-                _step(lambda s=_spec: _jlb._id_set(*s))
-        except Exception as exc:  # noqa: BLE001
-            print('JP compat: home prewarm login_bonus skipped: %r' % (exc,), flush=True)
+        # Seal rows and login rewards have their own mutable caches.
+        # Their normal first carrier fills them once, without racing this worker.
         print('JP compat: home prewarm done in %.0fms' % ((_t.monotonic() - t0) * 1000.0), flush=True)
+        _index_when_ready('masters')
+
+    def _index_when_ready(phase):
+        with _lock:
+            if phase in _ready:
+                return
+            _ready.add(phase)
+            if len(_ready) != 2:
+                return
+        try:
+            import player_state as _ps_bg
+            import jp_fast_index as _jfi
+            _mst_dir_bg = getattr(_ps_bg, 'MST_DIR', None)
+            if _mst_dir_bg:
+                _jfi.start_after_prewarm(_mst_dir_bg)
+        except Exception as exc:  # noqa: BLE001
+            print('JP compat: bg sqlite index skipped (%r)' % (exc,), flush=True)
 
     def _reply(spec, *args, **kwargs):
         nonlocal _started
@@ -8234,7 +8355,9 @@ def install_home_prewarm(server):
             _profiled_ids.add(reply_id)
         else:
             out = _inner(spec, *args, **kwargs)
-        if reply_id == 'AJhnI37s' and not _started:
+        if reply_id == 'Daud71Hn':
+            _index_when_ready('home')
+        if reply_id in ('75fYdNxq', 'AJhnI37s', 'Daud71Hn') and not _started:
             with _lock:
                 if not _started:
                     _started = True
@@ -8742,19 +8865,16 @@ def _chronicle_master_data():
     challenges_by_mid = {}
     chal_path = os.path.join(mst_dir, 'F_CHALLENGE_MST.ndjson')
     if os.path.isfile(chal_path):
-        with open(chal_path, encoding='utf-8') as fh:
-            for line in fh:
-                if not line.strip():
-                    continue
-                crow = json.loads(line)
-                cmid = str(crow.get('qo3PECw6') or '')
-                if not cmid:
-                    continue
-                challenges_by_mid.setdefault(cmid, []).append({
-                    'id': str(crow.get('V36ygRYs') or ''),
-                    'condition': str(crow.get('Pzn5h0Ga') or ''),
-                    'rewards': str(crow.get('dX6cor8j') or ''),
-                })
+        from jp_fast_index import rows
+        for crow in rows(chal_path):
+            cmid = str(crow.get('qo3PECw6') or '')
+            if not cmid:
+                continue
+            challenges_by_mid.setdefault(cmid, []).append({
+                'id': str(crow.get('V36ygRYs') or ''),
+                'condition': str(crow.get('Pzn5h0Ga') or ''),
+                'rewards': str(crow.get('dX6cor8j') or ''),
+            })
     demand_by_iid = {}
     recipe_path = os.path.join(mst_dir, 'F_RECIPE_MST.ndjson')
     if os.path.isfile(recipe_path):
@@ -8843,6 +8963,22 @@ def _backfill_chronicle_challenge_items(player, mid=None):
     granted_rows = []
     if player is None or getattr(player, 'mode', '') == 'frozen':
         return granted_rows
+    # Avoid building the challenge/reward tables for a save with no
+    # chronicle clears. A chronicle dungeon always consumes a 23503* medal.
+    if not mid:
+        import player_state as ps
+        cleared = player.cleared_challenges or {}
+        if not cleared:
+            return granted_rows
+        if str(ps.MST_DIR or '') not in _CHRONICLE_MASTER_CACHE:
+            missions = ps._load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6')
+            dungeons = ps._load_ndjson('F_DUNGEON_MST.ndjson', 'U9iHsau3')
+            for cmid, completed in cleared.items():
+                did = str((missions.get(str(cmid)) or {}).get('U9iHsau3') or '')
+                if completed and '23503' in str((dungeons.get(did) or {}).get('4TMf2Kjy') or ''):
+                    break
+            else:
+                return granted_rows
     data = _chronicle_master_data()
     if mid:
         target_mids = [str(mid)] if str(mid) in data['mission_ids'] else []
@@ -9618,57 +9754,263 @@ def _mission_1x4_raw(mid):
     return raw or _MISSION_1X4_FALLBACK.get(mid_str, '')
 
 
-def _backfill_empress_recipe(player):
-    """P1-7 one-shot idempotent backfill of the 9630703 recipe book.
+def _normalize_id_set(raw) -> set:
+    if isinstance(raw, dict):
+        return {str(k) for k, v in raw.items() if v and k is not None and str(k).strip()}
+    if isinstance(raw, (list, set, tuple)):
+        return {str(x) for x in raw if x is not None and str(x).strip()}
+    return set()
 
-    Grants `60:1000000507:1` exactly once when the player has cleared
-    9630703, does not yet own book 1000000507, and has no 9630703 claim
-    recorded. Returns True only on the granting call; re-runs grant 0.
+
+def _normalize_claims_list(data: dict) -> list:
+    raw = data.get('exvius_mission_1x4_claims')
+    if isinstance(raw, list):
+        norm = [str(x) for x in raw if x is not None and str(x).strip()]
+    elif isinstance(raw, dict):
+        norm = [str(k) for k, v in raw.items() if v and k is not None and str(k).strip()]
+    elif isinstance(raw, (set, tuple)):
+        norm = [str(x) for x in raw if x is not None and str(x).strip()]
+    else:
+        norm = []
+    data['exvius_mission_1x4_claims'] = norm
+    return norm
+
+
+def _mail_contains_reward(mail, kind: int, iid: int, min_count: int = 1, player=None) -> bool:
+    if not isinstance(mail, dict):
+        return False
+    raw_id = mail.get('mail_id')
+    if raw_id is None or isinstance(raw_id, bool) or not str(raw_id).strip():
+        return False
+    try:
+        if _safe_int(mail.get('receive_type', 0) or 0) == 2:
+            return False
+        target_k, target_i, target_c = _safe_int(kind), _safe_int(iid), max(1, _safe_int(min_count))
+    except (TypeError, ValueError, OverflowError):
+        return False
+    items = mail.get('items')
+    if not isinstance(items, (list, tuple)) or not items:
+        return False
+    matched = False
+    for it in items:
+        if not isinstance(it, dict):
+            return False
+        try:
+            k = _safe_int(it.get('item_type', 0) or 0)
+            i = _safe_int(it.get('item_id', 0) or 0)
+            c = _safe_int(it.get('count', 0) or 0)
+        except (TypeError, ValueError, OverflowError):
+            return False
+        if c <= 0:
+            return False
+        if k == target_k and i == target_i:
+            if c >= target_c:
+                matched = True
+        elif player is not None:
+            try:
+                if not player._can_credit({'kind': k, 'id': i, 'count': c}):
+                    return False
+            except Exception:  # noqa: BLE001
+                return False
+    return matched
+
+
+def _first_mail_by_id(player, mail_id):
+    mid = str(mail_id)
+    if not mid.strip():
+        return None
+    for mail in (getattr(player, 'mailbox', None) or ()):
+        if not isinstance(mail, dict):
+            continue
+        raw_id = mail.get('mail_id')
+        if str(raw_id) != mid:
+            continue
+        if raw_id is None or isinstance(raw_id, bool):
+            return None
+        return mail
+    return None
+
+
+def _has_unclaimed_mail_reward(player, kind: int, iid: int) -> bool:
+    try:
+        seen_ids = set()
+        for mail in (getattr(player, 'mailbox', None) or ()):
+            if not isinstance(mail, dict):
+                continue
+            raw_id = mail.get('mail_id')
+            cmp_id = str(raw_id)
+            if cmp_id in seen_ids:
+                continue
+            seen_ids.add(cmp_id)
+            if raw_id is None or isinstance(raw_id, bool) or not cmp_id.strip():
+                continue
+            if _mail_contains_reward(mail, kind, iid, min_count=1, player=player):
+                return True
+    except Exception:  # noqa: BLE001
+        return False
+    return False
+
+
+def _is_mission_1x4_claimed(claims, mid_str: str, claim_key: str) -> bool:
+    if claim_key in claims:
+        return True
+    if mid_str == '9630703':
+        return any(c == '9630703' or c.startswith('9630703:') for c in claims)
+    return False
+
+
+def _safe_mail_orphan_reward(player, row: dict) -> bool:
+    try:
+        return bool(_mail_orphan_reward(player, row))
+    except Exception as exc:  # noqa: BLE001
+        print(f'JP compat: safe mail orphan reward failed ({exc!r})', flush=True)
+        return False
+
+
+def _backfill_empress_recipe(player):
+    """P1-7 one-shot idempotent backfill of the Empress recipe books.
+
+    Grants `60:1000000507:1` for 9630703 and `60:1000000344:1` for 9630603
+    exactly once each when cleared, not yet owned, and no claim recorded.
+    Returns True only when at least one book was granted on this call; re-runs
+    grant 0.
     """
     if player is None or not isinstance(getattr(player, 'data', None), dict):
         return False
     data = player.data
-    cleared = {str(m) for m in ((data.get('progress') or {}).get('cleared_missions') or ())}
-    if '9630703' not in cleared:
+    progress = data.get('progress')
+    progress = progress if isinstance(progress, dict) else {}
+    cleared = _normalize_id_set(progress.get('cleared_missions'))
+    v_map = data.get('vengeful_clears')
+    state = v_map.get('9630603') if isinstance(v_map, dict) else None
+    if state is None and isinstance(v_map, dict):
+        state = v_map.get(9630603)
+    challenges = progress.get('cleared_challenges')
+    tiers = challenges.get('9630603') if isinstance(challenges, dict) else None
+    if tiers is None and isinstance(challenges, dict):
+        tiers = challenges.get(9630603)
+    # Inspect legacy records without creating a claims list for uncleared saves.
+    prior = _normalize_id_set(data.get('exvius_mission_1x4_claims'))
+    has_9630603 = (
+        '9630603' in cleared
+        or (isinstance(state, dict) and any(_normalize_id_set(state.get(k)) for k in ('units', 'claimed')))
+        or bool(_normalize_id_set(tiers))
+        or any(c == '9630603' or c.startswith('9630603:') for c in prior)
+    )
+    has_9630703 = '9630703' in cleared or any(c == '9630703' or c.startswith('9630703:') for c in prior)
+    if not has_9630703 and not has_9630603:
         return False
-    _craft = data.get('exvius_craft') if isinstance(data.get('exvius_craft'), dict) else {}
-    books = _craft.get('books') if isinstance(_craft.get('books'), dict) else {}
-    if not isinstance(books, dict):
-        books = {}
-    if books.get('1000000507') or books.get(1000000507):
+    claims = _normalize_claims_list(data)
+    claimed_text = set(claims)
+
+    def _books():
+        _craft = data.get('exvius_craft') if isinstance(data.get('exvius_craft'), dict) else {}
+        books = _craft.get('books') if isinstance(_craft.get('books'), dict) else {}
+        return books if isinstance(books, dict) else {}
+
+    def _ensure_9630603_state():
+        v_map = data.get('vengeful_clears')
+        if not isinstance(v_map, dict):
+            v_map = data['vengeful_clears'] = {}
+        state = v_map.get('9630603')
+        if not isinstance(state, dict):
+            state = {'units': [], 'claimed': []}
+            v_map['9630603'] = state
+        units_set = _normalize_id_set(state.get('units'))
+        state['units'] = sorted(units_set)
+        tier_set = _normalize_id_set(state.get('claimed'))
+        state['claimed'] = sorted(tier_set)
+        return state, tier_set
+
+    def _mark_9630603_tier_claimed():
+        state, tier_set = _ensure_9630603_state()
+        if '963060303' not in tier_set:
+            tier_set.add('963060303')
+            state['claimed'] = sorted(tier_set)
+            return True
         return False
-    claims = data.get('exvius_mission_1x4_claims')
-    if not isinstance(claims, list):
-        claims = data['exvius_mission_1x4_claims'] = []
-    if any(str(c) == '9630703' or str(c).startswith('9630703:') for c in claims):
-        return False
-    raw = _mission_1x4_raw('9630703')
-    if not raw:
-        return False
-    import exvius_repeat as _er
-    try:
-        parsed = _er.parse_rewards(raw.split(',')[0])
-    except Exception:  # noqa: BLE001
-        return False
-    if not parsed:
-        return False
-    row = parsed[0]
-    try:
-        if not isinstance(row, dict) or int(row.get('kind', 0)) != 60 or str(row.get('id')) != '1000000507':
-            return False
-    except (TypeError, ValueError):
-        return False
-    if not player._can_credit(row):
-        _mail_orphan_reward(player, row)
-        claims.append('9630703:0')
-        player.dirty = True
-        return False
-    granted = player._grant_items([row])
-    if not granted:
-        return False
-    claims.append('9630703:0')
-    player.dirty = True
-    return True
+
+    granted_any = False
+
+    # 9630703 -> 60:1000000507:1
+    if has_9630703:
+        try:
+            books = _books()
+            owned_507 = bool(books.get('1000000507') or books.get(1000000507))
+            mailed_507 = _has_unclaimed_mail_reward(player, 60, 1000000507)
+            if not owned_507 and not mailed_507:
+                if not any(c == '9630703' or c.startswith('9630703:') for c in claims):
+                    raw = _mission_1x4_raw('9630703')
+                    row = None
+                    if raw:
+                        import exvius_repeat as _er
+                        try:
+                            parsed = _er.parse_rewards(raw.split(',')[0])
+                        except Exception:  # noqa: BLE001
+                            parsed = None
+                        if parsed:
+                            candidate = parsed[0]
+                            try:
+                                if (isinstance(candidate, dict) and int(candidate.get('kind', 0)) == 60
+                                        and str(candidate.get('id')) == '1000000507'):
+                                    row = candidate
+                            except (TypeError, ValueError):
+                                row = None
+                    if row is not None:
+                        if not player._can_credit(row):
+                            if _safe_mail_orphan_reward(player, row):
+                                claims.append('9630703:0')
+                                claimed_text.add('9630703:0')
+                                player.dirty = True
+                        else:
+                            granted = player._grant_items([row])
+                            if granted:
+                                claims.append('9630703:0')
+                                claimed_text.add('9630703:0')
+                                player.dirty = True
+                                granted_any = True
+            elif mailed_507 and not any(c == '9630703' or c.startswith('9630703:') for c in claims):
+                claims.append('9630703:0')
+                claimed_text.add('9630703:0')
+                player.dirty = True
+        except Exception as _exc:  # noqa: BLE001
+            print(f'JP compat: backfill 9630703 recipe skipped ({_exc!r})', flush=True)
+
+    # 9630603 -> 60:1000000344:1 (tier 963060303 of award_unit_series_challenges)
+    if has_9630603:
+        try:
+            books = _books()
+            claim_key = '9630603:recipe_1000000344'
+            _, tier_set = _ensure_9630603_state()
+            owned_344 = bool(books.get('1000000344') or books.get(1000000344))
+            mailed_344 = _has_unclaimed_mail_reward(player, 60, 1000000344)
+            already_claimed = claim_key in claimed_text or '963060303' in tier_set
+            if not owned_344 and not mailed_344 and not already_claimed:
+                row = {'kind': 60, 'id': 1000000344, 'count': 1}
+                if not player._can_credit(row):
+                    if _safe_mail_orphan_reward(player, row):
+                        claims.append(claim_key)
+                        claimed_text.add(claim_key)
+                        _mark_9630603_tier_claimed()
+                        player.dirty = True
+                else:
+                    granted = player._grant_items([row])
+                    if granted:
+                        claims.append(claim_key)
+                        claimed_text.add(claim_key)
+                        _mark_9630603_tier_claimed()
+                        player.dirty = True
+                        granted_any = True
+            else:
+                if claim_key not in claimed_text:
+                    claims.append(claim_key)
+                    claimed_text.add(claim_key)
+                    player.dirty = True
+                if _mark_9630603_tier_claimed():
+                    player.dirty = True
+        except Exception as _exc:  # noqa: BLE001
+            print(f'JP compat: backfill 9630603 recipe skipped ({_exc!r})', flush=True)
+    return granted_any
 
 
 def _credit_mission_clear_1x4(player, mid, spec):
@@ -9685,7 +10027,7 @@ def _credit_mission_clear_1x4(player, mid, spec):
     if not raw:
         return spec
 
-    claims = player.data.setdefault('exvius_mission_1x4_claims', [])
+    claims = _normalize_claims_list(player.data)
     granted_rows = []
     for idx, entry in enumerate(raw.split(',')):
         entry = entry.strip()
@@ -9705,16 +10047,67 @@ def _credit_mission_clear_1x4(player, mid, spec):
             continue
         is_repeatable = (kind == 50) or (kind == 20) or (kind == 10 and iid in _DOOR_UNIT_IDS)
         claim_key = '%s:%d' % (mid_str, idx)
-        if not is_repeatable and claim_key in claims:
+        if not is_repeatable and _is_mission_1x4_claimed(claims, mid_str, claim_key):
             continue
+        if kind == 60:
+            _craft = player.data.get('exvius_craft') if isinstance(player.data.get('exvius_craft'), dict) else {}
+            _books = _craft.get('books') if isinstance(_craft.get('books'), dict) else {}
+            if (_books.get(str(iid)) or _books.get(iid)) or _has_unclaimed_mail_reward(player, kind, iid):
+                if not is_repeatable and claim_key not in claims:
+                    claims.append(claim_key)
+                    player.dirty = True
+                continue
         if not player._can_credit(row):
-            _mail_orphan_reward(player, row)
+            if _safe_mail_orphan_reward(player, row) and not is_repeatable and claim_key not in claims:
+                claims.append(claim_key)
+                player.dirty = True
             continue
         granted = player._grant_items([row])
         if granted:
             granted_rows.extend(granted)
             if not is_repeatable:
                 claims.append(claim_key)
+
+    if mid_str == '9630603':
+        try:
+            _craft = player.data.get('exvius_craft') if isinstance(player.data.get('exvius_craft'), dict) else {}
+            _books = _craft.get('books') if isinstance(_craft.get('books'), dict) else {}
+            _owned_book = bool(isinstance(_books, dict) and (_books.get('1000000344') or _books.get(1000000344)))
+            _mailed_book = _has_unclaimed_mail_reward(player, 60, 1000000344)
+            _claim_key = '9630603:recipe_1000000344'
+            _v_map = player.data.get('vengeful_clears')
+            if not isinstance(_v_map, dict):
+                _v_map = player.data['vengeful_clears'] = {}
+            _state = _v_map.get('9630603')
+            if not isinstance(_state, dict):
+                _state = {'units': [], 'claimed': []}
+                _v_map['9630603'] = _state
+            _state['units'] = sorted(_normalize_id_set(_state.get('units')))
+            _tier_set = _normalize_id_set(_state.get('claimed'))
+            _already_claimed = _claim_key in claims or '963060303' in _tier_set
+            if not _owned_book and not _mailed_book and not _already_claimed:
+                _row = {'kind': 60, 'id': 1000000344, 'count': 1}
+                if not player._can_credit(_row):
+                    if _safe_mail_orphan_reward(player, _row):
+                        claims.append(_claim_key)
+                        player.dirty = True
+                else:
+                    _granted = player._grant_items([_row])
+                    if _granted:
+                        granted_rows.extend(_granted)
+                        claims.append(_claim_key)
+            if _owned_book or _mailed_book or _already_claimed or _claim_key in claims:
+                if _claim_key not in claims:
+                    claims.append(_claim_key)
+                    player.dirty = True
+                if '963060303' not in _tier_set:
+                    _tier_set.add('963060303')
+                    player.dirty = True
+                _state['claimed'] = sorted(_tier_set)
+            else:
+                _state['claimed'] = sorted(_tier_set)
+        except Exception as _exc:  # noqa: BLE001 - recipe extra must never break a clear
+            _note('mission 9630603 recipe book skipped: %s' % (_exc,))
 
     if not granted_rows:
         return spec
@@ -9801,7 +10194,8 @@ def install_challenge_item_sync(server):
         out = orig_repeat(spec, mid, plaintext)
         if player is not None and isinstance(out, dict):
             try:
-                _backfill_chronicle_challenge_items(player, str(mid) if mid else None)
+                if mid:
+                    _backfill_chronicle_challenge_items(player, str(mid))
             except Exception as exc:
                 print('JP compat: chronicle backfill skipped (%r)' % (exc,), flush=True)
             attempt_after = (player.data.get('exvius_repeat') or {}).get('attempt') or {}
@@ -10143,6 +10537,7 @@ def _exchange_currency_master_ids(ps) -> frozenset[str]:
         '1209001433', '1209001434', '1209001435', '1209001436',
     }
     ids.update(str(x) for x in LEGACY_RAID_COIN_IDS)
+    ids.update(str(x) for x in GL_PORTED_RAID_COIN_IDS)
     _, mst_raids = _mst_item_meta_and_legacy_raids(ps)
     ids.update(mst_raids)
 
@@ -10904,7 +11299,7 @@ def _grant_v021_reward_list(player, reward_dicts: list, force_known_materias: fr
             player.grant_item(22, iid, count)
             granted.append({'kind': 22, 'id': iid, 'count': count})
             continue
-        _mail_orphan_reward(player, {'kind': kind, 'id': iid, 'count': count})
+        _safe_mail_orphan_reward(player, {'kind': kind, 'id': iid, 'count': count})
     return granted
 
 
@@ -10914,12 +11309,33 @@ def _grant_v021_reward_list(player, reward_dicts: list, force_known_materias: fr
 ORPHAN_REWARD_TTL_SECONDS = 7 * 24 * 3600
 
 
+def _safe_int(v):
+    import math
+
+    if isinstance(v, bool):
+        raise ValueError('bool field')
+    if isinstance(v, int):
+        return v
+    if isinstance(v, float):
+        if not math.isfinite(v) or not v.is_integer():
+            raise ValueError('non-integer float')
+        return int(v)
+    if isinstance(v, str) and v.isascii() and v.isdigit() and len(v) <= 18:
+        return int(v)
+    raise ValueError('invalid field type')
+
+
 def _orphan_reward_row(key: str):
     """`kind:id:count` -> the reward row `_can_credit` takes, or None for an unparseable key."""
-    parts = str(key or '').split(':')
-    if len(parts) != 3 or not all(p.strip().isdigit() for p in parts):
+    if not isinstance(key, str):
         return None
-    kind, iid, count = (int(p) for p in parts)
+    parts = [p.strip() for p in key.split(':')]
+    if len(parts) != 3 or not all(bool(p) and p.isascii() and p.isdigit() and len(p) <= 18 for p in parts):
+        return None
+    try:
+        kind, iid, count = (int(p) for p in parts)
+    except (TypeError, ValueError, OverflowError):
+        return None
     return {'kind': kind, 'id': iid, 'count': count}
 
 
@@ -10930,25 +11346,80 @@ def _prune_orphan_rewards_sent(player, sent: dict, now: float) -> None:
     is fixed (`_can_credit` accepts the row) the block has no reason to exist and the reward goes through
     the normal path again; a week later the block expires on its own either way.
     """
-    for key in list(sent):
-        entry = sent.get(key)
-        row = entry if isinstance(entry, dict) else _orphan_reward_row(key)
-        # A key written by the older build is a bare count with no time: start its clock now.
-        at = entry.get('at') if isinstance(entry, dict) else now
-        if row is None:
-            del sent[key]
+    import math
+
+    for key, entry in list(sent.items()):
+        key_row = _orphan_reward_row(key)
+        if key_row is None:
+            sent.pop(key, None)
+            player.dirty = True
+            continue
+        if isinstance(entry, dict):
+            try:
+                ekind = _safe_int(entry['kind'])
+                eid = _safe_int(entry['id'])
+                ecount = _safe_int(entry['count'])
+                if ecount <= 0:
+                    raise ValueError('invalid orphan reward row')
+            except (KeyError, TypeError, ValueError, OverflowError):
+                sent.pop(key, None)
+                player.dirty = True
+                continue
+            if (ekind, eid, ecount) != (key_row['kind'], key_row['id'], key_row['count']):
+                sent.pop(key, None)
+                player.dirty = True
+                continue
+            if 'mail_id' in entry:
+                mid_val = entry['mail_id']
+                valid_mid = (
+                    (isinstance(mid_val, str) and bool(mid_val.strip()))
+                    or (isinstance(mid_val, int) and not isinstance(mid_val, bool) and mid_val > 0)
+                )
+                if not valid_mid:
+                    sent.pop(key, None)
+                    player.dirty = True
+                    continue
+            rk, ri, rc = ekind, eid, ecount
+            at = entry.get('at')
+        elif isinstance(entry, int) and not isinstance(entry, bool) and entry > 0:
+            try:
+                rk = _safe_int(key_row['kind'])
+                ri = _safe_int(key_row['id'])
+                rc = _safe_int(key_row['count'])
+                if rc <= 0:
+                    raise ValueError('invalid orphan reward row')
+            except (KeyError, TypeError, ValueError, OverflowError):
+                sent.pop(key, None)
+                player.dirty = True
+                continue
+            sent[key] = {'at': now, 'kind': rk, 'id': ri, 'count': rc}
+            player.dirty = True
+            at = now
+        else:
+            sent.pop(key, None)
+            player.dirty = True
             continue
         try:
-            creditable = bool(player._can_credit({'kind': int(row['kind']), 'id': int(row['id']),
-                                                  'count': int(row['count'])}))
+            if isinstance(at, bool):
+                raise ValueError('bool timestamp')
+            at_f = float(at)
+            if not math.isfinite(at_f) or at_f <= 0:
+                raise ValueError('non-finite or non-positive timestamp')
+        except (TypeError, ValueError, OverflowError):
+            sent.pop(key, None)
+            player.dirty = True
+            continue
+        try:
+            creditable = bool(player._can_credit({'kind': rk, 'id': ri, 'count': rc}))
         except Exception:  # noqa: BLE001 - a missing helper means "cannot tell": fall back to the clock
             creditable = False
         try:
-            expired = float(now) - float(at or 0) >= ORPHAN_REWARD_TTL_SECONDS
-        except (TypeError, ValueError):
+            expired = float(now) - at_f >= ORPHAN_REWARD_TTL_SECONDS
+        except (TypeError, ValueError, OverflowError):
             expired = True
         if creditable or expired:
-            del sent[key]
+            sent.pop(key, None)
+            player.dirty = True
 
 
 def _mail_orphan_reward(player, row: dict) -> None:
@@ -10966,14 +11437,18 @@ def _mail_orphan_reward(player, row: dict) -> None:
     permanent key blocked legitimate repeat awards forever. Within the window a second identical award is
     a retry far more often than a genuinely separate reward, and a missing copy costs less than a duplicate.
     """
-    kind, iid, count = int(row['kind']), int(row['id']), int(row['count'])
+    try:
+        kind, iid, count = _safe_int(row['kind']), _safe_int(row['id']), _safe_int(row['count'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
     key = f'{kind}:{iid}:{count}'
     sent = player.data.get('jp_orphan_rewards_sent')
     if not isinstance(sent, dict):
         sent = player.data['jp_orphan_rewards_sent'] = {}
     now = time.time()
     _prune_orphan_rewards_sent(player, sent, now)
-    if key in sent:
+    is_empress_recipe = (kind == 60 and iid in (1000000344, 1000000507))
+    if key in sent and not is_empress_recipe:
         print(f'JP compat: reward {key} was already parked within the last week -- not mailing it again', flush=True)
         return
 
@@ -10981,12 +11456,19 @@ def _mail_orphan_reward(player, row: dict) -> None:
     if not isinstance(parked, list):
         parked = player.data['jp_orphan_rewards'] = []
     for entry in parked:
-        if (isinstance(entry, dict) and int(entry.get('kind', -1)) == kind
-                and int(entry.get('id', -1)) == iid and int(entry.get('count', 0)) == count):
-            still_held = next((m for m in (player.mailbox or [])
-                               if str(m.get('mail_id')) == str(entry.get('mail_id'))), None)
-            if still_held is not None and int(still_held.get('receive_type', 0) or 0) != 2:
-                return
+        if not isinstance(entry, dict):
+            continue
+        try:
+            if (_safe_int(entry.get('kind', -1)) == kind
+                    and _safe_int(entry.get('id', -1)) == iid
+                    and _safe_int(entry.get('count', 0)) == count):
+                still_held = _first_mail_by_id(player, entry.get('mail_id'))
+                if still_held is not None and _mail_contains_reward(still_held, kind, iid, min_count=count, player=player):
+                    return True
+        except (TypeError, ValueError, OverflowError):
+            continue
+    if is_empress_recipe and _has_unclaimed_mail_reward(player, kind, iid):
+        return True
     try:
         mail = player.deliver_mail(
             '미지급 보상',
@@ -10995,15 +11477,16 @@ def _mail_orphan_reward(player, row: dict) -> None:
         )
     except Exception as exc:  # noqa: BLE001 - never let the mailbox break the award path
         print(f'JP compat: could not mail uncredited reward {kind}:{iid}x{count} ({exc!r})', flush=True)
-        return
+        return False
     if not mail:
         print(f'JP compat: uncredited reward {kind}:{iid}x{count} was NOT parked (mailbox refused)', flush=True)
-        return
+        return False
     sent[key] = {'at': now, 'kind': kind, 'id': iid, 'count': count}
     parked.append({'kind': kind, 'id': iid, 'count': count, 'mail_id': str(mail.get('mail_id'))})
     player.dirty = True
     print(f'JP compat: reward {kind}:{iid}x{count} cannot be credited now -- parked in mail '
           f'{mail.get("mail_id")}', flush=True)
+    return True
 
 
 def _coalesce_item_rewards(rows: list) -> list:
@@ -11273,22 +11756,58 @@ def award_unit_series_challenges(player, mid: str, party_unit_ids=None) -> list:
         # is itself a valid base-unit master_id and remains compatible.
         unit_ids.append(uid_s)
 
-    v_map = player.data.setdefault('vengeful_clears', {})
-    state = v_map.setdefault(mid_s, {'units': [], 'claimed': []})
-    seen_units = set(str(x) for x in (state.get('units') or ()))
+    v_map = player.data.get('vengeful_clears')
+    if not isinstance(v_map, dict):
+        v_map = player.data['vengeful_clears'] = {}
+    state = v_map.get(mid_s)
+    if not isinstance(state, dict):
+        state = {'units': [], 'claimed': []}
+        v_map[mid_s] = state
+    seen_units = _normalize_id_set(state.get('units'))
     seen_units.update(unit_ids)
     state['units'] = sorted(seen_units)
-    claimed = set(str(x) for x in (state.get('claimed') or ()))
+    claimed = _normalize_id_set(state.get('claimed'))
 
     unique_count = len(seen_units)
     to_grant = []
     newly_claimed = []
+    eligible_tids = []
+    claims_1x4 = _normalize_claims_list(player.data)
+    if mid_s == '9630603' and '963060303' in claimed and '9630603:recipe_1000000344' not in claims_1x4:
+        claims_1x4.append('9630603:recipe_1000000344')
+        player.dirty = True
+    pending_recipe_344 = None
     for tier in tiers:
         tid = str(tier.get('id') or '')
         thresh = int(tier.get('threshold') or 0)
-        if not tid or tid in claimed or unique_count < thresh:
+        if not tid or unique_count < thresh:
+            continue
+        eligible_tids.append(tid)
+        if tid in claimed:
+            if mid_s == '9630603' and tid == '963060303' and '9630603:recipe_1000000344' not in claims_1x4:
+                claims_1x4.append('9630603:recipe_1000000344')
+                player.dirty = True
             continue
         parsed = _parse_sp_reward_string(str(tier.get('reward') or ''))
+        if parsed and mid_s == '9630603' and tid == '963060303':
+            _craft = player.data.get('exvius_craft') if isinstance(player.data.get('exvius_craft'), dict) else {}
+            _books = _craft.get('books') if isinstance(_craft.get('books'), dict) else {}
+            _already_344 = (
+                bool(_books.get('1000000344') or _books.get(1000000344))
+                or ('9630603:recipe_1000000344' in claims_1x4)
+                or _has_unclaimed_mail_reward(player, 60, 1000000344)
+            )
+            recipe_rows = [r for r in parsed if int(r.get('kind', 0)) == 60 and str(r.get('id')) == '1000000344']
+            parsed = [r for r in parsed if not (int(r.get('kind', 0)) == 60 and str(r.get('id')) == '1000000344')]
+            if not _already_344 and recipe_rows:
+                pending_recipe_344 = recipe_rows[0]
+            else:
+                if '9630603:recipe_1000000344' not in claims_1x4:
+                    claims_1x4.append('9630603:recipe_1000000344')
+                newly_claimed.append(tid)
+            if parsed:
+                to_grant.extend(parsed)
+            continue
         if parsed:
             to_grant.extend(parsed)
         newly_claimed.append(tid)
@@ -11301,9 +11820,23 @@ def award_unit_series_challenges(player, mid: str, party_unit_ids=None) -> list:
             to_grant.append({'kind': 20, 'id': daily_id, 'count': daily_amt})
 
     granted = _grant_v021_reward_list(player, _coalesce_item_rewards(to_grant))
-    if newly_claimed:
-        claimed.update(newly_claimed)
-        state['claimed'] = sorted(claimed)
+    if pending_recipe_344 is not None:
+        _r344_ok = False
+        if player._can_credit(pending_recipe_344):
+            _res344 = player._grant_items([pending_recipe_344])
+            if _res344:
+                granted.extend(_res344)
+                _r344_ok = True
+        else:
+            _r344_ok = _safe_mail_orphan_reward(player, pending_recipe_344)
+        if _r344_ok:
+            if '9630603:recipe_1000000344' not in claims_1x4:
+                claims_1x4.append('9630603:recipe_1000000344')
+            newly_claimed.append('963060303')
+    if newly_claimed or eligible_tids:
+        if newly_claimed:
+            claimed.update(newly_claimed)
+            state['claimed'] = sorted(claimed)
         try:
             progress = player.data.get('progress')
             if not isinstance(progress, dict):
@@ -11313,7 +11846,7 @@ def award_unit_series_challenges(player, mid: str, party_unit_ids=None) -> list:
             if not isinstance(cleared_map, dict):
                 cleared_map = {}
                 progress['cleared_challenges'] = cleared_map
-            norm_new = {str(x) for x in newly_claimed if x is not None and str(x).strip()}
+            norm_new = {str(x) for x in (*newly_claimed, *eligible_tids) if x is not None and str(x).strip()}
             cur = cleared_map.get(mid_s)
             if isinstance(cur, (list, set, tuple)):
                 cur_set = {str(x) for x in cur if x is not None and str(x).strip()}
@@ -11323,7 +11856,7 @@ def award_unit_series_challenges(player, mid: str, party_unit_ids=None) -> list:
             cleared_map[mid_s] = cur_set
         except Exception as exc:  # noqa: BLE001
             print('JP compat: cleared_challenges update failed for %s (%r)' % (mid_s, exc), flush=True)
-    if granted or unit_ids or newly_claimed:
+    if granted or unit_ids or newly_claimed or eligible_tids:
         player.dirty = True
     return granted
 
@@ -11711,14 +12244,8 @@ def install_v021_gl_events(server):
                 _serve_switches_v021._jp_v021_clear_sw_wrapped = True
                 return _serve_switches_v021
             _mod.serve_switches = _make_sw_wrapper(_orig_sw)
-    if State.player is not None:
-        if backfill_cleared_mission_switches(State.player) > 0:
-            State.state_dirty = True
-        try:
-            _backfill_chronicle_challenge_items(State.player)
-        except Exception as exc:
-            print('JP compat: chronicle backfill skipped (%r)' % (exc,), flush=True)
-
+    # Both pipeline and direct switch replies run the wrapper before
+    # projecting the player. No second pass during overlay installation.
     if getattr(er.repeat_challenge_rewards, '_jp_v021_gl_wrapped', False):
         return
     orig_repeat = er.repeat_challenge_rewards

@@ -82,7 +82,12 @@ def art_refs():
                 continue
             if rel.startswith(ART_PREFIX):
                 rel = rel[len(ART_PREFIX):]
-            src = STATIC / rel
+            if rel.startswith('client/files/ko/vortex_banner/raid_box_'):
+                src = OVERLAY / 'banner_ko' / rel[len('client/files/ko/vortex_banner/'):]
+            elif rel.startswith('client/files/ko/shop_banner/'):
+                src = OVERLAY / 'shop_banners' / rel[len('client/files/ko/shop_banner/'):]
+            else:
+                src = STATIC / rel
             fname = rel.rsplit('/', 1)[-1]
             if not src.is_file():
                 missing.append(str(src))

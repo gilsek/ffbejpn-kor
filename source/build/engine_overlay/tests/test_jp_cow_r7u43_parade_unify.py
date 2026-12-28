@@ -52,7 +52,8 @@ def test_touch_party6_handles_all_6_units_and_beasts():
 def test_scrl_tag_formula_is_parade():
     rfm = _rfm()
     body = rfm.split('static void cow_rfm_set_scrl_list', 1)[1].split('\n}\n', 1)[0]
-    assert 'COW_DECK_NO * 6' in body
+    assert 'int base = *(int *)(g + COW_RFM_AREA_OFF);' in body
+    assert 'COW_DECK_NO * 6' not in body
     assert 'base + 5' in body
     assert 'base + 0xcd' in body
     assert 'COW_DECK_NO * 5' not in body
@@ -71,8 +72,11 @@ def test_battle_name_gate_opens_for_rfm_departure():
     assert 'g_cow_depart_started || g_cow_depart_type_pending' in active
     assert 'cow_cow_mission_band_active()' in active
     band = src.split('static int cow_cow_mission_band_active(void)', 1)[1].split('\n}\n', 1)[0]
-    assert '98000000' in band and '98010000' in band
-    assert '_ZN11BattleState6sharedEv' in band
+    assert 'return cow_mid_in_band(live);' in band
+    assert 'mid >= 98000000 && mid <= 98009999' in src
+    assert 'int live = cow_battle_state_mid_raw();' in band
+    raw = src.split('static int cow_battle_state_mid_raw(void) {', 1)[1].split('\n}', 1)[0]
+    assert '_ZN11BattleState6sharedEv' in raw
     # DVR slot11 check stays in place
     assert 'cow_slot11_is_current("temporaryInstance", g_cow_slot11_deck)' in active
 

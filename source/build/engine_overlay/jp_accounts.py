@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import contextlib
+import copy
 import hashlib
 import json
 import os
@@ -880,6 +881,47 @@ def _handle_sync_action(server, op: str, payload: dict) -> str | None:
     return None
 
 
+class _MergeConflict(Exception):
+    pass
+
+
+_MISSING = object()
+
+
+def _merge_restored(live, snapshot, work):
+    """3-way merge of `work` (scan result) over `live`, relative to `snapshot`.
+
+    - work == snapshot: untouched by the restore -> keep live (preserves concurrent edits).
+    - work != snapshot and live == snapshot: adopt deepcopy(work).
+    - both changed differently: recurse for dicts, otherwise raise _MergeConflict.
+    """
+    if work is _MISSING and live is _MISSING:
+        return _MISSING
+    if work == snapshot:
+        return live if live is _MISSING else copy.deepcopy(live)
+    if live == snapshot:
+        return _MISSING if work is _MISSING else copy.deepcopy(work)
+    if work == live:
+        return _MISSING if work is _MISSING else copy.deepcopy(work)
+    if isinstance(live, dict) and isinstance(snapshot, dict) and isinstance(work, dict):
+        merged = {}
+        for key in set(live) | set(snapshot) | set(work):
+            lv = live.get(key, _MISSING)
+            sv = snapshot.get(key, _MISSING)
+            wv = work.get(key, _MISSING)
+            if wv != sv:
+                if sv != lv and not (wv == lv):
+                    if not (isinstance(lv, dict) and isinstance(sv, dict) and isinstance(wv, dict)):
+                        raise _MergeConflict(key)
+                value = _merge_restored(lv, sv, wv)
+            else:
+                value = lv
+            if value is not _MISSING:
+                merged[key] = value
+        return merged
+    raise _MergeConflict()
+
+
 def _handle_equip_restore(server, op: str, payload: dict) -> str:
     """Manual "장비 복구" (preview / apply) with STATE_LOCK around the commit only.
 
@@ -909,7 +951,9 @@ def _handle_equip_restore(server, op: str, payload: dict) -> str:
     selection = [str(key) for key in keys] if isinstance(keys, list) else None
     with server.STATE_LOCK:
         fingerprint = _equipment_fingerprint(player.data)
-        snapshot = dict(player.data) if isinstance(player.data, dict) else {}
+        # Deep snapshot: live nested dicts mutate in place during the scan, so a
+        # shallow copy would lose the pre-scan baseline the 3-way merge needs.
+        snapshot = copy.deepcopy(player.data) if isinstance(player.data, dict) else {}
     work, report = jp_equip_restore.restore(snapshot, state_file=str(main_save), selection=selection)
     if work is None:
         return json.dumps(report, ensure_ascii=False)
@@ -923,12 +967,24 @@ def _handle_equip_restore(server, op: str, payload: dict) -> str:
             report['restored_slots'] = []
             report['message'] = '복구하는 동안 세이브가 바뀌어 적용하지 않았습니다. 다시 시도해 주세요.'
             return json.dumps(report, ensure_ascii=False)
+        # Merge the restore result onto the live save so non-equipment data changed
+        # during the scan (currencies, rank, story, items, ...) is not overwritten.
+        try:
+            merged_data = _merge_restored(player.data, snapshot, work)
+        except _MergeConflict:
+            report['ok'] = False
+            report['changed'] = False
+            report['restart_required'] = False
+            report['restored_customs'] = []
+            report['restored_slots'] = []
+            report['message'] = '복구하는 동안 세이브가 바뀌어 적용하지 않았습니다. 다시 시도해 주세요.'
+            return json.dumps(report, ensure_ascii=False)
         idx = sync_active_to_slot(server)
         _LOGIN_STARTED = False
         backup = _backup_current_save(state_dir)
         report['backup'] = backup.name if backup else ''
         player.data.clear()
-        player.data.update(work)
+        player.data.update(merged_data)
         player.dirty = True
         try:
             player.save(str(main_save), force=True)

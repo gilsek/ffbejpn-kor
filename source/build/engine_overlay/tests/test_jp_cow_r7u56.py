@@ -33,7 +33,7 @@ def _main_repo():
     return Path(common if os.path.isabs(common) else ROOT / common).resolve().parent
 
 
-MAIN = _main_repo()
+MAIN = ROOT if (ROOT / 'build/out/jp_offline/engine/static/mst_decoded/F_ICON_MST.ndjson').is_file() else _main_repo()
 JP_BASE_APK = MAIN / 'build/out/jp_offline/orig/base.apk'
 MST_DIR = MAIN / 'build/out/jp_offline/engine/static/mst_decoded'
 

@@ -508,7 +508,7 @@ class TestV028Rc4WorkerFixes(unittest.TestCase):
     def test_phase3_backfill_mail_claim_no_duplicate_and_exact_match(self):
         mailed = []
         orig_mail = jp_compat._mail_orphan_reward
-        jp_compat._mail_orphan_reward = lambda player, row: mailed.append(dict(row))
+        jp_compat._mail_orphan_reward = lambda player, row: (mailed.append(dict(row)), True)[1]
         try:
             p = _fresh_player()
             p.data.setdefault('progress', {}).setdefault('cleared_missions', []).append('9630703')
@@ -1370,7 +1370,10 @@ class TestV028Rc4WorkerFixes(unittest.TestCase):
         self.assertNotIn('? cg_mem_ok((const void *)(ptr)', src)
         self.assertIn('if (ferror(f)) s->truncated = 1;', src)
         self.assertIn('if (!f) return 0;', src)
-        self.assertIn('return cg_range_readable(first, end - first);', src)
+        self.assertIn('if (err == ENOSYS || err == EPERM) return -1;', src)
+        self.assertIn('return cg_range_readable(a, n);', src)
+        self.assertIn('return cg_snap_readable(snap, addr, n);', src)
+        self.assertIn('if (rc >= 0) return rc;', src)
         # Python model of the merged readable intervals verifies multi-VMA crossing.
         intervals = [(0x10000, 0x11000), (0x11000, 0x12000)]
         merged = []
@@ -1386,7 +1389,9 @@ class TestV028Rc4WorkerFixes(unittest.TestCase):
         src = self._crash_guard_source()
         marker = 'if (n > 4096) {'
         pos = src.index(marker)
-        branch = src[pos:src.index('if (!CG_SNAP_READABLE(begin, (size_t)(end - begin)))', pos)]
+        branch = src[pos:src.index('if (cg_node_on_enter_check_children(self, begin, end, &hits))', pos)]
+        self.assertNotIn('*(uintptr_t *)', branch)
+        self.assertIn('if (!CG_SNAP_READABLE(begin, (size_t)(end - begin)))', src)
         self.assertIn('c->x[0] = 0;', branch)
         self.assertIn('return 1;', branch)
         self.assertNotIn('end - sizeof(uintptr_t)', branch)
@@ -1629,6 +1634,806 @@ class TestV028Rc4WorkerFixes(unittest.TestCase):
         ):
             hashes = {hashlib.sha256((root / rel).read_bytes()).hexdigest() for rel in rels}
             self.assertEqual(len(hashes), 1, rels)
+
+
+    # ---- v0.2.9.1 (RC4) regression fixes ----
+    def test_v0291_gacha_authored_ff_series_banner_art_matches_jp_banner_art(self):
+        authored = json.loads((OVERLAY_DIR / 'gacha_authored.json').read_text(encoding='utf-8'))
+        art = json.loads((OVERLAY_DIR / 'jp_banner_art.json').read_text(encoding='utf-8'))['art']
+        self.assertEqual(len(authored['banners']), 157)
+        matched = 0
+        for banner in authored['banners']:
+            bid = str(banner['id'])
+            if bid in ('99100014', '99200000'):
+                continue
+            for field, suffix in (('banner', 'list'), ('detail_banner', 'detail')):
+                fname = (banner.get('art') or {}).get(field)
+                self.assertIn(fname, art, f'{bid}.{field} missing from jp_banner_art: {fname!r}')
+                path = str(art[fname].get('path') or '')
+                self.assertTrue(
+                    path.endswith(f'/{bid}_{suffix}.png'),
+                    f'{bid}.{field} misassigned: {fname!r} -> {path!r}')
+                matched += 1
+        self.assertEqual(matched, 310)
+        by_id = {str(b['id']): b for b in authored['banners']}
+        for bid in ('99210001', '99210002', '99210003', '99210004'):
+            for field, suffix in (('banner', 'list'), ('detail_banner', 'detail')):
+                fname = by_id[bid]['art'][field]
+                self.assertTrue(str(art[fname]['path']).endswith(f'/{bid}_{suffix}.png'),
+                                (bid, field, fname, art[fname]['path']))
+
+    def test_empress_units_only_grant_once(self):
+        p = _fresh_player()
+        p.data['progress'] = {}
+        p.data['vengeful_clears'] = {'9630603': {'units': ['100001'], 'claimed': []}}
+        self.assertTrue(jp_compat._backfill_empress_recipe(p))
+        self.assertTrue(p.data['exvius_craft']['books']['1000000344'])
+        self.assertFalse(jp_compat._backfill_empress_recipe(p))
+        self.assertEqual(p.data['exvius_mission_1x4_claims'].count('9630603:recipe_1000000344'), 1)
+        self.assertEqual(p.data['vengeful_clears']['9630603']['claimed'], ['963060303'])
+
+    def test_empress_integer_key_fallback(self):
+        for source in ('vengeful_clears', 'cleared_challenges'):
+            with self.subTest(source=source):
+                p = _fresh_player()
+                p.data['progress'] = {}
+                if source == 'vengeful_clears':
+                    p.data[source] = {9630603: {'units': ['100001'], 'claimed': []}}
+                else:
+                    p.data['progress'][source] = {'9630603': None, 9630603: ['963060303']}
+                self.assertTrue(jp_compat._backfill_empress_recipe(p))
+                self.assertTrue(p.data['exvius_craft']['books']['1000000344'])
+                self.assertFalse(jp_compat._backfill_empress_recipe(p))
+
+    def test_empress_empty_vengeful_state_is_not_clear(self):
+        p = _fresh_player()
+        p.data['progress'] = {'cleared_challenges': {'9630603': ['  ', None]}}
+        p.data['vengeful_clears'] = {'9630603': {'units': [], 'claimed': []}}
+        self.assertFalse(jp_compat._backfill_empress_recipe(p))
+        self.assertFalse(p.data.get('exvius_craft', {}).get('books', {}).get('1000000344'))
+        self.assertFalse(p.data['vengeful_clears']['9630603']['claimed'])
+
+    def test_empress_challenge_tier_only_grants(self):
+        p = _fresh_player()
+        p.data['progress'] = {'cleared_challenges': {'9630603': ['963060303']}}
+        self.assertTrue(jp_compat._backfill_empress_recipe(p))
+        self.assertTrue(p.data['exvius_craft']['books']['1000000344'])
+        self.assertFalse(jp_compat._backfill_empress_recipe(p))
+
+    def test_empress_owned_book_is_not_clear(self):
+        p = _fresh_player()
+        p.data['progress'] = {}
+        p.data['exvius_craft'] = {'books': {'1000000344': 1}}
+        p.data.pop('exvius_mission_1x4_claims', None)
+        self.assertFalse(jp_compat._backfill_empress_recipe(p))
+        self.assertNotIn('exvius_mission_1x4_claims', p.data)
+        self.assertNotIn('9630603', p.data.get('vengeful_clears', {}))
+
+    def test_empress_9630703_claims_only_no_duplicate(self):
+        for key in ('9630703', '9630703:0'):
+            p = _fresh_player()
+            p.data['progress'] = {}
+            p.data['exvius_mission_1x4_claims'] = {key: True}
+            self.assertFalse(jp_compat._backfill_empress_recipe(p))
+            self.assertEqual(p.data['exvius_mission_1x4_claims'], [key])
+            self.assertFalse(p.data.get('exvius_craft', {}).get('books', {}).get('1000000507'))
+
+    def test_v0291_9630603_recipe_realtime_backfill_and_no_double_grant(self):
+        import contextlib
+        import io as _io
+        p = _fresh_player()
+        out = er.repeat_challenge_rewards({'09HRWXDf': [{}]}, '9630603', _clear_req('9630603'))
+        self.assertIsInstance(out, dict)
+        books = (p.data.get('exvius_craft') or {}).get('books') or {}
+        self.assertTrue(books.get('1000000344'), 'first clear must grant 60:1000000344')
+        self.assertIn('ZrDPm3j5', out)
+        self.assertEqual(out['ZrDPm3j5'], p.recipe_book_rows())
+        self.assertGreaterEqual(p.item_count(20, '1209001426'), 300)
+        claims = p.data.get('exvius_mission_1x4_claims') or []
+        self.assertIn('9630603:recipe_1000000344', [str(c) for c in claims])
+        vc = (p.data.get('vengeful_clears') or {}).get('9630603') or {}
+        self.assertIn('963060303', [str(x) for x in (vc.get('claimed') or [])])
+        # A later 12-unit USC clear must not grant the same recipe again.
+        party_ids = [str(9000 + i) for i in range(12)]
+        buf = _io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            granted = jp_compat.award_unit_series_challenges(
+                p, '9630603', party_unit_ids=party_ids)
+        self.assertFalse(
+            any(int(r.get('kind', 0)) == 60 and str(r.get('id')) == '1000000344'
+                for r in granted or []),
+            f'9630603 recipe double-granted by USC: {granted}')
+        self.assertEqual(claims.count('9630603:recipe_1000000344'), 1)
+
+        # Backfill: one-shot, idempotent, marks USC tier claimed.
+        p2 = _fresh_player()
+        p2.data.setdefault('progress', {}).setdefault('cleared_missions', []).append('9630603')
+        self.assertTrue(jp_compat._backfill_empress_recipe(p2))
+        self.assertTrue((p2.data.get('exvius_craft') or {}).get('books', {}).get('1000000344'))
+        self.assertIn('9630603:recipe_1000000344',
+                      [str(c) for c in p2.data.get('exvius_mission_1x4_claims') or []])
+        vc2 = (p2.data.get('vengeful_clears') or {}).get('9630603') or {}
+        self.assertIn('963060303', [str(x) for x in (vc2.get('claimed') or [])])
+        self.assertFalse(jp_compat._backfill_empress_recipe(p2))
+        self.assertEqual(
+            len([str(c) for c in p2.data.get('exvius_mission_1x4_claims') or []
+                 if str(c) == '9630603:recipe_1000000344']), 1)
+        granted2 = jp_compat.award_unit_series_challenges(
+            p2, '9630603', party_unit_ids=party_ids)
+        self.assertFalse(
+            any(int(r.get('kind', 0)) == 60 and str(r.get('id')) == '1000000344'
+                for r in granted2 or []),
+            f'backfilled 9630603 recipe double-granted by USC: {granted2}')
+
+        # Orphan/mail path: recorded once, never re-mailed, returns False.
+        p3 = _fresh_player()
+        p3.data.setdefault('progress', {}).setdefault('cleared_missions', []).append('9630603')
+        mailed = []
+        orig_mail = jp_compat._mail_orphan_reward
+        jp_compat._mail_orphan_reward = lambda player, row: (mailed.append(dict(row)), True)[1]
+        try:
+            p3._can_credit = lambda row: False
+            self.assertFalse(jp_compat._backfill_empress_recipe(p3))
+            self.assertEqual(len(mailed), 1)
+            self.assertFalse(jp_compat._backfill_empress_recipe(p3))
+            self.assertEqual(len(mailed), 1)
+            self.assertEqual(
+                [str(c) for c in p3.data.get('exvius_mission_1x4_claims') or []
+                 if str(c) == '9630603:recipe_1000000344'], ['9630603:recipe_1000000344'])
+            self.assertTrue(p3.dirty)
+        finally:
+            jp_compat._mail_orphan_reward = orig_mail
+
+    def test_v0291_bilka_gl_ex_class_up_chain_rollback_and_recipe_filter(self):
+        import contextlib
+        import io as _io
+        import zipfile
+        pack = ROOT.parent / 'packs' / 'jpkr-ko-master-r3.zip'
+        self.assertTrue(pack.is_file(), f'master pack missing: {pack}')
+        table_specs = (
+            ('F_UNIT_MST.ndjson', '3HriTp6B', '3HriTp6B'),
+            ('F_NV_EX_CLASS_UP_MST.ndjson', None, None),
+            ('F_RECIPE_BOOK_MST.ndjson', 'staFu8U1', 'staFu8U1'),
+            ('F_VISION_CARD_MST.ndjson', '5giCMUd2', '5giCMUd2'),
+            ('F_IMPORTANT_ITEM_MST.ndjson', '2dfixko3', '2dfixko3'),
+            ('F_ITEM_MST.ndjson', 'tL6G9egd', 'tL6G9egd'),
+            ('F_EQUIP_ITEM_MST.ndjson', 'J1YX9kmM', 'J1YX9kmM'),
+            ('F_MATERIA_MST.ndjson', 'H5jBL0Vf', 'H5jBL0Vf'),
+        )
+        keys = [(fname, key_token) for fname, _key, key_token in table_specs]
+        saved = {k: ps._TABLES.get(k) for k in keys}
+        present = {k: k in ps._TABLES for k in keys}
+        with zipfile.ZipFile(pack) as zf:
+            for fname, key_token, _key in table_specs:
+                rows = [json.loads(line) for line in
+                        zf.read('static/mst_decoded/' + fname).decode('utf-8').splitlines()
+                        if line.strip()]
+                if key_token:
+                    ps._TABLES[(fname, key_token)] = {
+                        str(r.get(key_token, '')): r for r in rows}
+                else:
+                    ps._TABLES[(fname, key_token)] = {'__rows__': rows}
+        try:
+            sh = sys.modules['exvius_actions_shops']
+
+            def _ex_call(uid, costs, *, wrap_rows=None):
+                req = json.dumps({'14vWb7kX': [{
+                    'og2GHy49': str(uid), 'KCk8u0am': costs, 'Knra4I19': '0'}]})
+                orig_rows = sh._rows
+                if wrap_rows is not None:
+                    sh._rows = wrap_rows
+                buf = _io.StringIO()
+                note_start = len(fs.NOTES)
+                try:
+                    with contextlib.redirect_stdout(buf):
+                        out = cs.reply_pipeline(
+                            {}, reply_id='k6NI9Tm1', plaintext=req,
+                            mid=None, spec_key=None)
+                finally:
+                    sh._rows = orig_rows
+                return out, buf.getvalue() + '\n'.join(str(n) for n in fs.NOTES[note_start:])
+
+            # 1) Full EX0 -> EX1 -> EX2 -> EX3 chain on the shipped GL master.
+            p = _fresh_player()
+            p.add_currency('gil', 5000000)
+            p.grant_item(20, 310000910, 1000)
+            p.grant_item(20, 293000100, 100)
+            unit = p.grant_unit('401021107')
+            uid = str(unit['instance_id'])
+            self.assertEqual(int(unit.get('nv_ex_level') or 0), 0)
+
+            def vc_count(vid):
+                return sum(1 for c in p.data.get('vision_cards') or []
+                           if str(c.get('vc_id')) == str(vid))
+
+            out1, log1 = _ex_call(
+                uid, '20:310000910:50,20:293000100:1')
+            self.assertEqual(int(unit.get('nv_ex_level')), 1)
+            self.assertIn('14vWb7kX', out1)
+            self.assertEqual(str(out1['14vWb7kX'][0]['og2GHy49']), uid)
+            self.assertEqual(vc_count('401003401'), 1)
+            self.assertEqual(vc_count('900020101'), 3)
+            self.assertIn('unit_ex_class_up: skipped missing recipe_book 1000000326', log1)
+            self.assertIn('unit_ex_class_up: skipped missing recipe_book 1000000327', log1)
+            books = (p.data.get('exvius_craft') or {}).get('books') or {}
+            self.assertFalse(books.get('1000000326'))
+            self.assertFalse(books.get('1000000327'))
+            self.assertEqual(p.item_count(20, '310000910'), 950)
+            self.assertEqual(p.item_count(20, '293000100'), 99)
+            self.assertEqual(int(p.currencies.get('gil')), 5000000 - 250000)
+
+            out2, _log2 = _ex_call(
+                uid, '20:310000910:100,20:293000100:2')
+            self.assertEqual(int(unit.get('nv_ex_level')), 2)
+            self.assertIn('14vWb7kX', out2)
+            self.assertEqual(str(out2['14vWb7kX'][0]['og2GHy49']), uid)
+            self.assertEqual(vc_count('401003401'), 1)
+            self.assertEqual(vc_count('900020101'), 3)
+            self.assertTrue(any(str(r.get('master_id')) == '906000103'
+                                for r in p.data.get('roster') or []))
+            self.assertGreaterEqual(p.item_count(23, '110260'), 1)
+
+            out3, _log3 = _ex_call(
+                uid, '20:310000910:200,20:293000100:2')
+            self.assertEqual(int(unit.get('nv_ex_level')), 3)
+            self.assertIn('14vWb7kX', out3)
+            self.assertEqual(str(out3['14vWb7kX'][0]['og2GHy49']), uid)
+            self.assertEqual(vc_count('401003401'), 2)
+            self.assertEqual(vc_count('900020101'), 15)
+            self.assertEqual(p.item_count(20, '310000910'), 650)
+            self.assertEqual(p.item_count(20, '293000100'), 95)
+            self.assertEqual(int(p.currencies.get('gil')), 5000000 - 1500000)
+
+            # 2) Insufficient materials/gil: Refused rollback, unchanged unit node.
+            p_broke = _fresh_player()
+            u_broke = p_broke.grant_unit('401021107')
+            out_ref, _ = _ex_call(
+                str(u_broke['instance_id']),
+                '20:310000910:50,20:293000100:1')
+            self.assertEqual(int(u_broke.get('nv_ex_level') or 0), 0)
+            self.assertIn('14vWb7kX', out_ref)
+            self.assertEqual(str(out_ref['14vWb7kX'][0]['og2GHy49']),
+                             str(u_broke['instance_id']))
+            self.assertEqual(p_broke.item_count(20, '310000910'), 0)
+            self.assertEqual(p_broke.item_count(20, '293000100'), 0)
+            self.assertFalse(p_broke.data.get('vision_cards'))
+
+            # 3) Existing non-60 reward missing from its master: Refused rollback.
+            p_bad = _fresh_player()
+            p_bad.add_currency('gil', 5000000)
+            p_bad.grant_item(20, 310000910, 100)
+            p_bad.grant_item(20, 293000100, 10)
+            u_bad = p_bad.grant_unit('401021107')
+            uid_bad = str(u_bad['instance_id'])
+            orig_rows = sh._rows
+
+            def bad_rows(name):
+                rows = orig_rows(name)
+                if name == 'F_NV_EX_CLASS_UP_MST':
+                    out_rows = []
+                    for r in rows:
+                        if str(r.get('JPW8Vs40')) == '401021107' and str(r.get('f8vk4JrD')) == '1':
+                            r = dict(r)
+                            r['dX6cor8j'] = '27:999999999:1:100'
+                        out_rows.append(r)
+                    return out_rows
+                return rows
+
+            out_bad, _ = _ex_call(
+                uid_bad, '20:310000910:50,20:293000100:1',
+                wrap_rows=bad_rows)
+            self.assertEqual(int(u_bad.get('nv_ex_level') or 0), 0)
+            self.assertIn('14vWb7kX', out_bad)
+            self.assertEqual(str(out_bad['14vWb7kX'][0]['og2GHy49']), uid_bad)
+            self.assertEqual(p_bad.item_count(20, '310000910'), 100)
+            self.assertEqual(p_bad.item_count(20, '293000100'), 10)
+            self.assertEqual(int(p_bad.currencies.get('gil')), 5000000)
+            self.assertFalse(p_bad.data.get('vision_cards'))
+
+            # 4) Existing kind-60 recipe in F_RECIPE_BOOK_MST is granted normally.
+            p_ok = _fresh_player()
+            p_ok.add_currency('gil', 5000000)
+            p_ok.grant_item(20, 310001240, 100)
+            p_ok.grant_item(20, 293000100, 10)
+            u_ok = p_ok.grant_unit('401016407')
+            u_ok['nv_ex_level'] = 1
+            out_ok, log_ok = _ex_call(
+                str(u_ok['instance_id']),
+                '20:310001240:100,20:293000100:2')
+            self.assertEqual(int(u_ok.get('nv_ex_level')), 2)
+            self.assertIn('14vWb7kX', out_ok)
+            self.assertTrue((p_ok.data.get('exvius_craft') or {}).get('books', {}).get('1000000497'))
+            self.assertNotIn('skipped missing recipe_book 1000000497', log_ok)
+            self.assertEqual(p_ok.item_count(20, '310001240'), 0)
+            self.assertEqual(p_ok.item_count(20, '293000100'), 8)
+            self.assertEqual(int(p_ok.currencies.get('gil')), 5000000 - 500000)
+
+            # 5) Medium 1 regression: missing recipe for a non-Bilka unit MUST be refused.
+            p_other = _fresh_player()
+            p_other.add_currency('gil', 5000000)
+            p_other.grant_item(20, 310001240, 100)
+            p_other.grant_item(20, 293000100, 10)
+            u_other = p_other.grant_unit('401016407')
+            u_other['nv_ex_level'] = 1
+            orig_recipe_tbl = ps._TABLES[('F_RECIPE_BOOK_MST.ndjson', 'staFu8U1')]
+            ps._TABLES[('F_RECIPE_BOOK_MST.ndjson', 'staFu8U1')] = {
+                k: v for k, v in orig_recipe_tbl.items() if k != '1000000497'
+            }
+            try:
+                out_other, log_other = _ex_call(
+                    str(u_other['instance_id']),
+                    '20:310001240:100,20:293000100:2')
+                self.assertEqual(int(u_other.get('nv_ex_level') or 0), 1)
+                self.assertIn('14vWb7kX', out_other)
+                self.assertNotIn('skipped missing recipe_book 1000000497', log_other)
+                self.assertEqual(p_other.item_count(20, '310001240'), 100)
+                self.assertEqual(p_other.item_count(20, '293000100'), 10)
+                self.assertEqual(int(p_other.currencies.get('gil')), 5000000)
+            finally:
+                ps._TABLES[('F_RECIPE_BOOK_MST.ndjson', 'staFu8U1')] = orig_recipe_tbl
+        finally:
+            for k in keys:
+                if present[k]:
+                    ps._TABLES[k] = saved[k]
+                else:
+                    ps._TABLES.pop(k, None)
+
+    def test_v0291_review_regressions_9630603_mail_and_malformed_saves(self):
+        # High 1: Pre-claimed 963060303 must still be recorded in cleared_challenges
+        # once 12 unique units clear 9630603, without re-granting the recipe reward.
+        p1 = _fresh_player()
+        p1.data['vengeful_clears'] = {'9630603': {'units': [], 'claimed': ['963060303']}}
+        units_12 = [f'10000{i:04d}' for i in range(12)]
+        granted_1 = jp_compat.award_unit_series_challenges(p1, '9630603', units_12)
+        cleared_1 = ((p1.data.get('progress') or {}).get('cleared_challenges') or {}).get('9630603') or set()
+        self.assertIn('963060303', cleared_1)
+        self.assertFalse(any(int(r.get('kind', 0)) == 60 and str(r.get('id')) == '1000000344'
+                             for r in (granted_1 or [])))
+
+        # High 2: _mail_orphan_reward failure must NOT mark claims or tier 963060303.
+        p2 = _fresh_player()
+        p2.data['progress'] = {'cleared_missions': ['9630603', '9630703']}
+        orig_can_credit = p2._can_credit
+        orig_deliver_mail = p2.deliver_mail
+        p2._can_credit = lambda _row: False
+        p2.deliver_mail = lambda *a, **kw: None
+        try:
+            self.assertFalse(jp_compat._backfill_empress_recipe(p2))
+            self.assertNotIn('9630603:recipe_1000000344', p2.data.get('exvius_mission_1x4_claims') or [])
+            self.assertNotIn('9630703:0', p2.data.get('exvius_mission_1x4_claims') or [])
+            self.assertNotIn(
+                '963060303',
+                ((p2.data.get('vengeful_clears') or {}).get('9630603') or {}).get('claimed') or [])
+            # Immediate clear path also stays fail-closed when mail fails.
+            jp_compat._credit_mission_clear_1x4(p2, '9630603', {})
+            self.assertNotIn('9630603:recipe_1000000344', p2.data.get('exvius_mission_1x4_claims') or [])
+            self.assertNotIn(
+                '963060303',
+                ((p2.data.get('vengeful_clears') or {}).get('9630603') or {}).get('claimed') or [])
+            # Once mail recovers, retry succeeds and records the claim.
+            p2.deliver_mail = lambda *a, **kw: {'mail_id': 'm-retry-1'}
+            jp_compat._backfill_empress_recipe(p2)
+            self.assertIn('9630603:recipe_1000000344', p2.data.get('exvius_mission_1x4_claims') or [])
+            self.assertIn('9630703:0', p2.data.get('exvius_mission_1x4_claims') or [])
+            self.assertIn(
+                '963060303',
+                ((p2.data.get('vengeful_clears') or {}).get('9630603') or {}).get('claimed') or [])
+        finally:
+            p2._can_credit = orig_can_credit
+            p2.deliver_mail = orig_deliver_mail
+
+        # Medium 2: Malformed claims / vengeful_clears and already-owned book (int/str key).
+        for bad_claims in (None, 'bad', {}):
+            p3 = _fresh_player()
+            p3.data['exvius_mission_1x4_claims'] = bad_claims
+            p3.data['vengeful_clears'] = {'9630603': None}
+            jp_compat._credit_mission_clear_1x4(p3, '9630603', {})
+            self.assertIsInstance(p3.data.get('exvius_mission_1x4_claims'), list)
+            granted_3 = jp_compat.award_unit_series_challenges(p3, '9630603', units_12)
+            self.assertFalse(any(int(r.get('kind', 0)) == 60 and str(r.get('id')) == '1000000344'
+                                 for r in (granted_3 or [])))
+
+        for book_key in ('1000000344', 1000000344):
+            p4 = _fresh_player()
+            p4.data['exvius_craft'] = {'books': {book_key: True}}
+            p4.data['vengeful_clears'] = {'9630603': {'units': [], 'claimed': []}}
+            granted_4 = jp_compat.award_unit_series_challenges(p4, '9630603', units_12)
+            self.assertFalse(any(int(r.get('kind', 0)) == 60 and str(r.get('id')) == '1000000344'
+                                 for r in (granted_4 or [])))
+            cleared_4 = ((p4.data.get('progress') or {}).get('cleared_challenges') or {}).get('9630603') or set()
+            self.assertIn('963060303', cleared_4)
+
+
+    def test_v0291_review_4_findings_regressions(self):
+        import jp_compat
+        from unittest import mock
+
+        def _make_player():
+            p = mock.MagicMock()
+            p.mode = 'normal'
+            p.dirty = False
+            p.mailbox = []
+            p.data = {
+                'progress': {'cleared_missions': ['9630603', '9630703'], 'cleared_challenges': {}},
+                'exvius_craft': {'books': {}},
+                'exvius_mission_1x4_claims': [],
+                'vengeful_clears': {},
+            }
+            p.granted_rows = []
+            p._can_credit = lambda row: True
+
+            def _grant(rows):
+                res = []
+                for r in rows:
+                    if int(r.get('kind', 0)) == 60:
+                        p.data['exvius_craft']['books'][str(r['id'])] = True
+                    p.granted_rows.append(dict(r))
+                    res.append(dict(r))
+                return res
+
+            p._grant_items = _grant
+            p.deliver_mail = lambda *a, **kw: None
+            return p
+
+        # Finding 1 (High): 10->12 units on 9630603, recipe 344 cannot be credited and mail fails -> 963060303 NOT claimed.
+        units_10 = [f'401000{i:02d}' for i in range(1, 11)]
+        units_2 = ['40100011', '40100012']
+        p1 = _make_player()
+        p1.data['vengeful_clears'] = {
+            '9630603': {'units': list(units_10), 'claimed': ['963060300', '963060301', '963060302']}
+        }
+        p1._can_credit = lambda row: not (int(row.get('kind', 0)) == 60 and str(row.get('id')) == '1000000344')
+        jp_compat.award_unit_series_challenges(p1, '9630603', units_2)
+        self.assertNotIn('963060303', p1.data['vengeful_clears']['9630603']['claimed'])
+        self.assertNotIn('9630603:recipe_1000000344', p1.data['exvius_mission_1x4_claims'])
+        # Eligible achievement is still recorded in progress.cleared_challenges.
+        self.assertIn('963060303', p1.data['progress']['cleared_challenges'].get('9630603', set()))
+        # Retry after credit recovery grants 344 and marks claimed.
+        p1._can_credit = lambda row: True
+        g1 = jp_compat.award_unit_series_challenges(p1, '9630603', [])
+        self.assertTrue(any(int(r.get('kind', 0)) == 60 and str(r.get('id')) == '1000000344' for r in g1))
+        self.assertIn('963060303', p1.data['vengeful_clears']['9630603']['claimed'])
+
+        # Finding 2 (High): Dict-shaped claimed/units preserve truthy keys and do not re-grant rewards.
+        p2 = _make_player()
+        p2.data['vengeful_clears'] = {
+            '9630603': {
+                'units': dict.fromkeys(units_10 + units_2, True),
+                'claimed': dict.fromkeys(['963060300', '963060301', '963060302', '963060303'], True),
+            }
+        }
+        p2.data['exvius_craft']['books']['1000000344'] = True
+        g2 = jp_compat.award_unit_series_challenges(p2, '9630603', units_2)
+        self.assertEqual(len(p2.data['vengeful_clears']['9630603']['units']), 12)
+        self.assertIn('963060303', p2.data['vengeful_clears']['9630603']['claimed'])
+        self.assertFalse(any(int(r.get('kind', 0)) == 60 for r in g2))
+        self.assertFalse(any(int(r.get('id', 0)) in (106211340, 235037300) for r in g2))
+
+        # Finding 3 (Medium): Dict claims {'9630703:0': True} + owned book and unclaimed mail prevent re-grant.
+        p3 = _make_player()
+        p3.data['exvius_mission_1x4_claims'] = {'9630703:0': True}
+        p3.data['exvius_craft']['books']['1000000507'] = True
+        jp_compat._credit_mission_clear_1x4(p3, '9630703', {})
+        self.assertFalse(any(int(r.get('kind', 0)) == 60 and str(r.get('id')) == '1000000507'
+                             for r in p3.granted_rows))
+        p3b = _make_player()
+        p3b.mailbox = [{'mail_id': 'm1', 'receive_type': 0, 'items': [{'item_type': 60, 'item_id': 1000000344, 'count': 1}]}]
+        jp_compat._backfill_empress_recipe(p3b)
+        self.assertFalse(any(int(r.get('kind', 0)) == 60 and str(r.get('id')) == '1000000344'
+                             for r in p3b.granted_rows))
+        self.assertIn('9630603:recipe_1000000344', p3b.data['exvius_mission_1x4_claims'])
+        self.assertIn('963060303', p3b.data['vengeful_clears']['9630603']['claimed'])
+
+        # Finding 4 (Medium): Malformed jp_orphan_rewards row does not raise in backfill or 9630703 clear.
+        p4 = _make_player()
+        p4.data['jp_orphan_rewards'] = [{'kind': 'bad'}]
+        p4._can_credit = lambda row: False
+        self.assertFalse(jp_compat._backfill_empress_recipe(p4))
+        jp_compat._credit_mission_clear_1x4(p4, '9630703', {})
+        self.assertNotIn('9630703:0', p4.data['exvius_mission_1x4_claims'])
+
+    def test_v0291_mail_schema_orphan_recovery_and_legacy_claims(self):
+        """Regression tests for v0291_3fixes_review.json residual 4 findings (real deliver_mail schema)."""
+        import player_state as ps
+
+        def _make_real_player():
+            p = ps.PlayerState.__new__(ps.PlayerState)
+            p.mode = 'live'
+            p.dirty = False
+            p.data = {
+                'progress': {'cleared_missions': ['9630603', '9630703']},
+                'exvius_craft': {'books': {}},
+                'exvius_mission_1x4_claims': [],
+                'vengeful_clears': {'9630603': {'units': [], 'claimed': []}},
+                'mailbox': [],
+            }
+            p._mutate = lambda: True
+            p.granted_rows = []
+            p._can_credit = lambda row: True
+
+            def _grant(rows):
+                p.granted_rows.extend(rows)
+                return list(rows)
+
+            p._grant_items = _grant
+            return p
+
+        # High 1: Corrupted jp_orphan_rewards mail_id pointing to another item or empty mail must re-mail.
+        p1 = _make_real_player()
+        other_mail = p1.deliver_mail('ticket', [(20, 106211340, 1)])
+        empty_mail = p1.deliver_mail('empty', [])
+        p1.data['jp_orphan_rewards'] = [
+            {'kind': 60, 'id': 1000000344, 'count': 1, 'mail_id': other_mail['mail_id']},
+            {'kind': 60, 'id': 1000000507, 'count': 1, 'mail_id': empty_mail['mail_id']},
+        ]
+        p1._can_credit = lambda row: False
+        jp_compat._credit_mission_clear_1x4(p1, '9630603', {})
+        jp_compat._credit_mission_clear_1x4(p1, '9630703', {})
+        self.assertTrue(jp_compat._has_unclaimed_mail_reward(p1, 60, 1000000344))
+        self.assertTrue(jp_compat._has_unclaimed_mail_reward(p1, 60, 1000000507))
+
+        # Medium 1: Real deliver_mail (item_type/item_id/count) prevents duplicate grant in backfill and clear.
+        p2 = _make_real_player()
+        p2.deliver_mail('r344', [(60, 1000000344, 1)])
+        p2.deliver_mail('r507', [(60, 1000000507, 1)])
+        self.assertTrue(jp_compat._has_unclaimed_mail_reward(p2, 60, 1000000344))
+        self.assertTrue(jp_compat._has_unclaimed_mail_reward(p2, 60, 1000000507))
+        self.assertFalse(jp_compat._backfill_empress_recipe(p2))
+        jp_compat._credit_mission_clear_1x4(p2, '9630603', {})
+        jp_compat._credit_mission_clear_1x4(p2, '9630703', {})
+        self.assertFalse(any(int(r.get('kind', 0)) == 60 for r in p2.granted_rows))
+
+        # Medium 2: General reward mailing isolates malformed sent key ('²:1:1') without raising.
+        p3 = _make_real_player()
+        p3.data['jp_orphan_rewards_sent'] = {'\u00b2:1:1': 1}
+        p3._can_credit = lambda row: False
+        self.assertEqual(jp_compat._orphan_reward_row('\u00b2:1:1'), None)
+        res = jp_compat._grant_v021_reward_list(p3, [{'kind': 20, 'id': 1209001163, 'count': 5}])
+        self.assertEqual(res, [])
+
+        # Medium 3: Legacy claims={'9630703': True} blocks 9630703 clear, and 963060303 restores 344 key in USC.
+        p4 = _make_real_player()
+        p4.data['exvius_mission_1x4_claims'] = {'9630703': True}
+        jp_compat._credit_mission_clear_1x4(p4, '9630703', {})
+        self.assertFalse(any(int(r.get('kind', 0)) == 60 for r in p4.granted_rows))
+        p5 = _make_real_player()
+        p5.data['vengeful_clears']['9630603'] = {'units': [str(100000 + i) for i in range(12)], 'claimed': ['963060303']}
+        jp_compat.award_unit_series_challenges(p5, '9630603', party_unit_ids=[100001])
+        self.assertIn('9630603:recipe_1000000344', p5.data['exvius_mission_1x4_claims'])
+
+    def test_v0291_strict_mail_schema_recovery_and_usc_sync(self):
+        """Regression tests for final High/Medium/Low findings in v0291_3fixes_review.json."""
+        import player_state as ps
+
+        def _make_real_player():
+            p = ps.PlayerState.__new__(ps.PlayerState)
+            p.mode = 'live'
+            p.dirty = False
+            p.data = {
+                'progress': {'cleared_missions': ['9630603', '9630703']},
+                'exvius_craft': {'books': {}},
+                'exvius_mission_1x4_claims': [],
+                'vengeful_clears': {'9630603': {'units': [], 'claimed': []}},
+                'mailbox': [],
+            }
+            p._mutate = lambda: True
+            p.granted_rows = []
+            p._can_credit = lambda row: True
+
+            def _grant(rows):
+                p.granted_rows.extend(rows)
+                return list(rows)
+
+            p._grant_items = _grant
+            return p
+
+        # High: unreceivable mail shapes must NOT count as valid unclaimed reward mail.
+        bad_mails = [
+            [{'mail_id': '1', 'receive_type': 0, 'items': [{'kind': 60, 'id': 1000000344, 'count': 1}]}],
+            [{'mail_id': '1', 'receive_type': 0, 'attachments': [{'item_type': 60, 'item_id': 1000000344, 'count': 1}]}],
+            [{'receive_type': 0, 'items': [{'item_type': 60, 'item_id': 1000000344, 'count': 1}]}],
+            [
+                {'mail_id': '1', 'receive_type': 2, 'items': [{'item_type': 60, 'item_id': 1000000344, 'count': 1}]},
+                {'mail_id': '1', 'receive_type': 0, 'items': [{'item_type': 60, 'item_id': 1000000344, 'count': 1}]},
+            ],
+            [{'mail_id': '1', 'receive_type': 0, 'items': [
+                {'item_type': 60, 'item_id': 1000000344, 'count': 1},
+                {'item_type': 20, 'item_id': 106211340, 'count': 'bad'},
+            ]}],
+        ]
+        for mb in bad_mails:
+            p = _make_real_player()
+            p.data['mailbox'] = mb
+            self.assertFalse(jp_compat._has_unclaimed_mail_reward(p, 60, 1000000344), mb)
+
+        # Valid deliver_mail passes both _has_unclaimed_mail_reward and real receive_mail.
+        pv = _make_real_player()
+        pv.deliver_mail('r344', [(60, 1000000344, 1)])
+        self.assertTrue(jp_compat._has_unclaimed_mail_reward(pv, 60, 1000000344))
+        self.assertTrue(any('60:1000000344:1' in r.get('7iJpH5zZ', '') for r in pv.mail_rows()))
+        received = pv.receive_mail(pv.mailbox[0]['mail_id'])
+        self.assertTrue(received)
+        self.assertFalse(jp_compat._has_unclaimed_mail_reward(pv, 60, 1000000344))
+
+        # Medium: jp_orphan_rewards_sent must NOT block re-sending corrupted Empress recipe mail.
+        for iid in (1000000344, 1000000507):
+            p = _make_real_player()
+            p._can_credit = lambda row: False
+            self.assertTrue(jp_compat._mail_orphan_reward(p, {'kind': 60, 'id': iid, 'count': 1}))
+            self.assertEqual(len(p.mailbox), 1)
+            p.mailbox[0]['items'] = [{'item_type': 20, 'item_id': 106211340, 'count': 1}]
+            self.assertTrue(jp_compat._mail_orphan_reward(p, {'kind': 60, 'id': iid, 'count': 1}))
+            self.assertEqual(len(p.mailbox), 2)
+            self.assertTrue(jp_compat._has_unclaimed_mail_reward(p, 60, iid))
+
+        # Legacy bare-int sent key gets stamped with current time instead of staying immortal.
+        pl = _make_real_player()
+        pl.data['jp_orphan_rewards_sent'] = {'20:106211340:1': 1}
+        pl._can_credit = lambda row: False
+        jp_compat._prune_orphan_rewards_sent(pl, pl.data['jp_orphan_rewards_sent'], 1000.0)
+        self.assertIsInstance(pl.data['jp_orphan_rewards_sent']['20:106211340:1'], dict)
+        self.assertEqual(pl.data['jp_orphan_rewards_sent']['20:106211340:1']['at'], 1000.0)
+
+        # Low: USC syncs 9630603:recipe_1000000344 when 963060303 is claimed even below 12 units.
+        for count in (0, 11):
+            pu = _make_real_player()
+            pu.data['vengeful_clears']['9630603'] = {
+                'units': [str(100000 + i) for i in range(count)],
+                'claimed': ['963060303'],
+            }
+            jp_compat.award_unit_series_challenges(pu, '9630603', party_unit_ids=[])
+            self.assertIn('9630603:recipe_1000000344', pu.data['exvius_mission_1x4_claims'])
+
+    def test_v0291_mixed_mail_corrupt_sent_and_none_id_collision(self):
+        """Regression tests for the final 3 findings (High 1, High 2, Medium) in v0291_3fixes_review.json."""
+        import player_state as ps
+
+        def _make_real_player():
+            p = ps.PlayerState.__new__(ps.PlayerState)
+            p.mode = 'live'
+            p.dirty = False
+            p.data = {
+                'progress': {'cleared_missions': ['9630603', '9630703']},
+                'exvius_craft': {'books': {}},
+                'exvius_mission_1x4_claims': [],
+                'vengeful_clears': {'9630603': {'units': [], 'claimed': []}},
+                'mailbox': [],
+            }
+            p._mutate = lambda: True
+            p.granted_rows = []
+
+            def _grant(rows):
+                p.granted_rows.extend(rows)
+                return list(rows)
+
+            p._grant_items = _grant
+            return p
+
+        # High 1: mixed attachment mail where a non-target row cannot be credited must return False.
+        for bad_extra in ((20, 106211340, 0), (20, 106211340, -1), (999, 1, 1)):
+            pm = _make_real_player()
+            pm._can_credit = lambda row: row.get('kind') != 999 and row.get('count', 0) > 0
+            mail = pm.deliver_mail('mix', [(60, 1000000344, 1), bad_extra])
+            self.assertFalse(jp_compat._mail_contains_reward(mail, 60, 1000000344, player=pm), bad_extra)
+            self.assertFalse(jp_compat._has_unclaimed_mail_reward(pm, 60, 1000000344), bad_extra)
+            self.assertEqual(pm.receive_mail(mail['mail_id']), [])
+
+        pm_ok = _make_real_player()
+        pm_ok._can_credit = lambda row: row.get('count', 0) > 0
+        mail_ok = pm_ok.deliver_mail('mix_ok', [(60, 1000000344, 1), (20, 106211340, 1)])
+        self.assertTrue(jp_compat._mail_contains_reward(mail_ok, 60, 1000000344, player=pm_ok))
+        self.assertTrue(jp_compat._has_unclaimed_mail_reward(pm_ok, 60, 1000000344))
+
+        # High 2: corrupt legacy keys in jp_orphan_rewards_sent must be pruned without blocking new mail.
+        for bad_key in ('junk', '\u00b2:1:1', ('9' * 5000) + ':1:1', '６０:１:１', '٦٠:١:١', 12345):
+            psent = _make_real_player()
+            psent._can_credit = lambda row: False
+            psent.data['jp_orphan_rewards_sent'] = {bad_key: 1}
+            ok = jp_compat._mail_orphan_reward(psent, {'kind': 60, 'id': 1000000344, 'count': 1})
+            self.assertTrue(ok, bad_key)
+            self.assertNotIn(bad_key, psent.data['jp_orphan_rewards_sent'])
+            self.assertEqual(len(psent.mailbox), 1)
+            self.assertIn('60:1000000344:1', psent.data['jp_orphan_rewards_sent'])
+
+        pd = _make_real_player()
+        pd._can_credit = lambda row: False
+        pd.data['jp_orphan_rewards_sent'] = {
+            '20:106211340:1': {'at': True, 'kind': 20, 'id': 106211340, 'count': 1},
+            '20:106211340:2': {'at': float('nan'), 'kind': 20, 'id': 106211340, 'count': 2},
+            '20:106211340:3': {'at': 1000.0, 'kind': True, 'id': 106211340, 'count': 3},
+            '20:106211340:4': {'at': -(10**400), 'kind': 20, 'id': 106211340, 'count': 4},
+            '20:106211340:5': {'at': 1000.0, 'kind': 20, 'id': 106211340, 'count': 1e400},
+            '20:106211340:6': None,
+            '20:106211340:7': False,
+            '20:106211340:8': [],
+            '20:106211340:9': 0,
+        }
+        jp_compat._prune_orphan_rewards_sent(pd, pd.data['jp_orphan_rewards_sent'], 1000.0)
+        self.assertEqual(pd.data['jp_orphan_rewards_sent'], {})
+        self.assertTrue(pd.dirty)
+
+        # Medium: leading missing/None mail_id shadows trailing mail_id='None' in receive_mail().
+        for shadow in ({}, {'mail_id': None, 'receive_type': 2}):
+            pn = _make_real_player()
+            pn.data['mailbox'] = [shadow]
+            pn.deliver_mail('real', [(60, 1000000344, 1)], mail_id='None')
+            self.assertIsNone(jp_compat._first_mail_by_id(pn, 'None'))
+            self.assertFalse(jp_compat._has_unclaimed_mail_reward(pn, 60, 1000000344))
+
+    def test_v0291_final_3fixes_dict_key_mismatch_nonascii_and_parked_overflow(self):
+        """Regression tests for v0291_3fixes_review.json final 3 findings."""
+        import player_state as ps
+
+        def _make_real_player():
+            p = ps.PlayerState.__new__(ps.PlayerState)
+            p.mode = 'live'
+            p.dirty = False
+            p.data = {
+                'progress': {'cleared_missions': ['9630603', '9630703']},
+                'exvius_craft': {'books': {}},
+                'exvius_mission_1x4_claims': [],
+                'vengeful_clears': {'9630603': {'units': [], 'claimed': []}},
+                'mailbox': [],
+            }
+            p._mutate = lambda: True
+            p.granted_rows = []
+
+            def _grant(rows):
+                p.granted_rows.extend(rows)
+                return list(rows)
+
+            p._grant_items = _grant
+            return p
+
+        # High 1: dict history whose key disagrees with its body must be dropped so USC 25 is mailed.
+        pm = _make_real_player()
+        pm._can_credit = lambda row: False
+        pm.data['jp_orphan_rewards_sent'] = {
+            '20:106211340:25': {'at': 1000.0, 'kind': 999, 'id': 106211340, 'count': 25},
+        }
+        pm.dirty = False
+        jp_compat._prune_orphan_rewards_sent(pm, pm.data['jp_orphan_rewards_sent'], 1000.0)
+        self.assertEqual(pm.data['jp_orphan_rewards_sent'], {})
+        self.assertTrue(pm.dirty)
+        ok = jp_compat._mail_orphan_reward(pm, {'kind': 20, 'id': 106211340, 'count': 25})
+        self.assertTrue(ok)
+        self.assertEqual(len(pm.mailbox), 1)
+        self.assertEqual(pm.mailbox[0]['items'][0]['count'], 25)
+
+        # Invalid mail_id inside dict history must also be pruned.
+        pmid = _make_real_player()
+        pmid._can_credit = lambda row: False
+        pmid.data['jp_orphan_rewards_sent'] = {
+            '20:106211340:25': {'at': 1000.0, 'kind': 20, 'id': 106211340, 'count': 25, 'mail_id': '   '},
+            '20:106211340:26': {'at': 1000.0, 'kind': 20, 'id': 106211340, 'count': 26, 'mail_id': False},
+        }
+        jp_compat._prune_orphan_rewards_sent(pmid, pmid.data['jp_orphan_rewards_sent'], 1000.0)
+        self.assertEqual(pmid.data['jp_orphan_rewards_sent'], {})
+        self.assertTrue(pmid.dirty)
+
+        # Medium: non-ASCII / overlong keys with dict values must be pruned just like legacy int values.
+        pb = _make_real_player()
+        pb._can_credit = lambda row: False
+        bad_keys = ['６０:１:１', '٦٠:١:١', '\u00b2:1:1', ('9' * 5000) + ':1:1']
+        pb.data['jp_orphan_rewards_sent'] = {
+            k: {'at': 1000.0, 'kind': 60, 'id': 1, 'count': 1} for k in bad_keys
+        }
+        pb.dirty = False
+        jp_compat._prune_orphan_rewards_sent(pb, pb.data['jp_orphan_rewards_sent'], 1000.0)
+        self.assertEqual(pb.data['jp_orphan_rewards_sent'], {})
+        self.assertTrue(pb.dirty)
+
+        # High 2: overflow float (1e400) inside jp_orphan_rewards must be skipped without blocking USC 25 mail.
+        po = _make_real_player()
+        po._can_credit = lambda row: False
+        po.data['jp_orphan_rewards'] = [
+            {'kind': 20, 'id': 106211340, 'count': 1e400, 'mail_id': '123'},
+        ]
+        ok_o = jp_compat._mail_orphan_reward(po, {'kind': 20, 'id': 106211340, 'count': 25})
+        self.assertTrue(ok_o)
+        self.assertEqual(len(po.mailbox), 1)
+        self.assertEqual(po.mailbox[0]['items'][0]['count'], 25)
+        self.assertIn('20:106211340:25', po.data['jp_orphan_rewards_sent'])
 
 
 if __name__ == '__main__':

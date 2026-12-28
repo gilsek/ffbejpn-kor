@@ -4941,6 +4941,756 @@
   "gacha_20250630_monthly_summon_top.png": {
    "path": "exvius/data/static/client/files/ko/season_art/99100019_detail.png",
    "size": 51337
+  },
+  "gacha_20250630_FFBE_pickup1_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_detail.png",
+   "size": 66224,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_7stepup2_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_222.png",
+   "size": 93731,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_FFBE_pickup2_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_722.png",
+   "size": 100562,
+   "cpk": "gacha6"
+  },
+  "gacha_20250901_nvspecial.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_730.png",
+   "size": 96176,
+   "cpk": "gacha5"
+  },
+  "gacha_20250901_special.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_734.png",
+   "size": 98689,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_FF12_raid_box_reprint_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_738.png",
+   "size": 123275,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_FF12_raid_box_reprint_02.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_742.png",
+   "size": 97648,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_FF12_raid_box_reprint_03.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_747.png",
+   "size": 101123,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_FF12_raid_box_reprint_04.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_751.png",
+   "size": 121750,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_FF15_event_box_reprint_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_757.png",
+   "size": 128336,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_FF15_event_box_reprint_02.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_761.png",
+   "size": 95462,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_FF15_event_box_reprint_03.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_766.png",
+   "size": 98456,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_FF15_event_box_reprint_04.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_771.png",
+   "size": 102715,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_FF15_event_box_reprint_05.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_776.png",
+   "size": 125553,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_coin.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_781.png",
+   "size": 97971,
+   "cpk": "gacha5"
+  },
+  "gacha_20250930_FF11_event_box_reprint_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_787.png",
+   "size": 115805,
+   "cpk": "gacha5"
+  },
+  "gacha_20250930_FF11_event_box_reprint_02.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_792.png",
+   "size": 84603,
+   "cpk": "gacha5"
+  },
+  "gacha_20250930_FF11_event_box_reprint_03.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_797.png",
+   "size": 86205,
+   "cpk": "gacha5"
+  },
+  "gacha_20250930_FF11_event_box_reprint_04.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_802.png",
+   "size": 72562,
+   "cpk": "gacha5"
+  },
+  "gacha_20250930_FF11_event_box_reprint_05.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_807.png",
+   "size": 109466,
+   "cpk": "gacha5"
+  },
+  "gacha_20250930_FF7_event_box_reprint_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_813.png",
+   "size": 127778,
+   "cpk": "gacha5"
+  },
+  "gacha_20250930_FF7_event_box_reprint_02.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_819.png",
+   "size": 101881,
+   "cpk": "gacha5"
+  },
+  "gacha_20250930_FF7_event_box_reprint_03.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_824.png",
+   "size": 107800,
+   "cpk": "gacha5"
+  },
+  "gacha_20250930_FF7_event_box_reprint_04.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_829.png",
+   "size": 122623,
+   "cpk": "gacha5"
+  },
+  "gacha_20250630_nvDVsmn.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_834.png",
+   "size": 82882,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_nvspecial.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_839.png",
+   "size": 90631,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_special.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_843.png",
+   "size": 94283,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_FFBE_raid_box_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_850.png",
+   "size": 120352,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_FFBE_raid_box_02.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_851.png",
+   "size": 116265,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_NV5_30ren_reprint.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_857.png",
+   "size": 108617,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_coin.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_862.png",
+   "size": 92261,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_eomsp_summon.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_868.png",
+   "size": 85635,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_DVsmn.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_874.png",
+   "size": 82494,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_FFBE_event_box_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_879.png",
+   "size": 128788,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_FFBE_event_box_02.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_884.png",
+   "size": 102795,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_FFBE_event_box_03.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_889.png",
+   "size": 102675,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_FFBE_event_box_04.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_948.png",
+   "size": 127886,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_coin.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_972.png",
+   "size": 104013,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_nvDVsmn.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_988.png",
+   "size": 81078,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_nvspecial.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_1004.png",
+   "size": 90545,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_special.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_1083.png",
+   "size": 94085,
+   "cpk": "gacha6"
+  },
+  "gacha_20250815_FFBE_event_box_reprint_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3002.png",
+   "size": 133988,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_FFBE_event_box_reprint_02.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3011.png",
+   "size": 108541,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_FFBE_event_box_reprint_03.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3012.png",
+   "size": 106058,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_FFBE_event_box_reprint_04.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3013.png",
+   "size": 129494,
+   "cpk": "gacha5"
+  },
+  "gacha_20250630_FFBE_pickup1_1500_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3014.png",
+   "size": 93672,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_FFBE_pickup2_1500_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3022.png",
+   "size": 95971,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_allNV_BS_NVplus_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3034.png",
+   "size": 87960,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_allNV_FFBE_NVplus_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3043.png",
+   "size": 87719,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_allNV_LS_NVplus_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3045.png",
+   "size": 88551,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_allNV_NVplus1_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3067.png",
+   "size": 87575,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_allNVplus_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3078.png",
+   "size": 83280,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_monthly_summon_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3095.png",
+   "size": 79150,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_FFBE_pickup_1500_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3111.png",
+   "size": 103996,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_WOTV_pickup1_1500_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3128.png",
+   "size": 100782,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_WOTV_pickup2_1500_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3159.png",
+   "size": 103685,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_allNV_2025_NVplus_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3171.png",
+   "size": 91822,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_allNV_NV5_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3187.png",
+   "size": 96355,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_allNV_OD_NVplus_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3202.png",
+   "size": 86641,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_allNVplus_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3210.png",
+   "size": 82590,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_FFBE_pickup1_1500_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3222.png",
+   "size": 93720,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_FFBE_pickup2_1500_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3231.png",
+   "size": 93658,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_allNV_BS_NVplus_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3242.png",
+   "size": 88035,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_allNV_LS_NVplus_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_3249.png",
+   "size": 88845,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_allNV_NVplus1_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6000.png",
+   "size": 86080,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_monthly_summon_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6010.png",
+   "size": 80151,
+   "cpk": "gacha6"
+  },
+  "gacha_20250815_FF5_pickup_1500_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6020.png",
+   "size": 94940,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_FFBE_pickup1_1500_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6030.png",
+   "size": 91016,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_FFBE_pickup3_1500_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6040.png",
+   "size": 92557,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_allNV_2025_NVplus_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6050.png",
+   "size": 88697,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_allNV_NV3_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6060.png",
+   "size": 97201,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_allNV_NVplus1_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6070.png",
+   "size": 87264,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_allNV_OD_NVplus_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6080.png",
+   "size": 83409,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_allNVplus_11ren_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6090.png",
+   "size": 83355,
+   "cpk": "gacha5"
+  },
+  "gacha_20250630_7stepup1_ex_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6100.png",
+   "size": 51850,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_7stepup1_od_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6110.png",
+   "size": 80913,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_7stepup1_unit_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6120.png",
+   "size": 74219,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_7stepup2_ex_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6130.png",
+   "size": 53904,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_7stepup2_od_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6140.png",
+   "size": 81259,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_7stepup2_unit_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6150.png",
+   "size": 50445,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_7stepup1_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6160.png",
+   "size": 112195,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_7stepup1_ex_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6170.png",
+   "size": 58381,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_7stepup1_od_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6180.png",
+   "size": 82948,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_7stepup1_unit_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6190.png",
+   "size": 67133,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_7stepup2_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6200.png",
+   "size": 107780,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_7stepup2_ex_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6210.png",
+   "size": 61279,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_7stepup2_od_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6220.png",
+   "size": 83545,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_7stepup3_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6230.png",
+   "size": 110516,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_7stepup3_ex_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6240.png",
+   "size": 64216,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_7stepup3_od_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6260.png",
+   "size": 73072,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_7stepup3_unit_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6270.png",
+   "size": 62478,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_7stepup1_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6290.png",
+   "size": 111177,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_7stepup1_ex_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6310.png",
+   "size": 53347,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_7stepup1_od_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6320.png",
+   "size": 81932,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_7stepup1_unit_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6340.png",
+   "size": 78564,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_7stepup2_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6360.png",
+   "size": 111102,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_7stepup2_ex_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6370.png",
+   "size": 54612,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_7stepup2_od_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6380.png",
+   "size": 85540,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_7stepup2_unit_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6390.png",
+   "size": 82612,
+   "cpk": "gacha6"
+  },
+  "gacha_20250815_7stepup1_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6400.png",
+   "size": 111734,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_7stepup1_ex_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6410.png",
+   "size": 55899,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_7stepup1_od_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6420.png",
+   "size": 81154,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_7stepup1_unit_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6430.png",
+   "size": 84237,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_7stepup2_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6440.png",
+   "size": 113400,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_7stepup2_ex_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6450.png",
+   "size": 56670,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_7stepup2_od_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6460.png",
+   "size": 81434,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_7stepup4_ex_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6470.png",
+   "size": 60272,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_7stepup4_od_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6480.png",
+   "size": 82855,
+   "cpk": "gacha5"
+  },
+  "gacha_20250815_7stepup4_unit_01.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6490.png",
+   "size": 53875,
+   "cpk": "gacha5"
+  },
+  "gacha_20221021_FFBE_exchange_crown_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6500.png",
+   "size": 47564,
+   "cpk": "gacha3"
+  },
+  "gacha_20221228_FFBEanniv_reprintpickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6510.png",
+   "size": 43304,
+   "cpk": "gacha4"
+  },
+  "gacha_20250901_DVexchange_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6520.png",
+   "size": 41405,
+   "cpk": "gacha5"
+  },
+  "gacha_20250901_FFBE_exchange_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6530.png",
+   "size": 48166,
+   "cpk": "gacha5"
+  },
+  "gacha_20250901_SP_pickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6540.png",
+   "size": 49226,
+   "cpk": "gacha5"
+  },
+  "gacha_20250901_finale_exchange_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6550.png",
+   "size": 43486,
+   "cpk": "gacha5"
+  },
+  "gacha_20250901_free_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6560.png",
+   "size": 41251,
+   "cpk": "gacha5"
+  },
+  "gacha_20250901_nvspecial_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6570.png",
+   "size": 50517,
+   "cpk": "gacha5"
+  },
+  "gacha_20250901_special_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6580.png",
+   "size": 52339,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_RtG_NVkakera_exchange_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6590.png",
+   "size": 59019,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_RtG_exchange_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6600.png",
+   "size": 47118,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_reprintevent_NVticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_6610.png",
+   "size": 46420,
+   "cpk": "gacha5"
+  },
+  "gacha_20250916_reprintevent_ticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_9913.png",
+   "size": 45804,
+   "cpk": "gacha5"
+  },
+  "gacha_20250930_FF11_reprintpickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_9920.png",
+   "size": 39885,
+   "cpk": "gacha5"
+  },
+  "gacha_20250930_reprintevent_NVticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_01.png",
+   "size": 47976,
+   "cpk": "gacha5"
+  },
+  "gacha_20250930_reprintevent_ticket_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_02.png",
+   "size": 47140,
+   "cpk": "gacha5"
+  },
+  "gacha_20230421_FF10_exchange_crown_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_03.png",
+   "size": 48235,
+   "cpk": "gacha3"
+  },
+  "gacha_20250630_FFBE_pickup1_1500_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_04.png",
+   "size": 51963,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_nvDVsmn_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_05.png",
+   "size": 46497,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_nvspecial_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_06.png",
+   "size": 49182,
+   "cpk": "gacha6"
+  },
+  "gacha_20250630_special_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_07.png",
+   "size": 50720,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_FFBE_exchange_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_08.png",
+   "size": 60724,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_FFBE_pickup_1500_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_09.png",
+   "size": 58887,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_FFBE_pickup_single_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_10.png",
+   "size": 58157,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_FFBE_raid_box_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_11.png",
+   "size": 53656,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_FFBE_reprint_exchange_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_12.png",
+   "size": 56679,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_NVkakera50_exchange_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_13.png",
+   "size": 55838,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_SP_pickup_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_14.png",
+   "size": 51663,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_WOTV_exchange_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_15.png",
+   "size": 58049,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_WOTV_pickup1_1500_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_16.png",
+   "size": 55579,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_WOTV_pickup1_single_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_17.png",
+   "size": 55490,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_WOTV_pickup2_1500_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_18.png",
+   "size": 56855,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_WOTV_pickup2_single_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_19.png",
+   "size": 56753,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_eomsp_summon_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_20.png",
+   "size": 38984,
+   "cpk": "gacha6"
+  },
+  "gacha_20250715_free_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_21.png",
+   "size": 45738,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_DVsmn_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_22.png",
+   "size": 46668,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_FFBE_event_box_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_23.png",
+   "size": 59371,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_FFBE_exchange_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_24.png",
+   "size": 53189,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_FFBE_pickup1_1500_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_25.png",
+   "size": 52743,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_FFBE_pickup1_single_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_26.png",
+   "size": 51844,
+   "cpk": "gacha6"
+  },
+  "gacha_20250731_FFBE_pickup2_1500_top.png": {
+   "path": "exvius/data/static/client/files/ko/vortex_banner/raid_box_cat_27.png",
+   "size": 53989,
+   "cpk": "gacha6"
   }
  },
  "stamp": "6cd6a99d15ec"

@@ -68,12 +68,29 @@ static int64_t now_ms(void) {
 #endif
 }
 
-typedef struct { int64_t size; const char *key; const char *path; } art_size_ent;
+typedef struct { int64_t size; int orig_idx; const char *key; const char *path; } art_size_ent;
 
 static exvkr_json *g_art_json;
 static art_size_ent *g_by_size;
 static int g_by_n, g_by_cap;
 static int g_art_state;
+
+static int art_size_cmp(const void *a, const void *b) {
+  const art_size_ent *ea = (const art_size_ent *)a;
+  const art_size_ent *eb = (const art_size_ent *)b;
+  if (ea->size != eb->size) return (ea->size > eb->size) - (ea->size < eb->size);
+  return (ea->orig_idx > eb->orig_idx) - (ea->orig_idx < eb->orig_idx);
+}
+
+static uint32_t art_fnv1a_str(const char *s) {
+  uint32_t h = 2166136261u;
+  if (!s) return h;
+  while (*s) {
+    h ^= (unsigned char)*s++;
+    h *= 16777619u;
+  }
+  return h;
+}
 
 static int art_load(void) {
   const char *dir;
@@ -114,10 +131,12 @@ static int art_load(void) {
     rel = exvkr_json_str(exvkr_json_get(a, "path"), NULL);
     if (size <= 0 || !rel || !*rel) continue;
     g_by_size[g_by_n].size = (int64_t)size;
+    g_by_size[g_by_n].orig_idx = i;
     g_by_size[g_by_n].key = key;
     g_by_size[g_by_n].path = rel;
     g_by_n++;
   }
+  if (g_by_n > 1) qsort(g_by_size, (size_t)g_by_n, sizeof *g_by_size, art_size_cmp);
   g_art_json = j;
   g_art_state = 1;
   EXVKR_LOG("BANNER_ART map=%d stamp=%s", g_by_n, exvkr_json_str(exvkr_json_get(j, "stamp"), "-"));
@@ -130,8 +149,21 @@ done:
 static const art_size_ent *art_by_size(int n) {
   const art_size_ent *hit = NULL;
   pthread_mutex_lock(&g_art_lock);
-  for (int i = 0; i < g_by_n; i++)
-    if (g_by_size[i].size == n) hit = &g_by_size[i];
+  int lo = 0, hi = g_by_n - 1;
+  while (lo <= hi) {
+    int mid = lo + (hi - lo) / 2;
+    int64_t sz = g_by_size[mid].size;
+    if (sz == n) {
+      hit = &g_by_size[mid];
+      while (mid + 1 < g_by_n && g_by_size[mid + 1].size == n) {
+        mid++;
+        hit = &g_by_size[mid];
+      }
+      break;
+    }
+    if (sz < n) lo = mid + 1;
+    else hi = mid - 1;
+  }
   pthread_mutex_unlock(&g_art_lock);
   return hit;
 }
@@ -141,6 +173,8 @@ typedef struct { const char *name; int w, h; } art_dim_ent;
 static exvkr_json *g_dims_json;
 static art_dim_ent *g_dims;
 static int g_dim_n, g_dim_cap;
+static int *g_dim_ht;
+static int g_dim_ht_cap;
 static int g_dims_state;
 
 static int art_dim_add(const exvkr_json *obj) {
@@ -194,6 +228,26 @@ static int art_load_dims(void) {
     exvkr_json_free(j);
     goto done;
   }
+  {
+    int cap = 16;
+    while (cap < g_dim_n * 2) cap *= 2;
+    free(g_dim_ht);
+    g_dim_ht = (int *)malloc((size_t)cap * sizeof(int));
+    if (g_dim_ht) {
+      g_dim_ht_cap = cap;
+      for (int i = 0; i < cap; i++) g_dim_ht[i] = -1;
+      for (int i = g_dim_n - 1; i >= 0; i--) {
+        uint32_t slot = art_fnv1a_str(g_dims[i].name) & (uint32_t)(cap - 1);
+        while (g_dim_ht[slot] >= 0) {
+          if (strcmp(g_dims[g_dim_ht[slot]].name, g_dims[i].name) == 0) { slot = (uint32_t)cap; break; }
+          slot = (slot + 1u) & (uint32_t)(cap - 1);
+        }
+        if (slot < (uint32_t)cap) g_dim_ht[slot] = i;
+      }
+    } else {
+      g_dim_ht_cap = 0;
+    }
+  }
   g_dims_json = j;
   g_dims_state = 1;
   EXVKR_LOG("BANNER_ART dims=%d", g_dim_n);
@@ -207,8 +261,18 @@ static const art_dim_ent *art_dim(const char *name) {
   const art_dim_ent *hit = NULL;
   if (!name) return NULL;
   pthread_mutex_lock(&g_art_lock);
-  for (int i = g_dim_n - 1; i >= 0; i--)
-    if (strcmp(g_dims[i].name, name) == 0) { hit = &g_dims[i]; break; }
+  if (g_dim_ht && g_dim_ht_cap > 0) {
+    uint32_t slot = art_fnv1a_str(name) & (uint32_t)(g_dim_ht_cap - 1);
+    for (int p = 0; p < g_dim_ht_cap; p++) {
+      int idx = g_dim_ht[slot];
+      if (idx < 0) break;
+      if (strcmp(g_dims[idx].name, name) == 0) { hit = &g_dims[idx]; break; }
+      slot = (slot + 1u) & (uint32_t)(g_dim_ht_cap - 1);
+    }
+  } else {
+    for (int i = g_dim_n - 1; i >= 0; i--)
+      if (strcmp(g_dims[i].name, name) == 0) { hit = &g_dims[i]; break; }
+  }
   pthread_mutex_unlock(&g_art_lock);
   return hit;
 }
@@ -535,10 +599,14 @@ void uiovr_art_hires_drop(void *img) {
 }
 
 static void art_reset_tables(void) {
+  /* Intentionally leak old tables/JSON on rare data-reinstall reset so concurrent
+   * callers holding pointers returned after g_art_lock unlock cannot hit UAF. */
   g_by_size = NULL;
   g_by_n = g_by_cap = 0;
   g_art_json = NULL;
   g_art_state = 0;
+  g_dim_ht = NULL;
+  g_dim_ht_cap = 0;
   g_dims = NULL;
   g_dim_n = g_dim_cap = 0;
   g_dims_json = NULL;
@@ -548,6 +616,7 @@ static void art_reset_tables(void) {
 void uiovr_art_reset(void) {
   pthread_mutex_lock(&g_art_lock);
   art_reset_tables();
+  /* Keep old cache buffers unfreed on rare data-reinstall reset to match art_reset_tables() UAF safety. */
   g_acache = NULL;
   g_acache_n = g_acache_cap = 0;
   g_art_found_n = 0;
@@ -556,13 +625,6 @@ void uiovr_art_reset(void) {
   g_find_name[0] = 0;
   pthread_mutex_unlock(&g_art_lock);
   EXVKR_LOG("BANNER_ART reset on data install");
-}
-
-static void uiovr_art_reset_tables(void) {
-  pthread_mutex_lock(&g_art_lock);
-  art_reset_tables();
-  pthread_mutex_unlock(&g_art_lock);
-  EXVKR_LOG("BANNER_ART reset on login exit");
 }
 
 int exvkr_h_uiovr_tex_init(exvkr_ctx *c) {
@@ -605,45 +667,12 @@ int exvkr_h_uiovr_image_dtor(exvkr_ctx *c) {
   return 0;
 }
 
-int exvkr_h_uiovr_startup_update(exvkr_ctx *c) {
-  typedef void (*stop_actions_fn)(void *);
-  static stop_actions_fn p_stop;
-  static unsigned logged_mask;
-  static uint32_t last_st;
-  static uint64_t st_enter_ns;
-  if (!p_stop) {
-    p_stop = (stop_actions_fn)exvkr_sym("_ZN7cocos2d4Node14stopAllActionsEv");
-    if (!p_stop) return 0;
-  }
-  char *self = (char *)(uintptr_t)c->x[0];
-  if (!self || !mem_ok(self + 0x548, 0x30)) return 0;
-  uint32_t st = *(const uint32_t *)(self + 0x548);
-  if (st < 2 || st > 5) {
-    last_st = 0;
-    return 0;
-  }
-  struct timespec ts;
-  clock_gettime(CLOCK_MONOTONIC, &ts);
-  uint64_t now_ns = (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
-  if (st != last_st) {
-    last_st = st;
-    st_enter_ns = now_ns;
-    return 0;
-  }
-  if (now_ns - st_enter_ns < 1500000000ULL) return 0;
-  static const size_t offs[4] = {0x550, 0x558, 0x568, 0x570};
-  void *node = *(void *const *)(self + offs[st - 2]);
-  if (node && mem_ok(node, 0xd0)) {
-    if (!(logged_mask & (1u << st))) {
-      logged_mask |= (1u << st);
-      EXVKR_LOG("STARTUP_SKIP state=%u", st);
-    }
-    p_stop(node);
-  }
+#ifdef __APPLE__
+int exvkr_h_uiovr_home_gate(exvkr_ctx *c) {
+  (void)c;
   return 0;
 }
 
-#ifdef __APPLE__
 int exvkr_h_uiovr_pool_mgr(exvkr_ctx *c) {
   exvkr_call_orig(c, uiovr_pool_mgr);
   return 1;
@@ -660,9 +689,10 @@ static uint64_t mst_now_ns(void) {
   return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
 }
 
+static __thread void *tl_mst_pm;
 static int g_mst_worker_tid;
-static void *g_mst_worker_pm;
-static void *g_mst_worker_pool;
+static void *g_mst_par_pm[6];
+static void *g_mst_par_pool[6];
 static int g_mst_worker_done;
 static int g_mst_worker_ok;
 static int g_mst_async_state;
@@ -674,31 +704,341 @@ static uint64_t g_mst_max_gap_ns;
 static uint32_t g_mst_frames;
 
 int exvkr_h_uiovr_pool_mgr(exvkr_ctx *c) {
+  void *tpm = tl_mst_pm;
+  if (tpm) {
+    c->x[0] = (uint64_t)(uintptr_t)tpm;
+    return 1;
+  }
   int wtid = __atomic_load_n(&g_mst_worker_tid, __ATOMIC_ACQUIRE);
-  if (wtid && cur_tid() == wtid && g_mst_worker_pm) {
-    c->x[0] = (uint64_t)(uintptr_t)g_mst_worker_pm;
+  if (wtid && cur_tid() == wtid && g_mst_par_pm[0]) {
+    c->x[0] = (uint64_t)(uintptr_t)g_mst_par_pm[0];
     return 1;
   }
   exvkr_call_orig(c, uiovr_pool_mgr);
   return 1;
 }
 
+static void *mst_tree_next(void *n) {
+  if (!n || !mem_ok(n, 0x18)) return NULL;
+  void *r = *(void **)((uintptr_t)n + 0x08);
+  if (r) {
+    n = r;
+    int guard = 0;
+    while (guard++ < 64) {
+      if (!mem_ok(n, 0x08)) return NULL;
+      void *l = *(void **)n;
+      if (!l) return n;
+      n = l;
+    }
+    return NULL;
+  }
+  int guard = 0;
+  while (guard++ < 64 && mem_ok(n, 0x18)) {
+    void *p = *(void **)((uintptr_t)n + 0x10);
+    if (!p || !mem_ok(p, 0x08)) return NULL;
+    if (*(void **)p == n) return p;
+    n = p;
+  }
+  return NULL;
+}
+
+/* JP 11.0.0 getMstFileName returns the bare 8-byte table ID.
+ * Negative priorities are consumers, kept in map order after all producers. */
+enum { MST_POST_JOIN = -1 };
+static int mst_item_prio(void *item) {
+  if (!item || !mem_ok(item, 0x10)) return 0;
+  void **vt = *(void ***)item;
+  if (!vt || !mem_ok(vt, 0x40)) return 0;
+  const char *fn = ((const char *(*)(void *))vt[0x38 / 8])(item);
+  if (!fn) return 0;
+  if (!strcmp(fn, "S67QEJsz") || /* F_EQUIP_ITEM_MST: EquipUtil reads Ability/Magic */
+      !strcmp(fn, "8TtR1ezF") || /* F_GUEST_UNIT_MST */
+      !strcmp(fn, "qRb73JSY") || /* F_GACHA_SELECT_UNIT_MST: UnitMstList */
+      !strcmp(fn, "VMIe9c6U"))   /* F_SEASON_EVENT_ABILITY_MST */
+    return MST_POST_JOIN;
+  if (!strcmp(fn, "TK61DudV")) return 800;
+  if (!strcmp(fn, "SsidX62G")) return 700;
+  if (!strcmp(fn, "c5T4PIyL")) return 600;
+  if (!strcmp(fn, "Eb5ewi87")) return 400;
+  if (!strcmp(fn, "RU2MH9o5")) return 300;
+  if (!strcmp(fn, "7FGj2bCh")) return 200;
+  if (!strcmp(fn, "Snj41EiQ")) return 100;
+  return 0;
+}
+
+typedef struct {
+  uintptr_t base;
+  void **wl_items;
+  int wl_count;
+  volatile int wl_next;
+  volatile int any_fail;
+} mst_par_ctx;
+
+typedef struct {
+  mst_par_ctx *ctx;
+  int slot;
+} mst_par_arg;
+
+static int mst_init_slot_tls(uintptr_t base, int slot) {
+  if (!g_mst_par_pm[slot]) {
+    g_mst_par_pm[slot] = calloc(1, 0x20);
+    if (g_mst_par_pm[slot]) ((void (*)(void *))(base + 0x2167c00))(g_mst_par_pm[slot]);
+  }
+  tl_mst_pm = g_mst_par_pm[slot];
+  if (g_mst_par_pm[slot] && !g_mst_par_pool[slot]) {
+    g_mst_par_pool[slot] = calloc(1, 0x40);
+    if (g_mst_par_pool[slot]) ((void (*)(void *))(base + 0x21674c4))(g_mst_par_pool[slot]);
+  }
+  if (!g_mst_par_pool[slot]) {
+    tl_mst_pm = NULL;
+    return 0;
+  }
+  return 1;
+}
+
+static void mst_drain_slot_tls(uintptr_t base, int slot) {
+  if (g_mst_par_pool[slot]) ((void (*)(void *))(base + 0x2167a08))(g_mst_par_pool[slot]);
+  tl_mst_pm = NULL;
+}
+
+static void mst_run_wl_items(mst_par_ctx *ctx) {
+  for (;;) {
+    int idx = __atomic_fetch_add(&ctx->wl_next, 1, __ATOMIC_RELAXED);
+    if (idx >= ctx->wl_count) break;
+    void *item = ctx->wl_items[idx];
+    void **vt = *(void ***)item;
+    uint64_t t_item = mst_now_ns();
+    int st = ((int (*)(void *))vt[0x10 / 8])(item);
+    EXVKR_LOG("MST_WL_DONE idx=%d ms=%.1f", idx, (double)(mst_now_ns() - t_item) / 1e6);
+    if (st != 0) {
+      const char *fn = ((const char *(*)(void *))vt[0x38 / 8])(item);
+      EXVKR_LOG("MST_PAR_ITEM_FAIL file=%s st=%d", fn ? fn : "-", st);
+      __atomic_store_n(&ctx->any_fail, 1, __ATOMIC_RELEASE);
+    }
+  }
+}
+
+static void *mst_par_worker_fn(void *arg) {
+  mst_par_arg *a = (mst_par_arg *)arg;
+  mst_par_ctx *ctx = a->ctx;
+  int slot = a->slot;
+  if (!mst_init_slot_tls(ctx->base, slot)) return NULL;
+  mst_run_wl_items(ctx);
+  mst_drain_slot_tls(ctx->base, slot);
+  return NULL;
+}
+
+/* JP 11.0.0 SpDungeonCondMstList::getMstWithAreaId reads the count
+ * from its cocos2d array. Invalid or unknown layouts use the original. */
+static int mst_conditions_empty(uintptr_t base) {
+  void *list = ((void *(*)(void))(base + 0x1c894c8))();
+  if (!mem_ok(list, 0x38)) return 0;
+  void *array;
+  memcpy(&array, (uint8_t *)list + 0x30, sizeof array);
+  if (!mem_ok(array, sizeof(size_t))) return 0;
+  size_t count;
+  memcpy(&count, array, sizeof count);
+  return count == 0;
+}
+
+/* The home orb checks for a mission of type 2. Every successful path
+ * requires a non-null area condition first. Do not change Gate scenes. */
+int exvkr_h_uiovr_home_gate(exvkr_ctx *c) {
+  uintptr_t base = exvkr_base();
+  if (c->x[30] != base + 0x1651eac || (int)c->x[0] != 2 || !mst_conditions_empty(base)) return 0;
+  c->x[0] = 0;
+  EXVKR_LOG("MST_HOME_GATE empty=1");
+  return 1;
+}
+
+/* Gate/Seal reset their vectors and only append IDs from area conditions.
+ * Even a previously emptied vector must be handled by the game. */
+static int mst_exchange_empty(uintptr_t base) {
+  if (!mst_conditions_empty(base)) return 0;
+  uintptr_t gate[3], seal[3];
+  memcpy(gate, (const void *)(base + 0x2e781d0), sizeof gate);
+  memcpy(seal, (const void *)(base + 0x2e76d38), sizeof seal);
+  return !gate[0] && !gate[1] && !gate[2] && !seal[0] && !seal[1] && !seal[2];
+}
+
+static int mst_load_all_parallel(uintptr_t base, void *loader) {
+  int n_threads = 4;
+  const char *env = getenv("EXVKR_MST_THREADS");
+  if (env && env[0]) {
+    char *end = NULL;
+    long v = strtol(env, &end, 10);
+    if (end != env && *end == '\0') {
+      if (v == 0) n_threads = 1;
+      else if (v >= 1 && v <= 6) n_threads = (int)v;
+    }
+  }
+
+  __atomic_store_n(&g_mst_worker_tid, cur_tid(), __ATOMIC_RELEASE);
+
+  if (n_threads <= 1) {
+    int ok = (int)(((uint8_t (*)(void *))(base + 0x1da9df0))(loader) & 1u);
+    __atomic_store_n(&g_mst_worker_tid, 0, __ATOMIC_RELEASE);
+    mst_drain_slot_tls(base, 0);
+    return ok;
+  }
+
+  void *wl_items[16];
+  int wl_prios[16];
+  int wl_count = 0;
+  void *seq_items[512];
+  int seq_count = 0;
+  void *post_join_items[16];
+  int post_join_count = 0;
+  void *end_sentinel = (void *)((uintptr_t)loader + 0x10);
+  void *n = mem_ok(loader, 0x18) ? *(void **)((uintptr_t)loader + 0x08) : NULL;
+  int fallback = 0;
+  int steps = 0;
+  while (n && n != end_sentinel) {
+    if (steps++ >= 1024) { fallback = 1; break; }
+    if (seq_count >= 512 || !mem_ok(n, 0x40)) { fallback = 1; break; }
+    void *item = *(void **)((uintptr_t)n + 0x38);
+    if (!item || !mem_ok(item, 0x10)) { fallback = 1; break; }
+    void **vt = *(void ***)item;
+    if (!vt || !mem_ok(vt, 0x40)) { fallback = 1; break; }
+    uint8_t needs = ((uint8_t (*)(void *))vt[0x28 / 8])(item) & 1u;
+    if (needs) {
+      int pr = mst_item_prio(item);
+      if (pr == MST_POST_JOIN) {
+        if (post_join_count >= 16) { fallback = 1; break; }
+        post_join_items[post_join_count++] = item;
+      } else if (pr > 0 && wl_count < 16) {
+        wl_items[wl_count] = item;
+        wl_prios[wl_count] = pr;
+        wl_count++;
+      } else {
+        seq_items[seq_count++] = item;
+      }
+    }
+    n = mst_tree_next(n);
+  }
+  if (!n) fallback = 1;
+
+  if (fallback || wl_count == 0) {
+    int ok = (int)(((uint8_t (*)(void *))(base + 0x1da9df0))(loader) & 1u);
+    __atomic_store_n(&g_mst_worker_tid, 0, __ATOMIC_RELEASE);
+    mst_drain_slot_tls(base, 0);
+    return ok;
+  }
+
+  for (int i = 1; i < wl_count; i++) {
+    void *it = wl_items[i];
+    int pr = wl_prios[i];
+    int j = i - 1;
+    while (j >= 0 && wl_prios[j] < pr) {
+      wl_items[j + 1] = wl_items[j];
+      wl_prios[j + 1] = wl_prios[j];
+      j--;
+    }
+    wl_items[j + 1] = it;
+    wl_prios[j + 1] = pr;
+  }
+
+  int max_aux = n_threads - 1;
+  int n_aux = wl_count < max_aux ? wl_count : max_aux;
+  if (n_aux < 0) n_aux = 0;
+
+  mst_par_ctx ctx;
+  ctx.base = base;
+  ctx.wl_items = wl_items;
+  ctx.wl_count = wl_count;
+  ctx.wl_next = 0;
+  ctx.any_fail = 0;
+
+  mst_par_arg args[6];
+  pthread_t threads[6];
+  int spawned = 0;
+  uint64_t t0 = mst_now_ns();
+
+  for (int i = 0; i < n_aux; i++) {
+    args[i + 1].ctx = &ctx;
+    args[i + 1].slot = i + 1;
+    if (pthread_create(&threads[spawned], NULL, mst_par_worker_fn, &args[i + 1]) == 0) {
+      spawned++;
+    }
+  }
+
+  /* Worker 0 (this thread): run independent serial items including MAGIC in map order. */
+  for (int i = 0; i < seq_count; i++) {
+    void *item = seq_items[i];
+    void **vt = *(void ***)item;
+    int st = ((int (*)(void *))vt[0x10 / 8])(item);
+    if (st != 0) {
+      const char *fn = ((const char *(*)(void *))vt[0x38 / 8])(item);
+      EXVKR_LOG("MST_PAR_ITEM_FAIL file=%s st=%d", fn ? fn : "-", st);
+      __atomic_store_n(&ctx.any_fail, 1, __ATOMIC_RELEASE);
+    }
+  }
+  EXVKR_LOG("MST_SEQ_DONE ms=%.1f", (double)(mst_now_ns() - t0) / 1e6);
+  /* Help finish any remaining whitelist items if worker 0 finishes first. */
+  mst_run_wl_items(&ctx);
+
+  for (int i = 0; i < spawned; i++) {
+    pthread_join(threads[i], NULL);
+  }
+
+  /* All successful creates above are joined. Worker 0 has also finished
+   * MAGIC and any leftover whitelist entries (including ABILITY). */
+  int failed = __atomic_load_n(&ctx.any_fail, __ATOMIC_ACQUIRE);
+  for (int i = 0; !failed && i < post_join_count; ++i) {
+    void *item = post_join_items[i];
+    void **vt = *(void ***)item;
+    int st = ((int (*)(void *))vt[0x10 / 8])(item);
+    if (st != 0) {
+      const char *fn = ((const char *(*)(void *))vt[0x38 / 8])(item);
+      EXVKR_LOG("MST_POST_ITEM_FAIL file=%s st=%d", fn ? fn : "-", st);
+      failed = 1;
+    }
+  }
+  double dt_ms = (double)(mst_now_ns() - t0) / 1e6;
+  int ok = 0;
+  if (failed) {
+    EXVKR_LOG("MST_PAR_FALLBACK wl=%d seq=%d", wl_count, seq_count);
+    ok = (int)(((uint8_t (*)(void *))(base + 0x1da9df0))(loader) & 1u);
+  } else {
+    uint64_t tp = mst_now_ns();
+    int empty = mst_exchange_empty(base);
+    if (!empty) {
+      ((void (*)(void))(base + 0x10d7dc0))(); /* GateUtil::setExchangeGachaIdList */
+      ((void (*)(void))(base + 0x1104040))(); /* SealUtil::setExchangeGachaIdList */
+    }
+    ((void (*)(void))(base + 0x10d2d30))(); /* VisionCardUtils::calcAllUserVcStatus */
+    ((void (*)(void))(base + 0x10fc740))(); /* VisionCardUtils::calcReinforcesVcStatus */
+    ((void (*)(void))(base + 0x10dab10))(); /* VisionCardUtils::calcFriendsVcStatus */
+    ((void (*)(void))(base + 0x1137e00))(); /* VisionCardUtils::calcFriendsRestartVcStatus */
+    void *ability = ((void *(*)(void))(base + 0x1c63648))();
+    unsigned rows = ability ? ((unsigned (*)(void *))(base + 0x21d3cc4))(ability) : 0;
+    EXVKR_LOG("MST_POST_DONE empty=%d abilities=%u ms=%.1f", empty, rows, (mst_now_ns() - tp) / 1e6);
+    ok = 1;
+  }
+  __atomic_store_n(&g_mst_worker_tid, 0, __ATOMIC_RELEASE);
+  uint64_t td = mst_now_ns();
+  mst_drain_slot_tls(base, 0);
+  EXVKR_LOG("MST_DRAIN_DONE ms=%.1f", (mst_now_ns() - td) / 1e6);
+  EXVKR_LOG("MST_PAR_DONE threads=%d wl=%d seq=%d post=%d fail=%d ms=%.1f",
+            spawned + 1, wl_count, seq_count, post_join_count, failed, dt_ms);
+  return ok;
+}
+
 static void *mst_worker_fn(void *arg) {
   (void)arg;
   uintptr_t base = exvkr_base();
-  if (!g_mst_worker_pm) {
-    g_mst_worker_pm = calloc(1, 0x20);
-    if (g_mst_worker_pm) ((void (*)(void *))(base + 0x2167c00))(g_mst_worker_pm);
-  }
-  __atomic_store_n(&g_mst_worker_tid, cur_tid(), __ATOMIC_RELEASE);
-  if (g_mst_worker_pm && !g_mst_worker_pool) {
-    g_mst_worker_pool = calloc(1, 0x40);
-    if (g_mst_worker_pool) ((void (*)(void *))(base + 0x21674c4))(g_mst_worker_pool);
+  if (!mst_init_slot_tls(base, 0)) {
+    g_mst_worker_ok = 0;
+    __atomic_store_n(&g_mst_worker_done, 1, __ATOMIC_RELEASE);
+    return NULL;
   }
   void *loader = ((void *(*)(void))(base + 0x1da8a24))();
-  int ok = loader ? (int)(((uint8_t (*)(void *))(base + 0x1da9df0))(loader) & 1u) : 0;
-  if (g_mst_worker_pool) ((void (*)(void *))(base + 0x2167a08))(g_mst_worker_pool);
-  __atomic_store_n(&g_mst_worker_tid, 0, __ATOMIC_RELEASE);
+  int ok = 0;
+  if (loader) {
+    ok = mst_load_all_parallel(base, loader);
+  } else {
+    mst_drain_slot_tls(base, 0);
+  }
   g_mst_worker_ok = ok;
   __atomic_store_n(&g_mst_worker_done, 1, __ATOMIC_RELEASE);
   return NULL;
@@ -780,7 +1120,7 @@ int exvkr_h_uiovr_login_next(exvkr_ctx *c) {
     g_mst_self = NULL;
   }
 #endif
-  uiovr_art_reset_tables();
+  /* Keep BANNER_ART tables cached across login transitions; reset only on uiovr_art_reset(). */
   return 0;
 }
 

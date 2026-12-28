@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
+import stat
 import json
 import os
 import re
@@ -406,39 +408,105 @@ def _data_revision_tag(root: Path) -> str:
         return ''
 
 
+def _story_meta(st):
+    return st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_dev, st.st_ino
+
+
+def _story_sig(patch_path, stamp, native_files, revision, targets, raw_gz=None):
+    from jp_fast_index import module_code_digest
+    digest = hashlib.sha256(module_code_digest(__file__, __name__, getattr(globals().get('__spec__'), 'loader', None) or globals().get('__loader__')))
+    digest.update(json.dumps([revision, targets], separators=(',', ':')).encode())
+    digest.update(hashlib.sha256(stamp.read_bytes()).digest())
+    for path in (patch_path, *(native_files / name for name in targets)):
+        st = path.stat()
+        digest.update((':'.join(map(str, _story_meta(st))) + '|').encode())
+        if stat.S_ISREG(st.st_mode):
+            if not st.st_size:
+                raise ValueError('empty story input')
+            if os.name == 'nt':
+                if path == patch_path and raw_gz is not None:
+                    digest.update(hashlib.sha256(raw_gz).digest())
+                    continue
+                sha = hashlib.sha256()
+                with path.open('rb') as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                        sha.update(chunk)
+                digest.update(sha.digest())
+        elif not stat.S_ISDIR(st.st_mode):
+            raise ValueError('unsupported story input')
+    return digest.hexdigest()
+
+
 def apply_story_ko_patch(server) -> None:
     patch_path = Path(__file__).resolve().with_name(PATCH_FILENAME)
-    if not patch_path.is_file():
-        return
 
     t0 = time.monotonic()
-    with gzip.open(patch_path, 'rt', encoding='utf-8') as f:
-        data = json.load(f)
+    flags = os.O_RDONLY | getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_BINARY', 0)
+    try:
+        fd = os.open(patch_path, flags)
+    except OSError:
+        return
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return
+        _pf_ctx = os.fdopen(fd, 'rb')
+        fd = None  # The file object now owns the descriptor.
+    except OSError:
+        return
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+    with _pf_ctx as _pf:
+        patch_before = _story_meta(st)
+        root, native_files = _resolve_paths(server)
+        if root is None or native_files is None:
+            return
+        stamp = root / STAMP_NAME
+        rev_tag = _data_revision_tag(root)
+        fast_stamp = root / 'story_ko_patch.fast.json'
+        raw_gz = _pf.read() if os.name == 'nt' else None
+        try:
+            previous = json.loads(fast_stamp.read_bytes())
+            targets = previous['targets']
+            if (isinstance(targets, list) and targets and
+                    all(isinstance(name, str) and not Path(name).anchor and '..' not in Path(name).parts
+                        for name in targets) and
+                    previous['sig'] == _story_sig(patch_path, stamp, native_files, rev_tag, targets, raw_gz)
+                    and _story_meta(patch_path.stat()) == patch_before):
+                print('JP_STORY_PATCH fast_stamp_hit', flush=True)
+                return
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
+            pass
+        if raw_gz is None:
+            raw_gz = _pf.read()
+    try:
+        fast_stamp.unlink()
+    except OSError:
+        pass
+    data = json.loads(gzip.decompress(raw_gz).decode('utf-8'))
 
     version = str(data.get('version') or '')
     scenes: dict[str, dict[str, str]] = data.get('scenes') or {}
     if not scenes:
         return
 
-    root, native_files = _resolve_paths(server)
-    if root is None or native_files is None:
-        return
-    stamp = root / STAMP_NAME
-    rev_tag = _data_revision_tag(root)
     stamp_ver = f'{version}:{STAMP_TAG}:{rev_tag}' if rev_tag else f'{version}:{STAMP_TAG}'
-    if stamp.is_file():
-        try:
-            if stamp.read_text(encoding='utf-8').strip() == stamp_ver:
-                return
-        except OSError:
-            pass
-
+    # The legacy stamp alone cannot validate a replaced or newly added CPK.
     search_dirs = [
         native_files / 'ffbe' / 'flat',
         native_files / 'ffbe' / 'flat_ko',
         native_files,
     ]
     existing_dirs = [d for d in search_dirs if d.is_dir()]
+    # Directory metadata detects newly installed scenes and optional trees.
+    # Also watch ffbe when flat/flat_ko has not yet been created.
+    targets = {d.relative_to(native_files).as_posix() for d in existing_dirs}
+    if (native_files / 'ffbe').is_dir():
+        targets.add('ffbe')
 
     patched = 0
     ok = 0
@@ -453,6 +521,7 @@ def apply_story_ko_patch(server) -> None:
             cpk_path = d / fname
             if not cpk_path.is_file():
                 continue
+            targets.add(cpk_path.relative_to(native_files).as_posix())
             found_any = True
             try:
                 res = patch_cpk_file(cpk_path, row_updates)
@@ -476,6 +545,7 @@ def apply_story_ko_patch(server) -> None:
             cpk_path = d / fname
             if not cpk_path.is_file():
                 continue
+            targets.add(cpk_path.relative_to(native_files).as_posix())
             try:
                 if fix_cpk_toc_sort(cpk_path) == 'sorted':
                     toc_sorted += 1
@@ -484,10 +554,25 @@ def apply_story_ko_patch(server) -> None:
                 print(f'JP_STORY_PATCH toc_sort err stem={stem} path={cpk_path}: {exc}', flush=True)
 
     if err == 0 and (patched + ok + toc_sorted) > 0:
+        stamp_written = False
         try:
-            stamp.write_text(stamp_ver, encoding='utf-8')
-        except OSError:
-            pass
+            from jp_fast_index import atomic
+            if _story_meta(patch_path.stat()) == patch_before:
+                atomic(stamp, stamp_ver.encode())
+                stamp_written = True
+                targets = sorted(targets)
+                sig = _story_sig(patch_path, stamp, native_files, rev_tag, targets, raw_gz)
+                if _story_meta(patch_path.stat()) == patch_before:
+                    atomic(fast_stamp, json.dumps({'targets': targets, 'sig': sig}).encode())
+                    stamp_written = False
+        except (ImportError, OSError, ValueError) as exc:
+            print('JP_STORY_PATCH fast_stamp_write_err=' + repr(exc), flush=True)
+        finally:
+            if stamp_written:
+                try:
+                    stamp.unlink()
+                except OSError:
+                    pass
 
     elapsed = time.monotonic() - t0
     print(

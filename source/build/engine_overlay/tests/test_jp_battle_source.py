@@ -407,11 +407,11 @@ class JpBattleSourceTests(unittest.TestCase):
         cases = (
             # mid, wave monster IDs, expected cNzS27x6 by monster ID, expected wave HP at tier start level
             ('95290103', ('900011403', '900011424'),
-             {'900011403': '1', '900011424': '1'}, 42_240_000),
+             {'900011403': '1', '900011424': '1'}, 279_840_000),
             ('95290104', ('900011404', '900011425'),
-             {'900011404': '0', '900011425': '0'}, 96_000_000),
+             {'900011404': '0', '900011425': '0'}, 636_000_000),
             ('95290105', ('900011405', '900011406', '900011407'),
-             {'900011405': '1', '900011406': '0', '900011407': '1'}, 192_000_000),
+             {'900011405': '1', '900011406': '0', '900011407': '1'}, 1_272_000_000),
         )
         for mid, monsters, c_nz, want_hp in cases:
             with self.subTest(mid=mid):
@@ -509,7 +509,9 @@ class JpBattleSourceTests(unittest.TestCase):
                 self.data = data
 
         # All 35 seasons return pure base Lv.99 HP (no pre-multiplied gambit factor).
-        expected_base = {1: 815_124_072, 3: 1_100_000_000, 12: 1_000_000_000}
+        # 118357 calibrated Lv.99 targets (millions), before gambit multipliers.
+        millions = [800, 550] + [1100] * 9 + [2500, 1100, 1500, 1500] + [1800] * 8 + [3000] * 11 + [5300]
+        expected_base = {s: hp * 1_000_000 for s, hp in enumerate(millions, 1)}
         for s in range(1, 36):
             hp99, _def99, _atk99 = jbs._cow_lv99_targets(s)
             self.assertEqual(hp99, expected_base.get(s, 800_000_000), f'season {s}')

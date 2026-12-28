@@ -19,5 +19,6 @@
   {"handler": "sum_touches_moved", "symbol": "_ZN9GameScene14onTouchesMovedERKNSt6__ndk16vectorIPN7cocos2d5TouchENS0_9allocatorIS4_EEEEPNS2_5EventE", "kind": "replace"},
   {"handler": "sum_touches_ended", "symbol": "_ZN9GameScene14onTouchesEndedERKNSt6__ndk16vectorIPN7cocos2d5TouchENS0_9allocatorIS4_EEEEPNS2_5EventE", "kind": "replace"},
   {"handler": "sum_scene_invisible", "symbol": "_ZN13GachaTopScene16onSceneInvisibleEv", "kind": "attach"},
-  {"handler": "sum_scene_dtor", "symbol": "_ZN13GachaTopSceneD1Ev", "kind": "attach"}
+  {"handler": "sum_scene_dtor", "symbol": "_ZN13GachaTopSceneD1Ev", "kind": "attach"},
+  {"handler": "sum_entry_reset", "symbol": "_ZN15GachaEntrySceneC1Ei", "kind": "attach"}
 ]

@@ -1,5 +1,10 @@
 {
 "by_size": {
+"100562": {
+"h": 320,
+"name": "gacha_20250630_FFBE_pickup2_top.png",
+"w": 640
+},
 "100572": {
 "h": 392,
 "name": "gacha_20241120_seiken_event_box_reprint_04.png",
@@ -8,6 +13,16 @@
 "100733": {
 "h": 392,
 "name": "gacha_20250630_FFBE_event_box_02.png",
+"w": 640
+},
+"100782": {
+"h": 286,
+"name": "gacha_20250715_WOTV_pickup1_1500_01.png",
+"w": 640
+},
+"101123": {
+"h": 392,
+"name": "gacha_20250916_FF12_raid_box_reprint_03.png",
 "w": 640
 },
 "101209": {
@@ -30,6 +45,11 @@
 "name": "gacha_20250815_7stepup4_top.png",
 "w": 640
 },
+"101881": {
+"h": 392,
+"name": "gacha_20250930_FF7_event_box_reprint_02.png",
+"w": 640
+},
 "102125": {
 "h": 392,
 "name": "gacha_20250630_FFBE_event_box_03.png",
@@ -39,6 +59,36 @@
 "h": 286,
 "name": "gacha_20250715_allNV_NVplus1_22ren.png",
 "w": 626
+},
+"102675": {
+"h": 392,
+"name": "gacha_20250731_FFBE_event_box_03.png",
+"w": 640
+},
+"102715": {
+"h": 392,
+"name": "gacha_20250916_FF15_event_box_reprint_04.png",
+"w": 640
+},
+"102795": {
+"h": 392,
+"name": "gacha_20250731_FFBE_event_box_02.png",
+"w": 640
+},
+"103685": {
+"h": 286,
+"name": "gacha_20250715_WOTV_pickup2_1500_01.png",
+"w": 640
+},
+"103996": {
+"h": 286,
+"name": "gacha_20250715_FFBE_pickup_1500_01.png",
+"w": 640
+},
+"104013": {
+"h": 392,
+"name": "gacha_20250731_coin.png",
+"w": 640
 },
 "105434": {
 "h": 320,
@@ -50,9 +100,34 @@
 "name": "gacha_20250715_FFBE_pickup_top.png",
 "w": 640
 },
+"106058": {
+"h": 392,
+"name": "gacha_20250815_FFBE_event_box_reprint_03.png",
+"w": 640
+},
 "107668": {
 "h": 320,
 "name": "gacha_20250901_allNV_11ren_top.png",
+"w": 640
+},
+"107780": {
+"h": 460,
+"name": "gacha_20250715_7stepup2_01.png",
+"w": 640
+},
+"107800": {
+"h": 392,
+"name": "gacha_20250930_FF7_event_box_reprint_03.png",
+"w": 640
+},
+"108541": {
+"h": 392,
+"name": "gacha_20250815_FFBE_event_box_reprint_02.png",
+"w": 640
+},
+"108617": {
+"h": 392,
+"name": "gacha_20250715_NV5_30ren_reprint.png",
 "w": 640
 },
 "108814": {
@@ -65,6 +140,11 @@
 "name": "gacha_20250715_7stepup2_top.png",
 "w": 640
 },
+"109466": {
+"h": 392,
+"name": "gacha_20250930_FF11_event_box_reprint_05.png",
+"w": 640
+},
 "109681": {
 "h": 320,
 "name": "gacha_20250715_WOTV_pickup2_top.png",
@@ -75,9 +155,34 @@
 "name": "gacha_20250630_7stepup1_01.png",
 "w": 640
 },
+"110516": {
+"h": 460,
+"name": "gacha_20250715_7stepup3_01.png",
+"w": 640
+},
+"111102": {
+"h": 460,
+"name": "gacha_20250731_7stepup2_01.png",
+"w": 640
+},
+"111177": {
+"h": 460,
+"name": "gacha_20250731_7stepup1_01.png",
+"w": 640
+},
+"111734": {
+"h": 460,
+"name": "gacha_20250815_7stepup1_01.png",
+"w": 640
+},
 "111759": {
 "h": 460,
 "name": "gacha_20250630_7stepup2_01.png",
+"w": 640
+},
+"112195": {
+"h": 460,
+"name": "gacha_20250715_7stepup1_01.png",
 "w": 640
 },
 "112727": {
@@ -85,9 +190,24 @@
 "name": "gacha_20230421_FF8_event_box_reprint_05.png",
 "w": 640
 },
+"113400": {
+"h": 460,
+"name": "gacha_20250815_7stepup2_01.png",
+"w": 640
+},
 "115754": {
 "h": 392,
 "name": "gacha_20230320_CCFF7R_event_box_reprint_05.png",
+"w": 640
+},
+"115805": {
+"h": 392,
+"name": "gacha_20250930_FF11_event_box_reprint_01.png",
+"w": 640
+},
+"116265": {
+"h": 392,
+"name": "gacha_20250715_FFBE_raid_box_02.png",
 "w": 640
 },
 "117343": {
@@ -120,14 +240,69 @@
 "name": "gacha_20250630_FFBE_event_box_01.png",
 "w": 640
 },
+"120352": {
+"h": 392,
+"name": "gacha_20250715_FFBE_raid_box_01.png",
+"w": 640
+},
 "120546": {
 "h": 392,
 "name": "gacha_20250630_FFBE_event_box_04.png",
 "w": 640
 },
+"121750": {
+"h": 392,
+"name": "gacha_20250916_FF12_raid_box_reprint_04.png",
+"w": 640
+},
 "121984": {
 "h": 392,
 "name": "gacha_20241120_seiken_event_box_reprint_01.png",
+"w": 640
+},
+"122623": {
+"h": 392,
+"name": "gacha_20250930_FF7_event_box_reprint_04.png",
+"w": 640
+},
+"123275": {
+"h": 392,
+"name": "gacha_20250916_FF12_raid_box_reprint_01.png",
+"w": 640
+},
+"125553": {
+"h": 392,
+"name": "gacha_20250916_FF15_event_box_reprint_05.png",
+"w": 640
+},
+"127778": {
+"h": 392,
+"name": "gacha_20250930_FF7_event_box_reprint_01.png",
+"w": 640
+},
+"127886": {
+"h": 392,
+"name": "gacha_20250731_FFBE_event_box_04.png",
+"w": 640
+},
+"128336": {
+"h": 392,
+"name": "gacha_20250916_FF15_event_box_reprint_01.png",
+"w": 640
+},
+"128788": {
+"h": 392,
+"name": "gacha_20250731_FFBE_event_box_01.png",
+"w": 640
+},
+"129494": {
+"h": 392,
+"name": "gacha_20250815_FFBE_event_box_reprint_04.png",
+"w": 640
+},
+"133988": {
+"h": 392,
+"name": "gacha_20250815_FFBE_event_box_reprint_01.png",
 "w": 640
 },
 "160842": {
@@ -430,6 +605,11 @@
 "name": "spd_20210430_bn_list_Chronicle_FF6_2.png",
 "w": 640
 },
+"38984": {
+"h": 170,
+"name": "gacha_20250715_eomsp_summon_top.png",
+"w": 640
+},
 "39197": {
 "h": 240,
 "name": "spd_20210225_bn_list_Chronicle_FFBE2nd_01.png",
@@ -438,6 +618,11 @@
 "39697": {
 "h": 320,
 "name": "gacha_20230612_FF6_kakutei_top.png",
+"w": 640
+},
+"39885": {
+"h": 170,
+"name": "gacha_20250930_FF11_reprintpickup_top.png",
 "w": 640
 },
 "40839": {
@@ -460,9 +645,19 @@
 "name": "spd_20210630_bn_list_Chronicle_FF10_2.png",
 "w": 640
 },
+"41251": {
+"h": 170,
+"name": "gacha_20250901_free_top.png",
+"w": 640
+},
 "41401": {
 "h": 240,
 "name": "spd_20210331_bn_list_Chronicle_FF7.png",
+"w": 640
+},
+"41405": {
+"h": 170,
+"name": "gacha_20250901_DVexchange_top.png",
 "w": 640
 },
 "41747": {
@@ -478,6 +673,16 @@
 "43046": {
 "h": 170,
 "name": "gacha_20250630_free_top.png",
+"w": 640
+},
+"43304": {
+"h": 170,
+"name": "gacha_20221228_FFBEanniv_reprintpickup_top.png",
+"w": 640
+},
+"43486": {
+"h": 170,
+"name": "gacha_20250901_finale_exchange_top.png",
 "w": 640
 },
 "44415": {
@@ -530,6 +735,16 @@
 "name": "gacha_20250630_DVsmn_top.png",
 "w": 640
 },
+"45738": {
+"h": 170,
+"name": "gacha_20250715_free_top.png",
+"w": 640
+},
+"45804": {
+"h": 170,
+"name": "gacha_20250916_reprintevent_ticket_top.png",
+"w": 640
+},
 "45966": {
 "h": 320,
 "name": "gacha_20231110_WOTV_exchange_crown_top.png",
@@ -575,6 +790,11 @@
 "name": "gacha_20221220_seiken_exchange_crown2_top.png",
 "w": 640
 },
+"46420": {
+"h": 170,
+"name": "gacha_20250916_reprintevent_NVticket_top.png",
+"w": 640
+},
 "46433": {
 "h": 160,
 "name": "gacha_20221031_FFBE_exchange_crown1_top.png",
@@ -588,6 +808,11 @@
 "46483": {
 "h": 320,
 "name": "gacha_20230821_reprintevent_pickup_top.png",
+"w": 640
+},
+"46497": {
+"h": 170,
+"name": "gacha_20250630_nvDVsmn_top.png",
 "w": 640
 },
 "46530": {
@@ -608,6 +833,11 @@
 "46647": {
 "h": 170,
 "name": "gacha_20230320_FF7event_reprintpickup_top.png",
+"w": 640
+},
+"46668": {
+"h": 170,
+"name": "gacha_20250731_DVsmn_top.png",
 "w": 640
 },
 "46796": {
@@ -640,9 +870,24 @@
 "name": "gacha_20231010_event_ticket_top.png",
 "w": 640
 },
+"47118": {
+"h": 170,
+"name": "gacha_20250916_RtG_exchange_top.png",
+"w": 640
+},
+"47140": {
+"h": 170,
+"name": "gacha_20250930_reprintevent_ticket_top.png",
+"w": 640
+},
 "47335": {
 "h": 320,
 "name": "gacha_20230731_reprintevent_pickup_top.png",
+"w": 640
+},
+"47564": {
+"h": 170,
+"name": "gacha_20221021_FFBE_exchange_crown_top.png",
 "w": 640
 },
 "47612": {
@@ -680,6 +925,11 @@
 "name": "gacha_20210331_banner_select_top.png",
 "w": 640
 },
+"47976": {
+"h": 170,
+"name": "gacha_20250930_reprintevent_NVticket_top.png",
+"w": 640
+},
 "48075": {
 "h": 160,
 "name": "gacha_20230310_FF9_exchange_crown_top.png",
@@ -693,6 +943,16 @@
 "48096": {
 "h": 170,
 "name": "gacha_20221220_seiken_exchange_crown3_top.png",
+"w": 640
+},
+"48166": {
+"h": 170,
+"name": "gacha_20250901_FFBE_exchange_top.png",
+"w": 640
+},
+"48235": {
+"h": 170,
+"name": "gacha_20230421_FF10_exchange_crown_top.png",
 "w": 640
 },
 "48287": {
@@ -790,6 +1050,16 @@
 "name": "gacha_20220831_FF5_exchange_crown_top.png",
 "w": 640
 },
+"49182": {
+"h": 170,
+"name": "gacha_20250630_nvspecial_top.png",
+"w": 640
+},
+"49226": {
+"h": 170,
+"name": "gacha_20250901_SP_pickup_top.png",
+"w": 640
+},
 "49278": {
 "h": 320,
 "name": "gacha_20230831_FA_exchange_crown2_top.png",
@@ -825,6 +1095,11 @@
 "name": "gacha_20250630_special_NV10percent.png",
 "w": 626
 },
+"50445": {
+"h": 460,
+"name": "gacha_20250630_7stepup2_unit_01.png",
+"w": 640
+},
 "50463": {
 "h": 186,
 "name": "gacha_20250731_special_NV10percent.png",
@@ -835,10 +1110,20 @@
 "name": "gacha_20230421_exchange_crown_fragment.png",
 "w": 640
 },
+"50517": {
+"h": 170,
+"name": "gacha_20250901_nvspecial_top.png",
+"w": 640
+},
 "50562": {
 "h": 186,
 "name": "gacha_20250630_category_NVpickup.png",
 "w": 626
+},
+"50720": {
+"h": 170,
+"name": "gacha_20250630_special_top.png",
+"w": 640
 },
 "50848": {
 "h": 170,
@@ -885,6 +1170,11 @@
 "name": "gacha_20221110_FF11_exchange_crown_top.png",
 "w": 640
 },
+"51663": {
+"h": 170,
+"name": "gacha_20250715_SP_pickup_top.png",
+"w": 640
+},
 "51665": {
 "h": 170,
 "name": "gacha_20250630_exchange_02_top.png",
@@ -893,6 +1183,16 @@
 "51840": {
 "h": 170,
 "name": "gacha_20250630_event_NVkakera_exchange_top.png",
+"w": 640
+},
+"51844": {
+"h": 170,
+"name": "gacha_20250731_FFBE_pickup1_single_top.png",
+"w": 640
+},
+"51850": {
+"h": 460,
+"name": "gacha_20250630_7stepup1_ex_01.png",
 "w": 640
 },
 "51935": {
@@ -905,6 +1205,11 @@
 "name": "gacha_20221228_FFBE_event_box_reprint_top.png",
 "w": 640
 },
+"51963": {
+"h": 170,
+"name": "gacha_20250630_FFBE_pickup1_1500_top.png",
+"w": 640
+},
 "51987": {
 "h": 170,
 "name": "gacha_20250630_FFBE_pickup2_1500_top.png",
@@ -913,6 +1218,11 @@
 "52102": {
 "h": 170,
 "name": "gacha_20230930_Party_fire_top.png",
+"w": 640
+},
+"52339": {
+"h": 170,
+"name": "gacha_20250901_special_top.png",
 "w": 640
 },
 "52375": {
@@ -925,6 +1235,11 @@
 "name": "gacha_20230821_FFBE_event_box_reprint_top.png",
 "w": 640
 },
+"52743": {
+"h": 170,
+"name": "gacha_20250731_FFBE_pickup1_1500_top.png",
+"w": 640
+},
 "53145": {
 "h": 240,
 "name": "spd_20200918_bn_shingi.png",
@@ -933,6 +1248,11 @@
 "53170": {
 "h": 240,
 "name": "spd_20210319_bn_list_FF11_02.png",
+"w": 640
+},
+"53189": {
+"h": 170,
+"name": "gacha_20250731_FFBE_exchange_top.png",
 "w": 640
 },
 "53212": {
@@ -948,6 +1268,11 @@
 "53331": {
 "h": 240,
 "name": "spd_20201130_bn_list_FF5_01.png",
+"w": 640
+},
+"53347": {
+"h": 460,
+"name": "gacha_20250731_7stepup1_ex_01.png",
 "w": 640
 },
 "53348": {
@@ -970,9 +1295,24 @@
 "name": "spd_20201130_bn_list_FF5_01_last.png",
 "w": 640
 },
+"53656": {
+"h": 170,
+"name": "gacha_20250715_FFBE_raid_box_top.png",
+"w": 640
+},
+"53875": {
+"h": 460,
+"name": "gacha_20250815_7stepup4_unit_01.png",
+"w": 640
+},
 "53882": {
 "h": 240,
 "name": "spd_20201111_bn_shingi.png",
+"w": 640
+},
+"53904": {
+"h": 460,
+"name": "gacha_20250630_7stepup2_ex_01.png",
 "w": 640
 },
 "53944": {
@@ -983,6 +1323,11 @@
 "53969": {
 "h": 240,
 "name": "spd_20210531_bn_shingi.png",
+"w": 640
+},
+"53989": {
+"h": 170,
+"name": "gacha_20250731_FFBE_pickup2_1500_top.png",
 "w": 640
 },
 "54068": {
@@ -1018,6 +1363,11 @@
 "54604": {
 "h": 240,
 "name": "spd_20200831_bn_shingi.png",
+"w": 640
+},
+"54612": {
+"h": 460,
+"name": "gacha_20250731_7stepup2_ex_01.png",
 "w": 640
 },
 "54831": {
@@ -1065,9 +1415,19 @@
 "name": "gacha_20230421_FF8_event_box_reprint_top.png",
 "w": 640
 },
+"55490": {
+"h": 170,
+"name": "gacha_20250715_WOTV_pickup1_single_top.png",
+"w": 640
+},
 "55522": {
 "h": 240,
 "name": "spd_20200531_bn_shingi.png",
+"w": 640
+},
+"55579": {
+"h": 170,
+"name": "gacha_20250715_WOTV_pickup1_1500_top.png",
 "w": 640
 },
 "55594": {
@@ -1115,9 +1475,19 @@
 "name": "spd_20200630_bn_shingi.png",
 "w": 640
 },
+"55838": {
+"h": 170,
+"name": "gacha_20250715_NVkakera50_exchange_top.png",
+"w": 640
+},
 "55869": {
 "h": 240,
 "name": "spd_20210129_bn_list_FF9_03.png",
+"w": 640
+},
+"55899": {
+"h": 460,
+"name": "gacha_20250815_7stepup1_ex_01.png",
 "w": 640
 },
 "55957": {
@@ -1200,6 +1570,16 @@
 "name": "spd_20230519_bn_list_dai_weapon.png",
 "w": 640
 },
+"56670": {
+"h": 460,
+"name": "gacha_20250815_7stepup2_ex_01.png",
+"w": 640
+},
+"56679": {
+"h": 170,
+"name": "gacha_20250715_FFBE_reprint_exchange_top.png",
+"w": 640
+},
 "56691": {
 "h": 240,
 "name": "spd_20201030_bn_list_LRFF13_01.png",
@@ -1210,6 +1590,11 @@
 "name": "spd_20200930_bn_shingi.png",
 "w": 640
 },
+"56753": {
+"h": 170,
+"name": "gacha_20250715_WOTV_pickup2_single_top.png",
+"w": 640
+},
 "56766": {
 "h": 240,
 "name": "spd_20230620_bn_list_FF4_01.png",
@@ -1218,6 +1603,11 @@
 "56776": {
 "h": 240,
 "name": "spd_20210810_bn_list_FF5_02.png",
+"w": 640
+},
+"56855": {
+"h": 170,
+"name": "gacha_20250715_WOTV_pickup2_1500_top.png",
 "w": 640
 },
 "56902": {
@@ -1385,6 +1775,11 @@
 "name": "spd_20240219_bn_list_evolve_ROTO.png",
 "w": 640
 },
+"58049": {
+"h": 170,
+"name": "gacha_20250715_WOTV_exchange_top.png",
+"w": 640
+},
 "58101": {
 "h": 186,
 "name": "gacha_20250731_NVticket.png",
@@ -1393,6 +1788,11 @@
 "58117": {
 "h": 240,
 "name": "spd_20250220_bn_list_xeno_01.png",
+"w": 640
+},
+"58157": {
+"h": 170,
+"name": "gacha_20250715_FFBE_pickup_single_top.png",
 "w": 640
 },
 "58182": {
@@ -1443,6 +1843,11 @@
 "58377": {
 "h": 240,
 "name": "spd_20211029_bn_list_FF8_01.png",
+"w": 640
+},
+"58381": {
+"h": 460,
+"name": "gacha_20250715_7stepup1_ex_01.png",
 "w": 640
 },
 "58392": {
@@ -1555,6 +1960,11 @@
 "name": "spd_20221120_bn_list_ROTO_01.png",
 "w": 640
 },
+"58887": {
+"h": 170,
+"name": "gacha_20250715_FFBE_pickup_1500_top.png",
+"w": 640
+},
 "58888": {
 "h": 240,
 "name": "spd_20231220_bn_list_FF10_01.png",
@@ -1573,6 +1983,11 @@
 "59010": {
 "h": 240,
 "name": "spd_20220909_bn_list_FF5_crown_last.png",
+"w": 640
+},
+"59019": {
+"h": 170,
+"name": "gacha_20250916_RtG_NVkakera_exchange_top.png",
 "w": 640
 },
 "59038": {
@@ -1623,6 +2038,11 @@
 "59355": {
 "h": 240,
 "name": "spd_20201228_bn_list_FF15_02.png",
+"w": 640
+},
+"59371": {
+"h": 170,
+"name": "gacha_20250731_FFBE_event_box_top.png",
 "w": 640
 },
 "59393": {
@@ -1820,6 +2240,11 @@
 "name": "spd_20220810_bn_list_FF7_crown.png",
 "w": 640
 },
+"60272": {
+"h": 460,
+"name": "gacha_20250815_7stepup4_ex_01.png",
+"w": 640
+},
 "60276": {
 "h": 240,
 "name": "spd_20220831_bn_list_FF5_crown_last.png",
@@ -1900,6 +2325,11 @@
 "name": "spd_20220822_bn_list_FFBE_genko_last.png",
 "w": 640
 },
+"60724": {
+"h": 170,
+"name": "gacha_20250715_FFBE_exchange_top.png",
+"w": 640
+},
 "60767": {
 "h": 240,
 "name": "spd_20221120_bn_list_ROTO_weapon1.png",
@@ -1973,6 +2403,11 @@
 "61267": {
 "h": 240,
 "name": "spd_20240620_bn_list_SO2_weapon.png",
+"w": 640
+},
+"61279": {
+"h": 460,
+"name": "gacha_20250715_7stepup2_ex_01.png",
 "w": 640
 },
 "61286": {
@@ -2208,6 +2643,11 @@
 "62472": {
 "h": 240,
 "name": "spd_20240610_bn_list_FF6_01.png",
+"w": 640
+},
+"62478": {
+"h": 460,
+"name": "gacha_20250715_7stepup3_unit_01.png",
 "w": 640
 },
 "62482": {
@@ -2620,6 +3060,11 @@
 "name": "spd_20220810_bn_list_FF7_01.png",
 "w": 640
 },
+"64216": {
+"h": 460,
+"name": "gacha_20250715_7stepup3_ex_01.png",
+"w": 640
+},
 "64281": {
 "h": 240,
 "name": "spd_20230831_bn_list_FA_crown.png",
@@ -3015,6 +3460,11 @@
 "name": "spd_20220930_bn_list_FFBE_02_last.png",
 "w": 640
 },
+"66224": {
+"h": 186,
+"name": "gacha_20250630_FFBE_pickup1_01.png",
+"w": 626
+},
 "66243": {
 "h": 240,
 "name": "spd_20230831_bn_list_FA_crown2.png",
@@ -3233,6 +3683,11 @@
 "67130": {
 "h": 240,
 "name": "spd_20221130_bn_list_FF7_Reno_vison_last.png",
+"w": 640
+},
+"67133": {
+"h": 460,
+"name": "gacha_20250715_7stepup1_unit_01.png",
 "w": 640
 },
 "67139": {
@@ -4305,6 +4760,11 @@
 "name": "spd_20230511_bn_list_FF_tansaku.png",
 "w": 640
 },
+"72562": {
+"h": 392,
+"name": "gacha_20250930_FF11_event_box_reprint_04.png",
+"w": 640
+},
 "72626": {
 "h": 240,
 "name": "spd_20240819_bn_list_FFBE_01.png",
@@ -4358,6 +4818,11 @@
 "73041": {
 "h": 240,
 "name": "spd_bn_list_00012.png",
+"w": 640
+},
+"73072": {
+"h": 460,
+"name": "gacha_20250715_7stepup3_od_01.png",
 "w": 640
 },
 "73116": {
@@ -4473,6 +4938,11 @@
 "74192": {
 "h": 240,
 "name": "spd_20200511_bn_list_FF7_02.png",
+"w": 640
+},
+"74219": {
+"h": 460,
+"name": "gacha_20250630_7stepup1_unit_01.png",
 "w": 640
 },
 "74241": {
@@ -4765,6 +5235,11 @@
 "name": "spd_20240419_bn_list_FF16.png",
 "w": 640
 },
+"78564": {
+"h": 460,
+"name": "gacha_20250731_7stepup1_unit_01.png",
+"w": 640
+},
 "78568": {
 "h": 240,
 "name": "spd_20220428_bn_list_FF10-2_chara.png",
@@ -4800,6 +5275,11 @@
 "name": "gacha_20250630_coin_top.png",
 "w": 640
 },
+"79150": {
+"h": 286,
+"name": "gacha_20250630_monthly_summon_01.png",
+"w": 640
+},
 "79485": {
 "h": 240,
 "name": "spd_20210219_bn_list_seiken3_last.png",
@@ -4828,6 +5308,11 @@
 "80129": {
 "h": 240,
 "name": "spd_20201111_bn_list_FFBE_01.png",
+"w": 640
+},
+"80151": {
+"h": 286,
+"name": "gacha_20250731_monthly_summon_01.png",
 "w": 640
 },
 "80192": {
@@ -4865,6 +5350,31 @@
 "name": "spd_20210219_bn_list_seiken3.png",
 "w": 640
 },
+"80913": {
+"h": 460,
+"name": "gacha_20250630_7stepup1_od_01.png",
+"w": 640
+},
+"81078": {
+"h": 392,
+"name": "gacha_20250731_nvDVsmn.png",
+"w": 640
+},
+"81154": {
+"h": 460,
+"name": "gacha_20250815_7stepup1_od_01.png",
+"w": 640
+},
+"81259": {
+"h": 460,
+"name": "gacha_20250630_7stepup2_od_01.png",
+"w": 640
+},
+"81434": {
+"h": 460,
+"name": "gacha_20250815_7stepup2_od_01.png",
+"w": 640
+},
 "81554": {
 "h": 320,
 "name": "gacha_20250319_NVticket_top.png",
@@ -4888,6 +5398,11 @@
 "81909": {
 "h": 392,
 "name": "gacha_20250630_DVsmn.png",
+"w": 640
+},
+"81932": {
+"h": 460,
+"name": "gacha_20250731_7stepup1_od_01.png",
 "w": 640
 },
 "81977": {
@@ -4915,9 +5430,24 @@
 "name": "gacha_20201216_stepup_FFBE_top.png",
 "w": 640
 },
+"82494": {
+"h": 392,
+"name": "gacha_20250731_DVsmn.png",
+"w": 640
+},
 "82549": {
 "h": 320,
 "name": "gacha_20250731_coin_top.png",
+"w": 640
+},
+"82590": {
+"h": 286,
+"name": "gacha_20250715_allNVplus_11ren_01.png",
+"w": 640
+},
+"82612": {
+"h": 460,
+"name": "gacha_20250731_7stepup2_unit_01.png",
 "w": 640
 },
 "82671": {
@@ -4930,6 +5460,16 @@
 "name": "gacha_20250421_NVticket_top.png",
 "w": 640
 },
+"82855": {
+"h": 460,
+"name": "gacha_20250815_7stepup4_od_01.png",
+"w": 640
+},
+"82882": {
+"h": 392,
+"name": "gacha_20250630_nvDVsmn.png",
+"w": 640
+},
 "82900": {
 "h": 240,
 "name": "spd_20220420_bn_list_FF10.png",
@@ -4938,6 +5478,11 @@
 "82934": {
 "h": 240,
 "name": "spd_20220729_bn_list_FF7_vw.png",
+"w": 640
+},
+"82948": {
+"h": 460,
+"name": "gacha_20250715_7stepup1_od_01.png",
 "w": 640
 },
 "83016": {
@@ -4965,6 +5510,11 @@
 "name": "spd_2024_bn_list_kyukyoku.png",
 "w": 640
 },
+"83280": {
+"h": 286,
+"name": "gacha_20250630_allNVplus_11ren_01.png",
+"w": 640
+},
 "83281": {
 "h": 240,
 "name": "spd_20220930_bn_list_masyou-4_last.png",
@@ -4973,6 +5523,21 @@
 "83313": {
 "h": 240,
 "name": "spd_20240411_bn_list_rengoku.png",
+"w": 640
+},
+"83355": {
+"h": 286,
+"name": "gacha_20250815_allNVplus_11ren_01.png",
+"w": 640
+},
+"83409": {
+"h": 286,
+"name": "gacha_20250815_allNV_OD_NVplus_11ren_01.png",
+"w": 640
+},
+"83545": {
+"h": 460,
+"name": "gacha_20250715_7stepup2_od_01.png",
 "w": 640
 },
 "83615": {
@@ -4988,6 +5553,16 @@
 "83918": {
 "h": 240,
 "name": "spd_2023_bn_list_hametu.png",
+"w": 640
+},
+"84237": {
+"h": 460,
+"name": "gacha_20250815_7stepup1_unit_01.png",
+"w": 640
+},
+"84603": {
+"h": 392,
+"name": "gacha_20250930_FF11_event_box_reprint_02.png",
 "w": 640
 },
 "84967": {
@@ -5030,6 +5605,16 @@
 "name": "spd_20220930_bn_list_masyou-3.png",
 "w": 640
 },
+"85540": {
+"h": 460,
+"name": "gacha_20250731_7stepup2_od_01.png",
+"w": 640
+},
+"85635": {
+"h": 392,
+"name": "gacha_20250715_eomsp_summon.png",
+"w": 640
+},
 "85698": {
 "h": 240,
 "name": "spd_20220930_bn_list_masyou-4.png",
@@ -5048,6 +5633,16 @@
 "86020": {
 "h": 320,
 "name": "gacha_20250630_allNVplus_11ren_top.png",
+"w": 640
+},
+"86080": {
+"h": 286,
+"name": "gacha_20250731_allNV_NVplus1_11ren_01.png",
+"w": 640
+},
+"86205": {
+"h": 392,
+"name": "gacha_20250930_FF11_event_box_reprint_03.png",
 "w": 640
 },
 "86264": {
@@ -5070,6 +5665,11 @@
 "name": "gacha_20250630_allNV_NVplus1_11ren_top.png",
 "w": 640
 },
+"86641": {
+"h": 286,
+"name": "gacha_20250715_allNV_OD_NVplus_11ren_01.png",
+"w": 640
+},
 "86717": {
 "h": 240,
 "name": "spd_20210930_bn_list_sairin-5.png",
@@ -5090,9 +5690,24 @@
 "name": "spd_20181211_bn_list_SBF_04.png",
 "w": 640
 },
+"87264": {
+"h": 286,
+"name": "gacha_20250815_allNV_NVplus1_11ren_01.png",
+"w": 640
+},
 "87318": {
 "h": 320,
 "name": "gacha_20250715_stepup_NV20_top.png",
+"w": 640
+},
+"87575": {
+"h": 286,
+"name": "gacha_20250630_allNV_NVplus1_11ren_01.png",
+"w": 640
+},
+"87719": {
+"h": 286,
+"name": "gacha_20250630_allNV_FFBE_NVplus_11ren_01.png",
 "w": 640
 },
 "87775": {
@@ -5110,9 +5725,19 @@
 "name": "gacha_20250815_allNV_NVplus1_11ren_top.png",
 "w": 640
 },
+"87960": {
+"h": 286,
+"name": "gacha_20250630_allNV_BS_NVplus_11ren_01.png",
+"w": 640
+},
 "88006": {
 "h": 240,
 "name": "spd_bn_list_00004.png",
+"w": 640
+},
+"88035": {
+"h": 286,
+"name": "gacha_20250731_allNV_BS_NVplus_11ren_01.png",
 "w": 640
 },
 "88262": {
@@ -5120,15 +5745,30 @@
 "name": "gacha_20250731_stepup_NV8_top.png",
 "w": 640
 },
+"88551": {
+"h": 286,
+"name": "gacha_20250630_allNV_LS_NVplus_11ren_01.png",
+"w": 640
+},
 "88586": {
 "h": 320,
 "name": "gacha_20250715_allNVplus_11ren_top.png",
+"w": 640
+},
+"88697": {
+"h": 286,
+"name": "gacha_20250815_allNV_2025_NVplus_11ren_01.png",
 "w": 640
 },
 "88711": {
 "h": 286,
 "name": "gacha_20250930_allNVplus_11ren.png",
 "w": 626
+},
+"88845": {
+"h": 286,
+"name": "gacha_20250731_allNV_LS_NVplus_11ren_01.png",
+"w": 640
 },
 "88893": {
 "h": 320,
@@ -5175,6 +5815,16 @@
 "name": "gacha_20201216_ULTIMATE_premium_top.png",
 "w": 640
 },
+"90545": {
+"h": 392,
+"name": "gacha_20250731_nvspecial.png",
+"w": 640
+},
+"90631": {
+"h": 392,
+"name": "gacha_20250630_nvspecial.png",
+"w": 640
+},
 "90647": {
 "h": 240,
 "name": "spd_20181211_bn_list_SBF_07.png",
@@ -5188,6 +5838,11 @@
 "90941": {
 "h": 320,
 "name": "gacha_20250930_allNVplus_11ren_top.png",
+"w": 640
+},
+"91016": {
+"h": 286,
+"name": "gacha_20250815_FFBE_pickup1_1500_01.png",
 "w": 640
 },
 "91204": {
@@ -5205,9 +5860,19 @@
 "name": "gacha_20250630_allNV_FFBE_NVplus_11ren_top.png",
 "w": 640
 },
+"91822": {
+"h": 286,
+"name": "gacha_20250715_allNV_2025_NVplus_11ren_01.png",
+"w": 640
+},
 "91857": {
 "h": 320,
 "name": "gacha_20240719_NVticket_WOTV_top.png",
+"w": 640
+},
+"92261": {
+"h": 392,
+"name": "gacha_20250715_coin.png",
 "w": 640
 },
 "92300": {
@@ -5225,6 +5890,11 @@
 "name": "gacha_20250630_FFBE_pickup1_top.png",
 "w": 640
 },
+"92557": {
+"h": 286,
+"name": "gacha_20250815_FFBE_pickup3_1500_01.png",
+"w": 640
+},
 "92709": {
 "h": 392,
 "name": "gacha_20230421_FF8_event_box_reprint_02.png",
@@ -5240,9 +5910,39 @@
 "name": "gacha_20230421_FF8_event_box_reprint_03.png",
 "w": 640
 },
+"93658": {
+"h": 286,
+"name": "gacha_20250731_FFBE_pickup2_1500_01.png",
+"w": 640
+},
+"93672": {
+"h": 286,
+"name": "gacha_20250630_FFBE_pickup1_1500_01.png",
+"w": 640
+},
+"93720": {
+"h": 286,
+"name": "gacha_20250731_FFBE_pickup1_1500_01.png",
+"w": 640
+},
+"93731": {
+"h": 320,
+"name": "gacha_20250630_7stepup2_top.png",
+"w": 640
+},
 "94022": {
 "h": 320,
 "name": "gacha_20250916_allNV_BS_NVplus_11ren_top.png",
+"w": 640
+},
+"94085": {
+"h": 392,
+"name": "gacha_20250731_special.png",
+"w": 640
+},
+"94283": {
+"h": 392,
+"name": "gacha_20250630_special.png",
 "w": 640
 },
 "94608": {
@@ -5253,6 +5953,16 @@
 "94928": {
 "h": 392,
 "name": "gacha_20230320_CCFF7R_event_box_reprint_02.png",
+"w": 640
+},
+"94940": {
+"h": 286,
+"name": "gacha_20250815_FF5_pickup_1500_01.png",
+"w": 640
+},
+"95462": {
+"h": 392,
+"name": "gacha_20250916_FF15_event_box_reprint_02.png",
 "w": 640
 },
 "95480": {
@@ -5270,14 +5980,39 @@
 "name": "gacha_20230320_CCFF7R_event_box_reprint_03.png",
 "w": 640
 },
+"95971": {
+"h": 286,
+"name": "gacha_20250630_FFBE_pickup2_1500_01.png",
+"w": 640
+},
 "96127": {
 "h": 320,
 "name": "gacha_20250731_allNV_NVplus1_22ren_top.png",
 "w": 640
 },
+"96176": {
+"h": 392,
+"name": "gacha_20250901_nvspecial.png",
+"w": 640
+},
+"96355": {
+"h": 286,
+"name": "gacha_20250715_allNV_NV5_11ren_01.png",
+"w": 640
+},
+"97201": {
+"h": 286,
+"name": "gacha_20250815_allNV_NV3_11ren_01.png",
+"w": 640
+},
 "97501": {
 "h": 320,
 "name": "gacha_20250815_7stepup1_top.png",
+"w": 640
+},
+"97648": {
+"h": 392,
+"name": "gacha_20250916_FF12_raid_box_reprint_02.png",
 "w": 640
 },
 "97741": {
@@ -5290,9 +6025,24 @@
 "name": "gacha_20250815_FFBE_pickup3_top.png",
 "w": 640
 },
+"97971": {
+"h": 392,
+"name": "gacha_20250916_coin.png",
+"w": 640
+},
 "98150": {
 "h": 392,
 "name": "gacha_20230421_FF8_event_box_reprint_04.png",
+"w": 640
+},
+"98456": {
+"h": 392,
+"name": "gacha_20250916_FF15_event_box_reprint_03.png",
+"w": 640
+},
+"98689": {
+"h": 392,
+"name": "gacha_20250901_special.png",
 "w": 640
 },
 "98773": {
@@ -5387,6 +6137,11 @@
 "src": "global_same_name",
 "w": 640
 },
+"gacha_20221021_FFBE_exchange_crown_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
 "gacha_20221031_FFBE_exchange_crown1_top.png": {
 "h": 160,
 "src": "global_same_name",
@@ -5461,6 +6216,11 @@
 "h": 186,
 "src": "gacha_2tier_full",
 "w": 626
+},
+"gacha_20221228_FFBEanniv_reprintpickup_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
 },
 "gacha_20230111_FF8_exchange_crown_top.png": {
 "h": 160,
@@ -5543,6 +6303,11 @@
 "w": 640
 },
 "gacha_20230320_WOTV_exchange_crown_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20230421_FF10_exchange_crown_top.png": {
 "h": 170,
 "src": "jp_discord_exif",
 "w": 640
@@ -5932,9 +6697,24 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250630_7stepup1_ex_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250630_7stepup1_od_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250630_7stepup1_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250630_7stepup1_unit_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250630_7stepup2_01.png": {
@@ -5945,6 +6725,26 @@
 "gacha_20250630_7stepup2_bg.png": {
 "h": 1280,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250630_7stepup2_ex_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250630_7stepup2_od_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250630_7stepup2_top.png": {
+"h": 320,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250630_7stepup2_unit_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250630_DVsmn.png": {
@@ -5987,6 +6787,21 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250630_FFBE_pickup1_01.png": {
+"h": 186,
+"src": "jp_discord_exif",
+"w": 626
+},
+"gacha_20250630_FFBE_pickup1_1500_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250630_FFBE_pickup1_1500_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250630_FFBE_pickup1_single.png": {
 "h": 186,
 "src": "gacha_2tier_full",
@@ -6000,6 +6815,11 @@
 "gacha_20250630_FFBE_pickup1_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250630_FFBE_pickup2_1500_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250630_FFBE_pickup2_1500_top.png": {
@@ -6017,6 +6837,11 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250630_FFBE_pickup2_top.png": {
+"h": 320,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250630_NVticket.png": {
 "h": 186,
 "src": "gacha_2tier_full",
@@ -6027,9 +6852,19 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250630_allNV_BS_NVplus_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250630_allNV_BS_NVplus_11ren_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250630_allNV_FFBE_NVplus_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250630_allNV_FFBE_NVplus_11ren_top.png": {
@@ -6037,14 +6872,29 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250630_allNV_LS_NVplus_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250630_allNV_LS_NVplus_11ren_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250630_allNV_NVplus1_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250630_allNV_NVplus1_11ren_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250630_allNVplus_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250630_allNVplus_11ren_top.png": {
@@ -6112,9 +6962,39 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250630_monthly_summon_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250630_monthly_summon_top.png": {
 "h": 170,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250630_nvDVsmn.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250630_nvDVsmn_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250630_nvspecial.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250630_nvspecial_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250630_special.png": {
+"h": 392,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250630_special_NV10percent.png": {
@@ -6127,9 +7007,29 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250630_special_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250630_stepup_NV8_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250715_7stepup1_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_7stepup1_ex_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_7stepup1_od_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250715_7stepup1_top.png": {
@@ -6137,9 +7037,44 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250715_7stepup1_unit_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_7stepup2_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_7stepup2_ex_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_7stepup2_od_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250715_7stepup2_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250715_7stepup3_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_7stepup3_ex_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_7stepup3_od_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250715_7stepup3_top.png": {
@@ -6147,19 +7082,74 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250715_7stepup3_unit_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_FFBE_exchange_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_FFBE_pickup_1500_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_FFBE_pickup_1500_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250715_FFBE_pickup_single.png": {
 "h": 186,
 "src": "gacha_2tier_full",
 "w": 626
+},
+"gacha_20250715_FFBE_pickup_single_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
 },
 "gacha_20250715_FFBE_pickup_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250715_FFBE_raid_box_01.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_FFBE_raid_box_02.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_FFBE_raid_box_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_FFBE_reprint_exchange_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_NV5_30ren_reprint.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250715_NV5_30ren_reprint_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250715_NVkakera50_exchange_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250715_NVticket.png": {
@@ -6187,14 +7177,49 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250715_SP_pickup_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_WOTV_exchange_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_WOTV_pickup1_1500_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_WOTV_pickup1_1500_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250715_WOTV_pickup1_single.png": {
 "h": 186,
 "src": "gacha_2tier_full",
 "w": 626
 },
+"gacha_20250715_WOTV_pickup1_single_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250715_WOTV_pickup1_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250715_WOTV_pickup2_1500_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_WOTV_pickup2_1500_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250715_WOTV_pickup2_single.png": {
@@ -6202,14 +7227,29 @@
 "src": "gacha_2tier_full",
 "w": 626
 },
+"gacha_20250715_WOTV_pickup2_single_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250715_WOTV_pickup2_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250715_allNV_2025_NVplus_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250715_allNV_2025_NVplus_11ren_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250715_allNV_NV5_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250715_allNV_NV5_11ren_top.png": {
@@ -6227,9 +7267,19 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250715_allNV_OD_NVplus_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250715_allNV_OD_NVplus_11ren_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250715_allNVplus_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250715_allNVplus_11ren_top.png": {
@@ -6247,15 +7297,35 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250715_coin.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250715_coin_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250715_eomsp_summon.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250715_eomsp_summon_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250715_free.png": {
 "h": 186,
 "src": "gacha_2tier_full",
 "w": 626
+},
+"gacha_20250715_free_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
 },
 "gacha_20250715_stepup_NV20_01.png": {
 "h": 246,
@@ -6267,9 +7337,44 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250731_7stepup1_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_7stepup1_ex_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_7stepup1_od_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250731_7stepup1_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250731_7stepup1_unit_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_7stepup2_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_7stepup2_ex_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_7stepup2_od_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250731_7stepup2_top.png": {
@@ -6277,14 +7382,84 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250731_7stepup2_unit_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_DVsmn.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_DVsmn_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_FFBE_event_box_01.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_FFBE_event_box_02.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_FFBE_event_box_03.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_FFBE_event_box_04.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_FFBE_event_box_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_FFBE_exchange_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_FFBE_pickup1_1500_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_FFBE_pickup1_1500_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250731_FFBE_pickup1_single.png": {
 "h": 186,
 "src": "gacha_2tier_full",
 "w": 626
 },
+"gacha_20250731_FFBE_pickup1_single_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250731_FFBE_pickup1_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250731_FFBE_pickup2_1500_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_FFBE_pickup2_1500_top.png": {
+"h": 170,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250731_FFBE_pickup2_single.png": {
@@ -6327,14 +7502,29 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250731_allNV_BS_NVplus_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250731_allNV_BS_NVplus_11ren_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250731_allNV_LS_NVplus_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250731_allNV_LS_NVplus_11ren_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250731_allNV_NVplus1_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250731_allNV_NVplus1_11ren_top.png": {
@@ -6362,6 +7552,11 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250731_coin.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250731_coin_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
@@ -6382,6 +7577,26 @@
 "src": "gacha_2tier_full",
 "w": 626
 },
+"gacha_20250731_monthly_summon_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_nvDVsmn.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_nvspecial.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250731_special.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250731_special_NV10percent.png": {
 "h": 186,
 "src": "gacha_2tier_full",
@@ -6397,14 +7612,69 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250815_7stepup1_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_7stepup1_ex_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_7stepup1_od_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250815_7stepup1_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250815_7stepup1_unit_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_7stepup2_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_7stepup2_ex_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_7stepup2_od_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_7stepup4_ex_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_7stepup4_od_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250815_7stepup4_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250815_7stepup4_unit_01.png": {
+"h": 460,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_FF5_pickup_1500_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250815_FF5_pickup_single.png": {
@@ -6417,6 +7687,36 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250815_FFBE_event_box_reprint_01.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_FFBE_event_box_reprint_02.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_FFBE_event_box_reprint_03.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_FFBE_event_box_reprint_04.png": {
+"h": 392,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_FFBE_pickup1_1500_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_FFBE_pickup3_1500_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250815_FFBE_pickup3_single.png": {
 "h": 186,
 "src": "gacha_2tier_full",
@@ -6427,9 +7727,24 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250815_allNV_2025_NVplus_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250815_allNV_2025_NVplus_11ren_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250815_allNV_NV3_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
+"gacha_20250815_allNV_NVplus1_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250815_allNV_NVplus1_11ren_top.png": {
@@ -6437,9 +7752,19 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250815_allNV_OD_NVplus_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
+"w": 640
+},
 "gacha_20250815_allNV_OD_NVplus_11ren_top.png": {
 "h": 320,
 "src": "gacha_2tier_full",
+"w": 640
+},
+"gacha_20250815_allNVplus_11ren_01.png": {
+"h": 286,
+"src": "jp_discord_exif",
 "w": 640
 },
 "gacha_20250815_allNVplus_11ren_top.png": {
@@ -6467,6 +7792,16 @@
 "src": "gacha_2tier_full",
 "w": 640
 },
+"gacha_20250901_DVexchange_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250901_FFBE_exchange_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
 "gacha_20250901_SP_pickup.png": {
 "h": 186,
 "src": "jp_discord_exact",
@@ -6482,6 +7817,11 @@
 "src": "jp_discord_exact",
 "w": 640
 },
+"gacha_20250901_SP_pickup_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
 "gacha_20250901_allNV_11ren.png": {
 "h": 286,
 "src": "gacha_2tier_full",
@@ -6492,10 +7832,95 @@
 "src": "jp_discord_exact",
 "w": 640
 },
+"gacha_20250901_finale_exchange_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
 "gacha_20250901_free.png": {
 "h": 186,
 "src": "jp_discord_exact",
 "w": 626
+},
+"gacha_20250901_free_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250901_nvspecial.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250901_nvspecial_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250901_special.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250901_special_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_FF12_raid_box_reprint_01.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_FF12_raid_box_reprint_02.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_FF12_raid_box_reprint_03.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_FF12_raid_box_reprint_04.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_FF15_event_box_reprint_01.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_FF15_event_box_reprint_02.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_FF15_event_box_reprint_03.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_FF15_event_box_reprint_04.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_FF15_event_box_reprint_05.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_RtG_NVkakera_exchange_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_RtG_exchange_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
 },
 "gacha_20250916_allNV_BS_NVplus_11ren.png": {
 "h": 286,
@@ -6504,6 +7929,11 @@
 },
 "gacha_20250916_allNV_BS_NVplus_11ren_top.png": {
 "h": 320,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250916_coin.png": {
+"h": 392,
 "src": "jp_discord_exact",
 "w": 640
 },
@@ -6517,15 +7947,75 @@
 "src": "jp_discord_exact",
 "w": 626
 },
+"gacha_20250916_reprintevent_NVticket_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
 "gacha_20250916_reprintevent_ticket.png": {
 "h": 186,
 "src": "jp_discord_exact",
 "w": 626
 },
+"gacha_20250916_reprintevent_ticket_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250930_FF11_event_box_reprint_01.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250930_FF11_event_box_reprint_02.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250930_FF11_event_box_reprint_03.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250930_FF11_event_box_reprint_04.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250930_FF11_event_box_reprint_05.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
 "gacha_20250930_FF11_reprintpickup.png": {
 "h": 186,
 "src": "gacha_2tier_full",
 "w": 626
+},
+"gacha_20250930_FF11_reprintpickup_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250930_FF7_event_box_reprint_01.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250930_FF7_event_box_reprint_02.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250930_FF7_event_box_reprint_03.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
+},
+"gacha_20250930_FF7_event_box_reprint_04.png": {
+"h": 392,
+"src": "jp_discord_exact",
+"w": 640
 },
 "gacha_20250930_allNVplus_11ren.png": {
 "h": 286,
@@ -6542,10 +8032,20 @@
 "src": "gacha_2tier_full",
 "w": 626
 },
+"gacha_20250930_reprintevent_NVticket_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
+},
 "gacha_20250930_reprintevent_ticket.png": {
 "h": 186,
 "src": "gacha_2tier_full",
 "w": 626
+},
+"gacha_20250930_reprintevent_ticket_top.png": {
+"h": 170,
+"src": "jp_discord_exact",
+"w": 640
 },
 "spd_20161021_bn_list_ffbe.png": {
 "h": 240,

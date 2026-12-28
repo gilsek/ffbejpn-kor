@@ -286,6 +286,7 @@ done:
 }
 
 void uiovr_uiko_reset(void) {
+  extern void exvkr_offline_access_cache_clear(void);
   pthread_mutex_lock(&g_uiko_lock);
   g_ucache = NULL;
   g_ucache_n = g_ucache_cap = 0;
@@ -295,6 +296,7 @@ void uiovr_uiko_reset(void) {
   g_pend_n = 0;
   g_amb_n = 0;
   pthread_mutex_unlock(&g_uiko_lock);
+  exvkr_offline_access_cache_clear();
   EXVKR_LOG("UIKO reset on data install");
 }
 

@@ -18,7 +18,7 @@ DEX_TO_SMALI = ROOT / 'build/android_runtime/tools/DexToSmali.java'
 RUNTIME_CLASSES = ('DataUpdates.java', 'CowCpkSeed.java', 'DataPack.java', 'PackOrder.java',
                    'DataDownloadActivity.java', 'DataDownloadService.java',
                    'UpdateProvider.java', 'AccountManagerActivity.java', 'RestartActivity.java')
-RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 267, '0.2.9-hotfix1'
+RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 268, '0.2.9.1'
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deploy_jp_frida as FRIDA  # noqa: E402
@@ -144,7 +144,7 @@ def merge_runtime(work, release=False):
             for path in local.glob(pattern):
                 path.unlink()
     shutil.copytree(GL_DEC / 'assets/chaquopy', work / 'assets/chaquopy', dirs_exist_ok=True)
-    patch_engine(work / 'assets/chaquopy/app.imy')
+    patch_engine(work / 'assets/chaquopy/app.imy', release=release)
 
 
 def install_runtime(work, manifest_url=None, assets_prefix=None, require_installed=True):
@@ -337,101 +337,87 @@ JP_TUTORIAL = r'''
     if not any(k == 'season5' for k, _ in _ga.GROUPS):
         _ga.GROUPS = tuple(g for g in _ga.GROUPS if g[0] != 'collaborations') + (('season5', 'Season 5'),) + \
             tuple(g for g in _ga.GROUPS if g[0] == 'collaborations')
-    # Global banner art map / dims / area CPK map / rm areas (content-verified atomic sync on boot).
-    import os as _os, ffbe_config as _cfg
+    # Global banner art map / dims / area CPK map / rm areas (stat-stamp cached atomic sync on boot).
+    import os as _os, json as _json, ffbe_config as _cfg
+    _sync_stamp_path = str(root / 'jp_tutorial_sync.stamp.json')
+    try:
+        with open(_sync_stamp_path, 'r', encoding='utf-8') as _stf:
+            _sync_stamp = _json.load(_stf)
+        if not isinstance(_sync_stamp, dict):
+            _sync_stamp = {}
+    except (OSError, ValueError):
+        _sync_stamp = {}
+    _sync_dirty = [False]
+
+    def _jp_sync_stat(_path):
+        _st = _os.stat(_path)
+        _sig = [_st.st_size, _st.st_mtime_ns, _st.st_ctime_ns, _st.st_dev, _st.st_ino]
+        # Android ctime tracks writes even when mtime is restored. On Windows
+        # ctime is creation time and cannot detect an in-place edit.
+        if _os.name == 'nt':
+            import hashlib as _hashlib
+            with open(_path, 'rb') as _fh:
+                _sig.append(_hashlib.sha256(_fh.read()).hexdigest())
+        return _sig
+
+    def _jp_sync_one(_src, _dst, _key, _label):
+        if not _os.path.isfile(_src):
+            return
+        _src_sig = _jp_sync_stat(_src)
+        _dst_sig = _jp_sync_stat(_dst) if _os.path.isfile(_dst) else None
+        if _dst_sig and _sync_stamp.get(_key) == [_src_sig, _dst_sig]:
+            return
+        with open(_src, 'rb') as _fh:
+            _data = _fh.read()
+        _need = True
+        if _dst_sig and _dst_sig[0] == len(_data):
+            with open(_dst, 'rb') as _fh:
+                _need = _fh.read() != _data
+        if _need:
+            _os.makedirs(_os.path.dirname(_dst), exist_ok=True)
+            _tmp = _dst + '.tmp'
+            try:
+                with open(_tmp, 'wb') as _fh:
+                    _fh.write(_data)
+                _os.replace(_tmp, _dst)
+            finally:
+                try:
+                    _os.remove(_tmp)
+                except OSError:
+                    pass
+            _dst_sig = _jp_sync_stat(_dst)
+            print('JP: ' + _label + ' -> ' + _dst, flush=True)
+        _sync_stamp[_key] = [_src_sig, _dst_sig]
+        _sync_dirty[0] = True
+
     for _fname, _label in (
         ('jp_banner_art.json', 'banner art map'),
         ('jp_art_dims.json', 'banner art dims'),
         ('area_resource_cpk.json', 'area resource cpk map'),
         ('jp_rm_areas.json', 'rm area list'),
     ):
-        _src = _os.path.join(_cfg.HERE, _fname)
-        _dst = str(root / _fname)
-        if _os.path.isfile(_src):
-            with open(_src, 'rb') as _sf:
-                _sdata = _sf.read()
-            _need = True
-            if _os.path.isfile(_dst) and _os.path.getsize(_dst) == len(_sdata):
-                with open(_dst, 'rb') as _df:
-                    _need = (_df.read() != _sdata)
-            if _need:
-                _tmp = _dst + '.tmp'
-                with open(_tmp, 'wb') as _tf:
-                    _tf.write(_sdata)
-                _os.replace(_tmp, _dst)
-                print('JP: ' + _label + ' -> ' + _dst, flush=True)
+        _jp_sync_one(_os.path.join(_cfg.HERE, _fname), str(root / _fname), 'root:' + _fname, _label)
     _banner_dir = root / 'data' / 'static' / 'client' / 'files' / 'ko' / 'vortex_banner'
     _banner_restore = _os.path.join(_cfg.HERE, 'banner_restore')
     for _fname in sorted(_os.listdir(_banner_restore)) if _os.path.isdir(_banner_restore) else ():
         if not _fname.endswith('.png'):
             continue
-        _src = _os.path.join(_banner_restore, _fname)
-        _dst = str(_banner_dir / _fname)
-        if not _os.path.isfile(_src):
-            continue
-        with open(_src, 'rb') as _sf:
-            _sdata = _sf.read()
-        _need = True
-        if _os.path.isfile(_dst) and _os.path.getsize(_dst) == len(_sdata):
-            with open(_dst, 'rb') as _df:
-                _need = (_df.read() != _sdata)
-        if _need:
-            _os.makedirs(str(_banner_dir), exist_ok=True)
-            _tmp = _dst + '.tmp'
-            try:
-                with open(_tmp, 'wb') as _tf:
-                    _tf.write(_sdata)
-                _os.replace(_tmp, _dst)
-                print('JP: restored banner -> ' + _dst, flush=True)
-            except Exception as _exc:  # noqa: BLE001
-                try:
-                    _os.remove(_tmp)
-                except OSError:
-                    pass
-                print('JP: banner restore skipped (%r)' % (_exc,), flush=True)
+        try:
+            _jp_sync_one(_os.path.join(_banner_restore, _fname), str(_banner_dir / _fname),
+                         'restore:' + _fname, 'restored banner')
+        except Exception as _exc:  # noqa: BLE001
+            print('JP: banner restore skipped (%r)' % (_exc,), flush=True)
     _banner_ko = _os.path.join(_cfg.HERE, 'banner_ko')
     for _fname in sorted(_os.listdir(_banner_ko)) if _os.path.isdir(_banner_ko) else ():
         if not _fname.endswith('.png'):
             continue
-        _src = _os.path.join(_banner_ko, _fname)
-        _dst = str(_banner_dir / _fname)
-        if not _os.path.isfile(_src):
-            continue
-        with open(_src, 'rb') as _sf:
-            _sdata = _sf.read()
-        _need = True
-        if _os.path.isfile(_dst) and _os.path.getsize(_dst) == len(_sdata):
-            with open(_dst, 'rb') as _df:
-                _need = (_df.read() != _sdata)
-        if _need:
-            _os.makedirs(str(_banner_dir), exist_ok=True)
-            _tmp = _dst + '.tmp'
-            with open(_tmp, 'wb') as _tf:
-                _tf.write(_sdata)
-            _os.replace(_tmp, _dst)
-            print('JP: locked banner -> ' + _dst, flush=True)
+        _jp_sync_one(_os.path.join(_banner_ko, _fname), str(_banner_dir / _fname), 'bko:' + _fname, 'locked banner')
     _ui_ko_dir = root / 'ui_ko'
     _banner_ui = _os.path.join(_cfg.HERE, 'banner_ko_ui')
     for _fname in sorted(_os.listdir(_banner_ui)) if _os.path.isdir(_banner_ui) else ():
         if not _fname.endswith('.png'):
             continue
-        _src = _os.path.join(_banner_ui, _fname)
-        _dst = str(_ui_ko_dir / _fname)
-        if not _os.path.isfile(_src):
-            continue
-        with open(_src, 'rb') as _sf:
-            _sdata = _sf.read()
-        _need = True
-        if _os.path.isfile(_dst) and _os.path.getsize(_dst) == len(_sdata):
-            with open(_dst, 'rb') as _df:
-                _need = (_df.read() != _sdata)
-        if _need:
-            _os.makedirs(str(_ui_ko_dir), exist_ok=True)
-            _tmp = _dst + '.tmp'
-            with open(_tmp, 'wb') as _tf:
-                _tf.write(_sdata)
-            _os.replace(_tmp, _dst)
-            print('JP: locked ui banner -> ' + _dst, flush=True)
+        _jp_sync_one(_os.path.join(_banner_ui, _fname), str(_ui_ko_dir / _fname), 'bui:' + _fname, 'locked ui banner')
     _morale_dir = root / 'ui_ko' / 'morale'
     _morale_src = _os.path.join(_cfg.HERE, 'morale_ko')
     if _os.path.isdir(_morale_src):
@@ -439,22 +425,158 @@ JP_TUTORIAL = r'''
         for _fname in sorted(_os.listdir(_morale_src)):
             if not (_fname.endswith('.png') or _fname.endswith('.fnt')):
                 continue
-            _src = _os.path.join(_morale_src, _fname)
-            _dst = str(_morale_dir / _fname)
-            if not _os.path.isfile(_src):
-                continue
-            with open(_src, 'rb') as _sf:
-                _sdata = _sf.read()
-            _need = True
-            if _os.path.isfile(_dst) and _os.path.getsize(_dst) == len(_sdata):
-                with open(_dst, 'rb') as _df:
-                    _need = (_df.read() != _sdata)
-            if _need:
-                _tmp = _dst + '.tmp'
-                with open(_tmp, 'wb') as _tf:
-                    _tf.write(_sdata)
-                _os.replace(_tmp, _dst)
-                print('JP: morale asset -> ' + _dst, flush=True)
+            _jp_sync_one(_os.path.join(_morale_src, _fname), str(_morale_dir / _fname),
+                         'morale:' + _fname, 'morale asset')
+    if _sync_dirty[0]:
+        try:
+            with open(_sync_stamp_path + '.tmp', 'w', encoding='utf-8') as _stf:
+                _json.dump(_sync_stamp, _stf, separators=(',', ':'))
+            _os.replace(_sync_stamp_path + '.tmp', _sync_stamp_path)
+        except OSError:
+            pass
+
+    def _patch_raid_coin_mst(_static_dir=None, _native_files_dir=None):
+        import sys as _sys
+        _patch_path = _os.path.join(_cfg.HERE, 'raid_coin_mst_patch.json')
+        if not _os.path.isfile(_patch_path):
+            return
+        with open(_patch_path, 'r', encoding='utf-8') as _pf:
+            _patch = json.load(_pf)
+        _rows = _patch.get('rows') or []
+        if not _rows:
+            return
+        _nd_name = _patch.get('ndjson_file', 'F_ITEM_MST.ndjson')
+        _dat_name = _patch.get('mst_file', 'Ver982_1CUX0Qwr.dat')
+        _nd_cands = []
+        _env_mst = _os.environ.get('MST_DIR')
+        if _env_mst:
+            _nd_cands.append(Path(_env_mst) / _nd_name)
+        if _static_dir:
+            _nd_cands.append(Path(_static_dir) / 'mst_decoded' / _nd_name)
+        _nd_cands.append(root / 'data' / 'static' / 'mst_decoded' / _nd_name)
+        _nd_cands.append(root / 'static' / 'mst_decoded' / _nd_name)
+        _dat_cands = []
+        if _native_files_dir:
+            _nf = Path(_native_files_dir)
+            _dat_cands.append(_nf / _dat_name)
+            _dat_cands.append(_nf / 'mst' / _dat_name)
+        _dat_cands.append(root / 'data' / 'res' / 'mst' / _dat_name)
+        _dat_cands.append(root / 'res' / 'mst' / _dat_name)
+        _stamp_path = root / 'raid_coin_mst.stamp.json'
+
+        def _raid_sig():
+            try:
+                from jp_fast_index import module_code_digest
+                _sig = ['raid_coin_mst_v2', module_code_digest(__file__, __name__, getattr(globals().get('__spec__'), 'loader', None) or globals().get('__loader__')).hex()]
+            except (ImportError, OSError) as exc:
+                print('JP_RAID_COIN_MST sig_err=' + repr(exc), flush=True)
+                return None
+            for _candidate in [Path(_patch_path), *_nd_cands, *_dat_cands]:
+                try:
+                    _value = _jp_sync_stat(_candidate)
+                    if not _value[0]:
+                        return None
+                except FileNotFoundError:
+                    _value = None
+                except OSError:
+                    return None
+                _sig.append([str(_candidate), _value])
+            return _sig
+
+        _before = _raid_sig()
+        try:
+            if _before and json.loads(_stamp_path.read_bytes()) == _before:
+                print('JP_RAID_COIN_MST fast_stamp_hit', flush=True)
+                return
+        except (OSError, ValueError, RecursionError):
+            pass
+        _failed = False
+        _seen_nd = set()
+        for _p in _nd_cands:
+            try:
+                if not _p.is_file():
+                    continue
+                _rp = _os.path.realpath(str(_p))
+                if _rp in _seen_nd:
+                    continue
+                _seen_nd.add(_rp)
+                _raw = _p.read_bytes()
+                _nl = b'\r\n' if b'\r\n' in _raw else b'\n'
+                _lines = _raw.decode('utf-8').splitlines()
+                _existing_ids = set()
+                for _ln in _lines:
+                    _s = _ln.strip()
+                    if not _s:
+                        continue
+                    try:
+                        _obj = json.loads(_s)
+                        _idv = _obj.get('tL6G9egd')
+                        if _idv is not None:
+                            _existing_ids.add(str(_idv))
+                    except Exception:
+                        pass
+                _add = [
+                    _r['ndjson_line'].encode('utf-8')
+                    for _r in _rows
+                    if str(_r['id']) not in _existing_ids
+                ]
+                if _add:
+                    _sep = b'' if (not _raw or _raw.endswith(b'\n')) else _nl
+                    _new_raw = _raw + _sep + _nl.join(_add) + _nl
+                    _tmp = str(_p) + '.tmp'
+                    with open(_tmp, 'wb') as _tf:
+                        _tf.write(_new_raw)
+                    _os.replace(_tmp, str(_p))
+                    print(f'JP_RAID_COIN_MST ndjson patched + {len(_add)} -> {_p}', flush=True)
+                else:
+                    print(f'JP_RAID_COIN_MST ndjson up-to-date -> {_p}', flush=True)
+            except Exception as _nd_exc:  # noqa: BLE001
+                _failed = True
+                _sys.stderr.write(f'JP_RAID_COIN_MST ndjson failed -> {_p}: {_nd_exc!r}\n')
+                _sys.stderr.flush()
+        _seen_dat = set()
+        for _p in _dat_cands:
+            try:
+                if not _p.is_file():
+                    continue
+                _rp = _os.path.realpath(str(_p))
+                if _rp in _seen_dat:
+                    continue
+                _seen_dat.add(_rp)
+                _raw = _p.read_bytes()
+                _nl = b'\r\n' if b'\r\n' in _raw else b'\n'
+                _existing = set(_ln.strip() for _ln in _raw.decode('ascii', errors='ignore').splitlines() if _ln.strip())
+                _add = [
+                    _r['dat_line'].encode('ascii')
+                    for _r in _rows
+                    if _r['dat_line'].strip() not in _existing
+                ]
+                if _add:
+                    _sep = b'' if (not _raw or _raw.endswith(b'\n')) else _nl
+                    _new_raw = _raw + _sep + _nl.join(_add) + _nl
+                    _tmp = str(_p) + '.tmp'
+                    with open(_tmp, 'wb') as _tf:
+                        _tf.write(_new_raw)
+                    _os.replace(_tmp, str(_p))
+                    print(f'JP_RAID_COIN_MST dat patched + {len(_add)} -> {_p}', flush=True)
+                else:
+                    print(f'JP_RAID_COIN_MST dat up-to-date -> {_p}', flush=True)
+            except Exception as _dat_exc:  # noqa: BLE001
+                _failed = True
+                _sys.stderr.write(f'JP_RAID_COIN_MST dat failed -> {_p}: {_dat_exc!r}\n')
+                _sys.stderr.flush()
+        if not _failed and (_seen_nd or _seen_dat):
+            try:
+                from jp_fast_index import atomic
+                _after = _raid_sig()
+                if _after and _before and _before[:3] == _after[:3]:
+                    atomic(_stamp_path, json.dumps(_after).encode())
+            except (OSError, ImportError):
+                pass
+    try:
+        _patch_raid_coin_mst(static, native_files)
+    except Exception as _rc_exc:  # noqa: BLE001
+        print('JP_RAID_COIN_MST skipped (%r)' % (_rc_exc,), flush=True)
 ''' + r'''
     # CoW screens (build/static_patch/src/jp_cow.c) ask through LocalGameBridge.shopArchive("cow_top:<area>"):
     # shopArchive is the only String(String) bridge the C side reaches without new Java (build/engine_overlay/jp_cow_ui.py).
@@ -481,7 +603,7 @@ JP_TUTORIAL = r'''
 '''
 
 
-def patch_engine(imy):
+def patch_engine(imy, release=False):
     src = ENGINE_SRC.read_text(encoding='utf-8')
     anchor = "    root = Path(writable_root)\n"
     if src.count(anchor) != 1:
@@ -490,7 +612,10 @@ def patch_engine(imy):
     anchor = "    from local_game import LocalGame\n"
     if src.count(anchor) != 1:
         raise ValueError('android_game.start LocalGame import line changed')
-    src = src.replace(anchor, JP_PRELOAD + anchor)
+    preload = JP_PRELOAD
+    if release:
+        preload += "    os.environ['EXVKR_RELEASE'] = '1'\n"
+    src = src.replace(anchor, preload + anchor)
     anchor = "    game = LocalGame(root)\n"
     if src.count(anchor) != 1:
         raise ValueError('android_game.start LocalGame line changed')

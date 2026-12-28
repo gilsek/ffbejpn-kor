@@ -16599,6 +16599,32 @@
       ],
       "src": [],
       "ios_expect": "0xa9bb67fa"
+    },
+    "_ZN13GachaTopScene12updateTabBtnENS_9GACHA_TABE": {
+      "status": "verified",
+      "reason": "verified GachaTopScene::updateTabBtn (tab button UI + m_selectedTab)",
+      "android_elf": "0x1ab68e4",
+      "ios_va": "0x100090054",
+      "ios_off": "0x90054",
+      "sites": [],
+      "src": [
+        "jp_summon_menu.c"
+      ]
+    },
+    "_ZN15GachaEntrySceneC1Ei": {
+      "status": "verified",
+      "reason": "verified GachaEntryScene::GachaEntryScene(int) (20 Android / 12 iOS BL callers)",
+      "android_elf": "0x1abc5fc",
+      "ios_va": "0x100a1ae28",
+      "ios_off": "0xa1ae28",
+      "sites": [
+        [
+          "jp_summon_menu.json",
+          "sum_entry_reset",
+          "attach"
+        ]
+      ],
+      "src": []
     }
   },
   "c_helpers": {
