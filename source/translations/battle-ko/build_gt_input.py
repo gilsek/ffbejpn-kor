@@ -26,7 +26,7 @@ def main():
                     help='본문 뒤 플래그가 붙은 4필드 조각만 추출한다(3필드 기존 범위 제외)')
     args = ap.parse_args()
     project = args.project.resolve()
-    src = next((B.NC.OLD / 'downloads/ffbejpdata-archive-org').glob(f'Ver*_{B.TOKEN}.dat'))
+    src = next(B.NC.JP_ARCHIVE.glob(f'Ver*_{B.TOKEN}.dat'))
     rows = B.NC.D.decode(src.read_bytes(), B.KEY)[1]
     existing = B.translations(include_battle=args.tail_only)
     names = B.NC.name_sources()[0]

@@ -1,11 +1,14 @@
 import sys, json, re, zipfile, collections
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
 sys.path.insert(0, str(ROOT / 'tools'))
 import jp_text_inventory as I
 D = I.D
 GL = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
-SRV = ROOT.parent / 'ffbe_offline_modfix/upstream/source/server'
+SRV = upstream_server()
 names = sorted(set(re.findall(r'"(F_[A-Z0-9_]+_MST)', ''.join(p.read_text(encoding='utf-8', errors='ignore') for p in SRV.glob('*.py')))))
 with zipfile.ZipFile(I.APK_GL) as z: native = z.read('lib/arm64-v8a/libgame.so')
 man = {}

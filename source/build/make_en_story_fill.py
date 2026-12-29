@@ -9,11 +9,13 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix')
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
 sys.path.insert(0, str(ROOT / 'tools/vendor'))
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'build'))
-sys.path.insert(0, str(OLD / 'upstream/source/server'))
+sys.path.insert(0, str(upstream_server()))
 sys.path.insert(0, str(ROOT / 'tools/upstream_ref'))
 
 from cricodecs import cpk  # noqa: E402
@@ -247,7 +249,7 @@ def verify(produced, ko_column, master_orig, master_lines, master_rows, mst_path
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--release', default=str(OLD / 'downloads/release-2026.11.04.9'))
+    ap.add_argument('--release', default=str(archive_root('release-2026.11.04.9')))
     ap.add_argument('--jp-pack', default=str(JP_PACK))
     ap.add_argument('--out', default=str(OUT))
     args = ap.parse_args()

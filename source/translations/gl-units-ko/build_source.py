@@ -10,8 +10,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import modfix_imported  # noqa: E402
+
 MAIN_ROOT = Path(r"C:\Users\USER\Documents\Projects\exvius-offline-ko")
-MODFIX_ROOT = Path(r"C:\Users\USER\Documents\Projects\ffbe_offline_modfix")
 
 DECODED_DIR = MAIN_ROOT / "build" / "out" / "jp_offline" / "engine" / "static" / "mst_decoded"
 TEXT_DIR = MAIN_ROOT / "build" / "out" / "jp_offline" / "engine" / "static" / "text_decoded"
@@ -20,10 +22,9 @@ AUDIT_PATH = MAIN_ROOT / "build" / "out" / "audit" / "gl_port_deps_audit.json"
 if not AUDIT_PATH.exists():
     AUDIT_PATH = ROOT / "build" / "out" / "audit" / "gl_port_deps_audit.json"
 
-FFBEEQUIP_UNITS_KO = MODFIX_ROOT / "artifacts" / "ffbeequip-units_ko.json"
-FFBEEQUIP_DATA_KO = MODFIX_ROOT / "artifacts" / "ffbeequip-data_ko.json"
+FFBEEQUIP_UNITS_KO = modfix_imported("ffbeequip/ffbeequip-units_ko.json")
+FFBEEQUIP_DATA_KO = modfix_imported("ffbeequip/ffbeequip-data_ko.json")
 
-sys.path.insert(0, str(ROOT / "build"))
 import port_gl_units as P  # noqa: E402
 
 HANGUL_RE = re.compile(r"[가-힣]")
@@ -173,7 +174,10 @@ def build_jp_en_to_ko_bridges(tokens: dict[str, tuple[str, str]], ftext_cache: d
     def _select_unambiguous(votes: dict[str, Counter[str]], is_desc: bool, is_sublimation: bool = False) -> dict[str, str]:
         out: dict[str, str] = {}
         for en, cnt in votes.items():
-            best_ko, best_n = cnt.most_common(1)[0]
+            top = cnt.most_common(2)
+            if not top or (len(top) >= 2 and top[0][1] == top[1][1]):
+                continue
+            best_ko = top[0][0]
             if not _is_bridge_pair_safe(en, best_ko, is_desc=is_desc, is_sublimation=is_sublimation):
                 continue
             if is_desc and len(cnt) > 1:

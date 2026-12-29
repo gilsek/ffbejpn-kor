@@ -2,19 +2,21 @@ import io, json, shutil, sys, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix')
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
 STATIC = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
 sys.path.insert(0, str(ROOT / 'tools/upstream_ref'))
-sys.path.insert(0, str(OLD / 'upstream/source/server'))
+sys.path.insert(0, str(upstream_server()))
 import decode_client_data as D  # noqa: E402
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
-native = zipfile.ZipFile(OLD / 'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk').read('lib/arm64-v8a/libgame.so')
+native = zipfile.ZipFile(archive_root('apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk')).read('lib/arm64-v8a/libgame.so')
 man = {}
 for m in D.TRIPLET.finditer(native):
     n, t, k = (v.decode() for v in m.groups())
     man[n] = (t, k)
-src = OLD / 'downloads/ffbejpdata-archive-org'
+src = archive_root('ffbejpdata-archive-org')
 files = {p.stem.split('_', 1)[1]: p for p in src.glob('Ver*_*.dat')}
 for table in sys.argv[1:]:
     tok, key = man[table]

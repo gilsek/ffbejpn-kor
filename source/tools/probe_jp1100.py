@@ -1,12 +1,14 @@
 import sys, re, json, zipfile, hashlib, collections
 sys.stdout.reconfigure(encoding='utf-8')
 from pathlib import Path
-OLD = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix')
-sys.path.insert(0, str(OLD/'upstream/source/server')); sys.path.insert(0, str(Path(__file__).parent/'upstream_ref'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
+sys.path.insert(0, str(upstream_server())); sys.path.insert(0, str(Path(__file__).parent/'upstream_ref'))
 import decode_client_data as D
 J = Path(__file__).resolve().parents[1]/'inputs/jp1100'
 n11 = (J/'arm64/lib/arm64-v8a/libgame.so').read_bytes()
-with zipfile.ZipFile(OLD/'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk') as z: n9 = z.read('lib/arm64-v8a/libgame.so')
+with zipfile.ZipFile(archive_root('apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk')) as z: n9 = z.read('lib/arm64-v8a/libgame.so')
 print('sha256 11.0.0', hashlib.sha256(n11).hexdigest()[:16], 'size', len(n11), '| 9.0.0', hashlib.sha256(n9).hexdigest()[:16], len(n9))
 def man(n):
     m = {}
@@ -20,7 +22,7 @@ m9, m11 = man(n9), man(n11)
 print('triplets 9.0.0', len(m9), '11.0.0', len(m11))
 same = sum(1 for t in m11 if t in m9 and m9[t] == m11[t]); print('identical token+table+key', same,
       'same token diff key', sum(1 for t in m11 if t in m9 and m9[t][1] != m11[t][1]), 'new in 11', sum(1 for t in m11 if t not in m9))
-src = OLD/'downloads/ffbejpdata-archive-org'; ok = fail = nokey = 0; failed = []
+src = archive_root('ffbejpdata-archive-org'); ok = fail = nokey = 0; failed = []
 for f in sorted(src.glob('Ver*_*.dat')):
     t = f.stem.split('_',1)[1]
     if t not in m11: nokey += 1; continue

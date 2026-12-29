@@ -2,11 +2,14 @@ import io, plistlib, re, sys, types
 from pathlib import Path
 from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import modfix_imported  # noqa: E402
+
 sys.path.insert(0, str(ROOT / 'tools/vendor'))
 from cricodecs import cpk  # noqa: E402
 _src = (ROOT / 'tools/crilayla_probe.py').read_text(encoding='utf-8').split('\nentries = cpk_entries')[0]
 _C = types.ModuleType('crilayla'); exec(compile(_src.split('if __name__')[0], 'crilayla_probe', 'exec'), _C.__dict__)
-EN_DIR = ROOT.parent / 'ffbe_offline_modfix/artifacts/korean-display-test/english-decoded/assets/cpk'
+EN_DIR = modfix_imported('korean-display-test/english-decoded/assets/cpk')
 JP_DIR = ROOT / 'build/out/jp_offline/dec/assets/cpk'
 def _un(raw): return _C.crilayla(raw) if raw[:8] == b'CRILAYLA' else raw
 class Atlases:

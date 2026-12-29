@@ -245,16 +245,21 @@ static void uiko_decode_done(int64_t size) {
   pthread_mutex_unlock(&g_uiko_lock);
 }
 
-static const uiko_file *uiko_file_get(const char *name) {
+static int uiko_file_get(const char *name, const char **out_buf, size_t *out_len) {
   const char *dir;
   char path[512];
   char *buf;
   size_t len = 0;
   uiko_file *f;
-  const uiko_file *found = NULL;
+  int found = 0;
   pthread_mutex_lock(&g_uiko_lock);
   for (int i = 0; i < g_ucache_n; i++) {
-    if (strcmp(g_ucache[i].name, name) == 0) { found = &g_ucache[i]; goto done; }
+    if (strcmp(g_ucache[i].name, name) == 0) {
+      *out_buf = g_ucache[i].buf;
+      *out_len = g_ucache[i].len;
+      found = 1;
+      goto done;
+    }
   }
   dir = exvkr_ui_ko_dir();
   if (!dir) goto done;
@@ -279,7 +284,9 @@ static const uiko_file *uiko_file_get(const char *name) {
   f->buf = buf;
   f->len = len;
   g_ucache_bytes += len;
-  found = f;
+  *out_buf = buf;
+  *out_len = len;
+  found = 1;
 done:
   pthread_mutex_unlock(&g_uiko_lock);
   return found;
@@ -288,6 +295,11 @@ done:
 void uiovr_uiko_reset(void) {
   extern void exvkr_offline_access_cache_clear(void);
   pthread_mutex_lock(&g_uiko_lock);
+  /* uiko_file_get copies buf/len under the lock, so the metadata array cannot escape and is freed.
+   * shortcut: payload buffers are deliberately leaked on the rare data-reinstall reset -- the prehook
+   * passes buf to the original engine function in c->x[1] with no posthook, so freeing it here could
+   * race a concurrent decode/render thread (UAF). One-time leak per data install is the safe tradeoff. */
+  free(g_ucache);
   g_ucache = NULL;
   g_ucache_n = g_ucache_cap = 0;
   g_ucache_bytes = 0;
@@ -450,13 +462,13 @@ int exvkr_h_uiovr_image_data(exvkr_ctx *c) {
   if (!g_pend_n) return 0;
   {
     char name[UK_NAME_MAX], want[UK_NAME_MAX];
-    const uiko_file *f;
+    const char *buf = NULL;
+    size_t len = 0;
     if (!uiko_pending_take(n, name, sizeof name)) return 0;
     uiko_pick(name, want, sizeof want);
-    f = uiko_file_get(want);
-    if (!f) { EXVKR_LOG("UIKO missing %s", want); return 0; }
-    c->x[1] = (uint64_t)(uintptr_t)f->buf;
-    c->x[2] = (uint64_t)f->len;
+    if (!uiko_file_get(want, &buf, &len)) { EXVKR_LOG("UIKO missing %s", want); return 0; }
+    c->x[1] = (uint64_t)(uintptr_t)buf;
+    c->x[2] = (uint64_t)len;
     if (exvkr_should_log(++fed)) EXVKR_LOG("UIKO fed %u %s", fed, want);
   }
   return 0;

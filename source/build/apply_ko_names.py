@@ -47,7 +47,7 @@ def main():
     item_patches = json.loads(item_path.read_text(encoding='utf-8')) if item_path.exists() else {}
     item_manifest_path = ROOT / 'translations/items-ko/manifest.json'
     item_tables = json.loads(item_manifest_path.read_text(encoding='utf-8'))['tables'] if item_patches else {}
-    src = NC.OLD / 'downloads/ffbejpdata-archive-org'
+    src = NC.JP_ARCHIVE
     dest = OUT / 'mst_ko'; dest.mkdir(parents=True, exist_ok=True)
     report_path = OUT / 'report.json'
     report = json.loads(report_path.read_text(encoding='utf-8')) if args.only and report_path.exists() else {}

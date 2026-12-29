@@ -13,8 +13,11 @@ sys.path.append(site.getusersitepackages())
 import yaml  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
 OVERLAY_DIR = REPO / 'build' / 'engine_overlay'
-UPSTREAM_SERVER = pathlib.Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server')
+UPSTREAM_SERVER = upstream_server()
 STAGE_SERVER = REPO / 'build' / 'out' / 'ios_stage' / 'engine_app'
 SERVER_DIR = UPSTREAM_SERVER if UPSTREAM_SERVER.is_dir() else STAGE_SERVER
 JP_ENGINE = REPO / 'build' / 'out' / 'jp_offline' / 'engine'

@@ -5,9 +5,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = ROOT.parent / 'ffbe_offline_modfix'
-UPSTREAM = OLD / 'upstream/source/server'
-SRC_DIR = OLD / 'downloads/ffbejpdata-archive-org'
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
+UPSTREAM = upstream_server()
+SRC_DIR = archive_root('ffbejpdata-archive-org')
 JP_STATIC = ROOT / 'build/out/jp_offline/engine/static'
 OUT = ROOT / 'build/out/raid734'
 

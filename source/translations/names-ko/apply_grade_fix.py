@@ -23,7 +23,7 @@ def fix(jp, ko):
 
 def main():
     keys = {tok: key for tok, key in NC.masters().values()}
-    src = NC.OLD / 'downloads/ffbejpdata-archive-org'
+    src = NC.JP_ARCHIVE
     tokens, total = [], 0
     for f in sorted((ROOT / 'build/out/ko_names/mst_ko').glob('Ver*_*.dat')):
         tok = f.stem.split('_', 1)[1]

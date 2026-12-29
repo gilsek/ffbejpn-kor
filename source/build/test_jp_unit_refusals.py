@@ -8,7 +8,10 @@ import time as _time_mod
 sys.path.append(site.getusersitepackages())
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ENGINE = r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common_inputs import upstream_server  # noqa: E402
+
+ENGINE = str(upstream_server())
 MST = os.path.join(ROOT, 'build', 'out', 'jp_offline', 'engine', 'static', 'mst_decoded')
 OVERLAY = os.path.join(ROOT, 'build', 'engine_overlay')
 

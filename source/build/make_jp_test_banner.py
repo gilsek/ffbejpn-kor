@@ -1,14 +1,17 @@
 import io, json, sys, zipfile
 from pathlib import Path
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
-OLD = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix'); PRJ = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PRJ / 'tools/upstream_ref')); sys.path.insert(0, str(OLD / 'upstream/source/server'))
+PRJ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PRJ / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
+sys.path.insert(0, str(PRJ / 'tools/upstream_ref')); sys.path.insert(0, str(upstream_server()))
 import decode_client_data as D
-native = zipfile.ZipFile(OLD / 'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk').read('lib/arm64-v8a/libgame.so')
+native = zipfile.ZipFile(archive_root('apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk')).read('lib/arm64-v8a/libgame.so')
 man = {}
 for m in D.TRIPLET.finditer(native):
     n, t, k = (v.decode() for v in m.groups()); man[n] = (t, k)
-files = {p.stem.split('_', 1)[1]: p for p in (OLD / 'downloads/ffbejpdata-archive-org').glob('Ver*_*.dat')}
+files = {p.stem.split('_', 1)[1]: p for p in archive_root('ffbejpdata-archive-org').glob('Ver*_*.dat')}
 def jp(n):
     t, k = man[n]; return D.decode(files[t].read_bytes(), k, localized=False)[1]
 engine_units = {json.loads(l)['3HriTp6B'] for l in open(PRJ / 'build/out/jp_offline/engine/static/mst_decoded/F_UNIT_MST.ndjson', encoding='utf-8')}
@@ -27,7 +30,7 @@ banner = {
     'pool': [{'unit_id': r['3HriTp6B'], 'rarity': int(r['9fW0TePj']), 'rate': 1.0 / len(units)} for r in units],
     'notes': 'JP test banner: FF11 collab units (JP F_UNIT_MST title FF11, also present in engine table), fair rates, art from JP gachaeffect/gacha CPK.',
 }
-src = OLD / 'upstream/source/server/gacha_authored.json'
+src = upstream_server() / 'gacha_authored.json'
 doc = json.loads(src.read_text(encoding='utf-8'))
 doc['banners'] = [b for b in doc['banners'] if b['id'] != BID] + [banner]
 out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)

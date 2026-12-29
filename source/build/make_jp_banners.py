@@ -4,8 +4,12 @@ from pathlib import Path
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 ROOT = Path(__file__).resolve().parents[1]
-OLD = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix')
-SERVER = OLD / 'upstream/source/server'
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
+SERVER = upstream_server()
+GL_APK = archive_root('apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk')
+JP_ARCHIVE = archive_root('ffbejpdata-archive-org')
 STATIC = ROOT / 'build/out/jp_offline/engine/static'
 OVERLAY = ROOT / 'build/engine_overlay'
 REPORT = ROOT / 'build/out/jp_offline/gacha'
@@ -33,11 +37,11 @@ NV_ONLY = re.compile(r'allNV|^nv|NVpickup|stepup_NV|NV10percent', re.I)
 
 
 def jp_masters():
-    native = zipfile.ZipFile(OLD / 'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk').read('lib/arm64-v8a/libgame.so')
+    native = zipfile.ZipFile(GL_APK).read('lib/arm64-v8a/libgame.so')
     man = {}
     for m in D.TRIPLET.finditer(native):
         n, t, k = (v.decode() for v in m.groups()); man[n] = (t, k)
-    files = {p.stem.split('_', 1)[1]: p for p in (OLD / 'downloads/ffbejpdata-archive-org').glob('Ver*_*.dat')}
+    files = {p.stem.split('_', 1)[1]: p for p in JP_ARCHIVE.glob('Ver*_*.dat')}
     def jp(n):
         t, k = man[n]; return D.decode(files[t].read_bytes(), k, localized=False)[1]
     return jp('F_UNIT_MST'), {r['tL6G9egd'] for r in jp('F_ITEM_MST')}, {r['2dfixko3'] for r in jp('F_IMPORTANT_ITEM_MST')}
@@ -48,13 +52,13 @@ REWARD_TABLES = ('F_ITEM_MST', 'F_EQUIP_ITEM_MST', 'F_MATERIA_MST', 'F_IMPORTANT
 
 
 def jp_universe():
-    native = zipfile.ZipFile(OLD / 'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk').read('lib/arm64-v8a/libgame.so')
+    native = zipfile.ZipFile(GL_APK).read('lib/arm64-v8a/libgame.so')
     man = {}
     for m in D.TRIPLET.finditer(native):
         n, t, k = (v.decode() for v in m.groups()); man[n] = (t, k)
     man.update({e['table']: (t, e['key']) for t, e in D.getter_manifest(native).items()})
     files = {}
-    for p in (OLD / 'downloads/ffbejpdata-archive-org').glob('Ver*_*.dat'):
+    for p in JP_ARCHIVE.glob('Ver*_*.dat'):
         tok, ver = p.stem.split('_', 1)[1], int(p.stem.split('_')[0][3:])
         if tok not in files or files[tok][0] < ver:
             files[tok] = (ver, p)

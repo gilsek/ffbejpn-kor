@@ -6,8 +6,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-ENGINE = Path(os.environ.get('EXVIUS_ENGINE_SERVER')
-              or (ROOT.parent / 'ffbe_offline_modfix/upstream/source/server'))
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
+ENGINE = upstream_server()
 JP_STATIC = ROOT / 'build/out/jp_offline/engine/static'
 JP_MST = JP_STATIC / 'mst_decoded'
 JP_TXT = JP_STATIC / 'text_decoded'

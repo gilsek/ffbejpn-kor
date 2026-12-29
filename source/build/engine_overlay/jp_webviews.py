@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import re
 import sys
 import urllib.parse
@@ -845,14 +846,23 @@ def _install_on_handlers(server=None):
                     player = getattr(getattr(_srv, 'State', None), 'player', None)
                 try:
                     if reset_mp and player is not None:
+                        switched = False
+                        before_data = copy.deepcopy(player.data) if isinstance(getattr(player, 'data', None), dict) else None
+                        before_dirty = getattr(player, 'dirty', False)
                         try:
                             import jp_login_bonus as jlb
                             jlb.reset_monthly_pass_progress(player)
                             if _srv is not None and hasattr(_srv, 'st') and hasattr(_srv.st, 'save_state'):
                                 _srv.st.save_state()
-                        except Exception:
-                            pass
-                        html = _render_monthly_pass(player, parts.query, switched=True)
+                            switched = True
+                        except Exception as exc:  # noqa: BLE001 - failed reset must not show success
+                            if before_data is not None:
+                                player.data.clear()
+                                player.data.update(before_data)
+                            if hasattr(player, 'dirty'):
+                                player.dirty = before_dirty
+                            print(f'JP webviews: monthly pass reset failed ({exc!r})', flush=True)
+                        html = _render_monthly_pass(player, parts.query, switched=switched)
                     else:
                         html = render_webview(clean, parts.query, player=player)
                 except Exception as exc:  # noqa: BLE001

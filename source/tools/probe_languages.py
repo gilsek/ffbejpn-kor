@@ -1,5 +1,7 @@
+import argparse
 import binascii
 import concurrent.futures
+import functools
 import json
 import struct
 import sys
@@ -8,13 +10,19 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / 'analysis/vendor'))
-from cricodecs import cpk
+for _dep_dir in (ROOT / 'tools' / 'vendor', ROOT / 'tools'):
+    if str(_dep_dir) not in sys.path:
+        sys.path.insert(0, str(_dep_dir))
 
 LANGUAGES = ('EN', 'ZH', 'KO', 'FR', 'DE', 'ES', 'TH', 'ID')
 
 
 def inspect(path):
+    try:
+        from cricodecs import cpk
+    except ImportError as exc:
+        raise SystemExit(
+            'missing cricodecs (%s); expected %s' % (exc, ROOT / 'tools' / 'vendor' / 'cricodecs'))
     archive = cpk.load(str(path))
     result = []
     for i, entry in enumerate(archive.file_infos()):
@@ -46,10 +54,11 @@ def request_range(url, start, end):
         return data
 
 
-def fetch(item):
+def fetch(item, samples_dir=None):
     row, url = item
-    target = ROOT / 'artifacts/language-samples' / Path(row['name']).name
-    target.parent.mkdir(exist_ok=True)
+    base_dir = Path(samples_dir) if samples_dir is not None else ROOT / 'artifacts/language-samples'
+    target = base_dir / Path(row['name']).name
+    target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
         if target.stat().st_size != row['size']:
             raise ValueError('Cached sample size mismatch')
@@ -65,12 +74,38 @@ def fetch(item):
     return target, row['name'], 30 + len(packed)
 
 
-if __name__ == '__main__':
-    manifest = json.loads((ROOT / 'upstream/data/latest.json').read_text())
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description='Probe language columns of sampled release CPKs (needs external release data).')
+    parser.add_argument('--release-manifest', type=Path, required=True,
+                        help='external release manifest.json (packs[].id/url)')
+    parser.add_argument('--index-dir', type=Path, default=ROOT / 'artifacts',
+                        help='directory with data-*-index.json files (default: artifacts/)')
+    parser.add_argument('--samples-dir', type=Path, default=ROOT / 'artifacts/language-samples',
+                        help='cache directory for downloaded sample CPKs')
+    parser.add_argument('--extra-cpk', type=Path, action='append', default=[],
+                        help='additional local CPK to inspect (repeatable)')
+    parser.add_argument('--out', type=Path, default=ROOT / 'artifacts/expanded-language-analysis.json',
+                        help='analysis JSON output path')
+    args = parser.parse_args(argv)
+
+    if not args.release_manifest.is_file():
+        raise SystemExit(
+            'release manifest not found: %s; pass --release-manifest pointing to the external '
+            'release manifest.json' % args.release_manifest)
+    if not args.index_dir.is_dir():
+        raise SystemExit(
+            'index directory not found: %s; pass --index-dir with data-*-index.json files'
+            % args.index_dir)
+    for extra in args.extra_cpk:
+        if not extra.is_file():
+            raise SystemExit('extra CPK not found: %s' % extra)
+
+    manifest = json.loads(args.release_manifest.read_text(encoding='utf-8'))
     urls = {p['id']: p['url'] for p in manifest['packs']}
     candidates = []
-    for index in sorted((ROOT / 'artifacts').glob('data-*-index.json')):
-        for row in json.loads(index.read_text()):
+    for index in sorted(args.index_dir.glob('data-*-index.json')):
+        for row in json.loads(index.read_text(encoding='utf-8')):
             candidates.append((row, urls[index.name.removesuffix('-index.json')]))
     selected = []
     for group, limit, max_size in (('event', 20, 1500000), ('map', 8, 5000000)):
@@ -83,16 +118,22 @@ if __name__ == '__main__':
     results = []
     received = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
-        for path, name, count in executor.map(fetch, selected):
+        worker = functools.partial(fetch, samples_dir=args.samples_dir)
+        for path, name, count in executor.map(worker, selected):
             result = inspect(path)
             result['release_path'] = name
             results.append(result)
             received += count
             print(json.dumps({'file': path.name, 'tables': len(result['members']),
                               'korean_rows': sum(t['columns']['KO']['hangul_rows'] for t in result['members'])}), flush=True)
-    for name in ('Ver48_111020100.cpk', 'Ver53_111010101.cpk'):
-        results.append(inspect(ROOT / 'artifacts' / name))
-    output = {'method': '20 event + 8 map CPKs spaced across sorted eligible release paths, plus two previously inspected files; not random or exhaustive.',
+    for extra in args.extra_cpk:
+        results.append(inspect(extra))
+    output = {'method': '20 event + 8 map CPKs spaced across sorted eligible release paths, plus extra local files; not random or exhaustive.',
               'new_download_bytes': received, 'packages': len(results), 'results': results}
-    (ROOT / 'artifacts/expanded-language-analysis.json').write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding='utf-8')
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding='utf-8')
     print('COMPLETE', len(results), 'packages; downloaded', received, 'bytes')
+
+
+if __name__ == '__main__':
+    main()

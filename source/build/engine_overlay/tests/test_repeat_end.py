@@ -1,12 +1,13 @@
 import copy
 import json
-import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-ENGINE = Path(os.environ.get('EXVIUS_ENGINE_SERVER')
-              or (ROOT.parent / 'ffbe_offline_modfix/upstream/source/server'))
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
+ENGINE = upstream_server()
 if not (ENGINE / 'ffbe_battle.py').is_file():
     raise SystemExit('engine server source not found: ' + str(ENGINE))
 sys.path.insert(0, str(ENGINE))

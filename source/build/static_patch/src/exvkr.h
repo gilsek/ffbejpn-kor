@@ -27,6 +27,7 @@ int exvkr_ios_py_handle_http(NSString *method, NSString *path, NSDictionary *hea
 
 void uiovr_uiko_reset(void);
 void uiovr_art_reset(void);
+void exvkr_offline_rm_reset(void);
 
 typedef struct {
   uint64_t x[31];

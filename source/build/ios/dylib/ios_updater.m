@@ -2674,6 +2674,7 @@ static void exv_updater_worker(void) {
             // ui_ko images and banner art from the newly installed files (must run before mark_ready prewarms).
             uiovr_uiko_reset();
             uiovr_art_reset();
+            exvkr_offline_rm_reset();
             exvkr_ios_log("UPDATER finished revision %lld (%d packs)", manRev, packCount);
             exv_upd_mark_ready();
             return;

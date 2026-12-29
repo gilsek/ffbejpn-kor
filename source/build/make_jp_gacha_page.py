@@ -16,6 +16,9 @@ import urllib.request
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root  # noqa: E402
+
 GACHA_PATH = ROOT / 'build/engine_overlay/gacha_authored.json'
 KO_NAMES_PATH = ROOT / 'build/engine_overlay/jp_unit_names_ko.json'
 V020_MST_DIR = ROOT / 'build/out/v020_gl_port/static/mst_decoded'
@@ -38,7 +41,7 @@ GL_UNIT_CPK_PATH = ROOT / 'build/out/v020_gl_port/flat/unit32.cpk'
 GL_ITEM_CPK_PATH = ROOT / 'build/out/v020_gl_port/flat/item_gl.cpk'
 GL_RELEASE_ITEM_ZIP = Path(
     os.environ.get('EXVKR_GL_ITEM_ZIP')
-    or (Path.home() / 'Documents' / 'Projects' / 'ffbe_offline_modfix' / 'downloads' / 'release-2026.11.04.9' / 'exvius-data-003.zip')
+    or archive_root('release-2026.11.04.9/exvius-data-003.zip')
 )
 GL_RELEASE_ITEM_CPK_MEMBER = 'native/common_lang/sd/item/Ver167_item1_common.cpk'
 REGIONAL_SPRITE_BASE = 'https://raw.githubusercontent.com/arandooku/ffbe-sprites/main/regional_units'

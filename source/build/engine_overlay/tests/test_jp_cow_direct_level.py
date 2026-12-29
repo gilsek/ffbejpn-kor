@@ -10,15 +10,16 @@ Covers:
 """
 from __future__ import annotations
 
-import os
 import sys
 import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
 OVERLAY = ROOT / 'build/engine_overlay'
-ENGINE = Path(os.environ.get('EXVIUS_ENGINE_SERVER')
-              or (ROOT.parent / 'ffbe_offline_modfix/upstream/source/server'))
+ENGINE = upstream_server()
 
 if str(ENGINE) not in sys.path:
     sys.path.insert(0, str(ENGINE))

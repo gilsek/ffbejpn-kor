@@ -6,8 +6,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = ROOT.parent / 'ffbe_offline_modfix'
-sys.path.insert(0, str(OLD / 'upstream/source/server'))
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
+sys.path.insert(0, str(upstream_server()))
 sys.path.insert(0, str(ROOT / 'tools/upstream_ref'))
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'build'))
@@ -47,7 +49,7 @@ def base_file(token):
         bak = BAK / found[0].name
         if bak.exists():
             return found[0]
-    return sorted((OLD / 'downloads/ffbejpdata-archive-org').glob(f'Ver*_{token}.dat'))[0]
+    return sorted(archive_root('ffbejpdata-archive-org').glob(f'Ver*_{token}.dat'))[0]
 
 
 def load_rows(src, k16):

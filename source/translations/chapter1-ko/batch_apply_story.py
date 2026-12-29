@@ -10,18 +10,23 @@ import sys
 import tarfile
 import zipfile
 
-WORKSPACE = Path(r"c:\Users\GiLsEk_\Documents\Projects\ffbe_offline_modfix")
-RELEASE_DIR = WORKSPACE / "downloads/release-2026.11.04.9"
-GT_OUTPUT = WORKSPACE / "artifacts/chapter1-ko/gt_output"
-PATCHER_EXE = WORKSPACE / "artifacts/chapter1-ko/BatchStoryPatcher.exe"
-STAGE_DIR = WORKSPACE / "artifacts/chapter1-ko/patched_staging"
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root  # noqa: E402
+
+CHAPTER = archive_root("artifacts_remainder/artifacts/chapter1-ko")
+OUTPUT = ROOT / "build/out/chapter1-ko"
+RELEASE_DIR = archive_root("release-2026.11.04.9")
+GT_OUTPUT = CHAPTER / "gt_output"
+PATCHER_EXE = CHAPTER / "BatchStoryPatcher.exe"
+STAGE_DIR = OUTPUT / "patched_staging"
 
 def collect_emulator_targets():
     targets = {}
     
     for list_file in [
-        WORKSPACE / "artifacts/chapter1-ko/emulator_cpk_list.txt",
-        WORKSPACE / "artifacts/chapter1-ko/assetpacks_cpk_list.txt"
+        CHAPTER / "emulator_cpk_list.txt",
+        CHAPTER / "assetpacks_cpk_list.txt"
     ]:
         if not list_file.exists():
             continue
@@ -71,7 +76,7 @@ def run_batch():
     patched_count = 0
     skipped_count = 0
     
-    tar_path = WORKSPACE / "artifacts/chapter1-ko/story_patch_payload.tar"
+    tar_path = OUTPUT / "story_patch_payload.tar"
     if tar_path.exists():
         tar_path.unlink()
         

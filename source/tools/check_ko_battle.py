@@ -11,7 +11,7 @@ import jp_korean as K
 
 
 def main():
-    src = B.NC.OLD / 'downloads/ffbejpdata-archive-org/Ver797_i7STtbw8.dat'
+    src = B.NC.JP_ARCHIVE / 'Ver797_i7STtbw8.dat'
     dst = ROOT / 'build/out/ko_names/mst_ko' / src.name
     before = B.NC.D.decode(src.read_bytes(), B.KEY)[1]
     after = B.NC.D.decode(dst.read_bytes(), B.KEY)[1]
@@ -29,7 +29,7 @@ def main():
     tutorial = next(r for r in after if r['V2mCH5UR'] == '111010101')
     assert '100000102,레인,곤란한데.<br>별똥별 구경하다 마물 같은 걸 만나다니.' in tutorial[B.FIELD]
     names = json.loads((ROOT / 'build/engine_overlay/jp_monster_names_ko.json').read_text(encoding='utf-8'))
-    replies = json.loads((B.NC.OLD / 'upstream/source/server/responses.json').read_text(encoding='utf-8'))
+    replies = json.loads((B.NC.SERVER / 'responses.json').read_text(encoding='utf-8'))
     sample = replies['jnw49dUq@1110100']
     snapshot = copy.deepcopy(sample)
     localized = K.localize_monsters(sample, names)

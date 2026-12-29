@@ -1,8 +1,10 @@
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <pthread.h>
 
 #include "exvkr.h"
 #include "exvkr_sites.h"
@@ -26,28 +28,53 @@ int exvkr_h_offline_refund_period(exvkr_ctx *c) {
 }
 
 static int rm_list_loaded, rm_list_n;
-static int rm_list[512];
+#define RM_LIST_MAX 512
+static int rm_list[RM_LIST_MAX];
+static pthread_mutex_t g_rm_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static int rm_listed(int area) {
+  int found = 0;
+  pthread_mutex_lock(&g_rm_lock);
   if (!rm_list_loaded) {
     rm_list_loaded = 1;
+    rm_list_n = 0;
     char path[OFFLINE_PATH_MAX];
     snprintf(path, sizeof path, "%sexvius/jp_rm_areas.json", exvkr_files_dir());
     static char buf[8192];
     int fd = open(path, O_RDONLY), n = -1;
     if (fd >= 0) { n = (int)read(fd, buf, sizeof buf - 1); close(fd); }
-    rm_list[rm_list_n++] = 725; rm_list[rm_list_n++] = 729;
+    if (rm_list_n < RM_LIST_MAX) rm_list[rm_list_n++] = 725;
+    if (rm_list_n < RM_LIST_MAX) rm_list[rm_list_n++] = 729;
     if (n > 0) {
       buf[n] = 0;
-      for (char *p = buf; *p && rm_list_n < 512;) {
-        if (*p >= '0' && *p <= '9') { int v = 0; while (*p >= '0' && *p <= '9') v = v * 10 + (*p++ - '0'); rm_list[rm_list_n++] = v; }
-        else p++;
+      for (char *p = buf; *p && rm_list_n < RM_LIST_MAX;) {
+        if (*p >= '0' && *p <= '9') {
+          int v = 0, overflow = 0;
+          while (*p >= '0' && *p <= '9') {
+            int d = *p++ - '0';
+            if (overflow) continue;
+            if (v > (INT_MAX - d) / 10) overflow = 1;
+            else v = v * 10 + d;
+          }
+          if (!overflow && rm_list_n < RM_LIST_MAX) rm_list[rm_list_n++] = v;
+        } else p++;
       }
       EXVKR_LOG("RM_AREA list n=%d", rm_list_n);
-    } else { rm_list[rm_list_n++] = 5040; EXVKR_LOG("RM_AREA list missing, fallback 5040"); }
+    } else if (rm_list_n < RM_LIST_MAX) {
+      rm_list[rm_list_n++] = 5040;
+      EXVKR_LOG("RM_AREA list missing, fallback 5040");
+    }
   }
-  for (int i = 0; i < rm_list_n; i++) if (rm_list[i] == area) return 1;
-  return 0;
+  for (int i = 0; i < rm_list_n; i++) if (rm_list[i] == area) { found = 1; break; }
+  pthread_mutex_unlock(&g_rm_lock);
+  return found;
+}
+
+void exvkr_offline_rm_reset(void) {
+  pthread_mutex_lock(&g_rm_lock);
+  rm_list_loaded = 0;
+  rm_list_n = 0;
+  pthread_mutex_unlock(&g_rm_lock);
 }
 
 static int write_rm_area(int area) {

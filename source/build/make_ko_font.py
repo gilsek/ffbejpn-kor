@@ -1,4 +1,5 @@
 import argparse, io, zipfile
+import sys
 from pathlib import Path
 from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.tables._g_l_y_f import Glyph
@@ -8,7 +9,10 @@ from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.varLib import instancer
 
 ROOT = Path(__file__).resolve().parents[1]
-MEMORIAL_APK = ROOT.parent / 'ffbe_offline_modfix/artifacts/korean-display-test/ffbe-korean-binggrae.apk'
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import modfix_imported  # noqa: E402
+
+MEMORIAL_APK = modfix_imported('korean-display-test/ffbe-korean-binggrae.apk')
 JP_FONT = ROOT / 'build/out/jp_offline/dec/assets/font/TT_RodinCattleya-B.ttf'
 OUT = ROOT / 'build/out/ko_font/ko_game_font.ttf'
 UI_VF = Path('C:/Windows/Fonts/NotoSansKR-VF.ttf')

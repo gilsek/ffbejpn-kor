@@ -5028,6 +5028,45 @@ def install_fast_save_state(server):
     except Exception:  # noqa: BLE001
         pass
 
+    # Safe save_state wrapper: the engine's save_state() discards save()'s
+    # False return and clears state_dirty, losing the pending write forever.
+    # Wrap it so a failed save keeps state_dirty set for the next retry.
+    try:
+        _st = getattr(server, 'st', None)
+        _orig_save_state = getattr(_st, 'save_state', None) if _st is not None else None
+        if (callable(_orig_save_state)
+                and not getattr(_orig_save_state, '_jp_safe_save_state_wrapped', False)
+                and hasattr(_st, 'State') and hasattr(_st, 'STATE_FILE')
+                and hasattr(_st, 'STATE_PERSIST')):
+            def _safe_save_state(*args, **kwargs):
+                _state = _st.State
+                if not _st.STATE_PERSIST:
+                    _state.state_dirty = False
+                    return True
+                _player = getattr(_state, 'player', None)
+                _state_dirty = getattr(_state, 'state_dirty', False)
+                if _player is not None and (getattr(_player, 'dirty', False) or _state_dirty):
+                    try:
+                        _ok = _player.save(_st.STATE_FILE)
+                    except Exception as _exc:  # noqa: BLE001
+                        print(f'JP compat: WARNING save_state save failed ({_exc!r}); state_dirty kept', flush=True)
+                        _state.state_dirty = True
+                        return False
+                    if _ok is False and getattr(_player, 'mode', 'live') == 'live':
+                        _state.state_dirty = True
+                        return False
+                else:
+                    _orig_save_state(*args, **kwargs)
+                _state.state_dirty = False
+                return True
+
+            _safe_save_state._jp_safe_save_state_wrapped = True
+            _st.save_state = _safe_save_state
+            if getattr(server, 'save_state', None) is _orig_save_state:
+                server.save_state = _safe_save_state
+    except Exception:  # noqa: BLE001
+        pass
+
 
 def install_release_request_optimizations(server):
     """Skip the development source scan in the packaged app."""
@@ -5685,13 +5724,31 @@ def install_shop(server):
             return out
         converted_coins = normalize_raid_coins(player)
         if converted_coins > 0:
-            try:
-                if getattr(st, 'STATE_FILE', None):
-                    player.save(st.STATE_FILE)
-            except Exception:
-                pass
-            print('JP compat: converted %d legacy raid coin(s) -> 20:%d' % (converted_coins, COMMON_RAID_COIN_ID),
-                  flush=True)
+            _raid_save_reason = None
+            _raid_save_ok = True
+            _raid_state_file = getattr(st, 'STATE_FILE', None)
+            if not _raid_state_file:
+                _raid_save_ok = False
+                _raid_save_reason = 'no STATE_FILE'
+            else:
+                try:
+                    if player.save(_raid_state_file) is False:
+                        _raid_save_ok = False
+                        _raid_save_reason = 'save returned False'
+                except Exception as _exc:
+                    _raid_save_ok = False
+                    _raid_save_reason = repr(_exc)
+            if _raid_save_ok:
+                print('JP compat: converted %d legacy raid coin(s) -> 20:%d' % (converted_coins, COMMON_RAID_COIN_ID),
+                      flush=True)
+            else:
+                player.dirty = True
+                try:
+                    st.State.state_dirty = True
+                except Exception:
+                    pass
+                print('JP compat: WARNING raid coin conversion save failed (%s)' % (_raid_save_reason,),
+                      flush=True)
 
         details = out.get('F2rNo6qf') or []
         products = out.get('TPrh6Ay3') or []

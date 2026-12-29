@@ -8,8 +8,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-ENGINE = Path(os.environ.get('EXVIUS_ENGINE_SERVER')
-              or (ROOT.parent / 'ffbe_offline_modfix/upstream/source/server'))
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
+ENGINE = upstream_server()
 JP_MST = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
 
 if not (ENGINE / 'battle_content.py').is_file():

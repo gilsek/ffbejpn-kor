@@ -19,9 +19,9 @@ def main():
     policy = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(policy)
     policy.install(G)
-    native = zipfile.ZipFile(M.OLD / 'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk').read('lib/arm64-v8a/libgame.so')
+    native = zipfile.ZipFile(M.GL_APK).read('lib/arm64-v8a/libgame.so')
     manifest = {m.group(1).decode(): (m.group(2).decode(), m.group(3).decode()) for m in M.D.TRIPLET.finditer(native)}
-    files = {p.stem.split('_', 1)[1]: p for p in (M.OLD / 'downloads/ffbejpdata-archive-org').glob('Ver*_*.dat')}
+    files = {p.stem.split('_', 1)[1]: p for p in M.JP_ARCHIVE.glob('Ver*_*.dat')}
     masters = {}
     sources = {}
     for kind, table, key in [('item', 'F_ITEM_MST', 'tL6G9egd'), ('important', 'F_IMPORTANT_ITEM_MST', '2dfixko3')]:

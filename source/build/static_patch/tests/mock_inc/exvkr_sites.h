@@ -18,3 +18,6 @@
 #ifndef EXVKR_ORIG_uiovr_mst_load
 #define EXVKR_ORIG_uiovr_mst_load 0x6000u
 #endif
+#ifndef EXVKR_ORIG_offline_refund_period
+#define EXVKR_ORIG_offline_refund_period 0x7000u
+#endif

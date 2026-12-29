@@ -2657,7 +2657,8 @@ def run_batch(args) -> Path:
                     failed_by_sheet[sheet_id] = failed
         elif not args.dry_run:
             print(f"[run-batch] 경고: 생성 결과 없음 {raw_out} (slice 생략)")
-        save_batch_manifest(mp, manifest)
+        if not args.dry_run:
+            save_batch_manifest(mp, manifest)
     if not args.dry_run:
         prepare_retry_round(phase, phase_dir, manifest, failed_by_sheet)
     print(f"[run-batch] 완료 phase={phase} mode={args.mode} model={args.model} "
@@ -2774,7 +2775,7 @@ def run_pool(args):
                 print(f"[run-pool] WAF 쿨다운: 프로필 즉시 제거 {item['profile']} (남은 프로필 {len(alive)}개)")
             elif res.get("error"):
                 print(f"[run-pool]   오류: {res['error']}")
-            if res.get("ok"):
+            if res.get("ok") and not args.dry_run:
                 manifest, mp = manifests[item["phase"]]
                 for sh in manifest.get("sheets", []):
                     if sh.get("sheet_id") == item["sheet_id"]:
@@ -2852,6 +2853,10 @@ def run_pool(args):
                    "fail": sum(1 for r in results if not r.get("ok") and not r.get("waf"))},
     }
     summary_path = OUT_BASE / "run_pool_last_summary.json"
+    if args.dry_run:
+        print(f"[run-pool] 종료 queued={len(queue)} ok={summary['counts']['ok']} waf={summary['counts']['waf']} "
+              f"fail={summary['counts']['fail']} removed={removed} summary=(dry-run, not written)")
+        return None
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"[run-pool] 종료 queued={len(queue)} ok={summary['counts']['ok']} waf={summary['counts']['waf']} "

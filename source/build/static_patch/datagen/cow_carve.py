@@ -5,10 +5,12 @@ import hashlib
 import io
 import os
 import struct
-import subprocess
 import sys
 import zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from common_inputs import repo_roots  # noqa: E402
 
 root, gen = Path(sys.argv[1]), Path(sys.argv[2])
 gen.mkdir(parents=True, exist_ok=True)
@@ -65,21 +67,10 @@ JP_ANCHOR = 8
 BSS_INIT = {0x3ab3cdc: b'\xff\xff\xff', 0x3ab48cc: b'\xff\xff\xff', 0x3ab3b8c: b'\xff\xff\xff'}
 
 
-def roots_dirs():
-    yield root
-    try:
-        common = subprocess.run(['git', '-C', str(root), 'rev-parse', '--git-common-dir'], capture_output=True,
-                                text=True, check=True).stdout.strip()
-        main = Path(common if os.path.isabs(common) else root / common).resolve().parent
-        if main != root.resolve():
-            yield main
-    except (OSError, subprocess.CalledProcessError):
-        pass
-
-
-EN_CANDIDATES = ('build/out/gl_offline/dec/lib/arm64-v8a/libgame.so', 'build/out/audit/gl/libgame.so')
+EN_CANDIDATES = ('inputs/modfix_imported/libgame.so',
+                 'build/out/gl_offline/dec/lib/arm64-v8a/libgame.so',
+                 'build/out/audit/gl/libgame.so')
 JP_CANDIDATES = ('build/out/jp_offline/orig/split_config.arm64_v8a.apk', 'build/out/login_msg/libgame.so')
-HOME_CANDIDATES = {'EXVKR_EN_LIBGAME': ('Documents/Projects/ffbe_offline_modfix/artifacts/libgame.so',)}
 
 
 def fail(why):
@@ -103,9 +94,7 @@ def input_paths(env, rels):
     explicit = os.environ.get(env)
     if explicit:
         yield Path(explicit), True
-    for rel in HOME_CANDIDATES.get(env, ()):
-        yield Path.home() / rel, False
-    for d in roots_dirs():
+    for d in repo_roots(root):
         for rel in rels:
             yield d / rel, False
 

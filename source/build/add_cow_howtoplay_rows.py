@@ -32,9 +32,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix')
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
 sys.path.insert(0, str(ROOT / 'tools' / 'upstream_ref'))
-sys.path.insert(0, str(OLD / 'upstream' / 'source' / 'server'))
+sys.path.insert(0, str(upstream_server()))
 import decode_client_data as D  # noqa: E402
 from ffbe_crypto import cbc_decrypt, cbc_encrypt, key16  # noqa: E402
 
@@ -56,7 +58,7 @@ def load_rows(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--src', default=str(OLD / 'downloads' / 'ffbejpdata-archive-org'))
+    ap.add_argument('--src', default=str(archive_root('ffbejpdata-archive-org')))
     ap.add_argument('--out', default=str(OUT))
     args = ap.parse_args()
     src_dir, out = Path(args.src), Path(args.out)

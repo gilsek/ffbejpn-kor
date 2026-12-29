@@ -24,21 +24,35 @@ except ImportError as exc:  # pragma: no cover - required to slice GL morale UI 
     raise SystemExit("Pillow is required (pip install pillow): " + str(exc))
 
 ROOT = Path(__file__).resolve().parents[1]
-_DEFAULT_MAIN = Path(r"C:\Users\USER\Documents\Projects\exvius-offline-ko")
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root  # noqa: E402
+
+
+
+def _default_main_root() -> Path:
+    import subprocess
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(ROOT), "rev-parse", "--git-common-dir"],
+            capture_output=True, text=True, check=True,
+        )
+        common = Path(proc.stdout.strip())
+        if not common.is_absolute():
+            common = (ROOT / common).resolve()
+        return common.parent if common.name == ".git" else ROOT
+    except Exception:
+        return ROOT
+
+
+_DEFAULT_MAIN = _default_main_root()
 _DEFAULT_OUT = ROOT / "build" / "out" / "v020_gl_port"
-_GL_RELEASE = Path(
-    r"C:\Users\USER\Documents\Projects\ffbe_offline_modfix\downloads\release-2026.11.04.9"
-)
-_GL_APK = Path(
-    r"C:\Users\USER\Documents\Projects\ffbe_offline_modfix\downloads"
-    r"\FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk"
-)
+_GL_RELEASE = archive_root("release-2026.11.04.9")
+_GL_APK = archive_root("apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk")
 _JP_DATA = Path(r"D:\Downloads\ffbejpdata\ffbejpdata")
 _ENGINE_OVERLAY = _DEFAULT_MAIN / "build" / "engine_overlay"
 _IOS_APP = _DEFAULT_MAIN / "build" / "out" / "ios_engine_runtime" / "app"
 
 sys.path.insert(0, str(ROOT / "tools"))
-sys.path.insert(0, str(ROOT / "build"))
 from inspect_cpk import utf_table  # noqa: E402
 import gacha_restructure as GR  # noqa: E402
 
@@ -2418,7 +2432,10 @@ def main():
                          "to preserve an in-progress working-tree gacha file untouched.")
     args = ap.parse_args()
 
+    global _ENGINE_OVERLAY, _IOS_APP
     main_root = args.main_root
+    _ENGINE_OVERLAY = main_root / "build" / "engine_overlay"
+    _IOS_APP = main_root / "build" / "out" / "ios_engine_runtime" / "app"
     out = args.out_dir
     decoded = main_root / "build" / "out" / "jp_offline" / "engine" / "static" / "mst_decoded"
     if not decoded.is_dir():
@@ -3220,9 +3237,9 @@ def main():
         for v in (banner_art_out.get("art") or {}).values()
         if isinstance(v, dict) and str(v.get("path", "")).startswith(season_art_prefix)
     })
-    season_art_dir = ROOT / "build" / "out" / "jp_offline" / "engine" / "static" / "client" / "files" / "ko" / "season_art"
+    season_art_dir = main_root / "build" / "out" / "jp_offline" / "engine" / "static" / "client" / "files" / "ko" / "season_art"
     if not season_art_dir.is_dir():
-        season_art_dir = args.main_root / "build" / "out" / "jp_offline" / "engine" / "static" / "client" / "files" / "ko" / "season_art"
+        season_art_dir = ROOT / "build" / "out" / "jp_offline" / "engine" / "static" / "client" / "files" / "ko" / "season_art"
     season_art_missing = [fn for fn in season_art_files if not (season_art_dir / fn).is_file()]
     if season_art_missing:
         raise SystemExit(
@@ -3271,9 +3288,9 @@ def main():
             raise SystemExit(f"unexpected dimensions for ui_ko/{fname}: {wh}, expected {exp_wh}")
         ui_ko_override_files.append((src, fname))
 
-    base_data018 = ROOT / "build" / "out" / "release" / "rev10" / "jpkr-data-018.zip"
+    base_data018 = main_root / "build" / "out" / "release" / "rev10" / "jpkr-data-018.zip"
     if not base_data018.is_file():
-        base_data018 = args.main_root / "build" / "out" / "release" / "rev10" / "jpkr-data-018.zip"
+        base_data018 = ROOT / "build" / "out" / "release" / "rev10" / "jpkr-data-018.zip"
     if not base_data018.is_file():
         raise SystemExit(f"missing baseline rev10 jpkr-data-018.zip for ui_ko/index.txt merge: {base_data018}")
     with zipfile.ZipFile(base_data018) as bz:

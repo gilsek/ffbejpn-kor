@@ -52,7 +52,21 @@ def pending(player, mid):
 class RankExp(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        import ffbe_player as fp
         cls.seen = []
+        cls._orig_credit = fb.credit_mission_rewards
+        cls._orig_progress = fp.apply_progress
+        cls._orig_installed = jre._INSTALLED
+        cls._orig_pipeline = sys.modules.get('ffbe_pipeline')
+        cls._orig_pipeline_attrs = None
+        if cls._orig_pipeline is not None:
+            cls._orig_pipeline_attrs = {
+                name: getattr(cls._orig_pipeline, name)
+                for name in ('credit_mission_rewards', 'apply_progress')
+                if hasattr(cls._orig_pipeline, name)
+            }
+        cls._restored = False
+        cls.addClassCleanup(cls._restore_state)
 
         def fake_credit(plaintext, sp=None):
             cls.seen.append(sp)
@@ -64,6 +78,23 @@ class RankExp(unittest.TestCase):
         jre._INSTALLED = False
         jre.install()
         cls.credit = staticmethod(fb.credit_mission_rewards)
+
+    @classmethod
+    def _restore_state(cls):
+        if getattr(cls, '_restored', False):
+            return
+        cls._restored = True
+        import ffbe_player as fp
+        fb.credit_mission_rewards = cls._orig_credit
+        fp.apply_progress = cls._orig_progress
+        jre._INSTALLED = cls._orig_installed
+        if cls._orig_pipeline is not None and cls._orig_pipeline_attrs is not None:
+            for name, value in cls._orig_pipeline_attrs.items():
+                setattr(cls._orig_pipeline, name, value)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._restore_state()
 
     def run_mid(self, mid, player=None, cleared=True):
         player = player or fresh()

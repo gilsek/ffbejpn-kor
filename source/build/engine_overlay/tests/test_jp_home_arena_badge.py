@@ -1,13 +1,14 @@
 """Home arena quick-card badge record stripping (sync home.plist atlas fallback)."""
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-ENGINE = Path(os.environ.get('EXVIUS_ENGINE_SERVER')
-              or (ROOT.parent / 'ffbe_offline_modfix/upstream/source/server'))
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
+ENGINE = upstream_server()
 sys.path.insert(0, str(ENGINE))
 sys.path.insert(0, str(ROOT / 'build/engine_overlay'))
 

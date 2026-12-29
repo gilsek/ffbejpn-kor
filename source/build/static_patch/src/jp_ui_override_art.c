@@ -482,19 +482,24 @@ static void hires_drop(void *img) {
 typedef struct { char rel[256]; char *buf; size_t len; } art_file;
 static art_file *g_acache;
 static int g_acache_n, g_acache_cap;
+static uint64_t g_art_gen = 0;
 
 static void art_rel_path(const char *dir, const char *rel, char *out, size_t cap) {
   if (strncmp(rel, "exvius/", 7) == 0) snprintf(out, cap, "%s%s", dir, rel + 7);
   else snprintf(out, cap, "%s%s", dir, rel);
 }
 
-static const art_file *art_file_get(const char *rel, const char *path) {
-  const art_file *res = NULL;
+static int art_file_get(const char *rel, const char *path, const char **out_buf, size_t *out_len) {
   pthread_mutex_lock(&g_art_lock);
   for (int i = 0; i < g_acache_n; i++)
-    if (strcmp(g_acache[i].rel, rel) == 0) { res = &g_acache[i]; break; }
+    if (strcmp(g_acache[i].rel, rel) == 0) {
+      *out_buf = g_acache[i].buf;
+      *out_len = g_acache[i].len;
+      pthread_mutex_unlock(&g_art_lock);
+      return 1;
+    }
+  uint64_t gen = g_art_gen;
   pthread_mutex_unlock(&g_art_lock);
-  if (res) return res;
   {
     size_t len = 0;
     char *buf;
@@ -503,19 +508,25 @@ static const art_file *art_file_get(const char *rel, const char *path) {
     if (!exvkr_file_exists(path)) exvkr_ios_fetch_resource(rel, path);
 #endif
     buf = exvkr_read_file(path, &len);
-    if (!buf) return NULL;
+    if (!buf) return 0;
     pthread_mutex_lock(&g_art_lock);
+    if (g_art_gen != gen) {
+      free(buf);
+      pthread_mutex_unlock(&g_art_lock);
+      return 0;
+    }
     for (int i = 0; i < g_acache_n; i++)
       if (strcmp(g_acache[i].rel, rel) == 0) {
+        *out_buf = g_acache[i].buf;
+        *out_len = g_acache[i].len;
         free(buf);
-        f = &g_acache[i];
         pthread_mutex_unlock(&g_art_lock);
-        return f;
+        return 1;
       }
     if (g_acache_n >= g_acache_cap) {
       int nc = g_acache_cap ? g_acache_cap * 2 : 16;
       art_file *nd = (art_file *)realloc(g_acache, (size_t)nc * sizeof *nd);
-      if (!nd) { free(buf); pthread_mutex_unlock(&g_art_lock); return NULL; }
+      if (!nd) { free(buf); pthread_mutex_unlock(&g_art_lock); return 0; }
       g_acache = nd;
       g_acache_cap = nc;
     }
@@ -523,15 +534,18 @@ static const art_file *art_file_get(const char *rel, const char *path) {
     snprintf(f->rel, sizeof f->rel, "%s", rel);
     f->buf = buf;
     f->len = len;
+    *out_buf = buf;
+    *out_len = len;
     pthread_mutex_unlock(&g_art_lock);
-    return f;
+    return 1;
   }
 }
 
 int uiovr_art_decode(exvkr_ctx *c, int n) {
   const art_size_ent *hit;
   const art_dim_ent *want;
-  const art_file *f;
+  const char *fbuf = NULL;
+  size_t flen = 0;
   const void *src = (const void *)(uintptr_t)c->x[1];
   const char *dir;
   char found_name[192] = "";
@@ -578,11 +592,10 @@ int uiovr_art_decode(exvkr_ctx *c, int n) {
   dir = exvkr_exvius_dir();
   if (!dir) return 0;
   art_rel_path(dir, hit->path, path, sizeof path);
-  f = art_file_get(hit->path, path);
-  if (!f) { EXVKR_LOG("BANNER_ART missing %s", hit->path); return 0; }
-  c->x[1] = (uint64_t)(uintptr_t)f->buf;
-  c->x[2] = (uint64_t)f->len;
-  if (art_png_size(f->buf, (int)f->len, &fw, &fh) && fw > ART_BANNER_W)
+  if (!art_file_get(hit->path, path, &fbuf, &flen)) { EXVKR_LOG("BANNER_ART missing %s", hit->path); return 0; }
+  c->x[1] = (uint64_t)(uintptr_t)fbuf;
+  c->x[2] = (uint64_t)flen;
+  if (art_png_size(fbuf, (int)flen, &fw, &fh) && fw > ART_BANNER_W)
     hires_set((void *)(uintptr_t)c->x[0], fw, fh);
   if (exvkr_should_log(++fed))
     EXVKR_LOG("BANNER_ART fed %u %s %s", fed, hit->path, name_ok ? "name" : "dims");
@@ -615,8 +628,13 @@ static void art_reset_tables(void) {
 
 void uiovr_art_reset(void) {
   pthread_mutex_lock(&g_art_lock);
+  g_art_gen++;
   art_reset_tables();
-  /* Keep old cache buffers unfreed on rare data-reinstall reset to match art_reset_tables() UAF safety. */
+  /* art_file_get copies rel/buf/len under the lock, so the metadata array cannot escape and is freed.
+   * shortcut: payload buffers stay unfreed on the rare data-reinstall reset to match art_reset_tables()
+   * UAF safety -- buf is handed to the engine via c->x[1] with no posthook, so freeing could race a
+   * concurrent decode/render thread. One-time leak per data install is the safe tradeoff. */
+  free(g_acache);
   g_acache = NULL;
   g_acache_n = g_acache_cap = 0;
   g_art_found_n = 0;

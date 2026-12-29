@@ -27,7 +27,7 @@ def table_rows(table):
     token, key = N.masters()[table]
     src = next(MST_KO.glob(f'Ver*_{token}.dat'), None)
     if src is None:
-        orig = next((N.OLD / 'downloads/ffbejpdata-archive-org').glob(f'Ver*_{token}.dat'))
+        orig = next(N.JP_ARCHIVE.glob(f'Ver*_{token}.dat'))
         src = MST_KO / orig.name
         src.write_bytes(orig.read_bytes())
     k16 = key16(key)

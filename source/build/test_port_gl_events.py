@@ -10,15 +10,15 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
 V020_DIR = ROOT / "build" / "out" / "v020_gl_port"
 V021_DIR = ROOT / "build" / "out" / "v021_gl_events"
 OVERLAY_DIR = ROOT / "build" / "engine_overlay"
 KO_DIR = ROOT / "translations" / "gl-events-ko"
-UPSTREAM_DIR = Path(
-    r"C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server"
-)
+UPSTREAM_DIR = upstream_server()
 
-sys.path.insert(0, str(ROOT / "build"))
 import port_gl_events as PGE  # noqa: E402
 import port_gl_units as PGU  # noqa: E402
 

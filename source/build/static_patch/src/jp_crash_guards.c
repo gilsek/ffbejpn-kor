@@ -515,9 +515,13 @@ static int cg_snap_readable(const cg_vma_snap *s, uintptr_t addr, size_t n) {
 #endif
 
 #if defined(__ANDROID__) || defined(__linux__)
-/* Return 1 when every page in [addr, addr + n) passes mincore(),
-   0 on hard failure (invalid input or ENOMEM/EINVAL/EFAULT etc.),
-   -1 when mincore() is blocked (ENOSYS/EPERM) so caller falls back to maps. */
+/* Return 1 when every page in [addr, addr + n) passes mincore() and is
+   resident, 0 on hard failure (invalid input or ENOMEM/EINVAL/EFAULT etc.),
+   -1 when mincore() is blocked (ENOSYS/EPERM/EACCES/EAGAIN), the range spans
+   more than 16 pages, or any page is non-resident, so caller falls back to maps.
+   mincore(2) limit: an un-faulted/non-resident PROT_NONE page yields vec[i]&1==0
+   and hits the maps perm[0]=='r' fallback, but an already-resident PROT_NONE/XOM
+   page can yield vec[i]&1==1 (residency is not readability). */
 static int cg_mincore_pages_ok(const void *p, size_t n) {
   static size_t pg;
   if (!pg) {
@@ -536,11 +540,15 @@ static int cg_mincore_pages_ok(const void *p, size_t n) {
   uintptr_t last = end & ~(uintptr_t)(pg - 1);
   size_t np = (size_t)((last - first) / pg) + 1u;
   unsigned char vec[16];
-  if (np == 0 || np > 16u) return 0; /* fail-closed beyond 16 pages (64KB @ 4KB) */
+  if (np == 0) return 0;
+  if (np > 16u) return -1; /* beyond 16 pages (64KB @ 4KB): fall back to maps */
   if (mincore((void *)first, np * pg, vec) != 0) {
     int err = errno;
-    if (err == ENOSYS || err == EPERM) return -1;
+    if (err == ENOSYS || err == EPERM || err == EACCES || err == EAGAIN) return -1;
     return 0; /* ENOMEM/EINVAL/EFAULT etc.: fail-closed */
+  }
+  for (size_t i = 0; i < np; i++) {
+    if ((vec[i] & 1u) == 0u) return -1;
   }
   return 1;
 }

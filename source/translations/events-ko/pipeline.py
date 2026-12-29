@@ -42,7 +42,7 @@ def tables():
     master=C.N.masters(); result={}
     for name in SPECS:
         token,key=master[name]
-        src=next((C.N.OLD/'downloads/ffbejpdata-archive-org').glob(f'Ver*_{token}.dat'))
+        src=next(C.N.JP_ARCHIVE.glob(f'Ver*_{token}.dat'))
         result[name]=(src,key,C.N.D.decode(src.read_bytes(),key)[1])
     return result
 

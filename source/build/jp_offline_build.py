@@ -18,9 +18,10 @@ DEX_TO_SMALI = ROOT / 'build/android_runtime/tools/DexToSmali.java'
 RUNTIME_CLASSES = ('DataUpdates.java', 'CowCpkSeed.java', 'DataPack.java', 'PackOrder.java',
                    'DataDownloadActivity.java', 'DataDownloadService.java',
                    'UpdateProvider.java', 'AccountManagerActivity.java', 'RestartActivity.java')
-RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 268, '0.2.9.1'
+RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 269, '0.2.9.2'
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common_inputs import upstream_source  # noqa: E402
 import deploy_jp_frida as FRIDA  # noqa: E402
 
 
@@ -188,7 +189,7 @@ def install_runtime(work, manifest_url=None, assets_prefix=None, require_install
 
 
 
-ENGINE_SRC = ROOT.parent / 'ffbe_offline_modfix/upstream/source/memorial/android/src/main/python/android_game.py'
+ENGINE_SRC = upstream_source('memorial/android/src/main/python/android_game.py')
 JP_VERSIONS = r'''
     # JP: the client's own registry is authoritative for EVERY table version. The Global reply templates
     # author a few Global-only versions (e.g. F_DEFINE_MST=227; JP ships 337) that the JP client would then

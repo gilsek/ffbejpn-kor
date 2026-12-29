@@ -2,8 +2,10 @@ import importlib, io, json, os, re, sys, traceback, types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix')
-SERVER = OLD / 'upstream/source/server'
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
+SERVER = upstream_server()
 STATIC = ROOT / 'build/out/jp_offline/engine/static'
 MST = STATIC / 'mst_decoded'
 SAVE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'build/out/jp_shop/save/campaign-after-slot5.json'
@@ -33,10 +35,10 @@ def rows(path):
 
 def main():
     import zipfile
-    native = zipfile.ZipFile(OLD / 'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk').read(
+    native = zipfile.ZipFile(archive_root('apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk')).read(
         'lib/arm64-v8a/libgame.so')
     man = {m.group(1).decode(): (m.group(2).decode(), m.group(3).decode()) for m in D.TRIPLET.finditer(native)}
-    files = {p.stem.split('_', 1)[1]: p for p in (OLD / 'downloads/ffbejpdata-archive-org').glob('Ver*_*.dat')}
+    files = {p.stem.split('_', 1)[1]: p for p in archive_root('ffbejpdata-archive-org').glob('Ver*_*.dat')}
 
     def jp(t):
         tok, key = man[t]

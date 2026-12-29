@@ -7,6 +7,9 @@ import unittest
 from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common_inputs import upstream_server  # noqa: E402
+
 OVL = os.path.join(REPO, 'build', 'engine_overlay')
 MST = os.path.join(REPO, 'scratch', 'fix43', 'mst_normal')
 SAVES_DIR = r'C:\Users\USER\AppData\Local\Temp\opencode\dupe-fix\saves'
@@ -204,7 +207,7 @@ class TestV024EquipDupe(unittest.TestCase):
 class TestV024EquipDupeIntegration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app_dir = r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server'
+        cls.app_dir = str(upstream_server())
         if not os.path.isdir(cls.app_dir):
             cls.app_dir = os.path.join(REPO, 'build', 'out', 'ios_engine_runtime', 'app')
         if not os.path.isdir(cls.app_dir):

@@ -37,9 +37,9 @@ def authored_skill_rows(data):
     return rows
 
 def load_catalog():
-    src=N.OLD/'upstream/source/server/content/battle/F_MONSTER_SKILL_MST.tsv'
+    src=N.SERVER / 'content/battle/F_MONSTER_SKILL_MST.tsv'
     indexed=B.read_index_table(str(src),'F_MONSTER_SKILL_MST')
-    authored=authored_skill_rows(I.read(N.OLD/'upstream/source/server/responses.json'))
+    authored=authored_skill_rows(I.read(N.SERVER / 'responses.json'))
     byid={r['6E5u1xrs']:r for r in indexed}
     assert len(byid)==len(indexed)
     for row in authored:
@@ -49,7 +49,7 @@ def load_catalog():
     return indexed,authored,list(byid.values())
 
 def main():
-    src=N.OLD/'upstream/source/server/content/battle/F_MONSTER_SKILL_MST.tsv'
+    src=N.SERVER / 'content/battle/F_MONSTER_SKILL_MST.tsv'
     indexed,authored,rows=load_catalog()
     byid={r['6E5u1xrs']:r for r in rows}
     assert len(byid)==len(rows)
@@ -103,10 +103,10 @@ def main():
                 mapping[rid].update(effect_source=original,effect_translation=effect_translation(original,texts))
     out=ROOT/'build/engine_overlay/jp_monster_skills_ko.json'
     out.write_text(json.dumps(mapping,ensure_ascii=False,indent=1)+'\n',encoding='utf-8')
-    report={'source':str(src.relative_to(N.OLD)),'source_sha256':hashlib.sha256(src.read_bytes()).hexdigest(),
+    report={'source':str(Path('upstream/source/server') / src.relative_to(N.SERVER)),'source_sha256':hashlib.sha256(src.read_bytes()).hexdigest(),
             'csv_sha256':hashlib.sha256(csvpath.read_bytes()).hexdigest(),'source_rows':len(indexed),
             'catalog_rows':len(rows),'authored_skill_occurrences':len(authored),
-            'authored_source_sha256':hashlib.sha256((N.OLD/'upstream/source/server/responses.json').read_bytes()).hexdigest(),
+            'authored_source_sha256':hashlib.sha256((N.SERVER / 'responses.json').read_bytes()).hexdigest(),
             'matched_skills':sum(x.startswith('SKILL_') for x in matched),
             'matched_notices':sum(x.startswith('NOTICE_') for x in matched),
             'reviewed_skill_ids':list(REVIEWED_SKILLS),

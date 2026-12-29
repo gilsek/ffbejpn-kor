@@ -1168,7 +1168,7 @@ def _mst_token_hits(directory, token):
             if os.path.isfile(full_path):
                 hits.append((int(m.group(1)), full_path))
     hits.sort()
-    return [path for _, path in hits]
+    return hits
 
 
 _MST_FB_LOGGED = set()
@@ -1218,43 +1218,45 @@ def _mst_lookup_fallback_inner(roots, rel):
         primary = os.path.join(primary_cdn_root, 'mst')
         if os.path.isfile(os.path.join(primary, base)):
             return None
-        if token:
-            hits = _mst_token_hits(primary, token)
-            if hits:
-                return hits[-1]
-    # Pass 1: Korean-patched ffbe/mst_ko across all roots (highest priority).
-    for root in roots:
-        directory = os.path.join(root, 'ffbe', 'mst_ko')
-        if not os.path.isdir(directory):
-            continue
+    # Collect candidates across every root, then pick the max by
+    # (ver_num, priority, -root_idx, -dir_idx). Priorities:
+    # ffbe/mst_ko(5) > res/mst(4) > ffbe/mst(3) > root/mst and
+    # primary_cdn_root/mst token fallback(2) > root itself(1).
+    candidates = []
+
+    def collect(directory, priority, root_idx, dir_idx):
+        if not directory or not os.path.isdir(directory):
+            return
         exact = os.path.join(directory, base)
         if os.path.isfile(exact):
-            return exact
+            if token:
+                vm = re.match(r'Ver(\d+)_', base)
+                ver_num = int(vm.group(1)) if vm else -1
+            else:
+                ver_num = -1
+            candidates.append((ver_num, priority, -root_idx, -dir_idx, exact))
         if token:
-            hits = _mst_token_hits(directory, token)
-            if hits:
-                return hits[-1]
-    # Pass 2: per-root resource dirs, then root itself.
+            for ver_num, full_path in _mst_token_hits(directory, token):
+                candidates.append(
+                    (ver_num, priority, -root_idx, -dir_idx, full_path))
+
+    if primary_cdn_root and token:
+        collect(os.path.join(primary_cdn_root, 'mst'), 2, -1, 0)
     primary_norm = os.path.realpath(primary_cdn_root) if primary_cdn_root else ''
-    for root in roots:
-        dirs = [
-            os.path.join(root, 'res', 'mst'),
-            os.path.join(root, 'ffbe', 'mst'),
+    for root_idx, root in enumerate(roots):
+        entries = [
+            (os.path.join(root, 'ffbe', 'mst_ko'), 5, 0),
+            (os.path.join(root, 'res', 'mst'), 4, 1),
+            (os.path.join(root, 'ffbe', 'mst'), 3, 2),
         ]
         if not primary_norm or os.path.realpath(root) != primary_norm:
-            dirs.append(os.path.join(root, 'mst'))
-        dirs.append(root)
-        for directory in dirs:
-            if not os.path.isdir(directory):
-                continue
-            exact = os.path.join(directory, base)
-            if os.path.isfile(exact):
-                return exact
-            if token:
-                hits = _mst_token_hits(directory, token)
-                if hits:
-                    return hits[-1]
-    return None
+            entries.append((os.path.join(root, 'mst'), 2, 3))
+        entries.append((root, 1, 4))
+        for directory, priority, dir_idx in entries:
+            collect(directory, priority, root_idx, dir_idx)
+    if not candidates:
+        return None
+    return max(candidates, key=lambda c: c[:4])[4]
 
 
 def _wrap_mst_cdn_fetch(handler_cls, root_getter):

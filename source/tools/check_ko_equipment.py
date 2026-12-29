@@ -18,7 +18,7 @@ def main():
     report = {}
     for table in ('F_EQUIP_ITEM_MST', 'F_MATERIA_MST'):
         token, key = manifest[table]
-        src = next((N.OLD / 'downloads/ffbejpdata-archive-org').glob(f'Ver*_{token}.dat'))
+        src = next(N.JP_ARCHIVE.glob(f'Ver*_{token}.dat'))
         dst = ROOT / 'build/out/ko_names/mst_ko' / src.name
         original = N.D.decode(src.read_bytes(), key)[1]
         patched = N.D.decode(dst.read_bytes(), key)[1]

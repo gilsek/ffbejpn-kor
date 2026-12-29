@@ -6,7 +6,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-UPSTREAM_SERVER = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server')
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
+UPSTREAM_SERVER = upstream_server()
 WIKI_CACHE = ROOT / 'build/out/break_parse/wiki_pages.json'
 OUT_FILE = ROOT / 'build/engine_overlay/jp_break_status.json'
 

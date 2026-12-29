@@ -24,11 +24,13 @@ for _stream in (sys.stdout, sys.stderr):
             pass
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root  # noqa: E402
+
 MAIN_REPO = Path(r"C:\Users\USER\Documents\Projects\exvius-offline-ko")
-GL_RELEASE = Path(r"C:\Users\USER\Documents\Projects\ffbe_offline_modfix\downloads\release-2026.11.04.9")
+GL_RELEASE = archive_root("release-2026.11.04.9")
 JP_DATA_DIR = Path(r"D:\Downloads\ffbejpdata\ffbejpdata")
 
-sys.path.insert(0, str(ROOT / "build"))
 sys.path.insert(0, str(ROOT / "build/engine_overlay"))
 
 import jp_seal_room as jsr  # noqa: E402

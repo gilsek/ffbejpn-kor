@@ -1,3 +1,4 @@
+import argparse
 import collections
 import io
 import json
@@ -9,15 +10,27 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / 'analysis/vendor'))
-from cricodecs import cpk
-from inspect_cpk import utf_table
+for _dep_dir in (ROOT / 'tools' / 'vendor', ROOT / 'tools'):
+    if str(_dep_dir) not in sys.path:
+        sys.path.insert(0, str(_dep_dir))
 
 LANGUAGES = ('EN', 'ZH', 'KO', 'FR', 'DE', 'ES', 'TH', 'ID')
 TAG = re.compile(r'<[^>]*>')
 
 
+def _load_codec_deps():
+    try:
+        from cricodecs import cpk
+        from inspect_cpk import utf_table
+    except ImportError as exc:
+        raise SystemExit(
+            'missing codec dependency (%s); expected cricodecs under %s and inspect_cpk.py under %s'
+            % (exc, ROOT / 'tools' / 'vendor' / 'cricodecs', ROOT / 'tools'))
+    return cpk, utf_table
+
+
 def load_archive(payload):
+    cpk, utf_table = _load_codec_deps()
     try:
         archive = cpk.load(payload)
         for member in archive.file_infos():
@@ -69,9 +82,17 @@ def stats(rows, index):
     return dict(out)
 
 
-def run(folder):
-    manifest = json.loads((folder / 'manifest.json').read_text())
-    verified = json.loads((folder / 'verification.json').read_text())
+def run(folder, out_dir=None):
+    folder = Path(folder)
+    out_dir = Path(out_dir) if out_dir is not None else ROOT / 'artifacts'
+    manifest_path = folder / 'manifest.json'
+    verification_path = folder / 'verification.json'
+    if not manifest_path.is_file() or not verification_path.is_file():
+        raise SystemExit(
+            'release folder must contain manifest.json and verification.json plus the '
+            'downloaded pack zips: %s' % folder)
+    manifest = json.loads(manifest_path.read_text())
+    verified = json.loads(verification_path.read_text())
     if len(verified) != len(manifest['packs']) or not all(row['verified'] for row in verified):
         raise ValueError('Complete verified download required')
     archives = {}
@@ -179,8 +200,9 @@ def run(folder):
                'limitations': 'Scanned all effective native CPKs, their UTF-8 .txt members, decoded engine tables and startup language CSVs. Equal English names/numbers are not classified as missing translations. Images, encrypted native text originals and text embedded in other binary formats are not linguistically decoded.'}
     output = {'summary': summary, 'packages': results, 'errors': errors,
               'other_text_members_with_hangul': general_texts, 'decoded_tables': decoded}
-    (ROOT / 'artifacts/complete-language-audit.json').write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding='utf-8')
-    (ROOT / 'artifacts/complete-language-summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding='utf-8')
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / 'complete-language-audit.json').write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding='utf-8')
+    (out_dir / 'complete-language-summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps({'event': 'audit_complete', **{k: v for k, v in summary.items()
                                                    if k not in ('language_counts', 'startup_tables', 'limitations')}}), flush=True)
     for archive in archives.values():
@@ -188,4 +210,10 @@ def run(folder):
 
 
 if __name__ == '__main__':
-    run(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description='Audit a verified complete release folder')
+    parser.add_argument('release_dir', type=Path,
+                        help='downloaded release folder containing manifest.json, verification.json and pack zips')
+    parser.add_argument('--out-dir', type=Path, default=ROOT / 'artifacts',
+                        help='output directory (default: artifacts/)')
+    args = parser.parse_args()
+    run(args.release_dir, args.out_dir)

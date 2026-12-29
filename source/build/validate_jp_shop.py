@@ -2,7 +2,9 @@ import io, json, os, re, sys, types, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix')
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
 STATIC = ROOT / 'build/out/jp_offline/engine/static'
 TABLES = ('F_TOWN_STORE_MST', 'F_STORE_ITEM_MST', 'F_MEDAL_EXCHANGE_MST', 'F_SHOP_MST',
           'F_EXCHANGE_SHOP_ITEM_MST', 'F_GACHA_SELECT_UNIT_MST', 'F_TEAM_LV_MST')
@@ -14,7 +16,7 @@ sys.modules.setdefault('yaml', types.ModuleType('yaml'))
 os.environ['FFBE_DATA'] = str(STATIC)
 sys.path.insert(0, str(ROOT / 'build/engine_overlay'))
 sys.path.insert(1, str(ROOT / 'tools/upstream_ref'))
-sys.path.insert(2, str(OLD / 'upstream/source/server'))
+sys.path.insert(2, str(upstream_server()))
 import decode_client_data as D  # noqa: E402
 
 fails = []
@@ -27,13 +29,13 @@ def check(ok, what):
 
 
 def main():
-    native = zipfile.ZipFile(OLD / 'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk').read(
+    native = zipfile.ZipFile(archive_root('apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk')).read(
         'lib/arm64-v8a/libgame.so')
     man = {}
     for m in D.TRIPLET.finditer(native):
         n, t, k = (v.decode() for v in m.groups())
         man[n] = (t, k)
-    files = {p.stem.split('_', 1)[1]: p for p in (OLD / 'downloads/ffbejpdata-archive-org').glob('Ver*_*.dat')}
+    files = {p.stem.split('_', 1)[1]: p for p in archive_root('ffbejpdata-archive-org').glob('Ver*_*.dat')}
 
     def jp(table, folder=None):
         tok, key = man[table]

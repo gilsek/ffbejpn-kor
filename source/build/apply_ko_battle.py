@@ -130,7 +130,7 @@ def main():
         for jp, ko in json.loads(f.read_text(encoding='utf-8')).items():
             names.setdefault(jp, ko)
     names = {jp: safe(ko) for jp, ko in names.items() if NC.HANGUL.search(ko) and not NC.LEFT_JP.search(ko)}
-    src = next((NC.OLD / 'downloads/ffbejpdata-archive-org').glob(f'Ver*_{TOKEN}.dat'))
+    src = next(NC.JP_ARCHIVE.glob(f'Ver*_{TOKEN}.dat'))
     lines = src.read_text(encoding='ascii').splitlines()
     k16 = key16(KEY)
     first = cbc_decrypt(k16, lines[0]); pad = first[-1]
@@ -152,7 +152,7 @@ def main():
     manifest = NC.masters()
     for table in ('F_MONSTER_DICTIONARY_MST', 'F_MONSTER_SKILL_SET_MST'):
         tok, key = manifest[table]
-        original = next((NC.OLD / 'downloads/ffbejpdata-archive-org').glob(f'Ver*_{tok}.dat'))
+        original = next(NC.JP_ARCHIVE.glob(f'Ver*_{tok}.dat'))
         for row in NC.D.decode(original.read_bytes(), key)[1]:
             monster_names.add(row.get('G4L0YIB2', ''))
     for row in csv.DictReader((ROOT / 'translations/chapter1-ko/csv_exports/chapter1_monsters.csv').open(encoding='utf-8-sig')):

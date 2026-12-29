@@ -10,11 +10,11 @@ import unittest
 sys.path.append(site.getusersitepackages())
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
 OVERLAY_DIR = REPO / 'build' / 'engine_overlay'
-UPSTREAM_SERVER = pathlib.Path(
-    os.environ.get('EXVIUS_ENGINE_SERVER')
-    or r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server'
-)
+UPSTREAM_SERVER = upstream_server()
 
 sys.path[:0] = [str(OVERLAY_DIR), str(UPSTREAM_SERVER)]
 

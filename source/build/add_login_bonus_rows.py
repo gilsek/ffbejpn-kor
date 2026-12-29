@@ -193,7 +193,7 @@ def new_row_texts(rows, base_plain, base_row):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--src', default=str(NC.OLD / 'downloads' / 'ffbejpdata-archive-org'))
+    ap.add_argument('--src', default=str(NC.JP_ARCHIVE))
     ap.add_argument('--out', default=str(OUT))
     args = ap.parse_args()
     src_dir, out = Path(args.src), Path(args.out)

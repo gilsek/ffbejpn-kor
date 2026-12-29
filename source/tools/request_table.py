@@ -1,5 +1,8 @@
 import re, struct, zipfile, json, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
 def table(native):
     so, = struct.unpack_from('<Q', native, 40); ss, sc = struct.unpack_from('<HH', native, 58)
     secs = [struct.unpack_from('<IIQQQQIIQQ', native, so + i*ss) for i in range(sc)]
@@ -28,11 +31,11 @@ def table(native):
 if __name__ == '__main__':
     root = Path(__file__).resolve().parents[1]
     n11 = (root/'inputs/jp1100/arm64/lib/arm64-v8a/libgame.so').read_bytes()
-    n9 = zipfile.ZipFile(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\downloads\FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk').read('lib/arm64-v8a/libgame.so')
+    n9 = zipfile.ZipFile(archive_root('apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk')).read('lib/arm64-v8a/libgame.so')
     t9, t11 = table(n9), table(n11)
     json.dump({'g900': t9, 'jp1100': t11}, open(root/'translations/reports/request_tables.json', 'w'), indent=1)
     sys.stdout.reconfigure(encoding='utf-8')
-    gt = json.load(open(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server\endpoints.json'))['by_class']
+    gt = json.load(open(upstream_server() / 'endpoints.json'))['by_class']
     ok = sum(1 for k, v in t9.items() if k in gt and gt[k]['encode_key'] == v.get('getEncodeKey') and gt[k]['request_id'] == v.get('getRequestID') and gt[k]['url'].endswith(v.get('getUrl', '?') + '.php') or (k in gt and gt[k]['url'] == v.get('getUrl')))
     print('9.0.0 classes', len(t9), 'matching server endpoints.json', ok, 'of', len(gt))
     both = set(t9) & set(t11); same = [k for k in both if t9[k] == t11[k]]

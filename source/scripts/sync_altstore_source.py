@@ -269,6 +269,13 @@ def _valid_iso_date(val: str) -> bool:
     return dt.tzinfo is not None
 
 
+MOJIBAKE_RE = re.compile(r'\ufffd|\?{4,}')
+
+
+def _has_mojibake(text: object) -> bool:
+    return isinstance(text, str) and bool(MOJIBAKE_RE.search(text))
+
+
 def _contains_key_recursive(obj: object, forbidden_key: str) -> bool:
     if isinstance(obj, dict):
         if forbidden_key in obj:
@@ -296,6 +303,9 @@ def validate_source(
     for k in ('name', 'identifier', 'subtitle', 'description', 'iconURL', 'website', 'tintColor'):
         if not isinstance(doc.get(k), str) or not doc[k].strip():
             errors.append(f'Top-level {k!r} must be a non-empty string')
+    for k in ('name', 'subtitle', 'description'):
+        if _has_mojibake(doc.get(k)):
+            errors.append(f'Top-level {k!r} contains broken UTF-8/mojibake (U+FFFD or ????)')
 
     apps = doc.get('apps')
     if not isinstance(apps, list) or not apps or not isinstance(apps[0], dict):
@@ -303,6 +313,11 @@ def validate_source(
         return errors
 
     app = apps[0]
+    if _has_mojibake(app.get('versionDescription')):
+        errors.append('apps[0].versionDescription contains broken UTF-8/mojibake (U+FFFD or ????)')
+    for k in ('name', 'subtitle', 'localizedDescription', 'developerName'):
+        if _has_mojibake(app.get(k)):
+            errors.append(f'apps[0].{k} contains broken UTF-8/mojibake (U+FFFD or ????)')
     for k in ('name', 'bundleIdentifier', 'developerName', 'subtitle', 'localizedDescription', 'iconURL', 'tintColor', 'category'):
         if not isinstance(app.get(k), str) or not app[k].strip():
             errors.append(f'apps[0].{k} must be a non-empty string')
@@ -324,6 +339,8 @@ def validate_source(
         for k in ('version', 'buildVersion', 'marketingVersion', 'localizedDescription', 'minOSVersion'):
             if not isinstance(ver.get(k), str) or not ver[k].strip():
                 errors.append(f'versions[{idx}].{k} must be a non-empty string')
+        if _has_mojibake(ver.get('localizedDescription')):
+            errors.append(f'versions[{idx}].localizedDescription contains broken UTF-8/mojibake (U+FFFD or ????)')
         if isinstance(ver.get('version'), str) and not VERSION_RE.fullmatch(ver['version']):
             errors.append(f'versions[{idx}].version must match ^\\d+(\\.\\d+)*$, got {ver["version"]!r}')
         if not _valid_iso_date(ver.get('date', '')):
@@ -381,6 +398,12 @@ def validate_source(
             errors.append(f'news[0].appID={n0.get("appID")!r} != {bundle_id!r}')
         if n0.get('notify') is not False:
             errors.append(f'news[0].notify must be false, got {n0.get("notify")!r}')
+    if isinstance(news, list):
+        for nidx, nitem in enumerate(news):
+            if isinstance(nitem, dict):
+                for nk in ('title', 'caption'):
+                    if _has_mojibake(nitem.get(nk)):
+                        errors.append(f'news[{nidx}].{nk} contains broken UTF-8/mojibake (U+FFFD or ????)')
 
     if ipa_info is not None:
         errors.extend(_cross_check_ipa_latest(ipa_info, latest_ios))

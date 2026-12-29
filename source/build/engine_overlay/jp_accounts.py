@@ -502,7 +502,7 @@ def ensure_initialized(server) -> dict:
     return idx
 
 
-def sync_active_to_slot(server) -> dict:
+def sync_active_to_slot(server, *, raise_on_save_error: bool = False) -> dict:
     idx = ensure_initialized(server)
     state_dir = _state_dir(server)
     active_id = idx['active_id']
@@ -510,9 +510,27 @@ def sync_active_to_slot(server) -> dict:
     main_save = state_dir / 'campaign.json'
     if player is not None and main_save.is_file():
         try:
-            player.save(str(main_save), force=False)
-        except Exception:
-            pass
+            ok = player.save(str(main_save), force=False)
+        except Exception as exc:
+            print(f"JP accounts: WARNING sync save failed for {active_id} ({exc!r}); slot copy skipped", flush=True)
+            player.dirty = True
+            _state_obj = getattr(server, 'State', None)
+            if _state_obj is not None:
+                _state_obj.state_dirty = True
+            if raise_on_save_error:
+                raise
+            return idx
+        if ok is False:
+            if getattr(player, 'mode', None) in ('ephemeral', 'frozen'):
+                return idx
+            print(f"JP accounts: WARNING sync save returned False for {active_id}; slot copy skipped", flush=True)
+            player.dirty = True
+            _state_obj = getattr(server, 'State', None)
+            if _state_obj is not None:
+                _state_obj.state_dirty = True
+            if raise_on_save_error:
+                raise OSError('sync save returned False')
+            return idx
     if main_save.is_file():
         changed = _copy_state_to_slot(state_dir, active_id)
         if changed:
@@ -537,7 +555,22 @@ def on_new_game_created(server) -> None:
         if not uid or uid == DEFAULT_PLACEHOLDER_UID:
             used = _collect_used_user_ids(state_dir, idx)
             _set_campaign_user_id(player.data, _generate_user_id(used))
-            player.save(str(server.st.STATE_FILE), force=True)
+            try:
+                ok = player.save(str(server.st.STATE_FILE), force=True)
+            except Exception as exc:
+                print(f"JP accounts: WARNING new-game save failed ({exc!r}); slot copy skipped", flush=True)
+                player.dirty = True
+                _state_obj = getattr(server, 'State', None)
+                if _state_obj is not None:
+                    _state_obj.state_dirty = True
+                return
+            if ok is False:
+                print("JP accounts: WARNING new-game save returned False; slot copy skipped", flush=True)
+                player.dirty = True
+                _state_obj = getattr(server, 'State', None)
+                if _state_obj is not None:
+                    _state_obj.state_dirty = True
+                return
     _copy_state_to_slot(state_dir, active_id)
     now = _now_iso()
     for acc in idx['accounts']:
@@ -600,15 +633,28 @@ def _find_account(idx: dict, slot_id: str) -> dict | None:
     return None
 
 
-def _reload_server_player(server) -> None:
+def _reload_server_player(server) -> bool:
     from player_state import PlayerState
 
     state_file = str(server.st.STATE_FILE)
     loaded = PlayerState.load(state_file, slot=server.st.STATE_SLOT, mode='live')
     _grant_jp_startup_switches(loaded)
-    loaded.save(state_file, force=True)
+    try:
+        ok = loaded.save(state_file, force=True)
+    except Exception as exc:
+        print(f"JP accounts: WARNING reload save failed ({exc!r}); dirty kept for retry", flush=True)
+        server.State.player = loaded
+        loaded.dirty = True
+        server.State.state_dirty = True
+        return False
     server.State.player = loaded
+    if ok is False:
+        print("JP accounts: WARNING reload save returned False; dirty kept for retry", flush=True)
+        loaded.dirty = True
+        server.State.state_dirty = True
+        return False
     server.State.state_dirty = False
+    return True
 
 
 def _equipment_fingerprint(data) -> str:
@@ -979,7 +1025,7 @@ def _handle_equip_restore(server, op: str, payload: dict) -> str:
             report['restored_slots'] = []
             report['message'] = '복구하는 동안 세이브가 바뀌어 적용하지 않았습니다. 다시 시도해 주세요.'
             return json.dumps(report, ensure_ascii=False)
-        idx = sync_active_to_slot(server)
+        idx = sync_active_to_slot(server, raise_on_save_error=True)
         _LOGIN_STARTED = False
         backup = _backup_current_save(state_dir)
         report['backup'] = backup.name if backup else ''
@@ -987,12 +1033,17 @@ def _handle_equip_restore(server, op: str, payload: dict) -> str:
         player.data.update(merged_data)
         player.dirty = True
         try:
-            player.save(str(main_save), force=True)
+            ok = player.save(str(main_save), force=True)
+            if ok is False:
+                raise OSError('save returned False')
         except Exception:
             _restore_memory_from_disk(player, main_save)
             raise
-        _reload_server_player(server)
-        _copy_state_to_slot(state_dir, idx['active_id'])
+        reload_ok = _reload_server_player(server)
+        if reload_ok:
+            _copy_state_to_slot(state_dir, idx['active_id'])
+        else:
+            print("JP accounts: WARNING equip restore reload save failed; slot copy skipped, dirty kept for retry", flush=True)
         _clear_suspend_files(state_dir)
     return json.dumps(report, ensure_ascii=False)
 

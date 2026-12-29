@@ -12,7 +12,6 @@
 #define SUM_ROW_H      34
 #define SUM_HEADER_W   200
 #define SUM_HEADER_H   50
-#define SUM_DY_SPRITE  48.0f
 #define SUM_DY_RECT    35.0f
 
 #define SUM_MAX_SCENES 8
@@ -70,6 +69,7 @@ static sum_scroll_fn p_scroll;
 static sum_void_fn p_refresh;
 static sum_int0_fn p_width;
 static sum_int0_fn p_height;
+static void *p_get_touch_point;
 static int sum_state;
 
 #define SUM_SYM(var, type, name)                     \
@@ -101,6 +101,8 @@ static int sum_resolve(void) {
   SUM_SYM(p_refresh, sum_void_fn, "_ZN9GameScene24onCheckTouchFooterSummonEv");
   SUM_SYM(p_width, sum_int0_fn, "_ZN11CommonUtils11getWinWidthEv");
   SUM_SYM(p_height, sum_int0_fn, "_ZN11CommonUtils12getWinHeightEv");
+  p_get_touch_point = exvkr_sym("_ZN9GameUtils13getTouchPointEPN7cocos2d5TouchE");
+  if (!p_get_touch_point) EXVKR_LOG("JP_SUMMON_MENU: getTouchPoint missing, using fallback");
 #ifndef __APPLE__
   SUM_SYM(p_gacha_id, sum_gid_fn, "_ZNK8GachaMst10getGachaIdEv");
   SUM_SYM(p_detail_name, sum_gname_fn, "_ZNK14GachaDetailMst12getGachaNameEv");
@@ -535,8 +537,6 @@ static void sum_draw_header(sum_ui *ui) {
   char text[160];
   float x = (float)sum_header_x();
   ui->header = sum_panel(ui, x, 188, SUM_HEADER_W, SUM_HEADER_H, SUM_Z + 5);
-  ui->header.x = x;
-  ui->header.y = 188 + SUM_DY_SPRITE;
   ui->header.w = SUM_HEADER_W + 20;
   ui->header.h = SUM_HEADER_H + 30;
   snprintf(text, sizeof text, "%s  \xE2\x96\xBC", ui->menu.sel_label);
@@ -548,8 +548,20 @@ static int sum_hit(const sum_box *b, float px, float py) {
 }
 
 static void sum_touch_point(void *t, float *x, float *y) {
+  if (!t) {
+    *x = 0.0f;
+    *y = 0.0f;
+    return;
+  }
+  if (p_get_touch_point) {
+    _Alignas(8) float pt[2] = {0.0f, 0.0f};
+    exvkr_call_sret1((uintptr_t)p_get_touch_point, t, pt);
+    *x = pt[0];
+    *y = pt[1];
+    return;
+  }
   *x = *(const float *)((const char *)t + 0x34);
-  *y = *(const float *)((const char *)t + 0x38);
+  *y = *(const float *)((const char *)t + 0x38) - SUM_DY_RECT;
 }
 
 static void sum_stop_touch(void *e) {
@@ -589,7 +601,7 @@ static void sum_open(sum_ui *ui) {
     sum_label_draw(ui, key, text, left + 12, y - 12, 17, SUM_Z + 4);
     if (i < SUM_MAX_ROWS) {
       ui->rows[i].x = (float)sum_header_x();
-      ui->rows[i].y = y + SUM_DY_RECT;
+      ui->rows[i].y = y;
       ui->rows[i].w = SUM_HEADER_W;
       ui->rows[i].h = SUM_ROW_H;
     }
@@ -1045,7 +1057,7 @@ static void sum_raid_btn_draw(void *scene) {
   g_raid_btn.label = p_label(scene, SUM_LAYER, str.raw, bx, by_draw, SUM_WHITE, 5, 20, SUM_Z + 5);
   sum_str_free(&str);
   g_raid_btn.hit.x = bx;
-  g_raid_btn.hit.y = by_draw + SUM_DY_RECT;
+  g_raid_btn.hit.y = by_draw;
   g_raid_btn.hit.w = bw + 16.0f;
   g_raid_btn.hit.h = bh + 16.0f;
 }

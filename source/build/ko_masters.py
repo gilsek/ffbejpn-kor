@@ -9,7 +9,7 @@ from ffbe_crypto import cbc_decrypt, cbc_encrypt, key16     # noqa: E402
 import fix_jp_leftovers as FIX                               # noqa: E402
 
 MST_KO = ROOT / 'build/out/ko_names/mst_ko'
-ARCHIVE = N.OLD / 'downloads/ffbejpdata-archive-org'
+ARCHIVE = N.JP_ARCHIVE
 TR_DIR = ROOT / 'translations/masters-ko'
 SOURCE, CACHE = TR_DIR / 'source.json', TR_DIR / 'translated.json'
 OUT = ROOT / 'build/out/ko_masters'

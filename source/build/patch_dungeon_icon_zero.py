@@ -4,8 +4,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix')
-sys.path.insert(0, str(OLD / 'upstream/source/server'))
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
+sys.path.insert(0, str(upstream_server()))
 sys.path.insert(0, str(ROOT / 'tools/upstream_ref'))
 
 from ffbe_crypto import cbc_decrypt, cbc_encrypt, key16   # noqa: E402

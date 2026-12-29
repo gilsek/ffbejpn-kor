@@ -5,12 +5,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
 SRC = ROOT / 'build/static_patch/src/jp_cow.c'
 RFM = ROOT / 'build/static_patch/src/jp_cow_rfm.inc'
 MDC = ROOT / 'build/static_patch/src/jp_cow_md_c.inc'
 
-ENGINE = Path(os.environ.get('EXVIUS_ENGINE_SERVER')
-              or (ROOT.parent / 'ffbe_offline_modfix/upstream/source/server'))
+ENGINE = upstream_server()
 
 
 def _static_dir():

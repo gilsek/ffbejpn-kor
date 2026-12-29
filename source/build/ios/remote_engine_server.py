@@ -2,6 +2,8 @@
 # -*- coding: utf-8 -*-
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hmac
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -12,12 +14,16 @@ import urllib.parse
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_source  # noqa: E402
+import jp_offline_build as JPB  # noqa: E402
+
 RUNTIME_DIR = ROOT / 'build/out/ios_engine_runtime'
 APP_DIR = RUNTIME_DIR / 'app'
 WRITABLE_ROOT = RUNTIME_DIR / 'writable/exvius'
 STATIC_DATA = ROOT / 'build/out/jp_offline/engine/static'
 APP_IMY = ROOT / 'build/out/gl_offline/dec/assets/chaquopy/app.imy'
-UPSTREAM_SRC = ROOT.parent / 'ffbe_offline_modfix/upstream/source'
+UPSTREAM_SRC = upstream_source()
 FFBEJPDATA = Path('D:/Downloads/ffbejpdata/ffbejpdata')
 LOG_FILE = ROOT / 'build/out/ios_static_patch/device_remote.log'
 
@@ -31,9 +37,6 @@ RESOURCE_DIRS = [
     ROOT / 'build/out/jp_noscene_stub/mst',
     FFBEJPDATA,
 ]
-
-sys.path.insert(0, str(ROOT / 'build'))
-import jp_offline_build as JPB  # noqa: E402
 
 
 def stage_engine_app():
@@ -90,7 +93,77 @@ def stage_engine_app():
     JPB.engine_data()
 
 
+ALLOWED_BRIDGE_METHODS = {
+    'title_action',
+    'summon_archive',
+    'event_archive',
+    'shop_archive',
+    'raid_action',
+}
+BRIDGE_METHOD_ALIASES = {
+    'titleAction': 'title_action',
+    'summonArchive': 'summon_archive',
+    'eventArchive': 'event_archive',
+    'shopArchive': 'shop_archive',
+    'raidAction': 'raid_action',
+}
+
+
+def _resolve_bridge_method(method):
+    if method in ALLOWED_BRIDGE_METHODS:
+        return method
+    mapped = BRIDGE_METHOD_ALIASES.get(method)
+    if mapped in ALLOWED_BRIDGE_METHODS:
+        return mapped
+    return None
+
+
+def dispatch_bridge_request(android_game, game, method, payload):
+    """Return (status, body_text, content_type, log_line) for a bridge request."""
+    resolved = _resolve_bridge_method(method)
+    if resolved is None:
+        body = json.dumps({'error': f'bridge method not allowed: {method}'})
+        return 403, body, 'application/json; charset=utf-8', f'[BRIDGE_DENY] {method}'
+    if not isinstance(payload, dict):
+        body = json.dumps({'error': 'payload must be an object'})
+        return 400, body, 'application/json; charset=utf-8', f'[BRIDGE_DENY] {method} bad payload'
+    bargs = payload.get('args', [])
+    if not isinstance(bargs, list):
+        body = json.dumps({'error': 'args must be a list'})
+        return 400, body, 'application/json; charset=utf-8', f'[BRIDGE_DENY] {method} bad args'
+    fn = getattr(android_game, resolved, None)
+    if fn is None:
+        return 404, f'Unknown bridge method: {method}', 'text/plain', f'[BRIDGE_MISS] {method}'
+    try:
+        res = fn(game, *bargs)
+        res_s = res if isinstance(res, str) else json.dumps(res)
+    except Exception as exc:
+        return (500, json.dumps({'error': 'bridge execution failed'}),
+                'application/json; charset=utf-8', f'[BRIDGE_ERR] {resolved}: {exc!r}')
+    return (200, res_s, 'application/json; charset=utf-8',
+            f'[BRIDGE] {resolved}({bargs}) -> {len(res_s)}B')
+
+
+def _safe_resource_candidate(base_dir, rel):
+    if not rel or '\x00' in rel:
+        return None
+    norm = rel.replace('\\', '/')
+    if norm.startswith('/') or ':' in norm:
+        return None
+    parts = Path(norm).parts
+    if not parts or '..' in parts or '.' in parts:
+        return None
+    root = base_dir.resolve()
+    cand = (base_dir / norm).resolve()
+    if not cand.is_relative_to(root):
+        return None
+    return cand
+
+
 def find_resource_file(rel_path):
+    if (not rel_path or '\x00' in rel_path or '\\' in rel_path
+            or ':' in rel_path or '..' in rel_path.split('/')):
+        return None
     rel_clean = rel_path.lstrip('/')
     static_root = STATIC_DATA.resolve()
     for prefix in ('exvius/data/static/', 'static/'):
@@ -104,20 +177,103 @@ def find_resource_file(rel_path):
     for d in RESOURCE_DIRS:
         if not d.is_dir():
             continue
-        cand1 = d / base
-        if cand1.is_file():
+        cand1 = _safe_resource_candidate(d, base)
+        if cand1 is not None and cand1.is_file():
             return cand1
-        cand2 = d / rel_clean
-        if cand2.is_file():
+        cand2 = _safe_resource_candidate(d, rel_clean)
+        if cand2 is not None and cand2.is_file():
             return cand2
     return None
 
 
-def main():
+def is_loopback_host(host):
+    if not host:
+        return False
+    h = host.strip().strip('[]')
+    if h.lower() == 'localhost':
+        return True
+    try:
+        return ipaddress.ip_address(h).is_loopback
+    except ValueError:
+        return False
+
+
+def _host_header_name(host_header):
+    if not host_header:
+        return None
+    raw = host_header.strip()
+    if not raw or any(c in raw for c in '/\\@?# '):
+        return None
+    try:
+        parsed = urllib.parse.urlsplit('//' + raw)
+        _ = parsed.port
+    except ValueError:
+        return None
+    if parsed.path or parsed.username is not None:
+        return None
+    return parsed.hostname
+
+
+def is_allowed_host_header(host_header, bound_host):
+    name = _host_header_name(host_header)
+    if not name:
+        return False
+    if is_loopback_host(bound_host):
+        return is_loopback_host(name)
+    try:
+        return ipaddress.ip_address(name) == ipaddress.ip_address(bound_host.strip().strip('[]'))
+    except ValueError:
+        return name.lower() == str(bound_host).strip().strip('[]').lower()
+
+
+def check_bridge_token(headers, expected_token):
+    if not expected_token:
+        return True
+    supplied = headers.get('X-Exv-Bridge-Token')
+    if not supplied:
+        auth = headers.get('Authorization') or ''
+        if auth.startswith('Bearer '):
+            supplied = auth[len('Bearer '):]
+    if not supplied:
+        return False
+    return hmac.compare_digest(supplied.encode('utf-8'), expected_token.encode('utf-8'))
+
+
+def authorize_bridge_request(headers, bound_host, expected_token):
+    if headers.get('Origin') is not None:
+        return 403, 'cross-origin bridge requests are not allowed'
+    if not is_allowed_host_header(headers.get('Host'), bound_host):
+        return 403, 'invalid Host header'
+    if not check_bridge_token(headers, expected_token):
+        return 401, 'invalid bridge token'
+    return None
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--host', default='127.0.0.1')
     ap.add_argument('--port', type=int, default=18080)
-    args = ap.parse_args()
+    ap.add_argument('--allow-non-loopback', action='store_true',
+                    help='allow binding the engine to a non-loopback address')
+    ap.add_argument('--bridge-token', default=os.environ.get('EXV_BRIDGE_TOKEN') or None,
+                    help='required shared token for bridge requests (mandatory for non-loopback)')
+    args = ap.parse_args(argv)
+
+    try:
+        host_ip = ipaddress.ip_address(args.host.strip().strip('[]'))
+    except ValueError:
+        host_ip = None
+    if host_ip is not None and host_ip.is_unspecified:
+        raise SystemExit(
+            f'refusing wildcard bind {args.host!r}; pass an explicit interface IP')
+
+    if not is_loopback_host(args.host):
+        if not args.allow_non_loopback:
+            raise SystemExit(
+                f'refusing to bind non-loopback host {args.host!r} without --allow-non-loopback')
+        if not args.bridge_token:
+            raise SystemExit(
+                'refusing non-loopback bind without --bridge-token or EXV_BRIDGE_TOKEN')
 
     stage_engine_app()
     WRITABLE_ROOT.mkdir(parents=True, exist_ok=True)
@@ -189,20 +345,25 @@ def main():
 
             if path_only.startswith('/__bridge/') and self.command == 'POST':
                 method = path_only[len('/__bridge/'):]
+                denied = authorize_bridge_request(
+                    self.headers, args.host, args.bridge_token)
+                if denied is not None:
+                    status, msg = denied
+                    write_log(f'[BRIDGE_AUTH_DENY] {method}: {msg}')
+                    self._send(status, json.dumps({'error': msg}).encode('utf-8'),
+                               {'Content-Type': 'application/json; charset=utf-8'})
+                    return
                 try:
                     payload = json.loads(body.decode('utf-8')) if body else {}
-                    bargs = payload.get('args', [])
-                    fn = getattr(android_game, method, None)
-                    if fn is None:
-                        self._send(404, f'Unknown bridge method: {method}', {'Content-Type': 'text/plain'})
-                        return
-                    res = fn(game, *bargs)
-                    res_s = res if isinstance(res, str) else json.dumps(res)
-                    write_log(f'[BRIDGE] {method}({bargs}) -> {len(res_s)}B')
-                    self._send(200, res_s.encode('utf-8'), {'Content-Type': 'application/json; charset=utf-8'})
                 except Exception as exc:
                     write_log(f'[BRIDGE_ERR] {method}: {exc!r}')
-                    self._send(500, repr(exc), {'Content-Type': 'text/plain'})
+                    self._send(400, json.dumps({'error': 'invalid json'}).encode('utf-8'),
+                               {'Content-Type': 'application/json; charset=utf-8'})
+                    return
+                status, text, ctype, log_line = dispatch_bridge_request(
+                    android_game, game, method, payload)
+                write_log(log_line)
+                self._send(status, text.encode('utf-8'), {'Content-Type': ctype})
                 return
 
             if path_only.startswith('/lapis/resource/'):

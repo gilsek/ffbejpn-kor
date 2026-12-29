@@ -2,24 +2,26 @@ import io, json, sys, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix')
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
 STATIC = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
-SRC_DIRS = (OLD / 'upstream/source/server', ROOT / 'build/engine_overlay')
+SRC_DIRS = (upstream_server(), ROOT / 'build/engine_overlay')
 OUT = ROOT / 'build/out/audit/engine_tables.json'
 sys.path.insert(0, str(ROOT / 'tools/upstream_ref'))
-sys.path.insert(0, str(OLD / 'upstream/source/server'))
+sys.path.insert(0, str(upstream_server()))
 import decode_client_data as D  # noqa: E402
 
 
 def main():
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
-    native = zipfile.ZipFile(OLD / 'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk').read(
+    native = zipfile.ZipFile(archive_root('apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk')).read(
         'lib/arm64-v8a/libgame.so')
     man = {}
     for m in D.TRIPLET.finditer(native):
         n, t, k = (v.decode() for v in m.groups())
         man[n] = (t, k)
-    files = {p.stem.split('_', 1)[1]: p for p in (OLD / 'downloads/ffbejpdata-archive-org').glob('Ver*_*.dat')}
+    files = {p.stem.split('_', 1)[1]: p for p in archive_root('ffbejpdata-archive-org').glob('Ver*_*.dat')}
     sources = [(p, p.read_text(encoding='utf-8', errors='replace')) for d in SRC_DIRS for p in d.glob('*.py')]
     out = []
     for path in sorted(STATIC.glob('*.ndjson')):

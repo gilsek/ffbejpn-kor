@@ -6,8 +6,10 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-ENGINE = pathlib.Path(os.environ.get('EXVIUS_ENGINE_SERVER')
-                      or (ROOT.parent / 'ffbe_offline_modfix/upstream/source/server'))
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
+ENGINE = upstream_server()
 STATIC = ROOT / 'build/out/jp_offline/engine/static'
 FILE = pathlib.Path(__file__).resolve()
 

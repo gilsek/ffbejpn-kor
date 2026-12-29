@@ -1,3 +1,4 @@
+import argparse
 import collections
 import csv
 import hashlib
@@ -7,8 +8,13 @@ import sys
 import time
 from pathlib import Path
 
-from audit_complete_release import ROOT, TAG, load_archive
-from release_reader import Release
+ROOT = Path(__file__).resolve().parent.parent
+for _dep_dir in (ROOT / 'tools' / 'vendor', ROOT / 'tools'):
+    if str(_dep_dir) not in sys.path:
+        sys.path.insert(0, str(_dep_dir))
+
+from audit_complete_release import ROOT, TAG, load_archive  # noqa: E402
+from release_reader import Release  # noqa: E402
 
 HANGUL = re.compile(r'[\uac00-\ud7a3]')
 JAPANESE = re.compile(r'[\u3040-\u30ff]')
@@ -37,7 +43,12 @@ def classify(english, korean):
     return 'other_non_korean_review'
 
 
-def run(folder):
+def run(folder, out_dir=None):
+    folder = Path(folder)
+    out_dir = Path(out_dir) if out_dir is not None else ROOT / 'artifacts'
+    if not (folder / 'manifest.json').is_file():
+        raise SystemExit(
+            'release folder must contain manifest.json and pack zips: %s' % folder)
     release = Release(folder)
     resources = {row['Nnb20keZ']: row for row in release.table('F_RESOURCE_MAP_MST')}
     versions = {row['Nnb20keZ']: row['OzT5lSz3'] for row in
@@ -169,15 +180,22 @@ def run(folder):
     output = {'summary': summary, 'blocks': blocks, 'direct_chapter_links': chapters,
               'packages': all_results, 'errors': errors,
               'method': 'KO column 3, EN column 1. Speaker tables separate. Korean candidate = Hangul, different from English, no kana. Equal English is review, not automatic failure. Numeric resource blocks are not automatically exact story chapters.'}
-    (ROOT/'artifacts/story-preservation-audit.json').write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding='utf8')
-    with (ROOT/'artifacts/story-row-classification.csv').open('w', encoding='utf-8-sig', newline='') as file:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir/'story-preservation-audit.json').write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding='utf8')
+    with (out_dir/'story-row-classification.csv').open('w', encoding='utf-8-sig', newline='') as file:
         writer = csv.DictWriter(file, fieldnames=['path','member','kind','id','category','ko_signature'])
         writer.writeheader()
         writer.writerows(row_inventory)
-    (ROOT/'artifacts/story-preservation-summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding='utf8')
+    (out_dir/'story-preservation-summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding='utf8')
     print(json.dumps(summary), flush=True)
     release.close()
 
 
 if __name__ == '__main__':
-    run(sys.argv[1])
+    parser = argparse.ArgumentParser(description='Audit story preservation in a downloaded release folder')
+    parser.add_argument('release_dir', type=Path,
+                        help='downloaded release folder containing manifest.json and pack zips')
+    parser.add_argument('--out-dir', type=Path, default=ROOT / 'artifacts',
+                        help='output directory (default: artifacts/)')
+    args = parser.parse_args()
+    run(args.release_dir, args.out_dir)

@@ -7,12 +7,15 @@ import site
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
 MST_DIR = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
 NAMES_KO_PATH = ROOT / 'build/engine_overlay/jp_unit_names_ko.json'
 OUT_PATH = ROOT / 'build/engine_overlay/jp_friend_catalog.json'
 
 sys.path.append(site.getusersitepackages())
-ENGINE_SRC = ROOT.parent / 'ffbe_offline_modfix/upstream/source/server'
+ENGINE_SRC = upstream_server()
 if str(ENGINE_SRC) not in sys.path:
     sys.path.insert(0, str(ENGINE_SRC))
 

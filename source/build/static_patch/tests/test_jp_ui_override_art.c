@@ -15,6 +15,7 @@
 
 static int g_log_count = 0;
 void exvkr_ios_log(const char *fmt, ...) { (void)fmt; g_log_count++; }
+void exvkr_offline_access_cache_clear(void) {}
 uintptr_t exvkr_base(void) { return 0x100000u; }
 int exvkr_should_log(unsigned n) { return n <= 10; }
 void *exvkr_sym(const char *mangled) { (void)mangled; return NULL; }
@@ -353,6 +354,31 @@ int main(void) {
     const unsigned char *out = (const unsigned char *)(uintptr_t)c.x[1];
     check(out != src_640x240 && out[24] == 0xBB,
           "T4 reverse: next clean stand-in immediately swaps (no false g_art_amb left behind)");
+  }
+
+  uiovr_uiko_reset();
+  uiovr_art_reset();
+  sim_binder_find("res/flat/spd_20221011_bn_list_FFBE_vision_last.png", 70222);
+  {
+    exvkr_ctx c;
+    memset(&c, 0, sizeof c);
+    c.x[1] = (uint64_t)(uintptr_t)src_640x240;
+    c.x[2] = 70222;
+    exvkr_h_uiovr_image_data(&c);
+    const unsigned char *out = (const unsigned char *)(uintptr_t)c.x[1];
+    check(out != src_640x240 && out[24] == 0xBB,
+          "art reset smoke: banner art cache reloads and swaps after uiovr_art_reset");
+  }
+  sim_binder_find("spd_20250815_bn_list_FFBE.png", 66825);
+  {
+    exvkr_ctx c;
+    memset(&c, 0, sizeof c);
+    c.x[1] = (uint64_t)(uintptr_t)src_640x240;
+    c.x[2] = 66825;
+    exvkr_h_uiovr_image_data(&c);
+    const unsigned char *out = (const unsigned char *)(uintptr_t)c.x[1];
+    check(out != src_640x240 && out[24] == 0xCC,
+          "uiko reset smoke: ui_ko cache reloads and swaps after uiovr_uiko_reset");
   }
 
   printf("\ntest_jp_ui_override_art: %d passed, %d failed\n", g_pass, g_fail);

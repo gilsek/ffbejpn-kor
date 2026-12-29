@@ -2,9 +2,13 @@ import ast, csv, json, re, sys, zipfile, collections
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = ROOT.parent / 'ffbe_offline_modfix'
-A = OLD / 'artifacts'
-sys.path.insert(0, str(OLD / 'upstream/source/server'))
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root, modfix_imported, upstream_server  # noqa: E402
+
+SERVER = upstream_server()
+JP_ARCHIVE = archive_root('ffbejpdata-archive-org')
+A = archive_root('artifacts_remainder/artifacts')
+sys.path.insert(0, str(SERVER))
 sys.path.insert(0, str(ROOT / 'tools/upstream_ref'))
 import decode_client_data as D  # noqa: E402
 
@@ -30,7 +34,7 @@ TABLES = {
 
 
 def equipment_names():
-    rows = json.loads((A / 'ffbeequip-data_ko.json').read_text(encoding='utf-8'))
+    rows = json.loads((modfix_imported('ffbeequip/ffbeequip-data_ko.json')).read_text(encoding='utf-8'))
     candidates = collections.defaultdict(set)
     for row in rows:
         name = row.get('name', '').strip()
@@ -66,7 +70,7 @@ def name_sources():
     for k, v in t['name_map'].items():
         add(k, v)
     npc_ko.update(t['npc_id_to_ko']); p7.update(t['unit_prefix7_to_ko'])
-    for uid, info in json.loads((A / 'ffbeequip-units_ko.json').read_text(encoding='utf-8')).items():
+    for uid, info in json.loads((modfix_imported('ffbeequip/ffbeequip-units_ko.json')).read_text(encoding='utf-8')).items():
         if isinstance(info, dict) and info.get('name') and HANGUL.search(info['name']):
             unit_ko[str(uid)] = info['name'].strip()
     for row in csv.reader((A / 'title-localization-audit/playback-title-ko.csv').open(encoding='utf-8-sig')):
@@ -93,7 +97,7 @@ def name_sources():
 
 
 def masters():
-    with zipfile.ZipFile(OLD / 'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk') as z:
+    with zipfile.ZipFile(archive_root('apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk')) as z:
         native = z.read('lib/arm64-v8a/libgame.so')
     man = {}
     for m in D.TRIPLET.finditer(native):
@@ -107,7 +111,7 @@ def main():
     by_name, unit_ko, npc_ko, p7 = name_sources()
     equipment_ko = equipment_names()
     man = masters()
-    src_dir = OLD / 'downloads/ffbejpdata-archive-org'
+    src_dir = JP_ARCHIVE
     report, missing = {}, {}
     for table, (idf, fields) in TABLES.items():
         if table not in man:

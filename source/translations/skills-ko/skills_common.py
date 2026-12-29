@@ -32,7 +32,7 @@ def load_tables():
     masters=N.masters(); result={}
     for table in SPECS:
         tok,key=masters[table]
-        src=next((N.OLD/'downloads/ffbejpdata-archive-org').glob(f'Ver*_{tok}.dat'))
+        src=next(N.JP_ARCHIVE.glob(f'Ver*_{tok}.dat'))
         result[table]=(src,key,N.D.decode(src.read_bytes(),key)[1])
     return result
 

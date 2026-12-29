@@ -14,7 +14,7 @@ raw_numbers,numbers=I.raw_numbers,I.numbers
 
 def rid(source):return 'monster_'+hashlib.sha256(source.encode('utf-8')).hexdigest()[:20]
 def manifest():return read(HERE/'manifest.json')
-def source_path():return N.OLD/'upstream/source/server/content/battle/F_MONSTER_SKILL_MST.tsv'
+def source_path():return N.SERVER / 'content/battle/F_MONSTER_SKILL_MST.tsv'
 def load_rows():return M.B.read_index_table(str(source_path()),'F_MONSTER_SKILL_MST')
 def human(source):
     return bool(re.search(r'[A-Za-z가-힣぀-ヿ一-鿿ｦ-ﾟ]',source))

@@ -6,7 +6,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-UPSTREAM_SERVER = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server')
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
+UPSTREAM_SERVER = upstream_server()
 JP_AI_MST = ROOT / 'build/out/jp_offline/engine/static/mst_decoded/F_AI_MST.ndjson'
 SUPP_TSV = ROOT / 'build/out/ldplayer_logs/F_MONSTER_PARTS_MST_supplement.tsv'
 OUT_FILE = ROOT / 'build/engine_overlay/jp_part_ai_fixes.json'

@@ -27,6 +27,8 @@ def _cell(im, label, font, th=30):
 
 
 def render(names, out_path):
+    if not names:
+        return None
     gap = 8
     font = ImageFont.truetype(str(C.FONT_F), 21)
     rows = []
@@ -66,7 +68,8 @@ def step_sheet():
         return None
     out = render(names, C.SHEETS_D / 'pilot_v5.png')
     render(names[:6], C.SHEETS_D / 'pilot_v5_a.png')
-    render(names[6:], C.SHEETS_D / 'pilot_v5_b.png')
+    if names[6:]:
+        render(names[6:], C.SHEETS_D / 'pilot_v5_b.png')
     C.note('시트 %s (%d장)' % (out, len(names)))
     return out
 

@@ -716,7 +716,7 @@ def main():
         collector.paired, terms, automaton, pattern_keys, compound_kos, compound_jps, filter_set
     )
     ko_only_violations = audit_ko_only(collector.ko_only, terms, forbidden_automaton, forbidden_patterns, compound_kos)
-    locked_rows = paired_violations + [r for r in ko_only_violations if (terms.get(r["jp_key"]) or {}).get("status") == "locked" or r["jp_key"]]
+    locked_rows = paired_violations + [r for r in ko_only_violations if (r.get("status") or (terms.get(r.get("jp_key")) or {}).get("status")) == "locked" or not r.get("jp_key")]
     locked_rows = [r for r in locked_rows if r["violation_type"] != "needs_decision_match"]
     by_term_map = {}
     for row in locked_rows:

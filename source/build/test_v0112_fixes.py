@@ -10,10 +10,11 @@ import unittest
 sys.path.append(site.getusersitepackages())
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from common_inputs import upstream_server  # noqa: E402
+
 ENGINE_CANDIDATE = os.path.join(ROOT, 'build', 'out', 'ios_engine_runtime', 'app')
-ENGINE = ENGINE_CANDIDATE if os.path.isdir(ENGINE_CANDIDATE) else os.path.join(
-    os.path.dirname(ROOT), 'ffbe_offline_modfix', 'upstream', 'source', 'server'
-)
+ENGINE = ENGINE_CANDIDATE if os.path.isdir(ENGINE_CANDIDATE) else str(upstream_server())
 DATA_ROOT = os.path.join(ROOT, 'build', 'out', 'jp_offline', 'engine', 'static')
 MST = os.path.join(DATA_ROOT, 'mst_decoded')
 OVERLAY = os.path.join(ROOT, 'build', 'engine_overlay')

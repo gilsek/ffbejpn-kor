@@ -18,7 +18,7 @@ def check_effect(original,localized,texts):
         else:assert a==b,('효과 수치·명령·구분자 변경',a,b)
 
 def main():
-    src=M.N.OLD/'upstream/source/server/content/battle/F_MONSTER_SKILL_MST.tsv'
+    src=M.N.SERVER / 'content/battle/F_MONSTER_SKILL_MST.tsv'
     indexed,authored,rows=M.load_catalog()
     skills=M.I.read(ROOT/'build/engine_overlay/jp_monster_skills_ko.json')
     sample={'Wp39QX52':rows,'other':[{'G4L0YIB2':'維持','hp':'10'}]}

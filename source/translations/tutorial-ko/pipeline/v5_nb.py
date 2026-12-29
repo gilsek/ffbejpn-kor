@@ -146,26 +146,24 @@ def regen_batch(items):
         C.note('재생성 상한 소진 — 건너뜀')
         return {}
     picked = []
+    done = {}
     for n, corr in items:
-        if len(picked) >= cap or C.nb_remaining() <= 0:
-            break
         if (C.NB_RAW_D / (n + '_r1.png')).exists():
             C.log('  nb regen %s: 캐시 있음 — 다시 만들지 않음' % n)
-            picked.append((n, corr))
+            done[n] = True
             continue
+        if len(picked) >= cap or C.nb_remaining() <= 0:
+            break
         trans = C.read_json(C.TRANS_D / (n + '.json'), []) or []
         if not trans:
             continue
         picked.append((n, corr))
     if not picked:
-        return {}
-    reqs = [(n, nb_request(n, C.read_json(C.TRANS_D / (n + '.json'), []) or [], corr))
-            for n, corr in picked if not (C.NB_RAW_D / (n + '_r1.png')).exists()]
-    done = {n: True for n, _ in picked if (C.NB_RAW_D / (n + '_r1.png')).exists()}
-    if not reqs:
         return done
+    reqs = [(n, nb_request(n, C.read_json(C.TRANS_D / (n + '.json'), []) or [], corr))
+            for n, corr in picked]
     start = C.nb_state().get('count', 0)
-    C.nb_reserve(len(reqs), ','.join(n for n, _ in picked), 'regen')
+    C.nb_reserve(len(reqs), ','.join(n for n, _ in reqs), 'regen')
     try:
         results, info = C.batch_run(C.NB_MODEL, reqs, 'v5 nb regen', interval=90, max_wait=1800)
     except (C.BatchTimeout, C.BatchFailed, C.HttpError) as e:

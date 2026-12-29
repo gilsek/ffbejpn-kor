@@ -19,9 +19,9 @@ from typing import Any
 
 PROJECT_DIR = Path(__file__).resolve().parent
 ROOT_DIR = PROJECT_DIR.parents[1]
-ANALYSIS_DIR = ROOT_DIR / "analysis"
-sys.path.insert(0, str(ANALYSIS_DIR))
-sys.path.insert(0, str(ANALYSIS_DIR / "vendor"))
+for _dep_dir in (ROOT_DIR / "tools", ROOT_DIR / "tools" / "vendor"):
+    if str(_dep_dir) not in sys.path:
+        sys.path.insert(0, str(_dep_dir))
 
 from audit_complete_release import load_archive  # noqa: E402
 from release_reader import Release  # noqa: E402
@@ -144,6 +144,10 @@ def scan_japanese_tar(
     targets: list[dict[str, Any]],
     limit: int | None,
 ) -> tuple[dict[str, dict[str, Any]], int]:
+    if not JP_TAR_PATH.is_file():
+        raise SystemExit(
+            f"JP asset tar not found: {JP_TAR_PATH}; pass --jp-tar pointing to the "
+            "extracted JP assetpacks tar file")
     wanted = {item["scene_id"]: item for item in targets}
     found: dict[str, dict[str, Any]] = {}
     started = time.monotonic()
@@ -204,6 +208,14 @@ def scan_japanese_tar(
 
 
 def build(args: argparse.Namespace) -> None:
+    if not AUDIT_PATH.is_file():
+        raise SystemExit(
+            f"story preservation audit not found: {AUDIT_PATH}; run "
+            "tools/audit_story_preservation.py first or pass --audit-path")
+    if not (RELEASE_DIR / "manifest.json").is_file():
+        raise SystemExit(
+            f"release folder not found or missing manifest.json: {RELEASE_DIR}; "
+            "pass --release-dir")
     INPUT_DIR.mkdir(parents=True, exist_ok=True)
     existing = {path.stem for path in INPUT_DIR.glob("*.json")}
     all_targets = load_targets()
@@ -542,9 +554,29 @@ def build(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    global AUDIT_PATH, RELEASE_DIR, JP_TAR_PATH, PROJECT_DIR
+    global INPUT_DIR, SCRIPT_META_PATH, SCRIPT_META_DB_PATH, SCRIPT_MANIFEST_PATH, RUNTIME_SCOPE_PATH
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, help="Only build the first N missing scenes")
-    build(parser.parse_args())
+    parser.add_argument("--audit-path", type=Path, default=AUDIT_PATH,
+                        help="story-preservation-audit.json produced by tools/audit_story_preservation.py")
+    parser.add_argument("--release-dir", type=Path, default=RELEASE_DIR,
+                        help="downloaded release folder containing manifest.json and pack zips")
+    parser.add_argument("--jp-tar", type=Path, default=JP_TAR_PATH,
+                        help="external JP assetpacks tar archive")
+    parser.add_argument("--project-dir", type=Path, default=PROJECT_DIR,
+                        help="project directory for gt_input/script_meta/script_manifest/runtime outputs")
+    args = parser.parse_args()
+    AUDIT_PATH = args.audit_path
+    RELEASE_DIR = args.release_dir
+    JP_TAR_PATH = args.jp_tar
+    PROJECT_DIR = args.project_dir
+    INPUT_DIR = PROJECT_DIR / "gt_input"
+    SCRIPT_META_PATH = PROJECT_DIR / "script_meta.json"
+    SCRIPT_META_DB_PATH = PROJECT_DIR / "script_meta.sqlite"
+    SCRIPT_MANIFEST_PATH = PROJECT_DIR / "script_manifest.json"
+    RUNTIME_SCOPE_PATH = PROJECT_DIR / "runtime" / "scope_summary.json"
+    build(args)
 
 
 if __name__ == "__main__":

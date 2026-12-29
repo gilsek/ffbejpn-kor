@@ -13,9 +13,10 @@ ROOT = SP.parents[1]
 CARVE = SP / 'datagen' / 'cow_carve.py'
 EN_SHA = 'a127654037f2f28a70cce7c64ff0a9d291770ea904cdf5bcba59a7af9a6937e4'
 JP_SHA = '54ef0fe9a5c160254654a741bd8a3791e83bac80f7ece8c806af589e8fa1184e'
-EN_REL = ('build/out/gl_offline/dec/lib/arm64-v8a/libgame.so', 'build/out/audit/gl/libgame.so')
+EN_REL = ('inputs/modfix_imported/libgame.so',
+          'build/out/gl_offline/dec/lib/arm64-v8a/libgame.so',
+          'build/out/audit/gl/libgame.so')
 JP_REL = ('build/out/jp_offline/orig/split_config.arm64_v8a.apk', 'build/out/login_msg/libgame.so')
-HOME_EN = 'Documents/Projects/ffbe_offline_modfix/artifacts/libgame.so'
 GEN_FILES = ('exvkr_cow_carve.h', 'cow_carve.bin', 'cow_carve.stamp')
 
 
@@ -38,11 +39,9 @@ def _sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def _find(env, rels, sha, home=None):
+def _find(env, rels, sha):
     paths = [Path(os.environ[env])] if os.environ.get(env) else []
     paths += [d / rel for d in _roots() for rel in rels]
-    if home:
-        paths.append(Path.home() / home)
     for p in paths:
         if p.is_file() and _sha(p) == sha:
             return p
@@ -90,7 +89,7 @@ def test_missing_explicit_env_path_fails(tmp_path):
     assert not [n for n in GEN_FILES if (gen / n).exists()]
 
 
-EN = _find('EXVKR_EN_LIBGAME', EN_REL, EN_SHA, HOME_EN)
+EN = _find('EXVKR_EN_LIBGAME', EN_REL, EN_SHA)
 JP = _find('EXVKR_JP_LIBGAME', JP_REL, JP_SHA)
 
 

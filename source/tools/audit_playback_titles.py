@@ -1,3 +1,4 @@
+import argparse
 import csv
 import json
 import re
@@ -7,10 +8,9 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "upstream" / "source" / "exvius"))
-sys.path.insert(0, str(ROOT / "upstream" / "source" / "server"))
-
-from decode_client_data import decode  # noqa: E402
+for _dep_dir in (ROOT / "tools" / "upstream_ref", ROOT / "tools"):
+    if str(_dep_dir) not in sys.path:
+        sys.path.insert(0, str(_dep_dir))
 
 
 JP_DIR = (
@@ -60,6 +60,12 @@ JAPANESE = re.compile(r"[ぁ-んァ-ヶ]")
 
 
 def records(path: Path, key: str) -> list[dict]:
+    try:
+        from decode_client_data import decode
+    except ImportError as exc:
+        raise SystemExit(
+            "cannot load decode_client_data (%s); expected %s and its ffbe_crypto dependency"
+            % (exc, ROOT / "tools" / "upstream_ref" / "decode_client_data.py"))
     _, rows = decode(path.read_bytes(), key, localized=False)
     return rows
 
@@ -71,7 +77,32 @@ def grouped(rows: list[dict], id_field: str) -> dict[str, list[dict]]:
     return result
 
 
-def main() -> None:
+def main(argv=None) -> None:
+    global JP_DIR, CURRENT_DIR, PLATE_DIR, OUTPUT_DIR
+    parser = argparse.ArgumentParser(
+        description="Audit playback title localization (requires external extracted artifacts)."
+    )
+    parser.add_argument("--jp-dir", type=Path, default=JP_DIR,
+                        help="directory containing JP *_dat tables (token.dat)")
+    parser.add_argument("--current-dir", type=Path, default=CURRENT_DIR,
+                        help="directory containing current story_ports token.dat files")
+    parser.add_argument("--plate-dir", type=Path, default=PLATE_DIR,
+                        help="directory containing memory_plate_chapter_*.png images")
+    parser.add_argument("--out-dir", type=Path, default=OUTPUT_DIR,
+                        help="output directory for audit CSV/JSON files")
+    args = parser.parse_args(argv)
+    JP_DIR, CURRENT_DIR, PLATE_DIR, OUTPUT_DIR = (
+        args.jp_dir, args.current_dir, args.plate_dir, args.out_dir)
+    if not JP_DIR.is_dir():
+        raise SystemExit(
+            "JP title table directory not found: %s; pass --jp-dir pointing to the "
+            "extracted JP assets folder" % JP_DIR)
+    if not CURRENT_DIR.is_dir():
+        raise SystemExit(
+            "current title table directory not found: %s; pass --current-dir" % CURRENT_DIR)
+    if not PLATE_DIR.is_dir():
+        raise SystemExit(
+            "chapter plate image directory not found: %s; pass --plate-dir" % PLATE_DIR)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     audit_rows = []
     table_summary = {}

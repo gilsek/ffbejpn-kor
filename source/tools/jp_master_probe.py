@@ -1,10 +1,12 @@
 import sys, json, zipfile, collections
 from pathlib import Path
-OLD = Path(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix')
-sys.path.insert(0, str(OLD/'upstream/source/server'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
+sys.path.insert(0, str(upstream_server()))
 sys.path.insert(0, str(Path(__file__).parent/'upstream_ref'))
 import decode_client_data as D
-apk = OLD/'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk'
+apk = archive_root('apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk')
 with zipfile.ZipFile(apk) as z: native = z.read('lib/arm64-v8a/libgame.so')
 man = {}
 for m in D.TRIPLET.finditer(native):
@@ -12,7 +14,7 @@ for m in D.TRIPLET.finditer(native):
 man.update(D.getter_manifest(native))
 man['8e6PGb3p']={'table':'F_TEXT_ANALYTICS_ITEMS','token':'8e6PGb3p','key':'7nyO4pC9'}
 man['0ThfQQWd']={'table':'F_TEXT_TEXT_EN','token':'0ThfQQWd','key':'s9E34w78'}
-src = OLD/'downloads/ffbejpdata-archive-org'
+src = archive_root('ffbejpdata-archive-org')
 out = {'manifest_entries':len(man),'files':[]}
 for f in sorted(src.glob('Ver*_*.dat')):
     tok = f.stem.split('_',1)[1]; e = man.get(tok)

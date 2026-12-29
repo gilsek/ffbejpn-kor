@@ -11,7 +11,6 @@ SUPP_DIR = ROOT / 'build/out/ldplayer_logs'
 OUTPUT_DIRS = (
     ROOT / 'build/engine_overlay/content/battle',
     ROOT / 'build/out/seal_story/battle_idx',
-    Path('C:/Users/USER/Documents/Projects/ffbe_offline_modfix/upstream/source/server/content/battle'),
 )
 
 

@@ -49,6 +49,7 @@ static frd_label_fn p_label;
 static frd_bool_fn p_touch_enabled;
 static frd_int0_fn p_width;
 static frd_int0_fn p_height;
+static void *p_get_touch_point;
 static int g_frd_state;
 
 #define FRD_SYM(var, type, name)                     \
@@ -72,6 +73,8 @@ static int frd_resolve(void) {
   FRD_SYM(p_touch_enabled, frd_bool_fn, "_ZN9GameScene13isTouchEnableEv");
   FRD_SYM(p_width, frd_int0_fn, "_ZN11CommonUtils11getWinWidthEv");
   FRD_SYM(p_height, frd_int0_fn, "_ZN11CommonUtils12getWinHeightEv");
+  p_get_touch_point = exvkr_sym("_ZN9GameUtils13getTouchPointEPN7cocos2d5TouchE");
+  if (!p_get_touch_point) EXVKR_LOG("JP_FRIEND_MENU: getTouchPoint missing, using fallback");
   EXVKR_LOG("JP_FRIEND_MENU installed");
   return 1;
 }
@@ -380,7 +383,7 @@ static void frd_draw_header(frd_ui *ui) {
            ui->menu.sel_label[0] ? ui->menu.sel_label : "NV+ \xEC\xA0\x84\xEC\xB2\xB4");
   frd_label_draw(ui, "pick", text, b.x - b.w / 2.0f + 10.0f, b.y - (FRD_DY_SPRITE - FRD_DY_RECT), 15, FRD_Z + 6);
   ui->hit.x = b.x;
-  ui->hit.y = b.y + FRD_DY_RECT;
+  ui->hit.y = b.y;
   ui->hit.w = b.w + 16.0f;
   ui->hit.h = b.h + 24.0f;
 }
@@ -422,7 +425,7 @@ static void frd_open(frd_ui *ui) {
              ui->menu.g[i].count);
     frd_label_draw(ui, key, text, left + 10.0f, y - 10.0f, 15, FRD_Z + 6);
     ui->rows[i].x = left + FRD_LIST_W / 2.0f;
-    ui->rows[i].y = y + FRD_DY_RECT;
+    ui->rows[i].y = y;
     ui->rows[i].w = FRD_LIST_W;
     ui->rows[i].h = FRD_ROW_H + 4.0f;
   }
@@ -440,8 +443,15 @@ static void frd_touch_point(void *t, float *x, float *y) {
     *y = 0.0f;
     return;
   }
+  if (p_get_touch_point) {
+    _Alignas(8) float pt[2] = {0.0f, 0.0f};
+    exvkr_call_sret1((uintptr_t)p_get_touch_point, t, pt);
+    *x = pt[0];
+    *y = pt[1];
+    return;
+  }
   *x = *(const float *)((const char *)t + 0x34);
-  *y = *(const float *)((const char *)t + 0x38);
+  *y = *(const float *)((const char *)t + 0x38) - FRD_DY_RECT;
 }
 
 static void frd_stop_touch(void *e) {

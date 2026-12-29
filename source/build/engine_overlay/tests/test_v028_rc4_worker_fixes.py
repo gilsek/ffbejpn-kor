@@ -9,11 +9,11 @@ import types
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
 OVERLAY_DIR = ROOT / 'build' / 'engine_overlay'
-UPSTREAM_SERVER = pathlib.Path(
-    os.environ.get('EXVIUS_ENGINE_SERVER')
-    or r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server'
-)
+UPSTREAM_SERVER = upstream_server()
 JP_ENGINE = ROOT / 'build' / 'out' / 'jp_offline' / 'engine'
 JP_MST = JP_ENGINE / 'static' / 'mst_decoded'
 

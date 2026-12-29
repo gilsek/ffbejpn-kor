@@ -4,10 +4,13 @@ import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from common_inputs import upstream_server  # noqa: E402
+
 OVERLAY_DIR = os.path.join(HERE, 'engine_overlay')
 if OVERLAY_DIR not in sys.path:
     sys.path.insert(0, OVERLAY_DIR)
-UPSTREAM_DIR = r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server'
+UPSTREAM_DIR = str(upstream_server())
 if UPSTREAM_DIR not in sys.path:
     sys.path.insert(0, UPSTREAM_DIR)
 os.environ.setdefault('MST_DIR', os.path.join(HERE, 'out', 'jp_offline', 'engine', 'static', 'mst_decoded'))

@@ -6,6 +6,9 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
 MST_DIR = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
 MST_KO_DIR = ROOT / 'build/out/ko_names/mst_ko'
 RELEASE_PACK_011 = ROOT / 'build/out/release/v0.1.0/jpkr-data-011.zip'
@@ -16,7 +19,7 @@ NV_TYPES = frozenset({'1', '2'})
 
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tools/upstream_ref'))
-sys.path.insert(0, r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server')
+sys.path.insert(0, str(upstream_server()))
 from ffbe_crypto import cbc_decrypt, cbc_encrypt, key16  # noqa: E402
 import decode_client_data as D  # noqa: E402
 

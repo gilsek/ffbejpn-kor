@@ -17,6 +17,9 @@ except Exception:
     pass
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root  # noqa: E402
+
 OUT = ROOT / "translations" / "tutorial-ko"
 IMGDIR = OUT / "images_ja"
 MANIFEST = OUT / "images_manifest.csv"
@@ -26,9 +29,9 @@ APK_RESOURCES = APK_CPK / "resources.cpk"
 APK_COMMON = APK_CPK / "common.cpk"
 CPK_EXTRACT = ROOT / "build" / "out" / "jp_offline" / "engine" / "static" / "cpk_extract"
 
-MODFIX_DL = Path(r"C:\Users\USER\Documents\Projects\ffbe_offline_modfix\downloads")
-ASSET_TAR = MODFIX_DL / "ffbe-jp-ldplayer-assetpacks-11.1.2-verified.tar"
-JP_ARCHIVE = MODFIX_DL / "ffbejpdata-archive-org"
+# The retired 11.1.2 tar is optional and is not part of the archive backup.
+ASSET_TAR = archive_root("ffbe-jp-ldplayer-assetpacks-11.1.2-verified.tar")
+JP_ARCHIVE = archive_root("ffbejpdata-archive-org")
 
 sys.path.insert(0, str(ROOT / "tools" / "vendor"))
 from cricodecs import cpk  # noqa: E402

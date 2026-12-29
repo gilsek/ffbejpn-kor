@@ -2,15 +2,17 @@ import argparse, collections, json, re, sys, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = ROOT.parent / 'ffbe_offline_modfix'
-sys.path.insert(0, str(OLD / 'upstream/source/server'))
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
+sys.path.insert(0, str(upstream_server()))
 sys.path.insert(0, str(ROOT / 'tools/upstream_ref'))
 sys.path.insert(0, str(ROOT / 'tools/vendor'))
 import decode_client_data as D  # noqa: E402
 
 JP = re.compile(r'[぀-ヿ一-鿿ｦ-ﾟ]')
-APK_GL = OLD / 'downloads/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk'
-MASTERS = OLD / 'downloads/ffbejpdata-archive-org'
+APK_GL = archive_root('apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk')
+MASTERS = archive_root('ffbejpdata-archive-org')
 APK_CPK = ROOT / 'build/out/jp_offline/dec/assets/cpk'
 
 

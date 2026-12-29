@@ -640,7 +640,7 @@ def _advance_sp_slots(server, player, block, ymd, conn, pool, rng=None):
     cur_cid = int(cur.get('id') or 0) if isinstance(cur, dict) else 0
     cur_day = int(cur.get('day') or 0) if isinstance(cur, dict) else 0
     if default_mp_cid in campaigns:
-        if cur_cid in MONTHLY_PASS_SP_IDS and cur_cid in campaigns and 1 <= cur_day < len(campaigns[cur_cid]):
+        if cur_cid in MONTHLY_PASS_SP_IDS and cur_cid in campaigns and 0 <= cur_day < len(campaigns[cur_cid]):
             cid = cur_cid
             max_days = len(campaigns[cid])
             new_day = cur_day + 1
@@ -960,6 +960,19 @@ def _ensure_day(server, new_session=False, save=True):
                  % (BONUS_TABLE, ymd))
         return {'blocked': True, 'reason': 'no master window for ' + ymd}
 
+    before_data = copy.deepcopy(player.data)
+    before_dirty = player.dirty
+    try:
+        return _apply_day(server, player, new_session, save, today, ymd)
+    except Exception as exc:  # noqa: BLE001 - roll back partial mutations, then re-raise
+        player.data.clear()
+        player.data.update(before_data)
+        player.dirty = before_dirty
+        _log(server, 'login bonus day rolled back: %r' % (exc,))
+        raise
+
+
+def _apply_day(server, player, new_session, save, today, ymd):
     changed = False
     credited_kinds = set()
     crossed = []

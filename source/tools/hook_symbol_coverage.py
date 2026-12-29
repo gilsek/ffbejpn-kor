@@ -1,8 +1,12 @@
 import sys,re,zipfile,glob,os
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'build'))
+from common_inputs import archive_root, upstream_source  # noqa: E402
+
 sys.stdout.reconfigure(encoding='utf-8')
 n11=open('inputs/jp1100/arm64/lib/arm64-v8a/libgame.so','rb').read()
-n9=zipfile.ZipFile(r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\downloads\FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk').read('lib/arm64-v8a/libgame.so')
-S=r'C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\exvius'
+n9=zipfile.ZipFile(archive_root('apks/FINAL+FANTASY++BRAVE+EXVIUS_9.0.0_APKPure.apk')).read('lib/arm64-v8a/libgame.so')
+S=str(upstream_source('exvius'))
 syms={}; txt=''
 for f in glob.glob(S+'/*.js'):
     if 'test_' in os.path.basename(f): continue

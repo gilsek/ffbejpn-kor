@@ -2,15 +2,17 @@ import argparse, collections, json, re, shutil, sys, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OLD = ROOT.parent / 'ffbe_offline_modfix'
-sys.path.insert(0, str(OLD / 'upstream/source/server'))
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import archive_root, upstream_server  # noqa: E402
+
+sys.path.insert(0, str(upstream_server()))
 sys.path.insert(0, str(ROOT / 'tools/upstream_ref'))
 from ffbe_crypto import cbc_decrypt, cbc_encrypt, key16  # noqa: E402
 from decode_client_data import TRIPLET, getter_manifest, json_record  # noqa: E402
 
 MST_KO = ROOT / 'build/out/ko_names/mst_ko'
 BAK = ROOT / 'build/out/ko_names/mst_ko.bak_unit_b'
-ARCHIVE = OLD / 'downloads/ffbejpdata-archive-org'
+ARCHIVE = archive_root('ffbejpdata-archive-org')
 FIXES = ROOT / 'translations/unit-ko/fixes_b.json'
 REPORT = ROOT / 'build/out/ko_names/report_unit_fix_b.json'
 APK = ROOT / 'build/out/jp_offline/orig/split_config.arm64_v8a.apk'

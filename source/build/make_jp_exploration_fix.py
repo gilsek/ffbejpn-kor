@@ -6,12 +6,15 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
 sys.path.insert(0, str(ROOT / 'tools/vendor'))
 from cricodecs import cpk  # noqa: E402
 
 APK_DEFAULT = ROOT / 'build/out/jp_e78/play/base.apk'
 MST_DIR = ROOT / 'build/out/jp_offline/engine/static/mst_decoded'
-BATTLE_TSV_DIR = Path('C:/Users/USER/Documents/Projects/ffbe_offline_modfix/upstream/source/server/content/battle')
+BATTLE_TSV_DIR = upstream_server() / 'content/battle'
 CPK_DIR = Path('D:/Downloads/ffbejpdata/ffbejpdata')
 OUT_PATH = ROOT / 'build/engine_overlay/jp_exploration_fix.json'
 

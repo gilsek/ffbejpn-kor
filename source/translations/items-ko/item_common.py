@@ -109,7 +109,7 @@ def load_tables():
     result = {}
     for table in list(SPECS) + ['F_VISION_CARD_LV_ACQUIRE_MST']:
         token, key = manifest[table]
-        src = next((N.OLD / 'downloads/ffbejpdata-archive-org').glob(f'Ver*_{token}.dat'))
+        src = next(N.JP_ARCHIVE.glob(f'Ver*_{token}.dat'))
         result[table] = (src, key, N.D.decode(src.read_bytes(), key)[1])
     return result
 

@@ -417,6 +417,19 @@ BUDGET_SKIP_REASON = '기록 확인 시간이 부족했습니다. 「기록에�
 STALE_SKIP_REASON = '이미 복구되었거나 기기 기록에서 찾을 수 없습니다.'
 
 
+def _parse_custom_seq(eg):
+    if not isinstance(eg, dict):
+        return 0
+    raw = eg.get('custom_seq')
+    if isinstance(raw, bool):
+        return 0
+    try:
+        val = int(raw or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    return max(0, val)
+
+
 def _plan(data, state_file: str = '', deadline: float | None = None):
     """Collect the evidence once, writing nothing: the definitions and slots this device still proves.
 
@@ -569,10 +582,7 @@ def _plan(data, state_file: str = '', deadline: float | None = None):
     linked = set(known) | {str(value) for _uid, _field, _slot, value in rec._iter_equipment(work)
                            if grow._is_custom_id(value)}
     linked |= {str(cand['id']) for cand in cands.values()}
-    try:
-        issued_seq = int(eg.get('custom_seq') or 0)
-    except (TypeError, ValueError):
-        issued_seq = 0
+    issued_seq = _parse_custom_seq(eg)
 
     def _issued_here(cid) -> bool:
         try:
@@ -658,11 +668,11 @@ def _build(plan, selection, preview=False):
                 quarantine.pop(str(entry['cid']), None)
             if not quarantine:
                 eg.pop(rec.CUSTOM_QUARANTINE_KEY, None)
-        seq = int(eg.get('custom_seq') or 0)
+        seq = _parse_custom_seq(eg)
         for cid in customs:
             try:
                 seq = max(seq, int(cid) - grow.CUSTOM_OFFSET)
-            except ValueError:
+            except (TypeError, ValueError):
                 continue
         eg['custom_seq'] = seq
 

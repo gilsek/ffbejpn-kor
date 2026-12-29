@@ -8,9 +8,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ENGINE = Path(os.environ.get(
-    "FFBE_ENGINE",
-    r"C:\Users\USER\Documents\Projects\ffbe_offline_modfix\upstream\source\server"))
+sys.path.insert(0, str(ROOT / 'build'))
+from common_inputs import upstream_server  # noqa: E402
+
+ENGINE = Path(os.environ["FFBE_ENGINE"]) if "FFBE_ENGINE" in os.environ else upstream_server()
 JP_MST = ROOT / "build" / "out" / "jp_offline" / "engine" / "static" / "mst_decoded"
 MODULE = ROOT / "build" / "engine_overlay" / "jp_missing_handlers.py"
 
