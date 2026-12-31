@@ -3836,11 +3836,14 @@ _SCENE_MAP_OVERRIDES = {
     '550411006.cpk': '550411100.cpk',
     '554141108.cpk': '554140200.cpk',
     '555070801.cpk': '555070500.cpk',
-    # v0.2.8 rc4: story 15 unlock overrides (transplanted from worktree jp_compat)
+    # Story Event 796/866 Stage 8 Finale (7960808 / 8660808: 803=550410300, 804=550510600#2, 805=550410300)
     '397960804.cpk': '550510600.cpk',
+    # Area 770 음모의 대관식 (event 7700701: scene CPK 397700702 -> map CPK 29770100)
     '397700702.cpk': '29770100.cpk',
+    # Area 801 삐걱거리는 빛 (mission 8010501: 398100501=121020100.cpk sm28, 398100502=29810100.cpk sm0)
     '398100501.cpk': '121020100.cpk',
     '398100502.cpk': '29810100.cpk',
+    # Area 765 군간의 지보 (7650101: 101=550320200, 102=29765100; 7650808: 803=29765100, 804=550320200)
     '397650101.cpk': '550320200.cpk',
     '397650102.cpk': '29765100.cpk',
     '397650803.cpk': '29765100.cpk',
@@ -3849,9 +3852,11 @@ _SCENE_MAP_OVERRIDES = {
     '397800802.cpk': '29780100.cpk',
     '397800803.cpk': '29780100.cpk',
     '397800804.cpk': '29780100.cpk',
+    # Area 755 무사의 삶의 방식 (7550606: 602=29755100; 7550608: 603=29755100, 604=29755100)
     '397550602.cpk': '29755100.cpk',
     '397550603.cpk': '29755100.cpk',
     '397550604.cpk': '29755100.cpk',
+    # Area 711 기억의 회랑 (7110101: 397110101 -> custom 29711900; 7110102..105 stay on 711010100)
     '397110101.cpk': '29711900.cpk',
 }
 
@@ -3938,17 +3943,35 @@ def _build_progress_resources(
     ]
 
 
+_STORY_EVENT_BY_MID_CACHE = None
+
+
 def _load_resource_lookup():
     global _MAP_EVENT_RES_CACHE
-    from player_state import _load_ndjson
-    if _MAP_EVENT_RES_CACHE is None:
-        map_events = _load_ndjson('F_MAP_EVENT_MST.ndjson', '4SWuwc0M')
+    import player_state as ps
+    mst_dir = getattr(ps, 'MST_DIR', '')
+    if _MAP_EVENT_RES_CACHE is None or _MAP_EVENT_RES_CACHE[0] != mst_dir:
+        map_events = ps._load_ndjson('F_MAP_EVENT_MST.ndjson', '4SWuwc0M')
         resources = {
-            **_load_ndjson('F_RESOURCE_MST.ndjson', '9ZCEWn0z'),
-            **_load_ndjson('F_RESOURCE_MAP_MST.ndjson', 'Nnb20keZ'),
+            **ps._load_ndjson('F_RESOURCE_MST.ndjson', '9ZCEWn0z'),
+            **ps._load_ndjson('F_RESOURCE_MAP_MST.ndjson', 'Nnb20keZ'),
         }
-        _MAP_EVENT_RES_CACHE = (map_events, resources)
-    return _MAP_EVENT_RES_CACHE
+        _MAP_EVENT_RES_CACHE = (mst_dir, map_events, resources)
+    return _MAP_EVENT_RES_CACHE[1], _MAP_EVENT_RES_CACHE[2]
+
+
+def _load_story_events_by_mid():
+    global _STORY_EVENT_BY_MID_CACHE
+    import player_state as ps
+    mst_dir = getattr(ps, 'MST_DIR', '')
+    if _STORY_EVENT_BY_MID_CACHE is None or _STORY_EVENT_BY_MID_CACHE[0] != mst_dir:
+        by_mid = {}
+        rows = (ps._load_ndjson('F_STORY_EVENT_MST.ndjson').get('__rows__') or ())
+        for r in rows:
+            if isinstance(r, dict) and str(r.get('Lxj5u3WB')) == '1' and r.get('6uIYE15X'):
+                by_mid.setdefault(str(r['6uIYE15X']), []).append(r)
+        _STORY_EVENT_BY_MID_CACHE = (mst_dir, by_mid)
+    return _STORY_EVENT_BY_MID_CACHE[1]
 
 
 def _resolve_assets(rids: list[str], resources: dict) -> tuple[list[dict], list[dict], list[dict]]:
@@ -4280,9 +4303,138 @@ def _mission_multi_scene_resources(mission_id: str) -> tuple[list[dict], bool]:
     return [], False
 
 
+_PORTED_GL_IMPORT_WARNED = False
+
+
+def _is_ported_gl_mission_id(mid: str) -> bool:
+    global _PORTED_GL_IMPORT_WARNED
+    if not mid:
+        return False
+    try:
+        import jp_battle_source as _jbs
+        return bool(_jbs._is_ported_gl_mission(str(mid), _jbs._load_gl_remap()))
+    except ImportError:
+        return False
+    except Exception as exc:  # noqa: BLE001
+        if not _PORTED_GL_IMPORT_WARNED:
+            _PORTED_GL_IMPORT_WARNED = True
+            print('JP compat: _is_ported_gl_mission_id failed (%r)' % (exc,), flush=True)
+        return False
+
+
+def story_mission_phases_v022(mission: str, orig_fn=None) -> list[dict]:
+    """Resolve non-combat story phases, scoping F_STORY_EVENT_MST overrides to ported GL missions.
+
+    Binary-verified in JP libgame.so:
+      - WaveBattleScene::progressWaveBattlePhase (0x162d77c) checks MissionPhaseMst::getRerunPermitFlg (+0xd8,
+        read from Us0znif6 @ 0x1ddbff4): if 0 on an already-cleared mission, the cutscene is skipped!
+      - MissionPhaseMst() leaves m_turnLimit (+0xdc <- k6Y8ysMA) uninitialized unless present on the wire.
+      - Ported GL story missions must always read merged F_STORY_EVENT_MST so JP F_MISSION_PHASE_MST never intercepts.
+      - Standard JP missions delegate directly to `orig_fn` and preserve explicit JP flags (e.g. Us0znif6='0'
+        on Area 3020 battle/event phases such as 30200605/30200705) via setdefault only.
+    """
+    mid = str(mission)
+    is_ported_gl = _is_ported_gl_mission_id(mid)
+
+    if not is_ported_gl and callable(orig_fn):
+        orig_rows = orig_fn(mid) or []
+        if orig_rows:
+            normalized = []
+            for row in orig_rows:
+                out_r = dict(row)
+                out_r.setdefault('2fY1IomW', '')
+                out_r.setdefault('V2mCH5UR', '')
+                out_r.setdefault('juA0Z4m7', '')
+                out_r.setdefault('1C7GDEv4', '')
+                out_r.setdefault('k6Y8ysMA', '0')
+                out_r.setdefault('wTMK0x5p', '0:0:0:0')
+                out_r.setdefault('Us0znif6', '1' if str(out_r.get('gou39JeI') or '') == '1' else '0')
+                normalized.append(out_r)
+            return normalized
+
+    scenes = _load_story_events_by_mid().get(mid) or ()
+    return [
+        {
+            'qo3PECw6': mid,
+            '6v7y3QcJ': str(i + 1),
+            'gou39JeI': '1',
+            '6uIYE15X': str(scene['4SWuwc0M']),
+            'T03qgLWA': '1',
+            'J9gafF0t': '1',
+            'YS9kfCX7': '400005',
+            'i2ar9yXM': '0',
+            '5LZN8C9I': '0',
+            '2fY1IomW': '',
+            'V2mCH5UR': '',
+            'juA0Z4m7': '',
+            '1C7GDEv4': '',
+            'Us0znif6': '1',
+            'k6Y8ysMA': '0',
+            'wTMK0x5p': '0:0:0:0',
+        }
+        for i, scene in enumerate(scenes)
+    ]
+
+
+def story_mission_resources_v022(mission: dict, orig_fn=None) -> list[dict]:
+    """Resolve 1IfDqR4n resource groups for ported GL story missions (delegating JP missions to orig_fn)."""
+    mid = str((mission or {}).get('qo3PECw6') or '')
+    if not _is_ported_gl_mission_id(mid) and callable(orig_fn):
+        orig_rows = orig_fn(mission) or []
+        if orig_rows:
+            return orig_rows
+    _, resources = _load_resource_lookup()
+    rids = [rid.strip() for rid in str((mission or {}).get('q4f9IdMs') or '').split(',') if rid.strip()]
+    maps, scenes, common = _resolve_assets(rids, resources)
+    groups = []
+    for scene in scenes:
+        stem = _cpk_stem(scene)
+        preceding = [
+            m for m in maps
+            if stem.isdecimal() and _cpk_stem(m).isdecimal()
+            and int(_cpk_stem(m)) <= int(stem)
+        ]
+        base = max(preceding, key=lambda m: int(_cpk_stem(m))) if preceding else (maps[0] if maps else None)
+        groups.append(([base] if base else []) + [scene] + common)
+    if not groups:
+        groups = [[base] + common for base in maps]
+    if not groups and not maps and common:
+        groups = [list(common)]
+    return [
+        {
+            '6uIYE15X': mid,
+            '0G7J2vfD': str(progress),
+            'dX0SkK3j': str(res.get('dX0SkK3j') or ''),
+            'pJ56sAEo': res.get('pJ56sAEo') or '',
+        }
+        for progress, group in enumerate(groups)
+        for res in group
+        if res.get('pJ56sAEo')
+    ]
+
+
 def install_map_event_resources(server):
+    import battle_content as bc
     import capture_server as cs
     from ffbe_battle import mission_id_from
+
+    if not getattr(bc.story_mission_phases, '_jp_v022_story_wrapped', False):
+        _orig_story_phases = bc.story_mission_phases
+
+        def _story_mission_phases(mission):
+            return story_mission_phases_v022(mission, orig_fn=_orig_story_phases)
+
+        _story_mission_phases._jp_v022_story_wrapped = True
+        bc.story_mission_phases = _story_mission_phases
+
+    if not getattr(bc.story_mission_resources, '_jp_v022_story_wrapped', False):
+        _orig_story_resources = bc.story_mission_resources
+
+        def _story_mission_resources(mission):
+            return story_mission_resources_v022(mission, orig_fn=_orig_story_resources)
+
+        _story_mission_resources._jp_v022_story_wrapped = True
+        bc.story_mission_resources = _story_mission_resources
 
     if getattr(cs.reply_pipeline, '_jp_map_event_res_wrapped', False):
         return
@@ -4341,7 +4493,7 @@ def install_map_event_resources(server):
 
     reply_pipeline._jp_map_event_res_wrapped = True
     cs.reply_pipeline = reply_pipeline
-    print('JP compat: multi-scene map event & mission 1IfDqR4n resource groups enabled', flush=True)
+    print('JP compat: multi-scene map event, story phase (Us0znif6=1) & 1IfDqR4n resource groups enabled', flush=True)
 
 
 ENCOUNT_TAG = '6v0LPiRe'
@@ -6531,20 +6683,28 @@ JP_RM_WINDOW = ('2020-01-01 00:00:00', '2037-12-31 23:59:59')
 JP_RM_AREA_NAME = 'jp_rm_area.txt'
 
 
-def _jp_rm_area_path(state_file=None):
+def _jp_exvius_root(state_file=None):
+    """Writable engine root beside state/ (android: files/exvius/, local_game.py -> FFBE_DATA)."""
     import os
-    path = os.environ.get('JP_RM_AREA_FILE')
-    if path:
-        return path
     if not state_file:
         try:
             import ffbe_state
             state_file = ffbe_state.STATE_FILE
         except Exception:
-            return None
-    if not state_file:
-        return None
-    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(state_file))), JP_RM_AREA_NAME)
+            state_file = None
+    if state_file:
+        return os.path.dirname(os.path.dirname(os.path.abspath(state_file)))
+    env_root = os.environ.get('FFBE_DATA')
+    return os.path.abspath(env_root) if env_root else None
+
+
+def _jp_rm_area_path(state_file=None):
+    import os
+    path = os.environ.get('JP_RM_AREA_FILE')
+    if path:
+        return path
+    root = _jp_exvius_root(state_file)
+    return os.path.join(root, JP_RM_AREA_NAME) if root else None
 
 
 def _jp_rm_area_id(state_file=None):
@@ -6571,6 +6731,10 @@ def _jp_rm_area_id(state_file=None):
             pass
 
 
+# Every tile-art name that is safe to hand the JP client: files the JP pack actually ships (the client
+# resolves CRI names, so a name it lacks makes getOrCreateSpriteBatchNode return null). `event_<area>.png`
+# (GL raid art) is NOT in this set; _jp_gate_fix_art serves it under a registered stand-in instead
+# (build/make_jp_event_art.py -> jp_event_art.json), falling back to JP_EVENT_ART.
 JP_GATE_SAFE_ART = frozenset((
     'spd_bn_list_00003.png',
     'spd_bn_top_00003.png',
@@ -12203,6 +12367,104 @@ def install_gl_challenge_evaluator():
         print('JP compat: GL challenge evaluator hook skipped (%r)' % (exc,), flush=True)
 
 
+_PREREQ_SW_GRAPH_CACHE = None
+
+
+def _load_prereq_switch_graph():
+    """Load (areas, dungeons, missions, grant_by_area_switch) cached by player_state.MST_DIR."""
+    global _PREREQ_SW_GRAPH_CACHE
+    import player_state as ps
+    mst_dir = getattr(ps, 'MST_DIR', '')
+    if _PREREQ_SW_GRAPH_CACHE is None or _PREREQ_SW_GRAPH_CACHE[0] != mst_dir:
+        areas = ps._load_ndjson('F_AREA_MST.ndjson', 'uv60hgDW')
+        dungeons = ps._load_ndjson('F_DUNGEON_MST.ndjson', 'U9iHsau3')
+        missions = ps._load_ndjson('F_MISSION_MST.ndjson', 'qo3PECw6')
+        grant_by_area_sw = {}
+        for mid, mrow in missions.items():
+            if not isinstance(mrow, dict):
+                continue
+            aid = str(mrow.get('uv60hgDW') or '')
+            raw_sw = str(mrow.get('dIPkNn61') or '')
+            if not aid or not raw_sw:
+                continue
+            for tok in raw_sw.split(','):
+                sid = tok.strip()
+                if sid and sid != '0':
+                    grant_by_area_sw.setdefault((aid, sid), []).append(str(mid))
+        _PREREQ_SW_GRAPH_CACHE = (mst_dir, areas, dungeons, missions, grant_by_area_sw)
+    return _PREREQ_SW_GRAPH_CACHE[1:]
+
+
+# Strict served area IDs for the 8 v0.2.2 restored GL story events
+# (970->9802, 1007->9809, 1033, 1048, 1066, 1095, 1104->9810, 9929).
+V022_RESTORED_GL_STORY_AREAS = frozenset({
+    '9802', '9809', '1033', '1048', '1066', '1095', '9810', '9929',
+})
+
+
+def migrate_v021_prerequisite_switches(player) -> int:
+    """Grant prerequisite type-101 unlock switches for already-cleared downstream missions/dungeons.
+
+    In v0.2.1, missing GL story missions had their downstream prerequisite switches severed, so saves
+    could clear downstream battle missions/dungeons directly. In v0.2.2, restoring those story
+    missions re-attaches their prerequisite switches. Strictly scoped to the 8 restored GL story
+    areas (V022_RESTORED_GL_STORY_AREAS) so JP World/event switches are never touched; walking
+    prerequisites transitively backward within the same area guarantees zero re-locking while
+    keeping newly restored story missions absent from `cleared_missions`.
+    """
+    if player is None or getattr(player, 'mode', '') == 'frozen':
+        return 0
+    import player_state as ps
+    cleared = (player.data.get('progress') or {}).get('cleared_missions') or ()
+    if not cleared:
+        return 0
+    areas, dungeons, missions, grant_by_area_sw = _load_prereq_switch_graph()
+    locked_set = set(STORY_LOCKED)
+    existing = player.switches.get('101') or set()
+    added = 0
+
+    for raw_mid in cleared:
+        start_mid = str(raw_mid)
+        start_row = missions.get(start_mid)
+        if not isinstance(start_row, dict):
+            continue
+        aid = str(start_row.get('uv60hgDW') or '')
+        if aid not in V022_RESTORED_GL_STORY_AREAS:
+            continue
+        queue = [start_mid]
+        visited_mids = {start_mid}
+        seen_sids = set()
+        while queue:
+            cur_mid = queue.pop(0)
+            mrow = missions.get(cur_mid)
+            if not isinstance(mrow, dict):
+                continue
+            drow = dungeons.get(str(mrow.get('U9iHsau3') or '')) or {}
+            arow = areas.get(aid) or {}
+            req_tokens = []
+            for container in (mrow, drow, arow):
+                raw_req = str(container.get('juA0Z4m7') or '')
+                if raw_req:
+                    for tok in raw_req.split(','):
+                        sid = tok.strip()
+                        if sid and sid != '0' and sid not in locked_set and sid not in seen_sids:
+                            seen_sids.add(sid)
+                            req_tokens.append(sid)
+            for sid in req_tokens:
+                pos = ps.switch_position(sid)
+                if pos and str(pos[0]) == '101' and int(pos[1]) not in existing:
+                    player.grant_switch('101', int(pos[1]))
+                    existing = player.switches.get('101') or set()
+                    added += 1
+                for prev_mid in grant_by_area_sw.get((aid, sid), ()):
+                    if prev_mid not in visited_mids:
+                        visited_mids.add(prev_mid)
+                        queue.append(prev_mid)
+    if added:
+        player.dirty = True
+    return added
+
+
 def backfill_cleared_mission_switches(player) -> int:
     if player is None or getattr(player, 'mode', '') == 'frozen':
         return 0
@@ -12270,6 +12532,23 @@ def backfill_cleared_mission_switches(player) -> int:
             player._jp_story_sub_boundary_sig = (cleared_fs, sw100_after, sw101_after, mst_dir)
     except Exception as exc:
         print('JP compat: story sub boundary switch sync skipped (%r)' % (exc,), flush=True)
+    try:
+        switches_p = getattr(player, 'switches', None)
+        sw101_p = (switches_p.get('101') or set()) if isinstance(switches_p, dict) else set()
+    except Exception:
+        sw101_p = set()
+    cleared_key = frozenset(str(x).strip() for x in cleared_seq)
+    mode = getattr(player, 'mode', '')
+    psig = (cleared_key, frozenset(sw101_p), mode, mst_dir)
+    if mode != 'frozen' and getattr(player, '_v021_prereq_sw_sig', None) != psig:
+        added += migrate_v021_prerequisite_switches(player)
+        try:
+            switches_done = getattr(player, 'switches', None)
+            sw101_done = (switches_done.get('101') or set()) if isinstance(switches_done, dict) else set()
+        except Exception:
+            sw101_done = set()
+        player._v021_prereq_sw_sig = (cleared_key, frozenset(sw101_done),
+                                      getattr(player, 'mode', ''), mst_dir)
     if added:
         player.dirty = True
     return added

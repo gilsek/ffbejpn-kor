@@ -95,4 +95,4 @@ def test_port_gl_events_does_not_attach_fixed_tier_labels():
     assert 'COW_TIER_LABEL_KO' not in port
     assert '(1단계 · Lv.15)' not in port
     assert '(5단계 · Lv.99)' not in port
-    assert 'row["G4L0YIB2"] = mis_name' in port
+    assert 'row["G4L0YIB2"] = lookup_ko("F_MISSION_MST", orig_mid, "G4L0YIB2", default_title)' in port

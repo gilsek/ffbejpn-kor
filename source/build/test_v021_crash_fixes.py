@@ -1054,7 +1054,7 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
             self.assertNotIn('sync_key', fr)
 
         self.assertEqual(
-            jp_crash_report._sanitize_load_target(r'C:\Users\Alice\secret\map_common.cpk?foo=bar'),
+            jp_crash_report._sanitize_load_target(r'C:\Users\USER\secret\map_common.cpk?foo=bar'),
             'map_common.cpk',
         )
         self.assertEqual(jp_crash_report._sanitize_load_target('{"user_id":"123"}'), '')
@@ -1301,7 +1301,7 @@ class TestServeSwitchesAndLocalLoadReporting(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     _DiagHandler('/actionSymbol/2y4BVhyj.php', raise_exc=RuntimeError('boom'))._handle()
 
-                _DiagHandler('/lapis/resource/C:/Users/Alice/secret/banner.png?token=abc', status=404)._cdn_fetch()
+                _DiagHandler('/lapis/resource/C:/Users/USER/secret/banner.png?token=abc', status=404)._cdn_fetch()
                 mid_frames = jp_crash_report._diagnostic_frames(srv)
                 mid_seq = [f for f in mid_frames if f.startswith('act_seq=')]
                 self.assertEqual(len(mid_seq), 1)

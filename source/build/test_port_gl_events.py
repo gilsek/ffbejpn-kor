@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import unittest
@@ -11,13 +12,33 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'build'))
-from common_inputs import upstream_server  # noqa: E402
+from common_inputs import repo_roots, upstream_server  # noqa: E402
 
-V020_DIR = ROOT / "build" / "out" / "v020_gl_port"
-V021_DIR = ROOT / "build" / "out" / "v021_gl_events"
+SEARCH_ROOTS = list(repo_roots())
+_FALLBACK = (os.environ.get("EXVKR_V020_WORKTREE_FALLBACK") or "").strip()
+if _FALLBACK:
+    SEARCH_ROOTS.append(Path(_FALLBACK))
+
+
+def _resolve_build_dir(rel: str, marker: str) -> Path:
+    for base in SEARCH_ROOTS:
+        cand = base / rel
+        if (cand / marker).is_file():
+            return cand
+    return ROOT / rel
+
+
+V020_DIR = _resolve_build_dir("build/out/v020_gl_port", "summary.json")
+V021_DIR = _resolve_build_dir("build/out/v021_gl_events", "summary.json")
+V021_INPUTS_DIR = _resolve_build_dir("build/out/v021_gl_events", "vortex_5x5_manifest.json")
 OVERLAY_DIR = ROOT / "build" / "engine_overlay"
 KO_DIR = ROOT / "translations" / "gl-events-ko"
 UPSTREAM_DIR = upstream_server()
+MAIN_RELEASE_V010 = next(
+    (base / "build" / "out" / "release" / "v0.1.0" for base in SEARCH_ROOTS
+     if (base / "build" / "out" / "release" / "v0.1.0").is_dir()),
+    None,
+)
 
 import port_gl_events as PGE  # noqa: E402
 import port_gl_units as PGU  # noqa: E402
@@ -278,14 +299,24 @@ class TestPortGlEventsUnit(unittest.TestCase):
             self.assertTrue(unchanged_idx.is_file())
 
             hash_calls = []
-            orig_sha = jp_korean._dat_sha16
+            orig_sha = jp_korean._dat_sha256
+            orig_known = jp_korean._KNOWN_MODIFIED_MST_TOKENS
             try:
                 def _counting_sha(p):
                     hash_calls.append(p.name)
                     return orig_sha(p)
-                jp_korean._dat_sha16 = _counting_sha
+                jp_korean._dat_sha256 = _counting_sha
+                # The cache fastpath is disabled while known modified masters exist;
+                # clear the set for this sub-check to exercise the cached path.
+                jp_korean._KNOWN_MODIFIED_MST_TOKENS = frozenset()
+                jp_korean._LAST_MST_SCAN_SIG.clear()
                 res2 = jp_korean.invalidate_stale_mst_indexes(native_files)
-                self.assertTrue(res2.get("cached"))
+                self.assertFalse(res2["first_run"])
+                self.assertEqual(res2["unlinked"], 0)
+                self.assertEqual(hash_calls, [])
+
+                res2b = jp_korean.invalidate_stale_mst_indexes(native_files)
+                self.assertTrue(res2b.get("cached"))
                 self.assertEqual(hash_calls, [])
 
                 jp_korean._LAST_MST_SCAN_SIG.clear()
@@ -294,11 +325,12 @@ class TestPortGlEventsUnit(unittest.TestCase):
                 self.assertEqual(res3["unlinked"], 0)
                 self.assertEqual(hash_calls, [])
             finally:
-                jp_korean._dat_sha16 = orig_sha
+                jp_korean._dat_sha256 = orig_sha
+                jp_korean._KNOWN_MODIFIED_MST_TOKENS = orig_known
 
             stamp_path = native_files / ".mst_dat_stamps.json"
             cur_stamps = json.loads(stamp_path.read_text(encoding="utf-8"))
-            legacy = {k: f"{v['size']}:{v['sha16']}" for k, v in cur_stamps.items()}
+            legacy = {k: f"{v['size']}:{v['sha256']}" for k, v in cur_stamps.items()}
             stamp_path.write_text(json.dumps(legacy), encoding="utf-8")
             jp_korean._LAST_MST_SCAN_SIG.clear()
             res4 = jp_korean.invalidate_stale_mst_indexes(native_files)
@@ -372,15 +404,27 @@ class TestPortGlEventsUnit(unittest.TestCase):
 class TestPortGlEventsArtifacts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        required = [
+            V021_DIR / "summary.json",
+            V020_DIR / "summary.json",
+            V021_INPUTS_DIR / "vortex_5x5_manifest.json",
+            V021_INPUTS_DIR / "quests_ko" / "sp_challenge_v021.json",
+            V021_DIR / "jpkr-gl-events-r1.zip",
+            V021_DIR / "jpkr-v022-story-r1.zip",
+        ]
+        missing = [str(p) for p in required if not p.is_file()]
+        if missing:
+            raise unittest.SkipTest("required build artifacts missing: " + ", ".join(missing))
         cls.summary = json.loads((V021_DIR / "summary.json").read_text(encoding="utf-8"))
         cls.v020_summary = json.loads((V020_DIR / "summary.json").read_text(encoding="utf-8"))
-        cls.manifest = json.loads((V021_DIR / "vortex_5x5_manifest.json").read_text(encoding="utf-8"))
-        cls.sp_doc = json.loads((V021_DIR / "quests_ko" / "sp_challenge_v021.json").read_text(encoding="utf-8"))
+        cls.manifest = json.loads((V021_INPUTS_DIR / "vortex_5x5_manifest.json").read_text(encoding="utf-8"))
+        cls.sp_doc = json.loads((V021_INPUTS_DIR / "quests_ko" / "sp_challenge_v021.json").read_text(encoding="utf-8"))
         cls.gl_remap = json.loads((OVERLAY_DIR / "gl_remap.json").read_text(encoding="utf-8"))
         cls.valid_ids = json.loads((OVERLAY_DIR / "jp_valid_ids.json").read_text(encoding="utf-8"))
         cls.static_dir = V021_DIR / "static" / "mst_decoded"
         cls.mst_dir = V021_DIR / "res" / "mst"
         cls.zip_path = V021_DIR / "jpkr-gl-events-r1.zip"
+        cls.story_zip_path = V021_DIR / "jpkr-v022-story-r1.zip"
 
     def test_01_translations_copied_to_repo(self):
         for fn in (
@@ -479,7 +523,7 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         ]
         for raw_m, served_m in sp_m.items():
             self.assertEqual(self.gl_remap["missions"].get(raw_m), served_m)
-        self.assertEqual(len(self.gl_remap["missions"]), 40)
+        self.assertEqual(len(self.gl_remap["missions"]), 44)
 
         self.assertEqual(
             self.gl_remap["ai"],
@@ -577,7 +621,7 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
         missions_all = _load_ndjson(self.static_dir / "F_MISSION_MST.ndjson")
         v20_m_cnt = len(_load_ndjson(V020_DIR / "static" / "mst_decoded" / "F_MISSION_MST.ndjson")) if (V020_DIR / "static" / "mst_decoded" / "F_MISSION_MST.ndjson").is_file() else 17924
         ported_m = missions_all[v20_m_cnt:]
-        self.assertEqual(len(ported_m), 1353)
+        self.assertEqual(len(ported_m), 1448)
         empty_clear = [m["qo3PECw6"] for m in ported_m if not PGE.parse_switch_list(m.get("dIPkNn61"))]
         self.assertEqual(empty_clear, [], f"ported GL missions with empty dIPkNn61: {empty_clear[:10]}")
         by_mid = {str(m["qo3PECw6"]): m for m in ported_m}
@@ -632,8 +676,12 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             ("1000001", "monster_gl.cpk"),
             ("1000002", "item_gl_events.cpk"),
             ("1000003", "spdungeon_gl.cpk"),
+            ("490002", "bgm_FFBE_FF_202_FINALMIX_KS_WIP2.acb"),
+            ("9000522", "mapEffect_sg_common.cpk"),
         ):
             self.assertEqual(res[rid]["pJ56sAEo"], fn)
+        self.assertEqual(res["9000522"]["drE35YcF"], "mapEffect")
+        self.assertEqual(res["490002"]["3LHdc6Qa"], "sound/bgm")
 
         icons = {str(r["0HUPxDf1"]): r for r in _load_ndjson(self.static_dir / "F_ICON_MST.ndjson")}
         self.assertIn("1600000001", icons)
@@ -739,18 +787,33 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                 "res/flat/battleBg_gl.cpk",
                 "res/flat/item_gl_events.cpk",
                 "res/flat/spdungeon_gl.cpk",
+                "res/flat/mapEffect_sg_common.cpk",
             ):
                 self.assertIn(cpk, names)
             bgms = [n for n in names if n.startswith("res/flat/bgm_") and n.endswith(".acb")]
-            self.assertEqual(len(bgms), 6)
+            self.assertEqual(len(bgms), 7)
+            self.assertIn("res/flat/bgm_FFBE_FF_202_FINALMIX_KS_WIP2.acb", names)
+            jp_story_flat = [
+                n for n in names
+                if n.startswith(("res/flat/3008", "res/flat/3020", "res/flat/700")) and n.endswith(".cpk")
+            ]
+            gl_story_flat = [
+                n for n in names
+                if n.startswith("res/flat/90001") and n.endswith(".cpk")
+            ]
+            self.assertEqual(len(jp_story_flat), 47)
+            self.assertEqual(len(gl_story_flat), 108)
+            self.assertFalse(any(n.startswith("res/flat/900018") for n in names))
 
             self.assertIn("res/mst/Ver603_4b6NcpLo.dat", names)
             self.assertIn("res/mst/Ver2029_24Eka6wL.dat", names)
             self.assertIn("res/mst/Ver766_B7LnP2TH.dat", names)
+            self.assertIn("res/mst/Ver316_YW9MUm2H.dat", names)
             self.assertNotIn("res/mst/Ver2026_24Eka6wL.dat", names)
             self.assertNotIn("res/mst/Ver765_B7LnP2TH.dat", names)
             self.assertNotIn("static/v021_gl_events_resource_entries.json", names)
             self.assertIn("static/mst_decoded/F_SP_CHALLENGE_MST.ndjson", names)
+            self.assertIn("static/mst_decoded/F_STORY_EVENT_MST.ndjson", names)
 
             for mst_ko_name in (
                 "Ver1339_1Bj4oy5Q.dat",
@@ -767,11 +830,11 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
 
             _, key_mis = tokens["F_MISSION_MST"]
             mis_rows, _ = PGU.decode_dat(zf.read("res/mst/Ver2029_24Eka6wL.dat"), key_mis)
-            self.assertEqual(len(mis_rows), 19277)
+            self.assertEqual(len(mis_rows), 19372)
 
             _, key_rmap = tokens["F_RESOURCE_MAP_MST"]
             rmap_rows, _ = PGU.decode_dat(zf.read("res/mst/Ver766_B7LnP2TH.dat"), key_rmap)
-            self.assertEqual(len(rmap_rows), 5739)
+            self.assertEqual(len(rmap_rows), 5883)
             self.assertEqual(sum(1 for r in rmap_rows if r.get("pJ56sAEo") == "999000101.cpk"), 324)
             rmap_by_id = {str(r.get("Nnb20keZ")): r for r in rmap_rows}
             for sp4_ev in (*range(127034, 127040), *range(127041, 127046)):
@@ -785,8 +848,8 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
             for bgm in self.summary["pack"]["bgms"]:
                 self.assertIn(bgm, rmap_files, f"GL BGM {bgm} missing from Ver766_B7LnP2TH.dat")
 
-            main_rel_v010 = Path(r"C:\Users\USER\Documents\Projects\exvius-offline-ko\build\out\release\v0.1.0")
-            if main_rel_v010.is_dir():
+            main_rel_v010 = MAIN_RELEASE_V010
+            if main_rel_v010 is not None and main_rel_v010.is_dir():
                 shipped_flat: set[str] = set()
                 pack_paths = (
                     [main_rel_v010 / f"jpkr-data-{i:03d}.zip" for i in range(1, 12)]
@@ -813,6 +876,7 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                 ("F_SP_CHALLENGE_MST", "Ver603_4b6NcpLo.dat"),
                 ("F_MISSION_MST", "Ver2029_24Eka6wL.dat"),
                 ("F_RESOURCE_MAP_MST", "Ver766_B7LnP2TH.dat"),
+                ("F_STORY_EVENT_MST", "Ver316_YW9MUm2H.dat"),
                 ("F_DUNGEON_MST", "Ver1339_1Bj4oy5Q.dat"),
                 ("F_AREA_MST", "Ver1543_Fvix6V0n.dat"),
                 ("F_RESOURCE_MST", "Ver610_ZQqB38Ns.dat"),
@@ -831,6 +895,26 @@ class TestPortGlEventsArtifacts(unittest.TestCase):
                     if line.strip()
                 ]
                 self.assertEqual(dat_rows, nd_rows, f"ZIP .dat vs .ndjson mismatch for {tbl}")
+
+        # Also verify compact incremental v0.2.2 delta pack (jpkr-v022-story-r1.zip)
+        self.assertTrue(self.story_zip_path.is_file())
+        with zipfile.ZipFile(self.story_zip_path) as szf:
+            self.assertIsNone(szf.testzip(), "v0.2.2 delta ZIP CRC error")
+            snames = set(szf.namelist())
+            seen_stargets = set()
+            for arc in snames:
+                self.assertTrue(PGU._check_updater_destination(arc), f"disallowed delta arcname: {arc}")
+                tgt = PGU._updater_target_path(arc)
+                self.assertNotIn(tgt, seen_stargets, f"duplicate delta updater target: {tgt}")
+                seen_stargets.add(tgt)
+            self.assertIn("res/flat/mapEffect_sg_common.cpk", snames)
+            self.assertIn("res/flat/bgm_FFBE_FF_202_FINALMIX_KS_WIP2.acb", snames)
+            self.assertIn("res/mst/Ver316_YW9MUm2H.dat", snames)
+            self.assertIn("res/mst/Ver766_B7LnP2TH.dat", snames)
+            self.assertIn("ffbe/mst_ko/Ver766_B7LnP2TH.dat", snames)
+            self.assertIn("ffbe/mst_ko/Ver2029_24Eka6wL.dat", snames)
+            self.assertIn("ffbe/mst_ko/Ver1339_1Bj4oy5Q.dat", snames)
+            self.assertFalse(any(n.startswith("res/flat/900018") for n in snames))
 
     def test_09_ex_and_unit_awakening_master_closure(self):
         v20_static = V020_DIR / "static" / "mst_decoded"

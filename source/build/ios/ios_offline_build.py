@@ -182,10 +182,10 @@ SPEED_BTN_ASSETS_H = ROOT / 'build/ios/dylib/speed_btn_assets.h'
 UI_KO_SRC = ROOT / 'translations/ui-ko/sprites/campaign_ui'
 OVERLAY_DIR = ROOT / 'build/engine_overlay'
 
-CERT_HASH = '2CBDE777D2C5FD2C4FBB77910D1B6F7E2CA5C0D5'
-TEAM_ID = 'SB6F43LW8T'
-PROFILE_PATH = '/Users/gilsek/Library/Developer/Xcode/UserData/Provisioning Profiles/33255fd5-b4f3-4c6b-a9ed-7520a3fee0b9.mobileprovision'
-DEFAULT_UDID = '00008130-001904D93642001C'
+CERT_HASH = '<YOUR_CERT_SHA1>'
+TEAM_ID = '<YOUR_TEAM_ID>'
+PROFILE_PATH = '/Users/USER/Library/Developer/Xcode/UserData/Provisioning Profiles/<YOUR_PROFILE>.mobileprovision'
+DEFAULT_UDID = '<YOUR_DEVICE_UDID>'
 DEFAULT_ENGINE_URL = 'http://127.0.0.1:18080'
 DEFAULT_BUNDLE_ID = 'com.exvius.jpkorean.app'
 
@@ -730,9 +730,22 @@ fi
         deploy_block = '''
 echo "SKIP_INSTALL (--no-install): run bash ~/ffbe_ios_build/sign_and_launch.sh on macmini to install to device"
 '''
+        profile_guard = ''
+        pre_package_profile = '''rm -f "$APP/embedded.mobileprovision"
+'''
+        profile_block = ''
+    else:
+        profile_guard = f'''if [ ! -f "{PROFILE_PATH}" ]; then
+    echo "ERROR: development provisioning profile not found: {PROFILE_PATH}" >&2
+    exit 1
+fi
+'''
+        pre_package_profile = ''
+        profile_block = f'''cp "{PROFILE_PATH}" "$APP/embedded.mobileprovision"
+'''
 
     remote_script = f'''set -euo pipefail
-WORK=~/ffbe_ios_build
+{profile_guard}WORK=~/ffbe_ios_build
 APP="$WORK/Payload/FF EXVIUS.app"
 STAGE="$WORK/stage"
 
@@ -825,9 +838,8 @@ otool -L "$APP/Frameworks/libexvkr_ios.dylib"
 echo "--- otool -L FF EXVIUS (tail) ---"
 otool -L "$APP/FF EXVIUS" | tail -n 5
 {font_gate_text}
-{package_block}
-cp "{PROFILE_PATH}" "$APP/embedded.mobileprovision"
-cat <<'EOF' > "$WORK/entitlements.plist"
+{pre_package_profile}{package_block}
+{profile_block}cat <<'EOF' > "$WORK/entitlements.plist"
 {entitlements_xml}
 EOF
 cat <<'EOF' > "$WORK/sign_and_launch.sh"

@@ -13,7 +13,7 @@ AREAS = ROOT / 'build/engine_overlay/jp_rm_areas.json'
 OUT = ROOT / 'build/engine_overlay/jp_rm_noscene.json'
 STUB = '999000101.cpk'
 LOCAL_FLAT = ('build/out/ko_story/flat_ko', 'build/out/ko_map/flat_ko',
-              'build/out/release/dev_overlay/flat_ko', 'build/out/en_story_fill/flat_ko')
+              'build/out/release/dev_overlay/flat_ko', 'build/out/en_story_fill/flat_ko', 'build/out/v022_story_restore/jp_cpk')
 
 
 def ndjson(path):
@@ -42,6 +42,21 @@ def common_root():
     return path.resolve().parent
 
 
+def resolve_bases():
+    """Repo roots deduplicated by resolved path, keeping ROOT first."""
+    bases = []
+    seen = set()
+    for base in (ROOT, common_root()):
+        if base is None:
+            continue
+        key = base.resolve()
+        if key in seen:
+            continue
+        seen.add(key)
+        bases.append(base)
+    return bases
+
+
 def data_pack_dirs():
     dirs = []
     for base in (ROOT, common_root()):
@@ -56,9 +71,10 @@ def data_pack_dirs():
 def client_cpk_names():
     names = set()
     for rel in LOCAL_FLAT:
-        folder = ROOT / rel
-        if folder.is_dir():
-            names |= {p.name for p in folder.glob('*.cpk')}
+        for base in resolve_bases():
+            folder = base / rel
+            if folder.is_dir():
+                names |= {p.name for p in folder.glob('*.cpk')}
     for folder in data_pack_dirs():
         for pack in sorted(folder.glob('jpkr-data-*.zip')):
             with zipfile.ZipFile(pack) as archive:
@@ -76,9 +92,13 @@ def client_cpk_names():
 
 def resource_rows():
     res = {str(r['Nnb20keZ']): r for r in ndjson(MST / 'F_RESOURCE_MAP_MST.ndjson')}
-    add = FILL / 'resource_map_add.ndjson'
-    if add.is_file():
-        res.update({str(r['Nnb20keZ']): r for r in ndjson(add)})
+    for rel in ('build/out/en_story_fill/resource_map_add.ndjson',
+                'build/out/v022_story_restore/jp_resource_map_add.ndjson'):
+        for base in resolve_bases():
+            add = base / rel
+            if add.is_file():
+                res.update({str(r['Nnb20keZ']): r for r in ndjson(add)})
+                break
     events = PACKS / 'jpkr-gl-events-r2.zip'
     if events.is_file():
         with zipfile.ZipFile(events) as archive:

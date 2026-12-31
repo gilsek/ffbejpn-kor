@@ -315,7 +315,7 @@ def patch_cpk_file(cpk_path: Path, row_updates: dict[str, str]) -> str:
 
 
 def _cri_upper_key(raw_bytes: bytes) -> bytes:
-    return bytes(b - 32 if 0x61 <= b <= 0x7A else b for b in raw_bytes)
+    return bytes(((b - 32 if 0x61 <= b <= 0x7A else b) ^ 0x80) for b in raw_bytes) + b'\x80'
 
 
 def fix_cpk_toc_sort(cpk_path: Path) -> str:
@@ -339,43 +339,60 @@ def fix_cpk_toc_sort(cpk_path: Path) -> str:
             path = (dn + b'/' + fn) if dn else fn
             keys.append(_cri_upper_key(path))
 
-        if all(keys[i] <= keys[i + 1] for i in range(n - 1)):
+        gtoc = None
+        if not all(keys[i] <= keys[i + 1] for i in range(n - 1)):
+            order = sorted(range(n), key=lambda i: (keys[i], i))
+            new_of_old = {old: new for new, old in enumerate(order)}
+            reordered = b''.join(
+                bytes(toc.raw[toc.rows_off + old * toc.row_len:toc.rows_off + (old + 1) * toc.row_len])
+                for old in order
+            )
+            toc.raw[toc.rows_off:toc.rows_off + n * toc.row_len] = reordered
+            toc.dirty = True
+
+            gtoc_off = hdr.get_int(0, b'GtocOffset') if hdr.has_col(b'GtocOffset') else 0
+            if gtoc_off > 0:
+                gtoc = _read_chunk_table(fp, gtoc_off, b'GTOC')
+                if gtoc.has_col(b'Fdata'):
+                    fdata = bytearray(gtoc.get_data_bytes(0, b'Fdata'))
+                    fenc = fdata[:4] != b'@UTF'
+                    if fenc:
+                        _crypt(fdata)
+                    fd = _UtfTable(0, fdata, fenc)
+                    for k in range(1, fd.num_rows):
+                        old_child = fd.get_int(k, b'Child')
+                        if old_child in new_of_old:
+                            fd.set_int(k, b'Child', new_of_old[old_child])
+                    node_of_row = {fd.get_int(k, b'Child'): k for k in range(1, fd.num_rows)}
+                    for k in range(1, fd.num_rows):
+                        if (k - 1) in node_of_row:
+                            fd.set_int(k, b'SortFlink', node_of_row[k - 1])
+                    gtoc.set_data_bytes_inplace(0, b'Fdata', fd.to_disk_bytes())
+
+        itoc = None
+        itoc_off = hdr.get_int(0, b'ItocOffset') if hdr.has_col(b'ItocOffset') else 0
+        if itoc_off > 0:
+            itoc = _read_chunk_table(fp, itoc_off, b'ITOC')
+            if toc.has_col(b'ID') and itoc.has_col(b'ID') and itoc.has_col(b'TocIndex'):
+                id_to_toc = {toc.get_int(r, b'ID'): r for r in range(n)}
+                for k in range(itoc.num_rows):
+                    iid = itoc.get_int(k, b'ID')
+                    new_idx = id_to_toc.get(iid)
+                    if new_idx is not None and itoc.get_int(k, b'TocIndex') != new_idx:
+                        itoc.set_int(k, b'TocIndex', new_idx)
+
+        if not toc.dirty and (itoc is None or not itoc.dirty):
             return 'ok'
 
-        order = sorted(range(n), key=lambda i: (keys[i], i))
-        new_of_old = {old: new for new, old in enumerate(order)}
-        reordered = b''.join(
-            bytes(toc.raw[toc.rows_off + old * toc.row_len:toc.rows_off + (old + 1) * toc.row_len])
-            for old in order
-        )
-        toc.raw[toc.rows_off:toc.rows_off + n * toc.row_len] = reordered
-        toc.dirty = True
-
-        gtoc = None
-        gtoc_off = hdr.get_int(0, b'GtocOffset') if hdr.has_col(b'GtocOffset') else 0
-        if gtoc_off > 0:
-            gtoc = _read_chunk_table(fp, gtoc_off, b'GTOC')
-            if gtoc.has_col(b'Fdata'):
-                fdata = bytearray(gtoc.get_data_bytes(0, b'Fdata'))
-                fenc = fdata[:4] != b'@UTF'
-                if fenc:
-                    _crypt(fdata)
-                fd = _UtfTable(0, fdata, fenc)
-                for k in range(1, fd.num_rows):
-                    old_child = fd.get_int(k, b'Child')
-                    if old_child in new_of_old:
-                        fd.set_int(k, b'Child', new_of_old[old_child])
-                node_of_row = {fd.get_int(k, b'Child'): k for k in range(1, fd.num_rows)}
-                for k in range(1, fd.num_rows):
-                    if (k - 1) in node_of_row:
-                        fd.set_int(k, b'SortFlink', node_of_row[k - 1])
-                gtoc.set_data_bytes_inplace(0, b'Fdata', fd.to_disk_bytes())
-
-        fp.seek(toc.chunk_off + 16)
-        fp.write(toc.to_disk_bytes())
+        if toc.dirty:
+            fp.seek(toc.chunk_off + 16)
+            fp.write(toc.to_disk_bytes())
         if gtoc is not None and gtoc.dirty:
             fp.seek(gtoc.chunk_off + 16)
             fp.write(gtoc.to_disk_bytes())
+        if itoc is not None and itoc.dirty:
+            fp.seek(itoc.chunk_off + 16)
+            fp.write(itoc.to_disk_bytes())
         fp.flush()
     return 'sorted'
 

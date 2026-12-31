@@ -528,3 +528,96 @@ int exvkr_h_qol_player_continue_revive(exvkr_ctx *c) {
   }
   return 1;
 }
+
+// ---- Post-battle RESULT overlay auto-advance (RmBattleScene / EncountBattleScene) ----
+// Verified against JP 11.0.0 libgame.so (Android) and FF EXVIUS (iOS):
+//   Both scenes store m_state at EXVKR_SCENE_OFF(0x550) (Android +0x550, iOS +0x4e8),
+//   BaseScene::m_isPushing at EXVKR_NODE_OFF(0x379) (Android +0x379, iOS +0x331),
+//   BaseScene::m_nextScene at EXVKR_NODE_OFF(0x3a8) (Android +0x3a8, iOS +0x360).
+//   - RmBattleScene:      0x4d -> dispBattleRewardInfo() -> 0x4e (infinite wait) -> 0x4f -> exitRmWaveResult()
+//   - EncountBattleScene: 0x35 -> dispBattleRewardInfo() -> 0x36 (infinite wait) -> 0x37 -> exitBattleResultReward()
+#ifdef EXVKR_STORY_DEBUG
+#define QOL_BATTLE_RESULT_WAIT_NS 1200000000LL
+#define QOL_BATTLE_RESULT_GAP_NS   500000000LL
+
+typedef struct {
+  uintptr_t scene;
+  int64_t t0;
+  int64_t last_tick;
+  int fired;
+} qol_result_timer;
+
+static qol_result_timer g_rm_result_timer;
+static qol_result_timer g_encount_result_timer;
+
+static int qol_battle_result_tick(void *scene, qol_result_timer *st,
+                                  int32_t wait_state, int32_t next_state,
+                                  const char *tag) {
+  if (!scene) return 0;
+  uintptr_t sid = (uintptr_t)scene;
+  int32_t *state_p = (int32_t *)((char *)scene + EXVKR_SCENE_OFF(0x550));
+  int32_t state = *state_p;
+
+  if (state != wait_state) {
+    // Reset if this scene pointer is in normal battle states (handles heap slot reuse across battles).
+    if (st->scene == sid && state != next_state) {
+      st->t0 = 0;
+      st->last_tick = 0;
+      st->fired = 0;
+    }
+    return 0;
+  }
+
+  if (st->scene != sid) {
+    st->scene = sid;
+    st->t0 = 0;
+    st->last_tick = 0;
+    st->fired = 0;
+  }
+  if (st->fired) return 0;
+
+  // Guard while MissionResultDamageLogScene push or any scene transition is queued/in-flight.
+  uint8_t pushing = *(const uint8_t *)((const char *)scene + EXVKR_NODE_OFF(0x379));
+  void *next_scene = *(void *const *)((const char *)scene + EXVKR_NODE_OFF(0x3a8));
+  if (pushing || next_scene) {
+    st->t0 = 0;
+    st->last_tick = 0;
+    return 0;
+  }
+
+  int64_t now = qol_now_ns();
+  if (!st->t0 || (st->last_tick && (now - st->last_tick > QOL_BATTLE_RESULT_GAP_NS))) {
+    st->t0 = now;
+    st->last_tick = now;
+    return 0;
+  }
+  st->last_tick = now;
+
+  if (now - st->t0 >= QOL_BATTLE_RESULT_WAIT_NS) {
+    *state_p = next_state;
+    st->fired = 1;
+    EXVKR_LOG("QOL_RESULT auto-advance %s state=0x%x->0x%x scene=0x%llx",
+              tag, wait_state, next_state, (unsigned long long)sid);
+  }
+  return 0;
+}
+
+#endif  /* EXVKR_STORY_DEBUG */
+
+int exvkr_h_qol_rm_result_update(exvkr_ctx *c) {
+#ifdef EXVKR_STORY_DEBUG
+  return qol_battle_result_tick((void *)(uintptr_t)c->x[0], &g_rm_result_timer, 0x4e, 0x4f, "rm");
+#else
+  (void)c;
+  return 0;
+#endif
+}
+
+int exvkr_h_qol_encount_result_update(exvkr_ctx *c) {
+#ifdef EXVKR_STORY_DEBUG
+  return qol_battle_result_tick((void *)(uintptr_t)c->x[0], &g_encount_result_timer, 0x36, 0x37, "encount");
+#else
+  (void)c;
+  return 0;
+#endif
+}

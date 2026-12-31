@@ -18,8 +18,13 @@ static aes_set_key_fn g_ossl_set_dec_key = NULL;
 static aes_cbc_enc_fn g_ossl_cbc_encrypt = NULL;
 
 static void fd_init_ossl(void) {
-  void *h = dlopen("libcrypto_python.so", RTLD_LAZY | RTLD_NOLOAD);
+  void *h;
+#ifdef RTLD_NOLOAD
+  h = dlopen("libcrypto_python.so", RTLD_LAZY | RTLD_NOLOAD);
   if (!h) h = dlopen("libcrypto_python.so", RTLD_LAZY);
+#else
+  h = dlopen("libcrypto_python.so", RTLD_LAZY);
+#endif
   if (!h) h = dlopen("libcrypto.so", RTLD_LAZY);
   if (!h) return;
   g_ossl_set_dec_key = (aes_set_key_fn)dlsym(h, "AES_set_decrypt_key");
@@ -399,6 +404,30 @@ int exvkr_fd_decode_cstring(const char *b64_in, size_t b64_len,
 #include "exvkr.h"
 #include "exvkr_sites.h"
 
+static inline int64_t fd_stat_mtime_sec(const struct stat *st) {
+#if defined(__APPLE__)
+#if !defined(_POSIX_C_SOURCE) || defined(_DARWIN_C_SOURCE)
+  return (int64_t)st->st_mtimespec.tv_sec;
+#else
+  return (int64_t)st->st_mtime;
+#endif
+#else
+  return (int64_t)st->st_mtim.tv_sec;
+#endif
+}
+
+static inline int64_t fd_stat_mtime_nsec(const struct stat *st) {
+#if defined(__APPLE__)
+#if !defined(_POSIX_C_SOURCE) || defined(_DARWIN_C_SOURCE)
+  return (int64_t)st->st_mtimespec.tv_nsec;
+#else
+  return (int64_t)st->st_mtimensec;
+#endif
+#else
+  return (int64_t)st->st_mtim.tv_nsec;
+#endif
+}
+
 #define EXVKR_FD_JP_IV "dZMjkk8gFDzKHlsx"
 
 static uint64_t fd_now_ns(void) {
@@ -590,10 +619,11 @@ int exvkr_h_fd_decode_file(exvkr_ctx *c) {
 
   struct stat st;
   if (stat(path, &st) != 0 || st.st_size <= 0) return 0;
-  int64_t mtime_ms = (int64_t)st.st_mtim.tv_sec * 1000LL + (int64_t)(st.st_mtim.tv_nsec / 1000000LL);
+
+  int64_t mtime_ms = fd_stat_mtime_sec(&st) * 1000LL + (fd_stat_mtime_nsec(&st) / 1000000LL);
   int fd = fd_open_cache(cdir, base, ph, (int64_t)st.st_size, mtime_ms, kh);
-  if (fd < 0 && errno == ENOENT && st.st_mtim.tv_nsec >= 1000000L) {
-    int64_t mtime_sec = (int64_t)st.st_mtim.tv_sec * 1000LL;
+  if (fd < 0 && errno == ENOENT && fd_stat_mtime_nsec(&st) >= 1000000L) {
+    int64_t mtime_sec = fd_stat_mtime_sec(&st) * 1000LL;
     fd = fd_open_cache(cdir, base, ph, (int64_t)st.st_size, mtime_sec, kh);
   }
   if (fd < 0) {

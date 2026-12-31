@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-ROOT = Path(r"c:\Users\GiLsEk_\Documents\Projects\exvius-offline-ko")
+ROOT = Path(r"c:\Users\USER\Documents\Projects\exvius-offline-ko")
 sys.path.insert(0, str(ROOT / "tools"))
 
 import build_font_showcase as F  # noqa: E402

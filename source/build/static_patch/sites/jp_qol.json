@@ -83,14 +83,32 @@
     "kind": "patch",
     "name": "qol_gacha_autodemo_no_bs_push",
     "offset": "0x1ae28cc",
-    "expect": ["0x340068a8"],
-    "words": ["0xd503201f"]
+    "expect": [
+      "0x340068a8"
+    ],
+    "words": [
+      "0xd503201f"
+    ]
   },
   {
     "kind": "patch",
     "name": "qol_gacha_autodemo_no_bs_return_push",
     "offset": "0x1ae32cc",
-    "expect": ["0x54000f0a"],
-    "words": ["0xd503201f"]
+    "expect": [
+      "0x54000f0a"
+    ],
+    "words": [
+      "0xd503201f"
+    ]
+  },
+  {
+    "handler": "qol_rm_result_update",
+    "symbol": "_ZN13RmBattleScene11updateEventEv",
+    "kind": "attach"
+  },
+  {
+    "handler": "qol_encount_result_update",
+    "symbol": "_ZN18EncountBattleScene11updateEventEv",
+    "kind": "attach"
   }
 ]

@@ -307,10 +307,10 @@ _KNOWN_MODIFIED_MST_TOKENS = frozenset((
     'DQ71KBSd', 'Da62x85q', 'E7YMdK3P', 'Eb5ewi87', 'F2mQ87Wt', 'F4iU3HVM', 'Fvix6V0n',
     'G9K8kLXz', 'GL9t6cMF', 'HfRPdg65', 'JQ1c6DCd', 'LM1APs6u', 'M9K0SJgR', 'NCPTw2p0', 'Nny6xD90', 'P3raZX89',
     'PCm9K3no', 'QH70YTbz', 'RU2MH9o5', 'S67QEJsz', 'Snj41EiQ', 'SsidX62G', 'SuM2XA05',
-    'Svq1K0rh', 'T46RpNZH', 'TK61DudV', 'WbK40XqE', 'Y3H1q2XS', 'Y9yix20c', 'ZQqB38Ns',
-    'b2VdS9Pv', 'bqR4p8SN', 'c5T4PIyL', 'cf29diuR', 'gd74jWQn', 'hJRV5oB0', 'i7STtbw8', 'jTGeKc87',
-    'jqv20D3o', 'kMnY10ry', 'psuJ5VE2', 'qRb73JSY', 'sT9k7wLE', 'sd1a2bPL', 'utBeD01i',
-    'v5aCt9ne', 'vdeSoq61', 'w5JFGPh3', 'y8G2PKDk', 'yu5rvEI3',
+    'Svq1K0rh', 'T46RpNZH', 'TK61DudV', 'WbK40XqE', 'Y3H1q2XS', 'Y9yix20c', 'YW9MUm2H',
+    'ZQqB38Ns', 'b2VdS9Pv', 'bqR4p8SN', 'c5T4PIyL', 'cf29diuR', 'gd74jWQn', 'hJRV5oB0', 'i7STtbw8',
+    'jTGeKc87', 'jqv20D3o', 'kMnY10ry', 'psuJ5VE2', 'qRb73JSY', 'sT9k7wLE', 'sd1a2bPL',
+    'utBeD01i', 'v5aCt9ne', 'vdeSoq61', 'w5JFGPh3', 'y8G2PKDk', 'yu5rvEI3',
 ))
 
 _LAST_MST_SCAN_SIG: dict[str, tuple] = {}

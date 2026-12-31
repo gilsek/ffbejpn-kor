@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -323,7 +324,8 @@ def check_simulation(packs: list[Pack], previous: list[Pack], previous_manifest:
     else:
         ok("fixed updater: update result == clean install for every shipped file")
 
-    fixed_release = int(latest.get("minAppVersionCode") or 0) >= fixed_app_version
+    min_code = parse_min_app_version_code(latest, report=False)
+    fixed_release = min_code is not None and min_code >= fixed_app_version
     if diff_legacy:
         detail = (f"{len(diff_legacy)} file(s) differ from a clean install")
         if fixed_release:
@@ -366,6 +368,67 @@ def check_masters(packs: list[Pack], previous: list[Pack], fresh: dict, prev_sta
     ok("core masters checked")
 
 
+HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def parse_positive_int(raw) -> int | None:
+    """Strict JSON integer >= 1 (rejects bool, float, str, None, 0, negatives)."""
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
+        return None
+    return raw
+
+
+def parse_min_app_version_code(latest: dict, report: bool = True) -> int | None:
+    raw = latest.get("minAppVersionCode")
+    value = parse_positive_int(raw)
+    if value is not None:
+        return value
+    if raw is None:
+        msg = f"latest.json minAppVersionCode={raw!r} is missing or not an integer"
+    elif isinstance(raw, int) and not isinstance(raw, bool) and raw < 1:
+        msg = f"latest.json minAppVersionCode={raw!r} must be >= 1"
+    else:
+        msg = f"latest.json minAppVersionCode={raw!r} is not a positive integer"
+    if report:
+        problem(msg)
+    return None
+
+
+def check_app_entries(latest: dict, allow_pending_app: bool = False) -> None:
+    print("[e] app / iosApp release entries")
+    min_code = parse_min_app_version_code(latest)
+    for label in ("app", "iosApp"):
+        entry = latest.get(label)
+        if not isinstance(entry, dict):
+            problem(f"latest.json {label} missing or not an object")
+            continue
+        vc = parse_positive_int(entry.get("versionCode"))
+        if vc is None:
+            problem(f"latest.json {label}.versionCode={entry.get('versionCode')!r} "
+                    f"is not a positive integer")
+        elif min_code is not None and vc < min_code:
+            problem(f"latest.json {label}.versionCode={vc!r} < "
+                    f"minAppVersionCode {min_code}")
+        sha = entry.get("sha256")
+        try:
+            size = int(entry.get("size"))
+        except (TypeError, ValueError):
+            size = 0
+        bad = []
+        if not isinstance(sha, str) or not HEX64_RE.fullmatch(sha):
+            bad.append(f"sha256={sha!r} (need 64 lowercase hex chars)")
+        if size <= 0:
+            bad.append(f"size={entry.get('size')!r} (need > 0)")
+        if bad:
+            msg = f"latest.json {label} pending/invalid: " + ", ".join(bad)
+            if allow_pending_app:
+                warn(msg + " [--allow-pending-app]")
+            else:
+                problem(msg)
+        if min_code is not None and vc is not None and vc >= min_code and not bad:
+            ok(f"{label}: versionCode {vc} >= minAppVersionCode {min_code}, sha256/size valid")
+
+
 def check_download_cost(packs: list[Pack], previous: list[Pack], latest: dict,
                         simulation: dict) -> None:
     print("[d] download cost")
@@ -405,6 +468,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="write the overlaps hints latest.json should carry")
     ap.add_argument("--fixed-app-version", type=int, default=FIXED_APP_VERSION,
                     help="first app build that re-applies the later overlapping packs")
+    ap.add_argument("--allow-pending-app", action="store_true",
+                    help="pre-build mode: downgrade pending/invalid app sha256/size to warnings "
+                         "(versionCode >= minAppVersionCode stays a hard failure)")
     args = ap.parse_args(argv)
 
     fixed_app_version = args.fixed_app_version
@@ -441,6 +507,7 @@ def main(argv: list[str] | None = None) -> int:
     check_masters(packs, previous, simulation["fresh"],
                   signature_state(previous, [p.idx for p in previous]))
     check_download_cost(packs, previous, latest, simulation)
+    check_app_entries(latest, allow_pending_app=args.allow_pending_app)
 
     want = expected_hints(packs, overlap_map(packs)[1])
     if args.emit_overlaps:
@@ -461,6 +528,7 @@ def main(argv: list[str] | None = None) -> int:
         "diff_legacy": simulation["diff_legacy"],
         "diff_fixed": simulation["diff_fixed"],
         "overlaps": want,
+        "allow_pending_app": args.allow_pending_app,
         "problems": problems,
         "warnings": warnings,
     }

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import struct
 import subprocess
 import sys
@@ -80,7 +81,14 @@ except ValueError as e:
         sys.exit(1)
     raise
 
-ANDROID_ONLY_STEMS = frozenset()
+# jp_fast_decode has no iOS hook sites (Android-only Frida/native hook), so iOS skips its site JSON.
+# Its C source stays in the shared build/static_patch/src/*.c compile unit for host/cross-compile
+# portability (Android and Windows host tests build it together); with no registered iOS hooks it is
+# never called at runtime on iOS.
+ANDROID_ONLY_STEMS = frozenset({'jp_fast_decode'})
+
+# StoryLab debug-only QoL hooks: excluded from release iOS builds by default.
+STORYLAB_ONLY_HANDLERS = frozenset({'qol_rm_result_update', 'qol_encount_result_update'})
 
 IOS_EXTRA_PATCHES = (
     {
@@ -245,7 +253,7 @@ def _is_pc_rel_word(word, va):
     return None
 
 
-def load_ios_targets(only_stems, addr_map, orig_raw, segs):
+def load_ios_targets(only_stems, addr_map, orig_raw, segs, include_storylab=False):
     sym_map = addr_map['symbols']
     off_map = {x['label']: x for x in addr_map['in_func_offsets']}
 
@@ -258,7 +266,14 @@ def load_ios_targets(only_stems, addr_map, orig_raw, segs):
                 name = s.get('handler') or s.get('name') or path.stem
                 skipped_sites.append(dict(handler=name, file=path.name, reason='android_only'))
             continue
-        for s in json.loads(path.read_text(encoding='utf-8')):
+        entries = json.loads(path.read_text(encoding='utf-8'))
+        if not include_storylab:
+            for s in entries:
+                if s.get('handler') in STORYLAB_ONLY_HANDLERS:
+                    skipped_sites.append(dict(handler=s['handler'], file=path.name,
+                                              reason='storylab_only'))
+            entries = [s for s in entries if s.get('handler') not in STORYLAB_ONLY_HANDLERS]
+        for s in entries:
             if s.get('kind') == 'patch':
                 lbl = f'patch:{path.name}:{s["name"]}'
                 ov = off_map.get(lbl)
@@ -823,7 +838,12 @@ def _main_impl():
     ap.add_argument('--only', help='comma-separated site stems (overrides --profile)')
     ap.add_argument('--emit-unverified', action='store_true',
                     help='also emit symbols with status low/medium/missing (unsafe)')
+    ap.add_argument('--include-storylab', action='store_true',
+                    help='include StoryLab debug-only jp_qol hooks (default: excluded)')
     args = ap.parse_args()
+    include_storylab = args.include_storylab or (
+        os.environ.get('EXVKR_INCLUDE_STORYLAB') or ''
+    ).strip().lower() in ('1', 'true', 'yes')
 
     if args.only:
         only_stems = set(args.only.split(','))
@@ -855,7 +875,8 @@ def _main_impl():
     orig_raw = ORIG_IOS_BIN.read_bytes()
     _, _, _, _, segs = parse_macho_segs(orig_raw)
 
-    active_sites, skipped_sites, patches = load_ios_targets(only_stems, addr_map, orig_raw, segs)
+    active_sites, skipped_sites, patches = load_ios_targets(only_stems, addr_map, orig_raw, segs,
+                                                           include_storylab=include_storylab)
     if args.cave_mode == 'inline':
         active_stems = {Path(s['file']).stem for s in active_sites}
         if 'jp_label_marquee' in active_stems:

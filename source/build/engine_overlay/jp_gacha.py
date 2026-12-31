@@ -680,6 +680,300 @@ def _load_raid_box_banners():
     return _RAID_BOX_CACHE
 
 
+def _valid_unit(ps, uid):
+    if uid is None:
+        return False
+    key = str(uid)
+    if not key:
+        return False
+    return ps.unit_mst(key) is not None
+
+
+_INVALID_SPEC = object()
+
+
+def _pool_spec_has_units(pool):
+    if isinstance(pool, list):
+        return bool(pool)
+    if isinstance(pool, dict):
+        tiers = pool.get('tiers')
+        if not isinstance(tiers, list):
+            return bool(pool)
+        for tier in tiers:
+            if not isinstance(tier, dict):
+                continue
+            if tier.get('units') or tier.get('featured'):
+                return True
+            if tier.get('rarity') is not None:
+                return True
+        return False
+    return bool(pool)
+
+
+def _sanitize_pool_spec(ps, pool):
+    if isinstance(pool, list):
+        out = []
+        for entry in pool:
+            if isinstance(entry, dict) and 'unit_id' in entry:
+                if not _valid_unit(ps, entry.get('unit_id')):
+                    continue
+            out.append(entry)
+        return out
+    if isinstance(pool, dict):
+        out = dict(pool)
+        tiers = pool.get('tiers')
+        if isinstance(tiers, list):
+            clean_tiers = []
+            for tier in tiers:
+                if not isinstance(tier, dict):
+                    clean_tiers.append(tier)
+                    continue
+                new_tier = dict(tier)
+                explicit_units = bool(tier.get('units'))
+                for key in ('units', 'featured'):
+                    value = tier.get(key)
+                    if isinstance(value, (list, tuple)):
+                        new_tier[key] = [u for u in value if _valid_unit(ps, u)]
+                if isinstance(new_tier.get('featured'), (list, tuple)) and not new_tier.get('featured'):
+                    new_tier.pop('featured', None)
+                if explicit_units:
+                    # Explicit unit tier: never let an emptied `units` fall back to
+                    # expand_pool's rarity `roots` pool. Use surviving featured units.
+                    if not new_tier.get('units'):
+                        if new_tier.get('featured'):
+                            new_tier['units'] = list(new_tier['featured'])
+                        else:
+                            continue
+                else:
+                    # Rarity-based tier: expand_pool fills it from the master roots,
+                    # so it survives even when no valid featured unit remains.
+                    if new_tier.get('rarity') is None and not new_tier.get('featured'):
+                        continue
+                clean_tiers.append(new_tier)
+            out['tiers'] = clean_tiers
+        return out
+    return pool
+
+
+def _is_unit_kind(raw):
+    if isinstance(raw, bool):
+        return False
+    try:
+        return int(raw) == 10
+    except (TypeError, ValueError):
+        return False
+
+
+def _sanitize_rewards_list(ps, rewards, allow_unit_id_fallback=False):
+    if not isinstance(rewards, (list, tuple)):
+        return rewards
+    out = []
+    for reward in rewards:
+        if isinstance(reward, dict):
+            if _is_unit_kind(reward.get('kind')):
+                if allow_unit_id_fallback:
+                    uid = reward.get('id')
+                    if uid in (None, ''):
+                        uid = reward.get('unit_id')
+                    if not _valid_unit(ps, uid):
+                        continue
+                else:
+                    raw_id = reward.get('id')
+                    if isinstance(raw_id, bool):
+                        continue
+                    try:
+                        unit_id = str(int(raw_id))
+                    except (TypeError, ValueError):
+                        continue
+                    if not _valid_unit(ps, unit_id):
+                        continue
+            elif allow_unit_id_fallback and 'unit_id' in reward and reward.get('unit_id') not in (None, ''):
+                if not _valid_unit(ps, reward.get('unit_id')):
+                    continue
+        out.append(reward)
+    return out
+
+
+def _sanitize_guarantee(ps, guarantee):
+    if not isinstance(guarantee, dict):
+        return guarantee
+    out = dict(guarantee)
+    if 'any_of' in out:
+        any_of = out.get('any_of')
+        if isinstance(any_of, (list, tuple)):
+            had_any = bool(any_of)
+            kept = [u for u in any_of if _valid_unit(ps, u)]
+            if kept:
+                out['any_of'] = kept
+            else:
+                out.pop('any_of', None)
+                if had_any:
+                    return _INVALID_SPEC
+        elif any_of is not None and any_of != '':
+            if not _valid_unit(ps, any_of):
+                out.pop('any_of', None)
+                return _INVALID_SPEC
+        else:
+            out.pop('any_of', None)
+    if 'unit_id' in out:
+        uid = out.get('unit_id')
+        if uid not in (None, '') and not _valid_unit(ps, uid):
+            return _INVALID_SPEC
+        if uid in (None, ''):
+            out.pop('unit_id', None)
+    if out.get('pool') is not None:
+        raw_pool = out['pool']
+        clean_pool = _sanitize_pool_spec(ps, raw_pool)
+        if _pool_spec_has_units(raw_pool) and not _pool_spec_has_units(clean_pool):
+            return _INVALID_SPEC
+        out['pool'] = clean_pool
+    has_cond = (out.get('any_of') not in (None, [], ()) or
+                out.get('unit_id') is not None or
+                out.get('rarity') is not None or
+                out.get('pool') is not None)
+    return out if has_cond else None
+
+
+def _is_invalid_step_marker(spec):
+    return (isinstance(spec, dict)
+            and 'pool' in spec and 'reward_pool' in spec
+            and spec.get('pool') == [] and spec.get('reward_pool') == []
+            and len(spec) == 2)
+
+
+def _sanitize_spec_fields(ps, spec):
+    if _is_invalid_step_marker(spec):
+        return None
+    out = dict(spec)
+    invalid_reward_pool = False
+    if 'pool' in out:
+        raw_pool = out.get('pool')
+        clean_pool = _sanitize_pool_spec(ps, raw_pool)
+        if (not out.get('reward_pool') and _pool_spec_has_units(raw_pool)
+                and not _pool_spec_has_units(clean_pool)):
+            return None
+        out['pool'] = clean_pool
+    if 'reward_pool' in out and out.get('reward_pool') is not None:
+        raw_rp = out.get('reward_pool')
+        if isinstance(raw_rp, (list, tuple)):
+            clean_rp = _sanitize_rewards_list(ps, raw_rp, allow_unit_id_fallback=True)
+            if raw_rp and not clean_rp:
+                invalid_reward_pool = True
+            out['reward_pool'] = clean_rp
+        else:
+            out['reward_pool'] = raw_rp
+    if 'guarantee' in out:
+        clean_g = _sanitize_guarantee(ps, out.get('guarantee'))
+        if clean_g is _INVALID_SPEC:
+            return None
+        if clean_g is None:
+            out.pop('guarantee', None)
+        else:
+            out['guarantee'] = clean_g
+    if 'guarantee_slots' in out and isinstance(out.get('guarantee_slots'), list):
+        slots = []
+        for slot in out['guarantee_slots']:
+            if isinstance(slot, dict):
+                clean_slot = _sanitize_guarantee(ps, slot)
+                if clean_slot is _INVALID_SPEC:
+                    return None
+                if clean_slot is not None:
+                    slots.append(clean_slot)
+            else:
+                slots.append(slot)
+        out['guarantee_slots'] = slots
+    if 'bonus_rewards' in out:
+        out['bonus_rewards'] = _sanitize_rewards_list(ps, out.get('bonus_rewards'))
+    if 'bonus_choice' in out and isinstance(out.get('bonus_choice'), list):
+        choices = []
+        for choice in out['bonus_choice']:
+            if isinstance(choice, dict):
+                clean_choice = dict(choice)
+                if 'rewards' in clean_choice:
+                    raw_rewards = clean_choice.get('rewards')
+                    clean_choice['rewards'] = _sanitize_rewards_list(ps, raw_rewards)
+                    if (isinstance(raw_rewards, (list, tuple)) and raw_rewards
+                            and not clean_choice['rewards']):
+                        continue
+                choices.append(clean_choice)
+            else:
+                choices.append(choice)
+        out['bonus_choice'] = choices
+    if 'milestone_bonus' in out and isinstance(out.get('milestone_bonus'), dict):
+        milestone = dict(out['milestone_bonus'])
+        if 'rewards' in milestone:
+            milestone['rewards'] = _sanitize_rewards_list(ps, milestone.get('rewards'))
+        out['milestone_bonus'] = milestone
+    if 'secondary_offer' in out and isinstance(out.get('secondary_offer'), dict):
+        secondary = _sanitize_spec_fields(ps, out['secondary_offer'])
+        if secondary is None:
+            out.pop('secondary_offer', None)
+        else:
+            out['secondary_offer'] = secondary
+    if 'steps' in out and isinstance(out.get('steps'), list):
+        steps = []
+        for step in out['steps']:
+            if isinstance(step, dict):
+                clean_step = _sanitize_spec_fields(ps, step)
+                if clean_step is None:
+                    # Keep the step slot (indices matter for gacha_step); the
+                    # marker is explicitly empty so it can never fall back to
+                    # banner.pool, and the reachable-step guard refuses it.
+                    clean_step = {'pool': [], 'reward_pool': []}
+                steps.append(clean_step)
+            else:
+                steps.append(step)
+        out['steps'] = steps
+    if invalid_reward_pool:
+        return None
+    return out
+
+
+def _sanitize_banner_for_roll(ps, banner, offer=None):
+    if not isinstance(banner, dict):
+        return None
+    clean_banner = _sanitize_spec_fields(ps, banner)
+    if clean_banner is None:
+        return None
+    if isinstance(offer, dict):
+        clean_offer = _sanitize_spec_fields(ps, offer)
+        if clean_offer is None:
+            return None
+    else:
+        clean_offer = offer
+    return clean_banner, clean_offer
+
+
+def _install_expand_pool_filter(ps):
+    orig_expand_pool = ps.expand_pool
+    if getattr(orig_expand_pool, '_jp_unit_filter', False):
+        return orig_expand_pool
+
+    def jp_expand_pool(banner):
+        if isinstance(banner, dict):
+            if 'pool' in banner:
+                clean_banner = dict(banner)
+                clean_banner['pool'] = _sanitize_pool_spec(ps, banner.get('pool'))
+                rows = orig_expand_pool(clean_banner)
+            elif 'tiers' in banner:
+                rows = orig_expand_pool(_sanitize_pool_spec(ps, banner))
+            else:
+                rows = orig_expand_pool(banner)
+        else:
+            rows = orig_expand_pool(banner)
+        out = []
+        for entry in rows or []:
+            if isinstance(entry, dict) and 'unit_id' in entry:
+                if not _valid_unit(ps, entry.get('unit_id')):
+                    continue
+            out.append(entry)
+        return out
+
+    jp_expand_pool._jp_unit_filter = True
+    ps.expand_pool = jp_expand_pool
+    return jp_expand_pool
+
+
 def install(gacha):
     original_units = gacha.gacha_field_units
     try:
@@ -786,6 +1080,7 @@ def install(gacha):
 
             ps.ticket_by_id = jp_ticket_by_id
             ps.ticket_group_items = jp_ticket_group_items
+        _install_expand_pool_filter(ps)
         if hasattr(ps, 'PlayerState'):
             rare_ticket_ids = (50, 70, 210, 220, 230, 240, 250)
             JP_RARE_TICKET_REFILL = False
@@ -822,6 +1117,30 @@ def install(gacha):
                 out['0dNXQa3R'] = self.item_rows()
                 return out
 
+            def _reachable_step_invalid(player, spec, repeats=1, offer=None):
+                # Upstream roll_gacha resolves the step once via gacha_step and
+                # advances exactly one step per call regardless of `repeats`
+                # (player_state.py roll_gacha: `step_index = self.gacha_step(banner)`
+                # and `nxt = step_index + 1`), so only the current step is reachable.
+                # Upstream only consults `banner` steps, never `offer` metadata.
+                if not isinstance(spec, dict):
+                    return False
+                steps = spec.get('steps') or []
+                if not isinstance(steps, list) or not steps:
+                    return False
+                try:
+                    idx = player.gacha_step(spec)
+                except Exception:  # noqa: BLE001
+                    idx = 0
+                if isinstance(idx, bool) or not isinstance(idx, int) or idx < 0 or idx >= len(steps):
+                    return True
+                step = steps[idx]
+                if not isinstance(step, dict):
+                    return False
+                if _sanitize_spec_fields(ps, step) is None:
+                    return True
+                return False
+
             def jp_roll_gacha(self, banner, repeats=1, ticket_id=None, offer=None):
                 _ensure_rare_tickets(self)
                 if ticket_id not in (None, '', 0, '0'):
@@ -844,20 +1163,33 @@ def install(gacha):
                     except (TypeError, ValueError):
                         rep = 1
                     t_banner = dict(banner, cost=None, steps=None, draws=1)
-                    res = orig_roll_gacha(self, t_banner, rep, ticket_id, offer=None)
-                    if not res:
-                        return res
-                    if rep == 10:
+                    t_sanitized = _sanitize_banner_for_roll(ps, t_banner)
+                    if t_sanitized is None:
+                        return None
+                    t_banner = t_sanitized[0]
+                    bonus_banner = None
+                    if rep == 10 and not t_banner.get('reward_pool'):
                         info = ps.ticket_by_id(ticket_id)
                         min_rar = max(4, int((info[2] if info else 3) or 3))
                         pool = ps.expand_pool(t_banner)
-                        max_pool_rar = max((int(e.get('rarity') or 0) for e in pool), default=3)
+                        if not pool:
+                            print(f'JP gacha: 10-pull bonus roll refused pre-charge (empty pool) for banner {banner.get("id")!r}', flush=True)
+                            return None
+                        max_pool_rar = max((int(e.get('rarity') or 0) for e in pool), default=0)
                         bonus_rar = min(min_rar, max_pool_rar) if max_pool_rar > 0 else min_rar
+                        has_bonus_cand = any(int(e.get('rarity') or 0) >= bonus_rar for e in pool)
+                        if not has_bonus_cand:
+                            print(f'JP gacha: 10-pull bonus roll refused pre-charge (no eligible unit) for banner {banner.get("id")!r}', flush=True)
+                            return None
                         bonus_banner = dict(
                             t_banner,
                             cost={'kind': 'free', 'amount': 0, 'draws': 1},
                             guarantee={'rarity': bonus_rar, 'count': 1},
                         )
+                    res = orig_roll_gacha(self, t_banner, rep, ticket_id, offer=None)
+                    if not res:
+                        return res
+                    if rep == 10 and bonus_banner is not None:
                         bonus = orig_roll_gacha(self, bonus_banner, 1, None, offer=None)
                         if bonus and bonus.get('awards'):
                             res['awards'].extend(bonus['awards'])
@@ -869,7 +1201,13 @@ def install(gacha):
                         else:
                             print(f'JP gacha: 10-pull bonus roll returned empty for banner {banner.get("id")!r}', flush=True)
                         self.data.setdefault('gacha', {})['last_pull'] = res
-                    return _nvplus_pattern(res, ps, banner)
+                    return _nvplus_pattern(res, ps, t_banner)
+                if _reachable_step_invalid(self, banner, repeats, offer):
+                    return None
+                sanitized = _sanitize_banner_for_roll(ps, banner, offer)
+                if sanitized is None:
+                    return None
+                banner, offer = sanitized
                 return _nvplus_pattern(orig_roll_gacha(self, banner, repeats, ticket_id, offer=offer), ps, banner)
 
             ps.PlayerState.important_item_rows = jp_imp_rows

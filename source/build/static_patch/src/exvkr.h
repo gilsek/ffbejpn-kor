@@ -139,6 +139,10 @@ int exvkr_cow_morale_detail(int mission_id, int area_id, int total_ex, int *cur,
 int exvkr_qol_btalk_active(void);
 int exvkr_marquee_enabled(void);
 
+#ifdef EXVKR_STORY_DEBUG
+int exvkr_story_debug_active(void);
+#endif
+
 int exvkr_is_dev(void);
 const char *exvkr_ffbe_dir(void);
 const char *exvkr_ui_ko_dir(void);

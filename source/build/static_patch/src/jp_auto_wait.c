@@ -66,6 +66,9 @@ static int aw_resolve(void) {
 }
 
 static int32_t aw_calc_min_wait(uint32_t peak_bytes) {
+#ifdef EXVKR_STORY_DEBUG
+  if (exvkr_story_debug_active()) return 18;
+#endif
   int32_t chars = (int32_t)(peak_bytes / 3u);
   int32_t w = 60 + chars * 2;
   if (w < AW_MIN_WAIT_FRAMES) w = AW_MIN_WAIT_FRAMES;

@@ -38,9 +38,29 @@ SECRET_PATTERNS = (
 
 LAN_IP_RE = re.compile(r'\b192\.168\.\d{1,3}\.\d{1,3}\b')
 
+SANITIZE_RULES = (
+    # Windows user paths (JSON-escaped backslashes, raw backslashes and slashes)
+    (re.compile(r'(?i)([A-Z]:\\\\Users\\\\)(?!USER(?:\\\\|$))[A-Za-z0-9._-]+(?=\\\\)'), r'\1USER'),
+    (re.compile(r'(?i)([A-Z]:\\Users\\)(?!USER(?:\\|$))[A-Za-z0-9._-]+(?=\\)'), r'\1USER'),
+    (re.compile(r'(?i)([A-Z]:/Users/)(?!USER(?:/|$))[A-Za-z0-9._-]+(?=/)'), r'\1USER'),
+    # macOS user paths
+    (re.compile(r'(/Users/)(?!USER(?:/|$))[A-Za-z0-9._-]+(?=/)'), r'\1USER'),
+    # Apple provisioning profile UUID filename
+    (re.compile(r'(Provisioning Profiles/)[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}(\.mobileprovision)'), r'\1<YOUR_PROFILE>\2'),
+    # iOS build script signing/device constants
+    (re.compile(r'(?m)^(\s*CERT_HASH\s*=\s*[\'"])[0-9A-Fa-f]{40}([\'"])'), r'\1<YOUR_CERT_SHA1>\2'),
+    (re.compile(r'(?m)^(\s*TEAM_ID\s*=\s*[\'"])[A-Z0-9]{10}([\'"])'), r'\1<YOUR_TEAM_ID>\2'),
+    (re.compile(r'(?m)^(\s*DEFAULT_UDID\s*=\s*[\'"])[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}([\'"])'), r'\1<YOUR_DEVICE_UDID>\2'),
+)
+
+
+TEMP_DIR_PREFIXES = ('probe-', 'stage-', 'adhoc-')
+
 
 def _is_excluded_path(rel_parts: tuple[str, ...]) -> bool:
-    return any(p in EXCLUDE_DIRS for p in rel_parts)
+    # Only directory segments are checked; a regular file name must never be
+    # excluded just because it happens to look like a temp directory or dir.
+    return any(p in EXCLUDE_DIRS or p.startswith(TEMP_DIR_PREFIXES) for p in rel_parts[:-1])
 
 
 def _collect_sources() -> list[Path]:
@@ -57,7 +77,7 @@ def _collect_sources() -> list[Path]:
             rel = p.relative_to(ROOT)
             if rel.as_posix() in EXCLUDE_REL:
                 continue
-            if _is_excluded_path(rel.parts[:-1]):
+            if _is_excluded_path(rel.parts):
                 continue
             if p.suffix.lower() in EXCLUDE_EXTS:
                 continue
@@ -67,7 +87,7 @@ def _collect_sources() -> list[Path]:
     add_tree('build', {'.py', '.json', '.ps1'}, recursive=False)
     add_tree('build/engine_overlay', {'.py', '.json', '.yaml', '.txt', '.md'})
     add_tree('build/static_patch', {'.py', '.c', '.h', '.S', '.json', '.txt', '.md'})
-    add_tree('build/ios', {'.py', '.m', '.mm', '.h', '.c', '.json', '.txt', '.md'})
+    add_tree('build/ios', {'.py', '.m', '.mm', '.h', '.c', '.cpp', '.hpp', '.inc', '.S', '.json', '.txt', '.md'})
     add_tree('build/android_runtime', {'.java', '.kt', '.md', '.txt'})
     add_tree('build/java', {'.java', '.kt', '.md'})
     add_tree('build/frida', {'.js', '.md', '.txt'})
@@ -94,8 +114,8 @@ def _sanitize_text(raw: bytes, rel_str: str) -> bytes:
         if m:
             raise RuntimeError(f'Secret detected ({label}) in {rel_str}: {m.group(0)[:12]}...')
 
-    txt = txt.replace(r'C:\Users\USER', r'C:\Users\USER')
-    txt = txt.replace('C:/Users/USER', 'C:/Users/USER')
+    for pat, repl in SANITIZE_RULES:
+        txt = pat.sub(repl, txt)
     txt = LAN_IP_RE.sub('<device-ip>', txt)
     return txt.encode('utf-8')
 

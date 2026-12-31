@@ -39,6 +39,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -53,7 +54,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / 'build/out/static_patch'
 GEN = OUT / 'gen'
-ONLY = None
+ONLY = None  # --only
+STORYLAB = False  # build the jp_story_debug story-playback harness (debug-only, never in release APKs)
 ORIG_SPLIT = ROOT / 'build/out/jp_offline/orig/split_config.arm64_v8a.apk'
 LIBGAME_SHA256 = '54ef0fe9a5c160254654a741bd8a3791e83bac80f7ece8c806af589e8fa1184e'
 NDK_BIN = Path.home() / 'AppData/Local/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/bin'
@@ -124,7 +126,13 @@ def load_sites(dynsym):
     for path in sorted((HERE / 'sites').glob('*.json')):
         if ONLY is not None and path.stem not in ONLY:
             continue
-        for s in json.loads(path.read_text(encoding='utf-8')):
+        if path.stem == 'jp_story_debug' and not STORYLAB:
+            continue
+        entries = json.loads(path.read_text(encoding='utf-8'))
+        if not STORYLAB and path.stem == 'jp_qol':
+            entries = [s for s in entries
+                       if s.get('handler') not in ('qol_rm_result_update', 'qol_encount_result_update')]
+        for s in entries:
             if s.get('kind') == 'patch':
                 va = int(s['offset'], 16)
                 exp, new = [int(w, 16) for w in s['expect']], [int(w, 16) for w in s['words']]
@@ -411,13 +419,17 @@ def require_cow_carve():
 def build_shim():
     out = OUT / 'libexvkr.so'
     srcs = sorted((HERE / 'src').glob('*.c')) + sorted((HERE / 'src').glob('*.S'))
-    if ONLY is not None:
+    if not STORYLAB:  # the story-playback harness never ships
+        srcs = [s for s in srcs if s.stem != 'jp_story_debug']
+    if ONLY is not None:  # shared sources (no sites/<stem>.json) + the selected scripts' src/<stem>.c, src/<stem>_*.c
         stems = {p.stem for p in (HERE / 'sites').glob('*.json')}
         owner = lambda f: next((t for t in stems if f.stem == t or f.stem.startswith(t + '_')), None)
         srcs = [f for f in srcs if owner(f) is None or owner(f) in ONLY]
     srcs.append(GEN / 'exvkr_table.c')
     cc = [NDK_BIN / 'clang.exe', '--target=aarch64-linux-android21', '-fPIC', '-O2', '-Wall', '-Werror',
           '-fvisibility=hidden', '-I', HERE / 'src', '-I', GEN]
+    if STORYLAB:
+        cc.append('-DEXVKR_STORY_DEBUG=1')
     # Run C cleanup handlers on unwinding through the row callbacks.
     rows = HERE / 'src' / 'jp_fast_decode_rows.c'
     if rows in srcs:
@@ -500,11 +512,96 @@ def load_orig(libgame=None):
     return orig
 
 
+# Built-in StoryLab leak patterns for release repositories, where src/jp_story_debug.c is
+# excluded (C-2) and cannot be read. 'story_debug' covers the representative symbols of the
+# debug harness (exvkr_story_debug_active, exvkr_h_story_debug_*, STORY_DEBUG_*); the longer
+# names are listed explicitly so a future rename cannot silently slip past this guard.
+STORYLAB_FORBIDDEN_PATTERNS = ('story_debug', 'storylab', 'qol_battle_result_tick',
+                              'g_rm_result_timer', 'g_encount_result_timer')
+
+
+def _shim_symbol_names(shim):
+    """Symbol names of a compiled shim .so, via llvm-readelf (fallback llvm-nm)."""
+    shim = Path(shim)
+    for tool, args in ((NDK_BIN / 'llvm-readelf.exe', ['--dyn-syms', '--syms', '-W']),
+                       (NDK_BIN / 'llvm-nm.exe', ['-C', '--defined-only'])):
+        if not tool.is_file():
+            continue
+        r = subprocess.run([str(tool), *args, str(shim)], capture_output=True, text=True,
+                           encoding='utf-8', errors='replace')
+        if r.returncode != 0:
+            continue
+        names = set()
+        for ln in r.stdout.splitlines():
+            parts = ln.split()
+            if not parts:
+                continue
+            name = parts[-1].split('@')[0]
+            if re.fullmatch(r'[A-Za-z_.$][\w.$]*', name):
+                names.add(name)
+        if names:
+            return names
+    raise RuntimeError(f'cannot read symbol table of {shim} (llvm-readelf/llvm-nm unavailable or failed)')
+
+
+def check_storylab_symbols(dynsym=None, shim=None, shim_syms=None):
+    """StoryLab guard, in two parts.
+
+    1. STORYLAB=True source check: every exvkr_sym("_Z...") literal in jp_story_debug.c must
+       resolve in libgame .dynsym. The harness resolves its targets by mangled name at runtime;
+       a typo (e.g. a missing 'E' in a thunk signature) fails silently as
+       STORY_DEBUG_MISSING_SYMBOLS. Catch that at build time instead. When jp_story_debug.c is
+       absent (release repository, C-2 excluded) this part is skipped instead of raising
+       FileNotFoundError.
+    2. Always-on leak check: when shim symbol names are available (a built shim .so, or
+       shim_syms in tests), no symbol may match STORYLAB_FORBIDDEN_PATTERNS. The debug harness
+       must never ship in a release shim, so leakage must be exactly zero to PASS.
+    """
+    checked = 0
+    src_path = HERE / 'src/jp_story_debug.c'
+    if dynsym is not None and src_path.is_file():
+        src = src_path.read_text(encoding='utf-8')
+        missing = []
+        for m in re.finditer(r'exvkr_sym\s*\(', src):
+            depth, i = 1, m.end()
+            while i < len(src) and depth:
+                if src[i] == '(':
+                    depth += 1
+                elif src[i] == ')':
+                    depth -= 1
+                i += 1
+            arg = src[m.end():i]
+            name = ''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', arg))
+            if not name.startswith('_Z') or name == '_Znwm':  # operator new is resolved via dlsym(RTLD_DEFAULT) first
+                continue
+            checked += 1
+            if name not in dynsym:
+                missing.append(name)
+        if missing:
+            raise RuntimeError('jp_story_debug.c exvkr_sym() symbols missing from libgame .dynsym: ' + ', '.join(missing))
+        print(f'Storylab symbol guard: {checked} exvkr_sym() names present in .dynsym')
+    elif dynsym is not None:
+        print(f'Storylab symbol guard: {src_path} absent (release repository); '
+              'source symbol check skipped, leak check below still applies')
+    if shim_syms is None and shim is not None:
+        shim_syms = _shim_symbol_names(shim)
+    if shim_syms is not None:
+        names = {str(s) for s in shim_syms}
+        leaked = sorted(s for s in names
+                        if any(p in s.lower() for p in STORYLAB_FORBIDDEN_PATTERNS))
+        if leaked:
+            raise RuntimeError('StoryLab symbols leaked into shim: ' + ', '.join(leaked))
+        print(f'StoryLab leak guard: 0 leaked symbols ({len(names)} shim symbols checked)')
+    return checked
+
+
 def build_patch(orig):
     """Build the patched libgame.so and the libexvkr.so shim from the JP original -> (libgame, shim, report)."""
     elf = ELFFile(io.BytesIO(orig))
     dynsym = {s.name: s['st_value'] for s in elf.get_section_by_name('.dynsym').iter_symbols()
               if s['st_value'] and s['st_info']['type'] == 'STT_FUNC'}
+    if STORYLAB:
+        check_storylab_symbols(dynsym)
     sites, patches = load_sites(dynsym)
     for p in patches:
         got = list(struct.unpack_from(f'<{len(p["expect_words"])}I', orig, p['va']))
@@ -519,7 +616,10 @@ def build_patch(orig):
     blob, stubs, origs = build_cave(sites, words)
     gen_shim_sources(sites, origs)
     run_datagen()
-    shim = build_shim().read_bytes()
+    shim_path = build_shim()
+    shim = shim_path.read_bytes()
+    if not STORYLAB:  # release builds: the debug harness must not leak into the shipped shim
+        check_storylab_symbols(shim=shim_path)
     require_cow_carve()
     patched, file_off = patch_libgame(orig, sites, blob, stubs, patches)
     report = dict(libgame_orig=LIBGAME_SHA256, libgame_patched=sha256(patched), libexvkr=sha256(shim),

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import re
 import sys
 import zipfile
@@ -18,6 +19,8 @@ DEFAULT_MAIN_ROOT = Path(r"C:\Users\USER\Documents\Projects\exvius-offline-ko")
 DEFAULT_UPSTREAM = upstream_server()
 DEFAULT_V020_DIR = ROOT / "build" / "out" / "v020_gl_port"
 DEFAULT_OUT_DIR = ROOT / "build" / "out" / "v021_gl_events"
+DEFAULT_V022_STORY_DIR = ROOT / "build" / "out" / "v022_story_restore"
+DEFAULT_V020_WORKTREE_FALLBACK = Path(os.environ.get("EXVKR_V020_WORKTREE_FALLBACK", str(ROOT / "build" / "out")))
 DEFAULT_KO_DIR = ROOT / "translations" / "gl-events-ko"
 DEFAULT_OVERLAY_DIR = ROOT / "build" / "engine_overlay"
 
@@ -388,6 +391,146 @@ EXTRA_RECIPE_KO = {
     },
 }
 
+# v0.2.2: 8 active GL event areas with recoverable original cutscene CPKs (900010*..900017*):
+# - 970 (->9802, 5), 1033 (5), 1048 (3): native gQR24kST='5' story missions
+# - 1007 (->9809, 17), 1066 (17), 1095 (19), 1104 (->9810, 17), 9929 (17): gQR='3'->'5'
+#   (40 empty *00 Rm-only dummy nodes with 0 resources & 0 F_STORY_EVENT_MST rows are excluded;
+#    GL-9935 Orphan Arc is excluded as a 1:1 duplicate of JP 5250 which already ships 900018* + 1,700 Lapis)
+GL_STORY_RESTORE_AREAS = frozenset({
+    "970", "1033", "1048", "1007", "1066", "1095", "1104", "9929",
+})
+JP_EXTRA_STORY_RMAP_PREFIXES = ("43008", "43020")
+GL_STORY_EXTRA_BGM_ID = "490002"
+GL_STORY_EXTRA_BGM_FILE = "bgm_FFBE_FF_202_FINALMIX_KS_WIP2.acb"
+GL_STORY_MAPEFFECT_RES_ID = "9000522"
+GL_STORY_MAPEFFECT_FILE = "mapEffect_sg_common.cpk"
+GL_STORY_CPK_AREA_BASES = (
+    "900010", "900011", "900012", "900013",
+    "900014", "900015", "900016", "900017",
+)
+JP_STORY_CPK_PREFIXES = ("3008", "3020", "700")
+# Exact set of master tables updated between v0.2.1 and v0.2.2 (plus any dynamically detected diff)
+V022_STORY_DELTA_TABLES = frozenset({
+    "F_CAPTURE_MST",
+    "F_DUNGEON_MST",
+    "F_MISSION_MST",
+    "F_RESOURCE_MAP_MST",
+    "F_RESOURCE_MST",
+    "F_STORY_EVENT_MST",
+    "F_SWITCH_MST",
+})
+JP_MISSION_RESOURCE_TYPO_FIXES: dict[str, tuple[str, str]] = {
+    "6019003": ("540209.654020902", "540209,654020902"),
+    "50200505": ("400323.400069", "400323,400069"),
+    "51200501": ("400053.400402", "400053,400402"),
+}
+
+# Clean Korean titles for the 95 newly restored GL story missions (970's 5 already exist in translated_ko.json)
+GL_STORY_MISSION_KO: dict[str, str] = {
+    # Area 1033: Curse of the Tree Demon (목귀의 저주)
+    "10330101": "복수를 향한 기도",
+    "10330103": "저주받은 남자",
+    "10330105": "불청객",
+    "10330107": "악의 진정한 모습",
+    "10330108": "수상한 제물",
+    # Area 1048: WOTV Collab 2021 (FFBE 환영전쟁: 탐식의 싹)
+    "10480101": "빛을 짊어진 전사들",
+    "10480103": "섬뜩한 돌연변이",
+    "10480105": "끝과 시작",
+    # Area 1007 (-> 9809): Fundamental Forces: Shinobi Arc (펀더멘털 포스: 시노비 편)
+    "10070101": "새 이슈",
+    "10070107": "진정한 시노비",
+    "10070201": "도난당한 유물",
+    "10070207": "일시 정지된 게임",
+    "10070301": "푸른 빛",
+    "10070305": "첫 만남",
+    "10070307": "실수",
+    "10070401": "적의 영역",
+    "10070407": "복수에 눈이 멀어",
+    "10070501": "귀향",
+    "10070507": "흑수정에 물든 자",
+    "10070601": "더 강력한 적",
+    "10070607": "자만",
+    "10070701": "월광석의 진정한 힘",
+    "10070707": "힘을 합쳐",
+    "10070801": "발매일",
+    "10070807": "새로운 주인공",
+    # Area 1066: Fundamental Forces: Researcher Arc (펀더멘털 포스: 연구자 편)
+    "10660101": "화면 속의 영웅",
+    "10660105": "꿈을 향해",
+    "10660201": "저명한 닐 박사",
+    "10660205": "조수의 조언",
+    "10660301": "박사의 기대",
+    "10660305": "피험체 종료",
+    "10660401": "박사의 제안",
+    "10660405": "슈트 회수",
+    "10660501": "조수의 습격",
+    "10660503": "영웅의 각성",
+    "10660506": "영웅과 범인",
+    "10660601": "박사의 진정한 욕망",
+    "10660605": "내면의 어둠",
+    "10660701": "그가 꾼 꿈",
+    "10660705": "너의 안에도 영웅이",
+    "10660801": "특별한 날",
+    "10660805": "허구 그 이상?",
+    # Area 1095: A Tough Egg to Crack (깨기 힘든 알)
+    "10950101": "영웅담",
+    "10950102": "전해질 서사시",
+    "10950106": "달걀에 빈 소원",
+    "10950201": "축제를 향한 경주",
+    "10950205": "큰 꿈을 품은 작은 소녀",
+    "10950301": "꿈인가, 악몽인가?",
+    "10950305": "착각",
+    "10950401": "나를 믿어줘",
+    "10950405": "해답을 찾아서",
+    "10950501": "시치미 떼기",
+    "10950503": "또 하나의 구조 요청",
+    "10950506": "밝혀진 진실",
+    "10950601": "에그스터미네이터의 음모",
+    "10950605": "묵은 원한의 청산",
+    "10950701": "재회한 숙적들",
+    "10950705": "비열한 수법은 끝이다",
+    "10950801": "최강자의 그림자",
+    "10950805": "사냥은 계속된다",
+    "10950806": "번개처럼 빠른 전설",
+    # Area 1104 (-> 9810): Fundamental Forces: Dragon Arc (펀더멘털 포스: 드래곤 편)
+    "11040101": "슬럼프",
+    "11040105": "온기의 가치",
+    "11040201": "와룡은토",
+    "11040205": "그건 드래곤의 알이야!",
+    "11040301": "일족의 충돌",
+    "11040305": "억지 친구",
+    "11040401": "매복",
+    "11040405": "선조룡의 부활",
+    "11040501": "강력한 아기 드래곤",
+    "11040505": "전투 뒤의 유대",
+    "11040601": "악의 귀환",
+    "11040605": "뜻밖의 지원",
+    "11040701": "의지의 계승",
+    "11040705": "전사의 탄생",
+    "11040801": "붉은 눈의 암흑룡",
+    "11040805": "윌크가 동료가 되었다!",
+    "11040806": "한때의 꿈?",
+    # Area 9929: Sworn to Slay a Demon (악마 토벌의 맹세)
+    "99290101": "귀향",
+    "99290105": "싸워야 할 의무",
+    "99290201": "살아남기만 한다면",
+    "99290205": "힘을 빌려줘!",
+    "99290301": "압도적인 수",
+    "99290305": "최후의 순간",
+    "99290401": "꿈인가, 망상인가",
+    "99290405": "너무 늦어버린",
+    "99290501": "서로를 이해하며",
+    "99290505": "신벌",
+    "99290601": "기적",
+    "99290605": "보고를 핑계로",
+    "99290701": "악마의 호의",
+    "99290705": "부모의 원수를 갚다",
+    "99290801": "초인적인 힘",
+    "99290805": "행복을 비는 마음",
+    "99290806": "끝이 좋으면 다 좋다",
+}
+
 NUM_RE = re.compile(r"\d+")
 VALID_REWARD_KINDS = frozenset({"10", "20", "21", "22", "23", "27", "60"})
 DROP_COLS = (
@@ -732,6 +875,188 @@ class BaseMasterLoader:
         return self._gl_cache[table]
 
 
+def select_recoverable_gl_story_missions(
+    gl_mis_by_id: dict[str, dict],
+    gl_story_events: list[dict],
+    target_areas: frozenset[str] = GL_STORY_RESTORE_AREAS,
+) -> set[str]:
+    """Select original-recoverable GL story-only missions with F_STORY_EVENT_MST + q4f9IdMs.
+
+    Excludes empty *00 Rm-only placeholder nodes (no resources, no F_STORY_EVENT_MST rows).
+    """
+    se_mids = {
+        str(r.get("6uIYE15X", ""))
+        for r in gl_story_events
+        if str(r.get("Lxj5u3WB", "")) == "1" and str(r.get("6uIYE15X", ""))
+    }
+    return {
+        mid
+        for mid, row in gl_mis_by_id.items()
+        if str(row.get("uv60hgDW", "")) in target_areas
+        and str(row.get("Y4VoF8yu", "")) == "1"
+        and str(row.get("gQR24kST", "")) in ("3", "5")
+        and bool(str(row.get("q4f9IdMs") or "").strip())
+        and mid in se_mids
+    }
+
+
+def fix_jp_mission_resource_typos(base_missions: list[dict]) -> int:
+    """Fix the 3 JP F_MISSION_MST.q4f9IdMs period-to-comma typos in place."""
+    fixed = 0
+    for row in base_missions:
+        mid = str(row.get("qo3PECw6", ""))
+        spec = JP_MISSION_RESOURCE_TYPO_FIXES.get(mid)
+        if spec is None:
+            continue
+        old_tok, new_tok = spec
+        cur = str(row.get("q4f9IdMs") or "")
+        if old_tok in cur:
+            row["q4f9IdMs"] = cur.replace(old_tok, new_tok)
+            fixed += 1
+    return fixed
+
+
+def collect_story_resource_map_rows(
+    gl_rmap_by_id: dict[str, dict],
+    existing_rmap_pks: set[str],
+    existing_res_pks: set[str],
+    story_missions: list[dict],
+    jp_extra_prefixes: tuple[str, ...] = JP_EXTRA_STORY_RMAP_PREFIXES,
+) -> list[dict]:
+    """Collect missing F_RESOURCE_MAP_MST rows for GL story missions + JP 3008/3020 scenes."""
+    wanted: set[str] = set()
+    for m in story_missions:
+        for raw in str(m.get("q4f9IdMs") or "").split(","):
+            rid = raw.strip()
+            if rid and rid not in existing_rmap_pks and rid not in existing_res_pks and rid in gl_rmap_by_id:
+                wanted.add(rid)
+    for rid in gl_rmap_by_id:
+        if rid.startswith(jp_extra_prefixes) and rid not in existing_rmap_pks and rid not in existing_res_pks:
+            wanted.add(rid)
+    return [dict(gl_rmap_by_id[rid]) for rid in sorted(wanted, key=int)]
+
+
+def collect_v022_story_resource_mst_rows(
+    gl_res_by_id: dict[str, dict],
+    existing_res_pks: set[str],
+    existing_res_files: set[str],
+) -> list[dict]:
+    """Build v0.2.2 F_RESOURCE_MST additions: Area 1048 BGM (490002) + mapEffect_sg_common.cpk (9000522)."""
+    rows: list[dict] = []
+    # 1) Area 1048 BGM 490002: exact same F_RESOURCE_MST schema as the 6 v0.2.1 GL BGMs (490001, 490003, ...)
+    if GL_STORY_EXTRA_BGM_ID not in existing_res_pks and GL_STORY_EXTRA_BGM_FILE not in existing_res_files:
+        rows.append({
+            "9ZCEWn0z": GL_STORY_EXTRA_BGM_ID,
+            "dX0SkK3j": "400",
+            "81fTkEDP": "sound/bgm",
+            "3LHdc6Qa": "sound/bgm",
+            "drE35YcF": "sound",
+            "pJ56sAEo": GL_STORY_EXTRA_BGM_FILE,
+            "WPToDg03": "",
+            "2RcsIh0V": "0",
+            "vW8aJK2t": "0",
+            "6uvHX2JG": "",
+        })
+    # 2) mapEffect_sg_common.cpk (9000522 from F_RESOURCE_MST.ndjson.global): lets txt_heart.bmb / txt_rawr.bmb
+    #    resolve 20tex_heart_retro.png & txt_Rawr1..5.png via JP client's mapEffect CPK mount category.
+    if GL_STORY_MAPEFFECT_RES_ID not in existing_res_pks and GL_STORY_MAPEFFECT_FILE not in existing_res_files:
+        src = gl_res_by_id.get(GL_STORY_MAPEFFECT_RES_ID)
+        assert src is not None and str(src.get("pJ56sAEo")) == GL_STORY_MAPEFFECT_FILE, (
+            f"missing {GL_STORY_MAPEFFECT_RES_ID} ({GL_STORY_MAPEFFECT_FILE}) in F_RESOURCE_MST.ndjson.global"
+        )
+        rows.append(dict(src))
+    return rows
+
+
+def collect_v022_story_assets(
+    v022_story_dir: Path,
+    story_rmap_rows: list[dict],
+) -> dict[str, list[Path]]:
+    """Collect and validate v0.2.2 restored story CPKs & extras (47 JP + 108 GL + 1 BGM + 1 mapEffect)."""
+    jp_dir = v022_story_dir / "jp_cpk"
+    gl_dir = v022_story_dir / "gl_cpk"
+    extra_dir = v022_story_dir / "gl_extra"
+    assert jp_dir.is_dir(), f"v0.2.2 jp_cpk dir not found: {jp_dir}"
+    assert gl_dir.is_dir(), f"v0.2.2 gl_cpk dir not found: {gl_dir}"
+    assert extra_dir.is_dir(), f"v0.2.2 gl_extra dir not found: {extra_dir}"
+
+    jp_cpks = sorted(
+        p for p in jp_dir.glob("*.cpk") if p.name.startswith(JP_STORY_CPK_PREFIXES)
+    )
+    jp_3008 = [p for p in jp_cpks if p.name.startswith("3008")]
+    jp_3020 = [p for p in jp_cpks if p.name.startswith("3020")]
+    jp_700 = [p for p in jp_cpks if p.name.startswith("700")]
+    assert len(jp_3008) == 17, f"expected 17 JP 3008* CPKs, got {len(jp_3008)}"
+    assert len(jp_3020) == 18, f"expected 18 JP 3020* CPKs, got {len(jp_3020)}"
+    assert len(jp_700) == 12, f"expected 12 JP 700* CPKs, got {len(jp_700)}"
+    assert len(jp_cpks) == 47, f"expected 47 JP restored CPKs, got {len(jp_cpks)}"
+
+    # Strictly 8 restored GL areas (900010*..900017*): never overwrite JP 5250's 900018*
+    gl_cpks = sorted(
+        p for p in gl_dir.glob("*.cpk") if p.name.startswith(GL_STORY_CPK_AREA_BASES)
+    )
+    assert not any(p.name.startswith("900018") for p in gl_cpks), "900018* must not overwrite JP 5250!"
+    assert len(gl_cpks) == 108, f"expected 108 GL restored CPKs (900010*..900017*), got {len(gl_cpks)}"
+
+    extra_bgm = extra_dir / GL_STORY_EXTRA_BGM_FILE
+    extra_mapeffect = extra_dir / GL_STORY_MAPEFFECT_FILE
+    assert extra_bgm.is_file(), f"missing Area 1048 BGM: {extra_bgm}"
+    assert extra_mapeffect.is_file(), f"missing GL mapEffect CPK: {extra_mapeffect}"
+
+    bundled_names = {p.name for p in jp_cpks} | {p.name for p in gl_cpks} | {
+        extra_bgm.name,
+        extra_mapeffect.name,
+    }
+    missing_refs = sorted(
+        {str(r["pJ56sAEo"]) for r in story_rmap_rows if str(r.get("pJ56sAEo", "")) not in bundled_names}
+    )
+    assert not missing_refs, f"story_rmap_rows reference unbundled asset(s): {missing_refs[:10]}"
+
+    return {
+        "jp_cpks": jp_cpks,
+        "gl_cpks": gl_cpks,
+        "extra_bgms": [extra_bgm],
+        "extra_cpks": [extra_mapeffect],
+    }
+
+
+def build_ported_story_events(
+    gl_story_events: list[dict],
+    base_story_events: list[dict],
+    story_mids: set[str],
+    mission_remap: dict[str, str],
+    ko_title_fn=None,
+) -> list[dict]:
+    """Build F_STORY_EVENT_MST rows for ported GL story missions, remapping 6uIYE15X."""
+    base_pks = {str(r["4SWuwc0M"]) for r in base_story_events}
+    se_cols = list(base_story_events[0].keys()) if base_story_events else [
+        "4SWuwc0M", "G4L0YIB2", "Lxj5u3WB", "6uIYE15X", "25oxcKwN", "8aVAUgN5",
+    ]
+    out: list[dict] = []
+    emitted_pks: set[str] = set()
+    covered_mids: set[str] = set()
+    for src in gl_story_events:
+        if str(src.get("Lxj5u3WB", "")) != "1":
+            continue
+        orig_mid = str(src.get("6uIYE15X", ""))
+        if orig_mid not in story_mids:
+            continue
+        pk = str(src["4SWuwc0M"])
+        assert pk not in base_pks and pk not in emitted_pks, (
+            f"F_STORY_EVENT_MST PK collision: {pk} (mission {orig_mid})"
+        )
+        row = {c: ("" if src.get(c) is None else str(src.get(c))) for c in se_cols}
+        row["6uIYE15X"] = mission_remap.get(orig_mid, orig_mid)
+        raw_title = ko_title_fn(orig_mid, row.get("G4L0YIB2", "")) if callable(ko_title_fn) else row.get("G4L0YIB2", "")
+        row["G4L0YIB2"] = P.safe_master_text(str(raw_title or ""))
+        out.append(row)
+        emitted_pks.add(pk)
+        covered_mids.add(orig_mid)
+    missing = sorted(story_mids - covered_mids, key=int)
+    assert not missing, f"GL story missions missing F_STORY_EVENT_MST rows: {missing[:10]}"
+    return out
+
+
 def verify_and_sever_switches(
     ported_areas: list[dict],
     ported_dungeons: list[dict],
@@ -879,6 +1204,10 @@ def verify_and_sever_switches(
         sws = [switch_orig_to_new.get(s, s) for s in parse_switch_list(val)]
         return format_switch_list(sws, val)
 
+    orig_clear_by_mid = {
+        str(r["qo3PECw6"]): parse_switch_list(r.get("dIPkNn61"))
+        for r in ported_missions
+    }
     for row in ported_areas:
         row["juA0Z4m7"] = rewrite_sw(row.get("juA0Z4m7"))
     for row in ported_dungeons:
@@ -940,11 +1269,53 @@ def verify_and_sever_switches(
     base_pairs = {
         (str(r.get("5opcUT9t")), str(r.get("QLfe23bu"))) for r in jp_sw_by_id.values()
     }
+    seen_new_pairs: set[tuple[str, str]] = set()
     for r in new_switch_rows:
         pair = (str(r["5opcUT9t"]), str(r["QLfe23bu"]))
         assert pair not in base_pairs, f"switch bit collision with JP: {r}"
+        assert pair not in seen_new_pairs, f"duplicate new switch bit pair: {r}"
+        seen_new_pairs.add(pair)
         assert int(r["5opcUT9t"]) < 9000, f"GL-only switch type leaked: {r}"
         final_sw_by_id[str(r["8vAYn3IX"])] = r
+
+    if pinned_sw_pos:
+        pinned_pair_set = set(pinned_sw_pos.values())
+        max_pinned_sw_id = max((int(k) for k in pinned_sw_pos if k.isdigit()), default=980000000)
+        max_pinned_bit = max(
+            (int(b) for st, b in pinned_sw_pos.values() if st == "101" and b.isdigit()),
+            default=14999,
+        )
+        reassigned_to_new_mission = []
+        for m in ported_missions:
+            mid = str(m["qo3PECw6"])
+            if mid in pinned_mission_clear:
+                continue
+            allowed_pinned_sids = {
+                pinned_switches[o]
+                for o in orig_clear_by_mid.get(mid, ())
+                if o in pinned_switches
+            }
+            for sid in parse_switch_list(m.get("dIPkNn61")):
+                if sid in allowed_pinned_sids:
+                    continue
+                sw_row = final_sw_by_id.get(sid)
+                pair = (str(sw_row["5opcUT9t"]), str(sw_row["QLfe23bu"])) if sw_row else None
+                if sid in pinned_sw_pos or pair in pinned_pair_set:
+                    reassigned_to_new_mission.append((mid, sid, pair))
+        assert not reassigned_to_new_mission, (
+            f"v0.2.1 switch/bit reassigned to new v0.2.2 mission ({len(reassigned_to_new_mission)}): "
+            f"{reassigned_to_new_mission[:10]}"
+        )
+        bad_new_allocs = [
+            r
+            for r in new_switch_rows
+            if str(r["8vAYn3IX"]) not in pinned_sw_pos
+            and (int(r["8vAYn3IX"]) <= max_pinned_sw_id or int(r["QLfe23bu"]) <= max_pinned_bit)
+        ]
+        assert not bad_new_allocs, (
+            f"new v0.2.2 switch allocated at or below v0.2.1 max ({max_pinned_sw_id}/{max_pinned_bit}): "
+            f"{bad_new_allocs[:10]}"
+        )
 
     for kind_label, rows_chk, cols_chk in (
         ("area", ported_areas, ("juA0Z4m7",)),
@@ -1001,6 +1372,24 @@ def build_v021(args: argparse.Namespace) -> dict:
     main_root: Path = args.main_root
     out_dir: Path = args.out_dir
     v020_dir: Path = args.v020_dir
+    if not (v020_dir / "static" / "mst_decoded").is_dir():
+        for cand_v020 in (
+            main_root / "build" / "out" / "v020_gl_port",
+            DEFAULT_V020_WORKTREE_FALLBACK / "v020_gl_port",
+        ):
+            if (cand_v020 / "static" / "mst_decoded").is_dir():
+                v020_dir = cand_v020
+                break
+    v021_inputs_dir: Path = args.v021_inputs_dir if args.v021_inputs_dir is not None else out_dir
+    if not (v021_inputs_dir / "vortex_5x5_manifest.json").is_file():
+        for cand_v021 in (
+            main_root / "build" / "out" / "v021_gl_events",
+            DEFAULT_V020_WORKTREE_FALLBACK / "v021_gl_events",
+        ):
+            if (cand_v021 / "vortex_5x5_manifest.json").is_file():
+                v021_inputs_dir = cand_v021
+                break
+    v022_story_dir: Path = args.v022_story_dir
     ko_dir: Path = args.ko_dir
     overlay_dir: Path = args.overlay_dir
     upstream_dir: Path = args.upstream_dir
@@ -1036,12 +1425,12 @@ def build_v021(args: argparse.Namespace) -> dict:
     if not patch_path.is_file():
         patch_path = main_root / "build" / "engine_overlay" / "jp_mst_ko_patch.json"
 
-    manifest_path = out_dir / "vortex_5x5_manifest.json"
-    res_entries_path = out_dir / "assets_pack" / "resource_entries.json"
-    sp_challenge_path = out_dir / "quests_ko" / "sp_challenge_v021.json"
+    manifest_path = v021_inputs_dir / "vortex_5x5_manifest.json"
+    res_entries_path = v021_inputs_dir / "assets_pack" / "resource_entries.json"
+    sp_challenge_path = v021_inputs_dir / "quests_ko" / "sp_challenge_v021.json"
     tr_path = ko_dir / "translated_ko.json"
     if not tr_path.is_file():
-        tr_path = out_dir / "translations_ko" / "translated_ko.json"
+        tr_path = v021_inputs_dir / "translations_ko" / "translated_ko.json"
 
     for p in (manifest_path, res_entries_path, sp_challenge_path, tr_path):
         assert p.is_file(), f"required v0.2.1 input not found: {p}"
@@ -1101,6 +1490,7 @@ def build_v021(args: argparse.Namespace) -> dict:
     gl_dun_by_id = {str(r["U9iHsau3"]): r for r in loader.gl("F_DUNGEON_MST")}
     gl_mis_by_id = {str(r["qo3PECw6"]): r for r in loader.gl("F_MISSION_MST")}
     gl_chal_rows = loader.gl("F_CHALLENGE_MST")
+    gl_story_events = loader.gl("F_STORY_EVENT_MST")
 
     resp_mids = {k.split("@", 1)[1] for k in resp if k.startswith("jnw49dUq@")}
     playable_mids = (
@@ -1124,7 +1514,7 @@ def build_v021(args: argparse.Namespace) -> dict:
     }
     assert len(standalone_areas) == 182, f"expected 182 standalone areas, got {len(standalone_areas)}"
 
-    target_mids = {
+    base_playable_target_mids = {
         m
         for m, r in gl_mis_by_id.items()
         if m in playable_mids
@@ -1135,13 +1525,25 @@ def build_v021(args: argparse.Namespace) -> dict:
             or (str(r["uv60hgDW"]) in SPEC_SHARED_AREAS and str(r["U9iHsau3"]) not in jp_dun_ids)
         )
     }
+    recoverable_story_mids = select_recoverable_gl_story_missions(
+        gl_mis_by_id, gl_story_events, GL_STORY_RESTORE_AREAS
+    )
+    newly_restored_story_mids = recoverable_story_mids - base_playable_target_mids
+    target_mids = base_playable_target_mids | recoverable_story_mids
+
     target_duns = {str(gl_mis_by_id[m]["U9iHsau3"]) for m in target_mids}
     shared_gl_duns = {
         d for d in target_duns if str(gl_dun_by_id[d]["uv60hgDW"]) in SPEC_SHARED_AREAS
     }
     assert len(shared_gl_duns) == 6, f"expected 6 shared GL dungeons, got {len(shared_gl_duns)}"
-    assert len(target_duns) == 334, f"expected 334 dungeons, got {len(target_duns)}"
-    assert len(target_mids) == 1353, f"expected 1353 missions, got {len(target_mids)}"
+    assert len(target_duns) == 335, f"expected 335 dungeons, got {len(target_duns)}"
+    assert len(recoverable_story_mids) == 100, (
+        f"expected 100 recoverable GL story missions, got {len(recoverable_story_mids)}"
+    )
+    assert len(newly_restored_story_mids) == 95, (
+        f"expected 95 newly restored GL story missions, got {len(newly_restored_story_mids)}"
+    )
+    assert len(target_mids) == 1448, f"expected 1448 missions (1353 + 95 story), got {len(target_mids)}"
 
     active_gl_items = [
         it for st in manifest["subtabs"] for it in st["items"] if it["source"] == "GL"
@@ -1157,7 +1559,8 @@ def build_v021(args: argparse.Namespace) -> dict:
     log(
         f"      scope verified: 182 standalone + 4 split ({len(active_gl_raw_areas)} active) "
         f"+ 2 shared ({len(shared_gl_duns)} GL dungeons) = {len(target_duns)} dungeons, "
-        f"{len(target_mids)} missions"
+        f"{len(target_mids)} missions ({len(recoverable_story_mids)} GL story cutscenes, "
+        f"+{len(newly_restored_story_mids)} restored in v0.2.2)"
     )
 
     pinned_path = overlay_dir / "gl_remap_v021_pinned.json"
@@ -1639,8 +2042,12 @@ def build_v021(args: argparse.Namespace) -> dict:
         row["G4L0YIB2"] = lookup_ko("F_DUNGEON_MST", orig_did, "G4L0YIB2", row.get("G4L0YIB2", ""))
         ported_dungeons.append(row)
 
+    jp_res_typos_fixed = fix_jp_mission_resource_typos(base_missions)
+    assert jp_res_typos_fixed == 3, f"expected 3 JP q4f9IdMs typos fixed, got {jp_res_typos_fixed}"
     ported_missions: list[dict] = []
+    ported_story_missions: list[dict] = []
     cow_normalized_cnt = 0
+    story_gqr3_normalized_cnt = 0
     orphan_bg_replaced = 0
     for orig_mid in sorted(target_mids, key=int):
         row = dict(gl_mis_by_id[orig_mid])
@@ -1661,6 +2068,11 @@ def build_v021(args: argparse.Namespace) -> dict:
             if bg in orphan_bg_fb:
                 row["DYTx1Is3"] = orphan_bg_fb[bg]
                 orphan_bg_replaced += 1
+        if orig_mid in recoverable_story_mids:
+            if str(row.get("gQR24kST")) == "3":
+                row["gQR24kST"] = "5"
+                story_gqr3_normalized_cnt += 1
+            row["8xi6Xvyk"] = "0"
         if orig_mid == "9000405":
             row["1x4bG2J8"] = append_reward_csv(
                 str(row.get("1x4bG2J8", "")), (MISSION_9000405_FALLBACK_REWARD,)
@@ -1669,9 +2081,25 @@ def build_v021(args: argparse.Namespace) -> dict:
             row["1x4bG2J8"] = append_reward_csv(
                 str(row.get("1x4bG2J8", "")), MISSION_10660804_FALLBACK_REWARDS
             )
-        mis_name = lookup_ko("F_MISSION_MST", orig_mid, "G4L0YIB2", row.get("G4L0YIB2", ""))
-        row["G4L0YIB2"] = mis_name
+        default_title = GL_STORY_MISSION_KO.get(orig_mid, row.get("G4L0YIB2", ""))
+        row["G4L0YIB2"] = lookup_ko("F_MISSION_MST", orig_mid, "G4L0YIB2", default_title)
         ported_missions.append(row)
+        if orig_mid in recoverable_story_mids:
+            ported_story_missions.append(row)
+
+    # 5c2. Ported F_STORY_EVENT_MST (100 rows for the 8 GL story areas, remapping 6uIYE15X)
+    base_story_events = loader.base("F_STORY_EVENT_MST")
+    ported_story_events = build_ported_story_events(
+        gl_story_events,
+        base_story_events,
+        recoverable_story_mids,
+        mission_remap,
+        ko_title_fn=lambda orig_mid, raw_t: lookup_ko(
+            "F_MISSION_MST", orig_mid, "G4L0YIB2", GL_STORY_MISSION_KO.get(orig_mid, raw_t)
+        ),
+    )
+
+    # 5d. Ported F_SWITCH_MST synthesis & reachability gate (pinning v0.2.1 IDs/bits)
 
     base_switches = loader.base("F_SWITCH_MST")
     jp_sw_by_id = {str(r["8vAYn3IX"]): r for r in base_switches}
@@ -2133,6 +2561,32 @@ def build_v021(args: argparse.Namespace) -> dict:
         new_rmap.append(dict(r))
         rmap_pks.add(pk)
 
+    # v0.2.2: add GL story CPK entries (900010*..900017*, 8800011*, 8900011*) + Area 1048 BGM 490002 + JP 3008/3020 35 entries
+    gl_rmap_by_id = {str(r["Nnb20keZ"]): r for r in loader.gl("F_RESOURCE_MAP_MST")}
+    story_rmap_rows = collect_story_resource_map_rows(
+        gl_rmap_by_id,
+        rmap_pks,
+        res_pks,
+        ported_story_missions,
+        JP_EXTRA_STORY_RMAP_PREFIXES,
+    )
+    for r in story_rmap_rows:
+        pk = str(r["Nnb20keZ"])
+        assert pk not in rmap_pks, f"duplicate story F_RESOURCE_MAP_MST PK: {pk}"
+        new_rmap.append(r)
+        rmap_pks.add(pk)
+
+    # v0.2.2: register Area 1048 BGM (490002, matching other 6 GL BGMs) + mapEffect_sg_common.cpk (9000522) in F_RESOURCE_MST
+    gl_res_by_id = {str(r["9ZCEWn0z"]): r for r in loader.gl("F_RESOURCE_MST")}
+    v022_res_rows = collect_v022_story_resource_mst_rows(gl_res_by_id, res_pks, res_files)
+    for r in v022_res_rows:
+        pk = str(r["9ZCEWn0z"])
+        fn = str(r["pJ56sAEo"])
+        assert pk not in res_pks and fn not in res_files, f"duplicate v0.2.2 F_RESOURCE_MST row: {pk} ({fn})"
+        new_res.append(r)
+        res_pks.add(pk)
+        res_files.add(fn)
+
     base_bg = loader.base("F_BATTLE_BG_MST")
     bg_pks = {str(r["DYTx1Is3"]) for r in base_bg}
     new_bg: list[dict] = []
@@ -2263,6 +2717,7 @@ def build_v021(args: argparse.Namespace) -> dict:
         "F_AREA_MST": base_areas + ported_areas,
         "F_DUNGEON_MST": base_dungeons + ported_dungeons,
         "F_MISSION_MST": base_missions + ported_missions,
+        "F_STORY_EVENT_MST": base_story_events + ported_story_events,
         "F_CHALLENGE_MST": base_challenges + ported_challenges,
         "F_SWITCH_MST": base_switches + new_switch_rows,
         "F_CAPTURE_MST": base_captures + ported_captures,
@@ -2305,6 +2760,7 @@ def build_v021(args: argparse.Namespace) -> dict:
         "F_AREA_MST": "uv60hgDW",
         "F_DUNGEON_MST": "U9iHsau3",
         "F_MISSION_MST": "qo3PECw6",
+        "F_STORY_EVENT_MST": "4SWuwc0M",
         "F_CHALLENGE_MST": "V36ygRYs",
         "F_SWITCH_MST": "8vAYn3IX",
         "F_CAPTURE_MST": "1tA8EWxe",
@@ -2348,6 +2804,7 @@ def build_v021(args: argparse.Namespace) -> dict:
         ("F_AREA_MST", ported_areas),
         ("F_DUNGEON_MST", ported_dungeons),
         ("F_MISSION_MST", ported_missions),
+        ("F_STORY_EVENT_MST", ported_story_events),
         ("F_CHALLENGE_MST", ported_challenges),
         ("F_ITEM_MST", new_items),
         ("F_ITEM_EXPLAIN_MST", new_item_ex),
@@ -2582,18 +3039,65 @@ def build_v021(args: argparse.Namespace) -> dict:
         merged_mis_by_id = {str(r["qo3PECw6"]): r for r in merged["F_MISSION_MST"]}
         shifted_4b: list[tuple[str, str, str]] = []
         for mid, old_sid in (pinned_remap.get("mission_clear_switches") or {}).items():
-            if mid in merged_mis_by_id:
-                got_sid = str(merged_mis_by_id[mid].get("dIPkNn61") or "")
-                if got_sid != str(old_sid):
-                    shifted_4b.append((mid, str(old_sid), got_sid))
+            if mid not in merged_mis_by_id:
+                shifted_4b.append((mid, str(old_sid), "<missing>"))
+                continue
+            got_sid = str(merged_mis_by_id[mid].get("dIPkNn61") or "")
+            if got_sid != str(old_sid):
+                shifted_4b.append((mid, str(old_sid), got_sid))
         assert not shifted_4b, (
             f"v0.2.1 mission clear switch shift detected ({len(shifted_4b)}): {shifted_4b[:10]}"
         )
 
+
+    # 7i. v0.2.2 Story restoration integrity gate:
+    # - ZERO period typos remaining in F_MISSION_MST.q4f9IdMs across ALL JP+GL missions
+    # - 100% of restored GL story missions have gQR24kST='5', 8xi6Xvyk='0', valid F_STORY_EVENT_MST row(s),
+    #   and every q4f9IdMs resource token resolves in merged F_RESOURCE_MST | F_RESOURCE_MAP_MST
+    # - 100% of JP 3008/3020 story mission q4f9IdMs tokens resolve in merged F_RESOURCE_MST | F_RESOURCE_MAP_MST
+    dot_q4_mids = [
+        str(r["qo3PECw6"])
+        for r in merged["F_MISSION_MST"]
+        if "." in str(r.get("q4f9IdMs") or "")
+    ]
+    assert not dot_q4_mids, f"unfixed period typo in F_MISSION_MST.q4f9IdMs: {dot_q4_mids[:10]}"
+
+    all_merged_res_ids = {str(r["9ZCEWn0z"]) for r in merged["F_RESOURCE_MST"]} | {
+        str(r["Nnb20keZ"]) for r in merged["F_RESOURCE_MAP_MST"]
+    }
+    merged_se_by_mid: dict[str, list[dict]] = defaultdict(list)
+    for r in merged["F_STORY_EVENT_MST"]:
+        if str(r.get("Lxj5u3WB")) == "1":
+            merged_se_by_mid[str(r.get("6uIYE15X", ""))].append(r)
+
+    bad_story_missions: list[tuple[str, str]] = []
+    for m in ported_story_missions:
+        smid = str(m["qo3PECw6"])
+        if str(m.get("gQR24kST")) != "5" or str(m.get("8xi6Xvyk")) != "0":
+            bad_story_missions.append((smid, f"bad_gqr_or_waves:{m.get('gQR24kST')}/{m.get('8xi6Xvyk')}"))
+        if smid not in merged_se_by_mid:
+            bad_story_missions.append((smid, "missing_F_STORY_EVENT_MST"))
+        for raw in str(m.get("q4f9IdMs") or "").split(","):
+            rid = raw.strip()
+            if rid and rid not in all_merged_res_ids:
+                bad_story_missions.append((smid, f"missing_res:{rid}"))
+    assert not bad_story_missions, f"v0.2.2 GL story integrity gate FAILED: {bad_story_missions[:10]}"
+
+    missing_jp_3008_3020_res: list[tuple[str, str]] = []
+    for m in base_missions:
+        if str(m.get("uv60hgDW")) in ("3008", "3020") and str(m.get("gQR24kST")) == "3":
+            for raw in str(m.get("q4f9IdMs") or "").split(","):
+                rid = raw.strip()
+                if rid and rid not in all_merged_res_ids:
+                    missing_jp_3008_3020_res.append((str(m["qo3PECw6"]), rid))
+    assert not missing_jp_3008_3020_res, (
+        f"JP 3008/3020 missing F_RESOURCE_MAP_MST entries: {missing_jp_3008_3020_res[:10]}"
+    )
+
     log(
         "      gates PASSED: PK unique, v0.2.0 preserved, 0 unsafe chars, 0 dangling BGs, "
         "0 stale CoW S1 challenges, 0 Null-Items across all reward/shop/quest/recipe sources, "
-        "0 v0.2.1 ID/switch-bit shifts"
+        "0 v0.2.1 ID/switch-bit shifts, 100 GL story cutscenes + JP 3008/3020 + 3 typos verified"
     )
 
     log("[8/10] writing gl_remap.json, jp_valid_ids.json, and static/mst_decoded/*.ndjson")
@@ -2761,22 +3265,30 @@ def build_v021(args: argparse.Namespace) -> dict:
             "bytes": len(data),
             "sha256": P.sha256_bytes(data),
         }
+    expected_mission_dat = f"Ver{VERSION_BUMP.get('F_MISSION_MST', 2029)}_24Eka6wL.dat"
+    expected_rmap_dat = f"Ver{VERSION_BUMP.get('F_RESOURCE_MAP_MST', 766)}_B7LnP2TH.dat"
+    expected_story_dat = f"Ver{VERSION_BUMP.get('F_STORY_EVENT_MST', 316)}_YW9MUm2H.dat"
     assert "Ver603_4b6NcpLo.dat" in encoded_dats, "F_SP_CHALLENGE_MST .dat missing!"
-    assert "Ver2029_24Eka6wL.dat" in encoded_dats, "VERSION_BUMP F_MISSION_MST Ver2029 missing!"
-    assert "Ver766_B7LnP2TH.dat" in encoded_dats, "VERSION_BUMP F_RESOURCE_MAP_MST Ver766 missing!"
+    assert expected_mission_dat in encoded_dats, f"F_MISSION_MST {expected_mission_dat} missing!"
+    assert expected_rmap_dat in encoded_dats, f"F_RESOURCE_MAP_MST {expected_rmap_dat} missing!"
+    assert expected_story_dat in encoded_dats, f"F_STORY_EVENT_MST {expected_story_dat} missing!"
     assert "Ver269_7s4egUBN.dat" in encoded_dats, "F_RULE_MST Ver269_7s4egUBN.dat missing!"
     assert "Ver199_jTGeKc87.dat" in encoded_dats, "F_VISION_CARD_ABILITY_ACT_COND_MST Ver199_jTGeKc87.dat missing!"
     assert "Ver431_0vf1STU2.dat" in encoded_dats, "F_NV_EX_CLASS_UP_MST Ver431_0vf1STU2.dat missing!"
-    assert len(merged["F_RESOURCE_MAP_MST"]) == 5739, (
-        f"expected 5739 F_RESOURCE_MAP_MST rows (5420 base + 313 stubs + 6 GL BGMs), got {len(merged['F_RESOURCE_MAP_MST'])}"
+    assert len(merged["F_RESOURCE_MAP_MST"]) == 5883, (
+        f"expected 5883 F_RESOURCE_MAP_MST rows (5420 base + 313 stubs + 6 GL BGMs + 109 GL story [108 CPKs + 490002 BGM] + 35 JP 3008/3020), "
+        f"got {len(merged['F_RESOURCE_MAP_MST'])}"
     )
-    assert len(merged["F_MISSION_MST"]) == 19277, (
-        f"expected 19277 F_MISSION_MST rows (17924 base + 1353 GL), got {len(merged['F_MISSION_MST'])}"
+    assert len(merged["F_MISSION_MST"]) == 19372, (
+        f"expected 19372 F_MISSION_MST rows (17924 base + 1448 GL), got {len(merged['F_MISSION_MST'])}"
     )
     log(f"      re-encoded {len(encoded_dats)} .dat masters (all round-trip exact)")
 
-    log("[10/10] packaging jpkr-gl-events-r1.zip and writing summary.json")
-    flat_dir = out_dir / "assets_pack" / "flat"
+    # ----------------------------------------------------------------------- #
+    # [10/10] Package complete jpkr-gl-events-r1.zip + jpkr-v022-story-r1.zip & write summary.json
+    # ----------------------------------------------------------------------- #
+    log("[10/10] packaging jpkr-gl-events-r1.zip, jpkr-v022-story-r1.zip, and writing summary.json")
+    flat_dir = v021_inputs_dir / "assets_pack" / "flat"
     required_cpks = (
         "monster_gl.cpk",
         "battleBg_gl.cpk",
@@ -2786,7 +3298,15 @@ def build_v021(args: argparse.Namespace) -> dict:
     for cpk_name in required_cpks:
         assert (flat_dir / cpk_name).is_file(), f"missing CPK in assets_pack/flat: {cpk_name}"
     bgm_files = sorted(p.name for p in flat_dir.glob("bgm_*.acb"))
-    assert len(bgm_files) == 6, f"expected 6 BGM .acb files, got {bgm_files}"
+    assert len(bgm_files) == 6, f"expected 6 v0.2.1 BGM .acb files, got {bgm_files}"
+
+    story_assets = collect_v022_story_assets(v022_story_dir, story_rmap_rows)
+    jp_story_cpks = story_assets["jp_cpks"]
+    gl_story_cpks = story_assets["gl_cpks"]
+    v022_extra_bgms = story_assets["extra_bgms"]
+    v022_extra_cpks = story_assets["extra_cpks"]
+    all_bgm_names = sorted(bgm_files + [p.name for p in v022_extra_bgms])
+    assert len(all_bgm_names) == 7, f"expected 7 total GL BGMs (6 v0.2.1 + 1 Area 1048), got {all_bgm_names}"
 
     mst_ko_dats = sorted(
         d for d in encoded_dats if d in loader.dev_dats_by_name or d in bumped_dat_names
@@ -2796,53 +3316,92 @@ def build_v021(args: argparse.Namespace) -> dict:
     )
 
     zip_path = out_dir / "jpkr-gl-events-r1.zip"
+    story_zip_path = out_dir / "jpkr-v022-story-r1.zip"
     text_ext = (".json", ".ndjson", ".xml", ".csv", ".txt", ".py", ".fnt")
-    seen_targets: dict[str, str] = {}
-    zip_entries: list[dict] = []
 
-    def add_entry(z: zipfile.ZipFile, src: Path, arcname: str) -> None:
-        if not P._check_updater_destination(arcname):
-            raise RuntimeError(f"ZIP entry rejected by updater allowlist: {arcname}")
-        target = P._updater_target_path(arcname)
-        if target in seen_targets:
-            raise RuntimeError(
-                f"duplicate updater target {target}: {seen_targets[target]} vs {arcname}"
-            )
-        seen_targets[target] = arcname
-        info = zipfile.ZipInfo(arcname, date_time=(2000, 1, 1, 0, 0, 0))
-        info.compress_type = (
-            zipfile.ZIP_DEFLATED if arcname.lower().endswith(text_ext) else zipfile.ZIP_STORED
-        )
-        info.external_attr = 0o100644 << 16
-        with z.open(info, "w", force_zip64=True) as dst, src.open("rb") as fh:
-            for block in iter(lambda: fh.read(4 * 1024 * 1024), b""):
-                dst.write(block)
-        zip_entries.append({
-            "arcname": arcname,
-            "target": target,
-            "bytes": src.stat().st_size,
-            "sha256": P.sha256_file(src),
-        })
-
-    if not args.no_zip:
-        with zipfile.ZipFile(zip_path, "w", allowZip64=True) as zout:
-            for cpk_name in required_cpks:
-                add_entry(zout, flat_dir / cpk_name, "res/flat/" + cpk_name)
-            for bgm_name in bgm_files:
-                add_entry(zout, flat_dir / bgm_name, "res/flat/" + bgm_name)
-            for dat_name in sorted(encoded_dats):
-                add_entry(zout, mst_out / dat_name, "res/mst/" + dat_name)
-            for dat_name in mst_ko_dats:
-                add_entry(zout, mst_out / dat_name, "ffbe/mst_ko/" + dat_name)
-            for table in written_tables:
-                add_entry(zout, static_out / f"{table}.ndjson", f"static/mst_decoded/{table}.ndjson")
-
-        with zipfile.ZipFile(zip_path) as zchk:
+    def build_zip_archive(dest_zip: Path, items: list[tuple[Path, str]]) -> list[dict]:
+        seen_targets: dict[str, str] = {}
+        entries: list[dict] = []
+        dest_zip.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(dest_zip, "w", allowZip64=True) as zout:
+            for src, arcname in items:
+                if not P._check_updater_destination(arcname):
+                    raise RuntimeError(f"ZIP entry rejected by updater allowlist: {arcname}")
+                target = P._updater_target_path(arcname)
+                if target in seen_targets:
+                    raise RuntimeError(
+                        f"duplicate updater target {target}: {seen_targets[target]} vs {arcname}"
+                    )
+                seen_targets[target] = arcname
+                info = zipfile.ZipInfo(arcname, date_time=(2000, 1, 1, 0, 0, 0))
+                info.compress_type = (
+                    zipfile.ZIP_DEFLATED if arcname.lower().endswith(text_ext) else zipfile.ZIP_STORED
+                )
+                info.external_attr = 0o100644 << 16
+                with zout.open(info, "w", force_zip64=True) as dst, src.open("rb") as fh:
+                    for block in iter(lambda: fh.read(4 * 1024 * 1024), b""):
+                        dst.write(block)
+                entries.append({
+                    "arcname": arcname,
+                    "target": target,
+                    "bytes": src.stat().st_size,
+                    "sha256": P.sha256_file(src),
+                })
+        with zipfile.ZipFile(dest_zip) as zchk:
             bad = zchk.testzip()
-            assert bad is None, f"ZIP CRC failure on: {bad}"
+            assert bad is None, f"ZIP CRC failure in {dest_zip.name} on: {bad}"
+        return entries
+
+    v022_flat_items: list[tuple[Path, str]] = (
+        [(p, "res/flat/" + p.name) for p in v022_extra_cpks]
+        + [(p, "res/flat/" + p.name) for p in v022_extra_bgms]
+        + [(p, "res/flat/" + p.name) for p in jp_story_cpks]
+        + [(p, "res/flat/" + p.name) for p in gl_story_cpks]
+    )
+    master_and_static_items: list[tuple[Path, str]] = (
+        [(mst_out / d, "res/mst/" + d) for d in sorted(encoded_dats)]
+        + [(mst_out / d, "ffbe/mst_ko/" + d) for d in mst_ko_dats]
+        + [(static_out / f"{t}.ndjson", f"static/mst_decoded/{t}.ndjson") for t in written_tables]
+    )
+    # Compact incremental delta pack (jpkr-v022-story-r1.zip) for existing v0.2.1 installs:
+    # 157 story assets + only tables changed since v0.2.1 (V022_STORY_DELTA_TABLES union any actual hash diff).
+    delta_tables: set[str] = set(V022_STORY_DELTA_TABLES) & set(written_tables)
+    v021_static_dir = v021_inputs_dir / "static" / "mst_decoded"
+    if v021_static_dir.is_dir() and v021_static_dir.resolve() != static_out.resolve():
+        for tbl in written_tables:
+            prev_nd = v021_static_dir / f"{tbl}.ndjson"
+            cur_nd = static_out / f"{tbl}.ndjson"
+            if not prev_nd.is_file() or P.sha256_file(prev_nd) != P.sha256_file(cur_nd):
+                delta_tables.add(tbl)
+    delta_tables_sorted = sorted(delta_tables)
+    delta_dats_sorted = sorted(
+        encode_report[t]["file"]
+        for t in delta_tables_sorted
+        if isinstance(encode_report.get(t), dict) and encode_report[t].get("file")
+    )
+    delta_mst_ko_dats = sorted(d for d in delta_dats_sorted if d in set(mst_ko_dats))
+
+    full_zip_items: list[tuple[Path, str]] = (
+        [(flat_dir / c, "res/flat/" + c) for c in required_cpks]
+        + [(flat_dir / b, "res/flat/" + b) for b in bgm_files]
+        + v022_flat_items
+        + master_and_static_items
+    )
+    story_delta_items: list[tuple[Path, str]] = (
+        v022_flat_items
+        + [(mst_out / d, "res/mst/" + d) for d in delta_dats_sorted]
+        + [(mst_out / d, "ffbe/mst_ko/" + d) for d in delta_mst_ko_dats]
+        + [(static_out / f"{t}.ndjson", f"static/mst_decoded/{t}.ndjson") for t in delta_tables_sorted]
+    )
+
+    zip_entries: list[dict] = []
+    story_zip_entries: list[dict] = []
+    if not args.no_zip:
+        zip_entries = build_zip_archive(zip_path, full_zip_items)
+        story_zip_entries = build_zip_archive(story_zip_path, story_delta_items)
 
     summary = {
-        "version": "v0.2.1",
+        "version": "v0.2.2",
         "base_sources": loader.sources,
         "scope": {
             "standalone_areas": len(standalone_areas),
@@ -2851,6 +3410,13 @@ def build_v021(args: argparse.Namespace) -> dict:
             "shared_gl_dungeons": len(shared_gl_duns),
             "total_dungeons": len(target_duns),
             "total_missions": len(target_mids),
+            "gl_story_missions_total": len(recoverable_story_mids),
+            "gl_story_missions_newly_restored": len(newly_restored_story_mids),
+            "gl_story_events_ported": len(ported_story_events),
+            "story_rmap_entries_added": len(story_rmap_rows),
+            "v022_res_mst_entries_added": len(v022_res_rows),
+            "jp_story_cpks_bundled": len(jp_story_cpks),
+            "gl_story_cpks_bundled": len(gl_story_cpks),
             "jp_area_titles_synced": jp_area_titles_updated,
         },
         "remaps": {
@@ -2867,6 +3433,8 @@ def build_v021(args: argparse.Namespace) -> dict:
         },
         "special_fixes": {
             "cow_missions_normalized": cow_normalized_cnt,
+            "story_gqr3_to_gqr5_normalized": story_gqr3_normalized_cnt,
+            "jp_mission_resource_typos_fixed": jp_res_typos_fixed,
             "orphan_bgs_replaced": orphan_bg_replaced,
             "stale_cow_s1_behemoth_challenges_filtered": skipped_stale_cow_s1,
             "mission_9000405_fallback_added": MISSION_9000405_FALLBACK_REWARD,
@@ -2886,11 +3454,32 @@ def build_v021(args: argparse.Namespace) -> dict:
             {
                 "file": zip_path.name,
                 "bytes": zip_path.stat().st_size,
+                "unpacked_bytes": sum(e["bytes"] for e in zip_entries),
                 "sha256": P.sha256_file(zip_path),
                 "entry_count": len(zip_entries),
-                "cpks": list(required_cpks),
-                "bgms": bgm_files,
+                "cpks": list(required_cpks) + [p.name for p in v022_extra_cpks],
+                "jp_story_cpks_count": len(jp_story_cpks),
+                "gl_story_cpks_count": len(gl_story_cpks),
+                "bgms": all_bgm_names,
                 "mst_ko_dats": mst_ko_dats,
+            }
+            if not args.no_zip
+            else None
+        ),
+        "story_delta_pack": (
+            {
+                "file": story_zip_path.name,
+                "bytes": story_zip_path.stat().st_size,
+                "unpacked_bytes": sum(e["bytes"] for e in story_zip_entries),
+                "sha256": P.sha256_file(story_zip_path),
+                "entry_count": len(story_zip_entries),
+                "extra_cpks": [p.name for p in v022_extra_cpks],
+                "extra_bgms": [p.name for p in v022_extra_bgms],
+                "jp_story_cpks_count": len(jp_story_cpks),
+                "gl_story_cpks_count": len(gl_story_cpks),
+                "delta_tables": delta_tables_sorted,
+                "delta_dats": delta_dats_sorted,
+                "mst_ko_dats": delta_mst_ko_dats,
             }
             if not args.no_zip
             else None
@@ -2905,14 +3494,20 @@ def build_v021(args: argparse.Namespace) -> dict:
             f"DONE: {zip_path.name} ({zip_path.stat().st_size / 1e6:.2f} MB, "
             f"{len(zip_entries)} entries, sha256={summary['pack']['sha256'][:16]}...)"
         )
+        log(
+            f"DONE: {story_zip_path.name} ({story_zip_path.stat().st_size / 1e6:.2f} MB, "
+            f"{len(story_zip_entries)} entries, sha256={summary['story_delta_pack']['sha256'][:16]}...)"
+        )
     return summary
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Build Exvius KR v0.2.1 GL Events master data & incremental pack")
+    ap = argparse.ArgumentParser(description="Build Exvius KR v0.2.2 GL Events & Story Restoration master data & packs")
     ap.add_argument("--main-root", type=Path, default=DEFAULT_MAIN_ROOT)
     ap.add_argument("--upstream-dir", type=Path, default=DEFAULT_UPSTREAM)
     ap.add_argument("--v020-dir", type=Path, default=DEFAULT_V020_DIR)
+    ap.add_argument("--v021-inputs-dir", type=Path, default=None)
+    ap.add_argument("--v022-story-dir", type=Path, default=DEFAULT_V022_STORY_DIR)
     ap.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     ap.add_argument("--ko-dir", type=Path, default=DEFAULT_KO_DIR)
     ap.add_argument("--ko-mst-dir", type=Path, default=None)
