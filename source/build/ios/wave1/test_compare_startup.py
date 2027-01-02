@@ -24,7 +24,7 @@ def run_fixture(slot, arm):
         seq = len(rows) + 1
         rows.append(Event(seq, seq * 1000, 1, req, tag, a, b, c))
 
-    emit('boot', 270, 0, 2)
+    emit('boot', 271, 0, 2)
     emit('wave2')
     emit('trial', 123, slot, int(arm == 'B'))
     emit('trial_power')
@@ -306,7 +306,7 @@ class RunnerTest(unittest.TestCase):
                 run_startup.Device(core)
         command.return_value = inventory(other, device)
         target = run_startup.Device(core)
-        command.return_value = SimpleNamespace(returncode=0, stdout=b'W1\t1-1\t1\t1\t1\t0\tboot\t270\t0\t2\n')
+        command.return_value = SimpleNamespace(returncode=0, stdout=b'W1\t1-1\t1\t1\t1\t0\tboot\t271\t0\t2\n')
         self.assertEqual(len(target.snapshot()), 1)
         self.assertEqual(command.call_args.args[0][3], hardware)
         command.return_value = SimpleNamespace(returncode=0, stdout=b'{"result": {}}')

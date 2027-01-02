@@ -74,7 +74,7 @@ void w1_restore(unsigned *req) { current_request = *req; }
 
 void w1_boot(void) {
     @autoreleasepool {
-        w1_emit("boot", 270, NSProcessInfo.processInfo.thermalState, 2);
+        w1_emit("boot", 271, NSProcessInfo.processInfo.thermalState, 2);
     }
 }
 

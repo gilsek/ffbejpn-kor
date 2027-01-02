@@ -52,7 +52,7 @@ int main(void) {
             lines = subprocess.check_output([exe], text=True, timeout=20).splitlines()
         self.assertEqual(len(lines), 2048)
         self.assertEqual(sum('trace_truncated' in row for row in lines), 1)
-        first, second = analyze.parse(lines + ['W1\t100-2\t1\t0\t1\t0\tboot\t270\t0\t2'])
+        first, second = analyze.parse(lines + ['W1\t100-2\t1\t0\t1\t0\tboot\t271\t0\t2'])
         self.assertEqual(first[-2].tag, 'event')
         self.assertEqual(first[-1], analyze.Event(2048, 2047, 0, 0, 'trace_truncated', 0, 0, 0))
         self.assertIs(analyze.summarize(first[:-1])['truncated'], False)
@@ -60,7 +60,7 @@ int main(void) {
         self.assertIs(analyze.summarize(second)['truncated'], False)
 
     def test_request_cap_and_login_completion_are_independent(self):
-        rows = [(0, 'boot', 270, 0, 2), (0, 'wave5'), (0, 'current', 25, 14), (0, 'py_ready'),
+        rows = [(0, 'boot', 271, 0, 2), (0, 'wave5'), (0, 'current', 25, 14), (0, 'py_ready'),
                 (0, 'title_frame'), (0, 'title_touch')]
         for i in range(1, 25):
             rows.extend([(i, 'forward'), (i, 'response', 200), (i, 'delivered')])

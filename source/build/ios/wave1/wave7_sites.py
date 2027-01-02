@@ -17,7 +17,8 @@ SITES = ((0x888cdc, 0xb944e268, None), (0x2185c0, 0x97ff05f3, 0x1d9d8c),
          (0xd536b0, 0xb94d852a, None))
 # Already instrumented by the signed 269 base. Validate both the entry
 # and the displaced prologue so no second trampoline is installed.
-INHERITED = {0x888cc4: 0x15fb470, 0xcc1474: 0x15fb4a0, 0x889e3c: 0x15fb44c}
+# Stage 2 (271): re-derive these stub targets from 271 ios_static_patch report.json.
+INHERITED = {0x888cc4: 0x15fb4e8, 0xcc1474: 0x15fb518, 0x889e3c: 0x15fb4c4}
 
 
 def timing(platform):

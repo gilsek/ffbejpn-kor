@@ -13,7 +13,7 @@ import instrument
 class StartupTraceTest(unittest.TestCase):
     def test_untouched_title_is_not_a_login(self):
         data = [
-            (0, 0, 'boot', 270, 0, 2), (1, 0, 'wave2', 0, 0, 0),
+            (0, 0, 'boot', 271, 0, 2), (1, 0, 'wave2', 0, 0, 0),
             (2, 0, 'fast_startup', 0, 0, 0), (100, 0, 'startup_frame', 0, 0, 0),
             (200, 0, 'logo_begin', 2, 0, 0), (16200, 0, 'logo_stop', 2, 16000, 0),
             (20000, 1, 'forward', 15000000, 0, 0), (90000, 1, 'response', 200, 250, 0),

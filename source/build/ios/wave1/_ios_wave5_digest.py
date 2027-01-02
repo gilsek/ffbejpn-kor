@@ -120,7 +120,7 @@ def generation(root):
         directory = root.lstat()
         if not stat.S_ISDIR(directory.st_mode) or not directory.st_ino:
             return None
-        return [270, data['revision'], directory.st_dev, directory.st_ino, *info, _hash(raw), _verifier()]
+        return [271, data['revision'], directory.st_dev, directory.st_ino, *info, _hash(raw), _verifier()]
     except (ImportError, OSError, ValueError, TypeError, RecursionError):
         return None
 

@@ -93,8 +93,13 @@ def test_depart_and_cow_rfm4_gambit_ids_backcompat_and_parse():
         assert r['ok'] == 1, r
         assert p.data['cow_tfa_gambit_ids'] == [1001, 1003]
 
-        # Re-entering screen 4 with zero options (4-field cow_rfm4) clears ids.
+        # 4-field cow_rfm4 (missing 5th field) preserves same-season/area ids.
         r = cu.handle(p, 'cow_rfm4:9530:99:60:2')
+        assert r['ok'] == 1, r
+        assert p.data['cow_tfa_gambit_ids'] == [1001, 1003]
+
+        # Re-entering screen 4 with explicit empty 5th field clears ids.
+        r = cu.handle(p, 'cow_rfm4:9530:99:60:2:')
         assert r['ok'] == 1, r
         assert p.data['cow_tfa_gambit_ids'] == []
 

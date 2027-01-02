@@ -19,13 +19,13 @@ def test_gambit_ko_bundle_and_runtime_tables():
     ko_path = OVERLAY / 'gl_cow_gambit_ko.json'
     assert ko_path.is_file()
     ko = json.loads(ko_path.read_text(encoding='utf-8'))
-    assert len(ko['names']) == 52
-    assert len(ko['explains']) == 52
+    assert len(ko['names']) == 53
+    assert len(ko['explains']) == 53
 
     cu._GAMBIT_CACHE = None
     tbl = cu._gambit_tables()
     mst_ids = sorted(tbl['mst'].keys(), key=int)
-    assert len(mst_ids) == 52
+    assert len(mst_ids) == 53
     for gid in mst_ids:
         name = tbl['names'].get(f'MST_GAMBIT_NAME_{gid}', '')
         exp = tbl['explains'].get(f'MST_GAMBIT_EXPLAIN_{gid}', '')
@@ -61,9 +61,9 @@ def test_gambit_tables_ignores_malformed_ko_json(tmp_path, monkeypatch):
     monkeypatch.setattr(cu.os.path, 'join', fake_join)
     cu._GAMBIT_CACHE = None
     tbl = cu._gambit_tables()
-    assert len(tbl['mst']) == 52
+    assert len(tbl['mst']) == 53
     bad_json.write_text('\ufeff{"names": [], "explains": "bad"}', encoding='utf-8')
     cu._GAMBIT_CACHE = None
     tbl2 = cu._gambit_tables()
-    assert len(tbl2['mst']) == 52
+    assert len(tbl2['mst']) == 53
     cu._GAMBIT_CACHE = None

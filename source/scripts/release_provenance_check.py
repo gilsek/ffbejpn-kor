@@ -6,7 +6,9 @@ Stdlib only. Read-only against the release dir (git is only queried, never fetch
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import copy
+import hashlib
 import json
 import re
 import shutil
@@ -18,6 +20,10 @@ from pathlib import Path
 SHA256_RE = re.compile(r'^[0-9a-f]{64}$')
 MOJIBAKE_RE = re.compile(r'\ufffd|\?{4,}')
 DEFAULT_RELEASE_DIR = Path(r'D:\Release\ffbejpn-kor')
+GACHA_DATA_SCRIPT_RE = re.compile(
+    r'<script\b(?=[^>]*\bid\s*=\s*["\']gacha-data["\'])[^>]*>(.*?)</script\s*>',
+    re.S | re.I,
+)
 
 
 def _parse_build_versions(text: str) -> tuple[int, str] | None:
@@ -130,6 +136,195 @@ def _check_packs(latest: dict, errors: list[str]) -> None:
                 errors.append(f'packs[{i}].overlaps contains self-reference {ov!r}')
 
 
+def _format_ids(ids: list[str], limit: int = 20) -> str:
+    shown = ', '.join(ids[:limit])
+    if len(ids) > limit:
+        shown += f', ... (+{len(ids) - limit} more)'
+    return shown
+
+
+def _collect_banner_ids(banners: object, label: str, errors: list[str]) -> set[str] | None:
+    if not isinstance(banners, list) or not banners:
+        errors.append(f'{label}: banners must be a non-empty list')
+        return None
+    ids: list[str] = []
+    for i, banner in enumerate(banners):
+        if not isinstance(banner, dict):
+            errors.append(f'{label}: banners[{i}] must be an object')
+            continue
+        bid = banner.get('id')
+        if not isinstance(bid, str) or not bid.strip():
+            errors.append(f'{label}: banners[{i}].id must be a non-empty string')
+        elif bid != bid.strip():
+            errors.append(f'{label}: banners[{i}].id has leading/trailing whitespace: {bid!r}')
+        else:
+            ids.append(bid)
+    counts = Counter(ids)
+    dups = sorted(x for x, n in counts.items() if n > 1)
+    if dups:
+        errors.append(f'{label}: duplicate banner ids: {_format_ids(dups)}')
+    return set(ids)
+
+
+def _banner_map(banners: object) -> dict[str, dict]:
+    if not isinstance(banners, list):
+        return {}
+    out: dict[str, dict] = {}
+    for banner in banners:
+        if isinstance(banner, dict) and isinstance(banner.get('id'), str):
+            out[banner['id']] = banner
+    return out
+
+
+def _sha256_lf_bytes(data: bytes) -> str:
+    return hashlib.sha256(data.replace(b'\r\n', b'\n')).hexdigest()
+
+
+def _sha256_file(path: Path) -> str:
+    return _sha256_lf_bytes(path.read_bytes())
+
+
+def check_gacha_page(gacha_authored: Path, gacha_html: Path, gacha_banners_dir: Path) -> list[str]:
+    """Verify gacha-table.html and docs/banners exactly match authored gacha banner ids."""
+    gacha_authored = Path(gacha_authored)
+    gacha_html = Path(gacha_html)
+    gacha_banners_dir = Path(gacha_banners_dir)
+    errors: list[str] = []
+
+    authored: object = None
+    authored_sha256: str | None = None
+    if not gacha_authored.is_file():
+        errors.append(f'gacha_authored.json not found: {gacha_authored}')
+    else:
+        try:
+            authored_sha256 = _sha256_file(gacha_authored)
+            authored = json.loads(gacha_authored.read_text(encoding='utf-8'))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f'gacha_authored.json parse error: {exc}')
+    expected_ids: set[str] | None = None
+    authored_banners: dict[str, dict] = {}
+    if isinstance(authored, dict):
+        expected_ids = _collect_banner_ids(authored.get('banners'), 'gacha_authored.json', errors)
+        authored_banners = _banner_map(authored.get('banners'))
+    elif authored is not None:
+        errors.append('gacha_authored.json root must be an object')
+
+    html_ids: set[str] | None = None
+    html_banners: dict[str, dict] = {}
+    if not gacha_html.is_file():
+        errors.append(f'gacha-table.html not found: {gacha_html}')
+    else:
+        html_text = gacha_html.read_text(encoding='utf-8', errors='replace')
+        m = GACHA_DATA_SCRIPT_RE.search(html_text)
+        if not m:
+            errors.append('gacha-table.html: <script id="gacha-data"> JSON block not found')
+        else:
+            payload: object = None
+            try:
+                payload = json.loads(m.group(1))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f'gacha-table.html: gacha-data JSON parse error: {exc}')
+            if isinstance(payload, dict):
+                banners = payload.get('banners')
+                html_ids = _collect_banner_ids(banners, 'gacha-table.html', errors)
+                html_banners = _banner_map(banners)
+                if 'banner_count' in payload:
+                    bc = payload.get('banner_count')
+                    if isinstance(bc, bool) or not isinstance(bc, int) or (
+                        isinstance(banners, list) and bc != len(banners)
+                    ) or not isinstance(banners, list):
+                        errors.append(
+                            f'gacha-table.html: banner_count={bc!r} '
+                            f'!= len(banners) {len(banners) if isinstance(banners, list) else "n/a"}'
+                        )
+                elif isinstance(banners, list):
+                    errors.append(
+                        f"gacha-table.html: banner_count={payload.get('banner_count')!r} "
+                        f'!= len(banners) {len(banners)}'
+                    )
+                if authored_sha256 is not None:
+                    if 'authored_sha256' not in payload:
+                        errors.append('gacha-table.html: missing authored_sha256 in gacha-data payload')
+                    else:
+                        declared = payload.get('authored_sha256')
+                        if not isinstance(declared, str) or declared != authored_sha256:
+                            errors.append(
+                                'gacha-table.html: authored_sha256=' + repr(declared)
+                                + f' != sha256(gacha_authored.json) {authored_sha256}'
+                            )
+            elif payload is not None:
+                errors.append('gacha-table.html: gacha-data root must be an object')
+
+    if expected_ids is not None and html_ids is not None and expected_ids != html_ids:
+        missing = sorted(expected_ids - html_ids)
+        stale = sorted(html_ids - expected_ids)
+        if missing:
+            errors.append(f'gacha-table.html: missing {len(missing)} authored banner id(s): {_format_ids(missing)}')
+        if stale:
+            errors.append(f'gacha-table.html: stale {len(stale)} banner id(s) not in authored: {_format_ids(stale)}')
+
+    for bid in sorted(set(authored_banners) & set(html_banners)):
+        ab = authored_banners[bid]
+        hb = html_banners[bid]
+        if 'name' in ab and 'name' in hb and ab.get('name') != hb.get('name'):
+            errors.append(
+                f'gacha-table.html: banner {bid} name={hb.get("name")!r} '
+                f'!= authored name={ab.get("name")!r}'
+            )
+
+    if html_ids is not None:
+        for bid in sorted(html_banners):
+            pid = html_banners[bid].get('parent_id')
+            if pid is not None:
+                if pid not in html_ids:
+                    errors.append(
+                        f'gacha-table.html: banner {bid} parent_id={pid!r} references unknown banner id'
+                    )
+                elif pid == bid:
+                    errors.append(f'gacha-table.html: banner {bid} parent_id self-reference')
+                elif html_banners[pid].get('tier', 1) != 1:
+                    errors.append(
+                        f'gacha-table.html: banner {bid} parent_id={pid!r} references non-tier1 banner'
+                    )
+
+    if not gacha_banners_dir.is_dir():
+        errors.append(f'gacha banners dir not found: {gacha_banners_dir}')
+    else:
+        webp_ids: set[str] = set()
+        for p in sorted(gacha_banners_dir.glob('*.webp')):
+            if p.stat().st_size == 0:
+                errors.append(f'gacha banner webp is empty (0 bytes): {p.name}')
+            webp_ids.add(p.stem)
+        if expected_ids is not None and expected_ids != webp_ids:
+            missing = sorted(expected_ids - webp_ids)
+            stale = sorted(webp_ids - expected_ids)
+            if missing:
+                errors.append(f'gacha banners dir: missing {len(missing)} .webp file(s): {_format_ids(missing)}')
+            if stale:
+                errors.append(f'gacha banners dir: stale .webp file(s) not in authored: {_format_ids(stale)}')
+
+    skills_js = gacha_html.parent / 'gacha-skills.js'
+    if not skills_js.is_file():
+        errors.append(f'gacha-skills.js not found: {skills_js}')
+    elif skills_js.stat().st_size == 0:
+        errors.append(f'gacha-skills.js is empty (0 bytes): {skills_js}')
+    else:
+        try:
+            skills_text = skills_js.read_text(encoding='utf-8', errors='replace')
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f'gacha-skills.js read error: {exc}')
+        else:
+            stripped = skills_text.strip()
+            if not stripped:
+                errors.append(f'gacha-skills.js is empty (whitespace only): {skills_js}')
+            elif not stripped.startswith('window.GACHA_SKILLS='):
+                errors.append(
+                    f'gacha-skills.js does not start with window.GACHA_SKILLS=: {skills_js}'
+                )
+
+    return errors
+
+
 def _run_git(release_dir: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ['git', '-C', str(release_dir), *args],
@@ -143,12 +338,27 @@ def check_provenance(
     latest_path: Path | None = None,
     altstore_path: Path | None = None,
     tag: str | None = None,
+    gacha_authored: Path | None = None,
+    gacha_html: Path | None = None,
+    gacha_banners_dir: Path | None = None,
+    skip_gacha: bool = False,
 ) -> list[str]:
     release_dir = Path(release_dir)
     source_build = Path(source_build) if source_build else release_dir / 'source' / 'build' / 'jp_offline_build.py'
     latest_path = Path(latest_path) if latest_path else release_dir / 'data' / 'latest.json'
     altstore_path = Path(altstore_path) if altstore_path else release_dir / 'data' / 'altstore-source.json'
     errors: list[str] = []
+
+    gacha_authored = (
+        Path(gacha_authored) if gacha_authored
+        else release_dir / 'source' / 'build' / 'engine_overlay' / 'gacha_authored.json'
+    )
+    if not skip_gacha:
+        gacha_html = Path(gacha_html) if gacha_html else release_dir / 'docs' / 'gacha-table.html'
+        gacha_banners_dir = (
+            Path(gacha_banners_dir) if gacha_banners_dir else release_dir / 'docs' / 'banners'
+        )
+        errors.extend(check_gacha_page(Path(gacha_authored), gacha_html, gacha_banners_dir))
 
     parsed = _load_build_versions(source_build, errors, 'source/build/jp_offline_build.py')
     if parsed is None:
@@ -262,6 +472,24 @@ def check_provenance(
                         f'tag {tag} provenance mismatch: tag has (code={tag_parsed[0]}, name={tag_parsed[1]!r}) '
                         f'!= current source (code={code}, name={name!r})'
                     )
+            if not skip_gacha and gacha_authored.is_file():
+                tag_gacha = _run_git(
+                    release_dir, 'show',
+                    f'{commit_sha}:source/build/engine_overlay/gacha_authored.json',
+                )
+                if tag_gacha.returncode != 0:
+                    errors.append(
+                        f'git show {commit_sha}:source/build/engine_overlay/gacha_authored.json failed: '
+                        f'{(tag_gacha.stderr or "").strip()[:200]}'
+                    )
+                else:
+                    tag_sha = _sha256_lf_bytes(tag_gacha.stdout.encode('utf-8'))
+                    cur_sha = _sha256_file(gacha_authored)
+                    if tag_sha != cur_sha:
+                        errors.append(
+                            f'tag {tag} gacha_authored.json mismatch: tag sha256={tag_sha} '
+                            f'!= current {cur_sha}'
+                        )
         for label in ('app', 'iosApp'):
             entry = latest.get(label) if isinstance(latest.get(label), dict) else {}
             url = str(entry.get('url') or '')
@@ -315,10 +543,54 @@ def _fixture_docs(code: int = 268, name: str = '0.2.9.1') -> tuple[dict, dict]:
     return latest, alt
 
 
+def _fixture_banner(bid: str) -> dict:
+    return {'id': bid, 'name': f'배너 {bid}'}
+
+
+def _gacha_html(ids: list[str], banner_count: object = None,
+                script_attrs: str = 'id="gacha-data" type="application/json"',
+                authored_sha256: str | None = None,
+                banners: list | None = None) -> str:
+    payload = {
+        'banner_count': len(ids) if banner_count is None else banner_count,
+        'banners': banners if banners is not None else [_fixture_banner(bid) for bid in ids],
+    }
+    if authored_sha256 is not None:
+        payload['authored_sha256'] = authored_sha256
+    return (
+        '<!doctype html><html><body><table id="gacha-table"></table>'
+        f'<script {script_attrs}>{json.dumps(payload, ensure_ascii=False)}</script>'
+        '</body></html>\n'
+    )
+
+
+def _write_gacha_fixture(root: Path, ids: list[str] | None = None) -> None:
+    ids = list(ids if ids is not None else ['99100001', '99100002'])
+    overlay = root / 'source' / 'build' / 'engine_overlay'
+    overlay.mkdir(parents=True, exist_ok=True)
+    authored_path = overlay / 'gacha_authored.json'
+    authored_path.write_text(
+        json.dumps({'banners': [_fixture_banner(bid) for bid in ids]}, ensure_ascii=False), encoding='utf-8',
+    )
+    docs = root / 'docs'
+    banners = docs / 'banners'
+    banners.mkdir(parents=True, exist_ok=True)
+    (docs / 'gacha-table.html').write_text(
+        _gacha_html(ids, authored_sha256=_sha256_file(authored_path)), encoding='utf-8',
+    )
+    (docs / 'gacha-skills.js').write_text('window.GACHA_SKILLS={};\n', encoding='utf-8')
+    for bid in ids:
+        (banners / f'{bid}.webp').write_bytes(b'RIFF-fixture-webp')
+
+
 def _write_fixture(root: Path, code: int, name: str, latest: dict, alt: dict, tag: str | None,
-                   tag_code: int | None = None, prefix_comment: bool = False) -> None:
+                   tag_code: int | None = None, prefix_comment: bool = False,
+                   gacha_mutate=None, post_tag_mutate=None) -> None:
     (root / 'source' / 'build').mkdir(parents=True, exist_ok=True)
     (root / 'data').mkdir(parents=True, exist_ok=True)
+    _write_gacha_fixture(root)
+    if gacha_mutate:
+        gacha_mutate(root)
     build = root / 'source' / 'build' / 'jp_offline_build.py'
 
     def write_build(c: int) -> None:
@@ -340,17 +612,19 @@ def _write_fixture(root: Path, code: int, name: str, latest: dict, alt: dict, ta
     _git_ok(root, 'commit', '-q', '-m', 'release')
     if tag and (tag_code is None or tag_code == code):
         _git_ok(root, 'tag', tag)
+    if post_tag_mutate:
+        post_tag_mutate(root)
 
 
 def run_self_check() -> list[str]:
     failures: list[str] = []
-    cases: list[tuple[str, bool, int, dict, dict, str | None, int | None, bool]] = []
+    cases: list[tuple] = []
 
-    def add(label: str, expect_pass: bool, mutate=None, tag_code: int | None = None, tag: str | None = 'v0.2.9.1', prefix_comment: bool = False):
+    def add(label: str, expect_pass: bool, mutate=None, tag_code: int | None = None, tag: str | None = 'v0.2.9.1', prefix_comment: bool = False, gacha_mutate=None, post_tag_mutate=None):
         latest, alt = _fixture_docs()
         if mutate:
             mutate(latest, alt)
-        cases.append((label, expect_pass, 268, latest, alt, tag, tag_code, prefix_comment))
+        cases.append((label, expect_pass, 268, latest, alt, tag, tag_code, prefix_comment, gacha_mutate, post_tag_mutate))
 
     add('normal-matching-tag', True)
     add('source-version-mismatch', False,
@@ -380,11 +654,101 @@ def run_self_check() -> list[str]:
     add('mojibake-apps0-localizedDescription', False,
         lambda l, a: a['apps'][0].update(localizedDescription='broken\ufffdtext'))
 
+    def _gacha_html_rewrite(root: Path, *, ids=None, count=None, attrs=None,
+                            banners=None, authored_sha256='auto'):
+        docs = root / 'docs'
+        cur_ids = ids if ids is not None else ['99100001', '99100002']
+        if authored_sha256 == 'auto':
+            authored_path = root / 'source' / 'build' / 'engine_overlay' / 'gacha_authored.json'
+            authored_sha256 = _sha256_file(authored_path) if authored_path.is_file() else None
+        (docs / 'gacha-table.html').write_text(
+            _gacha_html(cur_ids, banner_count=count,
+                        script_attrs=attrs or 'id="gacha-data" type="application/json"',
+                        authored_sha256=authored_sha256, banners=banners),
+            encoding='utf-8',
+        )
+
+    def _gacha_consistent_rewrite(root: Path, *, name: str | None = None, parent_id=None):
+        overlay = root / 'source' / 'build' / 'engine_overlay'
+        authored_path = overlay / 'gacha_authored.json'
+        authored = json.loads(authored_path.read_text(encoding='utf-8'))
+        for b in authored['banners']:
+            if name is not None:
+                b['name'] = name
+        if parent_id is not None:
+            authored['banners'][0]['parent_id'] = parent_id
+        authored_path.write_text(json.dumps(authored, ensure_ascii=False), encoding='utf-8')
+        html_banners = copy.deepcopy(authored['banners'])
+        _gacha_html_rewrite(root, ids=[b['id'] for b in authored['banners']], banners=html_banners)
+
+    def _skills_write(root: Path, text: str):
+        (root / 'docs' / 'gacha-skills.js').write_text(text, encoding='utf-8')
+
+    add('gacha-normal-match', True)
+    add('gacha-script-attrs-reordered', True,
+        gacha_mutate=lambda r: _gacha_html_rewrite(
+            r, attrs='type="application/json" data-x="1" id="gacha-data"'))
+    add('gacha-html-missing-banner', False,
+        gacha_mutate=lambda r: _gacha_html_rewrite(r, ids=['99100001'], count=1))
+    add('gacha-html-stale-banner', False,
+        gacha_mutate=lambda r: _gacha_html_rewrite(r, ids=['99100001', '99100002', '99210014'], count=3))
+    add('gacha-html-banner-count-mismatch', False,
+        gacha_mutate=lambda r: _gacha_html_rewrite(r, ids=['99100001', '99100002'], count=1))
+    add('gacha-html-missing-script-block', False,
+        gacha_mutate=lambda r: (r / 'docs' / 'gacha-table.html').write_text('<html></html>', encoding='utf-8'))
+    add('gacha-html-missing-file', False,
+        gacha_mutate=lambda r: (r / 'docs' / 'gacha-table.html').unlink())
+    add('gacha-webp-missing', False,
+        gacha_mutate=lambda r: (r / 'docs' / 'banners' / '99100002.webp').unlink())
+    add('gacha-webp-stale', False,
+        gacha_mutate=lambda r: (r / 'docs' / 'banners' / '99210014.webp').write_bytes(b'RIFF-stale'))
+    add('gacha-webp-zero-bytes', False,
+        gacha_mutate=lambda r: (r / 'docs' / 'banners' / '99100001.webp').write_bytes(b''))
+    add('gacha-skills-js-missing', False,
+        gacha_mutate=lambda r: (r / 'docs' / 'gacha-skills.js').unlink())
+    add('gacha-skills-js-empty', False,
+        gacha_mutate=lambda r: (r / 'docs' / 'gacha-skills.js').write_bytes(b''))
+    add('gacha-authored-duplicate-id', False,
+        gacha_mutate=lambda r: (r / 'source' / 'build' / 'engine_overlay' / 'gacha_authored.json').write_text(
+            json.dumps({'banners': [{'id': '99100001'}, {'id': '99100001'}]}), encoding='utf-8'))
+    add('gacha-authored-sha256-mismatch', False,
+        gacha_mutate=lambda r: _gacha_html_rewrite(r, authored_sha256='0' * 64))
+    add('gacha-authored-sha256-missing', False,
+        gacha_mutate=lambda r: _gacha_html_rewrite(r, authored_sha256=None))
+    add('gacha-skills-js-whitespace-only', False,
+        gacha_mutate=lambda r: _skills_write(r, '  \n\t\n'))
+    add('gacha-skills-js-missing-prefix', False,
+        gacha_mutate=lambda r: _skills_write(r, '// no global assignment\nconst x = {};\n'))
+    add('gacha-banner-count-bool-true', False,
+        gacha_mutate=lambda r: _gacha_html_rewrite(r, count=True))
+    add('gacha-parent-id-unknown', False,
+        gacha_mutate=lambda r: _gacha_consistent_rewrite(r, parent_id='99999999'))
+    add('gacha-parent-id-self', False,
+        gacha_mutate=lambda r: _gacha_consistent_rewrite(r, parent_id='99100001'))
+    add('gacha-parent-id-non-tier1', False,
+        gacha_mutate=lambda r: _gacha_html_rewrite(r, banners=[
+            {'id': '99100001', 'name': '배너 99100001', 'tier': 2},
+            {'id': '99100002', 'name': '배너 99100002', 'parent_id': '99100001'},
+        ]))
+    add('gacha-parent-id-valid', True,
+        gacha_mutate=lambda r: _gacha_consistent_rewrite(r, parent_id='99100002'))
+    add('gacha-html-name-mismatch', False,
+        gacha_mutate=lambda r: _gacha_html_rewrite(
+            r, banners=[{'id': '99100001', 'name': '다른 이름'}, {'id': '99100002', 'name': '배너 99100002'}]))
+    add('gacha-banner-id-whitespace', False,
+        gacha_mutate=lambda r: _gacha_html_rewrite(
+            r, ids=[' 99100001', '99100002'],
+            banners=[{'id': ' 99100001', 'name': '배너 99100001'}, {'id': '99100002', 'name': '배너 99100002'}]))
+    add('gacha-tag-commit-mismatch', False,
+        post_tag_mutate=lambda r: _gacha_consistent_rewrite(r, name='태그 이후 변경'))
+
     with tempfile.TemporaryDirectory() as tmp:
-        for label, expect_pass, code, latest, alt, tag, tag_code, prefix_comment in cases:
+        for label, expect_pass, code, latest, alt, tag, tag_code, prefix_comment, gacha_mutate, post_tag_mutate in cases:
             root = Path(tmp) / label
             try:
-                _write_fixture(root, code, '0.2.9.1', copy.deepcopy(latest), copy.deepcopy(alt), tag, tag_code, prefix_comment=prefix_comment)
+                _write_fixture(root, code, '0.2.9.1', copy.deepcopy(latest), copy.deepcopy(alt), tag, tag_code,
+                               prefix_comment=prefix_comment, gacha_mutate=gacha_mutate,
+                               post_tag_mutate=post_tag_mutate)
                 errs = check_provenance(root, tag=tag)
             except Exception as exc:  # noqa: BLE001
                 failures.append(f'{label}: exception {exc}')
@@ -403,6 +767,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--latest', default=None)
     parser.add_argument('--altstore', default=None)
     parser.add_argument('--tag', default=None)
+    parser.add_argument('--gacha-authored', default=None)
+    parser.add_argument('--gacha-html', default=None)
+    parser.add_argument('--gacha-banners-dir', default=None)
+    parser.add_argument('--skip-gacha', action='store_true')
     parser.add_argument('--self-check', action='store_true')
     args = parser.parse_args(argv)
 
@@ -422,6 +790,10 @@ def main(argv: list[str] | None = None) -> int:
         latest_path=Path(args.latest) if args.latest else None,
         altstore_path=Path(args.altstore) if args.altstore else None,
         tag=args.tag,
+        gacha_authored=Path(args.gacha_authored) if args.gacha_authored else None,
+        gacha_html=Path(args.gacha_html) if args.gacha_html else None,
+        gacha_banners_dir=Path(args.gacha_banners_dir) if args.gacha_banners_dir else None,
+        skip_gacha=args.skip_gacha,
     )
     if errors:
         print('[FAIL] release provenance check failed:')

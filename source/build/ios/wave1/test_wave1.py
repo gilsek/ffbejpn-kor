@@ -22,7 +22,7 @@ def row(seq, us, req, name, a=0, b=0, c=0, session='10-3'):
 
 class ReportTest(unittest.TestCase):
     def test_cancellation_is_not_success(self):
-        trace = [row(1, 0, 0, 'boot', 270, 0, 2), row(2, 50, 1, 'forward', 15_000_000),
+        trace = [row(1, 0, 0, 'boot', 271, 0, 2), row(2, 50, 1, 'forward', 15_000_000),
                  row(3, 100, 1, 'lock_wait'), row(4, 13_000_100, 1, 'lock_acquired'),
                  row(5, 15_000_050, 1, 'stop'), row(6, 15_450_000, 1, 'result', 200, 100, 1)]
         result = analyze.summarize(analyze.parse(trace)[0])
@@ -43,7 +43,7 @@ class ReportTest(unittest.TestCase):
                 analyze.parse(invalid)
 
     def test_post_delivery_stop_and_time_bases(self):
-        points = [(10, 0, 'boot', 270, 0, 2), (20, 0, 'current', 25), (30, 0, 'py_ready'),
+        points = [(10, 0, 'boot', 271, 0, 2), (20, 0, 'current', 25), (30, 0, 'py_ready'),
                   (40, 1, 'forward'), (50, 1, 'response', 200), (60, 1, 'delivered'),
                   (61, 1, 'stop'), (69, 0, 'title_touch'), (70, 0, 'title_frame'), (75, 0, 'title_touch'),
                   (80, 0, 'title_touch')]

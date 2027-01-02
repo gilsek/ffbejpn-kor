@@ -4,7 +4,7 @@ import hashlib
 import shutil
 import tempfile
 import instrument
-from pins270 import W7_PINS
+from pins271 import W7_PINS
 
 HERE = Path(__file__).resolve().parent
 
@@ -353,7 +353,7 @@ def prepare(src, engine, **options):
     fast_index = engine / 'jp_fast_index.py'
     digest = hashlib.sha256(fast_index.read_text(encoding='utf-8').encode('utf-8')).hexdigest()
     if digest != W7_PINS['jp_fast_index.py']:
-        raise ValueError('Unexpected 270 jp_fast_index.py hash')
+        raise ValueError('Unexpected 271 jp_fast_index.py hash')
     for name in ('ios_wave7.h', 'ios_wave7.mm', 'ios_wave7_cbc.inc'):
         shutil.copyfile(HERE/name, src/name)
     for path in (HERE/'shared').iterdir():

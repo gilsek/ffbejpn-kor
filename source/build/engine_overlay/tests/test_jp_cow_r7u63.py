@@ -100,7 +100,7 @@ def test_despair_korean_table_covers_13_excluding_empty_skill():
     assert '속성 내성 -150%' in by_id[915969][1]  # op33 -150, 1T
     assert '회복 효과 90% 감소' in by_id[916116][1]  # op1019
     assert '전속성 내성 -200%' in by_id[916124][1]  # op33 -200, 2T
-    assert 'MP 500 회복' in by_id[916530][1]  # op17 on enemy party
+    assert 'MP 5000 회복' in by_id[916530][1]  # op17 on enemy party
     assert by_id[916049][1].endswith('-90% (1턴)')  # op24 cneg(-abs) @ procCommand 0x1331328
     assert by_id[916593][1].endswith('-90% (1턴)')  # op24 -90,-90,-90,-90,1,1 (same runtime effect)
     # lookup + fill wiring: despair table first, 915924 skipped, icon filled

@@ -45,8 +45,8 @@ class Device:
 
     def installation(self):
         apps = self.ctl('info apps', '--bundle-id', BUNDLE)['apps']
-        if len(apps) != 1 or apps[0]['bundleIdentifier'] != BUNDLE or str(apps[0]['bundleVersion']) != '270':
-            raise RuntimeError('expected one installed 270 probe')
+        if len(apps) != 1 or apps[0]['bundleIdentifier'] != BUNDLE or str(apps[0]['bundleVersion']) != '271':
+            raise RuntimeError('expected one installed 271 probe')
         url = unquote(urlparse(apps[0]['url']).path).rstrip('/')
         if not url.endswith('/FF EXVIUS.app'):
             raise RuntimeError('unexpected app path')

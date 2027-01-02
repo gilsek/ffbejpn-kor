@@ -391,22 +391,90 @@ static inline void morale_hud_buff_arrow_x(float *left_x, float *right_x) {
   if (right_x) *right_x = 616.0f;
 }
 
+// Pick one alive slot (0..max_slots-1) using seed; returns -1 if none alive.
+static inline int morale_pick_single_target_slot(const uint8_t *alive_mask, int max_slots, uint32_t seed) {
+  int alive_slots[16];
+  int n = 0;
+  int i;
+  if (!alive_mask || max_slots <= 0) return -1;
+  if (max_slots > 16) max_slots = 16;
+  for (i = 0; i < max_slots; i++) {
+    if (alive_mask[i]) alive_slots[n++] = i;
+  }
+  if (n == 0) return -1;
+  seed ^= seed >> 16;
+  seed *= 0x7feb352du;
+  seed ^= seed >> 15;
+  return alive_slots[seed % (uint32_t)n];
+}
+
+// Keep tu as caster for JP procCommand compatibility; only op10 (MP drain) needs the real caster.
+static inline void *morale_resolve_step_caster(int16_t op, void *caster, void *tu) {
+  if (op == 10) return caster ? caster : tu;
+  return tu;
+}
+
+// Strip a trailing incomplete UTF-8 sequence if snprintf truncated inside a multibyte char.
+static inline void morale_utf8_trim_incomplete(char *out, size_t cap) {
+  size_t len;
+  size_t i;
+  if (!out || cap == 0) return;
+  out[cap - 1] = '\0';
+  len = 0;
+  while (len < cap - 1 && out[len] != '\0') len++;
+  if (len == 0) return;
+  i = len;
+  while (i > 0 && ((uint8_t)out[i - 1] & 0xC0u) == 0x80u) i--;
+  if (i == 0) {
+    out[0] = '\0';
+    return;
+  }
+  {
+    uint8_t lead = (uint8_t)out[i - 1];
+    size_t expected = 1;
+    if ((lead & 0x80u) == 0x00u) expected = 1;
+    else if ((lead & 0xE0u) == 0xC0u) expected = 2;
+    else if ((lead & 0xF0u) == 0xE0u) expected = 3;
+    else if ((lead & 0xF8u) == 0xF0u) expected = 4;
+    else {
+      out[i - 1] = '\0';
+      return;
+    }
+    if ((len - (i - 1)) < expected) out[i - 1] = '\0';
+  }
+}
+
 // Popup card status line. Returns 0 ready, 1 cooldown, 2 morale insufficient.
 // Never emits the old "남은 턴 0" placeholder.
 static inline int morale_popup_card_status(int is_ally, int threshold_met, int cd, int req_pct, char *out, size_t cap) {
-  if (!out || cap == 0) return 0;
   if (cd > 0) {
-    snprintf(out, cap, "쿨 %d턴", cd);
+    if (out && cap > 0) {
+      if (!threshold_met) {
+        if (is_ally)
+          snprintf(out, cap, "쿨 %d턴 · 사기 %d%%", cd, req_pct);
+        else
+          snprintf(out, cap, "쿨 %d턴 · 적 사기 %d%%", cd, req_pct);
+      } else {
+        snprintf(out, cap, "쿨 %d턴", cd);
+      }
+      morale_utf8_trim_incomplete(out, cap);
+    }
     return 1;
   }
   if (!threshold_met) {
-    if (is_ally)
-      snprintf(out, cap, "사기 %d%% 필요", req_pct);
-    else
-      snprintf(out, cap, "적 사기 %d%%", req_pct);
+    if (out && cap > 0) {
+      if (is_ally)
+        snprintf(out, cap, "사기 %d%% 필요", req_pct);
+      else
+        snprintf(out, cap, "적 사기 %d%%", req_pct);
+      morale_utf8_trim_incomplete(out, cap);
+    }
     return 2;
   }
-  snprintf(out, cap, "%s", is_ally ? "사용 가능" : "발동 대기");
+  if (out && cap > 0) {
+    snprintf(out, cap, "%s", is_ally ? "사용 가능" : "발동 대기");
+    morale_utf8_trim_incomplete(out, cap);
+  }
   return 0;
 }
 
@@ -1887,11 +1955,23 @@ static inline int morale_stat_gain_add(int cur, int delta) {
 
 // Saturating (v * permille) / 1000 with a 128-bit intermediate (no i64 overflow).
 static inline int64_t morale_scale_permille_i64(int64_t v, int permille) {
-  __int128 scaled;
   if (v <= 0 || permille <= 0) return 0;
-  scaled = ((__int128)v * (__int128)permille) / 1000;
-  if (scaled > (__int128)INT64_MAX) return INT64_MAX;
-  return (int64_t)scaled;
+#if defined(__SIZEOF_INT128__)
+  {
+    __int128 scaled = ((__int128)v * (__int128)permille) / 1000;
+    if (scaled > (__int128)INT64_MAX) return INT64_MAX;
+    return (int64_t)scaled;
+  }
+#else
+  {
+    uint64_t q = (uint64_t)v / 1000u;
+    uint64_t r = (uint64_t)v % 1000u;
+    uint64_t p = (uint64_t)permille;
+    uint64_t r_part = (r * p) / 1000u;
+    if (q > ((uint64_t)INT64_MAX - r_part) / p) return INT64_MAX;
+    return (int64_t)(q * p + r_part);
+  }
+#endif
 }
 
 // ---- DC118366-2: HP-heal morale charge (per-unit once per turn, turn total cap) ----

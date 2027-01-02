@@ -1836,6 +1836,166 @@ int main(void) {
     check_int("another S31 reset clears state", (morale_another_reset(&a), a.active), 0);
   }
 
+  /* CoW #2-A / #3-A / #3-B / #3-C regression tests */
+  {
+    /* (a) S09 8004 solo + S09 tier-5 full options: 50% HP lock -> same-turn block -> turn advance unlock -> HP 0 */
+    static const int32_t s09_solo[] = {8004};
+    static const int32_t s09_full[] = {1000, 1004, 2004, 1001, 1010, 1005, 8004, 2005};
+    morale_gambit_state gs;
+    int fake_boss_a = 1, fake_boss_b = 2, fake_boss_c = 3;
+    int64_t d;
+
+    morale_gambit_init(&gs, s09_solo, 1);
+    d = morale_gambit_clamp_enemy_dmg(&gs, &fake_boss_a, 100000, 100000, 999999);
+    check_int("S09 solo 50% lock overkill clamp", (int)d, 50000);
+    d = morale_gambit_clamp_enemy_dmg(&gs, &fake_boss_a, 50000, 100000, 40000);
+    check_int("S09 solo same-turn follow-up blocked", (int)d, 0);
+    morale_gambit_on_turn_advance(&gs);
+    d = morale_gambit_clamp_enemy_dmg(&gs, &fake_boss_a, 50000, 100000, 50000);
+    check_int("S09 solo next-turn break to HP 0", (int)d, 50000);
+
+    morale_gambit_init(&gs, s09_full, 8);
+    d = morale_gambit_clamp_enemy_dmg(&gs, &fake_boss_a, 100000, 100000, 80000);
+    check_int("S09 full 50% lock overkill clamp", (int)d, 50000);
+    d = morale_gambit_clamp_enemy_dmg(&gs, &fake_boss_a, 50000, 100000, 50000);
+    check_int("S09 full same-turn blocked", (int)d, 0);
+    morale_gambit_on_turn_advance(&gs);
+    d = morale_gambit_clamp_enemy_dmg(&gs, &fake_boss_a, 50000, 100000, 50000);
+    check_int("S09 full next-turn break to HP 0", (int)d, 50000);
+
+    /* boundary: exactly 50% and below 50% */
+    morale_gambit_init(&gs, s09_solo, 1);
+    d = morale_gambit_clamp_enemy_dmg(&gs, &fake_boss_b, 50000, 100000, 10000);
+    check_int("S09 exact 50% guarantees 1-turn lock", (int)d, 0);
+    morale_gambit_on_turn_advance(&gs);
+    d = morale_gambit_clamp_enemy_dmg(&gs, &fake_boss_b, 50000, 100000, 50000);
+    check_int("S09 exact 50% unlocks next turn", (int)d, 50000);
+
+    morale_gambit_init(&gs, s09_solo, 1);
+    d = morale_gambit_clamp_enemy_dmg(&gs, &fake_boss_c, 40000, 100000, 40000);
+    check_int("S09 below 50% guarantees 1-turn lock", (int)d, 0);
+    morale_gambit_on_turn_advance(&gs);
+    d = morale_gambit_clamp_enemy_dmg(&gs, &fake_boss_c, 40000, 100000, 40000);
+    check_int("S09 below 50% unlocks next turn", (int)d, 40000);
+  }
+
+  {
+    /* (b) 915927 ST gl_target_type==1 + morale_pick_single_target_slot + AoE != 1 */
+    const morale_action_skill *sk927 = morale_action_skill_lookup(915927);
+    const morale_action_skill *sk926 = morale_action_skill_lookup(915926);
+    uint8_t mask_some[6] = {0, 1, 0, 1, 0, 1};
+    uint8_t mask_none[6] = {0, 0, 0, 0, 0, 0};
+    int seen[6] = {0, 0, 0, 0, 0, 0};
+    uint32_t s;
+    check_int("915927 exists", sk927 != NULL, 1);
+    if (sk927) check_int("915927 gl_target_type is 1 (ST)", kMoraleSkillSteps[sk927->step_off].gl_target_type, 1);
+    check_int("915926 exists", sk926 != NULL, 1);
+    if (sk926) check_int("915926 AoE gl_target_type != 1", kMoraleSkillSteps[sk926->step_off].gl_target_type != 1, 1);
+    check_int("pick ST all dead -> -1", morale_pick_single_target_slot(mask_none, 6, 0), -1);
+    check_int("pick ST null -> -1", morale_pick_single_target_slot(NULL, 6, 0), -1);
+    for (s = 0; s < 12; s++) {
+      int idx = morale_pick_single_target_slot(mask_some, 6, s);
+      check_int("pick ST never dead slot", (idx >= 0 && idx < 6 && mask_some[idx] == 1), 1);
+      if (idx >= 0 && idx < 6) seen[idx]++;
+    }
+    check_int("pick ST spreads across alive slots", (seen[1] > 0 && seen[3] > 0 && seen[5] > 0), 1);
+    check_int("pick ST dead slots 0 hits", seen[0] + seen[2] + seen[4], 0);
+  }
+
+  {
+    /* (c) 916530 MP 5000 text and step param */
+    const morale_will_text *t530 = morale_despair_text_lookup(916530);
+    const morale_action_skill *sk530 = morale_action_skill_lookup(916530);
+    check_int("916530 text exists", t530 != NULL, 1);
+    if (t530) {
+      check_int("916530 text has 5000", strstr(t530->desc_ko, "5000") != NULL, 1);
+      check_int("916530 text no 'MP 500 '", strstr(t530->desc_ko, "MP 500 ") == NULL, 1);
+    }
+    check_int("916530 skill exists", sk530 != NULL, 1);
+    if (sk530) check_int("916530 param is 5000", strcmp(kMoraleSkillSteps[sk530->step_off].params, "5000") == 0, 1);
+  }
+
+  {
+    /* (d) op10 caster resolution */
+    int boss = 1, target = 2;
+    check_int("op10 uses caster", morale_resolve_step_caster(10, &boss, &target) == &boss, 1);
+    check_int("op10 null caster falls back to tu", morale_resolve_step_caster(10, NULL, &target) == &target, 1);
+    check_int("op59 keeps tu", morale_resolve_step_caster(59, &boss, &target) == &target, 1);
+    check_int("op88 keeps tu", morale_resolve_step_caster(88, &boss, &target) == &target, 1);
+  }
+
+  {
+    /* (e) morale_popup_card_status combined cd+threshold + UTF-8 truncation boundary */
+    char buf[65];
+    static const size_t test_caps[] = {0, 1, 4, 8, 12, 16, 20, 24, 32, 64};
+    size_t ci;
+    int rc;
+
+    rc = morale_popup_card_status(0, 0, 3, 85, buf, sizeof(buf));
+    check_int("despair 85% cd+threshold rc=1", rc, 1);
+    check_int("despair 85% has cd and req", strstr(buf, "3") != NULL && strstr(buf, "85%") != NULL, 1);
+
+    rc = morale_popup_card_status(0, 0, 2, 140, buf, sizeof(buf));
+    check_int("despair 140% cd+threshold rc=1", rc, 1);
+    check_int("despair 140% has cd and req", strstr(buf, "2") != NULL && strstr(buf, "140%") != NULL, 1);
+
+    rc = morale_popup_card_status(1, 0, 4, 80, buf, sizeof(buf));
+    check_int("ally cd+threshold rc=1", rc, 1);
+    check_int("ally cd+threshold has cd and req", strstr(buf, "4") != NULL && strstr(buf, "80%") != NULL, 1);
+
+    rc = morale_popup_card_status(0, 1, 3, 85, buf, sizeof(buf));
+    check_int("despair cd only rc=1", rc, 1);
+    check_int("despair cd only no %", strchr(buf, '%') == NULL, 1);
+
+    rc = morale_popup_card_status(0, 0, 0, 85, buf, sizeof(buf));
+    check_int("despair threshold only rc=2", rc, 2);
+    rc = morale_popup_card_status(1, 1, 0, 50, buf, sizeof(buf));
+    check_int("ally ready rc=0", rc, 0);
+
+    check_int("status NULL out cd rc=1", morale_popup_card_status(1, 1, 2, 80, NULL, 32), 1);
+    check_int("status NULL out unmet rc=2", morale_popup_card_status(1, 0, 0, 80, NULL, 32), 2);
+    check_int("status NULL out ready rc=0", morale_popup_card_status(1, 1, 0, 80, NULL, 32), 0);
+    check_int("status cap=0 cd rc=1", morale_popup_card_status(0, 1, 2, 80, buf, 0), 1);
+    check_int("status cap=0 unmet rc=2", morale_popup_card_status(0, 0, 0, 80, buf, 0), 2);
+    check_int("status cap=0 ready rc=0", morale_popup_card_status(0, 1, 0, 80, buf, 0), 0);
+
+    for (ci = 0; ci < sizeof(test_caps) / sizeof(test_caps[0]); ci++) {
+      size_t cap = test_caps[ci];
+      size_t len, p;
+      int utf8_ok = 1;
+      memset(buf, 0x5A, sizeof(buf));
+      (void)morale_popup_card_status(0, 0, 3, 140, cap == 0 ? NULL : buf, cap);
+      if (cap == 0) continue;
+      check_int("utf8 cap sentinel intact", (uint8_t)buf[cap], 0x5A);
+      len = 0;
+      while (len < cap && buf[len] != '\0') len++;
+      check_int("utf8 cap nul-terminated", len < cap, 1);
+      p = 0;
+      while (p < len) {
+        uint8_t c = (uint8_t)buf[p];
+        if ((c & 0x80u) == 0x00u) {
+          p += 1;
+        } else if ((c & 0xE0u) == 0xC0u) {
+          if (p + 1 >= len || ((uint8_t)buf[p + 1] & 0xC0u) != 0x80u) { utf8_ok = 0; break; }
+          p += 2;
+        } else if ((c & 0xF0u) == 0xE0u) {
+          if (p + 2 >= len || ((uint8_t)buf[p + 1] & 0xC0u) != 0x80u ||
+              ((uint8_t)buf[p + 2] & 0xC0u) != 0x80u) { utf8_ok = 0; break; }
+          p += 3;
+        } else if ((c & 0xF8u) == 0xF0u) {
+          if (p + 3 >= len || ((uint8_t)buf[p + 1] & 0xC0u) != 0x80u ||
+              ((uint8_t)buf[p + 2] & 0xC0u) != 0x80u ||
+              ((uint8_t)buf[p + 3] & 0xC0u) != 0x80u) { utf8_ok = 0; break; }
+          p += 4;
+        } else {
+          utf8_ok = 0;
+          break;
+        }
+      }
+      check_int("utf8 cap valid utf8", utf8_ok, 1);
+    }
+  }
+
   if (g_fail == 0)
     printf("PASS: all morale logic / dispatch / CoW Phase 0+3+4+Fix3 checks (%d active + %d passive = %d GL opcodes)\n",
            active, passive, active + passive);

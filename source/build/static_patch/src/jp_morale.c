@@ -2379,11 +2379,14 @@ static void morale_show_banner(const char *utf8_msg) {
 // 4-field hit-frame p9 ("0:100:0:0"), and routes standard JP opcodes (< 200) directly to the original trampoline
 // while GL-only opcodes (e.g. 1019) execute via our hooked procCommand entry (which runs our handler then falls
 // through to JP's default epilogue).
-static void morale_exec_step_on_unit(const morale_skill_step *st, void *tu, int party_idx, const void *par_raw,
-                                     const void *safe_p9_raw) {
+static void morale_exec_step_on_unit(const morale_skill_step *st, void *caster, void *tu, int party_idx,
+                                     const void *par_raw, const void *safe_p9_raw) {
   morale_proc_cmd_fn fn = p_proc_command;
   void **exec_slot;
   void *saved_exec;
+  void **caster_exec_slot = NULL;
+  void *saved_caster_exec = NULL;
+  void *cmd_caster;
   int op;
   if (!st || !tu) return;
   op = (int)st->op;
@@ -2399,7 +2402,14 @@ static void morale_exec_step_on_unit(const morale_skill_step *st, void *tu, int 
   exec_slot = (void **)((char *)tu + EXVKR_NODE_OFF(0x360));
   saved_exec = *exec_slot;
   *exec_slot = NULL;
-  fn(1, op, par_raw, tu, tu, 0, 0, party_idx, safe_p9_raw);
+  cmd_caster = morale_resolve_step_caster(st->op, caster, tu);
+  if (cmd_caster && cmd_caster != tu) {
+    caster_exec_slot = (void **)((char *)cmd_caster + EXVKR_NODE_OFF(0x360));
+    saved_caster_exec = *caster_exec_slot;
+    *caster_exec_slot = NULL;
+  }
+  fn(1, op, par_raw, cmd_caster, tu, 0, 0, party_idx, safe_p9_raw);
+  if (caster_exec_slot) *caster_exec_slot = saved_caster_exec;
   *exec_slot = saved_exec;
 }
 
@@ -2416,6 +2426,7 @@ static int morale_exec_action_skill(int32_t skill_id, void *caster, int caster_i
   sk = morale_action_skill_lookup(skill_id);
   if (!sk || sk->step_cnt == 0) return 0;
 
+  int picked_st_by_side[2] = {-1, -1};
   g_morale_action_busy = 1;
   morale_str_make(&safe_p9, MORALE_SAFE_P9_STR);
   for (si = 0; si < sk->step_cnt; si++) {
@@ -2423,16 +2434,43 @@ static int morale_exec_action_skill(int32_t skill_id, void *caster, int caster_i
     void *tparty = NULL;
     morale_str_make(&par_s, st->params);
     if (st->target_type == 3) {
-      morale_exec_step_on_unit(st, caster, 0, par_s.raw, safe_p9.raw);
+      morale_exec_step_on_unit(st, caster, caster, 0, par_s.raw, safe_p9.raw);
     } else {
       // target_type==1: opposing party; target_type==2 (or other): caster's own party.
+      // gl_target_type==3 (917610) is GL's ally-all buff (oPD4yL58=3, a4hXTIm0=2), so it uses the target_type==2 party loop.
       int target_player = (st->target_type == 1) ? !caster_is_player : caster_is_player;
+      int side_idx = target_player ? 1 : 0;
       tparty = morale_get_party(target_player);
-      for (i = 0; i < 10; i++) {
-        void *tu = morale_party_unit(tparty, i);
-        if (!tu) break;
-        if (morale_unit_is_dead(tu)) continue;
-        morale_exec_step_on_unit(st, tu, i, par_s.raw, safe_p9.raw);
+      if ((st->target_type == 1 || st->target_type == 2) && st->gl_target_type == 1) {
+        static uint32_t s_morale_st_call = 0;
+        uint8_t alive_mask[10];
+        void *units[10];
+        int n_slots = 0;
+        int picked;
+        for (i = 0; i < 10; i++) {
+          void *tu = morale_party_unit(tparty, i);
+          if (!tu) break;
+          units[n_slots] = tu;
+          alive_mask[n_slots] = morale_unit_is_dead(tu) ? 0 : 1;
+          n_slots++;
+        }
+        picked = picked_st_by_side[side_idx];
+        if (picked < 0 || picked >= n_slots || !alive_mask[picked]) {
+          uint32_t seed = (++s_morale_st_call * 40503u) ^ ((uint32_t)skill_id * 2654435761u) ^
+                          (uint32_t)((uintptr_t)caster >> 4);
+          picked = morale_pick_single_target_slot(alive_mask, n_slots, seed);
+          picked_st_by_side[side_idx] = picked;
+        }
+        if (picked >= 0) {
+          morale_exec_step_on_unit(st, caster, units[picked], picked, par_s.raw, safe_p9.raw);
+        }
+      } else {
+        for (i = 0; i < 10; i++) {
+          void *tu = morale_party_unit(tparty, i);
+          if (!tu) break;
+          if (morale_unit_is_dead(tu)) continue;
+          morale_exec_step_on_unit(st, caster, tu, i, par_s.raw, safe_p9.raw);
+        }
       }
     }
     morale_str_free(&par_s);

@@ -1,0 +1,23 @@
+[
+  {
+    "handler": "minimap_draw_event",
+    "symbol": "_ZN14MiniMapManager16drawMiniMapEventEP7MapDataiiiiii",
+    "expect": "0xd103c3ff",
+    "ios_expect": "0xd10383ff",
+    "kind": "replace"
+  },
+  {
+    "handler": "minimap_clear",
+    "symbol": "_ZN14MiniMapManager5clearEv",
+    "expect": "0xa9be4ff4",
+    "ios_expect": "0xa9bd57f6",
+    "kind": "attach"
+  },
+  {
+    "handler": "minimap_set_invisible",
+    "symbol": "_ZN14MiniMapManager12setInVisibleEP7MapData",
+    "expect": "0xa9bd57f6",
+    "ios_expect": "0xa9bd57f6",
+    "kind": "attach"
+  }
+]

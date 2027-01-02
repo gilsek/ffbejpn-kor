@@ -189,6 +189,19 @@ def _gambit_tables() -> dict:
         gid = str(r.get('d1499fb3') or '').strip()
         if gid:
             mst_by_id[gid] = r
+    # S09 (event 7100008) references gambit 8004 (Enemy HP Lock 50%, 3pt, +65%,
+    # Type 8), which is missing from the upstream JP master dump.
+    if '8004' not in mst_by_id:
+        mst_by_id['8004'] = {
+            'd1499fb3': '8004',
+            'sx4kyW0i': '8',
+            'xHZj7Va5': '1:950300001',
+            'a4hXTIm0': '1',
+            'Yc8Mm6y7': '3',
+            'e7018d59': 'ability_98',
+            'b9ee82af': '65',
+            'eda4d200': '0',
+        }
     evt_by_id: dict[str, list[dict]] = {}
     for r in _load_ndjson_rows(os.path.join(mst_dir, 'F_TFA_GAMBIT_EVENT_MST.ndjson')):
         eid = str(r.get('pvS5A4kE') or '').strip()
@@ -939,10 +952,16 @@ def top(player, area, mission_row=None) -> dict:
     }
 
 
-# S2 (event 7100001) full gambit selection must total 300% score bonus; the
-# upstream master sums to 275%, so bump one gambit by +25 in both UI and settle.
+# S01-S09 full gambit selection must total 300% score bonus; bump/trim the
+# single-option master deltas in both UI and settle (S09 reaches 300% via 8004).
 _COW_GAMBIT_SCORE_BONUS_OVERRIDES = {
-    ('7100001', '1007'): 80,
+    ('7100000', '1005'): 85,  # S01: 275% -> 300%
+    ('7100001', '1007'): 80,  # S02: 275% -> 300%
+    ('7100002', '1007'): 70,  # S03: 285% -> 300%
+    ('7100003', '1007'): 65,  # S04: 290% -> 300%
+    ('7100004', '1007'): 65,  # S05: 290% -> 300%
+    ('7100005', '1007'): 70,  # S06: 285% -> 300%
+    ('7100007', '8003'): 65,  # S08: 305% -> 300%
 }
 
 
@@ -1136,6 +1155,28 @@ def _boss_weak_elements(raw_mid: str, served_mid: str) -> list[int]:
     return out
 
 
+def _norm_cow_gambit_scope(val) -> str:
+    if val is None or isinstance(val, bool):
+        return ''
+    return str(val).strip()
+
+
+def _stored_cow_gambit_ids_for_scope(data: dict, season_no: int, area: str,
+                                     level: int | None = None) -> list[int]:
+    raw_ids = data.get('cow_tfa_gambit_ids')
+    if raw_ids is None:
+        return []
+    if (_norm_cow_gambit_scope(data.get('cow_tfa_gambit_season')) != _norm_cow_gambit_scope(season_no)
+            or _norm_cow_gambit_scope(data.get('cow_tfa_gambit_area')) != _norm_cow_gambit_scope(area)):
+        return []
+    if not isinstance(raw_ids, (list, tuple, set)):
+        print('JP: [COW_GAMBIT] ignored invalid stored cow_tfa_gambit_ids type=%r val=%r season=%r area=%r'
+              % (type(raw_ids).__name__, raw_ids, season_no, area), flush=True)
+        return []
+    return _valid_cow_gambit_ids(
+        season_no, ','.join(str(x) for x in raw_ids), level=level)
+
+
 def ready_for_mission(player, arg: str, mission_row=None, screen4_visit: bool = False) -> dict:
     del mission_row
     parts = str(arg).split(':')
@@ -1162,11 +1203,19 @@ def ready_for_mission(player, arg: str, mission_row=None, screen4_visit: bool = 
     unit_bonus = 0
     total_score_bonus = gambit_bonus + unit_bonus
     anime = boss_anime_params(s, tier)
-    # Screen-4 entry (cow_rfm4) is the authoritative gambit selection. A 4-field
-    # request (zero options selected) must clear stale ids from any prior season.
+    # Explicit 5th field (including "" -> []) is authoritative and overwrites
+    # stored gambits. When the 5th field is omitted (None, e.g. legacy 4-field
+    # or bridge-bypassing requests), preserve valid stored ids for the same
+    # season/area (with level-lock filtering) and clear only across a different
+    # season/area. The C bridge (jp_cow_rfm.inc) always sends the 5th field.
     _rfm4_ids = _parse_gambit_ids_field(parts, season_no, level=level)
-    _store_cow_gambit_ids(player, _rfm4_ids if _rfm4_ids is not None else [],
-                          season_no, str(area))
+    if _rfm4_ids is None:
+        _d = getattr(player, 'data', None)
+        if isinstance(_d, dict):
+            _kept = _stored_cow_gambit_ids_for_scope(_d, season_no, str(area), level=level)
+            _store_cow_gambit_ids(player, _kept, season_no, str(area))
+    else:
+        _store_cow_gambit_ids(player, _rfm4_ids, season_no, str(area))
 
     try:
         levels = _cow_data_map(player, 'cow_levels')
@@ -1303,17 +1352,8 @@ def depart(player, arg: str, mission_row=None) -> dict:
     _d = getattr(player, 'data', None)
     if _dep_ids is None:
         if isinstance(_d, dict):
-            if (_d.get('cow_tfa_gambit_ids') is not None
-                    and (_d.get('cow_tfa_gambit_season') != season_no
-                         or _d.get('cow_tfa_gambit_area') != str(area))):
-                _store_cow_gambit_ids(player, [], season_no, str(area))
-            else:
-                # Stamp ownership so a later season/area depart cannot leak them,
-                # and drop gambits locked to a higher echelon than this level.
-                _kept = _valid_cow_gambit_ids(
-                    season_no, ','.join(str(x) for x in (_d.get('cow_tfa_gambit_ids') or [])),
-                    level=level)
-                _store_cow_gambit_ids(player, _kept, season_no, str(area))
+            _kept = _stored_cow_gambit_ids_for_scope(_d, season_no, str(area), level=level)
+            _store_cow_gambit_ids(player, _kept, season_no, str(area))
     else:
         _store_cow_gambit_ids(player, _dep_ids, season_no, str(area))
     levels = _cow_data_map(player, 'cow_levels')
@@ -2081,7 +2121,9 @@ def _write_cow_gambit_sync(season, area, ids) -> None:
             fh.write(line)
         os.replace(tmp, path)
         tmp = None
-    except Exception:
+    except Exception as exc:
+        print('JP: [COW_GAMBIT] sync write failed path=%r season=%r area=%r err=%r'
+              % (path, season, area, exc), flush=True)
         if tmp:
             try:
                 os.remove(tmp)
@@ -2109,8 +2151,9 @@ def _store_cow_gambit_ids(player, gambit_ids, season_no=None, area=None) -> None
             _mark_dirty(player)
         if season_no is not None and area is not None:
             _write_cow_gambit_sync(season_no, area, ids)
-    except Exception:
-        pass
+    except Exception as exc:
+        print('JP: [COW_GAMBIT] store failed season=%r area=%r ids=%r err=%r'
+              % (season_no, area, gambit_ids, exc), flush=True)
 
 
 def _parse_gambit_ids_field(parts: list[str], season_no: int, level=None) -> list[int] | None:

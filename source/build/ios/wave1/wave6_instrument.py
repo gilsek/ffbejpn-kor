@@ -1,5 +1,5 @@
 """268 staging-only edits. All source hashes are checked before any writes."""
-from pins270 import W6_PINS
+from pins271 import W6_PINS
 from wave5_instrument import replace
 
 PINS = W6_PINS

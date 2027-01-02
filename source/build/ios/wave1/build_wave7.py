@@ -1,4 +1,4 @@
-"""Build the disposable 270 Wave 7 .app on macOS. No signing or device access."""
+"""Build the disposable 271 Wave 7 .app on macOS. No signing or device access."""
 import argparse
 import os
 from pathlib import Path
@@ -19,7 +19,7 @@ def main(argv=None):
     parser.add_argument('root', type=Path, help='Mac build root with stage and py_ios (or EXVKR_PY_IOS)')
     parser.add_argument('out', type=Path, help='Existing scratch directory')
     parser.add_argument('--ipa', type=Path, default=os.environ.get('EXVKR_BASE_IPA') or None,
-                        help='Original 270 IPA (default: EXVKR_BASE_IPA or root/dist/ExviusKR-v0.3.0.ipa)')
+                        help='Original 271 IPA (default: EXVKR_BASE_IPA or root/dist/ExviusKR-v0.3.1.ipa)')
     args = parser.parse_args(argv)
     print(build(args.root, args.out, ipa=args.ipa))
 

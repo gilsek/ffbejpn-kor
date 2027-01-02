@@ -26,10 +26,13 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 from build_wave7 import build
 
-BASE_SHA = 'd5795586262ebc429d3b54ba118f92cc74cc029b63292b0f91949c1046fc71ee'
+# Stage 2 pin: record sha256 of the clean v0.3.1 (271) release IPA here after
+# build/out/release_apk/v0.3.1/ExviusKR-v0.3.1.ipa exists. The v0.3.0 value was
+# d5795586262ebc429d3b54ba118f92cc74cc029b63292b0f91949c1046fc71ee.
+BASE_SHA = '83df12cfc196dc1f2d47150d9cb162824a9c3c592a180ecb830d5430ecd2818e'
 BUNDLE = 'com.exvius.jpkorean.app'
-VERSION = '270'
-SHORT_VERSION = '0.3.0'
+VERSION = '271'
+SHORT_VERSION = '0.3.1'
 SYMBOLS = (
     'exvkr_offline_rm_reset', 'mincore', 'uiovr_uiko_reset', 'uiovr_art_reset',
     'w4_dispatch', 'w5_dispatch', 'w6_dispatch', 'w7_dispatch', 'mst_pool_manager',
@@ -122,8 +125,10 @@ def xattr_cr(path: Path) -> None:
 
 
 def check_base_ipa(ipa: Path) -> None:
+    if BASE_SHA is None:
+        raise ValueError('271 base IPA hash pin not recorded yet; set BASE_SHA after clean v0.3.1 (271) IPA build')
     if sha(ipa) != BASE_SHA:
-        raise ValueError('Expected the original 270 IPA')
+        raise ValueError('Expected the original 271 IPA')
     with zipfile.ZipFile(ipa) as archive:
         infos = [name for name in archive.namelist()
                  if name.endswith('.app/Info.plist') and name.count('/') == 2]
@@ -737,7 +742,7 @@ def main(argv=None):
     parser.add_argument('root', type=Path, help='Mac build root with stage/ and py_ios/')
     parser.add_argument('out', type=Path, help='Scratch output directory')
     parser.add_argument('--base-ipa', type=Path, default=os.environ.get('EXVKR_BASE_IPA') or None,
-                        help='Original 270 IPA (default: EXVKR_BASE_IPA)')
+                        help='Original 271 IPA (default: EXVKR_BASE_IPA)')
     parser.add_argument('--output', type=Path, default=os.environ.get('EXVKR_OUTPUT_IPA') or None,
                         help='Ad-hoc IPA output path (default: EXVKR_OUTPUT_IPA)')
     parser.add_argument('--dev-sign', action='store_true', help='Also make a developer-signed build')
@@ -749,9 +754,9 @@ def main(argv=None):
     root = args.root.expanduser().resolve()
     out = args.out.expanduser().resolve()
     out.mkdir(parents=True, exist_ok=True)
-    base_ipa = (args.base_ipa or (root / 'dist/ExviusKR-v0.3.0.ipa'))
+    base_ipa = (args.base_ipa or (root / 'dist/ExviusKR-v0.3.1.ipa'))
     base_ipa = Path(base_ipa).expanduser().resolve()
-    output = Path(args.output or (out / 'ExviusKR-v0.3.0-wave7-adhoc.ipa')).expanduser().resolve()
+    output = Path(args.output or (out / 'ExviusKR-v0.3.1-wave7-adhoc.ipa')).expanduser().resolve()
 
     if output == base_ipa:
         raise ValueError('Output IPA must not overwrite read-only base IPA')

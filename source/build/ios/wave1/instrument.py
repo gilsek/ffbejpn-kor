@@ -9,7 +9,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from pins270 import ALL_PINS, WAVE5_PIN_NAMES, WAVE6_PIN_NAMES, PINS, W5_PINS, W6_PINS
+from pins271 import ALL_PINS, WAVE5_PIN_NAMES, WAVE6_PIN_NAMES, PINS, W5_PINS, W6_PINS
 import wave5_instrument as w5
 
 HERE = Path(__file__).resolve().parent
@@ -232,10 +232,13 @@ def optimize_catalogues(name, lines, points):
 
 def master_points(name, points):
     if name == 'core.c':
-        points[18] = ['_Static_assert(EXVKR_SITE_COUNT == 325 && EXVKR_SITE_uiovr_mst_load == 0x888cc4 && '
-                      'EXVKR_ORIG_uiovr_mst_load == 0x15fb498 && EXVKR_ID_uiovr_mst_load == 317 && '
-                      'EXVKR_ID_uiovr_login_next == 316 && EXVKR_SITE_uiovr_login_next == 0x889e3c && EXVKR_ORIG_uiovr_login_next == 0x15fb468 && '
-                      'EXVKR_ID_uiovr_pool_mgr == 318 && EXVKR_SITE_uiovr_pool_mgr == 0xcc1474 && EXVKR_ORIG_uiovr_pool_mgr == 0x15fb4c8, "Unexpected 269 site layout");',
+        points[18] = ['_Static_assert(EXVKR_SITE_COUNT == 328 && EXVKR_SITE_uiovr_mst_load == 0x888cc4 && '
+                      'EXVKR_ORIG_uiovr_mst_load == 0x15fb510 && EXVKR_ID_uiovr_mst_load == 320 && '
+                      'EXVKR_ID_uiovr_login_next == 319 && EXVKR_SITE_uiovr_login_next == 0x889e3c && EXVKR_ORIG_uiovr_login_next == 0x15fb4e0 && '
+                      'EXVKR_ID_uiovr_pool_mgr == 321 && EXVKR_SITE_uiovr_pool_mgr == 0xcc1474 && EXVKR_ORIG_uiovr_pool_mgr == 0x15fb540 && '
+                      'EXVKR_SITE_minimap_draw_event == 0x4b0ed8 && EXVKR_ORIG_minimap_draw_event == 0x15f9c58 && '
+                      'EXVKR_SITE_minimap_clear == 0x4aef34 && EXVKR_ORIG_minimap_clear == 0x15f9c7c && '
+                      'EXVKR_SITE_minimap_set_invisible == 0x4ae8d8 && EXVKR_ORIG_minimap_set_invisible == 0x15f9ca0, "Unexpected 271 site layout");',
                       '_Static_assert(sizeof(exvkr_ctx) == 0x320 && __builtin_offsetof(exvkr_ctx, x) == 0 && '
                       '__builtin_offsetof(exvkr_ctx, sp) == 0x100 && __builtin_offsetof(exvkr_ctx, result) == 0x108, '
                       '"Unexpected 268 register layout");']

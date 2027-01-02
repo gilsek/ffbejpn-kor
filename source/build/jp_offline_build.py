@@ -18,7 +18,7 @@ DEX_TO_SMALI = ROOT / 'build/android_runtime/tools/DexToSmali.java'
 RUNTIME_CLASSES = ('DataUpdates.java', 'CowCpkSeed.java', 'DataPack.java', 'PackOrder.java',
                    'DataDownloadActivity.java', 'DataDownloadService.java',
                    'UpdateProvider.java', 'AccountManagerActivity.java', 'RestartActivity.java')
-RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 270, '0.3.0'
+RELEASE_VERSION_CODE, RELEASE_VERSION_NAME = 271, '0.3.1'
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common_inputs import upstream_source  # noqa: E402

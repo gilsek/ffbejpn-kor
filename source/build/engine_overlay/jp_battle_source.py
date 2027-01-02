@@ -1104,7 +1104,15 @@ def resolve_cow_target_level(clash_scale: dict | None, orig_mid: str | None = No
                             mismatch = True
                     except (TypeError, ValueError):
                         mismatch = True
-            if (has_mission or has_season) and not mismatch:
+            if not (has_mission or has_season):
+                print('JP: [COW_LV] ignored legacy unowned active boss_level=%r orig=%r new=%r season=%r'
+                      % (active.get('boss_level'), orig_mid, new_mid, season), flush=True)
+            elif mismatch:
+                print('JP: [COW_LV] ownership mismatch armed_mid=%r armed_season=%r '
+                      'orig=%r new=%r season=%r boss_level=%r'
+                      % (armed_mid, armed_season, orig_mid, new_mid, season,
+                         active.get('boss_level')), flush=True)
+            else:
                 boss_lv = active['boss_level']
                 boss_lv_int = None
                 if not isinstance(boss_lv, bool):
@@ -1115,23 +1123,39 @@ def resolve_cow_target_level(clash_scale: dict | None, orig_mid: str | None = No
                 if boss_lv_int is not None and 1 <= boss_lv_int <= 99:
                     if tier_range is None or tier_range[0] <= boss_lv_int <= tier_range[1]:
                         return boss_lv_int
+                    print('JP: [COW_LV] armed boss_level=%r out of tier=%r range=%r '
+                          'orig=%r new=%r season=%r'
+                          % (boss_lv_int, tier, tier_range, orig_mid, new_mid, season), flush=True)
+                else:
+                    print('JP: [COW_LV] invalid armed boss_level=%r orig=%r new=%r season=%r'
+                          % (boss_lv, orig_mid, new_mid, season), flush=True)
         # Safe fallback: the persisted UI selection for this season, honoured
         # only when it falls inside this mission's unified tier range. Out-of-range
         # residues (other tier/season) fall through to the tier start level.
         levels = data.get('cow_levels')
         if season is not None and tier_range is not None and isinstance(levels, dict):
             sel = levels.get(str(season))
+            if sel is None:
+                sel = levels.get(season)
             if sel is not None and not isinstance(sel, bool):
                 try:
                     sel_lv = int(sel)
                 except (TypeError, ValueError):
                     sel_lv = None
                 if sel_lv is not None and 1 <= sel_lv <= 99 and tier_range[0] <= sel_lv <= tier_range[1]:
+                    print('JP: [COW_LV] fallback cow_levels[%r]=%r tier=%r orig=%r new=%r'
+                          % (str(season), sel_lv, tier, orig_mid, new_mid), flush=True)
                     return sel_lv
-    except Exception:  # noqa: BLE001
-        pass
+                print('JP: [COW_LV] cow_levels[%r]=%r out of tier=%r range=%r orig=%r new=%r'
+                      % (str(season), sel, tier, tier_range, orig_mid, new_mid), flush=True)
+    except Exception as exc:  # noqa: BLE001
+        print('JP: [COW_LV] resolve_cow_target_level failed orig=%r new=%r err=%r'
+              % (orig_mid, new_mid, exc), flush=True)
 
-    return _COW_TIER_START_LEVELS.get(tier, 1)
+    fallback_lv = _COW_TIER_START_LEVELS.get(tier, 1)
+    print('JP: [COW_LV] fallback tier_start=%r tier=%r orig=%r new=%r'
+          % (fallback_lv, tier, orig_mid, new_mid), flush=True)
+    return fallback_lv
 
 
 def _cow_season_from_area(area_id: str | None) -> int | None:
@@ -1460,10 +1484,16 @@ def _active_cow_gambit_ids(season: int | None = None, area_id=None) -> list[int]
             return []
         stored_season = _strict_int_value(data.get('cow_tfa_gambit_season'))
         if stored_season is None or stored_season == 0 or stored_season != season_val:
+            if data.get('cow_tfa_gambit_ids'):
+                print('JP: [COW_GAMBIT] season mismatch stored=%r target=%r ids=%r'
+                      % (stored_season, season_val, data.get('cow_tfa_gambit_ids')), flush=True)
             return []
         if area_id is not None:
             stored_area = _strict_int_value(data.get('cow_tfa_gambit_area'))
             if stored_area is None or stored_area == 0:
+                if data.get('cow_tfa_gambit_ids'):
+                    print('JP: [COW_GAMBIT] missing stored area for season=%r target_area=%r'
+                          % (season_val, area_id), flush=True)
                 return []
             if isinstance(area_id, (list, tuple, set, frozenset)):
                 allowed_areas = {str(a) for a in area_id if a not in (None, '')}
@@ -1472,6 +1502,9 @@ def _active_cow_gambit_ids(season: int | None = None, area_id=None) -> list[int]
             else:
                 allowed_areas = set()
             if not allowed_areas or str(stored_area) not in allowed_areas:
+                if data.get('cow_tfa_gambit_ids'):
+                    print('JP: [COW_GAMBIT] area mismatch stored=%r allowed=%r season=%r'
+                          % (stored_area, sorted(allowed_areas), season_val), flush=True)
                 return []
         raw = data.get('cow_tfa_gambit_ids')
         if isinstance(raw, str):
@@ -1481,14 +1514,24 @@ def _active_cow_gambit_ids(season: int | None = None, area_id=None) -> list[int]
         out: list[int] = []
         seen: set[int] = set()
         for val in raw:
-            gid = _strict_int_value(val)
+            try:
+                gid = _strict_int_value(val)
+            except Exception as exc:  # noqa: BLE001
+                print('JP: [COW_GAMBIT] skipped invalid element=%r season=%r err=%r'
+                      % (val, season_val, exc), flush=True)
+                continue
             if gid is None or gid <= 0:
+                if val not in (None, ''):
+                    print('JP: [COW_GAMBIT] skipped bad gambit id=%r season=%r'
+                          % (val, season_val), flush=True)
                 continue
             if gid not in seen:
                 seen.add(gid)
                 out.append(gid)
         return out
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        print('JP: [COW_GAMBIT] _active_cow_gambit_ids failed season=%r area=%r err=%r'
+              % (season, area_id, exc), flush=True)
         return []
 
 
@@ -2451,8 +2494,13 @@ def apply_cow_tier_scaling(bundle: dict, clash_scale: dict | None,
             import jp_cow_ui as _cu
             if callable(getattr(_cu, '_write_cow_gambit_sync', None)):
                 _cu._write_cow_gambit_sync(season, sync_area, gambit_ids)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            print('JP: [COW_GAMBIT] sync write failed season=%r area=%r err=%r'
+                  % (season, sync_area, exc), flush=True)
+    boss_atk = parts[0].get('9NBV1XCS') if parts and isinstance(parts[0], dict) else None
+    boss_mag = parts[0].get('84FJM3PD') if parts and isinstance(parts[0], dict) else None
+    print('JP: [COW_BATTLE] season=%r mid=%r lv=%r gambits=%r atk=%r mag=%r'
+          % (season, new_mid or orig_mid, level, gambit_ids, boss_atk, boss_mag), flush=True)
     out = _diversify_cow_skill_effects(out)
     return out
 

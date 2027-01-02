@@ -84,7 +84,7 @@ def inspect_run(events, batch, slot):
 
     fast = ORDER[slot - 1] == 'B'
     require(values('trial') == (batch, slot, int(fast)), 'wrong batch, order or arm')
-    require(values('boot') == (270, 0, 2), 'build, thermal state or probe changed')
+    require(values('boot') == (271, 0, 2), 'build, thermal state or probe changed')
     one('wave2')
     require(not all_of('wave3'), 'unexpected Wave 3 master scan')
     require(len(all_of('fast_startup')) == int(fast), 'logo switch mismatch')

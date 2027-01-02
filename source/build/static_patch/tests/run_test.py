@@ -113,9 +113,42 @@ def run_speed_node_test():
     return exe
 
 
+def run_minimap_chest_test():
+    BUILD.mkdir(parents=True, exist_ok=True)
+    src = HERE / 'test_minimap_chest.c'
+    candidates = []
+    for base in (os.environ.get('ProgramFiles', r'C:\Program Files'),
+                 os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')):
+        candidates += sorted(Path(base).glob(
+            r'Microsoft Visual Studio/2022/*/VC/Auxiliary/Build/vcvars64.bat'))
+    if candidates:
+        for label, extra in (('android', ''), ('apple', '/D__APPLE__ ')):
+            exe = BUILD / f'test_minimap_chest_{label}.exe'
+            obj = BUILD / f'test_minimap_chest_{label}.obj'
+            cmd = (f'call "{candidates[0]}" >nul 2>nul && cl /nologo /utf-8 /std:c11 /W4 /WX {extra}'
+                   f'/I "{SRC}" /I "{HERE / "mock_inc"}" '
+                   f'/Fe:"{exe}" /Fo:"{obj}" "{src}"')
+            print('$', cmd[:220], flush=True)
+            r = subprocess.run(cmd, shell=True)
+            obj.unlink(missing_ok=True)
+            if r.returncode != 0:
+                sys.exit(f'error: minimap chest test ({label}) compile failed ({r.returncode})')
+            r = run([exe], check=False)
+            if r.returncode != 0:
+                sys.exit(f'error: minimap chest test ({label}) failed ({r.returncode})')
+        return exe
+    cc = NDK / 'clang.exe'
+    exe = BUILD / 'test_minimap_chest'
+    run([cc, f'--target={TARGET}', '-O1', '-Wall', '-Wextra', '-Werror',
+         '-I', SRC, '-I', HERE / 'mock_inc', src, '-o', exe], check=True)
+    print('note: vcvars64.bat not found; minimap chest test cross-compiled only', flush=True)
+    return exe
+
+
 def run_host_tests():
     BUILD.mkdir(parents=True, exist_ok=True)
     run_marquee_test()
+    run_minimap_chest_test()
     run_speed_node_test()
     cc = NDK / 'clang.exe'
     exe = BUILD / 'test_crash_guards_shop_currency'

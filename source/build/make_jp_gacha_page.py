@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from datetime import datetime, timezone, timedelta
+import hashlib
 import io
 import json
 import os
@@ -262,6 +263,25 @@ def _pick_text(mst_val: str | None, ko_val: str | None) -> str | None:
     if USE_V020_MST:
         return mst_val or ko_val
     return ko_val or mst_val
+
+
+def _load_jp_valid_unit_ids(path: Path | None = None) -> set[str]:
+    src = path or JP_UNIT_MST_PATH
+    if not src.is_file():
+        raise RuntimeError(f'gacha-page: error: JP F_UNIT_MST not found: {src}')
+    ids: set[str] = set()
+    with src.open(encoding='utf-8') as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            row = json.loads(line)
+            uid = str(row.get('3HriTp6B') or '')
+            if uid:
+                ids.add(uid)
+    if not ids:
+        raise RuntimeError(f'gacha-page: error: JP F_UNIT_MST has no unit ids: {src}')
+    return ids
 
 
 def _load_orig_unit_names() -> dict[str, str]:
@@ -906,11 +926,13 @@ def build_skills_payload(needed_series: set[str], ko_map: dict[tuple[str, str, s
     return {'ab': ab, 'mg': mg, 'us': us}
 
 
-def _tier_pcts(pool: list[dict]) -> dict[str, float]:
+def _tier_pcts(pool: list[dict], total: float | None = None) -> dict[str, float]:
+    if total is None or total <= 0:
+        total = sum(max(0.0, float(p.get('rate') or 0.0)) for p in pool) or 1.0
     sums = Counter()
     for p in pool:
         r = int(p.get('rarity', 0))
-        rate = float(p.get('rate', 0.0))
+        rate = max(0.0, float(p.get('rate') or 0.0))
         if r >= 7:
             sums['nv'] += rate
         elif r >= 5:
@@ -919,7 +941,7 @@ def _tier_pcts(pool: list[dict]) -> dict[str, float]:
             sums['r34'] += rate
         else:
             sums['r12'] += rate
-    return {k: round(v * 100.0, 2) for k, v in sums.items() if v > 0}
+    return {k: round(v * 100.0 / total, 2) for k, v in sums.items() if v > 0}
 
 
 def _cost_label(b: dict) -> str:
@@ -928,7 +950,7 @@ def _cost_label(b: dict) -> str:
     amt = int(cost.get('amount') or 0)
     draws = int(b.get('draws') or 1)
     sec = b.get('secondary_offer') or {}
-    if kind == 'friend_pt':
+    if kind in ('friend_pt', 'friend_point'):
         base = f'우정 포인트 {amt:,} ({draws}회)'
     elif kind == 'lapis':
         base = f'라피스 {amt:,} ({draws}회)'
@@ -975,7 +997,8 @@ def _scan_local_motions(all_form_uids: set[str], motions_dir: Path | None) -> tu
 
 
 def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
-    doc = json.loads(GACHA_PATH.read_text(encoding='utf-8'))
+    raw_bytes = GACHA_PATH.read_bytes()
+    doc = json.loads(raw_bytes.decode('utf-8'))
     ko_names: dict[str, str] = json.loads(KO_NAMES_PATH.read_text(encoding='utf-8'))
     unit_meta, series_max_lb, bs_map = _load_unit_meta()
     shift_map = _load_nv_shifts()
@@ -993,6 +1016,7 @@ def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
         'F_VISION_CARD_MST',
     })
 
+    jp_valid_unit_ids = _load_jp_valid_unit_ids()
     banners_raw = doc.get('banners') or []
     art_dirs = _season_art_dirs()
     units_dict: dict[str, list] = {}
@@ -1007,16 +1031,31 @@ def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
     banners_out: list[dict] = []
 
     for b in banners_raw:
-        pool = b.get('pool') or []
+        raw_pool = b.get('pool') or []
+        pool = [p for p in raw_pool if str(p.get('unit_id', '')) in jp_valid_unit_ids]
+        if raw_pool and not pool:
+            raise RuntimeError(
+                f'gacha-page: error: banner {b.get("id")} pool is empty after JP F_UNIT_MST filter'
+            )
+        rate_sum = sum(max(0.0, float(p.get('rate') or 0.0)) for p in pool)
+        if raw_pool and rate_sum <= 0:
+            raise RuntimeError(
+                f'gacha-page: error: banner {b.get("id")} has non-positive total rate ({rate_sum}) after filter'
+            )
         native_src = b.get('banner_pool')
-        native_ids = {str(p['unit_id']) for p in native_src} if native_src is not None else {str(p['unit_id']) for p in pool}
+        native_ids = (
+            {str(p['unit_id']) for p in native_src if str(p.get('unit_id', '')) in jp_valid_unit_ids}
+            if native_src is not None
+            else {str(p['unit_id']) for p in pool}
+        )
+        total_rate = rate_sum or 1.0
 
         native_entries = []
         filler_entries = []
         for p in pool:
             uid = str(p['unit_id'])
             r = int(p['rarity'])
-            rate = float(p['rate'])
+            rate = max(0.0, float(p.get('rate') or 0.0))
             if uid not in units_dict:
                 um = unit_meta.get(uid) or {}
                 ko = ko_names.get(uid) or um.get('ko_mst') or um.get('jp') or uid
@@ -1118,7 +1157,7 @@ def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
                     None,
                     ext,
                 ]
-            entry = [uid, r, round(rate * 100.0, 6)]
+            entry = [uid, r, round(rate * 100.0 / total_rate, 6)]
             if uid in native_ids:
                 native_entries.append(entry)
             else:
@@ -1131,10 +1170,20 @@ def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
             'name': str(b.get('name') or ''),
             'tab': str(b.get('tab_group') or b.get('season') or 'ffbe'),
             'cost': _cost_label(b),
-            'tiers': _tier_pcts(pool),
+            'tiers': _tier_pcts(pool, total_rate),
             'native': native_entries,
             'filler': filler_entries,
             'img': f'banners/{bid_str}.webp' if has_img else '',
+            'tier': int(b.get('tier') or (2 if b.get('parent_id') else 1)),
+            'parent_id': str(b['parent_id']) if b.get('parent_id') else None,
+            'has_children': bool(b.get('has_children')),
+            'special_slot': bool(b.get('special_slot')),
+            'description': str(b.get('description') or ''),
+            'ticket_group_id': (
+                int(b['ticket_group_id'])
+                if b.get('ticket_group_id') is not None and not isinstance(b.get('ticket_group_id'), bool)
+                else None
+            ),
         })
 
     needed_reward_keys: set[str] = set()
@@ -1217,6 +1266,7 @@ def build_payload(motions_dir: Path | None = None) -> tuple[dict, dict]:
     payload = {
         'built_at': built_at,
         'build_ver': build_ver,
+        'authored_sha256': hashlib.sha256(raw_bytes.replace(b'\r\n', b'\n')).hexdigest(),
         'banner_count': len(banners_out),
         'unit_count': len(units_dict),
         'units': units_dict,
@@ -1388,6 +1438,41 @@ h1 { margin: 0 0 6px; font-size: 20px; font-weight: 800; }
   .card-banner-thumb { width: 96px; height: 32px; }
 }
 .card-head:hover { background: rgba(255,255,255,0.02); }
+.card.is-special {
+  border-color: rgba(245, 196, 81, 0.65);
+  box-shadow: inset 0 0 0 1px rgba(245, 196, 81, 0.22);
+}
+.card.is-special .card-head { background: linear-gradient(90deg, rgba(245, 196, 81, 0.10), transparent 65%); }
+.badge-special, .badge-children, .badge-tier2, .ticket-tag {
+  font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
+  border: 1px solid var(--border); white-space: nowrap;
+}
+.badge-special { color: #f5c451; background: rgba(245,196,81,0.14); border-color: rgba(245,196,81,0.45); }
+.badge-children { color: #5eb1ff; background: rgba(94,177,255,0.12); border-color: rgba(94,177,255,0.4); }
+.badge-tier2 { color: #b79cff; background: rgba(183,156,255,0.12); border-color: rgba(183,156,255,0.4); }
+.ticket-tag { color: var(--muted); background: var(--panel2); }
+.banner-desc {
+  padding: 0 14px 10px 14px;
+  margin-top: -2px;
+  font-size: 12.5px;
+  color: #cfe3ff;
+  line-height: 1.45;
+}
+.filler-note { font-size: 12px; color: var(--muted); padding: 2px 0 4px; }
+.sub-banners {
+  margin: 0 12px 12px 22px;
+  padding: 8px 0 0 12px;
+  border-left: 2px solid rgba(94, 177, 255, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.card.sub-card { margin-bottom: 0; background: #101a2c; }
+.card.sub-card .card-head { padding: 10px 12px; }
+.card.sub-card .card-title { font-size: 14px; }
+@media (max-width: 560px) {
+  .sub-banners { margin: 0 8px 10px 12px; padding-left: 8px; }
+}
 .card-title-wrap { min-width: 0; flex: 1; }
 .card-title { font-size: 15px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .bid { font-family: monospace; font-size: 11.5px; color: var(--muted); font-weight: 500; }
@@ -2164,6 +2249,8 @@ let previewMode = 'max';
 let query = '';
 let quickLimit = 48;
 const expanded = new Set();
+let collapsed = new Set();
+let lastAutoOpenIds = new Set();
 
 let currentUid = null;
 let currentForm = 'base';
@@ -2175,10 +2262,14 @@ let modalMainTab = 'skills';
 let modalSkillTab = 'all';
 let modalSkillQuery = '';
 
-document.getElementById('meta-line').innerHTML =
-  `<span>총 배너: <b>${DATA.banner_count}개</b></span>` +
-  `<span>수록 유닛: <b>${DATA.unit_count.toLocaleString()}종</b></span>` +
-  `<span>갱신: <b>${DATA.built_at}</b></span>`;
+{
+  const t1 = DATA.banners.filter(b => (b.tier || 1) === 1).length;
+  const t2 = DATA.banners.filter(b => (b.tier || 1) === 2).length;
+  document.getElementById('meta-line').innerHTML =
+    `<span>총 배너: <b>${DATA.banner_count}개</b> (대표 ${t1} · 세부 ${t2})</span>` +
+    `<span>수록 유닛: <b>${DATA.unit_count.toLocaleString()}종</b></span>` +
+    `<span>갱신: <b>${DATA.built_at}</b></span>`;
+}
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2514,8 +2605,8 @@ function unitMatchesRole(uid, roleFilter) {
 
 function bannerMatchesTokens(b, tokens) {
   if (!tokens.length) return false;
-  const bNorm = norm(b.name) + ' ' + norm(b.id);
-  const bCho = chosung(b.name);
+  const bNorm = norm(b.name) + ' ' + norm(b.id) + ' ' + norm(b.description || '');
+  const bCho = chosung(b.name) + ' ' + chosung(b.description || '');
   return tokens.every(t => tokenMatchesField(t, bNorm, bCho));
 }
 
@@ -2660,19 +2751,23 @@ function renderUnitGroup(entries, tokens, rarFilter) {
 
 function renderBody(b, tokens, rarFilter) {
   const nativeHtml = renderUnitGroup(b.native, tokens, rarFilter);
+  const noNativeStructural = b.native.length === 0;
+  const nativeHidden = !noNativeStructural && !nativeHtml;
   let fillerHtml = '';
   if (b.filler.length) {
     const fSum = b.filler.reduce((acc, x) => acc + x[2], 0);
     const fInner = renderUnitGroup(b.filler, tokens, rarFilter);
     if (fInner) {
-      const openAttr = tokens.length && b.filler.some(([uid]) => unitMatchesRole(uid, activeRole) && searchUnit(uid, tokens, searchScope).matched) ? ' open' : '';
+      const openAttr = (noNativeStructural || nativeHidden || (tokens.length && b.filler.some(([uid]) => unitMatchesRole(uid, activeRole) && searchUnit(uid, tokens, searchScope).matched))) ? ' open' : '';
       fillerHtml = `<details class="filler-box"${openAttr}>
         <summary>공용 ★3~4 베이스 풀 ${b.filler.length}종 (합계 ${fSum.toFixed(2)}%)</summary>
         <div style="margin-top:8px;">${fInner}</div>
       </details>`;
     }
   }
-  return (nativeHtml || '<div class="empty" style="padding:12px;">선택한 조건에 해당하는 자체 유닛이 없습니다.</div>') + fillerHtml;
+  const fillerNote = noNativeStructural ? '<div class="filler-note">자체 유닛 없이 공용 풀만 제공하는 배너입니다.</div>' : '';
+  const filteredNote = nativeHidden ? '<div class="empty" style="padding:12px;">선택한 조건에 해당하는 자체 유닛이 없습니다.</div>' : '';
+  return (nativeHtml || fillerNote || filteredNote) + fillerHtml;
 }
 
 function collectMatchingUnits(tokens) {
@@ -2746,6 +2841,81 @@ function showMoreUnits() {
   render();
 }
 
+const BANNER_BY_ID = Object.create(null);
+const CHILDREN_BY_PARENT = Object.create(null);
+for (const b of DATA.banners) {
+  BANNER_BY_ID[b.id] = b;
+  if (b.parent_id && (b.tier || 1) === 2) {
+    if (!CHILDREN_BY_PARENT[b.parent_id]) CHILDREN_BY_PARENT[b.parent_id] = [];
+    CHILDREN_BY_PARENT[b.parent_id].push(b);
+  }
+}
+const TIER1_COUNT = DATA.banners.filter(b => (b.tier || 1) === 1).length;
+const TIER2_COUNT = DATA.banners.filter(b => (b.tier || 1) === 2).length;
+let lastVisibleIds = new Set();
+
+function bannerChildren(b) {
+  return CHILDREN_BY_PARENT[b.id] || [];
+}
+
+function topLevelBanners() {
+  return DATA.banners.filter(b => {
+    if ((b.tier || 1) === 1) return true;
+    return !b.parent_id || !BANNER_BY_ID[b.parent_id];
+  });
+}
+
+function bannerCardHtml(b, opts) {
+  const isSub = !!opts.isSub;
+  const isOpen = !!opts.isOpen;
+  const showBody = isOpen && opts.allowBody !== false;
+  const tabName = TAB_LABELS[b.tab] || b.tab;
+  const kids = CHILDREN_BY_PARENT[b.id] || [];
+  const hasKids = !isSub && (b.has_children || kids.length > 0);
+  const thumbHtml = b.img
+    ? `<img class="card-banner-thumb" loading="lazy" src="${esc(b.img)}" alt="" onerror="this.style.display='none'">`
+    : '';
+  const specialBadge = b.special_slot ? '<span class="badge-special">특수 상시</span>' : '';
+  const childCount = opts.childCount != null ? opts.childCount : kids.length;
+  let childrenBadge = '';
+  if (hasKids && childCount > 0) {
+    childrenBadge = childCount < kids.length
+      ? `<span class="badge-children">세부 배너 ${childCount}/${kids.length}개</span>`
+      : `<span class="badge-children">세부 배너 ${childCount}개</span>`;
+  }
+  const tierBadge = (isSub || (b.tier || 1) === 2) ? '<span class="badge-tier2">세부</span>' : '';
+  const ticketHtml = b.ticket_group_id != null
+    ? `<span class="ticket-tag" title="티켓 그룹 #${esc(b.ticket_group_id)}">티켓 #${esc(b.ticket_group_id)}</span>`
+    : '';
+  const descHtml = b.description ? `<div class="banner-desc">${esc(b.description)}</div>` : '';
+  const bodyHtml = showBody ? `<div class="card-body">${renderBody(b, opts.tokens, opts.rarFilter)}</div>` : '';
+  const subHtml = opts.subHtml ? `<div class="sub-banners">${opts.subHtml}</div>` : '';
+  return `<div class="card${isSub ? ' sub-card' : ''}${b.special_slot ? ' is-special' : ''}" id="card-${esc(b.id)}">
+    <div class="card-head" onclick="toggleCard('${esc(b.id)}')">
+      ${thumbHtml}
+      <div class="card-title-wrap">
+        <div class="card-title">
+          <span class="tab-tag">${esc(tabName)}</span>
+          ${tierBadge}
+          <span>${esc(b.name)}</span>
+          <span class="bid">#${esc(b.id)}</span>
+          ${specialBadge}${childrenBadge}
+        </div>
+        <div class="card-sub">
+          <span class="badges">${tierBadges(b.tiers)}</span>
+          <span>자체 ${b.native.length}명${b.filler.length ? ` + 공용 ${b.filler.length}명` : ''}</span>
+          <span>${esc(b.cost)}</span>
+          ${ticketHtml}
+        </div>
+      </div>
+      <span class="chev">${isOpen ? '▲ 접기' : '▼ 펼치기'}</span>
+    </div>
+    ${descHtml}
+    ${bodyHtml}
+    ${subHtml}
+  </div>`;
+}
+
 function render() {
   const tokens = tokenize(query);
   const isDexMode = viewMode === 'units';
@@ -2765,55 +2935,73 @@ function render() {
   }
 
   const allowBannerName = searchScope === 'all' || searchScope === 'name';
-  const filtered = DATA.banners.filter(b => {
+  const entryMatch = (e) => (activeRar === 'all' || String(e[1]) === activeRar) && unitMatchesRole(e[0], activeRole);
+  const matchesBanner = b => {
     if (activeTab !== 'all' && b.tab !== activeTab) return false;
-    const entryMatch = (e) => (activeRar === 'all' || String(e[1]) === activeRar) && unitMatchesRole(e[0], activeRole);
     if (!b.native.some(entryMatch) && !b.filler.some(entryMatch)) return false;
     if (!tokens.length) return true;
     if (allowBannerName && bannerMatchesTokens(b, tokens)) return true;
     return b.native.some(e => entryMatch(e) && searchUnit(e[0], tokens, searchScope).matched) ||
            b.filler.some(e => entryMatch(e) && searchUnit(e[0], tokens, searchScope).matched);
-  });
+  };
+  const matchedIds = new Set(DATA.banners.filter(matchesBanner).map(b => b.id));
+  const hasFilter = tokens.length > 0 || activeRar !== 'all' || activeRole !== 'all' || activeTab !== 'all';
+  const unitHit = b => tokens.length > 0 && (
+    b.native.some(e => entryMatch(e) && searchUnit(e[0], tokens, searchScope).matched) ||
+    b.filler.some(e => entryMatch(e) && searchUnit(e[0], tokens, searchScope).matched)
+  );
+
+  const htmlParts = [];
+  const toggleIds = new Set();
+  const autoOpenIds = new Set();
+  let matchedTopCount = 0;
+  let matchedSubCount = 0;
+  for (const top of topLevelBanners()) {
+    const kidsAll = bannerChildren(top);
+    const kidsMatched = kidsAll.filter(c => matchedIds.has(c.id));
+    const topMatched = matchedIds.has(top.id);
+    if (!topMatched && !kidsMatched.length) continue;
+    const kidsToRender = hasFilter ? kidsMatched : kidsAll;
+    const parentAutoOpen = unitHit(top) || (tokens.length > 0 && kidsMatched.length > 0) || (!topMatched && kidsMatched.length > 0);
+    if (parentAutoOpen) autoOpenIds.add(top.id);
+    const parentOpen = !collapsed.has(top.id) && (expanded.has(top.id) || parentAutoOpen);
+    toggleIds.add(top.id);
+    matchedTopCount += 1;
+    matchedSubCount += kidsToRender.length;
+    for (const c of kidsToRender) {
+      toggleIds.add(c.id);
+      if (unitHit(c)) autoOpenIds.add(c.id);
+    }
+    let subHtml = '';
+    if (parentOpen && kidsToRender.length) {
+      subHtml = kidsToRender.map(c => {
+        const cAutoOpen = autoOpenIds.has(c.id);
+        const cOpen = !collapsed.has(c.id) && (expanded.has(c.id) || cAutoOpen);
+        return bannerCardHtml(c, { isSub: true, isOpen: cOpen, tokens, rarFilter: activeRar });
+      }).join('');
+    }
+    htmlParts.push(bannerCardHtml(top, {
+      isSub: false,
+      isOpen: parentOpen,
+      allowBody: topMatched,
+      tokens,
+      rarFilter: activeRar,
+      childCount: kidsToRender.length,
+      subHtml,
+    }));
+  }
+  lastVisibleIds = toggleIds;
+  lastAutoOpenIds = autoOpenIds;
 
   const unitSummary = tokens.length ? ` · 유닛 ${unitResults.length}명 일치` : '';
   document.getElementById('result-count').textContent =
-    `표시 중: ${filtered.length} / ${DATA.banner_count}개 배너${unitSummary}`;
+    `표시 중: ${toggleIds.size} / ${DATA.banner_count}개 배너 (대표 ${matchedTopCount} · 세부 ${matchedSubCount})${unitSummary}`;
 
-  if (!filtered.length) {
+  if (!htmlParts.length) {
     listEl.innerHTML = '<div class="empty">조건에 맞는 배너나 유닛이 없습니다.</div>';
     return;
   }
-
-  listEl.innerHTML = filtered.map(b => {
-    const hasUnitHit = tokens.length > 0 && (
-      b.native.some(([uid]) => unitMatchesRole(uid, activeRole) && searchUnit(uid, tokens, searchScope).matched) ||
-      b.filler.some(([uid]) => unitMatchesRole(uid, activeRole) && searchUnit(uid, tokens, searchScope).matched)
-    );
-    const isOpen = expanded.has(b.id) || hasUnitHit;
-    const tabName = TAB_LABELS[b.tab] || b.tab;
-    const thumbHtml = b.img
-      ? `<img class="card-banner-thumb" loading="lazy" src="${esc(b.img)}" alt="" onerror="this.style.display='none'">`
-      : '';
-    return `<div class="card" id="card-${esc(b.id)}">
-      <div class="card-head" onclick="toggleCard('${esc(b.id)}')">
-        ${thumbHtml}
-        <div class="card-title-wrap">
-          <div class="card-title">
-            <span class="tab-tag">${esc(tabName)}</span>
-            <span>${esc(b.name)}</span>
-            <span class="bid">#${esc(b.id)}</span>
-          </div>
-          <div class="card-sub">
-            <span class="badges">${tierBadges(b.tiers)}</span>
-            <span>자체 ${b.native.length}명${b.filler.length ? ` + 공용 ${b.filler.length}명` : ''}</span>
-            <span>${esc(b.cost)}</span>
-          </div>
-        </div>
-        <span class="chev">${isOpen ? '▲ 접기' : '▼ 펼치기'}</span>
-      </div>
-      ${isOpen ? `<div class="card-body">${renderBody(b, tokens, activeRar)}</div>` : ''}
-    </div>`;
-  }).join('');
+  listEl.innerHTML = htmlParts.join('');
 }
 
 function getUnitBs(uid) {
@@ -3331,18 +3519,20 @@ function renderModalTabBody(uid, keepInputFocus = false) {
 
   if (modalMainTab === 'banners') {
     const appears = getBannerAppearances(uid);
-    sec.innerHTML = `<div class="appear-grid">${appears.map(({ b, pct, kind }) =>
-      `<div class="appear-row" onclick="jumpToBanner('${esc(b.id)}')">
+    sec.innerHTML = `<div class="appear-grid">${appears.map(({ b, pct, kind }) => {
+      const parent = b.parent_id ? BANNER_BY_ID[b.parent_id] : null;
+      const ctx = parent ? ` · 세부 · ${esc(parent.name)}` : '';
+      return `<div class="appear-row" onclick="jumpToBanner('${esc(b.id)}')">
         ${b.img ? `<img class="appear-banner-img" loading="lazy" src="${esc(b.img)}" alt="" onerror="this.style.display='none'">` : ''}
         <div class="appear-foot">
           <div class="appear-left">
             <div class="appear-name">${esc(b.name)} <span class="bid">#${esc(b.id)}</span></div>
-            <div class="appear-meta">${esc(TAB_LABELS[b.tab] || b.tab)} · ${kind}</div>
+            <div class="appear-meta">${esc(TAB_LABELS[b.tab] || b.tab)} · ${kind}${ctx}</div>
           </div>
           <div class="appear-rate">${fmtRate(pct)}</div>
         </div>
-      </div>`
-    ).join('')}</div>`;
+      </div>`;
+    }).join('')}</div>`;
     return;
   }
 
@@ -3553,6 +3743,7 @@ function copyUnitLink() {
 function jumpToBanner(bid) {
   closeUnit();
   viewMode = 'banners';
+  collapsed.clear();
   document.querySelectorAll('#view-toggle button').forEach(el => el.classList.toggle('active', el.dataset.view === 'banners'));
   activeTab = 'all';
   activeRar = 'all';
@@ -3560,22 +3751,38 @@ function jumpToBanner(bid) {
   document.querySelectorAll('#tab-pills .pill').forEach(el => el.classList.toggle('active', el.dataset.tab === 'all'));
   document.querySelectorAll('#rar-pills .pill').forEach(el => el.classList.toggle('active', el.dataset.rar === 'all'));
   document.querySelectorAll('#role-pills .pill').forEach(el => el.classList.toggle('active', el.dataset.role === 'all'));
+  query = '';
+  const qEl = document.getElementById('q');
+  if (qEl) qEl.value = '';
   expanded.add(bid);
+  const target = BANNER_BY_ID[bid];
+  if (target && target.parent_id) expanded.add(target.parent_id);
   render();
   const el = document.getElementById('card-' + bid);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function toggleCard(bid) {
-  if (expanded.has(bid)) expanded.delete(bid);
-  else expanded.add(bid);
+  const wasOpen = !collapsed.has(bid) && (expanded.has(bid) || lastAutoOpenIds.has(bid));
+  if (wasOpen) {
+    expanded.delete(bid);
+    collapsed.add(bid);
+  } else {
+    collapsed.delete(bid);
+    expanded.add(bid);
+  }
   render();
 }
 
 function toggleAll(open) {
   expanded.clear();
   if (open) {
-    for (const b of DATA.banners) expanded.add(b.id);
+    collapsed.clear();
+    const target = lastVisibleIds.size ? lastVisibleIds : new Set(DATA.banners.map(b => b.id));
+    for (const id of target) expanded.add(id);
+  } else {
+    collapsed.clear();
+    for (const id of lastAutoOpenIds) collapsed.add(id);
   }
   render();
 }
@@ -3583,6 +3790,7 @@ function toggleAll(open) {
 function setTab(tab) {
   activeTab = tab;
   quickLimit = 48;
+  collapsed.clear();
   document.querySelectorAll('#tab-pills .pill').forEach(el => {
     el.classList.toggle('active', el.dataset.tab === tab);
   });
@@ -3592,6 +3800,7 @@ function setTab(tab) {
 function setRar(rar) {
   activeRar = rar;
   quickLimit = 48;
+  collapsed.clear();
   document.querySelectorAll('#rar-pills .pill').forEach(el => {
     el.classList.toggle('active', el.dataset.rar === rar);
   });
@@ -3601,6 +3810,7 @@ function setRar(rar) {
 function setRole(role) {
   activeRole = role;
   quickLimit = 48;
+  collapsed.clear();
   document.querySelectorAll('#role-pills .pill').forEach(el => {
     el.classList.toggle('active', el.dataset.role === role);
   });
@@ -3610,6 +3820,7 @@ function setRole(role) {
 function setScope(scope) {
   searchScope = scope;
   quickLimit = 48;
+  collapsed.clear();
   document.querySelectorAll('#scope-pills .pill').forEach(el => {
     el.classList.toggle('active', el.dataset.scope === scope);
   });
@@ -3636,6 +3847,7 @@ function setPreviewMode(mode) {
 function applyExample(text) {
   query = text;
   quickLimit = 48;
+  collapsed.clear();
   document.getElementById('q').value = text;
   render();
 }
@@ -3643,6 +3855,7 @@ function applyExample(text) {
 function clearSearch() {
   query = '';
   quickLimit = 48;
+  collapsed.clear();
   document.getElementById('q').value = '';
   render();
 }
@@ -3653,6 +3866,7 @@ document.getElementById('q').addEventListener('input', (e) => {
   timer = setTimeout(() => {
     query = e.target.value;
     quickLimit = 48;
+    collapsed.clear();
     render();
   }, 120);
 });
@@ -3877,22 +4091,48 @@ def _export_local_icons(out_dir: Path) -> set[str]:
 
 
 def _export_banner_webps(banners: list[dict], out_dir: Path) -> int:
+    if not banners:
+        return 0
     art_dirs = _season_art_dirs()
     if not art_dirs:
-        return 0
-    from PIL import Image
+        raise RuntimeError(
+            'gacha-page: error: no season art directories found for banners (100% .webp contract broken)'
+        )
+    resolved: list[tuple[dict, Path]] = []
+    missing_art: list[str] = []
+    for b in banners:
+        bid = str(b['id'])
+        src = _find_season_art(bid, art_dirs)
+        if not b.get('img') or src is None:
+            missing_art.append(bid)
+            continue
+        resolved.append((b, src))
+    if missing_art:
+        raise RuntimeError(
+            'gacha-page: error: missing season art for banners (100% .webp contract broken): '
+            + ', '.join(missing_art)
+        )
+
     banners_dir = out_dir / 'banners'
     banners_dir.mkdir(parents=True, exist_ok=True)
+    active_ids = {str(b['id']) for b in banners}
+    stale_removed = 0
+    for old in banners_dir.glob('*.webp'):
+        if old.stem not in active_ids:
+            try:
+                old.unlink()
+                stale_removed += 1
+            except OSError as exc:
+                print(f'gacha-page: warning: failed to remove stale banner {old} ({exc})', file=sys.stderr)
+    if stale_removed:
+        print(f'gacha-page: removed {stale_removed} stale banner webp(s)', file=sys.stderr)
+
+    from PIL import Image
     exported = 0
-    for b in banners:
-        if not b.get('img'):
-            continue
-        bid = b['id']
-        src = _find_season_art(bid, art_dirs)
-        if src is None:
-            continue
+    for b, src in resolved:
+        bid = str(b['id'])
         dst = banners_dir / f'{bid}.webp'
-        if dst.is_file() and dst.stat().st_mtime >= src.stat().st_mtime:
+        if dst.is_file() and dst.stat().st_size > 0 and dst.stat().st_mtime >= src.stat().st_mtime:
             exported += 1
             continue
         with Image.open(src) as im:
@@ -3901,6 +4141,11 @@ def _export_banner_webps(banners: list[dict], out_dir: Path) -> int:
             im_copy.save(dst, format='WEBP', quality=82, method=4)
         exported += 1
     return exported
+
+
+def _serialize_skills_js(skills_payload: dict) -> str:
+    skills_json = json.dumps(skills_payload, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    return f'window.GACHA_SKILLS={skills_json};window.__onSkillsLoaded&&window.__onSkillsLoaded();'
 
 
 def _existing_has_local_motions(html_path: Path) -> bool:
@@ -3959,8 +4204,7 @@ def main():
         .replace('__BUILD_VER__', payload['build_ver'])
     )
 
-    skills_json = json.dumps(skills_payload, ensure_ascii=False, separators=(',', ':'))
-    skills_js = f'window.GACHA_SKILLS={skills_json};window.__onSkillsLoaded&&window.__onSkillsLoaded();'
+    skills_js = _serialize_skills_js(skills_payload)
 
     args.out.write_text(out_html, encoding='utf-8')
     skills_out = args.out.parent / 'gacha-skills.js'

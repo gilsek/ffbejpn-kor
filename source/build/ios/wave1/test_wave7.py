@@ -96,9 +96,9 @@ class Hooks(unittest.TestCase):
         instrument.prepare(p/'src',p/'engine_app',wave6=True)
         cls.engine, cls.src = p/'engine_app',p/'src'
 
-    def test_270_boot_and_disk_generation(self):
-        self.assertIn('w1_emit("boot", 270,', (self.src/'ios_wave1.m').read_text(encoding='utf8'))
-        self.assertIn("return [270, data['revision'],", (self.engine/'_ios_wave5_digest.py').read_text(encoding='utf8'))
+    def test_271_boot_and_disk_generation(self):
+        self.assertIn('w1_emit("boot", 271,', (self.src/'ios_wave1.m').read_text(encoding='utf8'))
+        self.assertIn("return [271, data['revision'],", (self.engine/'_ios_wave5_digest.py').read_text(encoding='utf8'))
 
     def test_login_bonus_source_unchanged(self):
         original = Path(os.environ['W1_FIXTURE']) / 'src' / 'jp_qol.c'
@@ -325,7 +325,7 @@ class FastIndex(unittest.TestCase):
             (src/'jp_qol.c').write_text('', encoding='utf8')
             (engine/'jp_fast_index.py').write_text('def rows(p):\n    return []\n', encoding='utf8')
             with patch.object(instrument.instrument, 'prepare'):
-                with self.assertRaisesRegex(ValueError, 'Unexpected 270 jp_fast_index.py hash'):
+                with self.assertRaisesRegex(ValueError, 'Unexpected 271 jp_fast_index.py hash'):
                     instrument.prepare(src, engine, wave6=True)
 
 

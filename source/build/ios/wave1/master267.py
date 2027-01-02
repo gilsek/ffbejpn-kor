@@ -2,19 +2,22 @@
 
 The module name is kept as master267 for backward compatibility with existing
 267-era tooling; all offsets and hashes target the exact iOS 270 binary.
+Stage 2 (271) pin: MAIN_SHA, CAVE, COMMON, DISPATCH, FREE_START and wave7_sites
+INHERITED stub targets must be re-derived from the signed 271 binary and its
+ios_static_patch/report.json because jp_minimap_chest adds 2 cave sites.
 """
 import hashlib
 from pathlib import Path
 import re
 import struct
 
-MAIN_SHA = '6ec43ab9f591769577671f37bc8ef49dc94728bce645dd3bb36854cbf972dc25'
+MAIN_SHA = 'e5de06be28fb6ab074bcd7dfdef8d9ead3b347991104b0d7c888f64ab6a694b9'
 BASE = 0x100000000
 CAVE = 0x15F8000
 CAVE_FILE = 0x1544000
-COMMON = 0x15FB5FC
-DISPATCH = 0x15FB74C  # resolve_and_call, target of BL at 0x15fb6a0
-FREE_START = 0x15FB764  # first byte after resolve_and_call
+COMMON = 0x15FB674
+DISPATCH = 0x15FB7C4  # resolve_and_call, target of BL at 0x15fb718
+FREE_START = 0x15FB7DC  # first byte after resolve_and_call
 SLOTS = 0x15FC000  # unused, zero-filled space in the existing executable __EXVCAVE
 STRIDE = 64
 FIRST_ID = 0x4000
@@ -66,10 +69,10 @@ def _stub(index):
 def check_image(raw):
     if hashlib.sha256(raw).hexdigest() != MAIN_SHA:
         raise ValueError('Expected unmodified 269 probe executable')
-    if (struct.unpack_from('<I', raw, CAVE_FILE+0x36a0)[0] != branch(0x15fb6a0, DISPATCH, True)
+    if (struct.unpack_from('<I', raw, CAVE_FILE+0x3718)[0] != branch(0x15fb718, DISPATCH, True)
             or struct.unpack_from('<I', raw, CAVE_FILE+COMMON-CAVE)[0] != 0xa9010fe2
             or any(raw[CAVE_FILE+FREE_START-CAVE:CAVE_FILE+0x40000])):
-        raise ValueError('Unexpected 269 common/dispatch layout')
+        raise ValueError('Unexpected 271 common/dispatch layout')
     for site, word, _ in SITES:
         if struct.unpack_from('<I', raw, site)[0] != word:
             raise ValueError(f'Unexpected iOS 268 site {site:x}')

@@ -14,7 +14,9 @@ from master267 import patched_image
 from wave5_sites import patched_image as wave5_image
 from wave6_sites import patched_image as wave6_image
 
-SHA270 = 'd5795586262ebc429d3b54ba118f92cc74cc029b63292b0f91949c1046fc71ee'
+# Stage 2 pin: sha256 of the clean v0.3.1 (271) release IPA (fill after build).
+# The v0.3.0 value was d5795586262ebc429d3b54ba118f92cc74cc029b63292b0f91949c1046fc71ee.
+SHA271 = '83df12cfc196dc1f2d47150d9cb162824a9c3c592a180ecb830d5430ecd2818e'
 BUNDLE = 'com.exvius.jpkorean.app'
 # iOS skips jp_fast_decode as android_only, and jp_fast_decode_rows.c clashes with Wave 7 mst_rows.c / mst_frames.c (8 mst_* symbols).
 ANDROID_ONLY_C = frozenset({'jp_fast_decode_native.c', 'jp_fast_decode_rows.c'})
@@ -25,7 +27,7 @@ def check_translations(engine):
     for kind, count in [('names', 5171), ('skills', 17886)]:
         data = json.loads((engine / f'jp_monster_{kind}_ko.json').read_text(encoding='utf-8'))
         if not isinstance(data, dict) or len(data) != count:
-            raise ValueError(f'Unexpected 270 {kind} catalogue')
+            raise ValueError(f'Unexpected 271 {kind} catalogue')
 
 
 def build(root, out, wave2=False, fast_startup=False, wave3=False, wave3b=False, wave4=None, wave5=False,
@@ -44,11 +46,13 @@ def build(root, out, wave2=False, fast_startup=False, wave3=False, wave3b=False,
             if fast_startup or wave4 is not None:
                 raise ValueError('Use --wave5 alone to preserve all four logo sequences')
             wave4 = 'fast'
-    ipa = Path(ipa) if ipa else (root / 'dist/ExviusKR-v0.3.0.ipa')
+    ipa = Path(ipa) if ipa else (root / 'dist/ExviusKR-v0.3.1.ipa')
+    if SHA271 is None:
+        raise ValueError('271 base IPA hash pin not recorded yet; set SHA271 after clean v0.3.1 (271) IPA build')
     with ipa.open('rb') as f:
         sha = hashlib.file_digest(f, 'sha256').hexdigest()
-    if sha != SHA270:
-        raise ValueError('Expected the original 270 IPA')
+    if sha != SHA271:
+        raise ValueError('Expected the original 271 IPA')
     out.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix='probe-', dir=out))
     try:
@@ -58,7 +62,7 @@ def build(root, out, wave2=False, fast_startup=False, wave3=False, wave3b=False,
         subprocess.run(['ditto', '-x', '-k', ipa, work], check=True)
         app, = (work / 'Payload').glob('*.app')
         info = plistlib.loads((app / 'Info.plist').read_bytes())
-        if info['CFBundleIdentifier'] != BUNDLE or str(info['CFBundleVersion']) != '270' or info['CFBundleShortVersionString'] != '0.3.0':
+        if info['CFBundleIdentifier'] != BUNDLE or str(info['CFBundleVersion']) != '271' or info['CFBundleShortVersionString'] != '0.3.1':
             raise ValueError('Unexpected bundle or version')
         if wave3b or wave4 is not None:
             check_translations(app / 'engine_app')
@@ -69,7 +73,7 @@ def build(root, out, wave2=False, fast_startup=False, wave3=False, wave3b=False,
         deployment = f'-miphoneos-version-min={minimum}'
         if wave4 is not None:
             if wave4 not in ('profile', 'fast') or info['CFBundleExecutable'] != 'FF EXVIUS':
-                raise ValueError('Unexpected 270 master probe')
+                raise ValueError('Unexpected 271 master probe')
             main = app / info['CFBundleExecutable']
             if wave7:
                 from wave7_sites import patched_image as wave7_image
@@ -147,7 +151,7 @@ if __name__ == '__main__':
     parser.add_argument('root', type=Path, help='Mac build root with stage and py_ios (or EXVKR_PY_IOS)')
     parser.add_argument('out', type=Path, help='Existing scratch directory')
     parser.add_argument('--ipa', type=Path, default=os.environ.get('EXVKR_BASE_IPA') or None,
-                        help='Original 270 IPA (default: EXVKR_BASE_IPA or root/dist/ExviusKR-v0.3.0.ipa)')
+                        help='Original 271 IPA (default: EXVKR_BASE_IPA or root/dist/ExviusKR-v0.3.1.ipa)')
     parser.add_argument('--wave2', action='store_true', help='Skip the failed CoW pass only when cryptography is absent')
     parser.add_argument('--fast-startup', action='store_true',
                         help='Include Wave 2 and shorten only the four pre-title StartupScene actions')
