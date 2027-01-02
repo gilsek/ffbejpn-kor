@@ -19,12 +19,23 @@
       "iconURL": "https://raw.githubusercontent.com/gilsek/ffbejpn-kor/main/data/icon.png",
       "tintColor": "#1E6BFF",
       "category": "games",
-      "version": "0.3.0",
-      "versionDate": "2027-01-01T04:54:50+09:00",
-      "versionDescription": "v0.3.0 (270): 스토리 이벤트 18편 전체 복원, 데이터 팩 리비전 26 분할 배포, 소환 크래시 수정, iOS Wave 1–7 로딩 가속 정식 편입",
-      "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.3.0/ExviusKR-v0.3.0.ipa",
-      "size": 346514032,
+      "version": "0.3.1",
+      "versionDate": "2027-01-02T19:38:24+09:00",
+      "versionDescription": "v0.3.1 (271): 탐색·마을 미니맵 보물상자 전용 팔각 아이콘 3종 표시(Mode 1+2, Android·iOS), 이계의 결전(CoW) 기믹·밸런스 6종 정상화, 데이터 팩 리비전 26 유지(앱 단독 업데이트)",
+      "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.3.1/ExviusKR-v0.3.1.ipa",
+      "size": 346521071,
       "versions": [
+        {
+          "version": "0.3.1",
+          "buildVersion": "271",
+          "marketingVersion": "0.3.1",
+          "date": "2027-01-02T19:38:24+09:00",
+          "localizedDescription": "v0.3.1 (271): 탐색·마을 미니맵 보물상자 전용 팔각 아이콘 3종 표시(Mode 1+2, Android·iOS), 이계의 결전(CoW) 기믹·밸런스 6종 정상화, 데이터 팩 리비전 26 유지(앱 단독 업데이트)",
+          "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.3.1/ExviusKR-v0.3.1.ipa",
+          "size": 346521071,
+          "sha256": "ebd9d79118fdfa840f031f2294be0918743ef121bcebeda79af05c7e7038b66f",
+          "minOSVersion": "15.0"
+        },
         {
           "version": "0.3.0",
           "buildVersion": "270",
@@ -68,17 +79,6 @@
           "size": 327762575,
           "sha256": "c82e1d140b621045ea2d20e3a2c468bb5d3937fd6ae3acfabd741919eccd14f8",
           "minOSVersion": "12.0"
-        },
-        {
-          "version": "0.2.9",
-          "buildVersion": "266",
-          "marketingVersion": "0.2.9",
-          "date": "2026-12-26T01:47:54+09:00",
-          "localizedDescription": "v0.2.9 업데이트: 비전카드 소지 상한 6,000장 확장, 4부 12장 스토리 맵·CPK 누락 복구, 이계의 결전·다크비전 버그 수정, Android/iOS 크래시 안정화.\n- 기존 설치된 앱 위에 덮어쓰기 업데이트해도 세이브 데이터가 유지됩니다.\n- 자세한 변경 내역은 GitHub 릴리즈 노트를 확인해 주세요.",
-          "downloadURL": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.2.9/ExviusKR-v0.2.9.ipa",
-          "size": 327762568,
-          "sha256": "b713d09a7bd015281fc1edea3e1aadc32be5c898bd61a334ddc7c8af8c931ca0",
-          "minOSVersion": "12.0"
         }
       ],
       "appPermissions": {
@@ -92,10 +92,10 @@
   ],
   "news": [
     {
-      "identifier": "release-0.3.0-b270",
-      "title": "Exvius KR v0.3.0 업데이트",
-      "caption": "v0.3.0 (270): 스토리 이벤트 18편 전체 복원, 데이터 팩 리비전 26 분할 배포, 소환 크래시 수정, iOS Wave 1–7 로딩 가속 정식 편입",
-      "date": "2027-01-01T04:54:50+09:00",
+      "identifier": "release-0.3.1-b271",
+      "title": "Exvius KR v0.3.1 업데이트",
+      "caption": "v0.3.1 (271): 탐색·마을 미니맵 보물상자 전용 팔각 아이콘 3종 표시(Mode 1+2, Android·iOS), 이계의 결전(CoW) 기믹·밸런스 6종 정상화, 데이터 팩 리비전 26 유지(앱 단독 업데이트)",
+      "date": "2027-01-02T19:38:24+09:00",
       "tintColor": "#1E6BFF",
       "appID": "com.exvius.jpkorean.app",
       "notify": false

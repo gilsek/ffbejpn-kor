@@ -1,11 +1,11 @@
-# Exvius KR (FFBE 일본판 한국어 오프라인) v0.3.0 (270)
+# Exvius KR (FFBE 일본판 한국어 오프라인) v0.3.1 (271)
 
 일본판 FINAL FANTASY BRAVE EXVIUS 11.0.0을 **서버 없이 혼자 플레이**할 수 있게 만든 비공식 한국어 오프라인 앱입니다.
 영문판 오프라인 프로젝트 [Exvius Offline](https://github.com/Elvlin/exvius-offline)의 구조를 바탕으로 일본판에 맞게 옮기고 한국어로 번역했습니다.
 
 제작: 길섹
 
-최신 버전은 **v0.3.0 (270)** (2027-01-01 기준)이며, Android용 `ExviusKR-v0.3.0.apk`와 iOS용 `ExviusKR-v0.3.0.ipa`로 배포됩니다.
+최신 버전은 **v0.3.1 (271)** (2027-01-02 기준)이며, Android용 `ExviusKR-v0.3.1.apk`와 iOS용 `ExviusKR-v0.3.1.ipa`로 배포됩니다.
 
 ## 설치 조건
 - Android 5.0 이상, 64비트 ARM(arm64-v8a) 기기
@@ -17,12 +17,12 @@
 ## 설치 방법
 
 ### Android
-1. [Releases](https://github.com/gilsek/ffbejpn-kor/releases/latest)에서 최신 `ExviusKR-v0.3.0.apk`를 받아 설치합니다. (알 수 없는 출처 앱 설치를 허용해야 합니다.)
+1. [Releases](https://github.com/gilsek/ffbejpn-kor/releases/latest)에서 최신 `ExviusKR-v0.3.1.apk`를 받아 설치합니다. (알 수 없는 출처 앱 설치를 허용해야 합니다.)
 2. 앱을 실행하면 게임 데이터를 내려받습니다. 화면을 꺼도 알림으로 진행되며, 중간에 끊기면 이어서 받습니다.
 3. 다운로드가 끝나면 게임이 시작됩니다. 이후에는 인터넷 없이 플레이할 수 있습니다.
 
 ### iOS (AltStore)
-1. [Releases](https://github.com/gilsek/ffbejpn-kor/releases/latest)에서 최신 `ExviusKR-v0.3.0.ipa`를 받아 AltStore로 설치합니다.
+1. [Releases](https://github.com/gilsek/ffbejpn-kor/releases/latest)에서 최신 `ExviusKR-v0.3.1.ipa`를 받아 AltStore로 설치합니다.
 2. 무료 Apple ID(Personal Team)로 서명한 경우 앱은 **7일마다 갱신**해야 하며, 만료되면 다시 서명·활성화해야 실행할 수 있습니다.
 3. 무료 Apple ID 사용 시 AltStore Classic 활성 앱 **3개**, 주간 App ID **10개** 제한이 있습니다. 다른 사이드로딩 앱과 함께 쓰면 한도를 넘을 수 있습니다.
 4. 갱신이나 재설치 과정에서 세이브가 사라질 수 있으니, 중요한 진행 상황은 세이브를 백업해 두시기를 권고합니다.
@@ -36,7 +36,7 @@
 
 ## 진행 상황
 
-> **v0.3.0 (270) · 2027-01-01 기준**　✅ 플레이 가능　🟡 제한 있음　⛔ 미지원　➖ 오프라인이라 해당 없음
+> **v0.3.1 (271) · 2027-01-02 기준**　✅ 플레이 가능　🟡 제한 있음　⛔ 미지원　➖ 오프라인이라 해당 없음
 >
 > 아래 콘텐츠 수치는 **정의 수(활성 정의·등록 기준)**이며, 모든 항목의 실기 완주를 뜻하지 않습니다. 잠금 콘텐츠와 미구현 항목은 별도로 명시합니다.
 

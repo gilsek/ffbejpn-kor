@@ -1842,19 +1842,21 @@
   "installedBytes": 16497721045,
   "files": 14833,
   "app": {
-    "version": "0.3.0",
-    "versionCode": 270,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.3.0/ExviusKR-v0.3.0.apk",
-    "size": 245707236,
-    "sha256": "4f50c4771bb7c60e29aa5c65bdea11488a0550a86275dff978af8e4841a5e557",
-    "versionName": "0.3.0"
+    "version": "0.3.1",
+    "versionCode": 271,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.3.1/ExviusKR-v0.3.1.apk",
+    "size": 245719524,
+    "sha256": "9e12b5086cebbb2848ef1d5ff14212959cc4c397d6cbbf1af999713825ea4f57",
+    "versionName": "0.3.1",
+    "releaseNotes": "v0.3.1 (271): 탐색·마을 미니맵 보물상자 전용 팔각 아이콘 3종 표시(Mode 1+2), 이계의 결전(CoW) 기믹·밸런스 6종 정상화, 데이터 팩 리비전 26 유지(앱 단독 업데이트)"
   },
   "iosApp": {
-    "version": "0.3.0",
-    "versionCode": 270,
-    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.3.0/ExviusKR-v0.3.0.ipa",
-    "size": 346514032,
-    "sha256": "f4eb0a5e5c6982f3580e18d59d0af2b868c9f095865934d595814f8e2db1571f",
-    "versionName": "0.3.0"
+    "version": "0.3.1",
+    "versionCode": 271,
+    "url": "https://github.com/gilsek/ffbejpn-kor/releases/download/v0.3.1/ExviusKR-v0.3.1.ipa",
+    "size": 346521071,
+    "sha256": "ebd9d79118fdfa840f031f2294be0918743ef121bcebeda79af05c7e7038b66f",
+    "versionName": "0.3.1",
+    "releaseNotes": "v0.3.1 (271): 탐색·마을 미니맵 보물상자 전용 팔각 아이콘 3종 표시(Mode 1+2, iOS clear 후킹 교정), 이계의 결전(CoW) 기믹·밸런스 6종 정상화, 데이터 팩 리비전 26 유지(앱 단독 업데이트)"
   }
 }
